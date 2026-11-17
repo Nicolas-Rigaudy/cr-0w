@@ -116,9 +116,13 @@ function camera(pos: V3, tgt: V3, focal: number, cx: number, cy: number) {
 // bg: optional cell backdrop alpha (sphere cells), so a sphere reads as one solid disc.
 // k: cell scale vs the scene grid (head bakes at another density).
 interface Grid { cols: number; rows: number; z: Float32Array; ch: (string | null)[]; col: RGB[]; a: Float32Array; bg?: Float32Array; k?: number }
+// The scene grid is reused while its size holds: put writes every field of a cell it sets, so only z and ch reset.
+let sceneGrid: Grid | undefined
 function makeGrid(w: number, h: number): Grid {
   const cols = Math.ceil(w / CW), rows = Math.ceil(h / CH), n = cols * rows
-  return { cols, rows, z: new Float32Array(n).fill(1e9), ch: new Array(n).fill(null), col: new Array(n), a: new Float32Array(n), bg: new Float32Array(n) }
+  const o = sceneGrid
+  if (o && o.cols === cols && o.rows === rows) { o.z.fill(1e9); o.ch.fill(null); return o }
+  return sceneGrid = { cols, rows, z: new Float32Array(n).fill(1e9), ch: new Array(n).fill(null), col: new Array(n), a: new Float32Array(n), bg: new Float32Array(n) }
 }
 function put(g: Grid, c: number, r: number, z: number, ch: string | null, col: RGB, a = 1, bg = 0) {
   if (rec) { rec.num.push(c, r, z, a, bg); rec.ch.push(ch); rec.col.push(col) }
@@ -186,18 +190,26 @@ function octa(g: Grid, cam: Cam, c: V3, s: number, col: RGB, gain = 1) {
   }
 }
 // tilt 0 lies flat on the table, PI/2 - 0.25 stands nearly upright.
+// Torus points and normals depend on the tilt only: built once per tilt.
+const ringGeo = new Map<number, [V3, V3][]>()
 function brokenRing(g: Grid, cam: Cam, c: V3, col: RGB, tilt = Math.PI / 2 - 0.25) {
-  const R = 0.26, r = 0.06
-  for (let i = 0; i < 220; i++) {
-    const th = (i / 220) * Math.PI * 2
-    if ((th > 0.5 && th < 1.0) || (th > 3.3 && th < 3.6)) continue
-    for (let j = 0; j < 8; j++) {
-      const ph = (j / 8) * Math.PI * 2
-      const p = rotX(V((R + r * Math.cos(ph)) * Math.cos(th), r * Math.sin(ph), (R + r * Math.cos(ph)) * Math.sin(th)), tilt)
-      const n = rotX(V(Math.cos(ph) * Math.cos(th), Math.sin(ph), Math.cos(ph) * Math.sin(th)), tilt)
-      splatLit(g, cam, add(c, p), n, col, 1.4, 0.3)
+  let geo = ringGeo.get(tilt)
+  if (!geo) {
+    geo = []
+    const R = 0.26, r = 0.06
+    for (let i = 0; i < 220; i++) {
+      const th = (i / 220) * Math.PI * 2
+      if ((th > 0.5 && th < 1.0) || (th > 3.3 && th < 3.6)) continue
+      for (let j = 0; j < 8; j++) {
+        const ph = (j / 8) * Math.PI * 2
+        const p = rotX(V((R + r * Math.cos(ph)) * Math.cos(th), r * Math.sin(ph), (R + r * Math.cos(ph)) * Math.sin(th)), tilt)
+        const n = rotX(V(Math.cos(ph) * Math.cos(th), Math.sin(ph), Math.cos(ph) * Math.sin(th)), tilt)
+        geo.push([p, n])
+      }
     }
+    ringGeo.set(tilt, geo)
   }
+  for (const [p, n] of geo) splatLit(g, cam, add(c, p), n, col, 1.4, 0.3)
 }
 interface Sphere { c: V3; r: number; col: RGB; emit: number; dimf: number }
 function raySpheres(g: Grid, cam: Cam, spheres: Sphere[]) {
