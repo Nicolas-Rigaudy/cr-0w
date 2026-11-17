@@ -1,7 +1,9 @@
 // Holotable option checks (item_216), headless, fixtures under vite dev.
 //   node scripts/hero-table.mjs hash [table]   sha256 of drawScene frames at fixed options per size
 //                                             (no table = the current default, for the pixel-identity check)
-//   node scripts/hero-table.mjs perf [table]   median/max drawScene ms per size at dpr 2, live-head path
+//   node scripts/hero-table.mjs rehash [table] same frames drawn twice, the second hashed (cached layers replay)
+//   node scripts/hero-table.mjs perf [table]   median/p95 drawScene ms per size at dpr 2, live-head path,
+//                                             drag (spin turns every frame) and rest (spin fixed, clock runs)
 //   OUT=dir node scripts/hero-table.mjs shot [table]   PNG of one live frame per size into OUT (before/after diffs)
 //   TABLEGL=on|off forces the WebGL grid or the 2D path for the lit table (item_270)
 //   node scripts/hero-table.mjs bench [table]  load-proof perf: each frame is timed right after a fixed
@@ -23,14 +25,15 @@ const base = `http://localhost:${PORT}`
 for (let i = 0; i < 80; i++) { try { await fetch(base); break } catch { await new Promise((r) => setTimeout(r, 200)) } }
 const browser = await chromium.launch({ headless: true, args: ['--use-angle=gl', '--enable-gpu', '--ignore-gpu-blocklist'] })
 try {
-  for (const [w, h] of mode === 'prof' ? [[1440, 900]] : [[1440, 900], [707, 691], [368, 812]]) {
+  const SIZES = mode === 'prof' ? [[1440, 900]] : mode === 'perf' ? [[1920, 1080], [1440, 900], [707, 691], [368, 812]] : [[1440, 900], [707, 691], [368, 812]]
+  for (const [w, h] of SIZES) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2 })
     const page = await ctx.newPage()
     await page.goto(base + '/', { waitUntil: 'networkidle' })
     await page.waitForTimeout(800)
     const cdp = mode === 'prof' ? await ctx.newCDPSession(page) : undefined
     if (cdp) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 100 }); await cdp.send('Profiler.start') }
-    const r = await page.evaluate(async ({ mode, table, tablegl, bloomk, bloomg }) => {
+    const r = await page.evaluate(async ({ mode, table, replay, tablegl, bloomk, bloomg }) => {
       // TABLEGL=on|off picks the WebGL grid or the 2D path (item_270); BLOOMK tunes its blur scale.
       if (tablegl) localStorage.setItem('nest.tablegl', tablegl)
       if (bloomk) globalThis.__bloomK = Number(bloomk)
@@ -42,7 +45,7 @@ try {
       const box = document.querySelector('.hero-box'); const W = box.clientWidth, H = box.clientHeight
       const cv = document.createElement('canvas')
       const pal = { ring: [79, 195, 255], dim: [95, 120, 168], fg: [216, 230, 255], accent: [192, 92, 255], quiet: [168, 140, 255], state: { needs: [255, 184, 0], working: [46, 242, 255], failed: [255, 46, 99], sleeping: [111, 134, 184], queued: [138, 160, 200], done: [95, 120, 168] } }
-      const opt = (i, live) => ({ now: src.now(), spin: i * 5, ...(table ? { table } : {}), ...(live ? { t: 1000 + i * 66, sweep: (i % 12) / 12, fx: sc.TABLE_FX, live: true, pulse: 0.3 } : {}) })
+      const opt = (i, live, rest) => ({ now: src.now(), spin: rest ? 0 : i * 5, ...(table ? { table } : {}), ...(live ? { t: 1000 + i * 66, sweep: (i % 12) / 12, fx: sc.TABLE_FX, live: true, pulse: 0.3 } : {}) })
       if (mode === 'shot') {
         sc.drawScene(cv, W, H, 2, m, heads, pal, undefined, opt(3, true))
         return { W, H, png: cv.toDataURL('image/png') }
@@ -74,6 +77,8 @@ try {
       if (mode === 'hash') {
         const out = []
         for (const [i, live] of [[0, false], [3, true], [7, true]]) {
+          // rehash draws each frame twice and hashes the second: cached static layers replay.
+          if (replay) sc.drawScene(cv, W, H, 2, m, heads, pal, undefined, opt(i, live))
           sc.drawScene(cv, W, H, 2, m, heads, pal, undefined, opt(i, live))
           const px = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data
           const d = new Uint8Array(await crypto.subtle.digest('SHA-256', px))
@@ -108,12 +113,15 @@ try {
         per.chars = Math.round(chars / N)
         return { W, H, ratio: +q(ratio, 0.5).toFixed(3), ratioP10: +q(ratio, 0.1).toFixed(3), frame: `${q(fr, 0.1).toFixed(1)}/${q(fr, 0.5).toFixed(1)}/${q(fr, 0.95).toFixed(1)}`, calib: +q(cal, 0.5).toFixed(2), per }
       }
-      const med = (t) => { t.sort((a, b) => a - b); return `${t[t.length >> 1].toFixed(1)}/${t[t.length - 1].toFixed(1)}` }
-      const live = []
-      sc.drawScene(cv, W, H, 2, m, heads, pal, undefined, opt(-1, true))
-      for (let i = 0; i < 40; i++) { const a = performance.now(); sc.drawScene(cv, W, H, 2, m, heads, pal, undefined, opt(i, true)); live.push(performance.now() - a) }
-      return { W, H, live: med(live) }
-    }, { mode, table, tablegl: process.env.TABLEGL, bloomk: process.env.BLOOMK, bloomg: process.env.BLOOMG })
+      const med = (t) => { t.sort((a, b) => a - b); return `${t[t.length >> 1].toFixed(1)}/${t[Math.floor(t.length * 0.95)].toFixed(1)}` }
+      const run = (rest) => {
+        const out = []
+        sc.drawScene(cv, W, H, 2, m, heads, pal, undefined, opt(-1, true, rest))
+        for (let i = 0; i < 60; i++) { const a = performance.now(); sc.drawScene(cv, W, H, 2, m, heads, pal, undefined, opt(i, true, rest)); out.push(performance.now() - a) }
+        return med(out)
+      }
+      return { W, H, drag: run(false), rest: run(true) }
+    }, { mode: mode === 'rehash' ? 'hash' : mode, table, replay: mode === 'rehash', tablegl: process.env.TABLEGL, bloomk: process.env.BLOOMK, bloomg: process.env.BLOOMG })
     if (r.png) { const f = `${process.env.OUT ?? '.'}/table-${table ?? 'default'}-${w}.png`; (await import('node:fs')).writeFileSync(f, Buffer.from(r.png.split(',')[1], 'base64')); delete r.png; r.file = f }
     if (mode === 'bench') r.idle = +(r.ratio * CAL_IDLE_MS).toFixed(1)
     console.log(w, h, JSON.stringify(r))

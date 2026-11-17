@@ -121,11 +121,29 @@ function makeGrid(w: number, h: number): Grid {
   return { cols, rows, z: new Float32Array(n).fill(1e9), ch: new Array(n).fill(null), col: new Array(n), a: new Float32Array(n), bg: new Float32Array(n) }
 }
 function put(g: Grid, c: number, r: number, z: number, ch: string | null, col: RGB, a = 1, bg = 0) {
+  if (rec) { rec.num.push(c, r, z, a, bg); rec.ch.push(ch); rec.col.push(col) }
   if (c < 0 || r < 0 || c >= g.cols || r >= g.rows) return
   const i = r * g.cols + c
   if (z >= g.z[i]) return
   g.z[i] = z; g.ch[i] = ch; g.col[i] = col; g.a[i] = a
   if (g.bg) g.bg[i] = bg
+}
+// Static layers (item_220): a draw that only depends on its key (size, spin, colours) records its puts
+// once and replays them while the key holds. Replay keeps the call order, so frames stay bit-identical.
+interface Rec { k: string; num: number[]; ch: (string | null)[]; col: RGB[] }
+let rec: Rec | undefined
+const recs = new Map<string, Rec>()
+function cached(g: Grid, slot: string, k: string, draw: () => void) {
+  const o = recs.get(slot)
+  if (o?.k === k) {
+    const n = o.num
+    for (let i = 0, j = 0; i < n.length; i += 5, j++) put(g, n[i], n[i + 1], n[i + 2], o.ch[j], o.col[j], n[i + 3], n[i + 4])
+    return
+  }
+  const r: Rec = { k, num: [], ch: [], col: [] }
+  rec = r
+  try { draw() } finally { rec = undefined }
+  recs.set(slot, r)
 }
 function splat(g: Grid, cam: Cam, p: V3, ch: string, col: RGB, a = 1, zb = 0) {
   const s = cam.proj(p)
@@ -285,27 +303,32 @@ export function drawScene(cv: HTMLCanvasElement, w: number, h: number, dpr: numb
   // Table: faint rings, plus spokes that turn with the planets so a spin reads (item_158).
   // Lit table (item_217, pick C2): a hex grid etched in the table and a radar scope at the centre.
   const T = !!opts.table
-  if (T) hexGrid(g, cam, w, h, spin, mix(pal.ring, SC.working, 0.45))
-  else for (const f of [0.25, 0.5, 0.75]) for (let t = 0; t < 360; t += 2.4 / f) splat(g, cam, at(t, f), '·', pal.ring, 0.2)
-  for (let k = 0; k < 8; k++) for (let f = 0.2; f < 0.92; f += 0.05) splat(g, cam, at(k * 45 + 22.5 + spin, f), '·', pal.ring, T ? 0.28 : 0.1)
-  if (T) {
-    for (const f of [0.2, 0.4, 0.6]) for (let t = 0; t < 360; t += 1.2 / f) splat(g, cam, at(t + spin, f), (Math.round(t) % 30) < 3 ? '+' : '-', SC.working, 0.8)
-    for (const t of [0, 90]) for (let f = -0.95; f <= 0.95; f += 0.02) if (Math.abs(f) > 0.12) splat(g, cam, at(t + spin, f), '-', SC.working, 0.6)
-    if (opts.sweep !== undefined) {
-      const s0 = opts.sweep * 360
-      for (let d = 0; d < 60; d += 0.5) for (let f = 0.1; f < 0.98; f += 0.022) splat(g, cam, at(s0 - d, f), d < 1.5 ? '#' : ':', mix(SC.working, WHITE, d < 1.5 ? 0.5 : 0), (d < 1.5 ? 1 : 0.55) * (1 - d / 60) ** 1.8, 0.02)
+  const wh = `${w}x${h}:${spin}`
+  cached(g, 'table', `${wh}:${T}:${pal.ring}:${SC.working}`, () => {
+    if (T) hexGrid(g, cam, w, h, spin, mix(pal.ring, SC.working, 0.45))
+    else for (const f of [0.25, 0.5, 0.75]) for (let t = 0; t < 360; t += 2.4 / f) splat(g, cam, at(t, f), '·', pal.ring, 0.2)
+    for (let k = 0; k < 8; k++) for (let f = 0.2; f < 0.92; f += 0.05) splat(g, cam, at(k * 45 + 22.5 + spin, f), '·', pal.ring, T ? 0.28 : 0.1)
+    if (T) {
+      for (const f of [0.2, 0.4, 0.6]) for (let t = 0; t < 360; t += 1.2 / f) splat(g, cam, at(t + spin, f), (Math.round(t) % 30) < 3 ? '+' : '-', SC.working, 0.8)
+      for (const t of [0, 90]) for (let f = -0.95; f <= 0.95; f += 0.02) if (Math.abs(f) > 0.12) splat(g, cam, at(t + spin, f), '-', SC.working, 0.6)
     }
+  })
+  if (T && opts.sweep !== undefined) {
+    const s0 = opts.sweep * 360
+    for (let d = 0; d < 60; d += 0.5) for (let f = 0.1; f < 0.98; f += 0.022) splat(g, cam, at(s0 - d, f), d < 1.5 ? '#' : ':', mix(SC.working, WHITE, d < 1.5 ? 0.5 : 0), (d < 1.5 ? 1 : 0.55) * (1 - d / 60) ** 1.8, 0.02)
   }
 
   // Rim (item_197, the 24h clock is gone): a bezel that turns with the planets, minor ticks every
   // 10 deg, long accent ticks every 45. Front is lit more, the back fades.
   const TC = mix(pal.ring, pal.fg, 0.55)
   const rimA = (t: number) => 0.4 + 0.45 * Math.max(0, Math.sin((((t % 360) + 360) % 360) * D2R))
-  for (let t = 0; t < 360; t += 0.8) splat(g, cam, at(t, 1), '-', TC, rimA(t) * 0.8)
-  for (let k = 0; k < 36; k++) {
-    const t = k * 10 + spin, major = k % 9 === 0
-    for (let f = 1.015; f < (major ? 1.11 : 1.045); f += 0.012) splat(g, cam, at(t, f), major ? '#' : "'", major ? pal.accent : TC, rimA(t) * (major ? 2.2 : 1.6))
-  }
+  cached(g, 'rim', `${wh}:${TC}:${pal.accent}`, () => {
+    for (let t = 0; t < 360; t += 0.8) splat(g, cam, at(t, 1), '-', TC, rimA(t) * 0.8)
+    for (let k = 0; k < 36; k++) {
+      const t = k * 10 + spin, major = k % 9 === 0
+      for (let f = 1.015; f < (major ? 1.11 : 1.045); f += 0.012) splat(g, cam, at(t, f), major ? '#' : "'", major ? pal.accent : TC, rimA(t) * (major ? 2.2 : 1.6))
+    }
+  })
   // Scan sweep (idle): a bright head with a fading tail running round the rim.
   if (opts.sweep !== undefined) {
     const s0 = opts.sweep * 360
@@ -315,8 +338,10 @@ export function drawScene(cv: HTMLCanvasElement, w: number, h: number, dpr: numb
   }
 
   // Lens: the projector core, and a sparse cone that carries the head up.
-  for (let r = 0; r < 0.34; r += 0.03) for (let t = 0; t < 360; t += 4) splat(g, cam, add(LENS, V(r * Math.cos(t * D2R), 0.02, r * Math.sin(t * D2R))), r < 0.18 ? '@' : '*', mix(WHITE, SC.working, r * 2.5), 0.9)
-  ringOnPlane(g, cam, add(LENS, V(0, 0.02, 0)), 0.6, '-', SC.working, 0.6, 0.02)
+  cached(g, 'lens', `${w}x${h}:${SC.working}`, () => {
+    for (let r = 0; r < 0.34; r += 0.03) for (let t = 0; t < 360; t += 4) splat(g, cam, add(LENS, V(r * Math.cos(t * D2R), 0.02, r * Math.sin(t * D2R))), r < 0.18 ? '@' : '*', mix(WHITE, SC.working, r * 2.5), 0.9)
+    ringOnPlane(g, cam, add(LENS, V(0, 0.02, 0)), 0.6, '-', SC.working, 0.6, 0.02)
+  })
   for (let i = 0; i < 700; i++) {
     const y0 = Math.pow(rnd(), 1.4) * 3.2, y = fx.stream ? (y0 + (tt / 7000) * 3.2) % 3.2 : y0, rad = (0.2 + y * 0.42) * Math.sqrt(rnd()), t = rnd() * Math.PI * 2
     splat(g, cam, add(LENS, V(rad * Math.cos(t), y + 0.05, rad * Math.sin(t))), rnd() < 0.2 ? ':' : '.', mix(SC.working, pal.accent, rnd() * 0.3), 0.08 + 0.2 * (1 - y / 3.2))
@@ -353,11 +378,13 @@ export function drawScene(cv: HTMLCanvasElement, w: number, h: number, dpr: numb
   })
   // Rim footprints: each planet marks the bezel with an arc in its colour, brighter when hovered
   // and when it turns into the front, so a spin shows which one has the focus.
-  for (const p of ps) {
-    const t0 = p.a0 + spin, off = Math.abs(((((t0 - 90) % 360) + 540) % 360) - 180)
-    const front = Math.max(0, 1 - off / 25), k = 1 + 0.6 * (1 - p.depth) + p.hk + 0.8 * front
-    for (let d = -6; d <= 6; d += 0.5) for (const f of [0.985, 1.015]) splat(g, cam, at(t0 + d, f), '=', mix(SC[p.state], WHITE, 0.25 * front), k * (1 - Math.abs(d) / 8))
-  }
+  cached(g, 'prints', wh + ps.map((p) => `:${p.a0},${p.depth},${p.hk},${SC[p.state]}`).join(''), () => {
+    for (const p of ps) {
+      const t0 = p.a0 + spin, off = Math.abs(((((t0 - 90) % 360) + 540) % 360) - 180)
+      const front = Math.max(0, 1 - off / 25), k = 1 + 0.6 * (1 - p.depth) + p.hk + 0.8 * front
+      for (let d = -6; d <= 6; d += 0.5) for (const f of [0.985, 1.015]) splat(g, cam, at(t0 + d, f), '=', mix(SC[p.state], WHITE, 0.25 * front), k * (1 - Math.abs(d) / 8))
+    }
+  })
   // Select ripple: a ring runs out from the picked planet's footprint and fades.
   const rp = opts.ripple && ps.find((p) => p.name === opts.ripple!.name)
   if (rp) {
@@ -372,7 +399,7 @@ export function drawScene(cv: HTMLCanvasElement, w: number, h: number, dpr: numb
   for (const p of ps) {
     const col = SC[p.state], flat = add(p.base, V(0, 0.02, 0))
     const fade = (p.hk > 0 ? 1 : dimOthers) * (1 - 0.55 * p.depth)
-    if (T) {
+    if (T) cached(g, 'foot:' + p.name, `${wh}:${p.base.x},${p.base.z}:${p.stalk}:${p.state}:${col}:${p.depth}:${p.a0}`, () => {
       // C2 foot: a dim filled shadow with a bright outline, a thin stem (broken when failed), a radar blip.
       const back = 1 - 0.45 * p.depth
       // The planet's hex cell lights up: filled shadow, bright edge; needs adds a dashed outer hex.
@@ -388,7 +415,8 @@ export function drawScene(cv: HTMLCanvasElement, w: number, h: number, dpr: numb
       const blip = at(p.a0 + spin, 0.5, PY + 0.02)
       ringOnPlane(g, cam, blip, 0.1, '#', col, 1, 0.04)
       ringOnPlane(g, cam, blip, 0.05, '@', mix(col, WHITE, 0.4), 1, 0.05)
-    } else {
+    })
+    else {
       ringOnPlane(g, cam, flat, p.r * 1.2, '.', mix(col, [20, 20, 50], 0.35), 0.5, 0.06)
       for (let y = 0.05; y < p.stalk; y += 0.07) splat(g, cam, add(p.base, V(0, y, 0)), ':', col, 0.55)
     }
