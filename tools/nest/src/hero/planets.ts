@@ -153,8 +153,15 @@ export function castPlanets(cam: Cast, cols: number, rows: number, cw: number, c
     // Channels clamp to 0..255: the grid's colour cache masks bits, so 280 would wrap to a dark 24.
     const c8 = (c: RGB): RGB => [clamp(c[0], 0, 255), clamp(c[1], 0, 255), clamp(c[2], 0, 255)]
     const out = (o: Shade): Shade => fade >= 1 ? [o[0], c8(o[1]), o[2]] : [o[0], c8(mix(mix(o[1], DARK, 0.5), o[1], fade)), Math.max(A_MIN, o[2] * fade)]
+    // Bound of everything a cell can hit: planet, select margin, ring, moons and their gaps.
+    let bound = p.r * Math.max(1.12, p.ring ? 1.78 : 1)
+    for (const m of p.moons) { const v = sub(m.c, p.c); bound = Math.max(bound, Math.sqrt(dot(v, v)) + m.r * 1.45) }
+    const oc = sub(p.c, cam.pos), occ = dot(oc, oc), b2 = (bound * 1.001) ** 2
     for (let row = r0; row <= r1; row++) for (let col = c0; col <= c1; col++) {
       const d = cam.ray(col * cw + cw / 2, row * chh + chh / 2)
+      // Rays that pass outside the bound hit nothing: skip the per-cell tests.
+      const tc = dot(oc, d)
+      if (occ - tc * tc > b2) continue
       let best = 1e9, o: Shade | null = null, solid = false, mh = false
       const t = hitSphere(cam.pos, d, p.c, p.r)
       if (t > 0) {
