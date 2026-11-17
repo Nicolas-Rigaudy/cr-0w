@@ -89,10 +89,29 @@
 - Perf: the machine was loaded all run (loadavg 3.9 to 5.7, `ps` not allowed in the run). Identical code gave 17.7 and 29.7 ms on two runs, so no before/after ms are claimed. Rerun `perf a` on an idle machine, before (800f00a files) and after.
 - Left: idle perf table; look trims (splat counts, trail strands, stalk steps) at 2-3 levels with ms at 1440x900 drag and before/after shots on one crow-compare page in the vault CR-0W folder, for the owner's pick.
 
+# Outcome (2026-11-17, run 3: idle timings)
+- Method: `perf a` with the HEAD bench script. Before = `scene.ts` and `planets.ts` from 800f00a (the only source files the three cuts touch), after = item-220 HEAD (52b7bf0 code). Runs alternated after, before, before, before, after, after, 90-120 s apart so the bench's own load settles.
+- Machine: on battery all run (AC offline, `powersave` governor, cores at 0.5-1.4 GHz). The no-flag default table measured 12.6 ms drag at 1440x900 against 7.5 ms in run 1: every number below is about 1.7x a plugged-in run.
+- 1-min load at the start of each run: after 1.04, 0.47, 0.40; before about 1.35, 2.50, 0.47. The 2.50 run followed a bench run with no pause; its medians match the other two within 0.6 ms.
+- Median of the three run medians, ms; p95 is the range over the three runs:
+
+| Size | Before drag | After drag | Before rest | After rest | Drag p95 before / after | Rest p95 before / after | Budget |
+|---|---|---|---|---|---|---|---|
+| 1920x1080 | 31.4 | 31.3 | 28.3 | 27.9 | 47-65 / 45-68 | 32-55 / 37-47 | - |
+| 1440x900 | 21.4 | 21.5 | 19.8 | 19.8 | 43-49 / 37-45 | 23-31 / 25-41 | 10 |
+| 707x691 | 19.1 | 18.5 | 18.0 | 17.3 | 40-44 / 31-36 | 21-28 / 22-31 | 16 |
+| 368x812 | 19.1 | 19.0 | 17.6 | 17.5 | 36-39 / 32-36 | 22-27 / 21-23 | 16 |
+
+- Default table (no flag), one run, same state: 16.6, 12.6, 11.3, 11.6 ms drag; 14.3, 11.6, 10.6, 10.7 ms rest.
+- The three cuts give no gain beyond noise: under 0.7 ms at every size, rest included, where the static layer replay should help most.
+- AC1: not met. On battery: 1440x900 is about 20 ms (budget 10), 707x691 about 17-18 ms (budget 16). Scaled by the default-table ratio (7.5 / 12.6), a plugged-in run would land near 11.8-12.8 ms at 1440x900 (miss) and 10.3-11 ms at 707x691 (pass). The scaled figures are estimates.
+- Next probe: check that the static layer cache hits on the `perf` rest path (`t`, `sweep` and `pulse` change every frame there). Re-time plugged in.
+
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-11-17T15:38:55.263753+00:00 | cdx | 692a9fb6005f4d0a96f31fce0fa5a955 | item_220 lit table trims | running |  |  |
+| 2026-11-17T16:07:51.500518+00:00 | cdx | 42084dcb91f84f518f85c3ca10d10e9c | item_220 idle timings | running |  |  |
+| 2026-11-17T15:47:26.896209+00:00 | cdx | 692a9fb6005f4d0a96f31fce0fa5a955 | item_220 lit table trims | succeeded |  |  |
 | 2026-11-17T15:29:43.258801+00:00 | cdx | 96da966c78a04cc895ad543f02105856 | item_220 lit table frame budget | succeeded |  |  |
 
 # Audit 2026-12-08 (reopened)
