@@ -4,7 +4,7 @@
 > Status: In progress
 > Understanding: 90%
 > Confidence: 70%
-> Progress: 70%
+> Progress: 80%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -31,8 +31,8 @@
   - The default table (no flag): stays pixel-identical.
 
 # Acceptance criteria
-- AC1: `scripts/hero-table.mjs perf a` on an idle machine: median under 10 ms at 1440x900 and under 16 ms at 707x691, recorded in this item with before/after.
-- AC2: No flag stays pixel-identical (`scripts/hero-table.mjs hash` vs baseline).
+- AC1: `scripts/hero-table.mjs perf a` on an idle machine, at rest and while spinning, recorded in this item with before/after. The owner picks the trim level from the compare page (budget item_159: 10 ms at 1440x900, 16 ms at 707x691).
+- AC2: The lit table stays pixel-identical for every non-look cut (`scripts/hero-table.mjs hash a` and `rehash a` vs baseline); the no-flag `hash` stays identical too while its code exists.
 - AC3: Real-app shots of `?table=a` (laptop, phone, with injected sessions) match the current look; any difference shown to the owner before commit.
 - AC4: tsc clean, vitest green.
 - AC5 (from item_218): when a device misses the budget, the hero falls back to the plain table; proven by a forced slow run.
@@ -77,9 +77,23 @@
 - Left to reach 10 ms: cache the board and feet per spin value (helps rest, not drag), or look trims (owner pick).
 - AC3: drawScene frames are bit-identical to before, so the real app look is unchanged. AC4: tsc clean, vitest 200 green.
 
+# Outcome (2026-11-17, run 2: owner decisions of the day)
+- Bench: `perf` now reports median/p95 for drag (spin turns every frame) and rest (spin fixed, clock runs) at 1920x1080, 1440x900, 707x691, 368x812. `rehash` draws each frame twice and hashes the second (cache replay path).
+- Baseline hashes (`hash a`, 1440/707/368): `ba3b342ef7cf 6a28a978a7da 6a1df29f82ce`, `4dabf12d3e9b 5d74441b9e42 2a710c4ebb08`, `2459d7dcbf30 c33813a595e7 1098952f02e4`. No flag: `62584df065d8 d1acf6c2c928 3ee0ae2c8e6d`, `f801e4593a30 8334c9dacd95 7a16b095c53d`, `d08021e405bc c64b826e170e dfd67a7071a3`. All unchanged after every commit below, `hash` and `rehash`.
+- Profile at 1440x900 (`prof a`): fillText 22%, drawImage (bloom and flush) 20%, glyph batching (draw, emit, cells, rgba) 18%, put 3%, brokenRing 3%, shadePlanet 2.5%, makeGrid 1.2%.
+- Scale vs hotspot: cells scale with the hero, so the grid is about the same everywhere (1440x900 hero 652x816 = 248x177 cells; fold 248x166; phone 248x172; 1920x1080 hero 1132x996 = 327x165). Pixels at dpr 2 do not: 2.1M at 1440x900, 4.5M at 1920x1080, 0.5M on fold and phone. The JS work is the same per frame; the laptop extra is glyph raster and bloom over 4x the pixels. Scale effect, no laptop-only hotspot.
+- Pixel-identical cuts, committed:
+  - Static layers (hex grid, spokes, radar rings, rim and ticks, lens core, planet feet and stalks, rim footprints) record their cells once and replay while size, spin and colours hold. Helps rest only.
+  - Planet ray cast skips cells whose ray passes outside the body bound (planet, ring, moons, gaps).
+  - Broken ring geometry built once per tilt; the cell grid is reused while its size holds.
+- Perf: the machine was loaded all run (loadavg 3.9 to 5.7, `ps` not allowed in the run). Identical code gave 17.7 and 29.7 ms on two runs, so no before/after ms are claimed. Rerun `perf a` on an idle machine, before (800f00a files) and after.
+- Left: idle perf table; look trims (splat counts, trail strands, stalk steps) at 2-3 levels with ms at 1440x900 drag and before/after shots on one crow-compare page in the vault CR-0W folder, for the owner's pick.
+
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-11-17T15:38:55.263753+00:00 | cdx | 692a9fb6005f4d0a96f31fce0fa5a955 | item_220 lit table trims | running |  |  |
+| 2026-11-17T15:29:43.258801+00:00 | cdx | 96da966c78a04cc895ad543f02105856 | item_220 lit table frame budget | succeeded |  |  |
 
 # Audit 2026-12-08 (reopened)
 - Marked Done but its five commits (10c2251, 96c143f, 52b7bf0, 60c28f1, 557f85e) live only on branch `item-220`, never merged. Main's hero scene has moved on since, so the cuts must be ported onto main and re-measured.
