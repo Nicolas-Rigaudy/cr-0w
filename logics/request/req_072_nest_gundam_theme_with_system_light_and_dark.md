@@ -47,6 +47,7 @@
 3. item_304 gundam tokens and plates (needs 309).
 4. item_305 hero recolour (needs 304).
 5. item_306 HUD charts (needs 304).
+6. item_310 Modern and Cyber themes on the design system (needs 309, after 304).
 Each item runs in its own fresh session from its backlog doc. One screen at a time: show board vs app before moving on.
 
 # Companion docs
@@ -66,6 +67,7 @@ Each item runs in its own fresh session from its backlog doc. One screen at a ti
 - `item_304_nest_gundam_theme_tokens_and_plates`
 - `item_305_nest_gundam_hero_recolour`
 - `item_306_nest_gundam_hud_charts`
+- `item_310_nest_modern_and_cyber_themes_on_the_design_system`
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
