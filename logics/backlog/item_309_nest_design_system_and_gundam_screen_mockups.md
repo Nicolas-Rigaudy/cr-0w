@@ -1,10 +1,10 @@
 ## item_309_nest_design_system_and_gundam_screen_mockups - Nest design system and gundam mockups for every screen
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 100%
 > Complexity: High
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -60,6 +60,9 @@
 - Boards are a style reference: each screen keeps its job and content; components may merge or change when the design system calls for it.
 - Outputs go in the vault (Research/nest-gundam/design-system/), never local/state.
 - Method: HTML mockups rendered headless, overlaid or side by side with real shots; small crops only to keep context low. One screen per review step.
+
+- 26/11: AC1 inventory done (vault design-system/inventory.md). AC2 draft design-system.md and component sheet rendered, waiting for owner OK.
+- 26/11: AC2 design system approved (component set, C-10 chart parts, UI/UX rules 1-24 incl. coherence rules). AC3 all ten screens approved by the owner in both modes (Desk, Ops, Inbox, MRs, Agenda, Reports, Settings, Usage, Chat, Sheets; vault design-system/<screen>/compare.html). AC4 passed: nest-ds/audit.mjs, 72 pages, 0 findings. Coherence pass approved; overview sheets design-system/coherence-{laptop,phone}-dark.png.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
