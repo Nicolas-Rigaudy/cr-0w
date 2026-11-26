@@ -1,0 +1,322 @@
+#!/usr/bin/env python3
+"""Deal watch: poll public deal-site RSS feeds (Pepper-style merchant/price tags) and alert on deals that match a watchlist under a price cap.
+
+  crow-dealwatch run [--dry-run]   read the feeds, alert on new matches (desktop notification + vault note);
+                                   at most hourly, also read the tracked price-comparator product pages
+  crow-dealwatch test "<title>" [price]   show which watch a title would match
+  crow-dealwatch install-timer     write and enable the systemd user timer (every 10 minutes)
+  crow-dealwatch status            last matches and the timer state
+
+Config: local/dealwatch.yaml
+  feeds: [url, ...]                       public RSS feeds (no login)
+  watches:
+    - name: "Ryzen 7 9800X3D"
+      all: ["9800x3d"]                     regexes that must all match the title (case and accent insensitive)
+      exclude: ["pc gamer", "portable"]    regexes that drop the deal
+      max: 300                             price cap in euros; deals without a price still alert, marked "no price"
+  products:                               price-comparator product pages with a schema.org lowPrice (no login)
+    - name: "ROG Strix B850-E"
+      url: https://<price-comparator>/product?id=...
+      max: 255                             alerts when the lowest price is at or under the cap and below the last alert
+Seen deals live in local/state/dealwatch/seen.json; matches are appended to the vault note "Deal watch.md".
+"""
+import argparse
+import datetime as dt
+import fcntl
+import json
+import os
+import re
+import subprocess
+import sys
+import unicodedata
+import urllib.request
+import xml.etree.ElementTree as ET
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import crow_lib  # noqa: E402
+
+CROW_HOME = crow_lib.data_home()
+CONFIG = os.path.join(CROW_HOME, "local", "dealwatch.yaml")
+STATE = os.path.join(CROW_HOME, "local", "state", "dealwatch")
+SEEN = os.path.join(STATE, "seen.json")
+LOCK = os.path.join(STATE, ".lock")
+PEPPER = "{http://www.pepper.com/rss}merchant"
+UA = "Mozilla/5.0 (X11; Linux x86_64) crow-dealwatch"
+PRICES = os.path.join(STATE, "prices.json")
+HISTORY = os.path.join(STATE, "history.jsonl")
+SEEN_KEEP_DAYS = 30
+PRODUCT_EVERY = dt.timedelta(minutes=55)
+
+TIMER = """[Unit]
+Description=crow deal watch
+
+[Timer]
+OnBootSec=2m
+OnUnitActiveSec=10m
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target
+"""
+SERVICE = """[Unit]
+Description=crow deal watch
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=PATH={home}/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart={bin} run
+"""
+
+
+def fold(s):
+    s = unicodedata.normalize("NFKD", s or "")
+    return "".join(c for c in s if not unicodedata.combining(c)).lower()
+
+
+def parse_price(s):
+    m = re.search(r"(\d[\d\s.]*(?:,\d{1,2})?)\s*€", s or "")
+    if not m:
+        return None
+    num = m.group(1).replace(" ", "").replace(" ", "").replace(".", "").replace(",", ".")
+    try:
+        return float(num)
+    except ValueError:
+        return None
+
+
+def load_config():
+    import yaml
+    with open(CONFIG, encoding="utf-8") as fh:
+        cfg = yaml.safe_load(fh) or {}
+    for w in cfg.get("watches", []):
+        w["_all"] = [re.compile(fold(p)) for p in w.get("all", [])]
+        w["_exclude"] = [re.compile(fold(p)) for p in w.get("exclude", [])]
+    return cfg
+
+
+def fetch(url):
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        root = ET.fromstring(r.read())
+    for it in root.iter("item"):
+        merch = it.find(PEPPER)
+        mname = merch.get("name") if merch is not None else ""
+        price = parse_price(merch.get("price") if merch is not None else "")
+        if price is None:
+            price = parse_price(it.findtext("description"))
+        yield {
+            "id": it.findtext("guid") or it.findtext("link"),
+            "title": (it.findtext("title") or "").strip(),
+            "link": it.findtext("link"),
+            "merchant": mname,
+            "price": price,
+            "date": it.findtext("pubDate"),
+        }
+
+
+def match(watches, title, price):
+    t = fold(title)
+    for w in watches:
+        if not w["_all"] or not all(p.search(t) for p in w["_all"]):
+            continue
+        if any(p.search(t) for p in w["_exclude"]):
+            continue
+        cap = w.get("max")
+        if price is not None and cap is not None and price > cap:
+            continue
+        return w
+    return None
+
+
+def low_price(url):
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+                                               "(KHTML, like Gecko) Chrome/130 Safari/537.36"})
+    with urllib.request.urlopen(req, timeout=25) as r:
+        page = r.read().decode("utf-8", "ignore")
+    m = re.search(r'"lowPrice"\s*:\s*"?([0-9.]+)', page)
+    return float(m.group(1)) if m else None
+
+
+def check_products(cfg, dry_run):
+    """Read each tracked product page; return alerts [(name, price, url, previous)]."""
+    try:
+        with open(PRICES, encoding="utf-8") as fh:
+            st = json.load(fh)
+    except (FileNotFoundError, json.JSONDecodeError):
+        st = {}
+    last = st.get("_last_check")
+    if last and dt.datetime.now() - dt.datetime.fromisoformat(last) < PRODUCT_EVERY:
+        return []
+    alerts, now = [], dt.datetime.now().isoformat(timespec="minutes")
+    with open(HISTORY, "a", encoding="utf-8") as hist:
+        for prod in cfg.get("products", []):
+            try:
+                price = low_price(prod["url"])
+            except Exception as e:
+                print(f"product error: {prod['name']}: {e}", file=sys.stderr)
+                continue
+            if price is None:
+                continue
+            rec = st.setdefault(prod["url"], {})
+            prev = rec.get("price")
+            print(f"PRICE {prod['name']}: {fmt_price(price)} (was {fmt_price(prev)})")
+            hist.write(json.dumps({"at": now, "name": prod["name"], "price": price}) + "\n")
+            cap, alerted = prod.get("max"), rec.get("alerted")
+            if cap is not None and price <= cap and (alerted is None or price < alerted):
+                alerts.append((prod["name"], price, prod["url"], prev))
+                rec["alerted"] = price
+            elif alerted is not None and cap is not None and price > cap:
+                rec.pop("alerted")  # back above the cap: the next drop under it alerts again
+            rec["price"] = price
+    st["_last_check"] = now
+    if not dry_run:
+        with open(PRICES + ".tmp", "w", encoding="utf-8") as fh:
+            json.dump(st, fh, indent=1)
+        os.replace(PRICES + ".tmp", PRICES)
+    return alerts
+
+
+def load_seen():
+    try:
+        with open(SEEN, encoding="utf-8") as fh:
+            return json.load(fh)
+    except (FileNotFoundError, json.JSONDecodeError):
+        return {}
+
+
+def save_seen(seen):
+    cutoff = (dt.datetime.now() - dt.timedelta(days=SEEN_KEEP_DAYS)).isoformat()
+    seen = {k: v for k, v in seen.items() if v >= cutoff}
+    tmp = SEEN + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(seen, fh)
+    os.replace(tmp, SEEN)
+
+
+def note_path():
+    d = crow_lib.crow_dir(home=CROW_HOME) or crow_lib.machine_dir(CROW_HOME)
+    return os.path.join(str(d), "Deal watch.md")
+
+
+def fmt_price(p):
+    return f"{p:.2f} €".replace(".", ",") if p is not None else "no price"
+
+
+def notify(w, d):
+    body = f"{fmt_price(d['price'])} · {d['merchant'] or '?'}\n{d['title'][:140]}\n{d['link']}"
+    subprocess.run(["notify-send", "-a", "crow", "-u", "normal", f"Deal: {w['name']}", body], check=False)
+
+
+def append_note(hits, drops=()):
+    path = note_path()
+    new = not os.path.exists(path)
+    with open(path, "a", encoding="utf-8") as fh:
+        if new:
+            fh.write("# Deal watch\n\nDeals that matched the watchlist (local/dealwatch.yaml). Newest at the bottom.\n\n")
+        for w, d in hits:
+            stamp = dt.datetime.now().strftime("%Y-%m-%d %H:%M")
+            fh.write(f"- {stamp} · **{w['name']}** · {fmt_price(d['price'])} · {d['merchant'] or '?'} · "
+                     f"[{d['title'][:120]}]({d['link']})\n")
+        for name, price, url, prev in drops:
+            stamp = dt.datetime.now().strftime("%Y-%m-%d %H:%M")
+            fh.write(f"- {stamp} · **{name}** · {fmt_price(price)} (was {fmt_price(prev)}) · [price comparator]({url})\n")
+
+
+def cmd_run(a):
+    os.makedirs(STATE, exist_ok=True)
+    with open(LOCK, "w") as lk:
+        try:
+            fcntl.flock(lk, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return 0
+        cfg = load_config()
+        seen = load_seen()
+        now = dt.datetime.now().isoformat()
+        hits, errors = [], []
+        for url in cfg.get("feeds", []):
+            try:
+                deals = list(fetch(url))
+            except Exception as e:  # one feed down must not stop the others
+                errors.append(f"{url}: {e}")
+                continue
+            for d in deals:
+                if not d["id"] or d["id"] in seen:
+                    continue
+                seen[d["id"]] = now
+                w = match(cfg.get("watches", []), d["title"], d["price"])
+                if w:
+                    hits.append((w, d))
+        drops = check_products(cfg, a.dry_run)
+        for w, d in hits:
+            print(f"MATCH {w['name']}: {fmt_price(d['price'])} {d['merchant']} {d['title'][:90]} {d['link']}")
+        for e in errors:
+            print(f"feed error: {e}", file=sys.stderr)
+        if a.dry_run:
+            return 0
+        for w, d in hits:
+            notify(w, d)
+        for name, price, url, prev in drops:
+            subprocess.run(["notify-send", "-a", "crow", "-u", "normal", f"Price drop: {name}",
+                            f"{fmt_price(price)} (was {fmt_price(prev)})\n{url}"], check=False)
+        if hits or drops:
+            append_note(hits, drops)
+        save_seen(seen)
+    return 0
+
+
+def cmd_test(a):
+    cfg = load_config()
+    w = match(cfg.get("watches", []), a.title, a.price)
+    print(w["name"] if w else "no match")
+    return 0
+
+
+def cmd_install_timer():
+    d = os.path.join(crow_lib.real_home(), ".config", "systemd", "user")
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, "crow-dealwatch.timer"), "w", encoding="utf-8") as fh:
+        fh.write(TIMER)
+    with open(os.path.join(d, "crow-dealwatch.service"), "w", encoding="utf-8") as fh:
+        fh.write(SERVICE.format(home=crow_lib.real_home(), bin=os.path.realpath(__file__)))
+    for cmd in (["daemon-reload"], ["enable", "--now", "crow-dealwatch.timer"]):
+        subprocess.run(["systemctl", "--user", *cmd], check=True)
+    subprocess.run(["systemctl", "--user", "list-timers", "crow-dealwatch.timer", "--no-pager"])
+    return 0
+
+
+def cmd_status():
+    path = note_path()
+    if os.path.exists(path):
+        lines = [l for l in open(path, encoding="utf-8") if l.startswith("- ")]
+        print(f"{len(lines)} matches in {path}")
+        for l in lines[-10:]:
+            print(l.rstrip())
+    else:
+        print("no matches yet")
+    subprocess.run(["systemctl", "--user", "list-timers", "crow-dealwatch.timer", "--no-pager"])
+    return 0
+
+
+def main():
+    p = argparse.ArgumentParser(prog="crow-dealwatch", description=__doc__.splitlines()[0])
+    sub = p.add_subparsers(dest="cmd", required=True)
+    r = sub.add_parser("run")
+    r.add_argument("--dry-run", action="store_true")
+    t = sub.add_parser("test")
+    t.add_argument("title")
+    t.add_argument("price", nargs="?", type=float)
+    sub.add_parser("install-timer")
+    sub.add_parser("status")
+    a = p.parse_args()
+    if a.cmd == "run":
+        return cmd_run(a)
+    if a.cmd == "test":
+        return cmd_test(a)
+    if a.cmd == "install-timer":
+        return cmd_install_timer()
+    return cmd_status()
+
+
+if __name__ == "__main__":
+    sys.exit(main())
