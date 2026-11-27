@@ -55,3 +55,9 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 
+
+## Round 3 decision (2026-11-27)
+- Layout A: status rail on the left with the vertical track, the work on the right.
+- Verdict scoring: meters look (score1), each area keeps its finding links (F1, F2...).
+- Approve stays an option on the send step, off by default.
+- Not decided, build defaults: extra stages (draft, waiting, re-review) reuse the same track; areas stay Correctness, Security, Product, Tests, Design, Docs.
