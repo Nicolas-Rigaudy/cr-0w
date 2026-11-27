@@ -1,13 +1,14 @@
 ## item_299_core_review_endpoints_over_crow_review_run - Core review endpoints over crow-review-run
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 100%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-11-27 17:13:11
 
 # AI Context
 - Summary: Core endpoints that wrap bin/crow-review-run so Nest can run the review flow.
@@ -55,3 +56,6 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 
+
+# Tasks
+- `task_035_core_review_endpoints_over_crow_review_run`
