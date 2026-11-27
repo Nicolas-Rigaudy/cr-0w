@@ -272,7 +272,7 @@ def switch(name, on):
 
 # --- Nest settings (item_282) ---
 # Engine names mirror ENGINE_THEMES/HEROES/PAGES in tools/nest/nest-modules.ts (a test keeps them equal).
-NEST_THEMES = ["modern", "cyber"]
+NEST_THEMES = ["modern", "cyber", "gundam"]
 NEST_HEROES = ["holotable", "none"]
 NEST_PAGES = ["home", "desk", "ops", "inbox", "mrs", "agenda", "reports"]
 NEST_NAME = re.compile(r"^[a-z][a-z0-9-]*$")
