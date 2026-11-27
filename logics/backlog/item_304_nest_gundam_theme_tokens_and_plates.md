@@ -70,3 +70,4 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 - 2026-11-27 owner review of Home pass 2: laptop Home approved (dark and light). Top Needs tag follows the design system `top` tag style, red stays for failures. Dark tab badges (Ops, Inbox) take a solid fill like the header chips. Phone Home cover and fold inner: no separate mock; use the approved design-system phone list row (Inbox phone mock: tag chip, title, sub, action), no triangle icons. Next screen: Desk, from design-system/desk.
+- 2026-11-27 owner: light top tag uses ink fill (#16171c, light text), not the board's red. Header stays RX blue with yellow underline on every screen; the white header in the Desk light mock is not followed.
