@@ -650,6 +650,8 @@ RUN_SANDBOX = {
                                                 # Nest render and check scripts, mockup generators (AFK 2026-11-24)
                                                 "node scripts/", "node tools/nest/scripts/",
                                                 "python3 scripts/", "python3 -I scripts/",
+                                                # compare page for visual picks (owner OK 2026-11-27)
+                                                "bin/crow-compare",
                                                 "git config user.email",
                                                 # load check before a bench (owner OK 2026-11-17)
                                                 "ps", "top -b", "uptime"] + _FORGE_READ,
@@ -775,7 +777,10 @@ def run_flags(kind, provider="claude", model=None, power=None, continue_run=None
 
 RUN_FOOTER = ("\n\n---\nRun budget: one scope per run (one bug or one acceptance-criteria group). "
               "If {cap} tool calls pass without a confirmed cause or a passing step, stop: report what you checked, "
-              "what you ruled out and the next probe, then end the run. Do not hunt further.\n")
+              "what you ruled out and the next probe, then end the run. Do not hunt further.\n"
+              "Commands: run them from the run's cwd with relative paths, one per call (`npm run x`, "
+              "`node tools/nest/scripts/x.mjs`, `bin/crow-compare f`, `git status`). The allowlist matches these "
+              "prefixes only: absolute paths, `cd ... &&`, `git -C`, `npm --prefix` and `VAR=x cmd` are refused.\n")
 
 
 def run_brief(kind, text):
