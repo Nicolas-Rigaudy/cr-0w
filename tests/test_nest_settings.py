@@ -57,12 +57,12 @@ def test_get_lists_the_defaults_and_the_names_of_on_bricks(hub):
     garden(home)
     got = get(hub)
     assert (got["theme"], got["hero"], got["pages"]) == ("modern", "holotable", [])
-    assert got["known"]["themes"] == ["modern", "cyber", "moss"]
+    assert got["known"]["themes"] == ["modern", "cyber", "gundam", "moss"]
     assert got["known"]["heroes"] == ["holotable", "none", "garden"]
     assert got["known"]["pages"][-1] == "garden" and "home" in got["known"]["pages"]
     assert got["errors"] == []
     (home / "crow.yaml").write_text("version: 1\nmodules:\n  garden: false\n")
-    assert get(hub)["known"]["themes"] == ["modern", "cyber"]
+    assert get(hub)["known"]["themes"] == ["modern", "cyber", "gundam"]
 
 
 def test_set_touches_only_the_nest_lines_and_keeps_comments(hub):
