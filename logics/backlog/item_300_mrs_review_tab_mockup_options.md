@@ -48,6 +48,7 @@
 
 # Notes
 - Generated locally by logics-manager.
+- 2026-11-27 round 3: the unified MR screen mockup is built (`mockups/mrs-review3.html`, layouts A/B/C × 7 states, 3 verdict scorings) along with its renderer (`npm run shots:mrs-review3 -- <vault>/Drafts/mrs-review/r3`) and the compare spec `r3/compare3.json`. The shots, the compare page and the zoom check are still to do: the run could not execute node. Then comes the owner pick (AC2).
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
