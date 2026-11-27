@@ -58,6 +58,13 @@
 
 # Notes
 - Dependencies: item_309 (design system and approved mockups for every screen). Build from those, never from the boards directly.
+- 2026-11-27 Home pass 2 (commits c6b0df7, acff14f). Home only. Other screens untouched. Awaits the owner's OK against home-proposal-mock.html.
+  - Built: the gundam theme is registered (engine themes, fonts, tests). Rail plates use a 10px bottom-right chamfer with a 1px line shell. Needs rows carry part-code tags (R/Q/M/S/T/A/D + row index), with the top tag in the top colour. The heading code is Q-NN. Answer actions are solid accent and the others soft. Sub lines lose dates. Next and Running use the 44px number in reticle corners, and Running has an RX-NN watermark. Separators read as commas. Chat lines are flat with the speaker inline. The composer has accent reticle corners. The header has the mock V-fin, the RX-YY.MM serial tag (laptop only) and 17px nav. Dark state and scope chips take a solid fill.
+  - Gap rows closed: rail rows 1-9 and 12, row 11 (V-fin, serial tag), row 13 and header (dark solid chips, shapes kept).
+  - Still open: the phone cover Needs list (Home phone component, outside .hh) keeps boxed rows and icons. The fold inner compact card takes the rail rules but was not checked against a mockup crop.
+  - Checks: npm test 420/420, tsc clean, shots checks pass, audit:scroll passes in gundam dark and light. npm run build was skipped to keep the live dist untouched. No sloplint in the repo. No glow, no side stripes, 3 fonts (Barlow, Barlow Condensed, B612 Mono).
+  - Contrast measured by shots.mjs (chat sheet, gundam light): mood 5.4:1, cr text 16.4:1, you text 13.9:1, who 5.7:1, chips 9.4:1. Token pairs (computed): dark sub #8d8c94 on #17171a about 5.6:1, dim #a3a2a9 on row #202024 about 6.6:1. Light sub #5f6069 on #f6f5f1 about 6.0:1, ochre #8a6400 on #f6f5f1 about 5.0:1, tag dim #4f5059 on #ecebe6 about 7.0:1.
+  - Shots: local/state/shots/nest-gundam/item304/build/ (home-{laptop,cover,inner}-gundam-{dark,light}.png). Bash cannot write the vault, so the compare page is not built yet.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
