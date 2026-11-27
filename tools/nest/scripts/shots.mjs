@@ -13,7 +13,7 @@ import { spawn } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { chromium } from 'playwright-core'
 
-const USAGE = 'usage: shots.mjs <out_dir> [all|work|perso] [--fixtures] [--gl] [--tabs] [--chat] [--only=inbox,desk] [--rail=320,480]'
+const USAGE = 'usage: shots.mjs <out_dir> [all|work|perso] [--fixtures] [--gl] [--tabs] [--chat] [--only=inbox,desk] [--rail=320,480] [--themes=gundam:dark,gundam:light]'
 const args = process.argv.slice(2)
 const fixtures = args.includes('--fixtures')
 const gl = args.includes('--gl')
@@ -21,8 +21,11 @@ const tabs = args.includes('--tabs')
 // The owner reviews page designs with the butler chat folded; --chat keeps it open.
 const chat = args.includes('--chat')
 const only = args.find((a) => a.startsWith('--only='))?.slice(7).split(',').filter(Boolean)
+// --themes=gundam:dark,gundam:light picks themes and modes (default modern and cyber, mode left to the theme).
+const themes = (args.find((a) => a.startsWith('--themes='))?.slice(9).split(',').filter(Boolean) ?? ['modern', 'cyber'])
+  .map((t) => { const [name, mode = ''] = t.split(':'); return { name, mode, tag: mode ? `${name}-${mode}` : name } })
 const rails = args.find((a) => a.startsWith('--rail='))?.slice(7).split(',').map(Number)
-const [out, scope = ''] = args.filter((a) => a !== '--fixtures' && a !== '--tabs' && a !== '--chat' && a !== '--gl' && !a.startsWith('--only=') && !a.startsWith('--rail='))
+const [out, scope = ''] = args.filter((a) => a !== '--fixtures' && a !== '--tabs' && a !== '--chat' && a !== '--gl' && !a.startsWith('--only=') && !a.startsWith('--themes=') && !a.startsWith('--rail='))
 if (!out || out.startsWith('-') || !['', 'all', 'work', 'perso'].includes(scope) || rails?.some((w) => !(w > 0))) {
   console.error(USAGE)
   process.exit(2)
@@ -232,16 +235,17 @@ async function railShots(browser, theme) {
 
 const browser = await chromium.launch({ headless: true, args: gl ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [] })
 try {
-  for (const theme of ['modern', 'cyber']) {
-    if (rails) { await railShots(browser, theme); continue }
+  for (const { name: themeName, mode, tag: theme } of themes) {
+    if (rails) { await railShots(browser, themeName); continue }
     for (const [size, [w, h]] of Object.entries(SIZES)) {
       const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, timezoneId: 'Europe/Paris' })
-      await ctx.addInitScript(([t, s, g, c]) => {
+      await ctx.addInitScript(([t, s, g, c, m]) => {
         localStorage.setItem('nest.theme', t)
+        if (m) localStorage.setItem('nest.mode', m)
         if (!c) { localStorage.setItem('nest.rail', 'folded'); localStorage.setItem('nest.rail.home', 'folded') }
         if (g) localStorage.setItem('nest.head', 'gl')
         if (s) localStorage.setItem('nest.scope', s)
-      }, [theme, scope, gl, chat])
+      }, [themeName, scope, gl, chat, mode])
       const page = await ctx.newPage()
       if (tabs) {
         await moreSheet(page, `${size}-${theme}`, w)

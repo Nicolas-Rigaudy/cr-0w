@@ -6,7 +6,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import type { Plugin } from 'vite'
 
-export const ENGINE_THEMES = ['modern', 'cyber']
+export const ENGINE_THEMES = ['modern', 'cyber', 'gundam']
 export const ENGINE_HEROES = ['holotable', 'none']
 export const ENGINE_PAGES = ['home', 'desk', 'ops', 'inbox', 'mrs', 'agenda', 'reports']
 const NAME = /^[a-z][a-z0-9-]*$/

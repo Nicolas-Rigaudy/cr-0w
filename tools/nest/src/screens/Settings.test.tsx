@@ -11,7 +11,7 @@ import { barText, paneOf, SettingsPage, type PaneKey } from './Settings'
 
 afterEach(() => { vi.unstubAllGlobals() })
 
-const known: NestKnown = { themes: ['modern', 'cyber'], heroes: ['holotable', 'none'], pages: ['home', 'desk', 'ops', 'inbox', 'mrs', 'agenda', 'reports'] }
+const known: NestKnown = { themes: ['modern', 'cyber', 'gundam'], heroes: ['holotable', 'none'], pages: ['home', 'desk', 'ops', 'inbox', 'mrs', 'agenda', 'reports'] }
 
 async function ready(): Promise<[() => SettingsView, SettingsControl]> {
   let v: SettingsView = { status: 'loading', saving: false }

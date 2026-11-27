@@ -1,6 +1,6 @@
 // Scroll audit: every Nest screen at phone and laptop size, with long content forced in.
 // Fails when content is cut off with no way to scroll to it.
-// Usage: node scripts/scroll-audit.mjs [--only=reports,desk]
+// Usage: node scripts/scroll-audit.mjs [--only=reports,desk] [--themes=gundam:dark,gundam:light]
 // Runs vite dev on fixtures (SHOTS_PORT, default 4318). Never opens a visible window.
 //
 // Each text block of the page (#main; the rail has its own scrolling log) is repeated 30 times, so every list, reader and pane overflows.
@@ -10,6 +10,9 @@ import { spawn } from 'node:child_process'
 import { chromium } from 'playwright-core'
 
 const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7).split(',').filter(Boolean)
+// Each entry is theme[:mode]; default is the saved default theme only.
+const themes = (process.argv.find((a) => a.startsWith('--themes='))?.slice(9).split(',').filter(Boolean) ?? [''])
+  .map((t) => t.split(':'))
 const SCREENS = {
   home: '/', missions: '/missions', detail: '/missions/20261109-build-inbox-filters', inbox: '/inbox',
   review: '/inbox?item=20261109-fix-push-token-refresh/v1', desk: '/desk', mrs: '/mrs', agenda: '/agenda',
@@ -65,9 +68,13 @@ function audit() {
 let bad = 0
 const browser = await chromium.launch({ headless: true })
 try {
-  for (const [size, [w, h]] of Object.entries(SIZES)) {
+  for (const [theme, mode] of themes) for (const [size, [w, h]] of Object.entries(SIZES)) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, timezoneId: 'Europe/Paris' })
-    await ctx.addInitScript(() => { localStorage.setItem('nest.rail', 'folded'); localStorage.setItem('nest.rail.home', 'folded') })
+    await ctx.addInitScript(([t, m]) => {
+      localStorage.setItem('nest.rail', 'folded'); localStorage.setItem('nest.rail.home', 'folded')
+      if (t) localStorage.setItem('nest.theme', t)
+      if (m) localStorage.setItem('nest.mode', m)
+    }, [theme, mode])
     const page = await ctx.newPage()
     for (const [name, path] of Object.entries(SCREENS)) {
       if (only && !only.includes(name)) continue
@@ -76,7 +83,7 @@ try {
       await page.waitForTimeout(500)
       if (name === 'reports') await page.locator('.rrow').first().click().catch(() => {})
       const found = await page.evaluate(audit)
-      for (const f of found) console.log(`${size} ${name}: ${f}`)
+      for (const f of found) console.log(`${theme ? `${theme}${mode ? `-${mode}` : ''} ` : ''}${size} ${name}: ${f}`)
       bad += found.length
     }
     await ctx.close()

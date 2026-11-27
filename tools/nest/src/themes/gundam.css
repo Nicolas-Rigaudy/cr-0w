@@ -1,0 +1,320 @@
+/* Hallmark · v2.0.0 · theme: gundam, by request (item_304) · posture: committed · genre: modern-minimal · scope: app */
+/* Built-in theme gundam (item_304): chamfered armor plates, part-code tags, stencil serials,
+   reticle corners, a blueprint grid. Dark is mauve on graphite; light is the RX white frame with
+   blue actions, yellow marks and red alerts. Component overrides live below the tokens. */
+
+[data-theme='gundam'] {
+  --bg: #0d0d0f;
+  --grid: color-mix(in srgb, #ecebe6 3.5%, transparent);
+  --bg-image: linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0 / 24px 24px;
+  --scan: none;
+  --fg: #ecebe6;
+  --dim: #a3a2a9;
+  --sub: #8d8c94;
+  --panel: #17171a;
+  --panel-solid: #17171a;
+  --line: #2e2e34;
+  --line-2: #3c3c44;
+  --row: #202024;
+  --btn: #202024;
+  --well: #121214;
+  --r-pn: 0;
+  --r-card: 0;
+  --r-row: 0;
+  --r-btn: 0;
+  /* Plates chamfer the top-left and bottom-right corners. */
+  --clip-pn: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+  --clip-btn: polygon(0 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%);
+  --clip-tag: polygon(6px 0, 100% 0, 100% 100%, 0 100%, 0 6px);
+  --ph: #ecebe6;
+  --ph-line: #3c3c44;
+  --row-edge: transparent;
+  --glow: none;
+  --logo-glow: none;
+  --chrome: #2e2e34;
+  --c-quiet: #b99cf2;
+  --chrome-text: #a3a2a9;
+  --dots: var(--bg-image);
+  --accent: #b99cf2;
+  --accent-ink: #17121f;
+  --accent-soft: #2a2336;
+  --mark: #b99cf2;
+  --mark-2: #ecebe6;
+  --serial: color-mix(in srgb, #ecebe6 7%, transparent);
+  --logo: #ecebe6;
+  --logo-lp: #ecebe6;
+  --hdr: #141416;
+  --hdr-ink: #ecebe6;
+  --hdr-dim: #a3a2a9;
+  --c-w: #8fb4ff;
+  --c-n: #f2c230;
+  --c-n-fill: #f2c230;
+  --c-f: #ff6470;
+  --c-d: #86d3a0;
+  --c-b: #8fb4ff;
+  --c-q: #8a8991;
+  --c-s: #5d5c64;
+  --c-t: #b99cf2;
+  --c-o: #e8a06a;
+  --tag-ink: #121214;
+  --focus: #ecebe6;
+  --font-display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --font-head: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --font-body: 'Barlow', system-ui, sans-serif;
+  --font-num: 'B612 Mono', ui-monospace, monospace;
+  --body-size: 14px;
+  --display-case: none;
+  --st-working: #8fb4ff; --st-waiting: #f2c230; --st-idle: #5d5c64; --st-stuck: #e8a06a;
+  --st-failed: #ff6470; --st-done: #86d3a0; --st-planned: #b99cf2; --st-now: #ff6470;
+  color-scheme: dark;
+}
+
+[data-theme='gundam'][data-mode='light'] {
+  --bg: #e3e2dd;
+  --grid: color-mix(in srgb, #1d3a8f 4.5%, transparent);
+  --fg: #16171c;
+  --dim: #4f5059;
+  --sub: #5f6069;
+  --panel: #f6f5f1;
+  --panel-solid: #f6f5f1;
+  --line: #cfcec8;
+  --line-2: #b7b6b0;
+  --row: #ecebe6;
+  --btn: #ecebe6;
+  --well: #ecebe6;
+  --ph: #16171c;
+  --ph-line: #b7b6b0;
+  --chrome: #cfcec8;
+  --c-quiet: #1d3a8f;
+  --chrome-text: #4f5059;
+  --accent: #1d3a8f;
+  --accent-ink: #f6f5f1;
+  --accent-soft: #dfe3ee;
+  --mark: #f5b800;
+  --mark-2: #1d3a8f;
+  --serial: color-mix(in srgb, #1d3a8f 7%, transparent);
+  --logo: #f6f5f1;
+  --logo-lp: #f6f5f1;
+  --hdr: #1d3a8f;
+  --hdr-ink: #f6f5f1;
+  --hdr-dim: #c9d1ea;
+  --hdr-line: #3a54a3;
+  --hdr-row: #28479f;
+  --hdr-edge: #16307a;
+  --hdr-c-n: #f5b800;
+  --hdr-c-f: #ff9aa5;
+  --hdr-c-d: #9fe0b4;
+  --fin-eye: #c8102e;
+  --tty-dark: #16171c;
+  --tty-light: #ecebe6;
+  /* Page ink kept for the theme menu inside the blue header. */
+  --pg-fg: #16171c;
+  --pg-dim: #4f5059;
+  --pg-sub: #5f6069;
+  --pg-line: #cfcec8;
+  --pg-row: #ecebe6;
+  --c-w: #1d3a8f;
+  --c-n: #8a6400;
+  --c-n-fill: #f5b800;
+  --c-f: #c8102e;
+  --c-d: #2c6e45;
+  --c-b: #1d3a8f;
+  --c-q: #63646c;
+  --c-s: #7a7b83;
+  --c-t: #5b3fa6;
+  --c-o: #b4520f;
+  --tag-ink: #f6f5f1;
+  --focus: #1d3a8f;
+  --st-working: #1d3a8f; --st-waiting: #8a6400; --st-idle: #9a9ba2; --st-stuck: #b4520f;
+  --st-failed: #c8102e; --st-done: #2c6e45; --st-planned: #5b3fa6; --st-now: #c8102e;
+  color-scheme: light;
+}
+
+/* Header: V-fin mark before the logo, the current page as an underline, not a fill. */
+[data-theme='gundam'] header.top { background: var(--hdr); border-bottom-color: var(--line); color: var(--hdr-ink); }
+[data-theme='gundam'] header.top .logo { color: var(--logo); font-family: var(--font-display); font-weight: 700; letter-spacing: 0.04em;
+  display: inline-flex; align-items: center; gap: 8px; }
+[data-theme='gundam'] header.top .logo::before {
+  content: ''; width: 22px; height: 16px; flex: none; background: var(--mark);
+  clip-path: polygon(0 0, 30% 12%, 50% 0, 70% 12%, 100% 0, 50% 100%);
+}
+[data-theme='gundam'] .pill { border-radius: 0; font-family: var(--font-head); font-weight: 600; color: var(--hdr-dim); }
+[data-theme='gundam'] .pill:hover { color: var(--hdr-ink); }
+[data-theme='gundam'] .pill[aria-current='page'] { background: none; color: var(--hdr-ink); box-shadow: inset 0 -3px 0 var(--mark); }
+[data-theme='gundam'] .pill[aria-current='page'] .badge-t { color: var(--c-n-fill); }
+[data-theme='gundam'] .accts, [data-theme='gundam'] .clock { color: var(--hdr-dim); font-family: var(--font-num); }
+[data-theme='gundam'] .clock .long { font-family: var(--font-num); color: var(--hdr-ink); letter-spacing: 0.04em; }
+[data-theme='gundam'] .acct .gb { border-radius: 0; }
+
+/* Plates: chamfered, 1px line shell, no stripe on any side. */
+[data-theme='gundam'] :is(.card, .chip, .wchip, .set-card) { border-radius: 0; clip-path: var(--clip-pn); }
+[data-theme='gundam'] .chip { clip-path: var(--clip-tag); }
+[data-theme='gundam'] .hpn { border-radius: 0; clip-path: var(--clip-pn); }
+[data-theme='gundam'] :is(.row, .well, .quote, .wrow, .wrail, .th, .mrow, .urow, .kp, .lp .kpi > div, .ops-nl) { border-left-color: transparent; }
+[data-theme='gundam'] :is(.well, .quote) { border-radius: 0; }
+
+/* Buttons: chamfered bottom-right, condensed caps-free label. */
+[data-theme='gundam'] .btn { border-radius: 0; clip-path: var(--clip-btn); font-family: var(--font-head); font-weight: 600; }
+[data-theme='gundam'] :is(.btn, .pill, .tab):active { transform: translateY(1px); }
+[data-theme='gundam'] :is(.btn, .pill, .tab, .chip):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* Numbers and serials use the mono face only. */
+[data-theme='gundam'] :is(.kpi b, .kp b, .tm, .ops-nowtag) { font-family: var(--font-num); }
+
+/* Ask input: reticle corners, no full outline. */
+[data-theme='gundam'] .home-ask .btn { border-radius: 0; clip-path: var(--clip-btn); }
+[data-theme='gundam'] .tab[aria-current='page'] { border-radius: 0; }
+[data-theme='gundam'] :is(.home-ask, .rl-in) {
+  border-radius: 0; border-color: transparent;
+  background:
+    linear-gradient(var(--mark), var(--mark)) 0 0 / 18px 2px no-repeat,
+    linear-gradient(var(--mark), var(--mark)) 0 0 / 2px 18px no-repeat,
+    linear-gradient(var(--mark), var(--mark)) 100% 100% / 18px 2px no-repeat,
+    linear-gradient(var(--mark), var(--mark)) 100% 100% / 2px 18px no-repeat,
+    var(--well);
+}
+
+/* Light terminal and usage palette. */
+[data-theme='gundam'][data-mode='light'] .tty { --tty-bg: var(--tty-dark); --tty-fg: var(--tty-light); }
+[data-theme='gundam'] .usage { --c1: var(--c-w); --c2: var(--c-o); --c3: var(--c-d); --c4: var(--c-t); }
+
+/* Light header: blue band, light ink; the theme menu keeps the page tokens. */
+[data-theme='gundam'][data-mode='light'] header.top { --fg: var(--hdr-ink); --dim: var(--hdr-dim); --sub: var(--hdr-dim); --line: var(--hdr-line); --row: var(--hdr-row); --btn: var(--hdr-row); border-bottom-color: var(--hdr-edge); }
+[data-theme='gundam'][data-mode='light'] header.top .theme-pop { --fg: var(--pg-fg); --dim: var(--pg-dim); --sub: var(--pg-sub); --line: var(--pg-line); --row: var(--pg-row); --btn: var(--pg-row); }
+[data-theme='gundam'][data-mode='light'] header.top .logo::before {
+  background: linear-gradient(var(--fin-eye), var(--fin-eye)) 50% 30% / 6px 5px no-repeat, var(--mark);
+}
+
+/* No tracked caps at small sizes: labels keep their case in the condensed face. */
+[data-theme='gundam'] :is(.pills, .accts, .rl-mood, .rl-who, .rl-in button, .rl-vert, .lp .tag) { text-transform: none; letter-spacing: 0.01em; }
+[data-theme='gundam'] .pills { font-size: 16px; }
+[data-theme='gundam'] .accts { font-size: 13px; }
+[data-theme='gundam'] .scope-chip { border-radius: 0; clip-path: var(--clip-tag); }
+
+/* Butler rail band: a plate, not the header colour. */
+[data-theme='gundam'] .b-rail { background: var(--panel); }
+
+/* Light header: state marks lighten to read on the blue band. */
+[data-theme='gundam'][data-mode='light'] header.top { --c-n: var(--hdr-c-n); --c-f: var(--hdr-c-f); --c-w: var(--hdr-ink); --c-d: var(--hdr-c-d); --c-b: var(--hdr-ink); }
+
+/* Home rail plates: square rows and icon tiles, chamfered panels. */
+[data-theme='gundam'] :is(.hh-need, .hh-ico, .hh-b, .hh-duo > div, .hh-bar, .hh-slots i) { border-radius: 0; }
+[data-theme='gundam'] .hh-b { clip-path: var(--clip-btn); }
+
+/* No caps anywhere: the base sheet uppercases many small labels; this theme keeps their case. */
+[data-theme='gundam'] body * { text-transform: none !important; letter-spacing: 0.01em !important; }
+
+/* Clipped buttons carry no outline (a border breaks at the chamfer): secondary ones take the soft accent fill. */
+[data-theme='gundam'] .hh-b:not(.p), [data-theme='gundam'] .btn:not(.p, .pri, .x, .xx) { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
+[data-theme='gundam'] .btn.x { border-color: transparent; }
+
+/* ── Home (item_304, home-proposal mock) ─────────────────────────────── */
+[data-theme='gundam'] { --top: #ecebe6; --top-ink: #17171a; --ret: #ecebe6; --bar: #f2c230; }
+[data-theme='gundam'][data-mode='light'] { --top: #c8102e; --top-ink: #f6f5f1; --ret: #1d3a8f; --bar: #f5b800; }
+[data-theme='gundam'] { --clip-pl: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%); }
+
+/* Header: mock V-fin, stencil serial tag, larger nav. */
+[data-theme='gundam'] header.top .logo { font-size: 22px; }
+[data-theme='gundam'] header.top .logo::before { clip-path: polygon(0 0, 50% 60%, 100% 0, 100% 20%, 50% 100%, 0 20%); }
+[data-theme='gundam'] header.top .logo-serial {
+  display: inline-block; flex: none; font: 12px var(--font-num); color: var(--hdr-dim);
+  border: 1px solid var(--hdr-line, var(--line-2)); padding: 2px 6px; margin-left: -2px;
+}
+@media (max-width: 720px) { [data-theme='gundam'] header.top .logo-serial { display: none; } }
+[data-theme='gundam'] .pills { font-size: 17px; }
+/* Dark header: state chips and the scope chip take a solid fill, same shapes. */
+[data-theme='gundam']:not([data-mode='light']) header.top .chips .chip.c-n { background: var(--c-n); border-color: var(--c-n); color: var(--tag-ink); }
+[data-theme='gundam']:not([data-mode='light']) header.top .chips .chip.c-w { background: var(--c-w); border-color: var(--c-w); color: var(--tag-ink); }
+[data-theme='gundam']:not([data-mode='light']) header.top .chips .chip * { color: var(--tag-ink); }
+[data-theme='gundam']:not([data-mode='light']) header.top .scope-chip { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
+
+/* Plates: bottom-right chamfer with a 1px line shell drawn by the background. */
+[data-theme='gundam'] .hpn { position: relative; isolation: isolate; clip-path: var(--clip-pl); background: var(--line); border-color: transparent; }
+[data-theme='gundam'] .hpn::before { content: ''; position: absolute; inset: 1px; z-index: -1; background: var(--panel); clip-path: var(--clip-pl); }
+[data-theme='gundam'] .hh-duo > .hpn, [data-theme='gundam'] .hh-duo > .hpn.hh-run { background: var(--line); }
+[data-theme='gundam'] .hpn-h { border-bottom: 0; padding: 10px 14px 4px; font: 700 20px var(--font-head); color: var(--fg); }
+[data-theme='gundam'] .hpn-h .r { font: 400 13px var(--font-body); }
+[data-theme='gundam'] .hh .hh-code { display: inline; font: 12px var(--font-num); color: var(--sub); }
+[data-theme='gundam'] .hh .hh-open { display: none; }
+[data-theme='gundam'] .hh .hpn-b { gap: 0; padding: 0 14px 6px; }
+
+/* Needs rows: part-code tag, title, button; a line between rows, no box. */
+[data-theme='gundam'] .hh .hh-need, [data-theme='gundam'] .hh.compact .hh-need {
+  grid-template-columns: 52px minmax(0, 1fr) auto; gap: 1px 12px;
+  border: 0; border-top: 1px solid var(--line); background: none; padding: 8px 0;
+}
+[data-theme='gundam'] .hh .hh-need:first-child { border-top: 0; }
+[data-theme='gundam'] .hh .hh-ico {
+  width: 52px; height: auto; padding: 3px 0; background: var(--row); clip-path: var(--clip-btn);
+  font: 700 13px var(--font-num); color: var(--dim); align-self: center;
+}
+[data-theme='gundam'] .hh .hh-ico svg { display: none; }
+[data-theme='gundam'] .hh .hh-ico::after { content: attr(data-code); }
+[data-theme='gundam'] .hh .hh-need.top .hh-ico { background: var(--top); color: var(--top-ink); }
+[data-theme='gundam'] .hh .hh-need .t { font: 600 15px var(--font-body); color: var(--fg); }
+[data-theme='gundam'] .hh .hh-need .m { font: 400 13px var(--font-body); color: var(--sub); }
+[data-theme='gundam'] .hh .hh-need .m1 { display: inline-block; }
+[data-theme='gundam'] .hh .hh-need .m1::first-letter { text-transform: uppercase !important; }
+[data-theme='gundam'] .hh .hh-need .mx { display: none; }
+[data-theme='gundam'] .hh .hh-b, [data-theme='gundam'] .hh .hh-b.p {
+  font: 600 14px var(--font-head); padding: 6px 12px; border: 0; clip-path: var(--clip-btn);
+  background: var(--accent-soft); color: var(--accent);
+}
+[data-theme='gundam'] .hh .hh-b.ans, [data-theme='gundam'] .hh .hh-b.ans.p { background: var(--accent); color: var(--accent-ink); }
+[data-theme='gundam'] .hh .hh-more { font-size: 13px; padding-top: 4px; }
+
+/* Next and Running: label, big number in reticle corners, stencil watermark. */
+[data-theme='gundam'] .hh-duo > .hpn { padding: 10px 14px 12px; gap: 4px; }
+[data-theme='gundam'] .hh-duo .lb { font: 600 15px var(--font-head); color: var(--dim); }
+[data-theme='gundam'] .hh-duo .lb a { font: 400 13px var(--font-body); color: var(--accent); }
+[data-theme='gundam'] .hh-duo .big {
+  align-self: flex-start; max-width: 100%; padding: 2px 8px; margin: 2px 0;
+  font: 700 44px / 1 var(--font-head); color: var(--fg);
+  background:
+    linear-gradient(var(--ret), var(--ret)) 0 0 / 10px 2px no-repeat,
+    linear-gradient(var(--ret), var(--ret)) 0 0 / 2px 10px no-repeat,
+    linear-gradient(var(--ret), var(--ret)) 100% 100% / 10px 2px no-repeat,
+    linear-gradient(var(--ret), var(--ret)) 100% 100% / 2px 10px no-repeat;
+}
+[data-theme='gundam'] .hh-duo .big small { font: 600 18px var(--font-head); color: var(--dim); }
+[data-theme='gundam'] .hh-duo .s { font: 400 13px var(--font-body); color: var(--sub); }
+[data-theme='gundam'] .hh-run::after {
+  content: attr(data-serial); position: absolute; right: 10px; top: 22px; z-index: -1; pointer-events: none;
+  font: 700 54px / 1 var(--font-head); color: var(--serial);
+}
+[data-theme='gundam'] .hh .hh-bar { height: 5px; background: var(--row); }
+[data-theme='gundam'] .hh .hh-bar i { background: var(--bar); }
+[data-theme='gundam'] .hh .hh-slots i { height: 5px; background: var(--row); }
+[data-theme='gundam'] .hh .hh-slots i.on { background: var(--c-w); }
+
+/* No dot-joined meta: separators read as commas. */
+[data-theme='gundam'] :is(.hh, .hh-sum) .sep { font-size: 0; }
+[data-theme='gundam'] :is(.hh, .hh-sum) .sep::before { content: ', '; font-size: 13px; }
+[data-theme='gundam'] .hh-sum { font: 400 13px var(--font-body); color: var(--sub); padding-top: 4px; }
+
+/* Rail state line in the mono face. */
+[data-theme='gundam'] .home-rail .rl-mood { font: 700 12px var(--font-num); }
+
+/* Chat: flat lines with a divider, the speaker inline in condensed bold. */
+[data-theme='gundam'] .hh-chat .rl-log { gap: 0; padding: 0 14px; }
+[data-theme='gundam'] .hh-chat .rl-msg { display: block; max-width: none; align-self: stretch; padding: 7px 0; border-top: 1px solid var(--line); font-size: 14px; }
+[data-theme='gundam'] .hh-chat .rl-msg:first-child { border-top: 0; }
+[data-theme='gundam'] .hh-chat .rl-who { display: inline; margin: 0 6px 0 0; }
+[data-theme='gundam'] .hh-chat .rl-who :is(.dot, .ts) { display: none; }
+[data-theme='gundam'] .hh-chat .rl-who .nm { font-size: 0; }
+[data-theme='gundam'] .hh-chat .rl-who .nm::before { content: attr(data-n); font: 700 14px var(--font-head); color: var(--fg); }
+[data-theme='gundam'] .hh-chat .rl-msg p { display: inline; padding: 0; border: 0; background: none; font: 400 14px / 1.5 var(--font-body); color: var(--fg); }
+[data-theme='gundam'] .hh-chat .rl-msg.you p { color: var(--dim); }
+[data-theme='gundam'] .hh-chat .rl-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+[data-theme='gundam'] .hh-chat .rl-chip { font: 600 14px var(--font-head); border: 0; padding: 4px 10px; clip-path: var(--clip-btn); background: var(--accent-soft); color: var(--accent); }
+[data-theme='gundam'] .hh-chat .rl-clear { border-radius: 0; font: 600 14px var(--font-head); }
+[data-theme='gundam'] .home-rail .rl-in, [data-theme='gundam'] .home-ask {
+  background:
+    linear-gradient(var(--accent), var(--accent)) 0 0 / 10px 2px no-repeat,
+    linear-gradient(var(--accent), var(--accent)) 0 0 / 2px 10px no-repeat,
+    linear-gradient(var(--accent), var(--accent)) 100% 100% / 10px 2px no-repeat,
+    linear-gradient(var(--accent), var(--accent)) 100% 100% / 2px 10px no-repeat,
+    var(--row);
+}
+[data-theme='gundam'] .home-rail .rl-in button { clip-path: var(--clip-btn); border-radius: 0; font: 600 14px var(--font-head); }

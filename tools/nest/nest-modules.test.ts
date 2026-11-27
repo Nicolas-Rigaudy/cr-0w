@@ -22,7 +22,7 @@ describe('nest modules (item_267)', () => {
     const m = collect([row('nest', '')])
     expect(m.errors).toEqual([])
     expect(m.config).toEqual({ theme: 'modern', hero: 'holotable', pages: [] })
-    expect(source(m)).toContain('export const themes = ["modern","cyber"]')
+    expect(source(m)).toContain('export const themes = ["modern","cyber","gundam"]')
   })
 
   it('finds the theme, hero, page and section of an on brick', () => {
@@ -49,7 +49,7 @@ describe('nest modules (item_267)', () => {
 
   it('rejects unknown config values', () => {
     expect(collect([row('nest', '', { theme: 'nope', hero: 'nope', pages: ['home', 'nope'] })]).errors).toEqual([
-      'crow.yaml modules.nest.theme: unknown theme "nope" (known: modern, cyber)',
+      'crow.yaml modules.nest.theme: unknown theme "nope" (known: modern, cyber, gundam)',
       'crow.yaml modules.nest.hero: unknown hero "nope" (known: holotable, none)',
       'crow.yaml modules.nest.pages: unknown page "nope" (known: home, desk, ops, inbox, mrs, agenda, reports)',
     ])

@@ -7,7 +7,7 @@ import {
 } from './settings'
 import { settingsControl, type SettingsView } from './useSettings'
 
-const known: NestKnown = { themes: ['modern', 'cyber'], heroes: ['holotable', 'none'], pages: ['home', 'desk', 'ops', 'inbox'] }
+const known: NestKnown = { themes: ['modern', 'cyber', 'gundam'], heroes: ['holotable', 'none'], pages: ['home', 'desk', 'ops', 'inbox'] }
 const nest = (p: Partial<NestSettings> = {}): NestSettings => ({ file: 'crow.yaml', theme: null, hero: null, pages: null, known, errors: [], ...p })
 const keys = (d: { pages: { key: string; on: boolean }[] }) => d.pages.map((p) => `${p.key}${p.on ? '' : '-'}`).join(' ')
 
