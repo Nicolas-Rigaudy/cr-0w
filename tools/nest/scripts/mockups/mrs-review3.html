@@ -1,0 +1,315 @@
+<!doctype html><meta charset="utf-8"><title>Nest MR screen round 3</title>
+<!-- One MR screen for every MR and step (item_300, round 3). ?v=A|B|C&s=STATE&sc=1|2|3&f=laptop|phone
+     States: review (others' MR, findings step), progress (finding 4 of 9, add-comment box), edits (review my edits),
+     send (apply and send, exact batch), ci (mine waiting on CI), threads (mine, threads to answer), approved.
+     Brief (owner notes, round 2 answer): summary with crow's verdict scored per area, code on the side with one finding
+     at a time inline on its line, add-comment box on any line (plain comment or a question for crow), guided
+     Previous / Next, nothing posts before the final apply-and-send step. Buttons only, no keybinds, chat folded.
+     Data: crow-review-run findings and crow-mrs rows, generic names. -->
+<style>
+*{box-sizing:border-box}
+:root{--bg:#24273a;--fg:#cad3f5;--dim:#a5adcb;--sub:#939ab7;--panel:rgba(30,32,48,.82);--line:#494d64;--row:rgba(54,58,79,.55);--btn:rgba(54,58,79,.75);--well:rgba(24,25,38,.6);
+ --acc:#c6a0f6;--ink:#181926;--w:#7dc4e4;--n:#eed49f;--f:#ed8796;--d:#a6da95;--b:#8aadf4;--t:#8bd5ca;--pop:#1e2030;
+ --dots:radial-gradient(color-mix(in srgb,#494d64 45%,transparent) 1px,transparent 1.2px) 0 0/18px 18px}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:13px/1.45 'Fira Code',ui-monospace,monospace}
+.ok{color:var(--d)}.er{color:var(--f)}.wa{color:var(--n)}.ru{color:var(--w)}.mu{color:var(--sub)}.ac{color:var(--acc)}.bl{color:var(--b)}
+.lap{width:1440px;height:900px;display:flex;flex-direction:column;background:var(--dots),var(--bg);overflow:hidden;position:relative}
+.hdr{height:54px;flex:0 0 auto;display:flex;align-items:center;gap:18px;padding:0 20px;background:rgba(24,25,38,.85);border-bottom:1px solid var(--line);letter-spacing:.08em;font-size:12.5px}
+.logo{font:18px Michroma,sans-serif;color:var(--acc);letter-spacing:.12em}
+.pill{border:1px solid var(--acc);color:var(--acc);border-radius:999px;padding:3px 12px;font-size:11px}
+.nv.on{background:var(--acc);color:var(--ink);padding:5px 10px;border-radius:7px}
+.gauge{display:inline-flex;align-items:center;gap:6px;font-size:11px}.gauge i{display:inline-block;width:56px;height:5px;border-radius:3px;background:linear-gradient(90deg,var(--d) var(--p),#363a4f var(--p))}
+.wrap{flex:1;min-height:0;display:flex;gap:16px;padding:14px 20px 14px}
+.col{display:flex;flex-direction:column;gap:12px;min-height:0;min-width:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#494d64 transparent}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.cap{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--sub);display:flex;justify-content:space-between;gap:8px}
+.crumb{font-size:12px;color:var(--sub)}
+.ttl{font-size:18px;line-height:1.3;color:var(--fg)}.ttl .ref{color:var(--acc)}
+.meta{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--dim)}.meta b{font-weight:500;color:var(--fg)}
+.what{font-size:12.5px;line-height:1.55;color:var(--dim)}
+.role{font-size:11px;padding:1px 8px;border-radius:999px;border:1px solid var(--t);color:var(--t)}.role.mine{border-color:var(--acc);color:var(--acc)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:var(--btn);color:var(--fg);border-radius:8px;padding:6px 12px;font-size:12.5px;white-space:nowrap;cursor:pointer}
+.btn.p{background:var(--acc);border-color:var(--acc);color:var(--ink);font-weight:600}.btn.g{background:transparent}.btn.big{padding:10px 16px;font-size:13.5px}
+.btn.off{opacity:.45}
+.acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+/* where the MR is: one track for every MR */
+.trk{display:flex;gap:6px}
+.stg{flex:1;min-width:0;border:1px solid var(--line);border-radius:9px;padding:6px 10px;display:flex;flex-direction:column;gap:1px;background:var(--well)}
+.stg small{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--sub)}
+.stg span{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stg.dn{border-color:rgba(166,218,149,.45)}.stg.on{border-color:var(--acc);background:rgba(198,160,246,.14);box-shadow:0 0 0 1px rgba(198,160,246,.25)}.stg.todo{border-style:dashed}.stg.todo span{color:var(--sub)}
+.trk.v{flex-direction:column;gap:0}
+.trk.v .stg{flex-direction:row;align-items:center;gap:10px;border:0;border-left:2px solid var(--line);border-radius:0;background:none;padding:6px 0 6px 14px;position:relative}
+.trk.v .stg::before{content:'';position:absolute;left:-6px;top:11px;width:10px;height:10px;border-radius:50%;background:var(--bg);border:2px solid var(--line)}
+.trk.v .stg.dn::before{background:var(--d);border-color:var(--d)}.trk.v .stg.on::before{background:var(--acc);border-color:var(--acc)}
+.trk.v .stg.on{box-shadow:none;background:none}.trk.v .stg small{width:84px;flex:0 0 84px}
+.trk.v .stg.dn{border-left-color:var(--d)}
+.subs{display:flex;flex-direction:column;gap:3px;margin:2px 0 6px 14px;border-left:2px solid var(--line);padding-left:14px}
+.sub{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--dim);padding:3px 8px;border-radius:6px}
+.sub.on{background:rgba(198,160,246,.14);color:var(--fg)}.sub.dn{color:var(--d)}
+.subh{display:flex;gap:4px;flex-wrap:wrap}.subh .sub{border:1px solid var(--line);border-radius:999px;padding:3px 10px}.subh .sub.on{border-color:var(--acc)}.subh .sub.dn{border-color:rgba(166,218,149,.4)}
+/* verdict, three scorings */
+.verd{display:flex;flex-direction:column;gap:6px}
+.vline{font-size:13.5px;color:var(--fg)}
+.m1{display:grid;grid-template-columns:96px 66px 1fr;gap:8px;align-items:center;font-size:12px}
+.seg5{display:flex;gap:2px}.seg5 i{flex:1;height:7px;border-radius:2px;background:#363a4f}
+.m1 .nt{color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fr{color:var(--acc);font-size:11px}
+.m2{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.m2 div{border:1px solid var(--line);border-radius:8px;padding:5px 8px;background:var(--well);display:flex;flex-direction:column;min-width:0}
+.m2 b{font-size:15px;font-weight:600}.m2 small{font-size:11px;color:var(--dim)}.m2 em{font-style:normal;font-size:10.5px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m3{display:flex;flex-direction:column;gap:5px;font-size:12px}
+.m3 div{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.m3 .h{width:104px;flex:0 0 104px;font-size:11px;letter-spacing:.06em}
+.chip{border:1px solid var(--line);border-radius:999px;padding:0 8px;font-size:11.5px;background:var(--well)}
+/* code with inline threads */
+.file{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--well);flex:0 0 auto}
+.fhd{display:flex;align-items:center;gap:10px;padding:8px 12px;background:rgba(54,58,79,.6);font-size:12px;border-bottom:1px solid var(--line);white-space:nowrap}.fhd .r{margin-left:auto}
+.code{overflow-x:auto}
+.ln{display:grid;grid-template-columns:22px 42px 16px 1fr;font-size:12.5px;line-height:21px;white-space:pre}
+.ln .pl{color:transparent;text-align:center}.ln.hov .pl{color:var(--ink);background:var(--w);border-radius:5px;margin:2px 3px;line-height:17px;font-weight:700}
+.ln .n{color:var(--sub);text-align:right;padding-right:8px}.ln.add{background:rgba(166,218,149,.06)}.ln.add .m{color:var(--d)}.ln.del{background:rgba(237,135,150,.08)}.ln.del .m{color:var(--f)}
+.ln.hit{background:rgba(198,160,246,.17)}.ln.hit .n{color:var(--acc)}.ln.hov{background:rgba(125,196,228,.12)}.ln.hov .n{color:var(--w)}
+.fold{font-size:11.5px;color:var(--sub);padding:2px 12px 2px 80px;background:rgba(36,39,58,.8)}
+.kw{color:var(--acc)}.str{color:var(--d)}.cm{color:var(--sub);font-style:italic}.fn{color:var(--b)}
+.th{margin:6px 14px 8px 80px;border:1px solid var(--line);border-radius:10px;background:var(--pop);white-space:normal;font-size:12.5px;line-height:1.55;overflow:hidden}
+.th.open{border-color:var(--acc);box-shadow:0 0 0 1px rgba(198,160,246,.25)}.th.you{border-color:var(--w)}.th.rev{border-color:var(--n)}
+.th .hd{display:flex;align-items:center;gap:8px;padding:7px 12px;font-size:12px;border-bottom:1px solid rgba(73,77,100,.6);white-space:nowrap}.th .hd .r{margin-left:auto}
+.th.mini .hd{border-bottom:0}
+.th .bd{padding:10px 12px;display:flex;flex-direction:column;gap:9px}
+.why{color:var(--dim)}
+.quote{border-left:2px solid var(--acc);background:var(--well);border-radius:0 8px 8px 0;padding:8px 11px;color:var(--fg)}.quote small{display:block;color:var(--sub);font-size:11px;margin-bottom:3px}
+.quote.you{border-left-color:var(--w)}.quote.rev{border-left-color:var(--n)}
+.av{width:20px;height:20px;border-radius:50%;display:inline-grid;place-items:center;font-size:10.5px;font-weight:700;color:var(--ink);flex:0 0 20px}.av.c{background:var(--acc)}.av.y{background:var(--w)}.av.r{background:var(--n)}
+.sev{font-size:11px;padding:1px 7px;border-radius:5px;border:1px solid}.sev.q{color:var(--w)}.sev.s{color:var(--t)}.sev.n{color:var(--sub);border-color:var(--line)}.sev.g{color:var(--d)}
+.ta{background:var(--well);border:1px solid var(--w);border-radius:8px;padding:8px 10px;color:var(--fg);min-height:48px}
+.mini2{font-size:11.5px;color:var(--sub)}
+/* guided track */
+.navb{display:flex;align-items:center;gap:12px}
+.pips{display:flex;gap:4px;flex:1}.pips i{flex:1;max-width:30px;height:6px;border-radius:3px;background:#363a4f}
+.pips i.a{background:var(--d)}.pips i.e{background:var(--b)}.pips i.r{background:#6e738d}.pips i.c{background:var(--acc)}.pips i.y{background:var(--w)}
+.leg{display:flex;flex-wrap:wrap;gap:3px 12px;font-size:11.5px;color:var(--dim)}.leg i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
+/* edits and batch */
+.it{border:1px solid var(--line);border-radius:10px;background:var(--pop);padding:9px 12px;display:flex;flex-direction:column;gap:6px}
+.it.okd{border-color:rgba(166,218,149,.45)}.it.cur{border-color:var(--acc)}
+.it .hd{display:flex;gap:8px;align-items:center;font-size:12px;white-space:nowrap}.it .hd .r{margin-left:auto}
+.it .tx{font-size:12.5px;line-height:1.5}
+.tag{font-size:11px;padding:0 7px;border-radius:5px;background:var(--well);border:1px solid var(--line);color:var(--dim)}
+.tag.e{color:var(--b);border-color:var(--b)}.tag.y{color:var(--w);border-color:var(--w)}.tag.c{color:var(--acc);border-color:var(--acc)}
+.strike{color:var(--sub);text-decoration:line-through}
+.chk{display:flex;align-items:center;gap:10px;font-size:12.5px;padding:7px 10px;border-radius:8px;background:var(--well)}
+.box{width:16px;height:16px;border:1px solid var(--line);border-radius:4px;display:inline-grid;place-items:center;font-size:11px}.box.on{background:var(--d);border-color:var(--d);color:var(--ink)}
+.log{font-size:12px;background:var(--well);border-radius:8px;padding:8px 12px;color:var(--dim);white-space:pre;line-height:1.55;overflow-x:auto}
+.job{display:grid;grid-template-columns:18px 1fr 70px;gap:8px;font-size:12.5px;padding:5px 8px;border-radius:7px}.job:nth-child(odd){background:var(--row)}
+.band{display:grid;grid-template-columns:1.25fr 1fr .8fr 300px;gap:18px;align-items:start}
+.move{border:1px solid var(--acc);border-radius:10px;padding:10px 12px;background:rgba(198,160,246,.08);display:flex;flex-direction:column;gap:8px}
+.move b{font-weight:500}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:12px}.facts small{color:var(--sub);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;align-self:center}
+.dock{flex:0 0 auto;display:flex;align-items:center;gap:14px;padding:10px 20px;background:rgba(24,25,38,.92);border-top:1px solid var(--line)}
+.chatf{position:absolute;right:20px;bottom:14px;z-index:5;display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:rgba(30,32,48,.95);border-radius:999px;padding:6px 14px;font-size:12px;color:var(--dim)}
+.chatf .av{width:16px;height:16px;flex-basis:16px;font-size:9px}
+.lbl{position:absolute;left:20px;bottom:14px;z-index:9;background:var(--n);color:var(--ink);font:11px Michroma,sans-serif;padding:4px 10px;border-radius:6px;letter-spacing:.08em}
+/* phone */
+.duo{display:flex;gap:24px;padding:12px;align-items:flex-start;background:#181926;width:max-content}
+.pw{width:368px}.pcap{font:11.5px Michroma,sans-serif;color:var(--acc);padding:2px 2px 6px;letter-spacing:.06em}
+.ph{width:368px;height:800px;border:1px solid var(--line);border-radius:24px;background:var(--dots),var(--bg);display:flex;flex-direction:column;overflow:hidden;position:relative}
+.ph .top{display:flex;align-items:center;justify-content:space-between;padding:14px 14px 8px}.ph .top .logo{font-size:13px}
+.ph .bd{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;padding:4px 12px 10px;overflow:auto;scrollbar-width:none}
+.ph .pnav{display:flex;justify-content:space-around;border-top:1px solid var(--line);padding:11px 0 14px;font-size:11.5px;color:var(--sub);background:rgba(24,25,38,.92)}.ph .pnav .on{color:var(--acc)}
+.ph .card{padding:11px 12px}.ph .ttl{font-size:15px}.ph .ln{grid-template-columns:34px 12px 1fr;font-size:11px;line-height:18px}.ph .ln .pl{display:none}
+.ph .th{margin:6px 6px 8px}.ph .fold{padding-left:46px}.ph .th .bd{padding:9px 10px}.ph .th,.ph .it .tx{font-size:12px}
+.ph .trk{flex-wrap:wrap}.ph .trk:not(.v) .stg{flex:1 1 30%;padding:5px 8px}.ph .stg span{font-size:11.5px}
+.ph .m1{grid-template-columns:88px 54px 1fr}.ph .m3 .h{width:92px;flex-basis:92px}
+.ph .it .hd{flex-wrap:wrap;white-space:normal;row-gap:4px}.ph .job[style]{grid-template-columns:1fr !important;gap:2px}
+.ph .pdock{flex:0 0 auto;display:flex;gap:8px;align-items:center;padding:9px 12px;border-top:1px solid var(--line);background:rgba(24,25,38,.96)}
+.ph .btn{padding:7px 10px;font-size:12px}
+</style>
+<body><div id="root"></div>
+<script>
+const Q=new URLSearchParams(location.search),V=(Q.get('v')||'A').toUpperCase(),S=Q.get('s')||'review',SC=Q.get('sc')||'1',F=Q.get('f')||'laptop'
+const PH=F==='phone'
+/* ---------- data ---------- */
+const AREAS=['Correctness','Security','Product','Tests','Design','Docs']
+const MRS={
+ r245:{ref:'!245',ti:'Power supply alerts from the telematic box',short:'Power supply alerts',role:'to review',mine:0,au:'dev-b',br:'power-alerts',forge:'GitLab',proj:'api',size:'+612 −14 · 6 files',
+  what:'Turns the box power events into car alerts. Failed opens one, Recovered or TurnedOn acknowledges it, the voltage threshold opens or acknowledges a low-voltage alert. Archived cars get none.',
+  verdict:'Solid. Approve once F1 and F2 are answered.',
+  sc:[[3,'events out of order','F1 F2'],[5,'no new input surface',''],[4,'turn-on cause list','F2'],[2,'3 paths untested','F7'],[3,'copied query, full load','F4 F5'],[4,'wording nits','F8']]},
+ c57:{ref:'#57',ti:'Lock the migration runs',short:'Lock the migration runs',role:'mine',mine:1,au:'you',br:'migration-lock',forge:'GitHub',proj:'cr-0w',size:'+188 −22 · 4 files',
+  what:'A second migration run waits on an advisory lock instead of running beside the first. The lock is released on exit and on crash.',
+  verdict:'Clean. Merge when CI is green.',
+  sc:[[5,'lock released on crash',''],[5,'no new input',''],[5,'no behaviour change',''],[4,'timeout path untested','S1'],[5,'one helper',''],[4,'runbook line missing','S2']]},
+ p239:{ref:'!239',ti:'One helper for the sync loops',short:'One helper for the sync loops',role:'mine',mine:1,au:'you',br:'sync-loops-helper',forge:'GitLab',proj:'api',size:'+96 −141 · 3 files',
+  what:'The role, grant and group sync loops share one diff helper. Reset now drops what the code removed.',
+  verdict:'Good. Two threads from dev-a, both fixable in this MR.',
+  sc:[[5,'reset test fixed',''],[5,'no new input',''],[5,'same behaviour',''],[4,'grants path thin',''],[3,'one loop still copied','T1 T2'],[5,'up to date','']]},
+ a241:{ref:'!241',ti:'Rate limit per client behind the proxy',short:'Rate limit per client',role:'mine',mine:1,au:'you',br:'proxy-rate-limit',forge:'GitLab',proj:'api',size:'+230 −8 · 5 files',
+  what:'Counts requests per client id from the proxy header, not per IP. Limits come from the client settings, with a default of 100 per minute.',
+  verdict:'Ready. Approved, nothing changed since.',
+  sc:[[5,'header checked',''],[4,'header spoofing covered','T3'],[5,'matches the client spec',''],[5,'limits and reset tested',''],[5,'small',''],[5,'README updated','']]}}
+const MRof={review:'r245',progress:'r245',edits:'r245',send:'r245',ci:'c57',threads:'p239',approved:'a241'}
+const M=MRS[MRof[S]]
+// findings of !245: id, severity, title, line, state in the progress step
+const FD=[['F1','q','events out of order: recovery before failure',199,'a'],['F2','q','a new turn-on cause closes the alert',62,'e'],['F3','q','voltage event on a shovelled queue',223,'r'],
+ ['F4','s','second copy of acknowledge_alerts',263,'c'],['F5','s','loads the whole alert history',297,''],['F6','s','last-alert lookup has no status check',58,''],['F7','s','three paths without a scenario',0,''],['F8','n','three wording nits',364,''],['F9','g','history keeps last_modified_by',371,'']]
+const SV={q:'question',s:'suggestion',n:'nit',g:'praise'}
+/* ---------- where the MR is ---------- */
+function stages(){
+ if(M===MRS.r245)return[['dn','Pipeline','✓ passed 4:12'],['on','Review',S==='review'?'crow ready · 9':'you · '+({progress:'4 of 9',edits:'edits',send:'send'})[S]],['todo','Threads','none yet'],['todo','Approval','0 / 1'],['todo','Merge','dev-b']]
+ if(S==='ci')return[['on','Pipeline','◌ running 1:48'],['dn','Review','✓ self-review'],['dn','Threads','none'],['todo','Approval','not needed'],['todo','Merge','you, when green']]
+ if(S==='threads')return[['dn','Pipeline','✓ passed 3:53'],['dn','Review','✓ dev-a'],['on','Threads','2 to answer'],['todo','Approval','0 / 1'],['todo','Merge','you']]
+ return[['dn','Pipeline','✓ passed 4:02'],['dn','Review','✓ dev-a'],['dn','Threads','✓ 4 resolved'],['dn','Approval','✓ 1 / 1'],['on','Merge','ready']]}
+function subs(){
+ if(M===MRS.r245){const i={review:1,progress:1,edits:2,send:3}[S];return[['Summary','read'],['Findings',S==='review'?'9 to decide':'4 of 9'],['Review my edits','5 of 8'],['Apply and send','8 comments']].map((s,k)=>[k<i?'dn':k===i?'on':'',s[0],k<i?'✓':s[1]])}
+ if(S==='threads')return[['on','Replies','1 of 2'],['','Review my edits',''],['','Apply and send','fix + 2 replies']]
+ return null}
+const stg=s=>`<div class="stg ${s[0]}"><small>${s[1]}</small><span>${s[2]}</span></div>`
+const subRow=s=>`<div class="sub ${s[0]}"><span>${s[1]}</span><span class="mu" style="margin-left:auto">${s[2]}</span></div>`
+const trackH=()=>`<div class="trk">${stages().map(stg).join('')}</div>`
+const subH=()=>{const x=subs();return x?`<div class="subh">${x.map(s=>`<span class="sub ${s[0]}">${s[0]==='dn'?'✓ ':''}${s[1]}${s[0]!=='dn'&&s[2]?` <span class="mu">${s[2]}</span>`:''}</span>`).join('')}</div>`:''}
+const trackV=()=>`<div class="trk v">${stages().map(s=>stg(s)+(s[0]==='on'&&subs()?`<div class="subs">${subs().map(subRow).join('')}</div>`:'')).join('')}</div>`
+/* ---------- verdict scoring ---------- */
+const col=v=>v>=4?'var(--d)':v===3?'var(--n)':'var(--f)'
+function verdict(sc=SC){
+ const s=M.sc
+ let body
+ if(sc==='1')body=s.map((x,i)=>`<div class="m1"><span>${AREAS[i]}</span><span class="seg5">${[1,2,3,4,5].map(k=>`<i style="${k<=x[0]?'background:'+col(x[0]):''}"></i>`).join('')}</span><span class="nt">${x[1]}${x[2]?` <span class="fr">${x[2]}</span>`:''}</span></div>`).join('')
+ else if(sc==='2')body=`<div class="m2">${s.map((x,i)=>`<div><small>${AREAS[i]}</small><b style="color:${col(x[0])}">${x[0]}<span class="mu" style="font-size:11px;font-weight:400"> /5</span></b><em>${x[2]?x[2]+' · ':''}${x[1]}</em></div>`).join('')}</div>`
+ else{const g=[['Needs answers','var(--f)',v=>v<=2||v===3&&0],['Worth a look','var(--n)',v=>v===3],['Fine','var(--d)',v=>v>=4]]
+  body=`<div class="m3">${g.map(([h,c,t])=>{const xs=s.map((x,i)=>[x,i]).filter(([x])=>t(x[0]));return `<div><span class="h" style="color:${c}">● ${h}</span>${xs.length?xs.map(([x,i])=>`<span class="chip">${AREAS[i]}${x[2]?` <span class="fr">${x[2]}</span>`:''}</span>`).join(''):'<span class="mu">none</span>'}</div>`}).join('')}</div>`}
+ return `<div class="verd"><div class="cap"><span>crow's verdict</span><span>${M.mine?'self-review':'9 findings'}</span></div><div class="vline">${M.verdict}</div>${body}</div>`}
+/* ---------- header and shared bits ---------- */
+const NAV=['HOME','DESK','OPS','INBOX','MRS','AGENDA','REPORTS']
+const hdr=()=>`<div class="hdr"><span class="logo">CR-0W</span><span class="pill">◈ ALL</span>${NAV.map(n=>`<span class="nv ${n==='MRS'?'on':''}">${n}</span>`).join('')}<span style="margin-left:auto" class="gauge">MAIN <i style="--p:72%"></i> 72%</span><span class="gauge">WORK <i style="--p:41%"></i> 41%</span><span>10:40</span><span>◐</span><span>⚙</span></div>`
+const chatF=()=>`<div class="chatf"><span class="av c">C</span>crow chat<span class="mu">▴</span></div>`
+const lbl=t=>`<div class="lbl">${t}</div>`
+const titleB=(full=1)=>`<div class="crumb">‹ MRs · ${M.proj} · ${M.forge} <span class="role ${M.mine?'mine':''}">${M.role}</span></div><div class="ttl"><span class="ref">${M.ref}</span> ${PH?M.short:M.ti}</div>
+ ${full?`<div class="meta"><span><b>${M.au}</b> · ${M.br} → main</span><span>${M.size}</span></div>`:''}`
+const facts=()=>{const st=stages();return `<div class="facts">${st.slice(0,4).map(s=>`<small>${s[1]}</small><span class="${s[0]==='dn'?'ok':s[0]==='on'?'ac':'mu'}">${s[2]}</span>`).join('')}</div>`}
+/* ---------- code ---------- */
+const L=(n,h,k='add')=>`<div class="ln ${k.includes('ctx')?'':'add'} ${k}"><span class="pl">+</span><span class="n">${n}</span><span class="m">${k.includes('del')?'−':k.includes('ctx')?' ':'+'}</span><span>${h}</span></div>`
+const fold=t=>`<div class="fold">⋯ ${t}</div>`
+const sev=s=>`<span class="sev ${s}">${SV[s]}</span>`
+const file=(path,range,body,extra='')=>`<div class="file"><div class="fhd"><span>${path}</span><span class="mu">${range}</span><span class="r mu">${extra||'open on forge ↗'}</span></div><div class="code">${body}</div></div>`
+const fActs=()=>`<div class="acts"><span class="btn p">✓ Accept</span><span class="btn">✕ Refuse</span><span class="btn">✎ Edit</span><span class="btn">💬 Ask crow</span></div>`
+const finding=(id,s,state,why,post,pat)=>`<div class="th open"><div class="hd"><span class="av c">C</span><span>crow · ${id}</span>${sev(s)}<span class="r mu">${state}</span></div><div class="bd"><div class="why">${why}</div><div class="quote"><small>Comment that will be posted</small>${post}</div>${fActs()}${pat&&!PH?`<div class="mini2">pattern: ${pat}</div>`:''}</div></div>`
+const miniTh=(who,av,txt,st,cls='')=>`<div class="th mini ${cls}"><div class="hd"><span class="av ${av}">${av==='c'?'C':av==='y'?'Y':'A'}</span><span>${who}</span><span style="overflow:hidden;text-overflow:ellipsis">${txt}</span><span class="r ${st[0]}">${st[1]}</span></div></div>`
+const addBox=()=>`<div class="th you"><div class="hd"><span class="av y">Y</span><span>your comment · line 268</span><span class="r mu">draft</span></div><div class="bd"><div class="ta">alerts is a Query here. Does len() work on it?<span class="ac">|</span></div><div class="acts"><span class="btn p">🔍 Ask crow to check</span><span class="btn">Keep as my comment</span><span class="btn g">Cancel</span></div><div class="mini2">crow reads the code and drafts a finding for you to decide.</div></div></div>`
+const F1why='If Recovered (10:05) is handled before its Failed (10:00), the recovery finds no alert. The late failure then opens one that stays open on a car whose power is fine, until the next recovery.'
+const F1post='Question: what happens if the Recovered event is processed before its Failed (retry, redelivery)? The recovery acknowledges nothing, then the late failure opens an alert that stays open until the next recovery. Does the vendor guarantee ordering on this queue?'
+const F4why='acknowledge_alerts in alert_service.py:88 runs the same query and loop. Only the triggered_at filter on line 263 is new. The copies already drift: this one writes history as SYSTEM_USER.'
+const F4post='Suggestion: this repeats acknowledge_alerts (alert_service.py:88) with one more filter. Could acknowledge_alerts take an optional before= and be called here?'
+function codeReview(){
+ return file('domain/car/alert_ops.py','lines 195-205',`${L(195,'    event_type = EventType(event.event_type)','ctx')}${L(197,'    occurred_at = event.occurred_at <span class="kw">or</span> now()')}${L(199,'    <span class="kw">if</span> event_type == POWER_SUPPLY_RECOVERED:','hit')}
+ ${finding('F1','q','to decide',F1why,F1post,'event ordering · seen 2x')}${L(200,'        <span class="fn">_acknowledge_power_alerts</span>(')}${L(201,'            car, POWER_SUPPLY_FAILED,')}${L(202,'            ended_at=occurred_at)')}${L(203,'        <span class="kw">return</span>')}${fold('lines 204-240')}${L(241,'    <span class="kw">if</span> <span class="fn">_is_power_failure_covered</span>(car):')}`)}
+function codeProgress(){
+ return file('domain/car/alert_ops.py','lines 256-270',`${L(256,'<span class="kw">def</span> <span class="fn">_acknowledge_power_alerts</span>(')}${L(257,'        car, alert_type, ended_at):')}${L(258,'    <span class="cm">"""Acknowledge alerts triggered before."""</span>')}${L(260,'    alerts = (session.query(Alert)')}${L(261,'        .filter(Alert.car_id == car.id)')}${L(262,'        .filter(Alert.type == alert_type)')}${L(263,'        .filter(Alert.triggered_at < ended_at))','hit')}
+ ${finding('F4','s','4 of 9',F4why,F4post,'same loop copied instead of one helper · seen 1x')}${L(264,'    <span class="kw">for</span> alert <span class="kw">in</span> alerts:')}${L(265,'        alert.status = AlertStatus.ACKNOWLEDGED')}${L(266,'        alert.acknowledged_at = ended_at')}${L(267,'        history.add(alert, by=SYSTEM_USER)')}${L(268,'    <span class="kw">return</span> <span class="fn">len</span>(alerts)','hov')}${addBox()}`)}
+function codeThreads(){
+ const rev=`<div class="th rev open" style="border-color:var(--n);box-shadow:0 0 0 1px rgba(238,212,159,.2)"><div class="hd"><span class="av r">A</span><span>dev-a · 3h</span><span class="r wa">to answer · 1 of 2</span></div><div class="bd"><div class="quote rev"><small>dev-a wrote</small>Same loop as in sync_grants. One helper for both?</div>
+  <div class="quote"><small>crow's draft reply</small>Yes, both now call _sync_diff(current, wanted, add, remove). Fixed in the next commit.</div>
+  <div class="mini2">Proposed fix, committed on ${M.br} only after the send step:</div>
+  <div class="file" style="border-radius:8px">${L(108,'<span class="kw">def</span> <span class="fn">_sync_diff</span>(current, wanted, add, remove):')}${L(109,'    <span class="kw">for</span> x <span class="kw">in</span> wanted - current: add(x)')}${L(110,'    <span class="kw">for</span> x <span class="kw">in</span> current - wanted: remove(x)')}${L(113,'    <span class="kw">for</span> role <span class="kw">in</span> wanted - current:','del')}${L(113,'    <span class="fn">_sync_diff</span>(current, wanted,')}</div>
+  <div class="acts"><span class="btn p">✓ Use reply and fix</span><span class="btn">Reply only</span><span class="btn">✎ Edit</span><span class="btn">✕ Refuse</span><span class="btn">💬 Ask crow</span></div></div></div>`
+ return file('sync/sync.py','lines 110-124',`${L(110,'<span class="kw">def</span> <span class="fn">sync_roles</span>(client, wanted):')}${L(111,'    current = client.list_roles()')}${L(112,'    <span class="kw">for</span> role <span class="kw">in</span> wanted - current:','hit')}${rev}${L(113,'        client.add_role(role)')}${L(114,'    <span class="kw">for</span> role <span class="kw">in</span> current - wanted:')}${L(115,'        client.remove_role(role)')}${fold('lines 116-39 · 1 more thread')}
+ ${miniTh('dev-a','r','This only forwards to _apply. Inline it?',['wa','to answer · line 40'])}`)}
+/* ---------- the work pane per state ---------- */
+const pipsF=()=>`<div class="pips">${FD.map(f=>`<i class="${S==='review'?(f[0]==='F1'?'c':''):f[4]}"></i>`).join('')}${S==='progress'?'<i class="y"></i>':''}</div>`
+const legend=()=>S==='review'?`<div class="leg"><span><i style="background:var(--acc)"></i>current</span><span><i style="background:#363a4f"></i>9 to decide</span></div>`:`<div class="leg"><span><i style="background:var(--d)"></i>1 accepted</span><span><i style="background:var(--b)"></i>1 edited</span><span><i style="background:#6e738d"></i>1 refused</span><span><i style="background:var(--w)"></i>1 yours</span><span><i style="background:#363a4f"></i>5 to decide</span></div>`
+function guide(){
+ if(S==='review')return{prev:'‹ Summary',next:'Next: F2 ›',info:'Finding 1 of 9'}
+ if(S==='progress')return{prev:'‹ F3',next:'Next: F5 ›',info:'Finding 4 of 9'}
+ if(S==='edits')return{prev:'‹ Findings',next:'Next: apply and send ›',info:'5 of 8 checked',nextOff:1}
+ if(S==='send')return{prev:'‹ My edits',next:'Send 8 comments',info:'nothing is posted yet',p:1}
+ if(S==='threads')return{prev:'‹ Summary',next:'Next: thread 2 ›',info:'Thread 1 of 2'}
+ return null}
+const EDITS=[
+ ['F1','q','alert_ops.py:199','accepted','',F1post,1],
+ ['F2','q','alert_ops.py:62','edited by you','e','Question: a new turn-on cause from a firmware update would close the alert. Can we list the causes that keep power instead?',1,'a cause added to the box firmware later'],
+ ['F4','s','alert_ops.py:263','accepted','',F4post,1],
+ ['F5','s','alert_ops.py:297','edited by you','e','Suggestion: _is_power_failure_covered loads every alert of the car. One query on type and triggered_at, limit 1, is enough.',1],
+ ['F7','s','alerts.feature','accepted','','Suggestion: no scenario covers Recovered before Failed, TurnedOn with WATCHDOG, or BELOW then ABOVE. One each in alerts.feature?',1],
+ ['Y1','q','alert_ops.py:268','crow checked your question','c','Question: alerts is a Query here, so len(alerts) raises TypeError. alerts.count(), or a list first?',0],
+ ['Y2','','alert_ops.py:226','your comment','y','Is the voltage alert acknowledged when the car gets archived? I don\'t see it in the archived path.',0],
+ ['F9','g','alert_ops.py:371','accepted','','Nice: history entries keep last_modified_by, so the audit view shows who acted.',0]]
+function editsPane(){
+ return `<div class="card" style="flex:0 0 auto"><div class="cap"><span>Review my edits · ${M.ref}</span><span>5 of 8 checked</span></div><div class="what">Each comment as it will be posted. Check each one or change it. Nothing is posted yet.</div></div>
+ ${EDITS.map((e,i)=>`<div class="it ${e[6]?'okd':i===5?'cur':''}"><div class="hd"><b style="font-weight:500">${e[0]}</b>${e[1]?sev(e[1]):''}<span class="mu">${e[2]}</span><span class="tag ${e[4]}">${e[3]}</span><span class="r">${e[6]?'<span class="ok">✓ checked</span> <span class="btn g" style="padding:2px 8px">Change</span>':'<span class="btn p" style="padding:3px 10px">✓ Looks good</span> <span class="btn" style="padding:3px 10px">✎ Change</span>'}</span></div>
+ <div class="tx">${e[7]?`<span class="strike">${e[7]}</span> `:''}${e[5]}</div></div>`).join('')}
+ <div class="chk" style="flex:0 0 auto"><span class="mu">▸ 3 refused, not sent: F3, F6, F8</span><span class="btn g" style="margin-left:auto;padding:2px 8px">Show</span></div>`}
+function sendPane(){
+ const items=EDITS.map(e=>`<div class="job" style="grid-template-columns:150px 1fr"><span class="mu">${e[2]}</span><span>${e[5]}</span></div>`).join('')
+ return `<div class="card" style="flex:0 0 auto;border-color:var(--acc)"><div class="cap"><span>Apply and send · exact batch</span><span class="ac">nothing is posted yet</span></div>
+ <div class="what">One review on ${M.forge} ${M.ref}, posted as you: 8 inline comments, in this order.</div><div style="display:flex;flex-direction:column;gap:2px">${items}</div>
+ <div class="chk"><span class="box"></span>Approve the MR in the same review<span class="mu" style="margin-left:auto">off · approve stays your call</span></div>
+ <div class="chk"><span class="box on">✓</span>Mark F1 to F9 handled in the review ledger<span class="mu" style="margin-left:auto">local only</span></div>
+ <div class="acts" style="margin-top:4px"><span class="btn g">‹ Back to my edits</span><span class="btn p big" style="margin-left:auto">Send 8 comments to ${M.ref}</span></div></div>`}
+function ciPane(){
+ return `<div class="card" style="flex:0 0 auto"><div class="cap"><span>Pipeline · run 1182</span><span>started 1:48 ago · usual 4:00</span></div>
+ <div>${[['ok','✓','lint','0:22'],['ok','✓','go vet','0:31'],['ru','◌','go test ./...','1:48'],['mu','·','nest build','queued'],['mu','·','scroll audit','queued']].map(j=>`<div class="job"><span class="${j[0]}">${j[1]}</span><span>${j[2]}</span><span class="mu" style="text-align:right">${j[3]}</span></div>`).join('')}</div>
+ <div class="log">=== RUN   TestMigrationLock/second_run_waits
+--- PASS: TestMigrationLock/second_run_waits (0.41s)
+=== RUN   TestMigrationLock/released_on_crash<span class="ac">▍</span></div></div>
+ <div class="card" style="flex:0 0 auto"><div class="cap"><span>Your move</span><span>none now</span></div><div class="what">Nothing to do. crow pings you when the run ends. On a failure it opens the failing test here with a proposed fix.</div>
+ <div class="acts"><span class="btn">Open run on ${M.forge} ↗</span><span class="btn off">Rerun failed jobs</span><span class="chk" style="padding:4px 10px"><span class="box on">✓</span>Notify me when green</span></div></div>
+ <div class="card" style="flex:0 0 auto"><div class="cap"><span>Self-review</span><span>0 to fix · 2 notes</span></div>
+ ${[['S1','s','the lock timeout path has no test','lock.go:44'],['S2','n','runbook still says to run one at a time','runbooks/migrations.md']].map(x=>`<div class="job" style="grid-template-columns:30px 90px 1fr auto"><b style="font-weight:500">${x[0]}</b>${sev(x[1])}<span>${x[2]}</span><span class="mu">${x[3]}</span></div>`).join('')}
+ <div class="acts"><span class="btn">Fix both in a repo session</span><span class="btn g">Leave them</span></div></div>`}
+function approvedPane(){
+ return `<div class="card" style="flex:0 0 auto;border-color:rgba(166,218,149,.6)"><div class="cap"><span>Ready to merge</span><span class="ok">all checks green</span></div>
+ ${[['Pipeline passed','4:02 · 2h ago'],['Approved by dev-a','1 of 1 · 1h ago'],['4 threads resolved','last by dev-a'],['No commit since the approval',''],['Branch up to date with main','rebased 2h ago']].map(c=>`<div class="chk"><span class="box on">✓</span>${c[0]}<span class="mu" style="margin-left:auto">${c[1]}</span></div>`).join('')}
+ <div class="acts" style="margin-top:4px"><span class="btn p big">Merge on ${M.forge} ↗</span><span class="btn">Open MR ↗</span><span class="mu" style="margin-left:auto;font-size:12px">merge happens on the forge</span></div></div>
+ <div class="card" style="flex:0 0 auto"><div class="cap"><span>Resolved threads · 4</span><span>▸ show all</span></div>
+ ${[['proxy.py:31','dev-a','Trust the header only from the proxy IPs?','fixed in 3f2a1c0'],['limits.py:12','dev-a','Default of 100 in settings, not in code','fixed in 3f2a1c0'],['README.md:88','dev-a','Example still per IP','fixed in 9be04d1'],['test_limits.py:5','dev-a','Reset at the minute edge?','answered']].map(t=>`<div class="job" style="grid-template-columns:130px 1fr auto"><span class="mu">${t[0]}</span><span>${t[2]}</span><span class="ok">${t[3]}</span></div>`).join('')}</div>`}
+function work(){
+ if(S==='review')return codeReview()
+ if(S==='progress')return codeProgress()
+ if(S==='edits')return editsPane()
+ if(S==='send')return sendPane()
+ if(S==='ci')return ciPane()
+ if(S==='threads')return codeThreads()
+ return approvedPane()}
+const moveTxt=()=>({review:['Go through 9 findings','Start: F1'],progress:['Decide F4, then F5 to F9','Accept, refuse, edit or ask'],edits:['Check 3 more comments','then apply and send'],send:['Send the batch','8 comments, one review'],
+ ci:['Nothing to do','crow pings you when green'],threads:['Answer 2 threads from dev-a','fix + replies, sent together'],approved:['Merge on the forge','approved, all green']})[S]
+const navBar=(cls='navb')=>{const g=guide();if(!g)return '';const fnd=['review','progress'].includes(S)
+ return `<div class="${cls}"><span class="btn">${g.prev}</span>${fnd?pipsF():`<span class="mu" style="flex:1;text-align:center">${g.info}</span>`}${fnd?`<span class="mu">${g.info}</span>`:''}<span class="btn ${g.p?'p':''} ${g.nextOff?'off':''}">${g.next}</span></div>`}
+/* ---------- layouts ---------- */
+const LBL={A:'A · STATUS RAIL LEFT, WORK RIGHT',B:'B · TRACK ON TOP, CODE + SIDE PANEL',C:'C · SUMMARY BAND, FULL-WIDTH WORK, DOCK'}
+function lapA(){
+ const mv=moveTxt()
+ const rail=`<div class="col" style="width:350px;flex:0 0 350px"><div class="card">${titleB()}<div class="what">${M.what}</div></div>
+  <div class="card"><div class="cap"><span>Where it is</span><span>${M.forge}</span></div>${trackV()}</div><div class="card">${verdict()}</div></div>`
+ const main=`<div class="col" style="flex:1"><div class="move" style="flex:0 0 auto;flex-direction:row;align-items:center"><span class="ac">▸</span><b>${mv[0]}</b><span class="mu">${mv[1]}</span></div>${work()}</div>`
+ const nb=navBar()
+ return `<div class="lap">${hdr()}<div class="wrap">${rail}<div style="flex:1;display:flex;flex-direction:column;gap:12px;min-width:0">${main}${nb?`<div class="card" style="flex:0 0 auto;padding:10px 14px">${nb}</div>`:''}</div></div>${chatF()}${lbl(LBL.A)}</div>`}
+function lapB(){
+ const mv=moveTxt(),g=guide()
+ const top=`<div style="display:flex;flex-direction:column;gap:10px;padding:14px 20px 0;flex:0 0 auto"><div style="display:flex;align-items:flex-end;gap:20px"><div style="min-width:0">${titleB()}</div></div>${trackH()}${subH()}</div>`
+ const side=`<div class="col" style="width:370px;flex:0 0 370px"><div class="card"><div class="cap"><span>Summary</span><span>${M.size}</span></div><div class="what">${M.what}</div></div><div class="card">${verdict()}</div>
+  <div class="move"><div class="cap" style="color:var(--acc)"><span>Your move</span></div><b>${mv[0]}</b><span class="mu" style="font-size:12px">${mv[1]}</span>
+  ${g?`${['review','progress'].includes(S)?pipsF()+legend():''}<div style="display:flex;gap:8px"><span class="btn big" style="flex:1">${g.prev}</span><span class="btn big ${g.p?'p':''} ${g.nextOff?'off':''}" style="flex:1.4">${g.next}</span></div>`:''}</div></div>`
+ return `<div class="lap">${hdr()}${top}<div class="wrap"><div class="col" style="flex:1">${work()}</div>${side}</div>${chatF()}${lbl(LBL.B)}</div>`}
+function lapC(){
+ const mv=moveTxt()
+ const band=`<div class="card" style="margin:14px 20px 0;flex:0 0 auto"><div class="band"><div style="display:flex;flex-direction:column;gap:6px;min-width:0">${titleB()}<div class="what">${M.what}</div></div><div>${verdict()}</div><div>${facts()}</div>
+  <div class="move"><div class="cap" style="color:var(--acc)"><span>Your move</span></div><b>${mv[0]}</b><span class="mu" style="font-size:12px">${mv[1]}</span></div></div></div>`
+ const sub=subH()
+ const dock=`<div class="dock" style="padding-right:180px">${trackH().replace('class="trk"','class="trk" style="flex:0 0 560px"')}<div style="flex:1;min-width:0">${navBar()}</div></div>`
+ return `<div class="lap">${hdr()}${band}<div class="wrap" style="flex-direction:column;gap:10px">${sub}<div class="col" style="flex:1">${work()}</div></div>${dock}${chatF()}${lbl(LBL.C)}</div>`}
+/* ---------- phone: frame 1 = the MR, frame 2 = the work ---------- */
+const pTop=`<div class="top"><span class="logo">CR-0W</span><span class="mu">◐ ⚙</span></div>`
+const pNav=`<div class="pnav"><span>Home</span><span>Desk</span><span>Ops</span><span>Inbox</span><span class="on">MRs</span></div>`
+const frame=(cap,body,dock='')=>`<div class="pw"><div class="pcap">${cap}</div><div class="ph">${pTop}<div class="bd">${body}</div>${dock}${pNav}</div></div>`
+function phones(){
+ const mv=moveTxt(),g=guide()
+ const dockNav=g?`<div class="pdock"><span class="btn">${g.prev.replace('Previous','Prev')}</span><span class="mu" style="flex:1;text-align:center;font-size:11.5px">${g.info}</span><span class="btn ${g.p?'p':''} ${g.nextOff?'off':''}">${g.next.replace('Next: ','')}</span></div>`:''
+ const moveCard=`<div class="move"><div class="cap" style="color:var(--acc)"><span>Your move</span></div><b>${mv[0]}</b><span class="mu" style="font-size:12px">${mv[1]}</span><span class="btn p">${({review:'Start: F1 ›',progress:'Continue: F4 ›',edits:'Continue: Y1 ›',send:'Review the batch ›',ci:'Open run ↗',threads:'Answer thread 1 ›',approved:'Merge on '+M.forge+' ↗'})[S]}</span></div>`
+ let f1
+ if(V==='A')f1=`<div class="card">${titleB(0)}</div><div class="card">${trackV()}</div>${moveCard}<div class="card">${verdict()}</div>`
+ else if(V==='B')f1=`<div>${titleB(0)}</div>${trackH()}${subH()}${moveCard}<div class="card">${verdict()}</div><div class="card"><div class="what">${M.what}</div></div>`
+ else f1=`<div class="card">${titleB(0)}<div class="what">${M.what}</div>${facts()}</div><div class="card">${verdict()}</div>${moveCard}`
+ const ctx=V==='B'?`<div class="subh">${(subs()||[]).filter(s=>s[0]==='on').map(s=>`<span class="sub on">${s[1]} <span class="mu">${s[2]}</span></span>`).join('')}</div>`:`<div class="crumb">‹ ${M.ref} ${M.short}</div>`
+ const f2=ctx+work()
+ return frame(`${V} · ${M.ref} · the MR`,f1,V==='C'?dockNav:'')+frame(`${V} · ${M.ref} · the work`,f2,dockNav)}
+const PG=PH?`<div class="duo">${phones()}</div>`:({A:lapA,B:lapB,C:lapC})[V]()
+document.getElementById('root').innerHTML=PG
+</script>
