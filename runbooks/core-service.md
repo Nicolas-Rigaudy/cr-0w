@@ -41,6 +41,16 @@
 - Each route refreshes the section it checks first. A failed refresh is a stale view: 409, nothing runs. Accounts with policy `never` are 400.
 - Replies: 200 done, 409 refused (script code 1), 502 failed (code 2), 503 no script runner. Every POST needs the `X-Crow: 1` header (curl tests too). Every run appends one line to `local/state/actions.jsonl` with `actor: owner`, `surface: nest`.
 
+## Review actions (crow-review-run)
+- One route per subcommand. An MR is `{repo, number}`: the registry remote and MR number of an `mrs` row.
+- `GET /api/reviews?repo=<group/name>&number=<n>`: `crow-mrs show` (files, threads, findings, review run with mode, apply). Answers the script JSON as is.
+- `POST /api/reviews/start` (body `{repo, number, mode?, branch?}`, mode `peer|self|threads`): `crow-review-run start`.
+- `POST /api/reviews/decide` (body `{repo, number, finding, decision, note?}`, decision `accept|refuse|edit|chat|pending`): `crow-review-run decide`. edit and chat need a note (script check).
+- `POST /api/reviews/apply` (body `{repo, number}`): `crow-review-run apply`.
+- `POST /api/reviews/actions` (body `{repo, number}`): the pending push and post actions as the script JSON, each with its `hash`.
+- `POST /api/reviews/act` (body `{repo, number, id, hash}`): `crow-review-run act --hash`. A missing hash is 400; a hash that no longer matches is the script's 409.
+- Replies: reads answer the script JSON; writes answer the action log line with the script's last line as `message`. Errors carry the script's stderr text: 409 on exit 1 (refused), 502 otherwise. Writes are logged to `actions.jsonl` (`review_start`, `review_decide`, `review_apply`, `review_act`); reads are not.
+
 ## Sections
 - Store sections: `inbox`, `missions`, `runs`.
 - Script sections, the deck's own `bin/` JSON: `sessions` (crow-sessions), `dispatch` (crow-runs), `usage` (crow-usage), `today` (crow-today), `mrs` (crow-mrs), `checks` (crow-checks), `projects` (crow-registry), `accounts` (crow-accounts), plus `jobs` (systemd timers).
