@@ -33,6 +33,7 @@
 - req_071 -> this slice. Proof: its acceptance criteria.
 
 # Decision framing
+- 2026-11-26 owner round 2 answer (vault CR-0W/Drafts/mrs-review/design-notes.md): no round 2 layout as is. Keep A verdict summary (scored per area), B code beside one finding with the comment inline, C Previous/Next track, add-comment box on any line (plain or ask crow), then review-my-edits and apply-and-send. Scope widened: one MR screen for every MR and state. Next: round 3 options for that unified screen and verdict scoring.
 - Product framing: Not needed
 - Architecture framing: Not needed
 
