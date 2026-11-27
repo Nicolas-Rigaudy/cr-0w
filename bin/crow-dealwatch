@@ -208,6 +208,62 @@ def notify(w, d):
     subprocess.run(["notify-send", "-a", "crow", "-u", "normal", f"Deal: {w['name']}", body], check=False)
 
 
+PSTART, PEND = "<!-- prices:start -->", "<!-- prices:end -->"
+
+
+def price_table(cfg):
+    """Markdown table of tracked products: price now, change since the first check, lowest seen, cap."""
+    rows = {}
+    try:
+        with open(HISTORY, encoding="utf-8") as fh:
+            for line in fh:
+                try:
+                    r = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                rows.setdefault(r["name"], []).append(r)
+    except FileNotFoundError:
+        return ""
+    last = max((r["at"] for rs in rows.values() for r in rs), default="?").replace("T", " ")
+    out = [f"## Prices now", "", f"Lowest shop price per product (ledenicheur), checked hourly. Last check {last}.", "",
+           "| Product | Now | Since first check | Lowest seen | Cap | |", "|---|---|---|---|---|---|"]
+    for prod in cfg.get("products", []):
+        rs = rows.get(prod["name"])
+        if not rs:
+            continue
+        now, first = rs[-1]["price"], rs[0]["price"]
+        low = min(rs, key=lambda r: r["price"])
+        diff = now - first
+        delta = "same" if abs(diff) < 0.01 else f"{'+' if diff > 0 else '-'}{fmt_price(abs(diff))} (from {rs[0]['at'][:10]})"
+        cap = prod.get("max")
+        mark = " ✓ under cap" if cap is not None and now <= cap else ""
+        out.append(f"| {prod['name']} | **{fmt_price(now)}**{mark} | {delta} | {fmt_price(low['price'])} ({low['at'][:10]}) "
+                   f"| {fmt_price(cap) if cap is not None else '-'} | [shops]({prod['url']}) |")
+    return "\n".join(out)
+
+
+def write_price_table(cfg):
+    table = price_table(cfg)
+    if not table:
+        return
+    path = note_path()
+    try:
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+    except FileNotFoundError:
+        text = "# Deal watch\n\nDeals that matched the watchlist (local/dealwatch.yaml). Newest at the bottom.\n\n"
+    block = f"{PSTART}\n{table}\n{PEND}"
+    if PSTART in text and PEND in text:
+        text = text[:text.index(PSTART)] + block + text[text.index(PEND) + len(PEND):]
+    else:
+        head, sep, rest = text.partition("\n\n")
+        intro, sep2, rest2 = rest.partition("\n\n")
+        text = f"{head}\n\n{block}\n\n## Alerts\n\n{intro}\n\n{rest2}"
+    with open(path + ".tmp", "w", encoding="utf-8") as fh:
+        fh.write(text)
+    os.replace(path + ".tmp", path)
+
+
 def append_note(hits, drops=()):
     path = note_path()
     new = not os.path.exists(path)
@@ -261,6 +317,7 @@ def cmd_run(a):
                             f"{fmt_price(price)} (was {fmt_price(prev)})\n{url}"], check=False)
         if hits or drops:
             append_note(hits, drops)
+        write_price_table(cfg)
         save_seen(seen)
     return 0
 
