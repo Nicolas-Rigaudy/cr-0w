@@ -65,7 +65,7 @@ function Msg({ m }: { m: ButlerMsg }) {
   const you = m.role === 'you'
   return (
     <li className={`rl-msg ${you ? 'you' : 'cr'}`}>
-      <span className="rl-who">{you ? '' : <i className="dot" aria-hidden="true" />}{you ? 'you' : 'cr-0w'} · {time(m.ts)}</span>
+      <span className="rl-who">{you ? '' : <i className="dot" aria-hidden="true" />}<b className="nm" data-n={you ? 'You' : 'CR-0W'}>{you ? 'you' : 'cr-0w'}</b><span className="ts"> · {time(m.ts)}</span></span>
       <p>{m.text}</p>
       {m.chips?.length ? (
         <span className="rl-chips">{m.chips.map((c) => <Link key={c.href + c.label} href={c.href} className="rl-chip">{c.label}</Link>)}</span>

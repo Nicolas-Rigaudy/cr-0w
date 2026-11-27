@@ -108,6 +108,7 @@ export function Shell({ active, snap, scope, setScope, rail, badge, children }: 
       <header className="top">
         {badge}
         <Link href="/" className="logo" aria-label="CR-0W home">CR-0W</Link>
+        {snap && <span className="logo-serial num" aria-hidden="true">RX-{String(snap.now.getFullYear() % 100).padStart(2, '0')}.{String(snap.now.getMonth() + 1).padStart(2, '0')}</span>}
         <ScopeChip scope={scope} setScope={setScope} />
         <span className="hdr-sep" aria-hidden="true" />
         <nav className="pills" aria-label="Tabs">

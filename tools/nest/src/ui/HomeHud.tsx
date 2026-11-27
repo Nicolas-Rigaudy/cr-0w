@@ -22,13 +22,24 @@ const SHOWN = 4
 // Minutes until the next event that fill the countdown bar.
 const WINDOW_MIN = 60
 
-function Need({ r, top }: { r: NeedRow; top: boolean }) {
+const pad = (n: number) => String(n).padStart(2, '0')
+
+// A dot separator; the gundam theme reads it as a comma (no dot-joined meta).
+const Sep = () => <span className="sep"> · </span>
+
+// The sub line keeps its first part plain; the rest (dates, accounts) sits in .mx so a theme can drop it.
+function Sub({ text }: { text: string }) {
+  const [lead, ...rest] = text.split(' · ')
+  return <span className="m"><span className="m1">{lead}</span>{rest.length > 0 && <span className="mx"> · {rest.join(' · ')}</span>}</span>
+}
+
+function Need({ r, top, n }: { r: NeedRow; top: boolean; n: number }) {
   return (
     <div className={`hh-need${top ? ' top' : ''}`}>
-      <span className={`hh-ico k-${r.kind}`}>{ICON[r.kind]}</span>
+      <span className={`hh-ico k-${r.kind}`} data-code={`${r.code}-${pad(n)}`}>{ICON[r.kind]}</span>
       <span className="t">{r.title}</span>
-      <Link href={r.href} className={`hh-b${top ? ' p' : ''}`}>{r.action}</Link>
-      <span className="m">{r.sub}</span>
+      <Link href={r.href} className={`hh-b${top ? ' p' : ''}${r.answer ? ' ans' : ''}`}>{r.action}</Link>
+      <Sub text={r.sub} />
     </div>
   )
 }
@@ -56,13 +67,14 @@ export function HomeHud({ snap }: { snap: Snapshot }) {
       <section className="hpn hh-needs" aria-label="Needs you">
         <div className="hpn-h">
           Needs you
+          <span className="hh-code num">Q-{pad(m.needs.length)}</span>
           <span className="r">
-            {m.needs.length > 0 && <span className="c-n">{m.needs.length} open</span>}
+            {m.needs.length > 0 && <span className="c-n hh-open">{m.needs.length} open</span>}
             <Link href="/inbox">Inbox ›</Link>
           </span>
         </div>
         <div className="hpn-b">
-          {m.needs.length ? m.needs.slice(0, SHOWN).map((r, i) => <Need key={r.key} r={r} top={i === 0} />) : <p className="hh-quiet">All quiet, Sir.</p>}
+          {m.needs.length ? m.needs.slice(0, SHOWN).map((r, i) => <Need key={r.key} r={r} top={i === 0} n={i + 1} />) : <p className="hh-quiet">All quiet, Sir.</p>}
           {m.needs.length > SHOWN && <Link href="/inbox" className="hh-more">{m.needs.length - SHOWN} more in Inbox ›</Link>}
         </div>
       </section>
@@ -72,15 +84,15 @@ export function HomeHud({ snap }: { snap: Snapshot }) {
           {nx ? (
             <>
               <span className="big">{time(nx.ev.start)} <small>{nx.ev.title}</small></span>
-              <span className="s">{nx.when}{nx.then ? ` · then ${time(nx.then.start)} ${nx.then.title}` : ''}</span>
+              <span className="s">{nx.when}{nx.then && <><Sep />then {time(nx.then.start)} {nx.then.title}</>}</span>
               <span className="hh-bar"><i style={{ width: `${nx.fill}%` } as CSSProperties} /></span>
             </>
           ) : <span className="s">Nothing left today</span>}
         </div>}
-        <div className="hpn hh-run">
+        <div className="hpn hh-run" data-serial={`RX-${pad(m.working)}`}>
           <span className="lb">Running <Link href="/ops">Ops ›</Link></span>
           <span className="big c-w">{m.working} <small>{live}</small></span>
-          <span className="s">{runs} {runs === 1 ? 'run' : 'runs'} · slots {m.slots.busy}/{m.slots.max}</span>
+          <span className="s">{runs} {runs === 1 ? 'run' : 'runs'}<Sep />slots {m.slots.busy}/{m.slots.max}</span>
           <span className="hh-slots" aria-hidden="true">{Array.from({ length: pips }, (_, i) => <i key={i} className={i < m.slots.busy ? 'on' : ''} />)}</span>
         </div>
       </div>
@@ -99,8 +111,8 @@ export function HomeHudCompact({ snap }: { snap: Snapshot }) {
   ].filter(Boolean)
   return (
     <section className="hpn hh compact" aria-label="Needs you">
-      {first && <Need r={first} top />}
-      <div className="hh-sum"><span>{bits.join(' · ')}</span><Link href="/inbox">Inbox ›</Link></div>
+      {first && <Need r={first} top n={1} />}
+      <div className="hh-sum"><span>{bits.map((b, i) => <span key={b}>{i > 0 && <Sep />}{b}</span>)}</span><Link href="/inbox">Inbox ›</Link></div>
     </section>
   )
 }

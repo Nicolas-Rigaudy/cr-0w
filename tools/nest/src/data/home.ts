@@ -57,7 +57,10 @@ const mins = (iso: string | null | undefined, now: Date) => {
 }
 
 export type NeedKind = 'alert' | 'session' | 'ask'
-export interface NeedRow { key: string; kind: NeedKind; title: string; sub: string; action: string; href: string }
+// code: part-code letter from the kind (gundam tags). answer: the action answers the need (filled button).
+export interface NeedRow { key: string; kind: NeedKind; title: string; sub: string; action: string; href: string; code: string; answer: boolean }
+const CHECK_CODE: Record<string, string> = { review: 'R', mail: 'Q', one_on_one: 'M', sprint: 'S', ritual: 'T' }
+const ANSWER_CHECKS = new Set(['review', 'mail'])
 
 export type RunKind = 'mission' | 'session' | 'run'
 export interface RunRow { key: string; kind: RunKind; title: string; state: string; step?: string; age: string; account: string; waiting: boolean; href: string }
@@ -113,14 +116,15 @@ export function homeModel(snap: Snapshot): HomeModel {
   const needs: NeedRow[] = [
     ...checksOf(sections.checks).map((c): NeedRow => ({
       key: `c:${c.id}`, kind: 'alert', title: c.what, sub: [c.why, c.due].filter(Boolean).join(' · '), action: cap(c.action), href: '/desk',
+      code: CHECK_CODE[c.check] ?? 'A', answer: ANSWER_CHECKS.has(c.check),
     })),
     // setup (item_240): a headless session stuck on a first-run dialog, answered in its Terminal tab.
     ...agents.filter((a) => a.kind === 'session' && (a.state === 'waiting' || a.state === 'setup')).map((a): NeedRow => ({
-      key: `s:${a.pid}`, kind: 'session', title: `${a.project} · ${bare(a)}`, sub: `${a.state === 'setup' ? 'session waits on setup' : 'session waits'} · ${mins(a.started_at, now)} · ${a.account}`, action: 'Answer', href: deskOf(a),
+      key: `s:${a.pid}`, kind: 'session', title: `${a.project} · ${bare(a)}`, sub: `${a.state === 'setup' ? 'session waits on setup' : 'session waits'} · ${mins(a.started_at, now)} · ${a.account}`, action: 'Answer', href: deskOf(a), code: 'D', answer: true,
     })),
     ...asks.map((r): NeedRow => {
       const m = missions.find((x) => x.id === r.mission)
-      return { key: `i:${r.id}`, kind: 'ask', title: r.ask, sub: [m ? title(m) : r.project, r.source, mins(r.created, now)].join(' · '), action: 'Answer', href: '/inbox' }
+      return { key: `i:${r.id}`, kind: 'ask', title: r.ask, sub: [m ? title(m) : r.project, r.source, mins(r.created, now)].join(' · '), action: 'Answer', href: '/inbox', code: 'Q', answer: true }
     }),
   ]
 

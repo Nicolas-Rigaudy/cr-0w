@@ -1182,6 +1182,7 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
   .rl-msg.note { overflow-wrap: anywhere; }
   .rl-code { display: block; margin-top: 4px; padding: 4px 6px; border-radius: 4px; background: rgba(127, 127, 127, 0.14); color: inherit; font: 11px/1.4 'Fira Code', ui-monospace, monospace; text-align: left; user-select: all; }
   .rl-who { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; font: 600 10.5px var(--font-head); letter-spacing: 0.1em; text-transform: uppercase; color: var(--sub); }
+  .rl-who .nm { font-weight: inherit; }
   .rl-who .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--c-d); }
   .rl-chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .rl-chip {
@@ -1256,6 +1257,7 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
   .hh-sum { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font: 600 10.5px var(--font-head); letter-spacing: 0.06em; text-transform: uppercase; color: var(--sub); }
   .hh-sum span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .hh-sum a { margin-left: 0; flex: none; }
+  .hh-code, .logo-serial { display: none; }
   [data-theme='cyber'] .hh-need, [data-theme='cyber'] .hh-ico, [data-theme='cyber'] .hh-duo > div, [data-theme='cyber'] .hh-b { border-radius: 0; }
 
   /* Framed Home panels (item_259 follow-up, board panels B): the rail and the Fold side show the
