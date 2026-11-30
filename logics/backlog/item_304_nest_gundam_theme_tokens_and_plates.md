@@ -107,6 +107,12 @@
   - Phone: list with tiles, kind tabs and one plate. ?id= opens the report as a page with the Copy bar.
   - Data: titleOf, statsOf, metaOf, dayOf and commas read display values from the report text. AFK fails are not in the data, so AFK shows 3 stat cards. Summaries keep the data's capitals.
   - Checks: vitest 453 passed, tsc clean, audit:scroll passes for reports, reports-retro and reports-detail in gundam dark and light.
+- 2026-11-30 Settings (design-system/settings). Compare: vault Research/nest-gundam/item304/build/settings/compare.html.
+  - Laptop: panes plate with code tags (LOOK, PAGE, MODS, GEN) and EDIT on a dirty pane. Look: three theme plates with line previews and ON, Mode and Hero segments. Pages: fixed Home, handle, number, arrows and On/Off, footer with Discard and Save.
+  - Phone: pane list with chevrons; a pane opens as a page with stacked theme plates, full-width segments and a Discard/Save bar when dirty.
+  - Data: the fixture crow.yaml theme follows the device theme (keptTheme). No saved time in SettingsView, so the footer reads Nothing to save instead of Saved 16:02.
+  - SettingsGundam reads Settings.tsx consts at render time only (circular import).
+  - Checks: vitest 456 passed, tsc clean, audit:scroll passes for settings in gundam dark and light.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |

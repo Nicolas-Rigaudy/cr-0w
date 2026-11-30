@@ -354,7 +354,7 @@ export function fixtureSource(missions: Mission[] = MISSIONS, inbox: InboxItem[]
     actions,
     now: () => now,
     butler: fixtureButler(now, BUTLER_SEED),
-    settings: fixtureSettings(now),
+    settings: fixtureSettings(now, FIXTURE_KNOWN, { theme: keptTheme() }),
     ...(bricks && {
       modules: async () => bricks.modules,
       brickSection: async (source: string) => brickBodies.get(source) ?? NO_SECTION,
@@ -505,6 +505,11 @@ type NestYaml = Record<'theme' | 'hero' | 'pages', unknown>
 
 // In-memory crow.yaml modules.nest with the checks of crow-modules set nest (an unknown name
 // answers 400 and writes nothing). A hero or pages save starts a build that passes on the second poll.
+// The demo crow.yaml carries the theme the device shows, so Settings marks it ON.
+function keptTheme(): string | null {
+  try { return globalThis.localStorage?.getItem('nest.theme') ?? null } catch { return null }
+}
+
 export function fixtureSettings(now: Date, known: NestKnown = FIXTURE_KNOWN, conf: Partial<NestYaml> = {}): SettingsApi {
   const yaml: NestYaml = { theme: conf.theme ?? null, hero: conf.hero ?? null, pages: conf.pages ?? null }
   let served = 1

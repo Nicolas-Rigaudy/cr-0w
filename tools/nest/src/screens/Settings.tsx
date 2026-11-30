@@ -7,7 +7,8 @@ import { useSettings, type ModeStore, type SettingsControl, type SettingsView } 
 import { ALL_TABS } from '../modules/nav'
 import { Link, useQuery } from '../router'
 import { PANE_ICONS, TabIcon } from '../ui/icons'
-import { MODES, paintMode, paintTheme, readKeptMode, setMode, setTheme, unpaintMode, unpaintTheme, type Mode } from '../ui/theme'
+import { MODES, paintMode, paintTheme, readKeptMode, setMode, setTheme, unpaintMode, unpaintTheme, useTheme, type Mode } from '../ui/theme'
+import { SettingsG } from './SettingsGundam'
 
 // Nest settings (item_284, board D): panes in a sidebar on laptop, a pane list on phone.
 // Edits stay in a draft until Save; theme and mode preview live, hero and pages need a build.
@@ -25,12 +26,12 @@ const THEME_HINTS: Record<string, string> = {
   modern: 'Soft purple on dark, the default',
   cyber: 'Neon green and pink on black',
 }
-const MODE_HINTS: Record<Mode, string> = {
+export const MODE_HINTS: Record<Mode, string> = {
   auto: 'Follows the system light or dark setting',
   light: 'Always light on this device',
   dark: 'Always dark on this device',
 }
-const PAGE_HINTS: Record<string, string> = {
+export const PAGE_HINTS: Record<string, string> = {
   home: 'Always on',
   desk: 'Sessions, runs and picks',
   ops: 'Missions and the run timeline',
@@ -39,8 +40,8 @@ const PAGE_HINTS: Record<string, string> = {
   agenda: 'Calendar of the day',
   reports: 'Weekly and daily rollups',
 }
-const title = (k: string) => k.charAt(0).toUpperCase() + k.slice(1).replace(/-/g, ' ')
-const pageLabel = (k: string) => ALL_TABS.find((t) => t.key === k)?.label ?? title(k)
+export const title = (k: string) => k.charAt(0).toUpperCase() + k.slice(1).replace(/-/g, ' ')
+export const pageLabel = (k: string) => ALL_TABS.find((t) => t.key === k)?.label ?? title(k)
 
 export function paneOf(q: string | null, laptop: boolean): PaneKey | null {
   const p = PANES.find((x) => x.key === q)?.key
@@ -212,7 +213,7 @@ function Pages({ v, ctl }: { v: SettingsView; ctl: SettingsControl }) {
 }
 
 // Panes that land with later items: what they will hold, no controls yet.
-const LATER: Record<'modules' | 'general', Array<[string, string]>> = {
+export const LATER: Record<'modules' | 'general', Array<[string, string]>> = {
   modules: [
     ['Brick switches', 'Turn a brick on or off from here'],
     ['What each brick adds', 'Its pages, sections, hero and theme'],
@@ -265,9 +266,13 @@ function Head({ pane, icon }: { pane: PaneKey; icon: boolean }) {
   )
 }
 
-const href = (p: PaneKey) => `/settings?pane=${p}`
+export const href = (p: PaneKey) => `/settings?pane=${p}`
 
-export function SettingsPage({ v, ctl, pane, laptop }: { v: SettingsView; ctl: SettingsControl; pane: PaneKey | null; laptop: boolean }) {
+export function SettingsPage(p: { v: SettingsView; ctl: SettingsControl; pane: PaneKey | null; laptop: boolean }) {
+  return useTheme() === 'gundam' ? <SettingsG {...p} /> : <SettingsCyber {...p} />
+}
+
+function SettingsCyber({ v, ctl, pane, laptop }: { v: SettingsView; ctl: SettingsControl; pane: PaneKey | null; laptop: boolean }) {
   const dirty = (p: PaneKey) => !!v.base && !!v.draft && paneDirty(v.base, v.draft, p)
   if (laptop) {
     const cur = pane ?? 'look'
