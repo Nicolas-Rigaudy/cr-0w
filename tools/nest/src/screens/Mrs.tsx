@@ -7,6 +7,8 @@ import { ago, time } from '../format'
 import { deskOpening, navigate, useQuery } from '../router'
 import { Sheet, type Confirm } from '../ui/Sheet'
 import { useMedia } from '../ui/useMedia'
+import { useTheme } from '../ui/theme'
+import { MrsG } from './MrsGundam'
 
 // The MRs page (item_225, board round 2 option C): three deck panes (to review, mine,
 // merged today) and a tabbed detail of the picked MR.
@@ -384,7 +386,11 @@ function Off({ d }: { d: MrsData }) {
   return <div className="desk mrs"><div className="mhead"><h1>MRs</h1></div><div className="empty">{d.off ? 'The forge module is off.' : 'No MR open on your forges.'}</div></div>
 }
 
-export function Mrs({ snap, refresh }: { snap: Snapshot; refresh: () => Promise<void> }) {
+export function Mrs(p: { snap: Snapshot; refresh: () => Promise<void> }) {
+  return useTheme() === 'gundam' ? <MrsG {...p} /> : <MrsCyber {...p} />
+}
+
+function MrsCyber({ snap, refresh }: { snap: Snapshot; refresh: () => Promise<void> }) {
   const m = useMrs(snap, refresh)
   const laptop = useMedia(LAPTOP)
   if (m.all.off) return <Off d={m.all} />

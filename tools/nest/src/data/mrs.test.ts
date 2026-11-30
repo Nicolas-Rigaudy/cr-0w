@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import stateMrs from '../../fixtures/states/mrs.json'
-import { countsOf, hitsOf, mrOf, mrsOf, needsYou, onlyProject, patternsFor } from './mrs'
+import { countsOf, hitsOf, mrOf, mrSub, mrsOf, mrsTag, needsYou, onlyProject, patternsFor } from './mrs'
 import { scopeSnapshot } from './scope'
 import type { Snapshot } from './feed'
 import type { SectionBody } from './types'
@@ -74,5 +74,24 @@ describe('MRs mapping (item_225)', () => {
     const work = mrsOf(scopeSnapshot(s, 'work').sections.mrs, NOW)
     expect(work.mine.map((m) => m.ref)).toEqual(['!239', '!241'])
     expect(work.branches).toHaveLength(1)
+  })
+})
+
+describe('MRs gundam tags (item_304)', () => {
+  const d = mrsOf(body(stateMrs), NOW)
+  const by = (r: string) => [...d.review, ...d.mine, ...d.merged].find((m) => m.ref === r)!
+  it('tags review, pipeline state and merged rows', () => {
+    expect(mrsTag(by('!242'))).toEqual({ tag: 'REVW', tone: 't' })
+    expect(mrsTag(by('!239'))).toEqual({ tag: 'FAIL', tone: 'f' })
+    expect(mrsTag(by('!241'))).toEqual({ tag: 'PASS', tone: 'd' })
+    expect(mrsTag(by('#57'))).toEqual({ tag: 'RUN', tone: 'w' })
+    expect(mrsTag(by('!235'))).toEqual({ tag: 'MRGD', tone: 'd' })
+  })
+  it('says what holds each MR in the sub line', () => {
+    expect(mrSub(by('!242'))).toBe('api, dev-a, CI passed')
+    expect(mrSub(by('!239'))).toBe('api, CI failed, 2 open threads')
+    expect(mrSub(by('!241'))).toBe('api, waiting on review')
+    expect(mrSub(by('#57'))).toBe('cr-0w, CI running')
+    expect(mrSub(by('!235'), '11:42')).toBe('api, merged 11:42')
   })
 })

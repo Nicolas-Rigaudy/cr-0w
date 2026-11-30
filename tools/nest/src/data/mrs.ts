@@ -135,3 +135,29 @@ export const reviewPrompt = (m: Mr) => `/review ${m.url || `${m.project} ${m.ref
 export const threadsPrompt = (m: Mr) => `/review-threads ${m.url || `${m.project} ${m.ref}`}`
 export const reviewLabel = (m: Mr) => `review-${m.project}-${m.number}`
 export const branchPrompt = (b: MrBranch) => `/mr ${b.branch}`
+
+// Gundam text tags (item_304, design-system/mrs). Tones are the state fills: t review, f failed,
+// d passed or merged, w running, q quiet.
+export type MrTone = 'w' | 'n' | 'f' | 'd' | 'q' | 't' | 'x'
+export function mrsTag(m: Mr): { tag: string; tone: MrTone } {
+  if (m.merged_at) return { tag: 'MRGD', tone: 'd' }
+  if (m.role !== 'AUTHOR') return { tag: 'REVW', tone: 't' }
+  if (m.draft) return { tag: 'DRFT', tone: 'q' }
+  switch (m.pipeline) {
+    case 'failed': return { tag: 'FAIL', tone: 'f' }
+    case 'passed': return { tag: 'PASS', tone: 'd' }
+    case 'running': return { tag: 'RUN', tone: 'w' }
+    default: return { tag: 'OPEN', tone: 'q' }
+  }
+}
+export const JOB_TAG: Record<MrJob['state'], string> = { passed: 'PASS', failed: 'FAIL', running: 'RUN', none: 'NEXT', skipped: 'SKIP', manual: 'HOLD' }
+
+const CI_SAY: Record<Pipeline, string> = { passed: 'CI passed', failed: 'CI failed', running: 'CI running', none: '' }
+// The row sub line: project, then the author on review rows, then what holds the MR.
+export function mrSub(m: Mr, merged?: string): string {
+  if (m.merged_at) return [m.name, merged && `merged ${merged}`].filter(Boolean).join(', ')
+  const threads = m.threads_open ? `${m.threads_open} open thread${m.threads_open > 1 ? 's' : ''}` : ''
+  if (m.role !== 'AUTHOR') return [m.name, m.author, m.draft ? 'draft' : CI_SAY[m.pipeline], threads].filter(Boolean).join(', ')
+  if (m.pipeline === 'passed' && !m.threads_open) return [m.name, m.draft ? 'draft' : 'waiting on review'].join(', ')
+  return [m.name, m.draft && 'draft', CI_SAY[m.pipeline], threads].filter(Boolean).join(', ')
+}

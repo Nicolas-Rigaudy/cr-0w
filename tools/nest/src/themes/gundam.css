@@ -946,3 +946,115 @@
 [data-theme='gundam'] .og-page .pbar { position: sticky; bottom: 0; z-index: 5; display: flex; gap: 12px; margin: 0 -16px; padding: 12px 16px; background: var(--bg); }
 [data-theme='gundam'] .og-page .pbar .btn { flex: 1 1 40%; min-height: 44px; }
 [data-theme='gundam'] .og-m .og-tick.odd { display: none; }
+
+/* ── MRs (item_304, design-system/mrs) ── */
+/* Laptop: header row (title, M-00, project segment, summary); three list plates on the left
+   third, the picked MR on the right two thirds with underline tabs and the actions at the bottom.
+   Phone: one plate with section headers; the MR as a page with ‹ MRs and a 44px bar. */
+[data-theme='gundam'] .og-tag[data-tone='t'] { background: var(--c-t); }
+[data-theme='gundam'] .og-tag[data-tone='x'] { background: var(--row); color: var(--dim); box-shadow: inset 0 0 0 1px var(--line); }
+[data-theme='gundam'] .mg .ref { font: 400 0.85em var(--font-num); color: var(--sub); }
+
+/* List rows: tag 52, bold ref and title over the sub line, age on the right. */
+[data-theme='gundam'] .mg-list { display: flex; flex-direction: column; }
+[data-theme='gundam'] .mg-row {
+  all: unset; box-sizing: border-box; display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 0 12px; align-items: center;
+  min-height: 56px; padding: 6px 8px; border-top: 1px solid var(--line); cursor: pointer;
+}
+[data-theme='gundam'] .mg-list > .mg-row:first-child { border-top: 0; }
+[data-theme='gundam'] button.mg-row:hover { background: var(--row); }
+[data-theme='gundam'] .mg-row.on, [data-theme='gundam'] button.mg-row.on:hover { background: var(--accent-soft); }
+[data-theme='gundam'] .mg-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+[data-theme='gundam'] .mg-row.br { cursor: default; }
+[data-theme='gundam'] .mg-age { font: 400 13px var(--font-num); color: var(--sub); white-space: nowrap; }
+[data-theme='gundam'] .og-ph .mg-sort { all: unset; cursor: pointer; margin-left: auto; align-self: center; font: 400 13px var(--font-body); color: var(--accent); }
+[data-theme='gundam'] .og-ph .mg-sort:hover { text-decoration: underline; }
+[data-theme='gundam'] .og-ph .mg-sort:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* Detail: title row, meta, underline tabs on a row well, tab body, bottom actions. */
+[data-theme='gundam'] .mg-det { gap: 12px; }
+[data-theme='gundam'] .mg-tabs { display: flex; gap: 0; padding: 0 4px; background: var(--row); }
+[data-theme='gundam'] .mg-tabs button { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; font: 600 15px var(--font-head); color: var(--dim); white-space: nowrap; }
+[data-theme='gundam'] .mg-tabs button:hover { color: var(--fg); }
+[data-theme='gundam'] .mg-tabs button.on { color: var(--fg); box-shadow: inset 0 -2px 0 var(--accent); }
+[data-theme='gundam'] .mg-tabs button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+[data-theme='gundam'] .mg-tabs .n { font: 400 12px var(--font-num); color: inherit; }
+[data-theme='gundam'] .mg-body { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+[data-theme='gundam'] .mg-fx { display: flex; flex-wrap: wrap; gap: 12px 56px; margin: 0; }
+[data-theme='gundam'] .mg .og-sum .sep::before { content: ', '; white-space: pre; }
+[data-theme='gundam'] .mg-fx div { min-width: 0; }
+[data-theme='gundam'] :is(.mg-fx, .mg-kv) dt { font: 400 12px var(--font-num); color: var(--sub); }
+[data-theme='gundam'] :is(.mg-fx, .mg-kv) dd { margin: 4px 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 15px var(--font-body); color: var(--fg); }
+[data-theme='gundam'] .mg-pv { display: inline-flex; align-items: center; gap: 8px; }
+[data-theme='gundam'] .mg-sec { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+[data-theme='gundam'] .mg-h3 { display: flex; align-items: baseline; gap: 8px; margin: 0; font: 700 16px var(--font-head); color: var(--fg); }
+[data-theme='gundam'] .mg-h3 .pc { font: 400 13px var(--font-num); color: var(--fg); }
+[data-theme='gundam'] .mg-h3 .side { margin-left: auto; font: 400 13px var(--font-body); color: var(--sub); }
+
+/* Pipeline: stage boxes joined by a line; passed hatched, failed red, next or skipped dashed. */
+[data-theme='gundam'] .mg-stages { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 20px; }
+[data-theme='gundam'] .mg-st { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; padding: 8px 10px; box-sizing: border-box; border: 1.5px solid var(--sub); background: var(--panel); }
+[data-theme='gundam'] .mg-st + .mg-st::before { content: ''; position: absolute; left: -21.5px; width: 20px; top: 50%; border-top: 1.5px solid var(--line-2); }
+[data-theme='gundam'] .mg-st[data-s='passed'] { background: repeating-linear-gradient(135deg, var(--line-2) 0 1.5px, var(--panel) 1.5px 6px); }
+[data-theme='gundam'] .mg-st[data-s='running'] { border-color: var(--accent); background: repeating-linear-gradient(135deg, var(--accent-soft) 0 1.5px, var(--panel) 1.5px 6px); }
+[data-theme='gundam'] .mg-st[data-s='failed'] { border-color: var(--c-f); }
+[data-theme='gundam'] .mg-st:is([data-s='none'], [data-s='skipped'], [data-s='manual']) { border-style: dashed; border-color: var(--dim); }
+[data-theme='gundam'] .mg-st .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 14px var(--font-num); color: var(--fg); }
+[data-theme='gundam'] .mg-st .sv { font: 400 13px var(--font-num); color: var(--dim); white-space: nowrap; }
+[data-theme='gundam'] .mg-st[data-s='failed'] .sv { color: var(--c-f); }
+[data-theme='gundam'] .mg-st :is(.nm, .sv) { position: relative; padding: 0 2px; background: var(--panel); min-width: 0; }
+[data-theme='gundam'] .og-m .mg-st { flex-direction: column; align-items: flex-start; gap: 2px; }
+[data-theme='gundam'] .mg-flog { margin: 0; padding: 10px 12px; max-height: 200px; overflow: auto; background: var(--well); box-shadow: inset 0 0 0 1px var(--c-f); font: 400 13px / 1.5 var(--font-num); color: var(--fg); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Threads: OPEN tag, mono place and author, the comment. */
+[data-theme='gundam'] .mg-ths { display: flex; flex-direction: column; }
+[data-theme='gundam'] .mg-th { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 0 12px; align-items: start; padding: 10px 0; border-top: 1px solid var(--line); }
+[data-theme='gundam'] .mg-ths > .mg-th:first-child { border-top: 0; padding-top: 2px; }
+[data-theme='gundam'] .mg-th .tm { font: 400 12px var(--font-num); color: var(--sub); }
+[data-theme='gundam'] .mg-th .tb { margin-top: 2px; font: 400 14px / 1.45 var(--font-body); color: var(--fg); overflow-wrap: anywhere; }
+
+/* Patterns: ledger table, HIT rows on accent-soft. */
+[data-theme='gundam'] .mg-pat { width: 100%; border-collapse: collapse; font: 400 13px var(--font-num); color: var(--fg); }
+[data-theme='gundam'] .mg-pat th { padding: 6px 8px; text-align: right; font: 400 12px var(--font-num); color: var(--sub); border-bottom: 1px solid var(--line); }
+[data-theme='gundam'] .mg-pat td { padding: 8px; text-align: right; border-top: 1px solid var(--line); white-space: nowrap; }
+[data-theme='gundam'] .mg-pat :is(th, td):first-child { text-align: left; white-space: normal; }
+[data-theme='gundam'] .mg-pat tr.hit td { background: var(--accent-soft); }
+[data-theme='gundam'] .mg-pat .pt { display: flex; align-items: center; gap: 12px; font: 500 14px var(--font-body); }
+[data-theme='gundam'] .mg-pat .og-tag { flex: none; }
+[data-theme='gundam'] .mg-note { font: 400 13px var(--font-body); color: var(--sub); }
+
+/* Bottom actions: primary, soft, the note on the right. */
+[data-theme='gundam'] .mg-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); }
+[data-theme='gundam'] .mg-foot .mg-note { margin-left: auto; }
+[data-theme='gundam'] .og .btn:disabled { opacity: 0.55; cursor: default; }
+
+@media (min-width: 1200px) {
+  [data-theme='gundam'] .og.og-lp.mg-lp { grid-template-columns: minmax(360px, 1fr) minmax(0, 2fr); }
+  [data-theme='gundam'] .og.og-lp.mg-lp .og-head .og-seg { margin-left: 8px; }
+  [data-theme='gundam'] .mg-lp .mg-det { min-height: max(640px, calc(100vh - 132px)); }
+}
+
+/* Phone: full-width project tabs, one list plate with section headers, wrapping titles. */
+[data-theme='gundam'] .mg-one { gap: 0; }
+[data-theme='gundam'] .mg-grp + .mg-grp { margin-top: 8px; }
+[data-theme='gundam'] .mg-sh { display: flex; align-items: baseline; gap: 8px; margin: 0; padding: 8px 4px 6px; border-bottom: 1px solid var(--line); font: 700 17px var(--font-head); color: var(--fg); }
+[data-theme='gundam'] .mg-sh .n { font: 400 13px var(--font-num); color: var(--fg); }
+[data-theme='gundam'] .og-m .mg-row { grid-template-columns: 48px minmax(0, 1fr) auto; gap: 0 10px; padding: 8px 4px; }
+[data-theme='gundam'] .og-m .mg-row .og-tag { width: 48px; }
+[data-theme='gundam'] .og-m .mg-row .og-rt b { white-space: normal; overflow-wrap: anywhere; }
+[data-theme='gundam'] .og-m .mg-row .og-go { min-height: 44px; }
+[data-theme='gundam'] .og-m.mg .og-head .og-sum { font-size: 13px; }
+[data-theme='gundam'] .og-page.mg .og-dh { align-items: flex-start; }
+[data-theme='gundam'] .og-page.mg .og-dh .og-go { min-height: 44px; }
+[data-theme='gundam'] .mg-tl { display: flex; align-items: center; gap: 10px; min-width: 0; }
+[data-theme='gundam'] .mg-tl .og-tag { flex: none; }
+[data-theme='gundam'] .mg-kv { padding: 10px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+[data-theme='gundam'] .og-m .mg-stages { gap: 12px; }
+[data-theme='gundam'] .og-m .mg-st { padding: 6px 6px; min-width: 0; }
+[data-theme='gundam'] .og-m .mg-st .sv { font-size: 12px; font-weight: 700; }
+[data-theme='gundam'] .og-m .mg-st + .mg-st::before { left: -13.5px; width: 12px; }
+[data-theme='gundam'] .og-m .mg-st .nm { font-size: 13px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-theme='gundam'] .og-m .mg-pat .pt { gap: 8px; }
+/* HIT reads as a yellow fill with dark ink in light, as the mock draws it. */
+[data-theme='gundam'][data-mode='light'] .mg .og-tag[data-tone='n'] { background: var(--c-n-fill); color: #121214; }
+[data-theme='gundam'] .mg-pat .og-tag[data-tone='x'] { box-shadow: none; }

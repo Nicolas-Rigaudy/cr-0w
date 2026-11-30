@@ -90,6 +90,12 @@
   - Phone: stat strip, Now/Queue/Lanes/Totals tabs (Now by default while lanes are live), Now plate O-04 with the next-slot well. A lane opens as a page: ‹ Ops, 2-column facts, run report, sticky 44px buttons. Every other axis label hides.
   - Checks: vitest 432 passed, tsc clean, audit:scroll passes for ops and ops-lane in gundam dark and light. shots.mjs and scroll-audit.mjs know ops and ops-lane (/ops?run=w-shop).
   - Gaps vs mock: the first axis label is left aligned, so the first gap reads shorter. Week view keeps the cyber week grid inside the plate. The fold layout has no mock.
+- 2026-11-30 MRs (design-system/mrs). Owner asked for the next screen after Ops. Compare: vault Research/nest-gundam/item304/build/mrs/compare.html.
+  - `Mrs` renders `MrsG` (screens/MrsGundam.tsx) in gundam and the cyber screen otherwise. Both share `useMrs`. `mrsTag()`, `mrSub()` and `JOB_TAG` (data/mrs.ts) give the text tag and tone (REVW, FAIL, PASS, RUN, DRFT, OPEN, MRGD), the row sub line and the stage states.
+  - Gundam laptop: head M-00 with a project switch and a comma summary. Plates To review M-01, Mine M-02 (Newest first toggle, branch rows with Open MR) and Merged today M-03. Detail plate: tag, Open on forge, ⋯ menu, meta line, underline tabs (Overview, Threads, Pipeline, Patterns), left-packed facts, pipeline stages, failure well, threads, two buttons and the note. Patterns tab: ledger table with HIT rows.
+  - Phone: one plate with section headers and project tabs, no row picked. An MR opens as a page: ‹ MRs, Forge, tag line, tabs without Pipeline, 2-column facts, stages (names clip), sticky 44px buttons.
+  - Checks: vitest 440 passed, tsc clean, audit:scroll passes for mrs in gundam dark and light. shots.mjs knows mrs-detail (/mrs?mr=239). Zoom crops of the stages and HIT tags read clearly in both modes.
+  - Gaps vs mock: deploy dev reads SKIP (mock NEXT) and sonar has no duration, both from fixture data. Light HIT tags take the yellow fill with dark ink, scoped to MRs.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
