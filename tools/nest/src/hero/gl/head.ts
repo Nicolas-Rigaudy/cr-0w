@@ -5,6 +5,7 @@
 // for the fin, the bloom and the arms.
 
 import { BLUR_FS, COPY_FS, glKit, type Prog } from './common'
+import { DEFAULT_HEAD, type HeadPalette } from './palette'
 
 type RGB = [number, number, number]
 interface V3 { x: number; y: number; z: number }
@@ -96,10 +97,15 @@ uniform vec3 uPos,uF,uR,uU;uniform float uFocal;uniform vec2 uC;uniform float uR
 uniform float uYaw,uPitch,uTilt,uBlink,uMouth,uEyeS;uniform int uMood;uniform vec3 uTip,uHoldCol,uEye;uniform float uEyeK;uniform vec2 uGaze;
 uniform vec4 uPA[40],uPB[40];uniform int uNP;uniform vec4 uBound;uniform vec4 uOcta;uniform vec4 uHoldS;
 uniform float uScan,uShimmer,uFrame;
+// Theme palette (HEAD_PAL order): shell lo/hi, groove, inset, glass, grille, trim lo/hi, eye, highlight, glow, frame, crest, shadow.
+uniform vec3 uK[14];
 layout(location=0) out vec4 oCol;layout(location=1) out vec4 oAux;
 #define C3(r,g,b) (vec3(r,g,b)/255.)
 const vec3 LIGHT=vec3(-0.55,0.75,-0.6)/1.1068;
-const vec3 PUR=C3(192.,92.,255.),WHT=C3(255.,236.,255.),CY=C3(46.,242.,255.),FR=C3(79.,195.,255.);
+#define PUR uK[8]
+#define WHT uK[9]
+#define CY uK[10]
+#define FR uK[11]
 const float PI=3.14159265;
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float cov(float d){return clamp(0.55-d*0.95,0.,1.);}
@@ -137,8 +143,8 @@ float eyes(vec2 p){
 }
 vec3 rotY(vec3 p,float a){float c=cos(a),s=sin(a);return vec3(p.x*c-p.z*s,p.y,p.x*s+p.z*c);}
 vec3 rotX(vec3 p,float a){float c=cos(a),s=sin(a);return vec3(p.x,p.y*c-p.z*s,p.y*s+p.z*c);}
-void groove(float lum,out int g,out vec3 c,out float a){g=0;c=C3(44.,32.,96.);a=0.28+0.2*lum;}
-void hull(float lum,float under,float k,out int g,out vec3 c,out float a){float L=clamp(lum*0.72+under*0.35+0.03+k,0.,0.76);g=ramp(L);c=mix(mix(C3(52.,36.,112.),C3(220.,196.,255.),L),CY,under*0.7);a=0.5+0.5*L;}
+void groove(float lum,out int g,out vec3 c,out float a){g=0;c=uK[2];a=0.28+0.2*lum;}
+void hull(float lum,float under,float k,out int g,out vec3 c,out float a){float L=clamp(lum*0.72+under*0.35+0.03+k,0.,0.76);g=ramp(L);c=mix(mix(uK[0],uK[1],L),CY,under*0.7);a=0.5+0.5*L;}
 void headShade(vec3 n,vec3 d,out int g,out vec3 c,out float a){
   vec3 loc=rotX(rotY(n,-uYaw),-uPitch);
   float lum=max(0.,dot(n,LIGHT)),rim=pow(1.-max(0.,-dot(n,d)),2.2),under=clamp(-n.y*0.8+0.25,0.,1.)*rim;
@@ -147,7 +153,7 @@ void headShade(vec3 n,vec3 d,out int g,out vec3 c,out float a){
     if(r<=0.4){
       if(r>0.33){g=11;c=mix(FR,WHT,0.2+lum*0.45);a=0.7+0.3*lum;return;}
       if(r>0.29){groove(lum,g,c,a);return;}
-      if(r>0.13){float an=atan(loc.y,loc.z);if(mod(floor((an+PI)/(PI/6.)),2.)>0.5){g=4;c=C3(60.,46.,130.);a=0.5;}else{g=6;c=mix(FR,CY,0.35);a=0.5+0.35*lum;}return;}
+      if(r>0.13){float an=atan(loc.y,loc.z);if(mod(floor((an+PI)/(PI/6.)),2.)>0.5){g=4;c=uK[3];a=0.5;}else{g=6;c=mix(FR,CY,0.35);a=0.5+0.35*lum;}return;}
       g=9;c=mix(CY,WHT,0.35);a=0.95;return;}}
   if(front>0.1){
     float u=loc.x*23.,v=-loc.y*23.,t=-radians(uTilt);
@@ -156,14 +162,14 @@ void headShade(vec3 n,vec3 d,out int g,out vec3 c,out float a){
     if(vs<0.){
       float ke=eyes(cuv),kg=grille(cuv);
       if(ke>0.12&&ke>=kg){g=int(clamp(7.+floor(ke*4.4+0.5),7.,11.));c=mix(mix(PUR,WHT,ke*ke*0.75),uEye,0.9*uEyeK);a=0.55+0.45*ke;return;}
-      if(kg>0.12){g=int(clamp(7.+floor(kg*4.4+0.5),7.,11.));c=mix(C3(120.,96.,200.),WHT,kg*0.35);a=0.55+0.45*kg;return;}
+      if(kg>0.12){g=int(clamp(7.+floor(kg*4.4+0.5),7.,11.));c=mix(uK[5],WHT,kg*0.35);a=0.55+0.45*kg;return;}
       float sh=pow(max(0.,dot(n,normalize(LIGHT+vec3(0,0,-1)))),24.);
       if(sh>0.25){g=2;c=mix(FR,WHT,0.5);a=0.35*sh+0.1;return;}
       float gl=clamp(lum*0.32+0.1,0.,0.34),s=floor(u+0.5)+floor(v+0.5);
-      g=(s-3.*trunc(s/3.))==0.?12:ramp(gl);c=mix(C3(70.,50.,150.),FR,0.25);a=0.34+0.3*lum;return;}
+      g=(s-3.*trunc(s/3.))==0.?12:ramp(gl);c=mix(uK[4],FR,0.25);a=0.34+0.3*lum;return;}
     if(vs<0.9){g=6;c=mix(FR,CY,0.5);a=0.75;return;}
   }
-  if(abs(lon)<0.055&&loc.y>0.3){g=9;c=mix(FR,WHT,0.25+lum*0.45);a=0.6+0.4*lum;return;}
+  if(abs(lon)<0.055&&loc.y>0.3){g=9;c=mix(uK[12],WHT,0.25+lum*0.45);a=0.6+0.4*lum;return;}
   if(abs(lon)<0.1&&loc.y>0.3){groove(lum,g,c,a);return;}
   if(loc.y<-0.62&&loc.y>-0.92&&abs(lon)<0.75){float row=floor((-0.62-loc.y)/0.075);if(mod(row,2.)>0.5)groove(lum,g,c,a);else hull(lum,under,0.05,g,c,a);return;}
   if(abs(loc.y-0.62)<0.03){groove(lum,g,c,a);return;}
@@ -180,11 +186,11 @@ vec3 sceneN(vec3 p){const vec2 k=vec2(1,-1)*0.003;
 void armShade(vec3 n,vec3 d,float m,out int g,out vec3 c,out float a){
   bool fin=m>9.;if(fin)m-=10.;
   float lum=max(0.,dot(n,LIGHT)),rim=pow(1.-max(0.,-dot(n,d)),2.2),under=clamp(-n.y*0.8+0.25,0.,1.)*rim;
-  if(m>4.5){float L=clamp(lum*0.4+0.45+0.08,0.,1.);g=ramp(L);c=mix(mix(uHoldCol,C3(20.,20.,50.),0.5),mix(uHoldCol,WHT,0.24),L);a=0.4+0.6*L;}
-  else if(m>3.5){float L=clamp(lum*1.3+0.25,0.,1.);g=ramp(L);c=mix(mix(uHoldCol,C3(20.,20.,50.),0.55),uHoldCol,L);a=0.45+0.55*L;}
+  if(m>4.5){float L=clamp(lum*0.4+0.45+0.08,0.,1.);g=ramp(L);c=mix(mix(uHoldCol,uK[13],0.5),mix(uHoldCol,WHT,0.24),L);a=0.4+0.6*L;}
+  else if(m>3.5){float L=clamp(lum*1.3+0.25,0.,1.);g=ramp(L);c=mix(mix(uHoldCol,uK[13],0.55),uHoldCol,L);a=0.45+0.55*L;}
   else if(m>2.5){g=4;c=mix(uTip,WHT,0.25);a=0.85;}
-  else if(m>1.5){float L=clamp(lum*0.5+under*0.3+rim*0.15+0.14,0.,0.55);g=ramp(L);c=mix(mix(C3(34.,26.,80.),C3(150.,140.,220.),L),CY,under*0.6);a=0.45+0.5*L;}
-  else{float L=clamp(lum*0.75+under*0.35+rim*0.2+0.16,0.,0.82);g=ramp(L);c=mix(mix(C3(52.,36.,112.),C3(220.,196.,255.),L),CY,under*0.7);a=0.5+0.5*L;}
+  else if(m>1.5){float L=clamp(lum*0.5+under*0.3+rim*0.15+0.14,0.,0.55);g=ramp(L);c=mix(mix(uK[6],uK[7],L),CY,under*0.6);a=0.45+0.5*L;}
+  else{float L=clamp(lum*0.75+under*0.35+rim*0.2+0.16,0.,0.82);g=ramp(L);c=mix(mix(uK[0],uK[1],L),CY,under*0.7);a=0.5+0.5*L;}
   if(fin){c=mix(c,WHT,0.15);a*=1.4;}
 }
 void main(){
@@ -232,12 +238,12 @@ void main(){
 // Output is premultiplied; bloom adds light where the sharp layer is empty.
 const COMP_FS = `#version 300 es
 precision highp float;
-uniform sampler2D uL,uBs,uBw;uniform vec2 uRes;uniform float uGlitch,uDpr,uFlick;
+uniform sampler2D uL,uBs,uBw;uniform vec2 uRes;uniform float uGlitch,uDpr,uFlick,uBloom;
 out vec4 o;
 const vec3 CY=vec3(46.,242.,255.)/255.,RED=vec3(255.,46.,99.)/255.;
 void main(){
   vec2 uv=gl_FragCoord.xy/uRes;
-  vec4 L=texture(uL,uv),Bs=texture(uBs,uv)*0.6,Bw=texture(uBw,uv)*0.55;
+  vec4 L=texture(uL,uv),Bs=texture(uBs,uv)*(0.6*uBloom),Bw=texture(uBw,uv)*(0.55*uBloom);
   vec3 col=L.rgb+Bs.rgb+Bw.rgb;float a=max(L.a,max(Bs.a,Bw.a));
   if(uGlitch>0.){float s=5.*uDpr/uRes.x;
     vec3 sp=0.55*uGlitch*(texture(uL,uv+vec2(s,0)).a*RED*0.85+texture(uL,uv-vec2(s,0)).a*CY*0.75);col+=sp;a=max(a,max(sp.r,max(sp.g,sp.b)));}
@@ -270,6 +276,8 @@ export interface HeadGL {
   canvas: HTMLCanvasElement
   layout(l: HeadLayout): { w: number; h: number; ox: number; oy: number }
   render(f: HeadFrame, t: number): void
+  // Theme colours (palette.ts); the next render paints with them.
+  palette(p: HeadPalette): void
   lost(): boolean
   dispose(): void
 }
@@ -318,6 +326,7 @@ export function createHead(canvas: HTMLCanvasElement, onLost?: () => void): Head
   let S: { FW: number; FH: number; HW: number; HH: number; QW: number; QH: number; L: WebGLTexture; h1: WebGLTexture; h2: WebGLTexture; q1: WebGLTexture; q2: WebGLTexture; F: Record<string, WebGLFramebuffer> } | undefined
   let atlas: { t: WebGLTexture; slot: [number, number]; size: [number, number] } | undefined
   let lay: HeadLayout | undefined
+  let pal: HeadPalette = DEFAULT_HEAD
 
   const cam = (() => {
     const f = norm(sub(CAM.tgt, CAM.pos)), r = norm(cross(V(0, 1, 0), f)), u = cross(f, r)
@@ -424,13 +433,14 @@ export function createHead(canvas: HTMLCanvasElement, onLost?: () => void): Head
     const top = MARGIN.top * BAKE.ch, span = BAKE.rows * BAKE.ch
     gl.uniform1f(p.U.uScan, f.scan === undefined ? -100 : top + f.scan * span)
     gl.uniform1f(p.U.uShimmer, f.shimmer); gl.uniform1f(p.U.uFrame, Math.floor(t * 30) % 997)
+    gl.uniform3fv(p.U.uK, pal.k)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
 
     p = P.glyph; pass(p, S.F.L, S.FW, S.FH)
     bindT(p, 'uCol', 0, T.col); bindT(p, 'uAux', 1, T.aux); bindT(p, 'uAtlas', 2, atlas.t)
     gl.uniform2f(p.U.uCell, lay.cw * dpr, lay.ch * dpr); gl.uniform2f(p.U.uSlot, ...atlas.slot); gl.uniform2f(p.U.uAtlasSize, ...atlas.size)
     gl.uniform2f(p.U.uGrid, COLS, ROWS); gl.uniform1f(p.U.uH, S.FH)
-    gl.uniform1f(p.U.uTime, t); gl.uniform1f(p.U.uGlitch, f.glitch); gl.uniform1f(p.U.uDpr, dpr); gl.uniform1f(p.U.uAlphaK, 1.5)
+    gl.uniform1f(p.U.uTime, t); gl.uniform1f(p.U.uGlitch, f.glitch); gl.uniform1f(p.U.uDpr, dpr); gl.uniform1f(p.U.uAlphaK, pal.ink)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
 
     p = P.copy; pass(p, S.F.h1, S.HW, S.HH); bindT(p, 'uSrc', 0, S.L); gl.uniform2f(p.U.uRes, S.HW, S.HH); gl.drawArrays(gl.TRIANGLES, 0, 3)
@@ -440,13 +450,14 @@ export function createHead(canvas: HTMLCanvasElement, onLost?: () => void): Head
 
     p = P.comp; pass(p, null, S.FW, S.FH)
     bindT(p, 'uL', 0, S.L); bindT(p, 'uBs', 1, S.h1); bindT(p, 'uBw', 2, S.q1)
-    gl.uniform2f(p.U.uRes, S.FW, S.FH); gl.uniform1f(p.U.uGlitch, f.glitch); gl.uniform1f(p.U.uDpr, dpr); gl.uniform1f(p.U.uFlick, f.flicker)
+    gl.uniform2f(p.U.uRes, S.FW, S.FH); gl.uniform1f(p.U.uGlitch, f.glitch); gl.uniform1f(p.U.uDpr, dpr); gl.uniform1f(p.U.uFlick, f.flicker); gl.uniform1f(p.U.uBloom, pal.bloom)
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
   }
 
   return {
     canvas, layout, render, lost: () => isLost,
+    palette(p) { pal = p },
     dispose() {
       canvas.removeEventListener('webglcontextlost', lostH)
       if (isLost) return

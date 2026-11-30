@@ -12,6 +12,7 @@ import { DEG_PER_WIDTH, detent, liftCurve, spinToFront, step, stepTo, type Spin 
 import type { Heads, Palette, PlanetLabel, SceneOut } from './scene'
 import { drawScene, TABLE_FX } from './scene'
 import { createHead, liveHeadOk, type HeadGL } from './gl/head'
+import { readHeadPalette } from './gl/palette'
 import { bakeLook, CHARACTER, faceOf, HeadCtl, lookAt, PITCH_MAX, type Look } from './headCtl'
 import { watchActive, type Active } from './active'
 import { budgetWatch, tablePref } from './budget'
@@ -368,6 +369,8 @@ export function Hero({ missions, inbox, now, say, sections }: { missions: Missio
     }
     s.prev = cur
     s.pal = undefined
+    // Theme or mode change: the live head takes the new palette on its next frame (item_305).
+    if (hd.current.gl) { hd.current.gl.palette(readHeadPalette()); headKick() }
     document.fonts.ready.then(kick)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, size, theme, heads, turn, live, reduced, glOn, table])

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createHead, liveHeadOk, type HeadGL } from './gl/head'
+import { cssColour, readHeadPalette } from './gl/palette'
 import { CHARACTER, faceOf, HeadCtl } from './headCtl'
 import { watchActive } from './active'
 import type { Mood } from './model'
@@ -11,16 +12,7 @@ const COLS = 216 + 2 * 10
 const FONT_PER_CW = 6.65 / 4
 const IDLE_MS = 50, AMBIENT_MS = 33
 
-function cssRgb(name: string, fb: RGB): RGB {
-  const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim()
-  const ctx = document.createElement('canvas').getContext('2d')
-  if (!v || !ctx) return fb
-  ctx.fillStyle = '#000'; ctx.fillStyle = v
-  const s = ctx.fillStyle
-  if (s.startsWith('#')) { const n = parseInt(s.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255] }
-  const m = s.match(/[\d.]+/g)
-  return m ? [+m[0], +m[1], +m[2]] : fb
-}
+const cssRgb = (name: string, fb: RGB): RGB => cssColour(getComputedStyle(document.documentElement).getPropertyValue(name), fb)
 
 // The droid head alone, for the butler rail (item_176). Same renderer and controller as the
 // Home hero, no table: it idles, blinks, and nods when a new ask lands. Without WebGL or with
@@ -42,6 +34,7 @@ export function RailHead({ mood, working, asks }: { mood: Mood; working: boolean
     const ctl = new HeadCtl(CHARACTER.lively)
     let raf = 0, timer = 0, last = 0, seen = -1, lay = ''
     let pal = { fail: cssRgb('--c-f', [255, 46, 99]), run: cssRgb('--c-w', [46, 242, 255]) }
+    gl.palette(readHeadPalette())
 
     const place = () => {
       if (!gl) return
@@ -83,6 +76,8 @@ export function RailHead({ mood, working, asks }: { mood: Mood; working: boolean
     ro.observe(el)
     const mo = new MutationObserver(() => {
       pal = { fail: cssRgb('--c-f', pal.fail), run: cssRgb('--c-w', pal.run) }
+      gl?.palette(readHeadPalette())
+      kick()
     })
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-mode'] })
     const act = watchActive(el, (on) => {

@@ -67,6 +67,11 @@
   --display-case: none;
   --st-working: #8fb4ff; --st-waiting: #f2c230; --st-idle: #5d5c64; --st-stuck: #e8a06a;
   --st-failed: #ff6470; --st-done: #86d3a0; --st-planned: #b99cf2; --st-now: #ff6470;
+  /* Live head (item_305): white/grey armour, HUD blue visor, yellow V crest. */
+  --head-shell-lo: #2e2e34; --head-shell-hi: #ecebe6; --head-groove: #1b1b20; --head-inset: #3c3c44;
+  --head-glass: #23262f; --head-grille: #8a8991; --head-trim-lo: #232328; --head-trim-hi: #a3a2a9;
+  --head-eye: #8fb4ff; --head-hi: #ffffff; --head-glow: #8fb4ff; --head-frame: #b9ccff;
+  --head-crest: #f2c230; --head-shadow: #121214; --head-bloom: 0.8;
   color-scheme: dark;
 }
 
@@ -128,6 +133,11 @@
   --focus: #1d3a8f;
   --st-working: #1d3a8f; --st-waiting: #8a6400; --st-idle: #9a9ba2; --st-stuck: #b4520f;
   --st-failed: #c8102e; --st-done: #2c6e45; --st-planned: #5b3fa6; --st-now: #c8102e;
+  /* Live head: light keeps the original head until the dark viewport lands (item_305 follow-up). */
+  --head-shell-lo: initial; --head-shell-hi: initial; --head-groove: initial; --head-inset: initial;
+  --head-glass: initial; --head-grille: initial; --head-trim-lo: initial; --head-trim-hi: initial;
+  --head-eye: initial; --head-hi: initial; --head-glow: initial; --head-frame: initial;
+  --head-crest: initial; --head-shadow: initial; --head-bloom: initial;
   color-scheme: light;
 }
 
