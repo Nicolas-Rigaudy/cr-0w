@@ -1,9 +1,10 @@
-import type { CSSProperties, ReactElement } from 'react'
+import type { ReactElement } from 'react'
 import { Sep } from './Sep'
 import { homeModel, type HomeModel, type NeedKind, type NeedRow } from '../data/home'
 import type { Snapshot } from '../data/useData'
 import { time } from '../format'
 import { Link } from '../router'
+import { meterFill } from './meter'
 
 // Home rail header (item_259, board H3): Needs you as tiles, then Next and Running side by side.
 // The Fold inner Home shows the compact form: the top ask and one summary line.
@@ -85,7 +86,7 @@ export function HomeHud({ snap }: { snap: Snapshot }) {
             <>
               <span className="big">{time(nx.ev.start)} <small>{nx.ev.title}</small></span>
               <span className="s">{nx.when}{nx.then && <><Sep />then {time(nx.then.start)} {nx.then.title}</>}</span>
-              <span className="hh-bar"><i style={{ width: `${nx.fill}%` } as CSSProperties} /></span>
+              <span className="hh-bar"><i style={meterFill(nx.fill)} /></span>
             </>
           ) : <span className="s">Nothing left today</span>}
         </div>}

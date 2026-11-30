@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type FocusEvent, type ReactNode } from 'react'
 import { countByState } from '../data/state'
 import { homeCounts, quotaCls, quotaOf } from '../data/home'
+import { meterFill } from './meter'
 import { inboxBadge } from '../data/inbox'
 import type { Snapshot } from '../data/useData'
 import { ago, headerClock, time } from '../format'
@@ -125,7 +126,7 @@ export function Shell({ active, snap, scope, setScope, rail, badge, children }: 
             {accts.map((q) => (
               <Link key={q.account} href={usagePath(q.account)} className="acct" title={`${q.account}: ${q.h}% of 5 hours, ${q.w}% of the week left`}>
                 {q.account}
-                <span className="gb" aria-hidden="true"><i className={quotaCls(q.h)} style={{ width: `${q.h}%` }} /></span>
+                <span className="gb" aria-hidden="true"><i className={quotaCls(q.h)} style={meterFill(q.h)} /></span>
                 <span className={`pc num${quotaCls(q.w) === 'lo' ? ' c-f' : ''}`} aria-label={`${q.h}% of 5 hours, ${q.w}% of the week left`}>{q.h}%</span>
               </Link>
             ))}

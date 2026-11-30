@@ -44,7 +44,7 @@
 # Links
 - Product brief(s): (none yet)
 - Architecture decision(s): (none yet)
-- Request: req_072
+- Request: `req_072_nest_gundam_theme_with_system_light_and_dark`
 - Primary task(s): (none yet)
 
 # Priority

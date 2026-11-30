@@ -1,5 +1,6 @@
 import { Fragment } from 'react'
 import { homeCounts, homeModel, quotaCls as cls, type HomeModel } from '../data/home'
+import { meterFill } from '../ui/meter'
 import type { Snapshot } from '../data/useData'
 import { time } from '../format'
 import { HERO, HeroSlot } from '../hero/Slot'
@@ -40,8 +41,8 @@ function HudRow({ m }: { m: HomeModel }) {
           <Fragment key={q.account}>
             <b>{q.account}</b>
             <span className="bars" aria-hidden="true">
-              <span className="bar"><i className={cls(q.h)} style={{ width: `${q.h}%` }} /></span>
-              <span className="bar"><i className={cls(q.w)} style={{ width: `${q.w}%` }} /></span>
+              <span className="bar"><i className={cls(q.h)} style={meterFill(q.h)} /></span>
+              <span className="bar"><i className={cls(q.w)} style={meterFill(q.w)} /></span>
             </span>
             <span className="v num" aria-label={`${q.h}% of 5 hours, ${q.w}% of the week left`}>{q.h}<span className="sub">/</span><span className={cls(q.w) === 'lo' ? 'c-f' : ''}>{q.w}</span></span>
           </Fragment>

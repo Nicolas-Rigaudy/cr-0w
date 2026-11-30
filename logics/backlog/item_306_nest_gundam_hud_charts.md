@@ -1,10 +1,10 @@
 ## item_306_nest_gundam_hud_charts - HUD chart styling for the Gundam theme
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 100%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -50,6 +50,9 @@
 
 # Notes
 - Dependencies: item_304.
+- 30/11: Usage, Ops and MRs charts already took the C-10 look in item_304. This item styled the remaining flat meters: Home quota block, rail HUD next bar and run slots, header account gauges (owner: "Header too"). Tick meters per C-10 option B (owner pick, "make sure it's full ticks"): `--n` ticks via a CSS mask, fill snapped to whole ticks with `round()` on `--p` (set by `src/ui/meter.ts`).
+- AC proof: AC1 owner OK 30/11 on board vs app, vault Research/nest-gundam/item306/built.html. AC2 the only shared change is an inert `--p` custom property; modern and cyber CSS untouched. AC3 meter labels unchanged; lit ticks accent or header ink, unlit ticks `--line` on light cards. Tests 464/464, audit:scroll clean.
+- Suggest separately: a "runs radar" Home widget.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |

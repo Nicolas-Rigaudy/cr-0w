@@ -157,7 +157,6 @@
 [data-theme='gundam'] .pill[aria-current='page'] .badge-t { color: var(--c-n-fill); }
 [data-theme='gundam'] .accts, [data-theme='gundam'] .clock { color: var(--hdr-dim); font-family: var(--font-num); }
 [data-theme='gundam'] .clock .long { font-family: var(--font-num); color: var(--hdr-ink); letter-spacing: 0.04em; }
-[data-theme='gundam'] .acct .gb { border-radius: 0; }
 
 /* Plates: chamfered, 1px line shell, no stripe on any side. */
 [data-theme='gundam'] :is(.card, .chip, .wchip, .set-card) { border-radius: 0; clip-path: var(--clip-pn); }
@@ -322,10 +321,22 @@
   content: attr(data-serial); position: absolute; right: 10px; top: 22px; z-index: -1; pointer-events: none;
   font: 700 54px / 1 var(--font-head); color: var(--serial);
 }
-[data-theme='gundam'] .hh .hh-bar { height: 5px; background: var(--row); }
-[data-theme='gundam'] .hh .hh-bar i { background: var(--bar); }
-[data-theme='gundam'] .hh .hh-slots i { height: 5px; background: var(--row); }
-[data-theme='gundam'] .hh .hh-slots i.on { background: var(--c-w); }
+/* C-10 tick meters (item_306): the track is --n whole ticks, the fill snaps to whole ticks,
+   lit ticks in the accent, red only when low. Header ink on the light blue band. */
+[data-theme='gundam'] :is(.hq .bar, .acct .gb, .hh .hh-bar) {
+  --n: 20; height: 8px; border-radius: 0; background: var(--row);
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 calc(100% / var(--n) - 2px), transparent 0 calc(100% / var(--n)));
+  mask: repeating-linear-gradient(90deg, #000 0 calc(100% / var(--n) - 2px), transparent 0 calc(100% / var(--n)));
+}
+[data-theme='gundam'] .acct .gb { --n: 12; }
+[data-theme='gundam'] .hq .bars { gap: 3px; }
+[data-theme='gundam'] :is(.hq .bar, .acct .gb, .hh .hh-bar) i { width: calc(round(nearest, var(--p) * 1%, 100% / var(--n)) - 2px) !important; background: var(--accent); }
+[data-theme='gundam'] :is(.hq .bar, .acct .gb) i.lo { background: var(--c-f); }
+[data-theme='gundam'][data-mode='light'] .acct .gb i:not(.lo) { background: var(--fg); }
+[data-theme='gundam'][data-mode='light'] :is(.hq .bar, .hh .hh-bar) { background: var(--line); }
+[data-theme='gundam'] .hh .hh-slots { gap: 3px; }
+[data-theme='gundam'] .hh .hh-slots i { width: 14px; height: 10px; box-sizing: border-box; border: 1.5px solid var(--sub); background: none; }
+[data-theme='gundam'] .hh .hh-slots i.on { border-color: var(--accent); background: var(--accent); }
 
 /* No dot-joined meta: separators read as commas. */
 [data-theme='gundam'] :is(.hh, .hh-sum) .sep { font-size: 0; }
