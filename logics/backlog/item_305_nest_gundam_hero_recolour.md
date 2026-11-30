@@ -1,10 +1,10 @@
 ## item_305_nest_gundam_hero_recolour - Hero recolour under the Gundam theme
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 100%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -49,6 +49,7 @@
 
 # Notes
 - Dependencies: item_304.
+- Outcome 30/11 (a8d73ae): head colours come from `--head-*` tokens (`src/hero/gl/palette.ts`), re-read on theme or mode change in Hero and RailHead. Gundam dark approved by the owner. Light recolour rejected after three passes (unreadable on the cream canvas); light keeps the original head and moves to item_311 (dark viewport). Modern unchanged (screenshot compare). Boot reads tokens once by design (one-time animation).
 - Later idea (not in scope): Gundam-helmet style droid, see vault folder CR-0W/Research/nest-gundam design-notes.md Later.
 
 # Executions
