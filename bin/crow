@@ -257,7 +257,8 @@ for p in yaml.safe_load(open('$REGISTRY'))['projects']:
   runs)     case "${1:-}" in
               sessions) shift; exec "$CROW_ENGINE/bin/crow-sessions" "$@" ;;
               relaunch) shift; exec "$CROW_ENGINE/bin/crow-relaunch" "$@" ;;
-              stop)     shift; exec "$CROW_ENGINE/bin/crow-runs" stop "$@" ;;
+              dispatch|state|report|final|wait|stop|retry|notify|conversation|inbox|list|json)
+                        exec "$CROW_ENGINE/bin/crow-runs" "$@" ;;
               *)        exec "$CROW_ENGINE/bin/crow-runs" list "$@" ;;
             esac ;;
   rescue)   exec "$CROW_ENGINE/bin/crow-relaunch" rescue "$@" ;;
