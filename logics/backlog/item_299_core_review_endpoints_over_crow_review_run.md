@@ -1,7 +1,7 @@
 ## item_299_core_review_endpoints_over_crow_review_run - Core review endpoints over crow-review-run
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
 > Progress: 100%
@@ -51,6 +51,7 @@
 
 # Notes
 - Generated locally by logics-manager.
+- Task `task_035_core_review_endpoints_over_crow_review_run` was finished via `logics-manager flow finish task` on 2026-11-30.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |

@@ -1,7 +1,7 @@
 ## task_035_core_review_endpoints_over_crow_review_run - Core review endpoints over crow-review-run
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 95%
 > Confidence: 90%
 > Progress: 100%
@@ -18,10 +18,10 @@
 - Skip when: (unfilled: replace before this doc is used)
 
 # Definition of Done (DoD)
-- [ ] The backlog scope is implemented.
-- [ ] Acceptance criteria are covered.
-- [ ] Validation passes.
-- [ ] Meaningful waves followed ADR 009: affected docs updated and the repo left commit-ready without automatic commits.
+- [x] The backlog scope is implemented.
+- [x] Acceptance criteria are covered.
+- [x] Validation passes.
+- [x] Meaningful waves followed ADR 009: affected docs updated and the repo left commit-ready without automatic commits.
 
 # Backlog
 - `item_299_core_review_endpoints_over_crow_review_run`
@@ -38,10 +38,15 @@
 # Validation
 - `go test ./...` in tools/crow-core: passed (345 tests, review_test.go covers start, decide, act refused without hash, error passthrough, reads).
 - `logics-manager review check`: 0 hits.
+- Finish workflow executed on 2026-11-30.
+- Linked backlog/request close verification passed.
 
 # Report
 - b12da0a: `GET /api/reviews`, `POST /api/reviews/{start,decide,apply,actions,act}` in `internal/api/review.go`, documented in runbooks/core-service.md; review actions added to live-action.schema.json.
 - Closeout waits on req_071 AC proof: the request ACs are end-to-end Nest behaviour (item_298, item_301).
+- Finished on 2026-11-30.
+- Linked backlog item(s): `item_299_core_review_endpoints_over_crow_review_run`
+- Related request(s): `req_071_nest_mrs_review_flow_and_visible_session_starts`
 
 # Links
 - Request: `req_071_nest_mrs_review_flow_and_visible_session_starts`
