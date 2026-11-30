@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blocksOf, reportsOf, running, spansOf, tilesOf, weekStart } from './reports'
+import { blocksOf, metaOf, reportsOf, running, spansOf, statsOf, tilesOf, titleOf, weekStart, type Report } from './reports'
 
 const NOW = new Date('2026-11-09T16:10:00+01:00')
 const rep = (kind: string, at: string, id = `${kind}:${at}`) => ({ id, kind, title: id, at, path: '/x', body: '' })
@@ -77,5 +77,21 @@ describe('blocksOf tables and fences', () => {
       { t: 'table', head: ['#', 'Signal'], rows: [['1', 'a | b']] },
       { t: 'pre', text: 'x | y' },
     ])
+  })
+})
+
+describe('Gundam display helpers (item_304)', () => {
+  const r = (o: Partial<Report>): Report => ({ id: 'x', kind: 'afk', title: '', at: '2026-11-09T07:55:00', summary: '', path: '', link: '', body: '', ...o })
+  it('turns an AFK title into a short date and dots into commas', () => {
+    expect(titleOf(r({ title: 'AFK night → 2026-11-09' }))).toBe('AFK night, 9 Nov')
+    expect(titleOf(r({ kind: 'retro', title: 'Retro batch · 6 sessions' }))).toBe('Retro batch, 6 sessions')
+  })
+  it('reads stat cards and leaves out what the text does not carry', () => {
+    expect(statsOf(r({ summary: '5 points · 7 runs · no decision' })).map((s) => `${s.k}=${s.v}`)).toEqual(['points=5', 'runs=7', 'decisions=0'])
+    expect(statsOf(r({ kind: 'retro', title: 'Retro · 3 sessions', summary: '2 lessons applied' })).map((s) => s.k)).toEqual(['sessions', 'applied'])
+    expect(statsOf(r({ kind: 'weekly' }))).toEqual([])
+  })
+  it('adds the repo count to an AFK meta line', () => {
+    expect(metaOf(r({ body: '## crow\n\nx\n\n## nest\n' }))).toMatch(/, 2 repos$/)
   })
 })

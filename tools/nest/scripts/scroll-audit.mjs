@@ -16,7 +16,7 @@ const themes = (process.argv.find((a) => a.startsWith('--themes='))?.slice(9).sp
 const SCREENS = {
   home: '/', missions: '/missions', detail: '/missions/20261109-build-inbox-filters', inbox: '/inbox',
   review: '/inbox?item=20261109-fix-push-token-refresh/v1', desk: '/desk', mrs: '/mrs', agenda: '/agenda',
-  'mrs-review': '/mrs?mr=242', 'agenda-detail': '/agenda?meet=next', ops: '/ops', 'ops-lane': '/ops?run=w-shop', reports: '/reports', settings: '/settings?pane=look', usage: '/usage/acct1',
+  'mrs-review': '/mrs?mr=242', 'agenda-detail': '/agenda?meet=next', ops: '/ops', 'ops-lane': '/ops?run=w-shop', reports: '/reports', 'reports-detail': '/reports?id=afk%3A2026-11-09', 'reports-retro': '/reports?kind=retro', settings: '/settings?pane=look', usage: '/usage/acct1',
 }
 const SIZES = { phone: [368, 812], inner: [707, 691], laptop: [1440, 900] }
 const PORT = Number(process.env.SHOTS_PORT) || 4318
@@ -81,7 +81,7 @@ try {
       await page.goto(base + path, { waitUntil: 'networkidle' })
       await page.waitForSelector('html:not([data-boot])', { timeout: 15000 }).catch(() => {})
       await page.waitForTimeout(500)
-      if (name === 'reports') await page.locator('.rrow').first().click().catch(() => {})
+      if (name === 'reports') await page.locator('.rrow, .rp-rb').first().click().catch(() => {})
       const found = await page.evaluate(audit)
       for (const f of found) console.log(`${theme ? `${theme}${mode ? `-${mode}` : ''} ` : ''}${size} ${name}: ${f}`)
       bad += found.length

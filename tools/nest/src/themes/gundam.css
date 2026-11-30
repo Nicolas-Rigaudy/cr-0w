@@ -1174,3 +1174,87 @@
 [data-theme='gundam'] .og-page.ag .og-dh .og-go { margin-left: auto; }
 [data-theme='gundam'] .og-page.ag .ag-fill { flex: 1; }
 [data-theme='gundam'] .og-page.ag .pbar .og-p { flex: 1 1 100%; }
+
+/* ── Reports (item_304, design-system/reports) ── */
+[data-theme='gundam'] .rp .og-seg .n, [data-theme='gundam'] .rp .og-tabs .n { margin-left: 4px; font: 400 13px var(--font-num); color: inherit; }
+[data-theme='gundam'] .rp :is(.og-seg, .og-tabs) .n.all { display: inline-block; padding: 1px 6px; background: var(--c-n); color: var(--tag-ink); font-weight: 700; }
+[data-theme='gundam'] .rp-seg { gap: 6px; background: none; padding: 0; }
+[data-theme='gundam'] .rp-seg button { background: var(--row); font: 500 14px var(--font-body); }
+[data-theme='gundam'] .rp-seg button.on { background: var(--accent-soft); color: var(--accent); box-shadow: none; }
+[data-theme='gundam'] .rp-tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; }
+[data-theme='gundam'] .rp-tile { gap: 6px; padding: 12px 14px 12px; cursor: pointer; }
+[data-theme='gundam'] .rp-tile.on { background: var(--accent); }
+[data-theme='gundam'] .rp-tb { all: unset; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+[data-theme='gundam'] .rp-tb:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+[data-theme='gundam'] .rp-tb .og-tag { width: auto; padding: 4px 8px; }
+[data-theme='gundam'] .rp-tb .wk, [data-theme='gundam'] .rp-last { font: 400 13px var(--font-num); color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+[data-theme='gundam'] .rp-tf { font: 400 13px var(--font-body); color: var(--sub); }
+[data-theme='gundam'] .rp-tf.run { color: var(--c-w); }
+[data-theme='gundam'] .rp .rp-gen { align-self: flex-start; min-height: 26px; padding: 0 8px; font-size: 13px; }
+[data-theme='gundam'] .rp-said { font: 400 13px var(--font-body); color: var(--sub); }
+[data-theme='gundam'] .rp-list { gap: 0; }
+[data-theme='gundam'] .rp-list .og-ph { margin-bottom: 8px; border-bottom: 0; padding-bottom: 0; }
+[data-theme='gundam'] .og-ph .rp-sort { all: unset; cursor: pointer; margin-left: auto; align-self: center; font: 400 13px var(--font-body); color: var(--accent); }
+[data-theme='gundam'] .og-ph .rp-sort:hover { text-decoration: underline; }
+[data-theme='gundam'] .og-ph .rp-sort:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+[data-theme='gundam'] .rp-row { position: relative; border-top: 1px solid var(--line); }
+[data-theme='gundam'] .rp-row:first-of-type, [data-theme='gundam'] .rp-row.on, [data-theme='gundam'] .rp-row.on + .rp-row, [data-theme='gundam'] .rp-row:hover, [data-theme='gundam'] .rp-row:hover + .rp-row { border-top-color: transparent; }
+[data-theme='gundam'] .rp-row.on { background: var(--accent-soft); }
+[data-theme='gundam'] .rp-row:not(.on):is(:hover, :focus-within) { background: var(--row); }
+[data-theme='gundam'] .rp-rb { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 0 12px; align-items: center; min-height: 52px; padding: 6px 8px; }
+[data-theme='gundam'] .rp-rb:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+[data-theme='gundam'] .rp-at { font: 400 13px var(--font-num); color: var(--fg); white-space: nowrap; }
+[data-theme='gundam'] .rp-act { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); display: none; gap: 6px; }
+[data-theme='gundam'] .rp-row:is(:hover, :focus-within) .rp-act { display: inline-flex; }
+[data-theme='gundam'] .rp-row:is(:hover, :focus-within) .rp-at { visibility: hidden; }
+[data-theme='gundam'] .rp-held { display: flex; align-items: center; gap: 10px; margin-top: 8px; font: 400 13px var(--font-body); color: var(--dim); }
+[data-theme='gundam'] .rp-held .og-tag { width: auto; padding: 4px 8px; }
+[data-theme='gundam'] .rp-held .side { margin-left: auto; color: var(--accent); text-decoration: none; }
+[data-theme='gundam'] .rp-held .side:hover { text-decoration: underline; }
+[data-theme='gundam'] .rp-read { gap: 12px; padding: 16px 16px 16px; }
+[data-theme='gundam'] .rp-rh { align-items: center; }
+[data-theme='gundam'] .rp-rh h2 { font-size: 22px; }
+[data-theme='gundam'] .rp-meta { font: 400 13px var(--font-body); color: var(--sub); }
+[data-theme='gundam'] .rp-rh .rp-meta { margin-left: auto; white-space: nowrap; }
+[data-theme='gundam'] .rp-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; }
+[data-theme='gundam'] .rp-stats > div { padding: 10px 12px; background: var(--row); min-width: 0; }
+[data-theme='gundam'] .rp-stats dt { font: 400 13px var(--font-num); color: var(--dim); }
+[data-theme='gundam'] .rp-stats dd { margin: 2px 0 0; font: 700 26px / 1.1 var(--font-num); color: var(--fg); }
+[data-theme='gundam'] .rp-md { font: 400 14px / 1.45 var(--font-body); color: var(--fg); min-width: 0; }
+[data-theme='gundam'] .rp-md h3 { display: flex; align-items: center; gap: 10px; margin: 10px 0 4px; font: 700 16px var(--font-head); color: var(--fg); }
+[data-theme='gundam'] .rp-md h3 .og-tag { width: auto; padding: 3px 8px; }
+[data-theme='gundam'] .rp-md > h3:first-child { margin-top: 0; }
+[data-theme='gundam'] .rp-md p { margin: 0 0 4px; color: var(--dim); }
+[data-theme='gundam'] .rp-md ul { margin: 0 0 4px; padding-left: 18px; }
+[data-theme='gundam'] .rp-md li { margin: 2px 0; }
+[data-theme='gundam'] .rp-md b { font-weight: 600; }
+[data-theme='gundam'] .rp-md code, [data-theme='gundam'] .rp-md pre { font: 400 14px var(--font-num); }
+[data-theme='gundam'] .rp-md pre { margin: 0 0 6px; padding: 8px 10px; background: var(--well); overflow-x: auto; }
+[data-theme='gundam'] .rp-md .tw { overflow-x: auto; }
+[data-theme='gundam'] .rp-md table { border-collapse: collapse; font-size: 13px; }
+[data-theme='gundam'] .rp-md :is(th, td) { padding: 4px 8px; border-bottom: 1px solid var(--line); text-align: left; }
+[data-theme='gundam'] .rp-md a { color: var(--accent); }
+[data-theme='gundam'] .rp-foot { display: flex; gap: 8px; margin-top: auto; padding-top: 12px; }
+@media (min-width: 1200px) {
+  [data-theme='gundam'] .og.og-lp.rp-lp { display: flex; align-items: stretch; }
+  [data-theme='gundam'] .rp-lp .og-head .og-seg { margin-left: 8px; }
+  [data-theme='gundam'] .rp-lp .og-head .og-sum { color: var(--dim); font-family: var(--font-body); }
+  [data-theme='gundam'] .rp-grid { display: grid; grid-template-columns: minmax(380px, 1fr) minmax(0, 2fr); gap: 16px; align-items: stretch; }
+  [data-theme='gundam'] .rp-read { min-height: max(480px, calc(100vh - 270px)); }
+}
+/* Phone: 3x2 tiles, kinds scroll, one plate of rows; the detail is a page with a Copy bar. */
+[data-theme='gundam'] .og-m.rp .rp-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+[data-theme='gundam'] .og-m.rp .rp-tile { padding: 8px 10px 10px; }
+[data-theme='gundam'] .og-m.rp .rp-tb { justify-content: flex-start; }
+[data-theme='gundam'] .og-m .rp-seg { flex-wrap: nowrap; margin: 0 -16px; padding: 0 16px; }
+[data-theme='gundam'] .og-m .rp-seg button { flex: none; padding: 0 12px; font-size: 15px; }
+[data-theme='gundam'] .og-m.rp .rp-list { padding: 8px 8px 10px; }
+[data-theme='gundam'] .og-m.rp .rp-rb { grid-template-columns: 48px minmax(0, 1fr) auto; min-height: 56px; }
+[data-theme='gundam'] .og-m.rp .og-rt span { white-space: normal; }
+[data-theme='gundam'] .og-m.rp .rp-held { padding: 0 4px; }
+[data-theme='gundam'] .og-page.rp { min-height: calc(100dvh - 90px); }
+[data-theme='gundam'] .og-page.rp .og-dh { align-items: center; }
+[data-theme='gundam'] .og-page.rp .og-dh h1 { flex: 0 1 auto; }
+[data-theme='gundam'] .og-page.rp .og-dh .og-mw { margin-left: auto; }
+[data-theme='gundam'] .og-page.rp .rp-stats dd { font-size: 24px; }
+[data-theme='gundam'] .og-page.rp .rp-fill { flex: 1; }

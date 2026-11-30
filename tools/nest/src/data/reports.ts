@@ -183,3 +183,52 @@ export function spansOf(text: string): Span[] {
   if (i < text.length) out.push({ t: 'text', s: text.slice(i) })
   return out
 }
+
+// Gundam reader (item_304, design-system/reports): short tags, display titles with commas,
+// stat cards read from the title, summary and body. A stat the text does not carry is left out.
+export const TAG: Record<Kind, string> = { afk: 'AFK', brief: 'BRIEF', daily: 'DAILY', weekly: 'WKLY', retro: 'RTRO', eod: 'EOD' }
+const mon = new Intl.DateTimeFormat('en-GB', { month: 'short' })
+export const commas = (s: string) => s.replace(/\s+·\s+/g, ', ')
+export function titleOf(x: Report) {
+  const m = /^AFK night\s*→\s*(\d{4}-\d{2}-\d{2})$/.exec(x.title)
+  if (m) {
+    const d = new Date(`${m[1]}T12:00:00`)
+    if (!Number.isNaN(d.getTime())) return `AFK night, ${d.getDate()} ${mon.format(d)}`
+  }
+  return commas(x.title)
+}
+// "Mon 09", the stamp without the time (phone rows and tiles).
+export const dayOf = (iso: string) => stamp(iso).split(' ').slice(0, 2).join(' ')
+
+export type Stat = { k: string; short: string; v: number }
+const first = (re: RegExp, s: string) => { const m = re.exec(s); return m ? Number(m[1]) : null }
+const sum = (re: RegExp, s: string) => {
+  const all = [...s.matchAll(re)]
+  return all.length ? all.reduce((a, m) => a + Number(m[1]), 0) : null
+}
+export function statsOf(x: Report): Stat[] {
+  const s = x.summary
+  const rows: Array<[string, string, number | null]> =
+    x.kind === 'afk' ? [
+      ['points', 'pts', first(/(\d+)\s+points?\b/, s)],
+      ['runs', 'runs', first(/(\d+)\s+runs?\b/, s)],
+      ['decisions', 'dec', /\bno decisions?\b/.test(s) ? 0 : first(/(\d+)\s+decisions?\b/, s)],
+      ['fails', 'fail', /\bno fail/.test(s) ? 0 : first(/(\d+)\s+fail/, s)],
+    ] : x.kind === 'retro' ? [
+      ['sessions', 'sess', first(/(\d+)\s+sessions?\b/, x.title)],
+      ['applied', 'appl', first(/(\d+)\s+(?:lessons?\s+)?applied\b/, s)],
+      ['proposed', 'prop', first(/(\d+)\s+proposed\b/, s)],
+      ['redirects', 'redir', sum(/(\d+)\s+(?:corrections?|redirects?)\b/g, x.body)],
+    ] : []
+  return rows.filter((r): r is [string, string, number] => r[2] != null).map(([k, short, v]) => ({ k, short, v }))
+}
+// Reader meta: the stamp, then the repo count of an AFK report or the sessions of a retro.
+export function metaOf(x: Report) {
+  const at = stamp(x.at)
+  if (x.kind === 'afk') {
+    const n = (x.body.match(/^##\s+\S/gm) ?? []).length
+    return n ? `${at}, ${n} repo${n > 1 ? 's' : ''}` : at
+  }
+  const n = x.kind === 'retro' ? first(/(\d+)\s+sessions?\b/, x.title) : null
+  return n != null ? `${at}, ${n} session${n > 1 ? 's' : ''}` : at
+}

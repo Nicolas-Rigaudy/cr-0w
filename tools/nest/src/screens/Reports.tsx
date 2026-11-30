@@ -9,7 +9,9 @@ import { useSource, type Snapshot } from '../data/useData'
 import { ago } from '../format'
 import { useQuery } from '../router'
 import { Sheet, type Confirm } from '../ui/Sheet'
+import { useTheme } from '../ui/theme'
 import { useMedia } from '../ui/useMedia'
+import { ReportsG } from './ReportsGundam'
 
 // Reports page (item_258, board B): one tile per ritual, the settled outputs newest
 // first, a reader with the rendered Markdown. Only the retro routine can be started
@@ -124,7 +126,7 @@ function List({ r, phone }: { r: R; phone?: boolean }) {
   )
 }
 
-function Inline({ s }: { s: Span[] }) {
+export function Inline({ s }: { s: Span[] }) {
   return <>{s.map((x, i) => x.t === 'b' ? <b key={i}>{x.s}</b> : x.t === 'code' ? <code key={i}>{x.s}</code> : x.t === 'a' ? <a key={i} href={x.href} target="_blank" rel="noreferrer">{x.s}</a> : <Fragment key={i}>{x.s}</Fragment>)}</>
 }
 
@@ -148,7 +150,7 @@ export function Markdown({ text }: { text: string }) {
 }
 
 // Drops the note's own title line: the reader header carries it.
-function bodyOf(x: Report) {
+export function bodyOf(x: Report) {
   const l = x.body.replace(/^\s+/, '')
   const m = /^#\s+(.*)\n?/.exec(l)
   return m && m[1].trim() === x.title ? l.slice(m[0].length) : l
@@ -196,7 +198,11 @@ function SaidLine({ r }: { r: R }) {
   return r.said ? <div className={`rsaid${r.said.f ? ' c-f' : ''}`} role="status">{r.said.text}</div> : null
 }
 
-export function Reports({ snap, refresh }: { snap: Snapshot; refresh: () => Promise<void> }) {
+export function Reports(p: { snap: Snapshot; refresh: () => Promise<void> }) {
+  return useTheme() === 'gundam' ? <ReportsG {...p} /> : <ReportsCyber {...p} />
+}
+
+function ReportsCyber({ snap, refresh }: { snap: Snapshot; refresh: () => Promise<void> }) {
   const r = useReports(snap, refresh)
   const laptop = useMedia(LAPTOP)
   const head = (

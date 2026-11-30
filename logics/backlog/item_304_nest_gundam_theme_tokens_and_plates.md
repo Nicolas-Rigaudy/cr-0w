@@ -102,6 +102,11 @@
   - Phone: day strip with blips, one day plate with due rows and the timeline. ?meet=next opens the meeting as a page with the Prep session bar at the bottom.
   - Data: Meeting gained optional with, calendar, url and prep (fixture only, crow-today does not send them yet). dueTag and dueWhy map due rows to tags.
   - Checks: vitest 445 passed, tsc clean, audit:scroll passes for agenda and agenda-detail in gundam dark and light.
+- 2026-11-30 Reports (design-system/reports). Compare: vault Research/nest-gundam/item304/build/reports/compare.html.
+  - Laptop: kind filter with counts, Settled only summary, six ritual tiles (tag, this week count, last run, Generate). Settled plate with Newest first toggle, tagged rows, Copy and menu, WAIT footer to Inbox. Reader with meta, stat cards, body (retro sections tagged DONE/PROP), Copy and Open runs at the bottom.
+  - Phone: list with tiles, kind tabs and one plate. ?id= opens the report as a page with the Copy bar.
+  - Data: titleOf, statsOf, metaOf, dayOf and commas read display values from the report text. AFK fails are not in the data, so AFK shows 3 stat cards. Summaries keep the data's capitals.
+  - Checks: vitest 453 passed, tsc clean, audit:scroll passes for reports, reports-retro and reports-detail in gundam dark and light.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
