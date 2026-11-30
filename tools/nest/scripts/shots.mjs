@@ -46,6 +46,7 @@ const SCREENS = {
   'mrs-review': '/mrs?mr=242', // an MR to review in the detail (item_225)
   'mrs-patterns': '/mrs?mr=239&tab=patterns', // the review patterns tab (item_225)
   'mrs-detail': '/mrs?mr=239', // the phone MR page (item_304)
+  'agenda-detail': '/agenda?meet=next', // the phone meeting page (item_304)
   reports: '/reports', // ritual tiles, settled outputs and the reader (item_258)
   'reports-retro': '/reports?kind=retro', // filtered by a ritual, phone opens the list (item_258)
   settings: '/settings', // Look pane on laptop, the pane list on phone (item_284)

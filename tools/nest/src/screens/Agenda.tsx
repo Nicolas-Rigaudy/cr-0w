@@ -6,7 +6,9 @@ import { useSource, type Snapshot } from '../data/useData'
 import { date, weekday } from '../format'
 import { deskOpening, navigate, useQuery } from '../router'
 import { Sheet, type Confirm } from '../ui/Sheet'
+import { useTheme } from '../ui/theme'
 import { useMedia } from '../ui/useMedia'
+import { AgendaG } from './AgendaGundam'
 import { confirmsOf as mrConfirms } from './Mrs'
 
 // The Agenda page (item_226, board option B): the week as a grid with a due row on
@@ -238,7 +240,7 @@ function PhoneDay({ g }: { g: G }) {
   )
 }
 
-export function Agenda({ snap, refresh }: { snap: Snapshot; refresh: () => Promise<void> }) {
+function AgendaCyber({ snap, refresh }: { snap: Snapshot; refresh: () => Promise<void> }) {
   const g = useAgenda(snap, refresh)
   const laptop = useMedia(LAPTOP)
   if (g.a.off) return <div className="desk agenda"><div className="ahead"><h1>Agenda</h1></div><div className="empty">The mail module is off.</div></div>
@@ -265,4 +267,8 @@ export function Agenda({ snap, refresh }: { snap: Snapshot; refresh: () => Promi
       {sheet}
     </div>
   )
+}
+
+export function Agenda(p: { snap: Snapshot; refresh: () => Promise<void> }) {
+  return useTheme() === 'gundam' ? <AgendaG {...p} /> : <AgendaCyber {...p} />
 }

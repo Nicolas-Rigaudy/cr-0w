@@ -2,7 +2,7 @@
   "week": [
     { "start": "2026-11-09T00:00", "end": "2026-11-10T00:00", "subject": "Office", "all_day": true },
     { "start": "2026-11-09T11:30", "end": "2026-11-09T11:45", "subject": "Daily Meeting", "all_day": false },
-    { "start": "2026-11-09T17:00", "end": "2026-11-09T17:45", "subject": "Sprint review", "all_day": false },
+    { "start": "2026-11-09T17:00", "end": "2026-11-09T17:45", "subject": "Sprint review", "all_day": false, "attendees": ["dev-a", "dev-b", "product"], "calendar": "work", "web_link": "https://calendar.example/event/sprint-review", "prep": [{ "done": true, "text": "Sprint 34 board pulled" }, { "done": false, "text": "Demo notes for !241" }] },
     { "start": "2026-11-09T19:30", "end": "2026-11-09T20:00", "subject": "Call with the accountant", "all_day": false },
     { "start": "2026-11-10T00:00", "end": "2026-11-11T00:00", "subject": "Office", "all_day": true },
     { "start": "2026-11-10T11:30", "end": "2026-11-10T11:45", "subject": "Daily Meeting", "all_day": false },

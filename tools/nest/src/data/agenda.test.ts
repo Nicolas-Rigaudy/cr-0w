@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import stateMrs from '../../fixtures/states/mrs.json'
 import stateWeek from '../../fixtures/states/agenda-week.json'
-import { agendaOf, countsOf, duePrompt, hoursOf, isoWeek } from './agenda'
+import { agendaOf, countsOf, duePrompt, dueTag, dueWhy, hoursOf, isoWeek } from './agenda'
 import type { Snapshot } from './feed'
 import type { SectionBody } from './types'
 
@@ -71,5 +71,17 @@ describe('Agenda mapping (item_226)', () => {
   it('numbers ISO weeks', () => {
     expect(isoWeek(new Date(2026, 10, 24))).toBe(48)
     expect(isoWeek(new Date(2027, 0, 1))).toBe(53)
+  })
+})
+
+describe('Gundam due tags (item_304)', () => {
+  it('tags each due kind and gives the why without the kind label', () => {
+    const due = agendaOf(full()).days.flatMap((d) => d.due)
+    const tags = due.map((x) => `${dueTag(x).tag}/${dueTag(x).tone}`)
+    expect(tags).toEqual(expect.arrayContaining(['MR/t', 'FLUP/n', '1:1/n', 'SPRT/x']))
+    const mr = due.find((x) => x.kind === 'mr')!
+    expect(dueWhy(mr)).toMatch(/^MR, /)
+    const th = due.find((x) => dueTag(x).tag === 'FLUP' && x.check?.why)!
+    expect(dueWhy(th)).toBe(th.check!.why)
   })
 })

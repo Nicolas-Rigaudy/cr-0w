@@ -21,6 +21,11 @@ export interface Meeting {
   start: string
   end: string
   state: '' | 'done' | 'now' | 'next'
+  // Not in crow-today yet.
+  with?: string[]
+  calendar?: string
+  url?: string
+  prep?: { done: boolean; text: string }[]
 }
 export interface Due {
   key: string
@@ -49,7 +54,7 @@ export interface AgendaData {
   now: number
 }
 
-interface WeekEvent { start?: unknown; end?: unknown; subject?: unknown; all_day?: unknown }
+interface WeekEvent { start?: unknown; end?: unknown; subject?: unknown; all_day?: unknown; attendees?: unknown; calendar?: unknown; web_link?: unknown; prep?: unknown }
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '')
 const obj = (b: SectionBody | undefined) => (b?.data && typeof b.data === 'object' ? (b.data as Record<string, unknown>) : {})
@@ -108,7 +113,14 @@ export function agendaOf(snap: Snapshot): AgendaData {
     const from = minOf(start)
     const to = end.slice(0, 10) === start.slice(0, 10) ? Math.max(minOf(end), from + 15) : 24 * 60
     const state = !d.today ? '' : to <= nowMin ? 'done' : from <= nowMin ? 'now' : ''
-    d.meetings.push({ key: `${start} ${title}`, day: d.key, title, from, to, start, end, state })
+    const m: Meeting = { key: `${start} ${title}`, day: d.key, title, from, to, start, end, state }
+    const who = list<unknown>(e.attendees).map(str).filter(Boolean)
+    if (who.length) m.with = who
+    if (str(e.calendar)) m.calendar = str(e.calendar)
+    if (str(e.web_link)) m.url = str(e.web_link)
+    const prep = list<{ done?: unknown; text?: unknown }>(e.prep).filter((x) => x && str(x.text)).map((x) => ({ done: !!x.done, text: str(x.text) }))
+    if (prep.length) m.prep = prep
+    d.meetings.push(m)
   }
   for (const d of days) d.meetings.sort((a, b) => a.from - b.from || a.to - b.to)
   const next = days.flatMap((d) => d.meetings).find((m) => m.state !== 'done') ?? null
@@ -158,3 +170,14 @@ export function duePrompt(x: Due): string {
   const c = x.check
   return c ? `${c.what}. ${c.why ? `${c.why}. ` : ''}Next step: ${c.action}.` : x.title
 }
+
+// Gundam text tags of a due row (item_304, design-system/agenda): t review, x quiet, n follow-up.
+export type DueTone = 't' | 'x' | 'n'
+export function dueTag(x: Due): { tag: string; tone: DueTone } {
+  if (x.kind === 'mr') return { tag: 'MR', tone: 't' }
+  if (x.kind === 'dt') return { tag: 'SPRT', tone: 'x' }
+  if (x.check?.check === 'one_on_one') return { tag: '1:1', tone: 'n' }
+  return { tag: 'FLUP', tone: 'n' }
+}
+// Why a due row is there, without the kind label the tag already shows.
+export const dueWhy = (x: Due) => (x.mr ? `MR, ${x.mr.name}` : x.check?.why ?? '')

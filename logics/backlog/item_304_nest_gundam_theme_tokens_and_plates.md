@@ -97,6 +97,12 @@
   - Checks: vitest 440 passed, tsc clean, audit:scroll passes for mrs in gundam dark and light. shots.mjs knows mrs-detail (/mrs?mr=239). Zoom crops of the stages and HIT tags read clearly in both modes.
   - Gaps vs mock: deploy dev reads SKIP (mock NEXT) and sonar has no duration, both from fixture data. Light HIT tags take the yellow fill with dark ink, scoped to MRs.
 
+- 2026-11-30 Agenda (design-system/agenda). Compare: vault Research/nest-gundam/item304/build/agenda/compare.html.
+  - Laptop: week stepper, Week/Day toggle, Today, comma summary. Week grid with day heads, all-day due chips, hatched past blocks, accent next block, now line, legend. Next plate with facts and prep well (DONE/TODO), Due this week with MR, FLUP, 1:1 and SPRT tags.
+  - Phone: day strip with blips, one day plate with due rows and the timeline. ?meet=next opens the meeting as a page with the Prep session bar at the bottom.
+  - Data: Meeting gained optional with, calendar, url and prep (fixture only, crow-today does not send them yet). dueTag and dueWhy map due rows to tags.
+  - Checks: vitest 445 passed, tsc clean, audit:scroll passes for agenda and agenda-detail in gundam dark and light.
+
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |

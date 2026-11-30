@@ -1058,3 +1058,119 @@
 /* HIT reads as a yellow fill with dark ink in light, as the mock draws it. */
 [data-theme='gundam'][data-mode='light'] .mg .og-tag[data-tone='n'] { background: var(--c-n-fill); color: #121214; }
 [data-theme='gundam'] .mg-pat .og-tag[data-tone='x'] { box-shadow: none; }
+
+/* ── Agenda (item_304, design-system/agenda) ── */
+[data-theme='gundam'] .ag .og-sum .sep::before { content: ', '; white-space: pre; }
+[data-theme='gundam'] .ag-note { font: 400 13px var(--font-body); color: var(--sub); }
+@media (min-width: 1200px) {
+  [data-theme='gundam'] .og.og-lp.ag-lp .og-head .og-step { margin-left: 24px; }
+  [data-theme='gundam'] .og.og-lp.ag-lp .og-sum { font-size: 15px; }
+}
+
+/* Week grid: day heads, all-day row with due chips, hour axis, outlined blocks. */
+[data-theme='gundam'] .ag-wk { display: grid; align-items: stretch; min-width: 0; }
+[data-theme='gundam'] .ag-dh { padding: 8px 8px 6px; border-bottom: 1px solid var(--line); font: 400 14px var(--font-num); color: var(--dim); white-space: nowrap; overflow: hidden; }
+[data-theme='gundam'] .ag-dh b { font: 600 17px var(--font-head); color: var(--fg); }
+[data-theme='gundam'] .ag-dh.off { padding-inline: 4px; font-size: 13px; }
+[data-theme='gundam'] .ag-dh.on { box-shadow: inset 0 -2px 0 var(--accent); }
+[data-theme='gundam'] .ag-dh.on, [data-theme='gundam'] .ag-dh.on b { color: var(--accent); }
+[data-theme='gundam'] .ag-dh.on b { color: var(--fg); }
+[data-theme='gundam'] .ag-ad { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 8px 6px 12px; border-bottom: 1px solid var(--line); }
+[data-theme='gundam'] .ag-ad0 { border-bottom: 1px solid var(--line); }
+[data-theme='gundam'] .ag-ad .ad { padding: 0 6px; font: 400 14px var(--font-num); color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-theme='gundam'] .ag-chip {
+  all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 3px 8px 3px 3px;
+  background: var(--row); clip-path: var(--clip-btn); font: 400 14px var(--font-body); color: var(--fg);
+}
+[data-theme='gundam'] .ag-chip span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-theme='gundam'] .ag-chip .og-tag { flex: none; width: auto; min-width: 36px; padding: 3px 8px; }
+[data-theme='gundam'] .ag-chip:hover { background: var(--accent-soft); }
+[data-theme='gundam'] .ag-chip:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+[data-theme='gundam'] .ag-ax { position: relative; margin-top: 14px; }
+[data-theme='gundam'] .ag-ax span { position: absolute; left: 0; transform: translateY(-50%); font: 400 13px var(--font-num); color: var(--sub); }
+[data-theme='gundam'] :is(.ag-col, .ag-tlc) { position: relative; min-width: 0; }
+[data-theme='gundam'] .ag-col { margin-top: 14px; border-left: 1px solid var(--line); }
+[data-theme='gundam'] .ag-col.off { background: repeating-linear-gradient(135deg, var(--line) 0 1px, transparent 1px 9px); }
+[data-theme='gundam'] .ag-hl { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--line); pointer-events: none; }
+[data-theme='gundam'] .ag-b {
+  all: unset; position: absolute; left: 6px; right: 6px; box-sizing: border-box; cursor: pointer; display: flex; align-items: flex-start; gap: 8px;
+  padding: 1px 8px; overflow: hidden; border: 1.5px solid var(--fg); background: var(--panel); font: 400 15px / 1.25 var(--font-body); color: var(--fg); z-index: 1;
+}
+[data-theme='gundam'] .ag-b .tt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-theme='gundam'] .ag-b .tm { flex: none; font: 400 14px / 1.4 var(--font-num); color: var(--sub); }
+[data-theme='gundam'] .ag-b.d { border-color: var(--line-2); color: var(--sub); background: repeating-linear-gradient(135deg, var(--line-2) 0 1.5px, var(--panel) 1.5px 6px); }
+[data-theme='gundam'] .ag-b.nx { border-color: var(--accent); background: var(--accent-soft); }
+[data-theme='gundam'] .ag-b.nx .tm { color: var(--accent); }
+[data-theme='gundam'] .ag-b:hover { background: var(--row); }
+[data-theme='gundam'] .ag-b.nx:hover, [data-theme='gundam'] .ag-b.on { background: var(--accent-soft); }
+[data-theme='gundam'] .ag-b.on { box-shadow: inset 0 0 0 1px var(--accent); }
+[data-theme='gundam'] .ag-b:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+[data-theme='gundam'] .ag-now { position: absolute; left: 0; right: 0; height: 0; border-top: 1.5px solid var(--fg); z-index: 2; pointer-events: none; }
+[data-theme='gundam'] .ag-now span { position: absolute; right: 4px; bottom: 2px; font: 400 13px var(--font-num); color: var(--fg); white-space: nowrap; }
+[data-theme='gundam'] .ag-wp .og-legend { margin-top: 12px; }
+[data-theme='gundam'] .og-sw.ag-sw-nx { border-color: var(--accent); background: var(--accent-soft); }
+[data-theme='gundam'] .og-sw.ag-sw-due { width: 12px; border: 0; background: var(--c-n); }
+
+/* Next plate: title, mono span, key value rows, prep well, Prep session. */
+[data-theme='gundam'] .ag-nh { display: flex; align-items: flex-start; gap: 8px; border-bottom: 1px solid var(--line); }
+[data-theme='gundam'] .ag-nh .og-ph { flex: 1; border-bottom: 0; }
+[data-theme='gundam'] .ag-nh .og-ph .n { font-size: 15px; color: var(--dim); }
+[data-theme='gundam'] .ag-tt { margin: 6px 0 0; font: 700 28px / 1.15 var(--font-head); color: var(--fg); overflow-wrap: anywhere; }
+[data-theme='gundam'] .ag-span { font: 400 15px var(--font-num); color: var(--dim); }
+[data-theme='gundam'] .ag-kv { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 4px; }
+[data-theme='gundam'] .ag-kv div { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 12px; align-items: baseline; min-width: 0; }
+[data-theme='gundam'] .ag-kv dt { font: 400 14px var(--font-num); color: var(--sub); }
+[data-theme='gundam'] .ag-kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; font: 400 16px var(--font-body); color: var(--fg); }
+[data-theme='gundam'] .ag-kv dd.num { font: 400 17px var(--font-num); }
+[data-theme='gundam'] .ag-prep { display: flex; flex-direction: column; gap: 6px; padding: 10px 16px 12px; clip-path: var(--clip-pl); }
+[data-theme='gundam'] .ag-prep .k { font: 400 14px var(--font-num); color: var(--sub); }
+[data-theme='gundam'] .ag-pi { display: flex; align-items: center; gap: 12px; min-width: 0; font: 400 15px var(--font-body); color: var(--dim); }
+[data-theme='gundam'] .ag-pi .og-tag { flex: none; width: auto; min-width: 52px; padding: 3px 8px; }
+[data-theme='gundam'] .ag-foot { display: flex; gap: 8px; padding-top: 8px; }
+[data-theme='gundam'] .ag .og-p { min-height: 40px; padding: 0 20px; }
+
+/* Due list: tag, title over the day and the reason, Review or Open. */
+[data-theme='gundam'] .ag-dl { display: flex; flex-direction: column; }
+[data-theme='gundam'] .ag-due { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 0 18px; align-items: center; min-height: 52px; padding: 8px 12px; border-top: 1px solid var(--line); }
+[data-theme='gundam'] .ag-dl > .ag-due:first-child { border-top: 0; }
+[data-theme='gundam'] .ag-due .og-tag { width: 52px; }
+[data-theme='gundam'] .ag-due .og-rt b { font-size: 17px; }
+[data-theme='gundam'] .ag-due .og-rt span { font-size: 14px; }
+
+/* Phone: day tiles with blips, one day plate with its due rows and timeline. */
+[data-theme='gundam'] .ag-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+[data-theme='gundam'] .ag-tile {
+  all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 56px; padding: 6px 0 5px;
+  background: var(--row); clip-path: var(--clip-btn); color: var(--fg);
+}
+[data-theme='gundam'] .ag-tile b { font: 600 13px var(--font-head); color: var(--dim); }
+[data-theme='gundam'] .ag-tile .dn { font: 400 14px var(--font-num); color: var(--fg); }
+[data-theme='gundam'] .ag-tile .bl { display: flex; gap: 3px; min-height: 7px; margin-top: 3px; }
+[data-theme='gundam'] .ag-tile .bl i { width: 6px; height: 6px; box-sizing: border-box; border: 1px solid var(--sub); }
+[data-theme='gundam'] .ag-tile .bl i.du { border: 0; background: var(--c-n); }
+[data-theme='gundam'] .ag-tile.on { background: var(--accent-soft); box-shadow: inset 0 -3px 0 var(--accent); }
+[data-theme='gundam'] .ag-tile.on b { color: var(--fg); }
+[data-theme='gundam'] .ag-tile:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+[data-theme='gundam'] .ag-pdh { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+[data-theme='gundam'] .ag-pdh h2 { margin: 0; font: 700 20px var(--font-head); color: var(--fg); }
+[data-theme='gundam'] .ag-pdh .ct { margin-left: auto; font: 400 13px var(--font-num); color: var(--accent); }
+[data-theme='gundam'] .ag-pd .ag-pdh .sep { font-size: 0; }
+[data-theme='gundam'] .ag-pd .ag-pdh .sep::before { content: ', '; font-size: 13px; white-space: pre; }
+[data-theme='gundam'] .ag-pdue { display: flex; flex-direction: column; background: var(--well); clip-path: var(--clip-pl); }
+[data-theme='gundam'] .ag-pdue .ag-due { grid-template-columns: 48px minmax(0, 1fr) auto; gap: 0 10px; padding: 6px 8px; }
+[data-theme='gundam'] .ag-pdue .og-tag { width: 48px; }
+[data-theme='gundam'] .ag-pdue .og-rt b { font-size: 15px; white-space: normal; overflow-wrap: anywhere; }
+[data-theme='gundam'] .ag-pdue .og-go { min-height: 44px; }
+[data-theme='gundam'] .ag-tl { position: relative; display: grid; grid-template-columns: 52px minmax(0, 1fr); padding-top: 12px; }
+[data-theme='gundam'] .ag-tla { position: relative; }
+[data-theme='gundam'] .ag-tla span { position: absolute; left: 0; transform: translateY(-2px); font: 400 13px var(--font-num); color: var(--sub); }
+[data-theme='gundam'] .ag-tl .ag-hl { left: -52px; }
+[data-theme='gundam'] .ag-tl .ag-b { left: 0; right: 0; align-items: center; min-height: 26px; font-size: 15px; }
+[data-theme='gundam'] .og-page.ag .og-dh { align-items: center; }
+[data-theme='gundam'] .og-page.ag .og-dh .og-go { min-height: 44px; }
+[data-theme='gundam'] .og-page.ag .ag-kv div { grid-template-columns: 110px minmax(0, 1fr); }
+[data-theme='gundam'] .og-page.ag { min-height: calc(100dvh - 90px); }
+[data-theme='gundam'] .og-page.ag .og-dh h1 { flex: 0 1 auto; }
+[data-theme='gundam'] .og-page.ag .og-dh .og-go { margin-left: auto; }
+[data-theme='gundam'] .og-page.ag .ag-fill { flex: 1; }
+[data-theme='gundam'] .og-page.ag .pbar .og-p { flex: 1 1 100%; }
