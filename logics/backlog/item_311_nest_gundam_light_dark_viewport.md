@@ -1,10 +1,10 @@
 ## item_311_nest_gundam_light_dark_viewport - Dark hero viewport in gundam light mode
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
-> Understanding: 85%
-> Confidence: 75%
-> Progress: 0%
+> Status: Done
+> Understanding: 100%
+> Confidence: 95%
+> Progress: 100%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -55,6 +55,16 @@
 - Owner picked the dark viewport direction on 30/11 over solid glyph cells.
 - Light recolour attempts and compare page: vault CR-0W/Research/nest-gundam/item305/compare.html.
 - Shots: `node scripts/shots.mjs <out> --fixtures --gl --only=home --themes=gundam:dark,gundam:light`; head crop `bin/crow-crop --sheet A B --region 1300x1300+800+250`.
+
+# Outcome (2026-11-30)
+- The dark token block in `src/themes/gundam.css` also targets `[data-theme='gundam'][data-mode='light'] .hero-box`, so the hero, the table and the overlays take the dark palette in light mode. The hero box paints the dark grid canvas.
+- Frame B (owner pick 30/11 over A, a thin grey line): blue RX band inset from the page by a gutter, yellow reticle corners, `HOLO · 01` part-code tag.
+- `Hero.tsx` reads the head palette from the hero box (`readHeadPalette(box.current)`).
+- Kept the root `--head-*: initial` reset in light: the rail and sheet heads (`RailHead.tsx`) sit on the light rail and keep the original head. Whether they get their own dark plate is an open owner decision.
+- AC1: dark/light pair OK (owner, 30/11). Shots: vault CR-0W/Research/nest-gundam/item311/ (`item311-frames.png`, `dark-light-pair.png`).
+- AC2: owner picked B from the two rendered frames (`item311-frames.png`).
+- AC3: headless probe flips `data-mode` dark to light with no reload (1 page load). The hero box background goes from transparent to rgb(13,13,15) after two frames, and the head and table repaint (`mode-switch.png`).
+- AC4: all new rules are scoped to gundam light. Elsewhere the hero box inherits the same tokens as `<html>`. vitest 464/464, tsc clean, `npm run audit:scroll` clean.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |

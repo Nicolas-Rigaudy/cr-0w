@@ -370,7 +370,7 @@ export function Hero({ missions, inbox, now, say, sections }: { missions: Missio
     s.prev = cur
     s.pal = undefined
     // Theme or mode change: the live head takes the new palette on its next frame (item_305).
-    if (hd.current.gl) { hd.current.gl.palette(readHeadPalette()); headKick() }
+    if (hd.current.gl) { hd.current.gl.palette(readHeadPalette(box.current ?? undefined)); headKick() }
     document.fonts.ready.then(kick)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, size, theme, heads, turn, live, reduced, glOn, table])

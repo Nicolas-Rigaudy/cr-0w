@@ -3,7 +3,9 @@
    reticle corners, a blueprint grid. Dark is mauve on graphite; light is the RX white frame with
    blue actions, yellow marks and red alerts. Component overrides live below the tokens. */
 
-[data-theme='gundam'] {
+/* Light mode keeps the hero in a dark display panel (item_311): the hero box takes the dark tokens. */
+[data-theme='gundam'],
+[data-theme='gundam'][data-mode='light'] .hero-box {
   --bg: #0d0d0f;
   --grid: color-mix(in srgb, #ecebe6 3.5%, transparent);
   --bg-image: linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 24px 24px,
@@ -133,7 +135,7 @@
   --focus: #1d3a8f;
   --st-working: #1d3a8f; --st-waiting: #8a6400; --st-idle: #9a9ba2; --st-stuck: #b4520f;
   --st-failed: #c8102e; --st-done: #2c6e45; --st-planned: #5b3fa6; --st-now: #c8102e;
-  /* Live head: light keeps the original head until the dark viewport lands (item_305 follow-up). */
+  /* Live head outside the hero (rail, sheet): the original head on light; the hero box re-declares the dark one. */
   --head-shell-lo: initial; --head-shell-hi: initial; --head-groove: initial; --head-inset: initial;
   --head-glass: initial; --head-grille: initial; --head-trim-lo: initial; --head-trim-hi: initial;
   --head-eye: initial; --head-hi: initial; --head-glow: initial; --head-frame: initial;
@@ -183,6 +185,24 @@
     linear-gradient(var(--mark), var(--mark)) 100% 100% / 18px 2px no-repeat,
     linear-gradient(var(--mark), var(--mark)) 100% 100% / 2px 18px no-repeat,
     var(--well);
+}
+
+/* Light hero viewport (item_311): dark grid panel in a blue RX band, inset from the page, part-code tag. */
+[data-theme='gundam'][data-mode='light'] .hero-box {
+  color: var(--fg); background: var(--bg-image), var(--bg); clip-path: var(--clip-pn); border-radius: 0;
+}
+[data-theme='gundam'][data-mode='light'] .lp .slot.hero-slot {
+  position: relative; margin: 10px; padding: 5px; border-radius: 0; clip-path: var(--clip-pn);
+  background:
+    linear-gradient(var(--mark), var(--mark)) 0 100% / 26px 5px no-repeat,
+    linear-gradient(var(--mark), var(--mark)) 0 100% / 5px 26px no-repeat,
+    linear-gradient(var(--mark), var(--mark)) 100% 0 / 26px 5px no-repeat,
+    linear-gradient(var(--mark), var(--mark)) 100% 0 / 5px 26px no-repeat,
+    var(--hdr);
+}
+[data-theme='gundam'][data-mode='light'] .lp .slot.hero-slot::after {
+  content: 'HOLO · 01'; position: absolute; z-index: 3; left: 22px; bottom: 5px; padding: 2px 10px 1px;
+  font: 600 10px var(--font-num); letter-spacing: 0.14em; color: var(--hdr-ink); background: var(--hdr); clip-path: var(--clip-tag);
 }
 
 /* Light terminal and usage palette. */
