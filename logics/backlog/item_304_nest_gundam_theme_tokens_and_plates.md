@@ -65,6 +65,12 @@
   - Checks: npm test 420/420, tsc clean, shots checks pass, audit:scroll passes in gundam dark and light. npm run build was skipped to keep the live dist untouched. No sloplint in the repo. No glow, no side stripes, 3 fonts (Barlow, Barlow Condensed, B612 Mono).
   - Contrast measured by shots.mjs (chat sheet, gundam light): mood 5.4:1, cr text 16.4:1, you text 13.9:1, who 5.7:1, chips 9.4:1. Token pairs (computed): dark sub #8d8c94 on #17171a about 5.6:1, dim #a3a2a9 on row #202024 about 6.6:1. Light sub #5f6069 on #f6f5f1 about 6.0:1, ochre #8a6400 on #f6f5f1 about 5.0:1, tag dim #4f5059 on #ecebe6 about 7.0:1.
   - Shots: local/state/shots/nest-gundam/item304/build/ (home-{laptop,cover,inner}-gundam-{dark,light}.png). Bash cannot write the vault, so the compare page is not built yet.
+- 2026-11-30 Home fixes (commit 9bdb204). Awaits the owner's OK on build/home2/compare.html before Desk.
+  - Phone cover Needs uses the design system phone list row: code tag, title and sub, one 44px action, rows split by a line. Top tag takes the top colour (ink #16171c in light). Dark count and tab badges are solid. Red stays for failures.
+  - Bug: the need row class `.top` collided with the header `.top` style and clamped the row to 52px. Renamed to `.lead` (Home.tsx, HomeHud.tsx, theme.css). The fold inner card no longer overlaps its sub line. Laptop Needs rows now have even heights (card 5px shorter).
+  - Checks: npm test green, tsc clean, audit:scroll passes in gundam dark and light.
+  - Contrast (computed, dark / light): title 15.0 / 16.4, sub 5.4 / 5.7, code tag 6.4 / 6.7, top tag 15.0 / 16.4, soft button 6.5 / 8.0, answer button 8.0 / 9.4, count badge 11.2 (dark), fail badge 6.5 (dark), tab badge 11.0 / 10.3.
+  - Shots: vault nest-gundam/item304/build/home2/ (laptop shots with the chat open).
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
