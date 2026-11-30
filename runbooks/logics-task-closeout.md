@@ -10,3 +10,4 @@ For a task whose items are all Done but whose closeout preflight fails.
 6. `logics-manager flow closeout <task> --index --lint --audit`.
 7. Review `git diff` before committing. The repairs can rewrite a product brief header: they shrink `Related request` to one request and set `Status: Settled`. Restore both when the brief covers more than this task.
 8. Linked requests stay Draft while any AC is open.
+9. `flow close backlog <item>` auto-closes the parent request when it sees no open sibling. A sibling whose `- Request:` line uses the short id (`req_NNN`, not the full slug) is not seen. Before closing, check the request's `# Backlog` list: every open item must link back with the full slug. After closing, `git diff logics/request/` and revert a wrong `Status: Done`.
