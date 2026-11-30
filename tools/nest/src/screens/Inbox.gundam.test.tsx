@@ -1,0 +1,65 @@
+import { renderToStaticMarkup } from 'react-dom/server'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { feed, type Snapshot } from '../data/feed'
+import { fixtureSource } from '../data/fixtures'
+import { DataContext } from '../data/useData'
+import { Inbox } from './Inbox'
+
+vi.mock('../ui/theme', async (orig) => ({ ...(await orig<object>()), useTheme: () => 'gundam' }))
+
+const snapshot = async (): Promise<Snapshot> => {
+  const box: { s?: Snapshot } = {}
+  await feed(fixtureSource(), (x) => { box.s = x })()
+  return box.s!
+}
+const at = (w: number, search = '') => {
+  vi.stubGlobal('window', {
+    matchMedia: (q: string) => ({ matches: Number(/min-width:\s*(\d+)/.exec(q)?.[1] ?? 0) <= w, addEventListener() {}, removeEventListener() {} }),
+  })
+  vi.stubGlobal('location', { search, pathname: '/inbox' })
+}
+const render = (el: React.ReactElement) => renderToStaticMarkup(<DataContext.Provider value={fixtureSource()}>{el}</DataContext.Provider>)
+const refresh = async () => {}
+
+afterEach(() => { vi.unstubAllGlobals() })
+
+describe('Inbox in gundam (item_304, design-system/inbox)', () => {
+  it('draws the laptop page: I-00 header, plates with part codes, text tags and plain subs', async () => {
+    at(1440)
+    const html = render(<Inbox snap={await snapshot()} refresh={refresh} />)
+    expect(html).toContain('class="desk ibx ib-g lp"')
+    expect(html).toContain('I-00')
+    expect(html).toContain('I-01')
+    expect(html).toContain('I-02')
+    expect(html).toContain('Oldest first')
+    expect(html).toContain('Reports, read only')
+    expect(html).toContain('data-tag="BASH"')
+    expect(html).toContain('asks to run a command')
+    expect(html).toContain('asks a question')
+    expect(html.replace(/<span class="sep"> · <\/span>/g, '')).not.toContain(' · ')
+    expect(html).toMatch(/ of \d+/)
+  })
+
+  it('uses Ask for changes, and keeps at most two buttons in the answer row', async () => {
+    at(1440)
+    const s = await snapshot()
+    const inbox = s.inbox.map((r) => (r.source === 'mockup' ? { ...r, created: '2026-11-01T08:00:00+01:00' } : r))
+    const html = render(<Inbox snap={{ ...s, inbox }} refresh={refresh} />)
+    expect(html).toContain('>Pick A<')
+    expect(html).toContain('Ask for changes')
+    expect(html).toContain('RECOMMENDED')
+    expect(html).toContain('click flips')
+    const row = html.slice(html.indexOf('class="btnrow"'))
+    expect(row.slice(0, row.indexOf('</div>')).match(/class="btn[ "]/g)!.length).toBeLessThanOrEqual(2)
+  })
+
+  it('opens a linked item as a phone page with ‹ Inbox and letter tabs', async () => {
+    at(368, '?item=20261109-fix-push-token-refresh/v1')
+    const html = render(<Inbox snap={await snapshot()} refresh={refresh} />)
+    expect(html).toContain('class="desk ibx ib-g ph"')
+    expect(html).toContain('‹ Inbox')
+    expect(html).toContain('tap flips')
+    expect(html).not.toContain('role="dialog"')
+    expect(html).not.toContain('I-01')
+  })
+})

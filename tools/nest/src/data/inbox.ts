@@ -1,4 +1,5 @@
 import type { Snapshot } from './feed'
+import { deskTag, type TagTone } from './deskPanes'
 import { mailOf, type Mail } from './live'
 import type { InboxItem } from './types'
 import { workOf, type WorkItem } from './work'
@@ -138,4 +139,18 @@ export function doneToday(inbox: InboxItem[], now: Date): InboxItem[] {
 // and the list always agree.
 export function inboxBadge(s: Snapshot): { n: number } {
   return { n: answerOf(s).length }
+}
+
+// Text tag of an Inbox row (design-system C-01, board inbox): four caps letters and a state
+// tone. Reviews are t (accent), the rest wait on the owner (n, amber). A waiting session
+// names its tool (BASH), as on the Desk.
+export function inboxTag(r: AnswerRow): { tag: string; tone: TagTone } {
+  if (r.kind === 'mail') return { tag: 'MAIL', tone: 'n' }
+  if (r.kind === 'prompt') return deskTag(r.item)
+  switch (kindOfItem(r.item)) {
+    case 'review': return { tag: isDesign(r.item) ? 'REVW' : 'DOC', tone: 't' }
+    case 'decision': return { tag: 'PICK', tone: 'n' }
+    case 'approval': return { tag: 'APPR', tone: 'n' }
+    default: return { tag: 'ASK', tone: 'n' }
+  }
 }

@@ -78,6 +78,12 @@
   - Contrast (tag-ink on state fill, dark/light): FAIL 6.51/5.39, ASK 11.17/4.93, REVW 8.11/7.11, RUN 9.04/9.37, HOLD 5.41/5.39, DONE 10.55/5.62, sub on acc-soft 4.53/4.86. audit:scroll passes in both modes. vitest 421 passed, tsc clean.
   - Gaps vs mock: Pause and Stop stay on the chat toolbar, not the detail header. Phone keeps the launch row at the bottom. No phone detail shot.
 
+- 2026-11-30 Inbox (design-system/inbox). Owner approved Desk, then the Inbox compare (vault Research/nest-gundam/item304/build/inbox/compare.html) went live.
+  - `inboxTag()` (data/inbox.ts) gives a text tag and tone per row: PICK, APPR, ASK (or the tool name for a session prompt), REVW for a design review, DOC for a doc review, MAIL. Markup outside gundam is unchanged.
+  - Gundam: page I-00 with kind chips, plates I-01 (list) to I-03, rows with tag 52, a 460px laptop list column, a reader header with nav and ⋯ menu, the flip stage with a thumb column, at most 2 buttons plus ⋯, the RECOMMENDED tag on ink in light. Phone: chips full width, a plain reader with ‹ Inbox, letter tabs, a sticky 44px foot. Fold: the reader title gets its own row above the tag and nav.
+  - Checks: vitest 425 passed, tsc clean, audit:scroll passes in gundam dark and light.
+  - Gaps vs mock: no hover Answer button on rows (it would be a button inside a button). No "Mark a sent mail to track it" text. Mail rows have no time in the fixture. Light header stays blue. A long phone caption scrolls under the sticky buttons. The fold layout has no mock.
+
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |

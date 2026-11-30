@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, Fragment, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ApiError } from '../data/api'
-import { answerOf, designOf, doneToday, isDesign, isFyi, kindOf, kindWord, KINDS, type AnswerRow, type Design, type InboxKind } from '../data/inbox'
+import { answerOf, designOf, doneToday, inboxTag, isDesign, isFyi, kindOf, kindWord, KINDS, type AnswerRow, type Design, type InboxKind } from '../data/inbox'
 import type { Mail } from '../data/live'
 import type { GateChoice, GateQuestion, InboxItem, InboxVerb, Mission } from '../data/types'
 import { useSource, type Snapshot } from '../data/useData'
@@ -8,7 +8,9 @@ import type { WorkItem } from '../data/work'
 import { time, title } from '../format'
 import { Link } from '../router'
 import { REJECT, useAnswer, verbLabel } from '../ui/answer'
+import { Sep } from '../ui/Sep'
 import { Sheet, type Confirm } from '../ui/Sheet'
+import { useTheme } from '../ui/theme'
 import { useMedia } from '../ui/useMedia'
 import { TAG_ICON } from '../ui/WorkList'
 
@@ -159,24 +161,27 @@ type I = ReturnType<typeof useInbox>
 
 // ---- list ----
 function Row({ i, r }: { i: I; r: AnswerRow }) {
+  const g = useContext(Gd)
   const l = i.line(r)
   const on = r.key === i.sel
   return (
     <button type="button" className={`irow${on ? ' on' : ''}`} aria-pressed={on} onClick={() => { i.setSel(r.key); i.setOpen(true) }}
       aria-label={`${l.title}, ${l.sub.join(', ')}${l.at ? `, ${l.at}` : ''}`}>
-      <span className={`ic k-${kindOf(r)}`}><Icon k={iconOf(r)} /></span>
-      <span className="t"><b>{l.title}</b><span>{l.sub.join(' · ')}</span></span>
+      <span className={`ic k-${kindOf(r)}`} {...(g ? tagOf(inboxTag(r)) : {})}><Icon k={iconOf(r)} /></span>
+      <span className="t"><b>{l.title}</b><span>{g ? joined(gSub(r, l)) : l.sub.join(' · ')}</span></span>
       {l.at && <span className="tm num">{l.at}</span>}
     </button>
   )
 }
 
 function DoneRow({ r }: { r: InboxItem }) {
+  const g = useContext(Gd)
   const at = time(r.answered!)
+  const how = `${r.state === 'dropped' ? 'hidden' : 'answered'} ${at}`
   return (
     <div className="irow done">
-      <span className="ic k-done"><Icon k="done" /></span>
-      <span className="t"><b>{r.ask}</b><span>{r.state === 'dropped' ? 'hidden' : 'answered'} {at} · {r.project}</span></span>
+      <span className="ic k-done" {...(g ? tagOf({ tag: 'DONE', tone: 'd' }) : {})}><Icon k="done" /></span>
+      <span className="t"><b>{r.ask}</b><span>{g ? <>{how}<Sep />{r.project}</> : `${how} · ${r.project}`}</span></span>
       <span className="tm num">{at}</span>
     </div>
   )
@@ -225,8 +230,11 @@ function Rail({ i }: { i: I }) {
 }
 
 function Chips({ i }: { i: I }) {
+  const g = useContext(Gd)
   const chip = (k: Filter, label: string, n: number) => (
-    <button key={k} type="button" className={`ichip${i.filter === k ? ' on' : ''}`} aria-pressed={i.filter === k} onClick={() => i.setFilter(k)}>{label} {n}</button>
+    <button key={k} type="button" className={`ichip${i.filter === k ? ' on' : ''}`} aria-pressed={i.filter === k} onClick={() => i.setFilter(k)}>
+      {label} {g ? <span className="n num">{n}</span> : n}
+    </button>
   )
   return (
     <div className="ichips" role="group" aria-label="Kinds">
@@ -421,10 +429,209 @@ function PhoneSheet({ i }: { i: I }) {
   )
 }
 
+// ---- gundam (item_304, design-system/inbox): text tags, page header, one plate level ----
+const Gd = createContext(false)
+const tagOf = (t: { tag: string; tone: string }) => ({ 'data-tag': t.tag, 'data-tone': t.tone })
+const joined = (xs: ReactNode[]) => xs.map((x, n) => <Fragment key={n}>{n > 0 && <Sep />}{x}</Fragment>)
+const TOOL: Record<string, string> = { AskUserQuestion: 'asks a question', Bash: 'asks to run a command', Edit: 'asks to edit a file', Write: 'asks to write a file' }
+const human = (why: string) => why.replace(/^asks (\w+)$/, (m, t: string) => TOOL[t] ?? m)
+// The tag already says ask, so a waiting session or run starts with its kind.
+const gSub = (r: AnswerRow, l: Line) => (r.kind === 'prompt' ? l.sub.slice(1).map(human) : l.sub)
+const gVerb = (v: InboxVerb) => (v === 'change' ? 'Ask for changes' : verbLabel(v))
+
+interface Act { key: string; label: string; tone?: 'p' | 'x'; run?: () => void; href?: string }
+// At most two visible actions; the rest go behind ⋯ (design system rule).
+function actionsOf(i: I): { main: Act[]; more: Act[] } {
+  const p = i.picked
+  if (!p) return { main: [], more: [] }
+  if (p.kind === 'mail') return { main: [{ key: 'done', label: 'Done', tone: 'p', run: () => i.flag(p.item, 'done') }, { key: 'snooze', label: 'Snooze', run: () => i.flag(p.item, 'snooze') }], more: [] }
+  if (p.kind === 'prompt') return { main: [{ key: 'open', label: 'Open', tone: 'p', href: workHref(p.item) }], more: [] }
+  const item = i.a.item
+  if (!item || !i.a.mission) return { main: [], more: [] }
+  const pv = i.opts.choices.length ? pickVerb(item.verbs) : undefined
+  const lead = (c: GateChoice) => `${i.opts.q?.id ?? 'pick'}: ${c.id}${i.design?.label(c.id) ? ` (${c.label})` : ''}`
+  const all: Act[] = []
+  if (pv && i.chosen) {
+    const c = i.chosen
+    all.push({ key: 'pick', label: i.a.busy ? 'Sending…' : `Pick ${LETTERS[i.opts.choices.indexOf(c)]}`, tone: 'p', run: () => i.a.send(pv, lead(c)) })
+  }
+  item.verbs.filter((v) => v !== pv).forEach((v) => {
+    const first = all.length === 0
+    all.push({ key: v, label: first && i.a.busy ? 'Sending…' : gVerb(v), tone: first ? 'p' : REJECT.includes(v) ? 'x' : undefined, run: () => i.a.send(v) })
+  })
+  const more = all.slice(2)
+  if (p.item.state === 'open') more.push({ key: 'hide', label: 'Hide', tone: 'x', run: () => i.hide(p.item) })
+  return { main: all.slice(0, 2), more }
+}
+function ActBtn({ a, busy }: { a: Act; busy?: boolean }) {
+  const cls = `btn${a.tone ? ` ${a.tone}` : ''}${a.key === 'hide' ? ' hide' : ''}`
+  if (a.href) return <Link className={cls} href={a.href}>{a.label}</Link>
+  return <button type="button" className={cls} onClick={a.run} disabled={busy} aria-busy={busy && a.tone === 'p'}>{a.label}</button>
+}
+
+function GHead({ i }: { i: I }) {
+  return (
+    <header className="ihead">
+      <h1>Inbox</h1><span className="pc num">I-00</span>
+      <span className="isum">{joined([`${i.rows.length} to answer`, `${i.done.length} done`])}</span>
+      <Chips i={i} />
+      <Link className="rlog" href="/reports">Reports, read only {i.fyis.length} ›</Link>
+    </header>
+  )
+}
+
+function Plate({ title, n, pc, side, children }: { title: string; n: number; pc: string; side?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="pn ilist" aria-label={title}>
+      <div className="ilh"><h2>{title}</h2><span className="n num">{n}</span><span className="pc num">{pc}</span>{side && <span className="side">{side}</span>}</div>
+      {children}
+    </section>
+  )
+}
+
+function GList({ i }: { i: I }) {
+  const show = (k: InboxKind) => i.filter === 'all' || i.filter === k
+  return (
+    <div className="icol">
+      <Plate title="To answer" n={i.shown.length} pc="I-01" side="Oldest first">
+        <div className="alist">
+          {i.shown.map((r) => <Row key={r.key} i={i} r={r} />)}
+          {i.shown.length === 0 && <div className="sm empty">Nothing to answer.</div>}
+        </div>
+      </Plate>
+      {show('followup') && <Plate title="Waiting on others" n={0} pc="I-02"><div className="sm empty">No follow-up tracked yet.</div></Plate>}
+      {i.done.length > 0 && (
+        <Plate title="Done today" n={i.done.length} pc="I-03"><div className="alist">{i.done.map((r) => <DoneRow key={r.id} r={r} />)}</div></Plate>
+      )}
+    </div>
+  )
+}
+
+function GReader({ i, back }: { i: I; back?: () => void }) {
+  const [menu, setMenu] = useState(false)
+  const start = useRef<{ x: number; y: number } | null>(null)
+  useEffect(() => {
+    if (!back) return
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') back() }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  })
+  const p = i.picked
+  if (!p) return <section className="pn read"><div className="sm">Inbox is empty.</div></section>
+  const l = i.line(p)
+  const d = i.design
+  const n = i.shown.findIndex((r) => r.key === p.key)
+  const t = inboxTag(p)
+  const { main, more } = actionsOf(i)
+  const m = p.kind === 'ask' ? i.missions.find((x) => x.id === p.item.mission) : undefined
+  const asked = l.at ? [`asked ${l.at}`] : []
+  const meta: ReactNode[] = p.kind !== 'ask' ? gSub(p, l)
+    : d ? [m ? title(m) : short(p.item.mission), p.item.project, ...(back ? [] : [`${d.letters.length} options`, `${d.scenarios.length} scenario${d.scenarios.length > 1 ? 's' : ''}`]), ...asked]
+      : [...gSub(p, l), `v${p.item.version}`, p.item.file, ...asked]
+  return (
+    <section className="pn read" aria-labelledby="rt" aria-live="polite"
+      onTouchStart={back && ((e) => { start.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } })}
+      onTouchEnd={back && ((e) => {
+        const s = start.current
+        start.current = null
+        if (!s) return
+        const dx = e.changedTouches[0].clientX - s.x
+        const dy = e.changedTouches[0].clientY - s.y
+        if (Math.abs(dx) > 60 && Math.abs(dx) > 1.5 * Math.abs(dy)) i.step(dx < 0 ? 1 : -1)
+      })}>
+      <header className="rh">
+        {back && <button type="button" className="back" onClick={back}>‹ Inbox</button>}
+        <div className="rnav">
+          <span className="num">{n + 1} of {i.shown.length}</span>
+          <button type="button" className="btn" aria-label="Previous" onClick={() => i.step(-1)} disabled={n <= 0}>‹</button>
+          <button type="button" className="btn" aria-label="Next" onClick={() => i.step(1)} disabled={n >= i.shown.length - 1}>›</button>
+        </div>
+        <h2 id="rt" className="rt">{l.title}</h2>
+        <span className="ki" {...tagOf(t)} />
+        {more.length > 0 && (
+          <div className="rmore">
+            <button type="button" className="btn" aria-label="More actions" aria-expanded={menu} onClick={() => setMenu((x) => !x)}>⋯</button>
+            {menu && <div className="rmenu" role="menu">{more.map((a) => <button key={a.key} type="button" role="menuitem" className={a.tone === 'x' ? 'x' : ''} onClick={() => { setMenu(false); a.run?.() }}>{a.label}</button>)}</div>}
+          </div>
+        )}
+      </header>
+      <div className="meta">{joined(meta)}</div>
+      {d && p.kind === 'ask' ? <GStage i={i} r={i.a.item ?? p.item} d={d} phone={!!back} /> : <Body i={i} />}
+      <div className="foot">
+        {i.a.error && <div className="err" role="alert">{i.a.error}</div>}
+        {i.a.newer && <div className="stale" role="alert"><b>THE MISSION MOVED ON, NOW V{i.a.mission?.version}</b><span className="sm">Your text is kept.</span></div>}
+        {p.kind === 'ask' && i.a.item && (
+          <input className="inote" placeholder="Change or note (optional)" aria-label="Change or note"
+            value={i.a.text} onChange={(e) => i.a.setText(e.target.value)} disabled={i.a.busy} />
+        )}
+        <div className="btnrow">
+          {main.map((a) => <ActBtn key={a.key} a={a} busy={i.a.busy} />)}
+          <GRoute i={i} />
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function GRoute({ i }: { i: I }) {
+  const p = i.picked!
+  if (p.kind === 'mail') return <span className="route">Changes the Outlook flag only. Nothing is sent.</span>
+  if (p.kind === 'prompt') return <span className="route">Opens the waiting {p.item.kind}.</span>
+  const m = i.missions.find((x) => x.id === p.item.mission)
+  return <span className="route">The answer goes to {m ? title(m) : short(p.item.mission)}, it resumes.</span>
+}
+
+function GStage({ i, r, d, phone }: { i: I; r: InboxItem; d: Design; phone: boolean }) {
+  const src = useSource()
+  const [scenario, setScenario] = useState(d.scenarios[0] ?? '')
+  const [zoom, setZoom] = useState(false)
+  const on = i.chosen?.id ?? d.letters[0]
+  const flip = () => i.setChoice(d.letters[(d.letters.indexOf(on) + 1) % d.letters.length])
+  const url = (l: string) => {
+    const f = d.file(l, scenario)
+    return f ? src.artifact?.(r.mission, f) : undefined
+  }
+  const img = url(on)
+  const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : 'Default')
+  return (
+    <div className={`gstage${zoom ? ' zoom' : ''}`}>
+      {d.scenarios.length > 1 && (
+        <div className="scw">
+          <span className="lb num">scenario</span>
+          <div className="seg" role="group" aria-label="Scenario">
+            {d.scenarios.map((s, n) => (
+              <button key={s} type="button" aria-pressed={s === scenario} className={s === scenario ? 'on' : ''} onClick={() => setScenario(s)}>{n + 1} {cap(s)}</button>
+            ))}
+          </div>
+        </div>
+      )}
+      {!phone && <button type="button" className="btn zoomb" onClick={() => setZoom((z) => !z)} aria-pressed={zoom}>{zoom ? 'Fit' : 'Zoom'}</button>}
+      <button type="button" className="shot" onClick={flip} aria-label={`Option ${on}${scenario ? `, ${scenario}` : ''}. Flip to the next option`}>
+        {img ? <img src={img} alt="" /> : <span className="sm">No image for this option.</span>}
+        <b className="lt">{on}</b>
+        <span className="hint num">{phone ? 'tap flips' : 'click flips'}</span>
+      </button>
+      <div className="thumbs" role="radiogroup" aria-label="Options">
+        {d.letters.map((l) => (
+          <button key={l} type="button" role="radio" aria-checked={l === on} className={`thumb${l === on ? ' on' : ''}`} onClick={() => i.setChoice(l)}>
+            <span className="th num"><b>{l}</b>{!phone && d.label(l) && <span className="tl">{d.label(l)}</span>}</span>
+            {!phone && url(l) && <img src={url(l)} alt="" />}
+          </button>
+        ))}
+      </div>
+      <div className="cap">
+        <b>{on}{d.label(on) ? `, ${d.label(on)}` : ''}</b>{on === d.recommend && <span className="rec">RECOMMENDED</span>}
+        {d.note(on) && <span className="sm">{d.note(on)}</span>}
+      </div>
+    </div>
+  )
+}
+
 export function Inbox({ snap, refresh }: { snap: Snapshot; refresh: () => Promise<void> }) {
   const i = useInbox(snap, refresh)
   const laptop = useMedia(LAPTOP)
   const inner = useMedia(INNER)
+  const g = useTheme() === 'gundam'
   // A design review takes the page on laptop and tablet (board 211-B), next to a slim list of
   // titles; "← Inbox" or Escape brings the full list back until another row is picked.
   const [listFor, setListFor] = useState<string | null>(null)
@@ -436,6 +643,19 @@ export function Inbox({ snap, refresh }: { snap: Snapshot; refresh: () => Promis
     window.addEventListener('keydown', esc)
     return () => window.removeEventListener('keydown', esc)
   }, [wide, key])
+  if (g) {
+    // Gundam (item_304, design-system/inbox): page header with kind chips, list plates and the
+    // detail on laptop and fold, the design review inline; the phone opens a detail page.
+    const page = !inner && i.open && !!i.picked
+    return (
+      <Gd.Provider value>
+        <div className={`desk ibx ib-g ${laptop ? 'lp' : inner ? 'in' : 'ph'}`}>
+          {page ? <GReader i={i} back={() => i.setOpen(false)} /> : <><GHead i={i} /><GList i={i} />{inner && <GReader i={i} />}</>}
+        </div>
+        {i.sheet && <Sheet c={i.sheet} onClose={() => i.setSheet(null)} />}
+      </Gd.Provider>
+    )
+  }
   return (
     <>
       {wide ? (

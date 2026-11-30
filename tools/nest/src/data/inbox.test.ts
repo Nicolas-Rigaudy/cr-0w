@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { feed, type Snapshot } from './feed'
 import { fixtureSource } from './fixtures'
-import { answerOf, inboxBadge, toAnswer } from './inbox'
+import { answerOf, inboxBadge, inboxTag, toAnswer, type AnswerRow } from './inbox'
 import type { Mail } from './live'
 import { scopeSnapshot } from './scope'
 import type { InboxItem } from './types'
@@ -128,5 +128,19 @@ describe('inboxBadge (owner 2026-11-16)', () => {
     const s = await snapshot()
     const bare = { ...s, sections: { ...s.sections, work: undefined } } as unknown as Snapshot
     expect(inboxBadge(bare)).toEqual({ n: answerOf(bare).length })
+  })
+})
+
+describe('inboxTag (item_304)', () => {
+  const ask = (over: Partial<InboxItem>): AnswerRow => ({ key: 'k', kind: 'ask', at: '', item: {
+    id: 'm/v1', mission: 'm', project: 'p', version: 1, file: 'f.md', ask: 'a', type: 'choice', source: 'questions',
+    verbs: ['pick'], artifacts: [], state: 'open', created: '', answered: null, ...over } as InboxItem })
+  it('maps each kind to a text tag and a tone', () => {
+    expect(inboxTag(ask({ type: 'choice' }))).toEqual({ tag: 'PICK', tone: 'n' })
+    expect(inboxTag(ask({ type: 'approval', source: 'plan' }))).toEqual({ tag: 'APPR', tone: 'n' })
+    expect(inboxTag(ask({ type: 'review', source: 'report' }))).toEqual({ tag: 'DOC', tone: 't' })
+    expect(inboxTag(ask({ type: 'choice', source: 'mockup', artifacts: ['a.png', 'b.png'] }))).toEqual({ tag: 'REVW', tone: 't' })
+    expect(inboxTag(ask({ type: 'needs-input' }))).toEqual({ tag: 'ASK', tone: 'n' })
+    expect(inboxTag({ key: 'm', kind: 'mail', item: {} } as unknown as AnswerRow)).toEqual({ tag: 'MAIL', tone: 'n' })
   })
 })
