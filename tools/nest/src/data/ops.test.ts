@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { redirect } from '../router'
-import { axis, busy, groups, isoWeek, parisHour, runId, shiftDay, stats, type OpsLane } from './ops'
+import { axis, busy, groups, hhmm, isoWeek, opsKind, opsTag, parisHour, runId, shiftDay, stats, type OpsLane } from './ops'
 
 const lane = (id: string, project: string, kind: OpsLane['kind'], state: string, spans: Array<[string, string, string]>, extra: Partial<OpsLane> = {}): OpsLane => ({
   id, day: '2026-11-09', project, account: 'personal', kind, title: id, state, keys: [id], active_s: 3600, wait_s: 0, cost_usd: 1, tokens: 0, commits: 0, runs: 1,
@@ -44,6 +44,19 @@ describe('ops helpers', () => {
     expect(busy(ls)).toEqual([[8, 9 + 40 / 60], [11, 11 + 10 / 60]])
     expect(runId(ls[1])).toBe('a1b2c3d4e5f60718293a4b5c6d7e8f90')
     expect(runId(ls[0])).toBeUndefined()
+  })
+
+  it('tags lanes for the gundam rows and writes durations as 11h00', () => {
+    expect(opsTag(lane('a', 'crow', 'interactive', 'needs', []))).toEqual({ tag: 'WAIT', tone: 'n' })
+    expect(opsTag(lane('a', 'crow', 'run', 'run', []))).toEqual({ tag: 'LIVE', tone: 'w' })
+    expect(opsTag(lane('a', 'crow', 'run', 'stuck', []))).toEqual({ tag: 'STUCK', tone: 'n' })
+    expect(opsTag(lane('a', 'crow', 'mission', 'failed', []))).toEqual({ tag: 'FAIL', tone: 'f' })
+    expect(opsTag(lane('a', 'crow', 'run', 'done', []))).toEqual({ tag: 'DONE', tone: 'd' })
+    expect(opsKind(lane('a', 'crow', 'interactive', 'idle', []))).toBe('ses')
+    expect(opsKind(lane('a', 'crow', 'routine', 'done', []))).toBe('run')
+    expect(hhmm(39600)).toBe('11h00')
+    expect(hhmm(6000)).toBe('1h40')
+    expect(hhmm(0)).toBe('0h00')
   })
 
   it('redirects old Missions links to Ops', () => {

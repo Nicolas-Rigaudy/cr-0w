@@ -84,6 +84,13 @@
   - Checks: vitest 425 passed, tsc clean, audit:scroll passes in gundam dark and light.
   - Gaps vs mock: no hover Answer button on rows (it would be a button inside a button). No "Mark a sent mail to track it" text. Mail rows have no time in the fixture. Light header stays blue. A long phone caption scrolls under the sticky buttons. The fold layout has no mock.
 
+- 2026-11-30 Ops (design-system/ops). Owner approved Inbox, then the Ops compare (vault Research/nest-gundam/item304/build/ops/compare.html) went live.
+  - `Ops` renders `OpsG` (screens/OpsGundam.tsx) in gundam and the cyber screen otherwise. Both share `useOps`. `opsTag()`, `opsKind()` and `hhmm()` (data/ops.ts) give the text tag and tone (WAIT, LIVE, IDLE, STUCK, FAIL, DONE), ses/run and 11h00 durations.
+  - Gundam laptop: head O-00 with Day/Week, day step, summary and FAILED/STUCK tags. Timeline plate O-01 has lanes grouped by project, hatched blocks (done, working, needs/stuck, failed, planned), now line, a planned group for the next routine, and an axis that steps 1/2/4 h by span. Totals plate O-03 has a Project/Kind seg. Detail plate holds the well, 3x2 facts, Open in Desk, Stop (confirm sheet), a ⋯ menu and the run report. Queue plate O-02 has a slot gauge, and Run now shows on hover.
+  - Phone: stat strip, Now/Queue/Lanes/Totals tabs (Now by default while lanes are live), Now plate O-04 with the next-slot well. A lane opens as a page: ‹ Ops, 2-column facts, run report, sticky 44px buttons. Every other axis label hides.
+  - Checks: vitest 432 passed, tsc clean, audit:scroll passes for ops and ops-lane in gundam dark and light. shots.mjs and scroll-audit.mjs know ops and ops-lane (/ops?run=w-shop).
+  - Gaps vs mock: the first axis label is left aligned, so the first gap reads shorter. Week view keeps the cyber week grid inside the plate. The fold layout has no mock.
+
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |

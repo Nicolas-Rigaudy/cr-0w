@@ -50,6 +50,8 @@ const SCREENS = {
   settings: '/settings', // Look pane on laptop, the pane list on phone (item_284)
   'settings-look': '/settings?pane=look',
   'settings-pages': '/settings?pane=pages',
+  ops: '/ops', // timeline, totals, lane detail and queue (item_304 gundam)
+  'ops-lane': '/ops?run=w-shop', // a stuck run opened: phone lane page (item_304)
   usage: '/usage/acct1', // account page, PER DAY in $ (item_227)
   'usage-limits': '/usage/acct1?unit=lim', // PER DAY in % of the weekly limit (item_227)
   'usage-session': '/usage/acct1?tab=session', // PER SESSION table (item_227)

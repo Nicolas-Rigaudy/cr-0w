@@ -182,3 +182,23 @@ export function busy(ls: OpsLane[]): Array<[number, number]> {
 
 export const hours = (s: number) => (s / 3600).toFixed(1)
 export const usd = (n: number) => `$${n < 10 ? n.toFixed(2) : n.toFixed(0)}`
+
+// Text tag and tone of a lane (item_304 gundam rows): live work, waits on you, stuck, failed, done.
+export type OpsTone = 'w' | 'n' | 'f' | 'd' | 'q'
+export function opsTag(l: OpsLane): { tag: string; tone: OpsTone } {
+  switch (l.state) {
+    case 'needs': return { tag: 'WAIT', tone: 'n' }
+    case 'working': case 'run': return { tag: 'LIVE', tone: 'w' }
+    case 'idle': return { tag: 'IDLE', tone: 'q' }
+    case 'stuck': return { tag: 'STUCK', tone: 'n' }
+    case 'failed': return { tag: 'FAIL', tone: 'f' }
+    case 'done': return { tag: 'DONE', tone: 'd' }
+    default: return { tag: l.state.slice(0, 5).toUpperCase(), tone: 'q' }
+  }
+}
+
+// Short kind of a lane row: ses for a session, run for anything crow started.
+export const opsKind = (l: OpsLane) => (l.kind === 'interactive' ? 'ses' : 'run')
+
+// Duration as 11h00 (gundam summary and facts).
+export const hhmm = (s: number) => { const m = Math.round(s / 60); return `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}` }

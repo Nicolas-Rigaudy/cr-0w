@@ -8,6 +8,8 @@ import { useSource, type Snapshot } from '../data/useData'
 import { Link, navigate, useQuery } from '../router'
 import { Sheet, type Confirm } from '../ui/Sheet'
 import { LAPTOP, useMedia } from '../ui/useMedia'
+import { useTheme } from '../ui/theme'
+import { OpsG } from './OpsGundam'
 
 // Ops (item_190): everything the owner or crow worked on, by day or by week, what waits
 // to run, and the totals. Reads GET /api/state/ops; a lane opens its run report.
@@ -19,21 +21,22 @@ const GLYPH: Record<OpsLane['kind'], string> = { interactive: '◉', run: '▷',
 const LEGEND = [['working', 'working'], ['waiting', 'waits on you'], ['idle', 'idle'], ['stuck', 'stuck'], ['failed', 'failed'], ['done', 'done']] as const
 const WEEKDAY = new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone: 'UTC' })
 const LONG = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
-const dayLabel = (d: string) => LONG.format(new Date(`${d}T12:00:00Z`))
+export const dayLabel = (d: string) => LONG.format(new Date(`${d}T12:00:00Z`))
 
 // Position of an hour on the [lo, hi] axis, in percent.
-const pct = (h: number, [lo, hi]: [number, number]) => `${(Math.max(lo, Math.min(hi, h)) - lo) / (hi - lo) * 100}%`
+export const pct = (h: number, [lo, hi]: [number, number]) => `${(Math.max(lo, Math.min(hi, h)) - lo) / (hi - lo) * 100}%`
 
 const dur = (s: number) => { const m = Math.round(s / 60); return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m` }
 const WHEN = new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone: 'Europe/Paris' })
-const when = (t: string, now: Date) => `${parisDay(new Date(t)) === parisDay(now) ? 'today' : WHEN.format(new Date(t))} ${clock(t)}`
+export const when = (t: string, now: Date) => `${parisDay(new Date(t)) === parisDay(now) ? 'today' : WHEN.format(new Date(t))} ${clock(t)}`
 
-function age(from: string, now: Date) {
+export function age(from: string, now: Date) {
   const m = Math.max(0, Math.round((now.getTime() - Date.parse(from)) / 60000))
   return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`
 }
 
-export function Ops({ snap, refresh }: { snap: Snapshot; refresh?: () => Promise<void> }) {
+// Data, navigation and queue confirms of the Ops page, shared by the cyber and gundam views.
+export function useOps(snap: Snapshot, refresh?: () => Promise<void>) {
   const src = useSource()
   const now = snap.now
   const today = parisDay(now)
@@ -115,6 +118,22 @@ export function Ops({ snap, refresh }: { snap: Snapshot; refresh?: () => Promise
   })
 
   const [scale, setScale] = useState<Scale>('work')
+  const reload = async () => { await load(); await refresh?.() }
+  return {
+    src, now, today, project, mode, setMode, day, setDay, by, setBy, view, data, error, open, setOpen, sheet, setSheet,
+    query, load, reload, lanes, totals, dispatch, s, queue, step, label, cancel, edit, setEdit, routine, skip, scale, setScale,
+  }
+}
+
+export function Ops(p: { snap: Snapshot; refresh?: () => Promise<void> }) {
+  return useTheme() === 'gundam' ? <OpsG {...p} /> : <OpsCyber {...p} />
+}
+
+function OpsCyber({ snap, refresh }: { snap: Snapshot; refresh?: () => Promise<void> }) {
+  const {
+    src, now, today, project, mode, setMode, day, setDay, by, setBy, view, data, error, open, setOpen, sheet, setSheet,
+    query, load, lanes, totals, dispatch, s, queue, step, label, cancel, edit, setEdit, routine, skip, scale, setScale,
+  } = useOps(snap, refresh)
   const kinds = (k: OpsQueued['kind']) => queue.filter((q) => q.kind === k).length
   const qsum = ([['mission', 'missions'], ['routine', 'routines'], ['afk', 'afk']] as const)
     .filter(([k]) => kinds(k)).map(([k, t]) => `${kinds(k)} ${kinds(k) === 1 && k !== 'afk' ? k : t}`).join(' · ')
@@ -275,10 +294,12 @@ const ordinal = (n: number) => ORD[n - 1] ?? `${n}th`
 
 // The queue (item_190, order item_272): missions start by position when a slot frees.
 // Missions reorder with ⠿ drag (long press on touch), ▲ ▼, or RUN ▾ (next in line, start now).
-export function Queue({ queue, qsum, now, slots, src, reload, onCancel, onRoutine, onEdit, onSkip }: {
+export function Queue({ queue, qsum, now, slots, src, reload, onCancel, onRoutine, onEdit, onSkip, g = false }: {
   queue: OpsQueued[]; qsum: string; now: Date; slots: { busy: number; max: number }; src: Src; reload: () => Promise<void>
   onCancel: (q: OpsQueued) => void; onRoutine: (q: OpsQueued, verb: 'run' | 'pause' | 'resume') => void
   onEdit: (q: OpsQueued) => void; onSkip: (q: OpsQueued) => void
+  // Gundam (item_304, design-system/ops): Run now and ⋯ per row, a slot gauge, one plate header.
+  g?: boolean
 }) {
   const [menu, setMenu] = useState<string | null>(null)
   const [drag, setDrag] = useState<Drag | null>(null)
@@ -367,10 +388,66 @@ export function Queue({ queue, qsum, now, slots, src, reload, onCancel, onRoutin
   const top = drag && box.current ? drag.y - drag.dy - box.current.getBoundingClientRect().top : 0
   let qn = 0
 
+  // Gundam row: grip, position or glyph, title over a plain sub, meta; Run now and ⋯ on hover or focus.
+  const more = (q: OpsQueued, n: number, last: boolean): Array<[string, () => void, boolean?]> =>
+    q.kind === 'mission' ? [
+      ['Next in line', () => act(() => src.actions.missionNext(q.id))],
+      [full ? 'Start now, over cap' : 'Start now', () => act(() => src.actions.missionStart(q.id))],
+      ['Move up', () => act(() => src.actions.missionMove(q.id, 'up')), n === 1],
+      ['Move down', () => act(() => src.actions.missionMove(q.id, 'down')), last],
+      ['Cancel mission', () => { setMenu(null); onCancel(q) }],
+    ] : q.kind === 'routine' ? [
+      ['Run now', () => { setMenu(null); onRoutine(q, 'run') }],
+      [q.paused ? 'Resume' : 'Pause', () => { setMenu(null); onRoutine(q, q.paused ? 'resume' : 'pause') }],
+    ] : [
+      ['Edit job', () => { setMenu(null); onEdit(q) }],
+      ['Drop job', () => { setMenu(null); onSkip(q) }],
+    ]
+  const gRow = (q: OpsQueued, n: number, ghost: boolean, last: boolean) => {
+    const mission = q.kind === 'mission'
+    const sub = mission ? ['mission', q.project].filter(Boolean).join(', ')
+      : q.kind === 'routine' ? (q.paused ? 'routine, paused' : `routine, ${q.next ? when(q.next, now) : 'no next start'}`)
+      : ['afk job', q.project, 'next afk go'].filter(Boolean).join(', ')
+    const meta = mission ? (q.over_cap ? 'over cap' : 'queued') : q.kind === 'routine' ? (q.next && !q.paused ? clock(q.next) : 'paused') : 'afk'
+    const mk = `more:${q.id}`
+    return (
+      <div key={`${q.kind}-${q.id}${ghost ? '-ghost' : ''}`} ref={ghost || !mission ? undefined : (el) => { if (el) rows.current.set(q.id, el); else rows.current.delete(q.id) }}
+        className={`ops-q og-q k-${q.kind}${q.paused ? ' paused' : ''}${ghost ? ' ghost' : ''}${drag?.id === q.id && !ghost ? ' lifted' : ''}${menu === q.id || menu === mk ? ' menu' : ''}`}
+        style={ghost ? { top } : undefined} aria-hidden={ghost || undefined}>
+        {mission
+          ? <span className="ops-grip" title="Drag to reorder" aria-hidden="true" onPointerDown={(e) => grab(e, q.id)} onPointerMove={move} onPointerUp={drop} onPointerCancel={() => setDrag(null)}>⠿</span>
+          : <span />}
+        <span className="og-qi">{mission ? n : q.kind === 'routine' ? '↻' : '☾'}</span>
+        <span className="og-qb"><b>{q.title}</b><span>{sub}</span></span>
+        <span className="og-qm">{meta}</span>
+        <span className="og-qa">
+          {mission && (
+            <span className="ops-runw">
+              <button type="button" className="btn og-go ops-run" aria-haspopup="menu" aria-expanded={menu === q.id} disabled={busy}
+                onClick={() => setMenu(menu === q.id ? null : q.id)}>Run now</button>
+              {menu === q.id && !ghost && <RunMenu slots={slots} full={full}
+                onNext={() => act(() => src.actions.missionNext(q.id))} onStart={() => act(() => src.actions.missionStart(q.id))} />}
+            </span>
+          )}
+          <span className="ops-runw">
+            <button type="button" className="btn og-more ops-run" aria-label={`More on ${q.title}`} aria-haspopup="menu" aria-expanded={menu === mk} disabled={busy}
+              onClick={() => setMenu(menu === mk ? null : mk)}>⋯</button>
+            {menu === mk && !ghost && (
+              <div className="ops-menu og-menu" role="menu">
+                {more(q, n, last).map(([t, f, off]) => <button key={t} type="button" role="menuitem" disabled={off} onClick={f}>{t}</button>)}
+              </div>
+            )}
+          </span>
+        </span>
+      </div>
+    )
+  }
+
   const row = (q: OpsQueued, ghost = false) => {
     const n = q.kind === 'mission' ? (ghost ? drag!.to : ++qn) : 0
     const mission = q.kind === 'mission'
     const last = mission && n === missions.length
+    if (g) return gRow(q, n, ghost, Boolean(last))
     return (
       <div key={`${q.kind}-${q.id}${ghost ? '-ghost' : ''}`} ref={ghost || !mission ? undefined : (el) => { if (el) rows.current.set(q.id, el); else rows.current.delete(q.id) }}
         className={`ops-q k-${q.kind}${q.paused ? ' paused' : ''}${ghost ? ' ghost' : ''}${drag?.id === q.id && !ghost ? ' lifted' : ''}`}
@@ -409,15 +486,26 @@ export function Queue({ queue, qsum, now, slots, src, reload, onCancel, onRoutin
   }
 
   return (
-    <section className="pn" aria-labelledby="oq">
-      <h2 className="ph" id="oq">
-        <span>Queue</span>
-        <span className="sm num">{qsum || 'empty'}<span className="ops-sep"> · </span>
-          <span className={`ops-slots${over ? ' over' : full ? ' full' : ''}`}>slots {slots.busy}/{slots.max}<span className="ops-busy">{over ? ' over cap' : full ? ' busy' : ''}</span></span>
-        </span>
-      </h2>
-      {queue.length === 0 && <div className="sub">Nothing waits to run.</div>}
-      {missions.length > 0 && <div className="sub ops-qhelp">Missions start by position when a slot frees. Drag ⠿ or use ▲ ▼ to reorder.</div>}
+    <section className={g ? 'og-pn og-qp' : 'pn'} aria-labelledby="oq">
+      {g ? <>
+        <h2 className="og-ph" id="oq"><span>Queue</span><span className="n">{queue.length}</span><span className="pc">O-02</span>
+          <Link href="/desk" className="side">Add a mission</Link></h2>
+        <div className="og-slots">
+          <span className="k">slots</span>
+          <span className="og-gauge" aria-hidden="true">{Array.from({ length: Math.max(slots.max, slots.busy) }, (_, i) => <i key={i} className={i < slots.busy ? 'on' : ''} />)}</span>
+          <span>{slots.busy} of {slots.max} busy{over ? ', over cap' : ''}{missions[0] ? `, next: ${missions[0].title}` : ''}</span>
+        </div>
+        {queue.length === 0 && <div className="og-empty">Nothing waits to run.</div>}
+      </> : <>
+        <h2 className="ph" id="oq">
+          <span>Queue</span>
+          <span className="sm num">{qsum || 'empty'}<span className="ops-sep"> · </span>
+            <span className={`ops-slots${over ? ' over' : full ? ' full' : ''}`}>slots {slots.busy}/{slots.max}<span className="ops-busy">{over ? ' over cap' : full ? ' busy' : ''}</span></span>
+          </span>
+        </h2>
+        {queue.length === 0 && <div className="sub">Nothing waits to run.</div>}
+        {missions.length > 0 && <div className="sub ops-qhelp">Missions start by position when a slot frees. Drag ⠿ or use ▲ ▼ to reorder.</div>}
+      </>}
       {err && <div className="err" role="alert">{err}</div>}
       <div className={`ops-ql${drag ? ' dragging' : ''}`} ref={box}>
         {queue.map((q) => (
@@ -429,13 +517,14 @@ export function Queue({ queue, qsum, now, slots, src, reload, onCancel, onRoutin
         ))}
         {dragged && row(dragged, true)}
       </div>
+      {g && missions.length > 0 && <div className="og-foot">Drag ⠿ to reorder. Missions start by position when a slot frees.</div>}
     </section>
   )
 }
 
 // RUN ▾ (item_272, queue/compare.html option A): next in line is the default; start now
 // runs past the run cap when every slot is busy.
-function RunMenu({ slots, full, onNext, onStart }: { slots: { busy: number; max: number }; full: boolean; onNext: () => void; onStart: () => void }) {
+export function RunMenu({ slots, full, onNext, onStart }: { slots: { busy: number; max: number }; full: boolean; onNext: () => void; onStart: () => void }) {
   const first = useRef<HTMLButtonElement>(null)
   useEffect(() => { first.current?.focus() }, [])
   const n = slots.busy + 1
@@ -453,7 +542,7 @@ function RunMenu({ slots, full, onNext, onStart }: { slots: { busy: number; max:
 }
 
 // The when column of a queue row: what kind of entry and when it starts.
-function queueWhen(q: OpsQueued, now: Date): string {
+export function queueWhen(q: OpsQueued, now: Date): string {
   const at = q.project ? ` · ${q.project}` : ''
   if (q.kind === 'mission') return `mission${at} · ${q.over_cap ? 'starting now, over cap' : 'when a slot frees'}`
   if (q.kind === 'routine') return q.paused ? 'routine · paused' : `routine · ${q.next ? when(q.next, now) : 'no next start'}`
@@ -461,7 +550,7 @@ function queueWhen(q: OpsQueued, now: Date): string {
 }
 
 // Edit an AFK job prompt in place (core PUT /api/afk).
-function AfkSheet({ job, src, onClose }: { job: OpsQueued; src: { actions: { afkRead: (id: string) => Promise<{ text: string }>; afkSave: (id: string, text: string) => Promise<unknown> } }; onClose: () => void }) {
+export function AfkSheet({ job, src, onClose }: { job: OpsQueued; src: { actions: { afkRead: (id: string) => Promise<{ text: string }>; afkSave: (id: string, text: string) => Promise<unknown> } }; onClose: () => void }) {
   const [text, setText] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -504,10 +593,10 @@ function AfkSheet({ job, src, onClose }: { job: OpsQueued; src: { actions: { afk
   )
 }
 
-type Dispatch = ReturnType<typeof dispatchOf>
+export type Dispatch = ReturnType<typeof dispatchOf>
 
 // The live agent of a lane: its session or run id among the lane keys.
-const agentOf = (l: OpsLane, d: Dispatch) =>
+export const agentOf = (l: OpsLane, d: Dispatch) =>
   isLive(l) ? d.agents.find((a) => (a.session_id && l.keys.includes(a.session_id)) || (a.run_id && l.keys.includes(a.run_id))) : undefined
 
 // Now card (item_274, phone): live runs then live sessions, each with OPEN to its chat, then
@@ -628,7 +717,7 @@ function Day({ lanes, queue, day, today, now, scale, dispatch, onOpen }: { lanes
 
 // Week: one row per day on the same axis and row height as Day, every lane's spans overlaid.
 const LAYER: Record<string, number> = { idle: 0, working: 1, waiting: 2, done: 3, stuck: 4, failed: 5 }
-function Week({ days, lanes, today, now, scale, onDay }: { days: string[]; lanes: OpsLane[]; today: string; now: Date; scale: Scale; onDay: (d: string) => void }) {
+export function Week({ days, lanes, today, now, scale, onDay }: { days: string[]; lanes: OpsLane[]; today: string; now: Date; scale: Scale; onDay: (d: string) => void }) {
   const nowH = parisHour(now)
   const ax = axis(lanes, days.includes(today), nowH, scale)
   const step = ax[1] - ax[0] > 14 ? 2 : 1
@@ -773,7 +862,7 @@ function LaneSheet({ lane, now, pid, onClose }: { lane: OpsLane; now: Date; pid?
 }
 
 // Per-file rows: the path cut at the start, the counts, and a bar scaled to the largest file.
-function Files({ d }: { d: DiffStat }) {
+export function Files({ d }: { d: DiffStat }) {
   const max = Math.max(1, ...d.per_file.map((f) => f.insertions + f.deletions))
   return (
     <ul className="ls-files num">
