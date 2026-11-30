@@ -1,10 +1,10 @@
 ## item_310_nest_modern_and_cyber_themes_on_the_design_system - Modern and Cyber themes brought to the design system
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 80%
 > Confidence: 75%
-> Progress: 0%
+> Progress: 75%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -57,6 +57,8 @@
 - Source: cr-0w local/state/shots/nest-ds (gen_*.py, components.html, build_all.sh, audit.mjs). Add a theme parameter to the build instead of copying generators; never rerun gen_c10.py.
 - Method: same as item_309. Show the component sheet per theme first, then screens; side by side with crow-compare; one OK per theme.
 - Outputs go in the vault design-system/themes/<theme>/, never local/state.
+
+- 30/11: theme layer built (nest-ds/theme.py, theme_build.sh). Picks: Modern A (Michroma + Fira Code), Cyber A (cyan + violet, Orbitron + Oxanium). Per-theme chart language after owner feedback (no Gundam chart grammar). AC1 done (Themes section). AC2 done. AC4 done (0 findings, 72 pages per theme). AC3: dark OK for both; Modern light needs a bit of work, Cyber light needs another pass for a more cyberpunk feel. Every screen: vault themes/screens/compare.html.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
