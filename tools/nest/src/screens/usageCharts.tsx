@@ -10,7 +10,7 @@ const GRID = 'var(--u-grid)'
 
 // With fit, the viewBox width follows the measured width, so chart text keeps its CSS size
 // on any phone width; w is the first-render guess. Without fit the viewBox scales (laptop).
-function useFit(w: number, fit?: boolean) {
+export function useFit(w: number, fit?: boolean) {
   const ref = useRef<SVGSVGElement>(null)
   const [mw, setMw] = useState(0)
   useLayoutEffect(() => {

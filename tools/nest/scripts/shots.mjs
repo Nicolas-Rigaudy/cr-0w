@@ -58,11 +58,12 @@ const SCREENS = {
   usage: '/usage/acct1', // account page, PER DAY in $ (item_227)
   'usage-limits': '/usage/acct1?unit=lim', // PER DAY in % of the weekly limit (item_227)
   'usage-session': '/usage/acct1?tab=session', // PER SESSION table (item_227)
+  'usage-analysis': '/usage/acct1?view=analysis', // gundam phone Analysis page, per day (item_304)
 }
 // Phone shots that open scrolled to a pane (board usage phone "analysis" frame).
 const PHONE_SCROLL = {
-  'usage-limits': 'section.deck[aria-label="Analysis"]',
-  'usage-session': 'section.deck[aria-label="Analysis"]',
+  'usage-limits': 'section.deck[aria-label="Analysis"], section[aria-label="Analysis"]',
+  'usage-session': 'section.deck[aria-label="Analysis"], section[aria-label="Analysis"]',
 }
 const unknown = (only ?? []).filter((n) => !(n in SCREENS))
 if (unknown.length || (only && !only.length)) {

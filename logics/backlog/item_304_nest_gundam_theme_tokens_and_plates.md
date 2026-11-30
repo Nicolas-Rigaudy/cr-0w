@@ -113,6 +113,12 @@
   - Data: the fixture crow.yaml theme follows the device theme (keptTheme). No saved time in SettingsView, so the footer reads Nothing to save instead of Saved 16:02.
   - SettingsGundam reads Settings.tsx consts at render time only (circular import).
   - Checks: vitest 456 passed, tsc clean, audit:scroll passes for settings in gundam dark and light.
+- 2026-11-30 Usage (design-system/usage), last screen of the item. Compare: vault Research/nest-gundam/item304/build/usage/compare.html.
+  - Laptop: Accounts plate with tick meters (5h and week free), burn and a LOW forecast tag; Readouts; 5h window plate with a readout strip and two line charts (now line, dashed projection, floor); Analysis with hatched opus bars, a reticle on today, 5h blips, day footer and By project; Session tab as a table.
+  - Phone: main page with account tabs, the 5h window, meters, chart and readouts with an Analysis link; Analysis opens as a page (`?view=analysis`, or any tab/unit query) with back to Usage.
+  - Gaps: no account display name in the data, so the tag shows A-01 and the account id; labels stay lowercase (no caps rule); bar values come from fixtures; phone tabs read Day, Project and so on.
+  - New shot route `usage-analysis` in scripts/shots.mjs; usage phone scroll selectors also match the gundam section.
+  - Checks: vitest 464 passed, tsc clean, audit:scroll passes for usage, usage-analysis and usage-session in gundam dark and light.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |

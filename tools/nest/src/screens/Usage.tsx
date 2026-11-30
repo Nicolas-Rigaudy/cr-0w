@@ -4,10 +4,12 @@ import type { UsageData, UsageLimit } from '../data/usage'
 import { cut, floorOf, localDay, periodLabel, tiles, tok, usd, weekOf, window5h, type Period } from '../data/usageView'
 import { time } from '../format'
 import { Link, useQuery, usagePath } from '../router'
+import { useTheme } from '../ui/theme'
 import { useMedia } from '../ui/useMedia'
 import { Deck } from './Mrs'
 import { Analysis } from './UsageAnalysis'
 import { dayTicks, hourTicks, Legend, Spark, WindowChart } from './usageCharts'
+import { UsageG } from './UsageGundam'
 
 // Usage page (item_227, board usage.html option C): the account list with burn sparklines
 // and the tiles on the left; the picked account's 5h and week windows on the right, then
@@ -56,6 +58,8 @@ export function UsageView({ data, account, now }: { data: UsageData; account?: s
   const q = useQuery()
   const [period, setPeriod] = useState<Period>((['D', 'W', 'M'] as const).find((p) => p === q.get('period')) ?? 'W')
   const lim = pickAccount(data.limits, account)
+  const theme = useTheme()
+  if (theme === 'gundam') return <UsageG data={data} lim={lim} now={now} period={period} setPeriod={setPeriod} laptop={laptop} />
   const days = data.cost.data?.by_day ?? []
   const t = tiles(data, period, now)
   const p = { data, lim, now, period, setPeriod }
