@@ -358,3 +358,171 @@
 
 /* Fold inner Home: the top need wraps its title like the design-system row. */
 [data-theme='gundam'] .hh.compact .hh-need .t { white-space: normal; }
+
+/* ── Desk (item_304, design-system/desk) ── */
+/* Page header: title 28, part code, mono summary; separators read as commas. */
+[data-theme='gundam'] .dk .mhead { align-items: baseline; }
+[data-theme='gundam'] .dk .mhead h1 { font: 700 28px / 1.1 var(--font-head); letter-spacing: 0; text-transform: none; color: var(--fg); }
+[data-theme='gundam'] .dk .mhead h1::after { content: 'D-02'; margin-left: 10px; font: 400 12px var(--font-num); color: var(--sub); vertical-align: middle; }
+[data-theme='gundam'] .dk .sum { font: 400 13px var(--font-num); letter-spacing: 0; color: var(--sub); }
+[data-theme='gundam'] .dk .sum .c-n { color: var(--sub); }
+[data-theme='gundam'] .dk .sum .n { color: var(--fg); }
+[data-theme='gundam'] .dk .sep { font-size: 0; }
+[data-theme='gundam'] .dk .sep::before { content: ', '; font-size: 13px; }
+
+/* Launch row: field, segmented mode, Launch. */
+[data-theme='gundam'] .dk .lrow { gap: 8px; align-items: center; }
+[data-theme='gundam'] .dk .lrow .field {
+  box-sizing: border-box; height: 36px; padding: 0 12px; border: 0; border-radius: 0;
+  background: var(--row); box-shadow: inset 0 -1px 0 var(--line-2); font: 400 14px var(--font-body); color: var(--fg);
+}
+[data-theme='gundam'] .dk .lrow .field::placeholder { color: var(--sub); }
+[data-theme='gundam'] .dk .lrow .field:focus { outline: 2px solid var(--focus); outline-offset: 2px; }
+[data-theme='gundam'] .dk .segs { gap: 0; padding: 2px; background: var(--row); }
+[data-theme='gundam'] .dk .seg, [data-theme='gundam'] .dk.m-ph .ptabs .seg {
+  padding: 6px 12px; border: 0; border-radius: 0; clip-path: none; background: none;
+  font: 600 14px var(--font-head); letter-spacing: 0; text-transform: none; color: var(--dim);
+}
+[data-theme='gundam'] .dk .seg.on, [data-theme='gundam'] .dk.m-ph .ptabs .seg.on { background: var(--panel); color: var(--fg); box-shadow: inset 0 -2px 0 var(--accent); }
+[data-theme='gundam'] .dk .seg:disabled { color: var(--sub); cursor: default; }
+[data-theme='gundam'] .dk .seg .num { font: 400 12px var(--font-num); color: var(--sub); }
+[data-theme='gundam'] .dk .lrow .btn { min-height: 36px; padding: 0 16px; font: 600 14px var(--font-head); letter-spacing: 0; text-transform: none; }
+[data-theme='gundam'] .dk .lnote { font: 400 13px var(--font-body); color: var(--sub); }
+
+/* Plates: one level, line frame, chamfer 10; plate header title 20 with its part code. */
+[data-theme='gundam'] .dk .deck {
+  isolation: isolate; border: 0; border-radius: 0; padding: 12px 16px 8px;
+  clip-path: var(--clip-pl); background: var(--line);
+}
+[data-theme='gundam'] .dk .deck::before { content: ''; position: absolute; inset: 1px; z-index: -1; background: var(--panel); clip-path: var(--clip-pl); }
+[data-theme='gundam'] .dk .deck .dt {
+  position: static; align-items: baseline; padding-bottom: 4px;
+  font: 700 20px / 1.3 var(--font-head); letter-spacing: 0; text-transform: none; color: var(--fg);
+}
+[data-theme='gundam'] .dk .deck .dt > span { background: none; padding: 0; }
+[data-theme='gundam'] .dk .deck.on .dt > span:first-child { color: var(--fg); }
+[data-theme='gundam'] .dk .deck .dt > span:first-child::after { margin-left: 10px; font: 400 12px var(--font-num); color: var(--sub); }
+[data-theme='gundam'] .dk .p-needs .dt > span:first-child::after { content: 'P-01'; }
+[data-theme='gundam'] .dk .p-moving .dt > span:first-child::after { content: 'P-02'; }
+[data-theme='gundam'] .dk .p-queued .dt > span:first-child::after { content: 'P-03'; }
+[data-theme='gundam'] .dk .p-done .dt > span:first-child::after { content: 'P-04'; }
+[data-theme='gundam'] .dk .deck .dt .num { font: 400 13px var(--font-num); color: var(--fg); }
+[data-theme='gundam'] .dk .p-detail > .dt { display: none; }
+[data-theme='gundam'] .dk .mpanes { gap: 16px; padding-top: 0; }
+
+/* Rows: text tag 52, title 15 over sub 13, mono meta; a line between rows; selected = acc-soft. */
+[data-theme='gundam'] .dk .mlist { gap: 0; }
+[data-theme='gundam'] .dk .mrow, [data-theme='gundam'] .dk.m-ph .mrow {
+  display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 0 12px; align-items: center;
+  min-height: 52px; padding: 6px 8px; border: 0; border-top: 1px solid var(--line); background: none; font-family: var(--font-body);
+}
+[data-theme='gundam'] .dk .mlist > .mrow:first-child { border-top: 0; }
+[data-theme='gundam'] .dk .mrow:hover { background: var(--row); }
+[data-theme='gundam'] .dk .mrow.on, [data-theme='gundam'] .dk.m-ph .mrow.on { background: var(--accent-soft); }
+[data-theme='gundam'] .dk .mrow.child { padding-left: 24px; grid-template-columns: 52px minmax(0, 1fr) auto; }
+[data-theme='gundam'] .dk .mrow .ti b { font: 600 15px / 1.3 var(--font-body); color: var(--fg); overflow: hidden; text-overflow: ellipsis; }
+[data-theme='gundam'] .dk .mrow .ti .sub { font: 400 13px / 1.35 var(--font-body); color: var(--sub); overflow: hidden; text-overflow: ellipsis; }
+[data-theme='gundam'] .dk .mrow .st { font: 400 12px var(--font-num); color: var(--sub); }
+[data-theme='gundam'] .dk .mrow.qline { grid-template-columns: minmax(0, 1fr); min-height: 40px; }
+[data-theme='gundam'] .dk .mrow.qline .ti { font: 400 13px var(--font-body); }
+[data-theme='gundam'] .dk .mrow:focus-visible, [data-theme='gundam'] .dk .mtab:focus-visible, [data-theme='gundam'] .dk .seg:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* Text tag (C-01): mono 12 bold caps on the state fill. */
+[data-theme='gundam'] .dk .ki[data-tag] {
+  display: block; box-sizing: border-box; width: 52px; padding: 4px 0; text-align: center; clip-path: var(--clip-btn);
+  background: var(--c-q); color: var(--tag-ink); font: 700 12px / 1.2 var(--font-num); letter-spacing: 0.02em;
+}
+[data-theme='gundam'] .dk .ki[data-tag] svg { display: none; }
+[data-theme='gundam'] .dk .ki[data-tag]::after { content: attr(data-tag); }
+[data-theme='gundam'] .dk .ki[data-tone='f'] { background: var(--c-f); }
+[data-theme='gundam'] .dk .ki[data-tone='n'] { background: var(--c-n); }
+[data-theme='gundam'] .dk .ki[data-tone='t'] { background: var(--c-t); }
+[data-theme='gundam'] .dk .ki[data-tone='w'] { background: var(--c-w); }
+[data-theme='gundam'] .dk .ki[data-tone='d'] { background: var(--c-d); }
+
+/* Detail: header (title 24, tag, object controls on the right), facts, tabs, content. */
+[data-theme='gundam'] .dk .mdet { gap: 12px; padding: 4px 0; }
+[data-theme='gundam'] .dk .mdet h2 { display: flex; align-items: center; gap: 12px; min-width: 0; font: 700 24px / 1.2 var(--font-head); color: var(--fg); }
+[data-theme='gundam'] .dk .mdet h2 .tt { order: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-theme='gundam'] .dk .mdet h2 .ki { order: 2; flex: none; }
+[data-theme='gundam'] .dk .mdet .meta { display: none; }
+[data-theme='gundam'] .dk .mdet .fx, [data-theme='gundam'] .dk .facts { display: flex; flex-wrap: wrap; gap: 4px 32px; margin: 0; padding: 0; background: none; }
+[data-theme='gundam'] .dk :is(.fx, .facts) dt { font: 400 12px var(--font-num); letter-spacing: 0; text-transform: none; color: var(--sub); }
+[data-theme='gundam'] .dk :is(.fx, .facts) dd { margin: 2px 0 0; font: 400 14px var(--font-body); color: var(--fg); overflow-wrap: anywhere; }
+[data-theme='gundam'] .dk .facts dd.c-n { color: var(--c-n); }
+[data-theme='gundam'] .dk .facts dd.c-f { color: var(--c-f); }
+[data-theme='gundam'] .dk .mtabs { gap: 0; border-bottom: 1px solid var(--line); }
+[data-theme='gundam'] .dk .mtab { padding: 8px 14px; border: 0; border-radius: 0; background: none; font: 600 14px var(--font-head); color: var(--dim); }
+[data-theme='gundam'] .dk .mtab.on { background: none; color: var(--fg); box-shadow: inset 0 -2px 0 var(--accent); }
+[data-theme='gundam'] .dk .mbody { gap: 12px; font: 400 14px / 1.45 var(--font-body); }
+[data-theme='gundam'] .dk .why { font: 400 14px var(--font-body); }
+[data-theme='gundam'] .dk .note { font: 400 13px var(--font-body); color: var(--sub); }
+[data-theme='gundam'] .dk .macts { border-top: 1px solid var(--line); }
+[data-theme='gundam'] .dk .macts .btn.sm { min-height: 32px; padding: 0 14px; font: 600 14px var(--font-head); letter-spacing: 0; text-transform: none; }
+[data-theme='gundam'] .dk .btn.x { background: var(--c-f); color: var(--tag-ink); }
+@media (min-width: 1100px) {
+  [data-theme='gundam'] .dk.m-lp .mgrid { grid-template-columns: 460px 1fr; }
+  [data-theme='gundam'] .dk.m-lp .mgrid > .deck { margin-top: 0; }
+  [data-theme='gundam'] .dk.m-lp .mdet { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; }
+  [data-theme='gundam'] .dk.m-lp .mdet > * { grid-column: 1 / -1; }
+  [data-theme='gundam'] .dk.m-lp .mdet > h2 { grid-column: 1; grid-row: 1; }
+  [data-theme='gundam'] .dk.m-lp .mdet > .macts { grid-column: 2; grid-row: 1; align-self: center; margin: 0; padding: 0; border: 0; }
+  [data-theme='gundam'] .dk.m-lp .mdet > .mbody { min-height: 0; }
+}
+
+/* Ask well (C-06 quote): row fill, question 17, option cards on the panel, key on the row fill. */
+[data-theme='gundam'] .dk :is(.ask-q, .pq) { border: 0; border-radius: 0; background: var(--row); padding: 12px 16px; gap: 8px; }
+[data-theme='gundam'] .dk .ask-q > .who { font: 600 15px var(--font-head); }
+[data-theme='gundam'] .dk .ask-q > .who .c-n { color: var(--fg); }
+[data-theme='gundam'] .dk .ask-q .stp button { border: 0; border-radius: 0; clip-path: var(--clip-tag); background: var(--panel); color: var(--dim); font: 400 13px var(--font-body); }
+[data-theme='gundam'] .dk .ask-q .stp button.on { background: var(--accent-soft); color: var(--accent); }
+[data-theme='gundam'] .dk .ask-q .q { font: 600 17px / 1.35 var(--font-body); color: var(--fg); }
+[data-theme='gundam'] .dk .ask-q .oc { border: 0; border-radius: 0; background: var(--panel); padding: 10px 12px; gap: 12px; }
+[data-theme='gundam'] .dk .ask-q .oc:hover { background: var(--accent-soft); }
+[data-theme='gundam'] .dk .ask-q .oc.sel { background: var(--accent-soft); }
+[data-theme='gundam'] .dk .ask-q .oc .k { width: 28px; height: 24px; border-radius: 0; background: var(--row); color: var(--fg); font: 700 12px var(--font-num); }
+[data-theme='gundam'] .dk .ask-q .oc.sel .k { background: var(--accent); color: var(--accent-ink); }
+[data-theme='gundam'] .dk .ask-q .oc b { font: 600 15px var(--font-body); color: var(--fg); }
+[data-theme='gundam'] .dk .ask-q .oc .d { font: 400 13px / 1.35 var(--font-body); color: var(--sub); }
+[data-theme='gundam'] .dk .ask-q .rec { margin-left: 8px; padding: 0; border: 0; background: none; font: 400 12px var(--font-num); letter-spacing: 0; text-transform: none; color: var(--sub); }
+[data-theme='gundam'] .dk .ask-q .oth { border: 0; border-radius: 0; background: var(--panel); box-shadow: inset 0 -1px 0 var(--line-2); }
+[data-theme='gundam'] .dk .ask-q .oth input { font: 400 14px var(--font-body); color: var(--fg); }
+[data-theme='gundam'] .dk .ask-q .gb .btn, [data-theme='gundam'] .dk .pq .btn { min-height: 32px; font: 600 14px var(--font-head); letter-spacing: 0; text-transform: none; }
+[data-theme='gundam'] .dk .pqh .tool {
+  padding: 3px 8px; clip-path: var(--clip-btn); background: var(--c-n); color: var(--tag-ink);
+  font: 700 12px var(--font-num); text-transform: uppercase;
+}
+[data-theme='gundam'] .dk .pqh .sm { font: 600 15px var(--font-head); color: var(--fg); }
+[data-theme='gundam'] .dk .pqc { border: 0; border-radius: 0; background: var(--panel); padding: 8px 12px; font: 400 13px / 1.5 var(--font-num); color: var(--fg); }
+
+/* Phone: full-width pane segments, rows in one plate, detail page with ‹ Desk and a 44px action bar. */
+[data-theme='gundam'] .dk.m-ph .mhead h1 { font-size: 28px; }
+[data-theme='gundam'] .dk.m-ph .ptabs { display: grid; grid-template-columns: repeat(4, 1fr); }
+[data-theme='gundam'] .dk.m-ph .ptabs .seg { text-align: center; padding: 8px 4px; min-height: 28px; }
+[data-theme='gundam'] .dk.m-ph .deck { margin-top: 0; padding: 8px 12px 4px; }
+[data-theme='gundam'] .dk.m-ph .mrow { min-height: 56px; grid-template-columns: 48px minmax(0, 1fr) auto; }
+[data-theme='gundam'] .dk.m-ph .mrow .ki[data-tag] { width: 48px; }
+[data-theme='gundam'] .dk.m-ph .lrow { flex-wrap: wrap; }
+[data-theme='gundam'] .dk.m-ph .lrow .field { flex: 1 1 100%; height: 44px; }
+[data-theme='gundam'] .dk.m-ph .lrow .segs { flex: 1; }
+[data-theme='gundam'] .dk.m-ph .lrow .btn { min-height: 44px; }
+[data-theme='gundam'] .dk .mback .bk { font-size: 0; }
+[data-theme='gundam'] .dk .mback::before { content: '‹ Desk'; font: 500 14px var(--font-body); color: var(--accent); }
+[data-theme='gundam'] .dk .mdet.ph { padding: 0; gap: 12px; }
+[data-theme='gundam'] .dk .mdet.ph h2 { font-size: 22px; }
+[data-theme='gundam'] .dk .mdet.ph .mtabs { display: grid; grid-template-columns: repeat(4, 1fr); }
+[data-theme='gundam'] .dk .mdet.ph .mtab { text-align: center; padding: 10px 4px; }
+[data-theme='gundam'] .dk.m-ph .macts .btnrow { gap: 8px; }
+[data-theme='gundam'] .dk.m-ph .macts .btn { min-height: 44px; flex: 1 1 40%; }
+
+/* Transcript tab: the chat sits flat in the detail plate (one plate level); the header already names it. */
+[data-theme='gundam'] .dk .mbody .chat-cv { border: 0; border-radius: 0; clip-path: none; background: none; box-shadow: none; padding: 0; }
+[data-theme='gundam'] .dk .mbody .chat-cv::before { content: none; }
+[data-theme='gundam'] .dk .mbody .chat-cv > .ph { display: none; }
+[data-theme='gundam'] .dk .mbody .chat-cv .ctl .btn { min-height: 32px; font: 600 14px var(--font-head); letter-spacing: 0; text-transform: none; }
+[data-theme='gundam'] .dk .chat-cv .in { border: 0; border-radius: 0; background: var(--row); box-shadow: inset 0 -1px 0 var(--line-2); }
+[data-theme='gundam'] .dk .chat-cv .in:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+[data-theme='gundam'] .dk .chat-cv .in .mic { color: var(--dim); opacity: 1; }
+[data-theme='gundam'] .dk .chat-cv .in .btn { border-radius: 0; font: 600 14px var(--font-head); }
+[data-theme='gundam'] .dk .ask-q .gb .btn { border-radius: 0; clip-path: var(--clip-btn); }
+[data-theme='gundam'] .dk .chat-cv .seg2, [data-theme='gundam'] .dk .chat-cv .seg2 > * { border-radius: 0; }

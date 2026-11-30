@@ -25,10 +25,11 @@ import { AccountField } from '../ui/AccountField'
 import { isCommand } from '../data/butler'
 import { deskPick, readPick, savePick } from '../data/deskPick'
 import {
-  PANE_IDS, PANE_TITLE, agentOf, agentUnit, itemRef, paneGroups, panesOf, summaryOf, unitOfAgent,
+  PANE_IDS, PANE_TITLE, agentOf, agentUnit, deskTag, itemRef, paneGroups, panesOf, summaryOf, unitOfAgent,
   type PaneId, type Panes,
 } from '../data/deskPanes'
 import { useDraft } from '../ui/draft'
+import { Sep } from '../ui/Sep'
 
 // Desk layout C (item_295): four deck panes (needs you, moving, queued, done) and a tabbed
 // detail, on the live actions of item_170. Every action goes through the confirm sheet,
@@ -518,7 +519,7 @@ function Launcher({ d }: { d: D }) {
 
 function Summary({ p }: { p: Panes }) {
   const s = summaryOf(p)
-  return <span className="sum"><span className={s.needs ? 'c-n' : undefined}>{s.needs} need you</span> · {s.moving} moving · {s.queued} queued</span>
+  return <span className="sum"><span className={s.needs ? 'c-n' : undefined}><span className="n">{s.needs}</span> need you</span><Sep /><span className="n">{s.moving}</span> moving<Sep /><span className="n">{s.queued}</span> queued</span>
 }
 
 // ---- panes ----
@@ -526,12 +527,18 @@ const EMPTY: Record<PaneId, string> = {
   needs: 'Nothing waits on you, Sir.', moving: 'Nothing runs.', queued: 'Nothing queued.', done: 'Nothing finished yet.',
 }
 
+// Kind icon of a unit; data-tag carries its text tag for themes that show tags (gundam).
+function Ki({ w, size }: { w: WorkItem; size?: number }) {
+  const t = deskTag(w)
+  return <span className={`ki ${stateClass(w.state)}`} data-tag={t.tag} data-tone={t.tone}><KindIcon kind={w.kind} size={size} /></span>
+}
+
 function Unit({ d, w, child }: { d: D; w: WorkItem; child?: boolean }) {
   const on = d.unit?.id === w.id
   return (
     <button type="button" className={`mrow unit ${w.state}${child ? ' child' : ''}${on ? ' on' : ''}`} aria-current={on || undefined} onClick={() => d.choose(w)}>
-      <span className={`ki ${stateClass(w.state)}`}><KindIcon kind={w.kind} /></span>
-      <span className="ti"><b>{w.title}</b><span className="sub">{w.project}{w.why ? ` · ${w.why}` : ''}</span></span>
+      <Ki w={w} />
+      <span className="ti"><b>{w.title}</b><span className="sub">{w.project}{w.why && <><Sep />{w.why}</>}</span></span>
       <span className="st">{workWhen(w, d.snap.now)}</span>
     </button>
   )
@@ -669,11 +676,15 @@ function Detail({ d, w, phone }: { d: D; w: WorkItem; phone?: boolean }) {
   const pane = d.paneOf(w)
   const meta = [KIND_LABEL[w.kind].toLowerCase(), w.project, a?.account, a?.cwd, a?.started_at && `started ${time(new Date(a.started_at))}`]
     .filter(Boolean).join(' · ')
+  // The same metadata as key over value (design-system C-03), for themes that show facts.
+  const fx: [string, string | undefined][] = [['project', w.project], ['account', a?.account], ['path', a?.cwd],
+    ['started', a?.started_at ? time(new Date(a.started_at)) : w.since ? time(new Date(w.since)) : undefined]]
   const inner = (
     <div className={`mdet${phone ? ' ph' : ''}`}>
-      {phone && pane && <button type="button" className="mback" onClick={() => d.setPage(false)}>◀ [{PANE_IDS.indexOf(pane) + 1}] {PANE_TITLE[pane]}</button>}
-      <h2><span className={`ki ${stateClass(w.state)}`}><KindIcon kind={w.kind} size={15} /></span> {w.title}</h2>
+      {phone && pane && <button type="button" className="mback" onClick={() => d.setPage(false)}><span className="bk">◀ [{PANE_IDS.indexOf(pane) + 1}] {PANE_TITLE[pane]}</span></button>}
+      <h2><Ki w={w} size={15} /> <span className="tt">{w.title}</span></h2>
       <div className="meta">{meta}</div>
+      <dl className="fx">{fx.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       <div className="mtabs" role="tablist" aria-label="Detail">
         {TABS.map(([t, label]) => (
           <button type="button" role="tab" key={t} className={`mtab${d.tab === t ? ' on' : ''}`} aria-selected={d.tab === t} onClick={() => d.setTab(t)}>{label}</button>

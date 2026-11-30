@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Agent, FinishedRun } from './live'
 import type { Mission } from './types'
 import type { WorkItem } from './work'
-import { agentOf, flatOf, itemRef, paneGroups, panesOf, unitOfAgent } from './deskPanes'
+import { agentOf, deskTag, flatOf, itemRef, paneGroups, panesOf, unitOfAgent } from './deskPanes'
 
 const w = (id: string, state: WorkItem['state'], extra: Partial<WorkItem> = {}): WorkItem => {
   const [kind, ref] = id.split(':') as [WorkItem['kind'], string]
@@ -57,5 +57,21 @@ describe('desk panes (item_295)', () => {
     expect(unitOfAgent(p, ses)?.id).toBe('session:8')
     expect(itemRef('Implement item_295 end to end')).toBe('item_295')
     expect(itemRef('no ref')).toBeUndefined()
+  })
+})
+
+describe('desk row tags (item_304)', () => {
+  it('names each row by what it waits on, toned by state', () => {
+    const t = (id: string, state: WorkItem['state'], why?: string) => deskTag(w(id, state, { why }))
+    expect(t('run:a', 'failed')).toEqual({ tag: 'FAIL', tone: 'f' })
+    expect(t('mr:1', 'failed')).toEqual({ tag: 'PIPE', tone: 'f' })
+    expect(t('session:1', 'needs', 'asks AskUserQuestion')).toEqual({ tag: 'ASK', tone: 'n' })
+    expect(t('session:1', 'needs', 'asks Bash')).toEqual({ tag: 'BASH', tone: 'n' })
+    expect(t('mission:m', 'needs', 'choice')).toEqual({ tag: 'PICK', tone: 'n' })
+    expect(t('mr:1', 'needs', '2 open threads')).toEqual({ tag: 'REVW', tone: 't' })
+    expect(t('session:1', 'working').tag).toBe('LIVE')
+    expect(t('run:a', 'working').tag).toBe('RUN')
+    expect(t('parked:c', 'sleeping')).toEqual({ tag: 'HOLD', tone: 'q' })
+    expect(t('mission:m', 'done')).toEqual({ tag: 'DONE', tone: 'd' })
   })
 })

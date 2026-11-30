@@ -72,6 +72,12 @@
   - Contrast (computed, dark / light): title 15.0 / 16.4, sub 5.4 / 5.7, code tag 6.4 / 6.7, top tag 15.0 / 16.4, soft button 6.5 / 8.0, answer button 8.0 / 9.4, count badge 11.2 (dark), fail badge 6.5 (dark), tab badge 11.0 / 10.3.
   - Shots: vault nest-gundam/item304/build/home2/ (laptop shots with the chat open).
 
+- 2026-11-30 Desk (design-system/desk). Owner approved Home and asked for Desk. Shots and compare: vault Research/nest-gundam/item304/build/desk/compare.html.
+  - Markup is theme neutral. `deskTag()` (deskPanes.ts) gives a text tag and tone per unit (FAIL, PIPE, ASK or tool name, PICK, REVW, RUN, LIVE, HOLD, NEXT, DONE). `.ki` carries it as data attributes. `dl.fx` holds the detail facts and is hidden outside gundam. `Sep` is shared with HomeHud.
+  - Gundam: page header D-02 with a mono summary, plates P-01 to P-04, rows with tag 52, a 460px list column, facts under the title, underline tabs, a flat transcript (no card in card), the ask well on row fill, and a phone detail with ‹ Desk and 44px actions.
+  - Contrast (tag-ink on state fill, dark/light): FAIL 6.51/5.39, ASK 11.17/4.93, REVW 8.11/7.11, RUN 9.04/9.37, HOLD 5.41/5.39, DONE 10.55/5.62, sub on acc-soft 4.53/4.86. audit:scroll passes in both modes. vitest 421 passed, tsc clean.
+  - Gaps vs mock: Pause and Stop stay on the chat toolbar, not the detail header. Phone keeps the launch row at the bottom. No phone detail shot.
+
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |

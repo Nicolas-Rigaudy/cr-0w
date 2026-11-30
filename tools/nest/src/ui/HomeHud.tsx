@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactElement } from 'react'
+import { Sep } from './Sep'
 import { homeModel, type HomeModel, type NeedKind, type NeedRow } from '../data/home'
 import type { Snapshot } from '../data/useData'
 import { time } from '../format'
@@ -25,7 +26,6 @@ const WINDOW_MIN = 60
 const pad = (n: number) => String(n).padStart(2, '0')
 
 // A dot separator; the gundam theme reads it as a comma (no dot-joined meta).
-const Sep = () => <span className="sep"> · </span>
 
 // The sub line keeps its first part plain; the rest (dates, accounts) sits in .mx so a theme can drop it.
 function Sub({ text }: { text: string }) {

@@ -1638,6 +1638,8 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
 
 /* Desk layout C (item_295): launcher, folded queue and butler, key hints. Tokens only. */
 .dk .mdet.ph { text-transform: none; align-items: stretch; }
+/* Key-over-value facts of the detail header: shown by themes that drop the meta line (gundam). */
+.dk .mdet .fx { display: none; }
 .dk .launch { display: flex; flex-direction: column; gap: 6px; }
 .dk .lrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .dk .lrow .field { min-height: 32px; font: 12px var(--font-head); }

@@ -75,3 +75,22 @@ export const unitOfAgent = (p: Panes, a: Agent): WorkItem | undefined =>
 export const itemRef = (s: string | null | undefined) => /\b(item|task|req)_\d+/.exec(s ?? '')?.[0]
 
 export const summaryOf = (p: Panes) => ({ needs: p.needs.length, moving: p.moving.length, queued: p.queued.length, done: p.done.length })
+
+// Text tag of a Desk row (design-system C-01): four caps letters and a state tone.
+// Tone is the state, except an MR waiting on review (t).
+export type TagTone = 'f' | 'n' | 't' | 'w' | 'q' | 'd'
+export function deskTag(w: WorkItem): { tag: string; tone: TagTone } {
+  switch (w.state) {
+    case 'failed': return { tag: w.kind === 'mr' ? 'PIPE' : 'FAIL', tone: 'f' }
+    case 'needs': {
+      if (w.kind === 'mr') return { tag: 'REVW', tone: 't' }
+      if (w.kind === 'mission') return { tag: 'PICK', tone: 'n' }
+      const tool = /\basks (\w+)/.exec(w.why ?? '')?.[1]
+      return { tag: !tool || tool === 'AskUserQuestion' ? 'ASK' : tool.slice(0, 4).toUpperCase(), tone: 'n' }
+    }
+    case 'working': return { tag: w.kind === 'session' ? 'LIVE' : 'RUN', tone: 'w' }
+    case 'sleeping': return { tag: 'HOLD', tone: 'q' }
+    case 'queued': return { tag: 'NEXT', tone: 'q' }
+    default: return { tag: 'DONE', tone: 'd' }
+  }
+}
