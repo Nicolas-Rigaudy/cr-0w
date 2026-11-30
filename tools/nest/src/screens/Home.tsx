@@ -60,13 +60,14 @@ function HudRow({ m }: { m: HomeModel }) {
 
 function Needs({ m }: { m: HomeModel }) {
   return (
-    <section className="pn" aria-labelledby="needs">
+    <section className="pn ph-needs" aria-labelledby="needs">
       <div className="ph"><h2 id="needs" style={{ font: 'inherit' }}>Needs you first</h2><span className="sub num">{m.needs.length}</span></div>
-      {m.needs.length ? m.needs.map((r) => (
-        <div key={r.key} className={`row ${r.kind === 'alert' ? 'al' : 'wt'}`}>
-          {r.kind === 'alert' ? K.alert : K.need}
+      {m.needs.length ? m.needs.map((r, i) => (
+        <div key={r.key} className={`row ${r.kind === 'alert' ? 'al' : 'wt'}${i === 0 ? ' lead' : ''}`}>
+          {/* The wrapper carries the part code; the gundam theme shows it as a tag instead of the icon. */}
+          <span className="ntag" data-code={`${r.code}-${String(i + 1).padStart(2, '0')}`}>{r.kind === 'alert' ? K.alert : K.need}</span>
           <span className="t"><b>{r.title}</b><span>{r.sub}</span></span>
-          <Link href={r.href} className="btn p sm">{r.action}</Link>
+          <Link href={r.href} className={`btn p sm${r.answer ? ' ans' : ''}`}>{r.action}</Link>
         </div>
       )) : <div className="empty">All quiet, Sir.</div>}
     </section>

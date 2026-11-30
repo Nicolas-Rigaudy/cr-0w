@@ -211,7 +211,7 @@
 
 /* ── Home (item_304, home-proposal mock) ─────────────────────────────── */
 [data-theme='gundam'] { --top: #ecebe6; --top-ink: #17171a; --ret: #ecebe6; --bar: #f2c230; }
-[data-theme='gundam'][data-mode='light'] { --top: #c8102e; --top-ink: #f6f5f1; --ret: #1d3a8f; --bar: #f5b800; }
+[data-theme='gundam'][data-mode='light'] { --top: #16171c; --top-ink: #f6f5f1; --ret: #1d3a8f; --bar: #f5b800; }
 [data-theme='gundam'] { --clip-pl: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%); }
 
 /* Header: mock V-fin, stencil serial tag, larger nav. */
@@ -227,6 +227,15 @@
 [data-theme='gundam']:not([data-mode='light']) header.top .chips .chip.c-n { background: var(--c-n); border-color: var(--c-n); color: var(--tag-ink); }
 [data-theme='gundam']:not([data-mode='light']) header.top .chips .chip.c-w { background: var(--c-w); border-color: var(--c-w); color: var(--tag-ink); }
 [data-theme='gundam']:not([data-mode='light']) header.top .chips .chip * { color: var(--tag-ink); }
+/* Count badges (design system C-01): mono 12 on the need fill, the fail fill for failures. */
+[data-theme='gundam']:not([data-mode='light']) .pill .badge-t,
+[data-theme='gundam']:not([data-mode='light']) .pill[aria-current='page'] .badge-t {
+  display: inline-block; min-width: 18px; padding: 1px 4px; text-align: center; vertical-align: 2px;
+  font: 400 12px / 1.4 var(--font-num); background: var(--c-n); color: var(--tag-ink);
+}
+[data-theme='gundam']:not([data-mode='light']) .pill .badge-t.f { background: var(--c-f); color: var(--tag-ink); }
+[data-theme='gundam'] .tab .badge { background: var(--c-n-fill); border-radius: 0; min-width: 18px; height: 18px; line-height: 18px; font: 400 12px / 18px var(--font-num); color: #141416; }
+[data-theme='gundam'] .tab .badge.f { color: var(--tag-ink); }
 [data-theme='gundam']:not([data-mode='light']) header.top .scope-chip { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
 
 /* Plates: bottom-right chamfer with a 1px line shell drawn by the background. */
@@ -251,7 +260,7 @@
 }
 [data-theme='gundam'] .hh .hh-ico svg { display: none; }
 [data-theme='gundam'] .hh .hh-ico::after { content: attr(data-code); }
-[data-theme='gundam'] .hh .hh-need.top .hh-ico { background: var(--top); color: var(--top-ink); }
+[data-theme='gundam'] .hh .hh-need.lead .hh-ico { background: var(--top); color: var(--top-ink); }
 [data-theme='gundam'] .hh .hh-need .t { font: 600 15px var(--font-body); color: var(--fg); }
 [data-theme='gundam'] .hh .hh-need .m { font: 400 13px var(--font-body); color: var(--sub); }
 [data-theme='gundam'] .hh .hh-need .m1 { display: inline-block; }
@@ -318,3 +327,34 @@
     var(--row);
 }
 [data-theme='gundam'] .home-rail .rl-in button { clip-path: var(--clip-btn); border-radius: 0; font: 600 14px var(--font-head); }
+
+/* Phone Home Needs (cover): one plate of design-system rows. Tag, title over sub, one action; no icons. */
+[data-theme='gundam'] .home-ph .ph-needs {
+  position: relative; isolation: isolate; gap: 0; padding: 12px 16px 8px; border: 0; border-radius: 0;
+  clip-path: var(--clip-pl); background: var(--line);
+}
+[data-theme='gundam'] .home-ph .ph-needs::before { content: ''; position: absolute; inset: 1px; z-index: -1; background: var(--panel); clip-path: var(--clip-pl); }
+[data-theme='gundam'] .home-ph .ph-needs .ph { border: 0; padding: 0 0 4px; font: 700 20px var(--font-head); color: var(--fg); }
+[data-theme='gundam'] .home-ph .ph-needs .ph .sub { font: 400 12px var(--font-num); color: var(--dim); }
+[data-theme='gundam'] .home-ph .ph-needs .row {
+  display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 0 12px; align-items: center; flex: none;
+  min-height: 52px; padding: 8px 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none;
+}
+[data-theme='gundam'] .home-ph .ph-needs .ph + .row { border-top: 0; }
+[data-theme='gundam'] .home-ph .ph-needs .ntag {
+  display: block; width: 52px; padding: 5px 0; text-align: center; clip-path: var(--clip-btn);
+  background: var(--row); color: var(--dim); font: 700 12px var(--font-num);
+}
+[data-theme='gundam'] .home-ph .ph-needs .ntag svg { display: none; }
+[data-theme='gundam'] .home-ph .ph-needs .ntag::after { content: attr(data-code); }
+[data-theme='gundam'] .home-ph .ph-needs .row.lead .ntag { background: var(--top); color: var(--top-ink); }
+[data-theme='gundam'] .home-ph .ph-needs .row .t b { font: 600 15px / 1.3 var(--font-body); color: var(--fg); white-space: normal; }
+[data-theme='gundam'] .home-ph .ph-needs .row .t span { font: 400 13px / 1.35 var(--font-body); color: var(--sub); white-space: normal; }
+[data-theme='gundam'] .home-ph .ph-needs .btn.sm {
+  min-height: 44px; padding: 0 12px; border: 0; clip-path: var(--clip-btn);
+  font: 600 14px var(--font-head); background: var(--accent-soft); color: var(--accent);
+}
+[data-theme='gundam'] .home-ph .ph-needs .btn.sm.ans { background: var(--accent); color: var(--accent-ink); }
+
+/* Fold inner Home: the top need wraps its title like the design-system row. */
+[data-theme='gundam'] .hh.compact .hh-need .t { white-space: normal; }

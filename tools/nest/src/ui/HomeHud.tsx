@@ -35,7 +35,7 @@ function Sub({ text }: { text: string }) {
 
 function Need({ r, top, n }: { r: NeedRow; top: boolean; n: number }) {
   return (
-    <div className={`hh-need${top ? ' top' : ''}`}>
+    <div className={`hh-need${top ? ' lead' : ''}`}>
       <span className={`hh-ico k-${r.kind}`} data-code={`${r.code}-${pad(n)}`}>{ICON[r.kind]}</span>
       <span className="t">{r.title}</span>
       <Link href={r.href} className={`hh-b${top ? ' p' : ''}${r.answer ? ' ans' : ''}`}>{r.action}</Link>
