@@ -8,6 +8,7 @@
 > Complexity: High
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-01 15:26:54
 
 # AI Context
 - Summary: Build `/projects` from the approved board: every project's state, where it goes and what to start, with filters that open the project page.
@@ -21,7 +22,7 @@
 # Scope
 - In:
   - Route `/projects` and a nav entry; reads the `portfolio` section.
-  - Board layout and styling as picked in item_328; top strip, every project row, a 'Start next' list in roadmap order across projects; health pin from a row (sheet with reason).
+  - Layout B3 from item_328 (groups left, selected project's hero, own milestone roadmap and ranked Start next right), in every Nest theme; top strip, every project row, health pin from a row (sheet with reason). Boards: vault CR-0W/Research/nest-projects/item328/style-*-b3-*.png.
   - Project filter/click opens the project page; hero planet click routing follows item_222.
   - Every row has an action (Start, open project, open MR, resume).
 - Out:
