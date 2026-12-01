@@ -1,10 +1,10 @@
 ## item_256_resizable_butler_chat_rail_in_nest - Resizable butler chat rail in Nest
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 90%
+> Progress: 100%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -52,10 +52,10 @@
 - Rationale: small, independent; can ship before the butler work.
 
 # Notes
+- 2026-12-01: owner checked it live and confirmed it works.
 - Generated locally by logics-manager.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-11-19T09:45:07.850477+00:00 | cdx | item-256-rail | Resizable rail built; shots wait for owner review | succeeded |  | 236 tests, build OK, 44 shot checks PASS (2 themes) |
-

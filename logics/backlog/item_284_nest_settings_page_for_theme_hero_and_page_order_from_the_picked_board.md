@@ -1,10 +1,10 @@
 ## item_284_nest_settings_page_for_theme_hero_and_page_order_from_the_picked_board - Nest Settings page for theme, hero and page order from the picked board
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Draft
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 10%
+> Progress: 100%
 > Complexity: Medium
 > Theme: Operator workflow and runtime integration
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -57,6 +57,7 @@ The owner edits crow.yaml by hand to change the Nest look and page list. Nest ne
 - Rationale: Order 3 of 4, after items 282 and 283. Blocked on the owner's layout pick.
 
 # Notes
+- 2026-12-01: owner checked it live and confirmed it works.
 - Options: A one page in three columns with a sticky save bar; B section rail (Look, Pages, Modules, General) with a crow.yaml diff and a live preview; C tabs with page tiles and a pending queue with undo per change.
 - Derived from request `req_066_nest_settings_page_theme_hero_page_order_and_module_switches`.
 

@@ -1,10 +1,10 @@
 ## item_226_nest_agenda_page - Nest Agenda page
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 85
 > Confidence: 80
-> Progress: 80%
+> Progress: 100%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -55,3 +55,6 @@
 
 # Tasks
 - `task_030_nest_agenda_page`
+
+# Notes
+- 2026-12-01: owner checked it live and confirmed it works.
