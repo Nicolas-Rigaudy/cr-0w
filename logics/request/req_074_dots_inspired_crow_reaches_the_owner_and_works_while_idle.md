@@ -7,6 +7,7 @@
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence and linked backlog/task references when you edit this doc.
+> Indicators reviewed: 2026-12-01 14:33:48
 
 # AI Context
 - Summary: Four features taken from OpenAI Dots: reply from the phone notification, approval rules the owner edits, an idle read-only watch, and runs that report progress and show live.
@@ -57,4 +58,3 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-
