@@ -38,6 +38,7 @@
 # Decision framing
 - Product framing: Not needed
 - Architecture framing: Not needed
+- 01/12 live (5f70958 and earlier fixes e2c1a84, ea90ad5, f74e9cd, 5144e31): peer review ends with a verdict and Approve / Wait on author, the MR leaves To review until the author pushes; MR jump list beside the review; threads mode sends resolves in the same batch after one push (one pipeline). Next: review workflow redesign (one page plus batch, fixes commit at once, push only on click), to plan.
 
 # Links
 - Product brief(s): (none yet)
@@ -63,4 +64,3 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-
