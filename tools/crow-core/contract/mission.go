@@ -41,6 +41,14 @@ type Mission struct {
 	OverCap bool `json:"over_cap,omitempty"`
 	// Reason says why the mission failed, from the move to failed. Absent otherwise.
 	Reason string `json:"reason,omitempty"`
+	// Incident is the detail of the last incident since the last move to queued: what
+	// went wrong, in core's words. Absent otherwise.
+	Incident string `json:"incident,omitempty"`
+	// FeedState and FeedWhy are the state the work feed derives for a linked mission:
+	// done once its handoff or dispatch work has ended, while the record stays running.
+	// Only the missions section and the mission detail set them.
+	FeedState string `json:"feed_state,omitempty"`
+	FeedWhy   string `json:"feed_why,omitempty"`
 }
 
 // QueueCompare orders the missions of the queue: placed ones by position, then the

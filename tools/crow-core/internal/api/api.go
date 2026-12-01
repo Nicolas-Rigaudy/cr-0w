@@ -260,6 +260,9 @@ func (s *Server) read(name string, r *http.Request) (Section, error) {
 	if e := s.ext[name]; e != nil {
 		return s.readExt(e), nil
 	}
+	if name == "missions" {
+		return s.missionsSection()
+	}
 	if name == WorkSection {
 		return s.work()
 	}
@@ -337,6 +340,10 @@ func (s *Server) mission(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	d, err := s.o.Env.Detail(r.PathValue("id"))
 	s.mu.Unlock()
+	if err == nil && work.IsLinked(d.Mission) {
+		d.Mission.Linked = true
+		d.Mission = s.withFeed([]contract.Mission{d.Mission})[0]
+	}
 	if errors.Is(err, mission.ErrNotFound) {
 		fail(w, http.StatusNotFound, "no mission")
 		return

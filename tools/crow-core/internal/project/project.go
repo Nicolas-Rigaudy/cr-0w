@@ -15,6 +15,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 
 	"crow-core/contract"
 )
@@ -123,6 +124,9 @@ func Apply(v *View, e contract.Event, kinds Kinds) error {
 		if d.To == "failed" && d.Reason != nil {
 			m.Reason = *d.Reason
 		}
+		if d.To == "queued" {
+			m.Incident = "" // a retry or a resume starts clean
+		}
 		if d.To != "queued" && d.To != "preflight" {
 			m.Position, m.OverCap = nil, false // out of the queue
 		}
@@ -197,6 +201,11 @@ func Apply(v *View, e contract.Event, kinds Kinds) error {
 			m.Position = &p
 		case "start_now":
 			m.OverCap = true
+		}
+	case *contract.IncidentData:
+		m.Incident = d.Cause
+		if d.Detail != nil && strings.TrimSpace(*d.Detail) != "" {
+			m.Incident = strings.TrimSpace(*d.Detail)
 		}
 	case *contract.ValidationData:
 		// The record chain is checked before each publish (mission.Verify, item_108).

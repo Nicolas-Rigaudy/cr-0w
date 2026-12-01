@@ -261,3 +261,16 @@ func TestWorktreeOf(t *testing.T) {
 		}
 	}
 }
+
+// item_290 AC1: a failed mission shows its incident detail, not the run cause.
+func TestFailedMissionSaysWhy(t *testing.T) {
+	done := "done"
+	in := Input{Now: now, Missions: []contract.Mission{{ID: "20261113-plan-x", Kind: "plan", Project: "demo", State: "failed",
+		Runs:   []contract.Run{{Run: "r1", Cause: &done, Started: "2026-11-13T09:00:00Z", Ended: &[]string{"2026-11-13T09:30:00Z"}[0]}},
+		Reason: "no version file", Incident: "plan.v2.md: v2 responses\nmiss q1, q2, q3",
+		Created: "2026-11-13T09:00:00Z", Updated: "2026-11-13T09:30:00Z"}}}
+	it := byID(Build(in))["mission:20261113-plan-x"]
+	if it.State != "failed" || it.Why != "plan.v2.md: v2 responses miss q1, q2, q3" {
+		t.Errorf("row = %s / %q, want failed with the incident detail", it.State, it.Why)
+	}
+}

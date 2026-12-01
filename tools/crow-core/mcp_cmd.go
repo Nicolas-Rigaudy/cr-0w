@@ -45,7 +45,7 @@ var briefSections = []string{"inbox", "missions", "runs", "sessions", "dispatch"
 
 func mcpTools() []mcpTool {
 	return []mcpTool{
-		{Name: "brief", Description: "Read one section of the live crow state, as Nest shows it. inbox: what waits on the owner; missions and runs: core missions; sessions: live Claude sessions; dispatch: background runs; today: mail and calendar; mrs and checks: forge state; work: sprint tickets.",
+		{Name: "brief", Description: "Read one section of the live crow state, as Nest shows it. inbox: what waits on the owner; work: the work feed, every session, run, mission and MR with its state and why (failed rows are what turns Nest red); missions and runs: core missions (a linked mission reads its real state in feed_state); sessions: live Claude sessions; dispatch: background runs; today: mail and calendar; mrs and checks: forge state; projects: the registry.",
 			InputSchema: obj([]string{"section"}, map[string]any{"section": map[string]any{"type": "string", "enum": briefSections}}),
 			call: func(c *coreClient, in map[string]any) (string, error) {
 				return c.get("/api/state/" + url.PathEscape(arg(in, "section")))

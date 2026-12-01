@@ -147,3 +147,31 @@ func TestIllegalMoveNamesTheCurrentState(t *testing.T) {
 	}
 	t.Error("preflight -> done accepted")
 }
+
+// item_290: the last incident's detail stays on the record until a move to queued.
+func TestIncidentDetailStaysUntilRequeued(t *testing.T) {
+	ev := func(typ, data string) contract.Event {
+		return contract.Event{TS: "2026-11-25T14:17:43+01:00", Mission: "20261125-plan-x", Type: typ, Actor: "core", Data: json.RawMessage(data)}
+	}
+	var v View
+	for _, e := range []contract.Event{
+		ev("created", `{"kind":"plan","batch":null,"gates":[],"autonomy":"auto","budget":{"budget_usd":1,"resumes":1,"time_min":1}}`),
+		ev("state", `{"from":"preflight","to":"queued"}`),
+		ev("state", `{"from":"queued","to":"running"}`),
+		ev("incident", `{"cause":"no_version_file","detail":"plan.v2.md: v2 responses miss q1, q2, q3"}`),
+		ev("state", `{"from":"running","to":"failed","reason":"no version file"}`),
+	} {
+		if err := Apply(&v, e, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := v.Mission.Incident; got != "plan.v2.md: v2 responses miss q1, q2, q3" {
+		t.Errorf("incident = %q", got)
+	}
+	if err := Apply(&v, ev("state", `{"from":"failed","to":"queued"}`), nil); err != nil {
+		t.Fatal(err)
+	}
+	if v.Mission.Incident != "" {
+		t.Errorf("incident %q kept after the retry", v.Mission.Incident)
+	}
+}

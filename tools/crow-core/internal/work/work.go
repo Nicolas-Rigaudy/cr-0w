@@ -344,6 +344,9 @@ func (b *builder) mission(m contract.Mission) contract.WorkItem {
 		if m.Reason != "" {
 			it.Why = m.Reason
 		}
+		if m.Incident != "" {
+			it.Why = oneLineWhy(m.Incident)
+		}
 	}
 	return it
 }
@@ -593,4 +596,13 @@ func num(r map[string]any, k string) float64 {
 		return f
 	}
 	return 0
+}
+
+// oneLineWhy is an incident detail on one line, cut at 200 characters.
+func oneLineWhy(s string) string {
+	s = strings.Join(strings.Fields(s), " ")
+	if r := []rune(s); len(r) > 200 {
+		s = string(r[:199]) + "…"
+	}
+	return s
 }

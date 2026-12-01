@@ -75,3 +75,47 @@ func (s *Server) storeInbox() []contract.InboxItem {
 	r, _ := s.store.data["inbox"].([]contract.InboxItem)
 	return r
 }
+
+// missionsSection is the store missions section with the feed state of each linked
+// mission (item_290): its record stays running while the feed says done once its work
+// has ended, and every reader (Nest, the butler) must see the feed's word.
+func (s *Server) missionsSection() (Section, error) {
+	s.mu.Lock()
+	if err := s.syncStore(); err != nil {
+		s.mu.Unlock()
+		return Section{}, err
+	}
+	ms := slices.Clone(s.storeMissions())
+	updated := s.store.updated
+	s.mu.Unlock()
+	ms = s.withFeed(ms)
+	return Section{Section: "missions", Version: hash(ms), UpdatedAt: updated, Data: ms}, nil
+}
+
+// withFeed sets FeedState and FeedWhy on the linked missions of ms from the work feed.
+// A feed that fails to build leaves them unset; a linked mission the feed no longer
+// lists reads done.
+func (s *Server) withFeed(ms []contract.Mission) []contract.Mission {
+	if !slices.ContainsFunc(ms, func(m contract.Mission) bool { return m.Linked }) {
+		return ms
+	}
+	sec, err := s.work()
+	if err != nil {
+		return ms
+	}
+	items, _ := sec.Data.([]contract.WorkItem)
+	for i := range ms {
+		if !ms[i].Linked {
+			continue
+		}
+		// Out of the feed: done long enough ago that the feed let it go.
+		ms[i].FeedState, ms[i].FeedWhy = "done", "no live work"
+		for _, it := range items {
+			if it.Kind == contract.WorkMission && it.Mission == ms[i].ID {
+				ms[i].FeedState, ms[i].FeedWhy = it.State, it.Why
+				break
+			}
+		}
+	}
+	return ms
+}

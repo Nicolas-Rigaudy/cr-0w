@@ -22,6 +22,7 @@
   - `tools/crow-core/internal/work/work.go:338-341`: a failed mission takes `Why` from the last run cause, which is `done` (exit 0). The row reads failed / done. The incident detail never reaches the feed.
   - The butler answered from `brief · dispatch`, `sessions` and `jobs` (seq 68 to 70), not `work` or `missions`, then guessed stale usage-limit sessions. The persona has no rule for "why is Nest red". It also said the mission "still shows as running".
   - The hero model has `cause` (`hero/model.ts:157,188-192`) but the butler cannot see what Nest shows.
+- Owner 2026-12-01, same mismatch on linked missions: the two Godot planning missions (`20261201-build-godot-isometric-cyberpunk-es-3f66e7268c`, `...-6c0861c3da`) read done in the work feed and running in `brief · missions` and `mission_get`. A linked mission (`crow handoff`/`crow dispatch` with an end state, `internal/mission/link.go`) goes straight to running with no run; nothing moves its record after that. Only the feed derives its state (`internal/work/work.go` `linkedMission`), so every reader of the record sees running forever, and the butler reports the state as inconsistent.
 
 # Scope
 - In:
@@ -29,6 +30,7 @@
   - Butler brief: a `health` (or `work`) view that lists failed and stuck items with their why, the same rows that drive the hero mood.
   - persona.md: asked about a failure, a red face or a badge, read the failed work rows first and answer with item, cause and the next step (Retry, answer, cancel). Never guess from other sections.
   - Hero line keeps naming the failed item; the work row shows the why under the title.
+  - Linked missions: `brief · missions` and `mission_get` report the state the feed derives (done, failed, needs, working) next to the record state, so no reader shows a linked mission running after its work ended.
 - Out:
   - Fixing the validation rule itself (item_291).
   - Mission detail navigation (item_292).
@@ -37,7 +39,8 @@
 - AC1: With the desk-bugs mission failed as today, its work row shows "plan.v2.md: v2 responses miss q1, q2, q3" (or a plain rewording), not "done".
 - AC2: Asked "why are you in fail state", the butler names the failed mission and its cause in its first reply.
 - AC3: `mission_get` on a failed mission returns the incident detail.
-- AC4: Go tests for `work.go` failed-mission why and the brief view; persona change checked with a live question on the butler.
+- AC5: A linked mission whose handoff or dispatch work has ended reads done in `brief · missions` and `mission_get`, as in the work feed.
+- AC4: Go tests for `work.go` failed-mission why, the linked-mission state in the mission section and the brief view; persona change checked with a live question on the butler.
 
 # Links
 - Request: `req_069_nest_butler_chat_polish_and_failure_clarity`
