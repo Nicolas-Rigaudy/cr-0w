@@ -8,7 +8,7 @@ import type { Actions } from '../data/live'
 import type { Mr } from '../data/mrs'
 import {
   EMPTY_REVIEW, SEV_TAG, STATE_TAG, decided, ends, excerpt, label, needsApply, postText, running, shortPath, stageOf, verdictOf,
-  type Decision, type Finding, type Review, type ReviewAction, type Step,
+  type Decision, type Finding, type Review, type ReviewAction, type ReviewCommit, type Step,
 } from '../data/review'
 import type { Confirm } from '../ui/Sheet'
 import { Since, Where, when } from './MrStatus'
@@ -36,6 +36,9 @@ export interface RV {
   setEdit: (e: RV['edit']) => void
   decide: (f: Finding, d: Decision, note?: string) => Promise<void>
   actions: ReviewAction[] | null
+  // The review commit of a self or threads review once applied (item_315), null before.
+  commit: ReviewCommit | null
+  push: () => void
   apply: () => void
   send: (thenApprove?: boolean) => void
   finish: (a: ReviewAction) => void
@@ -58,6 +61,7 @@ export function useReview(act: Actions, mr: Mr | null, on: boolean, tick = 0, op
   const [at, setAt] = useState(0)
   const [edit, setEdit] = useState<RV['edit']>(null)
   const [actions, setActions] = useState<ReviewAction[] | null>(null)
+  const [commit, setCommit] = useState<ReviewCommit | null>(null)
   const [said, setSaid] = useState('')
   const [sheet, setSheet] = useState<Confirm | null>(null)
   const [phoneWork, setPhoneWork] = useState(false)
@@ -90,7 +94,7 @@ export function useReview(act: Actions, mr: Mr | null, on: boolean, tick = 0, op
     const sig = `${key}|${tick}`
     if (on && mr && urlFor.current === null) urlFor.current = sig
     const want = open && urlFor.current === sig ? open : null
-    setStepRaw(want); setEdit(null); setActions(null); setSaid(''); setLoaded(false); setPhoneWork(!!want)
+    setStepRaw(want); setEdit(null); setActions(null); setCommit(null); setSaid(''); setLoaded(false); setPhoneWork(!!want)
     // The run loads with the MR, not the tab: the overview and the tab badge show a finished review.
     if (mr) void loadRef.current(false)
   }, [key, on, tick]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -113,6 +117,18 @@ export function useReview(act: Actions, mr: Mr | null, on: boolean, tick = 0, op
   useEffect(() => {
     if (on && r.review?.state === 'done') fetchActions().catch((e) => setSaid(e instanceof Error ? e.message : String(e)))
   }, [on, r, fetchActions])
+  // The commit shows once the fixes are applied; its push is its own button, apart from the batch.
+  const applied = needsApply(r.review?.mode) && r.apply?.state === 'done' && !!r.apply.commit
+  const fetchCommit = useCallback(async () => {
+    if (!ref) return null
+    const c = await act.reviewCommit(ref)
+    setCommit(c)
+    return c
+  }, [act, key]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (on && applied) fetchCommit().catch((e) => setSaid(e instanceof Error ? e.message : String(e)))
+    else setCommit(null)
+  }, [on, applied, r.apply?.commit, r.apply?.pushed?.commit, fetchCommit]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const decide = async (f: Finding, d: Decision, note?: string) => {
     if (!ref) return
@@ -140,11 +156,11 @@ export function useReview(act: Actions, mr: Mr | null, on: boolean, tick = 0, op
     const where = f?.path ? `${f.path}${f.line ? `:${f.line}` : ''}` : ''
     const left = queue.current.length
     return {
-      title: a.title, lead: `${KIND_TAG[a.kind] === 'PUSH' ? 'Pushes' : 'Posts'} this on ${mr?.ref ?? 'the MR'}.${left ? ` ${left} more after this one.` : ''}`,
-      quote: a.kind === 'push' ? a.cmd.join(' ') : a.text,
+      title: a.title, lead: `Posts this on ${mr?.ref ?? 'the MR'}.${left ? ` ${left} more after this one.` : ''}`,
+      quote: a.text,
       target: [['MR', mr ? `${mr.ref} ${mr.title}` : ''], ...(f ? [['Finding', `${label(f)}${where ? `, ${where}` : ''}`] as [string, string]] : []),
         ...a.warnings.map((w) => ['Warning', w] as [string, string])],
-      note: 'This exact text goes to the forge. Cancel stops the batch.', ok: a.kind === 'push' ? 'Push' : 'Post',
+      note: 'This exact text goes to the forge. Cancel stops the batch.', ok: 'Post',
       run: async () => {
         if (!ref) return
         try {
@@ -188,6 +204,7 @@ export function useReview(act: Actions, mr: Mr | null, on: boolean, tick = 0, op
       queue.current = []
       setSheet(null)
       void load()
+      if (applied) void fetchCommit().catch(() => {})
       void fetchActions().then((list) => {
         const a = approve ? list.find((x) => x.kind === 'approve') : undefined
         if (a) finishRef.current(a)
@@ -234,7 +251,7 @@ export function useReview(act: Actions, mr: Mr | null, on: boolean, tick = 0, op
       title: `Apply ${fixes.length} fix${fixes.length === 1 ? '' : 'es'} on ${mr.ref}`,
       lead: 'crow commits the accepted fixes in the review worktree.',
       target: [['MR', `${mr.ref} ${mr.title}`], ['Branch', mr.branch], ['Fixes', fixes.map(label).join(', ')]],
-      note: 'Nothing is pushed. The push waits in the batch to send.', ok: 'Apply fixes',
+      note: r.apply?.commit && !r.apply.pushed ? 'They go into the unpushed review commit. Nothing is pushed.' : 'One commit. Nothing is pushed.', ok: 'Apply fixes',
       run: async () => {
         const rep = await act.reviewApply(ref)
         setSaid(rep.message)
@@ -243,9 +260,34 @@ export function useReview(act: Actions, mr: Mr | null, on: boolean, tick = 0, op
     })
   }
 
+  // The push: one sheet quoting the exact command. Replies and resolves on fixed threads open after it.
+  const push = () => {
+    const a = commit?.push
+    if (!ref || !mr || !a) return
+    ran.current = false
+    queue.current = []
+    setSheet({
+      title: a.title, lead: `Pushes the review commit to ${mr.branch || 'the MR branch'}. The pipeline runs once.`,
+      quote: a.cmd.join(' '),
+      target: [['MR', `${mr.ref} ${mr.title}`], ['Commit', `${commit.commit.slice(0, 8)} ${commit.subject}`],
+        ['Files', commit.files.map((x) => x.path).join(', ') || 'none'], ...a.warnings.map((w) => ['Warning', w] as [string, string])],
+      note: 'This exact command runs. Replies and resolves wait for it.', ok: 'Push',
+      run: async () => {
+        try {
+          const rep = await act.reviewAct(ref, a.id, a.hash)
+          setSaid(rep.message)
+          if (!rep.ok) throw new Error(rep.message)
+        } catch (e) {
+          if (e instanceof ApiError && e.status === 409) { void load(); void fetchCommit() }
+          throw e
+        }
+      },
+    })
+  }
+
   return {
     r, loaded, error, step: shown, asked: step, setStep: (s) => { setStepRaw(s); setEdit(null); if (s === 'findings') setAt((i) => (r.findings[i] ? i : firstOpen(r))) },
-    at: r.findings[at] ? at : 0, setAt: (i) => { setAt(i); setEdit(null) }, edit, setEdit, decide, actions, apply, send, finish, said, sheet, closeSheet,
+    at: r.findings[at] ? at : 0, setAt: (i) => { setAt(i); setEdit(null) }, edit, setEdit, decide, actions, commit, push, apply, send, finish, said, sheet, closeSheet,
     phoneWork, setPhoneWork,
   }
 }
@@ -254,7 +296,7 @@ export function staticRv(r: Review, over: Partial<RV> = {}): RV {
   const noop = () => {}
   return {
     r, loaded: true, error: '', step: stageOf(r).step, asked: null, setStep: noop, at: firstOpen(r), setAt: noop, edit: null, setEdit: noop,
-    decide: async () => {}, actions: null, apply: noop, send: noop, finish: noop, said: '', sheet: null, closeSheet: noop, phoneWork: false, setPhoneWork: noop, ...over,
+    decide: async () => {}, actions: null, commit: null, push: noop, apply: noop, send: noop, finish: noop, said: '', sheet: null, closeSheet: noop, phoneWork: false, setPhoneWork: noop, ...over,
   }
 }
 
@@ -400,7 +442,7 @@ function Apply({ rv }: { rv: RV }) {
       {ap?.warnings?.map((w) => <div key={w} className="mr-note c-f">{w}</div>)}
       <div className="mr-wa">
         <button type="button" className="btn" onClick={() => rv.setStep('findings')}>‹ Findings</button>
-        <span className="mr-note">{running ? 'Applying. This refreshes every 20 s.' : failed ? `${failed} did not apply. Apply again, or send the rest.` : 'Fixes commit in the review worktree. The push waits in the batch.'}</span>
+        <span className="mr-note">{running ? 'Applying. This refreshes every 20 s.' : failed ? `${failed} did not apply. Apply again, or send the rest.` : 'Fixes go into one review commit. You push it from Send.'}</span>
         {failed > 0 && !running && <button type="button" className="btn" onClick={() => rv.setStep('send')}>Send ›</button>}
         {left.length > 0 ? <button type="button" className="btn p" disabled={running} onClick={rv.apply}>{running ? 'Applying' : failed ? `Apply again ${left.length}` : `Apply ${left.length}`}</button>
           : <button type="button" className="btn p" onClick={() => rv.setStep('send')}>Send ›</button>}
@@ -422,8 +464,7 @@ function Send({ rv, mr }: { rv: RV; mr: Mr }) {
       <h2 className="og-ph" id="rv-send"><span>Send</span><span className="n">{list ? list.length : toPost(r).length}</span><span className="pc">R-04</span>
         {refused > 0 && <span className="side">{refused} refused, folded</span>}</h2>
       <div className="mr-bx">
-        {list && list[0]?.kind === 'push' && list.length > 1 && (
-          <div className="mr-note">One push, then {list.length - 1} thread action{list.length > 2 ? 's' : ''} in the same send: one pipeline.</div>)}
+        <CommitCard rv={rv} waiting={!rv.commit?.push ? (list ?? []).length : r.review?.mode === 'threads' ? r.findings.filter((f) => f.apply?.status === 'fixed').length : 0} />
         {(list ?? []).map((a) => {
           const f = r.findings.find((x) => x.id === findingOf(a))
           return (
@@ -431,7 +472,7 @@ function Send({ rv, mr }: { rv: RV; mr: Mr }) {
               <T tag={f ? label(f) : KIND_TAG[a.kind]} tone="t" />
               <div>
                 <div className="w">{a.kind !== 'comment' && `${KIND_TAG[a.kind]}, `}{f?.path ? `${shortPath(f.path)}${f.line ? `:${f.line}` : ''}` : a.title}</div>
-                <div className="q">{a.kind === 'push' ? a.cmd.join(' ') : a.text}</div>
+                <div className="q">{a.text}</div>
                 {a.warnings.map((w) => <div key={w} className="mr-note c-f">{w}</div>)}
               </div>
             </div>
@@ -455,6 +496,45 @@ function Send({ rv, mr }: { rv: RV; mr: Mr }) {
           : <button type="button" className="btn p" disabled={!list} onClick={() => rv.send()}>Send {list?.length ?? ''}</button>}
       </div>
     </section>
+  )
+}
+
+// The review commit (item_315): sha, subject, files and warnings, the diff on demand, and the push.
+// Replies and resolves on fixed threads wait for the push; the batch Send runs them after it.
+export function CommitCard({ rv, waiting }: { rv: RV; waiting: number }) {
+  const [diff, setDiff] = useState(false)
+  const c = rv.commit
+  if (!c?.commit) return null
+  const out = !c.push
+  return (
+    <div className={`mr-cm${out ? ' out' : ''}`} aria-label="Review commit">
+      <div className="h">
+        <T tag={out ? 'PSHD' : 'LOCAL'} tone={out ? 'd' : 't'} />
+        <b>{c.commit.slice(0, 8)}</b><span className="s">{c.subject}</span>
+      </div>
+      <div className="fs">{c.files.map((x) => <span key={x.path}>{shortPath(x.path)} <i className="a">+{x.added}</i> <i className="r">-{x.removed}</i></span>)}</div>
+      {c.warnings.map((w) => <div key={w} className="mr-note c-f">{w}</div>)}
+      <div className="mr-note">{out ? `Pushed${c.pushed?.at ? ` ${c.pushed.at.slice(11, 16)}` : ''}.${waiting ? ` ${plural(waiting, ['thread action', 'thread actions'])} to send.` : ''}`
+        : `Not pushed. A new apply amends this commit.${waiting ? ` ${plural(waiting, ['thread action waits', 'thread actions wait'])} for the push.` : ''}`}</div>
+      <div className="mr-wa">
+        <button type="button" className="btn" aria-expanded={diff} onClick={() => setDiff(!diff)}>{diff ? 'Hide my edits' : 'Review my edits'}</button>
+        {c.push && <button type="button" className="btn p" onClick={rv.push}>Push {c.commit.slice(0, 8)}</button>}
+      </div>
+      {diff && <Patch text={c.patch} />}
+    </div>
+  )
+}
+
+function Patch({ text }: { text: string }) {
+  if (!text) return <div className="og-empty">No diff to show.</div>
+  return (
+    <div className="mr-src mr-patch">
+      {text.replace(/\n$/, '').split('\n').map((l, k) => {
+        const head = /^(diff |index |--- |\+\+\+ |@@)/.test(l)
+        const kind = head ? 'h' : l[0] === '+' ? 'a' : l[0] === '-' ? 'r' : 'c'
+        return <div key={k} className="mr-ln" data-k={kind}><span className="n" /><span className="p">{head ? '' : l[0] === ' ' ? '' : l[0]}</span><span className="c">{head ? l : l.slice(1)}</span></div>
+      })}
+    </div>
   )
 }
 
@@ -587,15 +667,17 @@ export function ReviewTab({ rv, mr, start, phone }: { rv: RV; mr: Mr; start: () 
           })}
           {!fs.length && <div className="og-empty">Nothing to flag.</div>}
         </div>
+        {needsApply(run.mode) && <CommitCard rv={rv} waiting={!rv.commit?.push ? nSend : run.mode === 'threads' ? fs.filter((f) => f.apply?.status === 'fixed').length : 0} />}
         <div className="mg-send">
           {fixes.length > 0 ? <>
-            <span className="mr-note">{applying ? 'Applying. This refreshes every 20 s.' : `${plural(fixes.length, ['fix', 'fixes'])} to apply first. Nothing is pushed yet.`}</span>
+            <span className="mr-note">{applying ? 'Applying. This refreshes every 20 s.' : `${plural(fixes.length, ['fix', 'fixes'])} to apply first.${rv.commit?.push ? ' They amend the unpushed commit.' : ' Nothing is pushed yet.'}`}</span>
             <button type="button" className="btn p" disabled={applying} onClick={rv.apply}>{applying ? 'Applying' : `Apply ${plural(fixes.length, ['fix', 'fixes'])}`}</button>
-          </> : nSend > 0 ? <>
+          </> : rv.commit?.push ? <span className="mr-note">Review your edits, then push. Replies and resolves send after the push.</span>
+          : nSend > 0 ? <>
             {canApprove && <label className="chk"><input type="checkbox" checked={approveToo} onChange={(e) => setApproveToo(e.target.checked)} />Approve too</label>}
             <span className="mr-note">{status}</span>
             <button type="button" className="btn p" disabled={!batch} onClick={() => rv.send(approveToo && canApprove)}>
-              {batch && batch[0]?.kind === 'push' ? `Push and send ${batch.length - 1}` : `Send ${plural(nSend, ['comment', 'comments'])}`}</button>
+              {`Send ${plural(nSend, peer ? ['comment', 'comments'] : ['thread action', 'thread actions'])}`}</button>
           </> : left > 0 ? <span className="mr-note">{status}. Keep or drop each finding first.</span>
             : end.length && !done ? <>
               <span className="mr-note">{mr.rereview ? 'The author pushed since your review.' : fin ? `Waiting on the author since ${fin.at.slice(0, 10)}.` : sent ? 'Every comment is sent.' : 'Nothing to send.'} {block.length ? 'Wait for the author to fix the blocking ones.' : 'Approve, or wait on the author.'}</span>

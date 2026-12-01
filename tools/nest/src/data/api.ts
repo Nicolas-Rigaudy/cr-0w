@@ -2,7 +2,7 @@ import { apiButler } from './butler'
 import { conversationPath, pageQuery, type ConversationPage } from './conversation'
 import type { Actions, LiveReply, Screen } from './live'
 import type { Modules } from './modules'
-import type { Review, ReviewAction } from './review'
+import type { Review, ReviewAction, ReviewCommit } from './review'
 import type { Changes, Ops, RunReport } from './ops'
 import type { NestBuild, NestSaved, NestSettings, SettingsApi } from './settings'
 import type { DataSource } from './source'
@@ -139,6 +139,7 @@ export function apiActions(base = '/api', get: Fetch = (i, init) => fetch(i, ini
     reviewApply: (ref) => post('/reviews/apply', ref),
     reviewActions: (ref) => post<ReviewAction[]>('/reviews/actions', ref),
     reviewAct: (ref, action, hash) => post('/reviews/act', { ...ref, id: action, hash }),
+    reviewCommit: (ref) => post<ReviewCommit>('/reviews/commit', ref),
   }
 }
 

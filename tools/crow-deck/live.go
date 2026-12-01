@@ -162,6 +162,16 @@ func postActionsCmd(r mrRow) tea.Cmd {
 		if err := json.Unmarshal([]byte(out), &acts); err != nil {
 			return postActionsMsg{key: r.key(), err: "cannot read the actions: " + err.Error()}
 		}
+		// The push sits apart from the batch (Nest runs it from its own button); the deck shows it first.
+		// Thread replies on fixed threads only list after it: P again sends them.
+		if c, err := runBin("crow-review-run", "commit", r.Repo, strconv.Itoa(r.Number)); err == nil {
+			var view struct {
+				Push *postAction `json:"push"`
+			}
+			if json.Unmarshal([]byte(c), &view) == nil && view.Push != nil {
+				acts = append([]postAction{*view.Push}, acts...)
+			}
+		}
 		return postActionsMsg{key: r.key(), acts: acts}
 	}
 }

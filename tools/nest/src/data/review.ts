@@ -39,7 +39,7 @@ export interface ReviewRun {
   started_at?: string
   ended_at?: string
 }
-export interface ApplyRun { id?: string; state: RunState; reason?: string; commit?: string; pushed?: { commit?: string }; warnings?: string[] }
+export interface ApplyRun { id?: string; state: RunState; reason?: string; commit?: string; pushed?: { commit?: string; at?: string }; warnings?: string[] }
 export interface ReviewFile { path: string; add: number; del: number; diff: string }
 // Optional per-area verdict (not in the findings file yet): meters show only when present.
 export interface ReviewArea { name: string; score: number; say: string; findings?: string[] }
@@ -64,6 +64,17 @@ export interface ReviewAction {
   warnings: string[]
   cmd: string[]
   hash: string
+}
+
+// The review commit before its push (item_315): what changed, and the push when it is not out yet.
+export interface ReviewCommit {
+  commit: string
+  subject: string
+  warnings: string[]
+  pushed: { commit?: string; at?: string } | null
+  files: { path: string; added: string; removed: string }[]
+  patch: string
+  push: ReviewAction | null
 }
 
 export interface ReviewRef { repo: string; number: number }
@@ -125,6 +136,8 @@ export function stageOf(r: Review): { step: Step; move: string; say: string } {
     if (toFix.some((f) => f.apply?.status === 'failed')) return { step: 'apply', move: 'Apply again', say: 'A fix did not apply. Its reason is under it.' }
     return { step: 'apply', move: 'Apply the accepted fixes', say: 'crow commits them in the review worktree. Nothing is pushed yet.' }
   }
+  if (needsApply(run.mode) && r.apply?.state === 'done' && r.apply.commit && !r.apply.pushed)
+    return { step: 'send', move: 'Review the commit, then push', say: 'One local commit. Replies and resolves send after the push.' }
   if (run.mode === 'peer' && !r.findings.some((f) => (f.state === 'accepted' || f.state === 'edited') && !f.posted && postText(f))
     && r.findings.some((f) => f.posted)) {
     const fin = run.finished

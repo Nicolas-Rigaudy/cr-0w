@@ -520,7 +520,14 @@ def todo(doc):
                               or (f.get("apply") or {}).get("status") == "failed")]
 
 
-def apply_prompt(doc, items):
+def unpushed(doc):
+    """The review commit made by an earlier apply and not pushed yet: the next apply amends it."""
+    ap = doc.get("apply") or {}
+    sha = ap.get("commit") or ""
+    return sha if sha and (ap.get("pushed") or {}).get("commit") != sha else ""
+
+
+def apply_prompt(doc, items, amend=""):
     lines = []
     threads = doc.get("mode") == "threads"
     for f in items:
@@ -545,7 +552,7 @@ Leave every other finding alone ({', '.join(skipped) or 'none'}).
 
 Rules:
 - Change only what these findings need, plus their tests. Run the tests that cover the change when the repo has them.
-- One local commit for all code changes. Subject `type[SCOPE]: message`: type new|chg|fix, SCOPE the file kinds touched, uppercase, '/'-separated (e.g. `fix[PY/MD]: paginate the list call`). English. No trailers, no AI attribution.
+- {f"Amend the review commit {amend[:12]} (`git commit --amend`): the review stays one commit. Update its subject when the scope grows." if amend else "One local commit for all code changes."} Subject `type[SCOPE]: message`: type new|chg|fix, SCOPE the file kinds touched, uppercase, '/'-separated (e.g. `fix[PY/MD]: paginate the list call`). English. No trailers, no AI attribution.
 - Never push, never post to the forge, never touch another folder.
 - Answer chat notes in the note's language, short and declarative. Chat findings get no code change.
 
@@ -618,7 +625,13 @@ def fold_apply(doc, row, text, checks=apply_checks):
                       "for": asked.get(f["id"], [f["state"], f.get("note", "")]), "run": ap["id"]}
     missing = [i for i in asked if (by_id.get(i, {}).get("apply") or {}).get("run") != ap["id"]]
     commit = str(out.get("commit") or "").strip()
+    amends = ap.get("amends") or ""
+    if amends and not commit:
+        commit = amends  # only chat answers this time: the unpushed commit stays as it was
     warn, subject = checks(doc, commit)
+    if amends and commit != amends and doc.get("worktree") and Path(doc["worktree"]).is_dir():
+        if sh("git", "rev-parse", f"{commit}^", cwd=doc["worktree"]) == amends:
+            warn.append(f"a second commit on top of {amends[:8]}: the amend did not happen")
     warn += [f"no result for {', '.join(missing)}"] if missing else []
     ap.update(state="done", reason="", commit=commit, subject=subject or str(out.get("subject") or ""), warnings=warn)
     return doc
@@ -644,7 +657,8 @@ def apply(repo, number, run_dispatch=None):
         sys.exit(f"crow-review-run: no {what} finding left to apply")
     parent = prev["id"] if prev.get("state") == "done" and prev.get("id") else doc["run"]["id"]
     prompt = path.with_name(path.stem + ".apply.md")
-    prompt.write_text(apply_prompt(doc, items))
+    amend = unpushed(doc)
+    prompt.write_text(apply_prompt(doc, items, amend))
     asked = {f["id"]: [f["state"], f.get("note", "")] for f in items}
     try:
         run_id = (run_dispatch or dispatch)(doc["project"], f"apply-{number}", prompt, None, None,
@@ -657,10 +671,11 @@ def apply(repo, number, run_dispatch=None):
                         "started_at": now(), "ended_at": now()}
         save(path, doc)
         sys.exit(f"crow-review-run: {reason}")
-    doc["apply"] = {"id": run_id, "state": "running", "reason": "", "parent": parent, "asked": asked,
+    doc["apply"] = {"id": run_id, "state": "running", "reason": "", "parent": parent, "asked": asked, "amends": amend,
                     "started_at": now(), "ended_at": "", "commit": "", "subject": "", "warnings": []}
     save(path, doc)
-    print(f"apply {run_id[:8]} started for {repo} !{number}: {len(items)} {'finding' if len(items) == 1 else 'findings'}, commits locally in {doc.get('worktree')}")
+    how = f"amends {amend[:8]}" if amend else "commits locally"
+    print(f"apply {run_id[:8]} started for {repo} !{number}: {len(items)} {'finding' if len(items) == 1 else 'findings'}, {how} in {doc.get('worktree')}")
     return doc
 
 
@@ -718,17 +733,41 @@ def post_cmd(forge, repo, number, f, text):
     return ["glab", "api", "-X", "POST", f"{base}/notes", "-f", f"body={text}"]
 
 
+def pin(a):
+    a["hash"] = hashlib.sha256(json.dumps([a["cmd"], a["text"]], ensure_ascii=False).encode()).hexdigest()[:12]
+    return a
+
+
+def push_action(doc):
+    """The push of the unpushed review commit, or None. It is never in `actions`: only the Push button runs it."""
+    ap = doc.get("apply") or {}
+    sha = unpushed(doc)
+    if doc.get("mode") not in ("self", "threads") or ap.get("state") != "done" or not sha \
+            or not doc.get("branch") or not doc.get("worktree"):
+        return None
+    return pin({"id": "push", "kind": "push", "title": f"Push {sha[:8]} to origin/{doc['branch']}",
+                "text": ap.get("subject") or "", "warnings": ap.get("warnings") or [],
+                "cmd": ["git", "-C", doc["worktree"], "push", "origin", f"{sha}:refs/heads/{doc['branch']}"]})
+
+
+def commit_view(doc):
+    """The review commit before its push: sha, subject, files, patch, warnings, and the push action."""
+    ap = doc.get("apply") or {}
+    sha, wt = ap.get("commit") or "", doc.get("worktree") or ""
+    view = {"commit": sha, "subject": ap.get("subject") or "", "warnings": ap.get("warnings") or [],
+            "pushed": ap.get("pushed") or None, "files": [], "patch": "", "push": push_action(doc)}
+    if sha and wt and Path(wt).is_dir():
+        view["files"] = [ln.split("\t") for ln in sh("git", "show", "--numstat", "--format=", sha, cwd=wt).splitlines() if ln]
+        view["files"] = [{"path": x[2], "added": x[0], "removed": x[1]} for x in view["files"] if len(x) == 3]
+        view["patch"] = sh("git", "show", "--format=", "--patch", sha, cwd=wt)[:200_000]
+    return view
+
+
 def actions(doc):
-    """What is left to push or post, each with its exact text and command. The hash pins both."""
+    """What is left to post, each with its exact text and command. The hash pins both. The push is apart:
+    push_action, run from its own button; replies and resolves on fixed threads wait for it."""
     acts = []
     ap = doc.get("apply") or {}
-    if doc.get("mode") in ("self", "threads"):
-        sha = ap.get("commit") or ""
-        if ap.get("state") == "done" and sha and doc.get("branch") and doc.get("worktree") \
-                and (ap.get("pushed") or {}).get("commit") != sha:
-            acts.append({"id": "push", "kind": "push", "title": f"Push {sha[:8]} to origin/{doc['branch']}",
-                         "text": ap.get("subject") or "", "warnings": ap.get("warnings") or [],
-                         "cmd": ["git", "-C", doc["worktree"], "push", "origin", f"{sha}:refs/heads/{doc['branch']}"]})
     if doc.get("mode") == "threads":
         acts += thread_actions(doc, ap)
     elif doc.get("mode") != "self":
@@ -745,9 +784,7 @@ def actions(doc):
     fs = doc.get("findings") or []
     if doc.get("mode") == "peer" and not acts and all(f.get("state") not in ("pending", "chat", None) for f in fs):
         acts += finish_actions(doc)
-    for a in acts:
-        a["hash"] = hashlib.sha256(json.dumps([a["cmd"], a["text"]], ensure_ascii=False).encode()).hexdigest()[:12]
-    return acts
+    return [pin(a) for a in acts]
 
 
 def verdict(doc):
@@ -785,9 +822,9 @@ def thread_cmd(forge, repo, number, t, kind, text=""):
 
 
 def thread_actions(doc, ap):
-    """Per accepted or edited thread: its reply (when it has text), then resolve. A thread whose fix sits in
-    the pending push comes in the same batch, after the push (one push, one pipeline); a fix not applied
-    yet waits. A thread the run disagreed with gets its reply but stays open for the reviewer."""
+    """Per accepted or edited thread: its reply (when it has text), then resolve. A thread whose fix is not
+    applied, or sits in the unpushed commit, waits: after the push they all go out as one batch.
+    A thread the run disagreed with gets its reply but stays open for the reviewer."""
     forge = project_of(doc["repo"]).get("forge") or "gitlab"
     pushed = bool(ap.get("commit")) and (ap.get("pushed") or {}).get("commit") == ap.get("commit")
     acts = []
@@ -795,20 +832,16 @@ def thread_actions(doc, ap):
         t = f.get("thread") or {}
         if f.get("state") not in ("accepted", "edited") or not t.get("id"):
             continue
-        later = []
-        if f.get("fix"):
-            if (f.get("apply") or {}).get("status") != "fixed" or not ap.get("commit"):
-                continue
-            if not pushed:
-                later = [f"goes after the push of {ap['commit'][:8]}"]
+        if f.get("fix") and ((f.get("apply") or {}).get("status") != "fixed" or not pushed):
+            continue
         who = f"{t.get('author') or 'reviewer'} on {t.get('path') or 'the MR'}" + (f":{t['line']}" if t.get("line") else "")
         text = comment_text(f)
         if text and not f.get("posted"):
             acts.append({"id": f"reply-{f['id']}", "kind": "reply", "title": f"Reply to {who}", "text": text,
-                         "warnings": list(later), "cmd": thread_cmd(forge, doc["repo"], doc["number"], t, "reply", text)})
+                         "warnings": [], "cmd": thread_cmd(forge, doc["repo"], doc["number"], t, "reply", text)})
         if not f.get("resolved") and f.get("agree") != "no":
             acts.append({"id": f"resolve-{f['id']}", "kind": "resolve", "title": f"Resolve the thread of {who}",
-                         "text": (t.get("body") or "").strip(), "warnings": list(later),
+                         "text": (t.get("body") or "").strip(), "warnings": [],
                          "cmd": thread_cmd(forge, doc["repo"], doc["number"], t, "resolve")})
     return acts
 
@@ -906,13 +939,11 @@ def act(repo, number, aid, expect, call=None):
     doc = sync(repo, number)
     if not isinstance(doc, dict):
         sys.exit(f"crow-review-run: no findings file for {repo} !{number}")
-    a = next((a for a in actions(doc) if a["id"] == aid), None)
+    a = next((a for a in [*actions(doc), push_action(doc)] if a and a["id"] == aid), None)
     if a is None:
         sys.exit(f"crow-review-run: {aid} is no longer pending on {repo} !{number}")
     if a["hash"] != expect:
         sys.exit(f"crow-review-run: {aid} changed since it was shown; P shows it again")
-    if any(w.startswith("goes after the push") for w in a["warnings"]):
-        sys.exit(f"crow-review-run: {aid} waits for the push of its fix; send the push first")
     cmd = a["cmd"]
     try:
         if any(REF.search(x) for x in cmd):
@@ -973,7 +1004,7 @@ def main(argv=None):
     s.add_argument("--power", default="medium")
     s.add_argument("--account", help="pin the run to this allowed account (default: crow-runs picks)")
     s.add_argument("--force", action="store_true")
-    for name in ("sync", "show", "apply", "actions"):
+    for name in ("sync", "show", "apply", "actions", "commit"):
         x = sub.add_parser(name)
         x.add_argument("repo"); x.add_argument("number", type=lambda v: int(v.lstrip("!#")))
     sub.add_parser("check").add_argument("file")
@@ -992,6 +1023,9 @@ def main(argv=None):
     elif a.cmd == "actions":
         doc = sync(a.repo, a.number)
         json.dump(actions(doc) if isinstance(doc, dict) else [], sys.stdout, indent=1, ensure_ascii=False); print()
+    elif a.cmd == "commit":
+        doc = sync(a.repo, a.number)
+        json.dump(commit_view(doc) if isinstance(doc, dict) else {}, sys.stdout, indent=1, ensure_ascii=False); print()
     elif a.cmd == "act":
         act(a.repo, a.number, a.id, a.hash)
     elif a.cmd in ("sync", "show"):

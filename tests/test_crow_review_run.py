@@ -469,21 +469,72 @@ def committed(rr, forge):
     return finish_apply(rr, forge, run)
 
 
-def test_self_push_shows_the_commit_and_runs_once(rr, forge):
+def test_self_push_is_never_in_the_batch_and_runs_once(rr, forge):
     doc = committed(rr, forge)
     sha = doc["apply"]["commit"]
-    (a,) = rr.actions(doc)
+    assert rr.actions(doc) == []  # the batch never pushes: only the Push button does
+    a = rr.push_action(doc)
     assert a["id"] == "push" and a["text"] == "fix[PY]: paginate the list call"
     assert a["cmd"] == ["git", "-C", doc["worktree"], "push", "origin", f"{sha}:refs/heads/feat"]
+    view = rr.commit_view(doc)
+    assert view["commit"] == sha and view["files"] == [{"path": "a.py", "added": "1", "removed": "1"}]
+    assert "+x = 2  # paginated" in view["patch"] and view["push"]["hash"] == a["hash"] and view["pushed"] is None
     with pytest.raises(SystemExit, match="changed since it was shown"):
         rr.act(REPO, 230, "push", "0" * 12)
     assert g(forge.parent / "origin.git", "rev-parse", "feat") != sha
     rr.act(REPO, 230, "push", a["hash"])  # the bare origin is a local folder: no network
     assert g(forge.parent / "origin.git", "rev-parse", "feat") == sha
     doc = rr.load(rr.findings_path(REPO, 230))
-    assert doc["apply"]["pushed"]["commit"] == sha and rr.actions(doc) == []
+    assert doc["apply"]["pushed"]["commit"] == sha and rr.push_action(doc) is None and rr.actions(doc) == []
     with pytest.raises(SystemExit, match="no longer pending"):
         rr.act(REPO, 230, "push", a["hash"])
+
+
+def reapply(rr, forge, run, decide=("f3", "accepted")):
+    """A second apply on the committed review: its prompt and the synced result."""
+    rr.decide(REPO, 230, *decide)
+    prompts = []
+    rr.apply(REPO, 230, run_dispatch=lambda project, label, prompt, *a, **k: prompts.append(prompt.read_text()) or "ap000003-full")
+    wt = forge.parent / "demo-service.wt" / "review-230"
+    text = run(wt)
+    doc = rr.sync(REPO, 230, lookup=lambda rid: {"run_id": rid, "ended_at": "e", "exit_code": 0}, message=lambda row: text)
+    return prompts[0], doc
+
+
+def result(wt, sha, fid="f3", status="fixed"):
+    return "```json\n" + json.dumps({"context": "ok", "commit": sha, "subject": g(wt, "log", "-1", "--format=%s", sha) if sha else "",
+                                     "results": [{"id": fid, "status": status, "detail": "ok"}]}) + "\n```"
+
+
+def test_second_apply_amends_the_unpushed_commit(rr, forge):
+    first = committed(rr, forge)["apply"]["commit"]
+    def run(wt):
+        (wt / "b.py").write_text("y = 1\n")
+        g(wt, "add", "b.py")
+        g(wt, "commit", "-q", "--amend", "-m", "fix[PY]: paginate and rename")
+        return result(wt, g(wt, "rev-parse", "HEAD"))
+    prompt, doc = reapply(rr, forge, run)
+    assert f"Amend the review commit {first[:12]}" in prompt and "One local commit" not in prompt
+    ap = doc["apply"]
+    assert ap["amends"] == first and ap["commit"] != first and ap["subject"] == "fix[PY]: paginate and rename"
+    assert not any("amend did not happen" in w for w in ap["warnings"])
+    wt = Path(doc["worktree"])
+    assert g(wt, "rev-list", "--count", f"origin/feat..{ap['commit']}") == "1"  # still one review commit
+    assert rr.push_action(doc)["cmd"][-1] == f"{ap['commit']}:refs/heads/feat"
+
+
+def test_second_apply_flags_a_commit_on_top_and_keeps_the_commit_on_chat_only(rr, forge):
+    first = committed(rr, forge)["apply"]["commit"]
+    def stacked(wt):
+        (wt / "b.py").write_text("y = 1\n")
+        g(wt, "add", "b.py")
+        g(wt, "commit", "-qm", "fix[PY]: rename")
+        return result(wt, g(wt, "rev-parse", "HEAD"))
+    _, doc = reapply(rr, forge, stacked)
+    assert f"a second commit on top of {first[:8]}: the amend did not happen" in doc["apply"]["warnings"]
+    second = doc["apply"]["commit"]
+    _, doc = reapply(rr, forge, lambda wt: result(wt, "", "f3", "answered"), decide=("f3", "chat", "Pourquoi ?"))
+    assert doc["apply"]["commit"] == second and doc["apply"]["state"] == "done"
 
 
 def test_peer_post_one_comment_per_accepted_finding(rr, tmp_path):
@@ -649,7 +700,7 @@ def test_threads_apply_fixes_only_threads_with_a_fix(rr, tmp_path):
     assert "- f3 [chat]" in text and "Et si on renommait" in text and "- f2" not in text
 
 
-def test_threads_actions_batch_resolves_after_the_single_push(rr, tmp_path, monkeypatch):
+def test_threads_replies_and_resolves_wait_for_the_push(rr, tmp_path, monkeypatch):
     doc = threads_done(rr, tmp_path, (("accepted", ""), ("edited", "Le nom suit le module voisin, je le garde."), ("accepted", "")))
     # Before the fix is applied and pushed, only the reply-only threads can go.
     ids = [a["id"] for a in rr.actions(doc)]
@@ -660,16 +711,16 @@ def test_threads_actions_batch_resolves_after_the_single_push(rr, tmp_path, monk
     doc["findings"][0]["apply"] = {"status": "fixed", "detail": "ok", "for": ["accepted", ""], "run": "ap1"}
     doc["apply"] = {"id": "ap1", "state": "done", "reason": "", "commit": "c" * 40, "subject": "fix[PY]: x", "warnings": []}
     rr.save(rr.findings_path(REPO, 242), doc)
-    # One batch: the push first, then the resolve of the fixed thread (one push, one pipeline).
-    before = rr.actions(doc)
-    assert [a["id"] for a in before][:2] == ["push", "resolve-f1"]
-    assert before[1]["warnings"] == ["goes after the push of cccccccc"]
-    with pytest.raises(SystemExit, match="send the push first"):
-        rr.act(REPO, 242, "resolve-f1", before[1]["hash"], call=lambda c: "{}")
+    # The fix sits in the unpushed commit: its thread waits, and the push stays out of the batch.
+    assert [a["id"] for a in rr.actions(doc)] == ["reply-f2", "resolve-f2", "reply-f3"]
+    assert rr.push_action(doc)["id"] == "push"
+    with pytest.raises(SystemExit, match="no longer pending"):
+        rr.act(REPO, 242, "resolve-f1", "0" * 12, call=lambda c: "{}")
     doc["apply"]["pushed"] = {"commit": "c" * 40, "at": "t"}
     rr.save(rr.findings_path(REPO, 242), doc)
+    # After the push: every reply and resolve goes out in one batch.
     acts = {a["id"]: a for a in rr.actions(doc)}
-    assert acts["resolve-f1"]["hash"] == before[1]["hash"] and not acts["resolve-f1"]["warnings"]
+    assert list(acts) == ["resolve-f1", "reply-f2", "resolve-f2", "reply-f3"] and not acts["resolve-f1"]["warnings"]
     assert "reply-f1" not in acts  # fixed thread: resolved silently
     assert acts["resolve-f1"]["cmd"] == ["glab", "api", "-X", "PUT", "projects/grp%2Fdemo-service/merge_requests/242/discussions/disc-1", "-f", "resolved=true"]
     calls = []

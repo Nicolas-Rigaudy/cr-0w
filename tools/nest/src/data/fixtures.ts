@@ -18,7 +18,7 @@ import type { Actions, Dispatch, LiveReply } from './live'
 import type { Modules } from './modules'
 import { isLive, shortPath, type Changes, type Ops, type OpsQueued } from './ops'
 import type { NestBuild, NestKnown, NestSave, NestSaved, NestSettings, SettingsApi } from './settings'
-import { EMPTY_REVIEW, postText, verdictOf, type Decision, type FindingState, type Review, type ReviewAction, type ReviewRef, type ReviewStart } from './review'
+import { EMPTY_REVIEW, postText, verdictOf, type Decision, type FindingState, type Review, type ReviewAction, type ReviewCommit, type ReviewRef, type ReviewStart } from './review'
 import type { DataSource } from './source'
 import { CANCELLABLE } from './state'
 import type { AgendaEvent, InboxItem, InboxVerb, Mission, SectionBody, SectionName } from './types'
@@ -210,6 +210,14 @@ function fixtureReviews(reply: (action: string, target: string, extra?: Partial<
     return v
   }
   const hash = (a: Omit<ReviewAction, 'hash'>) => [...JSON.stringify([a.cmd, a.text])].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(16).padStart(12, '0').slice(-12)
+  const pushOf = (r: ReviewRef): ReviewAction | null => {
+    const v = store.get(key(r))
+    const ap = v?.apply
+    if (!v?.review || v.review.mode === 'peer' || ap?.state !== 'done' || !ap.commit || ap.pushed) return null
+    const a = { id: 'push', kind: 'push' as const, title: `Push ${ap.commit.slice(0, 8)} to origin/review`, text: 'fix[PY]: apply the review fixes',
+      warnings: ap.warnings ?? [], cmd: ['git', '-C', '/repo.wt/review', 'push', 'origin', `${ap.commit}:refs/heads/review`] }
+    return { ...a, hash: hash(a) }
+  }
   const actions = (r: ReviewRef): ReviewAction[] => {
     const v = store.get(key(r))
     if (!v?.review || v.review.mode !== 'peer') return []
@@ -254,7 +262,22 @@ function fixtureReviews(reply: (action: string, target: string, extra?: Partial<
     async reviewActions(r: ReviewRef) {
       return actions(r)
     },
+    // The review commit (item_315): one fake file and patch; the push until it is out.
+    async reviewCommit(r: ReviewRef): Promise<ReviewCommit> {
+      const ap = got(r).apply
+      const sha = ap?.commit ?? ''
+      return { commit: sha, subject: sha ? 'fix[PY]: apply the review fixes' : '', warnings: ap?.warnings ?? [], pushed: ap?.pushed ?? null,
+        files: sha ? [{ path: 'src/handler.py', added: '4', removed: '2' }] : [],
+        patch: sha ? 'diff --git a/src/handler.py b/src/handler.py\n--- a/src/handler.py\n+++ b/src/handler.py\n@@ -10,4 +10,6 @@\n def handle(event):\n-    box = event["box"]\n+    box = event.get("box")\n+    if not box:\n+        return None\n     return run(box)\n' : '',
+        push: pushOf(r) }
+    },
     async reviewAct(r: ReviewRef, id: string, h: string) {
+      const p = pushOf(r)
+      if (id === 'push' && p) {
+        if (p.hash !== h) throw new ApiError(409, 'push changed since you read it: check the commit again')
+        got(r).apply!.pushed = { commit: got(r).apply!.commit, at: new Date().toISOString() }
+        return reply('review_act', `${key(r)} push`, { text: h, message: `pushed ${p.title.slice(5, 13)}` })
+      }
       const a = actions(r).find((x) => x.id === id)
       if (!a) throw new ApiError(409, `no pending action ${id}`)
       if (a.hash !== h) throw new ApiError(409, `${id} changed since you read it: check the text again`)

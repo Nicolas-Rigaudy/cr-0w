@@ -66,6 +66,7 @@ func (s *Server) routeReview(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/reviews/apply", s.reviewApply)
 	mux.HandleFunc("POST /api/reviews/actions", s.reviewActions)
 	mux.HandleFunc("POST /api/reviews/act", s.reviewAct)
+	mux.HandleFunc("POST /api/reviews/commit", s.reviewCommit)
 }
 
 func (ref ReviewRef) check() string {
@@ -185,6 +186,19 @@ func (s *Server) reviewActions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.reviewJSON(w, ReviewScript, b.args("actions")...)
+}
+
+// reviewCommit shows the review commit before its push: files, patch, warnings and the push action.
+func (s *Server) reviewCommit(w http.ResponseWriter, r *http.Request) {
+	var b ReviewRef
+	if !decode(w, r, &b, false) {
+		return
+	}
+	if msg := b.check(); msg != "" {
+		fail(w, http.StatusBadRequest, msg)
+		return
+	}
+	s.reviewJSON(w, ReviewScript, b.args("commit")...)
 }
 
 // reviewAct runs one action. It needs the hash actions showed: the script refuses a changed one.

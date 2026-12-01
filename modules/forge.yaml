@@ -18,6 +18,7 @@ core_routes:
   - POST /api/reviews/apply
   - POST /api/reviews/actions
   - POST /api/reviews/act
+  - POST /api/reviews/commit
 apps: []
 integrations: []
 gather: {}

@@ -1,4 +1,4 @@
-import type { Decision, Review, ReviewAction, ReviewRef, ReviewStart } from './review'
+import type { Decision, Review, ReviewAction, ReviewCommit, ReviewRef, ReviewStart } from './review'
 import type { InboxVerb, SectionBody } from './types'
 
 // Live sessions, dispatch runs and Today mail (item_170). Shapes are the parts of
@@ -188,6 +188,8 @@ export interface Actions {
   reviewActions(ref: ReviewRef): Promise<ReviewAction[]>
   /** Run one action; the hash pins the text the owner confirmed (409 when it changed). */
   reviewAct(ref: ReviewRef, id: string, hash: string): Promise<LiveReply>
+  /** The review commit before its push: files, patch, warnings and the push action (null once pushed). */
+  reviewCommit(ref: ReviewRef): Promise<ReviewCommit>
 }
 
 const obj = (b: SectionBody | undefined) => (b?.data && typeof b.data === 'object' ? (b.data as Record<string, unknown>) : {})

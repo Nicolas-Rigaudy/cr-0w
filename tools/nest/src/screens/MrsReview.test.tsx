@@ -32,14 +32,39 @@ describe('MR Review tab (item_301)', () => {
     expect(html(<ReviewWork rv={staticRv(fin, { step: 'send', actions: [] })} mr={mr} start={() => {}} />)).toContain('Approved 2026-12-01')
   })
 
-  it('sends the thread resolves in the same batch as the single push', async () => {
+  it('shows the unpushed review commit with its own Push, apart from the thread batch (item_315)', async () => {
     const r = await review()
-    const own: Review = { ...r, review: { state: 'done', mode: 'threads' } }
-    const batch = [{ id: 'push', kind: 'push' as const, title: 'Push', text: '', warnings: [], cmd: ['git', 'push'], hash: 'h' },
-      { id: 'resolve-f1', kind: 'resolve' as const, title: 'Resolve f1', text: 't', warnings: ['goes after the push of cccccccc'], cmd: ['glab'], hash: 'h' }]
-    const h = html(<ReviewWork rv={staticRv(own, { step: 'send', actions: batch })} mr={mr} start={() => {}} />)
-    expect(h).toContain('One push, then 1 thread action in the same send: one pipeline.')
-    expect(h).toContain('goes after the push of cccccccc')
+    const own: Review = { ...r, review: { state: 'done', mode: 'threads' }, apply: { state: 'done', commit: 'cccccccc11' },
+      findings: r.findings.map((f, i) => ({ ...f, state: 'accepted' as const, ...(i ? {} : { fix: 'x', apply: { status: 'fixed' as const } }) })) }
+    const push = { id: 'push', kind: 'push' as const, title: 'Push cccccccc to origin/feat/alerts', text: 'fix[PY]: x', warnings: ['second commit on top'], cmd: ['git', 'push'], hash: 'h' }
+    const commit = { commit: 'cccccccc11', subject: 'fix[PY]: x', warnings: ['second commit on top'], pushed: null,
+      files: [{ path: 'src/a.py', added: '3', removed: '1' }], patch: 'diff --git a/src/a.py b/src/a.py\n+new\n', push }
+    const h = html(<ReviewTab rv={staticRv(own, { actions: [], commit })} mr={mr} start={() => {}} />)
+    expect(h).toContain('cccccccc')
+    expect(h).toContain('fix[PY]: x')
+    expect(h).toContain('a.py')
+    expect(h).toContain('second commit on top')
+    expect(h).toContain('>Review my edits</button>')
+    expect(h).toContain('>Push cccccccc</button>')
+    expect(h).toContain('1 thread action waits for the push.')
+    expect(h).not.toContain('Push and send')
+    const after = html(<ReviewTab rv={staticRv({ ...own, apply: { ...own.apply!, pushed: { commit: 'cccccccc11' } } },
+      { actions: [{ id: 'reply-f1', kind: 'reply', title: 'Reply', text: 'Fixed.', warnings: [], cmd: ['glab'], hash: 'h' }], commit: { ...commit, push: null, pushed: { commit: 'cccccccc11', at: '2026-12-01T15:10:00Z' } } })} mr={mr} start={() => {}} />)
+    expect(after).toContain('Pushed 15:10.')
+    expect(after).not.toContain('>Push cccccccc</button>')
+    expect(after).toContain('Send 1 thread action')
+  })
+
+  it('pushes the fixture commit once, then has no push left', async () => {
+    const src = fixtureSource()
+    const ref = { repo: 'team/api', number: 999 }
+    await src.actions.reviewStart({ ...ref, mode: 'self' })
+    await src.actions.reviewApply(ref)
+    const c = await src.actions.reviewCommit(ref)
+    expect(c.push?.kind).toBe('push')
+    expect(c.files.length).toBe(1)
+    await src.actions.reviewAct(ref, 'push', c.push!.hash)
+    expect((await src.actions.reviewCommit(ref)).push).toBeNull()
   })
 
   it('opens on the first open finding beside its line, with the decision row', async () => {

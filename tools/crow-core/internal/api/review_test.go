@@ -137,8 +137,13 @@ func TestReviewReadsPassJSON(t *testing.T) {
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"hash":"0a1b2c3d4e5f"`) {
 		t.Errorf("actions: status %d %s", w.Code, w.Body)
 	}
-	want := [][]string{{"show", "grp/demo", "12"}, {"actions", "grp/demo", "12"}}
-	if len(*calls) != 2 || !reflect.DeepEqual((*calls)[0].Args, want[0]) || !reflect.DeepEqual((*calls)[1].Args, want[1]) {
+	w = do(t, s, post("/api/reviews/commit", `{"repo":"grp/demo","number":12}`))
+	if w.Code != 200 {
+		t.Errorf("commit: status %d %s", w.Code, w.Body)
+	}
+	want := [][]string{{"show", "grp/demo", "12"}, {"actions", "grp/demo", "12"}, {"commit", "grp/demo", "12"}}
+	if len(*calls) != 3 || !reflect.DeepEqual((*calls)[0].Args, want[0]) || !reflect.DeepEqual((*calls)[1].Args, want[1]) ||
+		!reflect.DeepEqual((*calls)[2].Args, want[2]) {
 		t.Errorf("calls %+v", *calls)
 	}
 	if evs := logLines(t, log); len(evs) != 0 {
