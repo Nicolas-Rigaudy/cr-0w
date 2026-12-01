@@ -119,7 +119,11 @@ func butlerManager(cfg config.Config) (*butler.Manager, error) {
 	hint := func(account string) string {
 		return butlerLoginCmd(claude, filepath.Join(profiles, account, "claude-home"))
 	}
-	return butler.New(butler.Options{Dir: state, Launch: launch, Pick: butlerPick(cfg.Engine), LoginHint: hint, Gen: butlerGen}), nil
+	threads := ""
+	if notes != "" {
+		threads = filepath.Join(notes, "Open Threads.md")
+	}
+	return butler.New(butler.Options{Dir: state, Launch: launch, Pick: butlerPick(cfg.Engine), LoginHint: hint, Gen: butlerGen, Threads: threads}), nil
 }
 
 // butlerLoginCmd signs an account's profile in again with the same environment the butler

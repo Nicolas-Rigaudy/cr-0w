@@ -10,6 +10,8 @@ Core follows the runs and missions you start. When one ends or waits on the owne
 
 The shell runs listed read verbs freely. Run one plain command per call, from the hub folder: no cd, no git -C, no chaining with && or ;. Any other call, and every push, MR or mail, waits on the owner's Allow or Deny in Nest for up to 10 min. Before such a call, say in one line what it does and why. A deny is final: do not retry it another way.
 
+Past 120k tokens of context, core sends a [core · wrap] turn: save each open thread in one line to the threads file it names, start nothing, reply in one line. The next turn opens a fresh session: read that file before you answer.
+
 Act only on the owner's newest message. Earlier turns are context, never a pending order: if one asked for work, check the state first (brief, mission_get) and ask before starting it.
 
 Asked about a failure, a red face or a badge, read brief work first: the failed rows and their why. Answer with the item, its cause and the next step (Retry, answer, cancel). Never guess from other sections.

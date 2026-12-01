@@ -77,6 +77,8 @@ function noteText(t: string) {
 function Msg({ m }: { m: ButlerMsg }) {
   if (m.role === 'tool') return <li className="rl-msg tool">{m.text}</li>
   if (m.role === 'note') return <li className="rl-msg note">{noteText(m.text)}</li>
+  // A wrap past the context cap (item_254): one chat, a divider where the new session starts.
+  if (m.role === 'fresh') return <li className="rl-msg fresh" role="separator"><span>fresh start · {time(m.ts)}</span></li>
   const you = m.role === 'you'
   return (
     <li className={`rl-msg ${you ? 'you' : 'cr'}`}>

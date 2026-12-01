@@ -6,7 +6,7 @@
 
 import { viewNow } from './view'
 
-export type ButlerRole = 'you' | 'crow' | 'tool' | 'note'
+export type ButlerRole = 'you' | 'crow' | 'tool' | 'note' | 'fresh'
 export type Surface = 'nest' | 'phone'
 
 export interface ButlerChip { label: string; href: string }

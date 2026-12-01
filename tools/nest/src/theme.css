@@ -1182,6 +1182,8 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
   .rl-msg.typing p { color: var(--sub); }
   .rl-msg.tool, .rl-msg.note { align-self: center; font-size: 11px; color: var(--sub); }
   .rl-msg.note { overflow-wrap: anywhere; }
+  .rl-msg.fresh { align-self: stretch; max-width: none; flex-direction: row; align-items: center; gap: 8px; font-size: 11px; color: var(--sub); }
+  .rl-msg.fresh::before, .rl-msg.fresh::after { content: ''; flex: 1; border-top: 1px dashed var(--line); }
   .rl-msg.ask { align-self: stretch; max-width: none; padding: 8px 10px; border: 1px solid var(--c-n); border-radius: var(--r-row); background: color-mix(in srgb, var(--c-n) 8%, transparent); }
   .rl-msg.ask .rl-who { margin-top: 0; color: var(--c-n); }
   .rl-msg.ask .rl-code { margin-top: 0; white-space: pre-wrap; overflow-wrap: anywhere; }

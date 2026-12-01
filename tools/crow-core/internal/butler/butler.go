@@ -39,7 +39,7 @@ const ConvEnv = "CROW_BUTLER_CONV"
 type Msg struct {
 	Seq     int    `json:"seq"`
 	TS      string `json:"ts"`
-	Role    string `json:"role"` // you, crow, tool, note, clear
+	Role    string `json:"role"` // you, crow, tool, note, clear, fresh
 	Text    string `json:"text"`
 	Surface string `json:"surface,omitempty"`
 	Account string `json:"account,omitempty"`
@@ -62,6 +62,8 @@ type Meta struct {
 	// Watch is the work this conversation started (item_255), by work feed id or id prefix
 	// ("run:57625bae", "mission:<id>"): core posts a notice when one ends or waits.
 	Watch map[string]Watch `json:"watch,omitempty"`
+	// Ctx is the session's context size in tokens at its last reply (item_254).
+	Ctx int `json:"ctx,omitempty"`
 }
 
 // Watch is one work item a conversation started.
@@ -90,7 +92,8 @@ type View struct {
 	Last     int      `json:"last"`    // highest seq
 	Cleared  int      `json:"cleared"` // seq of the last clear; messages up to it are hidden
 	Tools    []string `json:"tools,omitempty"`
-	Asks     []Ask    `json:"asks"` // open permission asks (item_253)
+	Asks     []Ask    `json:"asks"`          // open permission asks (item_253)
+	Ctx      int      `json:"ctx,omitempty"` // context tokens of the live session
 }
 
 // Launcher builds the process for a conversation turn. account is resolved (never
@@ -112,7 +115,14 @@ type Options struct {
 	Gen string
 	// AskWait is how long a permission ask waits on the owner (default AskWait).
 	AskWait time.Duration
+	// CtxCap is the context size past which the butler wraps and starts fresh (default CtxCap).
+	CtxCap int
+	// Threads is the open threads file the wrap writes and the fresh session reads.
+	Threads string
 }
+
+// CtxCap is the default context cap of a butler session (item_254).
+const CtxCap = 120_000
 
 // Manager owns every conversation.
 type Manager struct {
@@ -131,6 +141,9 @@ func New(o Options) *Manager {
 	}
 	if o.Seed <= 0 {
 		o.Seed = 10
+	}
+	if o.CtxCap <= 0 {
+		o.CtxCap = CtxCap
 	}
 	return &Manager{o: o, convs: map[string]*conv{}}
 }
@@ -157,9 +170,14 @@ type conv struct {
 	authFail bool            // the current turn failed on login
 	starts   map[string]bool // tool_use ids of this turn that start work (item_255)
 	asks     map[string]*Ask // open permission asks by id (item_253)
+	wrapping bool            // the running turn is the core wrap turn (item_254)
+	fresh    bool            // next turn opens the session after a wrap: read the threads first
 }
 
-type turn struct{ text, surface, view string }
+type turn struct {
+	text, surface, view string
+	wrap                bool // core wrap turn: the session ends after it
+}
 
 type proc struct {
 	cmd    *exec.Cmd
@@ -199,7 +217,7 @@ func (m *Manager) Get(id string, after int) (View, error) {
 
 func (c *conv) view(after int) View {
 	v := View{Conv: c.id, Messages: []Msg{}, Partial: c.partial.String(), Busy: c.busy, Queued: len(c.queue),
-		Running: c.proc != nil, Account: c.want, Tools: c.meta.Tools, Asks: c.openAsks()}
+		Running: c.proc != nil, Account: c.want, Tools: c.meta.Tools, Asks: c.openAsks(), Ctx: c.meta.Ctx}
 	for _, msg := range c.msgs {
 		if msg.Role == "clear" {
 			v.Cleared = msg.Seq
@@ -226,9 +244,10 @@ func (m *Manager) Clear(id string) (View, error) {
 	if c.timer != nil {
 		c.timer.Stop()
 	}
-	c.busy, c.queue, c.chips, c.seed = false, nil, nil, false
+	c.busy, c.queue, c.chips, c.seed, c.wrapping, c.fresh = false, nil, nil, false, false, false
 	c.partial.Reset()
 	c.meta.SessionID = ""
+	c.meta.Ctx = 0
 	c.saveMeta()
 	c.add(Msg{TS: m.o.Now().Format(time.RFC3339), Role: "clear"})
 	return c.view(0), nil
@@ -250,6 +269,7 @@ func (m *Manager) SetAccount(id, account string) error {
 	if account != "" && account != c.meta.Account && c.meta.SessionID != "" {
 		c.stop()
 		c.meta.SessionID = ""
+		c.meta.Ctx = 0
 		c.seed = true
 		c.note(m.o.Now(), "account changed to "+account+": next reply on a fresh session")
 	}
@@ -271,10 +291,10 @@ func (m *Manager) Say(id, text, surface, view string) (Msg, error) {
 	defer c.mu.Unlock()
 	msg := c.add(Msg{TS: m.o.Now().Format(time.RFC3339), Role: "you", Text: text, Surface: surface, Account: c.want})
 	if c.busy {
-		c.queue = append(c.queue, turn{text, surface, oneLine(view, 200)})
+		c.queue = append(c.queue, turn{text: text, surface: surface, view: oneLine(view, 200)})
 		return msg, nil
 	}
-	if err := m.send(c, turn{text, surface, oneLine(view, 200)}); err != nil {
+	if err := m.send(c, turn{text: text, surface: surface, view: oneLine(view, 200)}); err != nil {
 		c.note(m.o.Now(), "butler could not start: "+err.Error())
 		return msg, err
 	}
@@ -299,6 +319,10 @@ func (m *Manager) send(c *conv, t turn) error {
 		text = c.seedText() + text
 		c.seed = false
 	}
+	if c.fresh {
+		text = FreshPrompt(m.o.Threads) + text
+		c.fresh = false
+	}
 	line, _ := json.Marshal(map[string]any{"type": "user",
 		"message": map[string]any{"role": "user", "content": text}})
 	if _, err := c.proc.stdin.Write(append(line, '\n')); err != nil {
@@ -306,6 +330,7 @@ func (m *Manager) send(c *conv, t turn) error {
 		return err
 	}
 	c.busy = true
+	c.wrapping = t.wrap
 	c.partial.Reset()
 	c.chips = nil
 	if c.timer != nil {
@@ -444,6 +469,11 @@ type event struct {
 	Message        struct {
 		Model   string          `json:"model"`
 		Content json.RawMessage `json:"content"`
+		Usage   *struct {
+			Input       int `json:"input_tokens"`
+			CacheRead   int `json:"cache_read_input_tokens"`
+			CacheCreate int `json:"cache_creation_input_tokens"`
+		} `json:"usage"`
 	} `json:"message"`
 	Result  string `json:"result"`
 	IsError bool   `json:"is_error"`
@@ -496,6 +526,11 @@ func (m *Manager) handle(c *conv, ev event) {
 			}
 			c.partial.Reset()
 			return
+		}
+		if u := ev.Message.Usage; u != nil {
+			if n := u.Input + u.CacheRead + u.CacheCreate; n > 0 {
+				c.meta.Ctx = n
+			}
 		}
 		var blocks []block
 		if json.Unmarshal(ev.Message.Content, &blocks) != nil {
@@ -560,7 +595,19 @@ func (m *Manager) handle(c *conv, ev event) {
 		c.busy = false
 		if ev.SessionID != "" && ev.SessionID != c.meta.SessionID {
 			c.meta.SessionID = ev.SessionID
+		}
+		c.saveMeta()
+		if c.wrapping {
+			// The wrap is written: the next turn opens a fresh session that reads it.
+			c.wrapping = false
+			c.stop()
+			c.meta.SessionID, c.meta.Ctx = "", 0
 			c.saveMeta()
+			c.seed, c.fresh = true, true
+			c.add(Msg{TS: now.Format(time.RFC3339), Role: "fresh", Text: "Fresh start: the butler wrapped its last session."})
+		} else if c.meta.Ctx > m.o.CtxCap {
+			c.note(now, fmt.Sprintf("Context at %dk, past the %dk cap: the butler wraps and starts fresh.", c.meta.Ctx/1000, m.o.CtxCap/1000))
+			c.queue = append([]turn{{text: WrapPrompt(c.meta.Ctx, m.o.CtxCap, m.o.Threads), surface: "core", view: "wrap", wrap: true}}, c.queue...)
 		}
 		if len(c.queue) > 0 {
 			t := c.queue[0]
@@ -719,6 +766,29 @@ func NoticePrompt(lines []string) string {
 	return "Work you started changed state:\n- " + strings.Join(lines, "\n- ") +
 		"\nRead what you need (the run report, the mission) and tell the owner in two or three lines " +
 		"what came out and the next step. A question waits on the owner: say what it asks. Start nothing new."
+}
+
+// WrapPrompt is the core turn that closes a session past the cap: the butler writes what
+// is still open where the fresh session reads it.
+func WrapPrompt(ctx, cap int, threads string) string {
+	return fmt.Sprintf("Your context is at %dk tokens, past the %dk cap: this session ends after this turn. "+
+		"Wrap now. In %s, add or update one line per thread of this conversation that is still open: "+
+		"what it is, where it stands, the next step. Keep every other line as it is. "+
+		"Write nothing else, start no work, then reply in one line: how many threads you saved.",
+		ctx/1000, cap/1000, threadsFile(threads))
+}
+
+// FreshPrompt opens the session that follows a wrap.
+func FreshPrompt(threads string) string {
+	return "[fresh session: the last one was wrapped. Before you answer, Read " + threadsFile(threads) +
+		" for what is still open, and pick up from there.]\n"
+}
+
+func threadsFile(path string) string {
+	if path == "" {
+		return "Open Threads.md in your notes folder"
+	}
+	return "`" + path + "`"
 }
 
 // Close stops every process.
