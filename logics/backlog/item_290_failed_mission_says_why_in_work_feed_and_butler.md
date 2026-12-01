@@ -1,10 +1,10 @@
 ## item_290_failed_mission_says_why_in_work_feed_and_butler - A failed mission says why, in the work feed and in the butler answers
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Draft
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 100%
 > Complexity: Medium
 > Theme: nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -58,3 +58,7 @@ Read local/owner-prefs.md and local/prefs/design.md first. Work in a worktree un
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# Delivery (2026-12-01)
+- Commit 6f8237e: the incident detail is folded into the mission, so a failed row says why. Linked missions carry `feed_state` and `feed_why` in `brief · missions` and `mission_get`. The persona reads `brief work` for failures.
+- Live (2026-12-01, after the item_252 launch): the butler reports both godot missions as linked and done, with no inconsistency. AC2 was not tested live because nothing has failed today; `TestFailedMissionSaysWhy` covers it.

@@ -1,10 +1,10 @@
 ## item_252_butler_runs_as_a_hub_session_in_cr_0w - Butler runs as a hub session in cr-0w
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 100%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -64,3 +64,9 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# Delivery (2026-12-01)
+- Launch (`tools/crow-core/butler_cmd.go`): cwd is the hub, model opus, `--settings` layer (allow: Read/Grep/Glob, read-only shell verbs, delegate verbs, core tools, connector reads, Edit/Write under hub logics/, local/ and the vault crow folder; deny: push, merge, MR create, mail send), registered repos and the vault as `additionalDirectories`, `--setting-sources project,local`, persona appended, `dontAsk`, `CROW_TERMINAL=headless`, glab/gh config from the real home.
+- `bin/crow-butler-guard` (PreToolUse Edit/Write): a repo file is refused with the delegate path.
+- The init guard now refuses any permission mode other than dontAsk. A session from the old launch shape (`Gen`) is reseeded, not resumed.
+- Live: AC1 (pipeline of lambda !251 read through glab, no run), AC3 (refusal quoted with the delegate path), AC4 (vault note written, then removed), AC5 (same session id after `crow core restart`). The godot question is answered from its Logics backlog. AC2 not run live, so no real run was started; `crow dispatch` and `crow handoff` are allowed.

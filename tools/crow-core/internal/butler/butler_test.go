@@ -172,13 +172,13 @@ func TestAccountChangeSeedsFreshSession(t *testing.T) {
 	}
 }
 
-func TestForeignToolStopsProcess(t *testing.T) {
+func TestLoosePermissionModeStopsProcess(t *testing.T) {
 	var calls []launch
-	m := manager(t, fake(t, `["mcp__core__brief","Bash"]`), &calls)
+	m := manager(t, fake(t, `["mcp__core__brief","Bash"],"permissionMode":"bypassPermissions"`), &calls)
 	defer m.Close()
 	m.Say("main", "hi", "", "")
 	v := wait(t, m, "main", func(v View) bool { return !v.Busy && !v.Running && len(v.Messages) >= 2 })
-	if len(crow(v)) != 0 || !strings.Contains(v.Messages[1].Text, "tool Bash outside the core tools") {
+	if len(crow(v)) != 0 || !strings.Contains(v.Messages[1].Text, "permission mode bypassPermissions") {
 		t.Fatalf("view %+v", v)
 	}
 }

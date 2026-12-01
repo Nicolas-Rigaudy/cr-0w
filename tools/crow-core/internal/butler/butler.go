@@ -20,8 +20,13 @@ import (
 	"time"
 )
 
-// ToolPrefix is the only tool family a butler process may hold (AC5).
+// ToolPrefix names the core tools. The butler holds them and the hub session tools; a
+// settings layer and a hook bound what those may touch (item_252).
 const ToolPrefix = "mcp__core__"
+
+// PermissionMode is the only mode a butler process may run in: anything not allowed by
+// its settings is refused, never asked.
+const PermissionMode = "dontAsk"
 
 // Msg is one transcript line.
 type Msg struct {
@@ -46,6 +51,7 @@ type Meta struct {
 	Account   string   `json:"account,omitempty"` // account the session lives on
 	Tools     []string `json:"tools,omitempty"`   // from the last init event
 	Args      []string `json:"args,omitempty"`    // launch args of the last process
+	Gen       string   `json:"gen,omitempty"`     // launch generation the session was made with
 }
 
 // View is GET /api/butler/{conv}.
@@ -76,6 +82,9 @@ type Options struct {
 	Seed   int // transcript turns replayed into a fresh session (default 10)
 	// LoginHint is the command that signs an account in again, shown when a turn fails on login.
 	LoginHint func(account string) string
+	// Gen names the launch shape (cwd, settings). A session made under another one is not
+	// resumed: the transcript seeds a fresh session instead.
+	Gen string
 }
 
 // Manager owns every conversation.
@@ -324,7 +333,7 @@ func (m *Manager) start(c *conv) error {
 		account = a
 	}
 	resume := c.meta.SessionID
-	if account != c.meta.Account {
+	if account != c.meta.Account || c.meta.Gen != m.o.Gen {
 		if resume != "" {
 			c.seed = true
 		}
@@ -351,6 +360,7 @@ func (m *Manager) start(c *conv) error {
 	c.meta.Account = account
 	c.meta.Args = cmd.Args[1:]
 	c.meta.Tools = nil
+	c.meta.Gen = m.o.Gen
 	c.saveMeta()
 	go m.read(c, p, stdout)
 	return nil
@@ -391,13 +401,14 @@ func (m *Manager) read(c *conv, p *proc, stdout io.Reader) {
 }
 
 type event struct {
-	Type      string          `json:"type"`
-	Subtype   string          `json:"subtype"`
-	SessionID string          `json:"session_id"`
-	Tools     []string        `json:"tools"`
-	Event     json.RawMessage `json:"event"`
-	Error     string          `json:"error"` // set on claude's own error replies (authentication_failed, ...)
-	Message   struct {
+	Type           string          `json:"type"`
+	Subtype        string          `json:"subtype"`
+	SessionID      string          `json:"session_id"`
+	Tools          []string        `json:"tools"`
+	PermissionMode string          `json:"permissionMode"`
+	Event          json.RawMessage `json:"event"`
+	Error          string          `json:"error"` // set on claude's own error replies (authentication_failed, ...)
+	Message        struct {
 		Model   string          `json:"model"`
 		Content json.RawMessage `json:"content"`
 	} `json:"message"`
@@ -426,14 +437,12 @@ func (m *Manager) handle(c *conv, ev event) {
 		c.meta.SessionID = ev.SessionID
 		c.meta.Tools = ev.Tools
 		c.saveMeta()
-		for _, t := range ev.Tools {
-			if !strings.HasPrefix(t, ToolPrefix) {
-				c.note(now, "butler refused: it was given tool "+t+" outside the core tools")
-				c.busy = false
-				c.queue = nil
-				c.stop()
-				return
-			}
+		if ev.PermissionMode != "" && ev.PermissionMode != PermissionMode {
+			c.note(now, "butler refused: it started in permission mode "+ev.PermissionMode+", not "+PermissionMode)
+			c.busy = false
+			c.queue = nil
+			c.stop()
+			return
 		}
 	case "stream_event":
 		var se struct {

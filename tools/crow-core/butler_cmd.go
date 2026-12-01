@@ -1,8 +1,10 @@
 package main
 
-// The butler launcher (item_176, req_032): one `claude -p` stream-json process per
-// conversation, on the account the owner picked (its cdx profile home), in an empty
-// folder outside every repo, with the core MCP server as its only tools.
+// The butler launcher (item_176, req_032, item_252): one `claude -p` stream-json process
+// per conversation, on the account the owner picked (its cdx profile home). It runs as a
+// hub session: the hub checkout is its folder (CLAUDE.md, hooks and skills load), the core
+// MCP server and the account's connectors are its tools, and a settings layer bounds them:
+// reads anywhere, read-only shell verbs, delegation verbs, writes to its own notes only.
 
 import (
 	"crypto/sha256"
@@ -15,10 +17,13 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"crow-core/internal/butler"
 	"crow-core/internal/config"
+
+	"gopkg.in/yaml.v3"
 )
 
 //go:embed internal/butler/persona.md
@@ -57,13 +62,10 @@ func butlerManager(cfg config.Config) (*butler.Manager, error) {
 		return nil, err
 	}
 	state := filepath.Join(cfg.Home, "local", "state", "butler")
-	// The work folder sits outside every repo so no CLAUDE.md, settings or hooks load.
-	cwd := filepath.Join(home, ".local", "state", "crow-butler")
-	for _, d := range []string{state, cwd} {
-		if err := os.MkdirAll(d, 0o700); err != nil {
-			return nil, err
-		}
+	if err := os.MkdirAll(state, 0o700); err != nil {
+		return nil, err
 	}
+	notes, _ := config.NotesDir(cfg)
 	// Every core that shares this state folder (the service, a test build) launches its own
 	// binary as the MCP server: the files are named after the binary and rewritten at each
 	// launch, so one core never points another's butler at a binary that may be gone.
@@ -71,12 +73,19 @@ func butlerManager(cfg config.Config) (*butler.Manager, error) {
 	tag := hex.EncodeToString(sum[:4])
 	persona := filepath.Join(state, "persona-"+tag+".md")
 	mcpFile := filepath.Join(state, "core-mcp-"+tag+".json")
+	settingsFile := filepath.Join(state, "settings-"+tag+".json")
+	settingsMap := butlerSettings(cfg.Home, cfg.Engine, notes)
+	settingsMap["permissions"].(map[string]any)["additionalDirectories"] = butlerReadDirs(cfg, notes)
+	settings, _ := json.MarshalIndent(settingsMap, "", "  ")
 	mcp, _ := json.Marshal(map[string]any{"mcpServers": map[string]any{"core": map[string]any{
 		"command": self, "args": []string{"mcp"},
 		"env": map[string]string{"CROW_HOME": cfg.Home, "CROW_ENGINE": cfg.Engine},
 	}}})
 	writeLaunchFiles := func() error {
 		if err := os.WriteFile(persona, butlerPersona, 0o600); err != nil {
+			return err
+		}
+		if err := os.WriteFile(settingsFile, settings, 0o600); err != nil {
 			return err
 		}
 		return os.WriteFile(mcpFile, mcp, 0o600)
@@ -86,7 +95,7 @@ func butlerManager(cfg config.Config) (*butler.Manager, error) {
 	}
 	model := os.Getenv("CROW_BUTLER_MODEL")
 	if model == "" {
-		model = "sonnet"
+		model = "opus"
 	}
 	launch := func(account, resume string) (*exec.Cmd, error) {
 		if !accountName.MatchString(account) {
@@ -99,15 +108,18 @@ func butlerManager(cfg config.Config) (*butler.Manager, error) {
 		if err := writeLaunchFiles(); err != nil {
 			return nil, err
 		}
-		args := butlerArgs(claude, profile, model, mcpFile, persona, resume)
+		args := butlerArgs(claude, profile, model, mcpFile, settingsFile, persona, resume)
+		// glab and gh keep their login in the real home, not the profile.
+		forge := []string{"GLAB_CONFIG_DIR=" + filepath.Join(home, ".config", "glab-cli"), "GH_CONFIG_DIR=" + filepath.Join(home, ".config", "gh")}
+		args = append(args[:7:7], append(forge, args[7:]...)...)
 		cmd := exec.Command("env", args...)
-		cmd.Dir = cwd
+		cmd.Dir = cfg.Home
 		return cmd, nil
 	}
 	hint := func(account string) string {
 		return butlerLoginCmd(claude, filepath.Join(profiles, account, "claude-home"))
 	}
-	return butler.New(butler.Options{Dir: state, Launch: launch, Pick: butlerPick(cfg.Engine), LoginHint: hint}), nil
+	return butler.New(butler.Options{Dir: state, Launch: launch, Pick: butlerPick(cfg.Engine), LoginHint: hint, Gen: butlerGen}), nil
 }
 
 // butlerLoginCmd signs an account's profile in again with the same environment the butler
@@ -134,25 +146,115 @@ func butlerPick(engine string) func() (string, error) {
 	}
 }
 
+// butlerGen names the launch shape. A session made under an older one (the empty folder,
+// core tools only) is not resumed: the transcript seeds a hub session instead.
+const butlerGen = "hub-1"
+
 // butlerArgs is the `env` command line: the account's profile as HOME (so the account
-// shows in the launch args, AC7), then claude with only the core tools (AC5).
-func butlerArgs(claude, profile, model, mcpFile, persona, resume string) []string {
+// shows in the launch args, AC7), then claude in dontAsk mode with the settings layer.
+func butlerArgs(claude, profile, model, mcpFile, settingsFile, persona, resume string) []string {
 	args := []string{
 		"-u", "CLAUDE_CONFIG_DIR", "-u", "CLAUDE_CODE_OAUTH_TOKEN", "-u", "ANTHROPIC_API_KEY",
-		"HOME=" + profile, "CLAUDE_CODE_DISABLE_AUTO_MEMORY=1",
+		"HOME=" + profile, "CLAUDE_CODE_DISABLE_AUTO_MEMORY=1", "CROW_TERMINAL=headless",
 		claude, "-p",
 		"--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
 		"--model", model,
-		"--tools", "",
-		"--strict-mcp-config", "--mcp-config", mcpFile,
-		"--allowedTools", butler.ToolPrefix + "*",
-		"--permission-mode", "dontAsk",
-		"--setting-sources", "project",
-		"--disable-slash-commands",
-		"--system-prompt-file", persona,
+		"--mcp-config", mcpFile,
+		"--settings", settingsFile,
+		"--permission-mode", butler.PermissionMode,
+		"--setting-sources", "project,local",
+		"--append-system-prompt-file", persona,
 	}
 	if resume != "" {
 		args = append(args, "--resume", resume)
 	}
 	return args
 }
+
+// butlerReadVerbs are the shell commands the butler runs freely: crow state, forge and
+// Logics reads, git reads. Anything else in the shell is refused (dontAsk).
+var butlerReadVerbs = []string{
+	"crow runs", "crow report", "crow ls", "crow json", "crow doctor", "crow usage", "crow activity",
+	"crow notes", "crow note", "crow mission list", "crow mission show", "crow inbox list", "crow inbox show",
+	"crow projects", "crow modules", "crow version", "crow work", "crow core dump",
+	"crow-activity", "crow-forge-read", "crow-state", "crow-ctx", "crow-accounts",
+	"logics-manager",
+	"git log", "git status", "git diff", "git show", "git branch", "git rev-parse", "git ls-files", "git blame",
+	"glab mr view", "glab mr list", "glab mr diff", "glab ci", "glab issue view", "glab issue list",
+	"gh pr view", "gh pr list", "gh pr diff", "gh pr checks", "gh run list", "gh run view", "gh issue view", "gh issue list",
+	"ls", "cat", "head", "tail", "wc", "grep", "rg", "find", "date", "jq",
+}
+
+// butlerDelegateVerbs start work elsewhere: a run, a repo session, a mission.
+var butlerDelegateVerbs = []string{
+	"crow dispatch", "crow handoff", "crow term", "crow mission new", "crow mission cancel", "crow runs stop",
+	"git add", "git commit", // hub commits; crow-hub-guard asks (refused here) for a registered repo
+}
+
+// butlerReadTools are the connector tools the butler reads with (mail, calendar, Jira,
+// Confluence). Their write tools stay refused.
+var butlerReadTools = []string{
+	"mcp__claude_ai_Gmail__search_threads", "mcp__claude_ai_Gmail__get_thread", "mcp__claude_ai_Gmail__get_message",
+	"mcp__claude_ai_Google_Calendar__list_events", "mcp__claude_ai_Google_Calendar__get_event",
+	"mcp__claude_ai_Google_Calendar__search_events", "mcp__claude_ai_Google_Calendar__list_calendars",
+	"mcp__atlassian__getJiraIssue", "mcp__atlassian__searchJiraIssuesUsingJql", "mcp__atlassian__search",
+	"mcp__atlassian__fetch", "mcp__atlassian__getConfluencePage", "mcp__atlassian__searchConfluenceUsingCql",
+	"mcp__atlassian__getAccessibleAtlassianResources",
+}
+
+// butlerSettings is the --settings layer: what the butler may do without asking, and the
+// write guard that names the delegate path for a repo file (AC3).
+func butlerSettings(home, engine, notes string) map[string]any {
+	allow := []string{"Read", "Grep", "Glob", "ToolSearch", "TodoWrite", butler.ToolPrefix + "*"}
+	for _, v := range append(append([]string{}, butlerReadVerbs...), butlerDelegateVerbs...) {
+		allow = append(allow, "Bash("+v+":*)")
+		if strings.HasPrefix(v, "crow") {
+			allow = append(allow, "Bash("+filepath.Join(engine, "bin", v)+":*)", "Bash(bin/"+v+":*)")
+		}
+	}
+	allow = append(allow, butlerReadTools...)
+	for _, root := range []string{filepath.Join(home, "logics"), filepath.Join(home, "local"), notes} {
+		if root == "" {
+			continue
+		}
+		for _, t := range []string{"Edit", "Write"} {
+			allow = append(allow, t+"(/"+root+"/**)")
+		}
+	}
+	deny := []string{
+		"Bash(git push:*)", "Bash(git merge:*)", "Bash(git rebase:*)", "Bash(git reset:*)",
+		"Bash(glab mr create:*)", "Bash(glab mr merge:*)", "Bash(gh pr create:*)", "Bash(gh pr merge:*)",
+		"mcp__claude_ai_Gmail__send_message", "mcp__claude_ai_Gmail__reply", "mcp__claude_ai_Gmail__forward",
+	}
+	guard := "CROW_HOME=" + shellQuote(home) + " " + shellQuote(filepath.Join(engine, "bin", "crow-butler-guard"))
+	return map[string]any{
+		"permissions": map[string]any{"allow": allow, "deny": deny},
+		"hooks": map[string]any{"PreToolUse": []any{map[string]any{
+			"matcher": "Edit|Write|MultiEdit|NotebookEdit",
+			"hooks":   []any{map[string]any{"type": "command", "command": guard, "timeout": 10}},
+		}}},
+	}
+}
+
+// butlerReadDirs are the folders the butler's shell reads besides the hub: every
+// registered project and the vault. Writes there stay refused by the guard.
+func butlerReadDirs(cfg config.Config, notes string) []string {
+	var reg struct {
+		Vault    struct{ Path string }   `yaml:"vault"`
+		Projects []struct{ Path string } `yaml:"projects"`
+	}
+	dirs := []string{}
+	if b, err := os.ReadFile(cfg.Projects); err == nil && yaml.Unmarshal(b, &reg) == nil {
+		for _, p := range append([]struct{ Path string }{{reg.Vault.Path}}, reg.Projects...) {
+			if p.Path != "" && p.Path != cfg.Home && !slices.Contains(dirs, p.Path) {
+				dirs = append(dirs, p.Path)
+			}
+		}
+	}
+	if notes != "" && !slices.Contains(dirs, notes) {
+		dirs = append(dirs, notes)
+	}
+	return dirs
+}
+
+func shellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }

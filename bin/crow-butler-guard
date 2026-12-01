@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+"""crow-butler-guard: PreToolUse hook of the butler session (item_252).
+
+The butler runs as a hub session. It writes only its own notes: the hub's logics/ and
+local/ folders and the vault crow folder. Any other Edit, Write or NotebookEdit is denied
+with the delegate path: a registered repo changes through `crow handoff` or `crow dispatch`.
+
+Wired by crow-core in the butler's --settings layer; reads the hook event on stdin.
+"""
+import json, os, sys
+from pathlib import Path
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import crow_lib  # noqa: E402
+
+
+def roots(home, reg):
+    out = [home / "logics", home / "local"]
+    notes = crow_lib.crow_dir(reg, str(home))
+    if notes:
+        out.append(Path(notes))
+    return [r.resolve() for r in out]
+
+
+def owner(path, reg, home):
+    best = None
+    for p in reg.get("projects") or []:
+        root = Path(p["path"]).resolve()
+        if root == home:
+            continue
+        if path == root or root in path.parents or str(path).startswith(str(root) + ".wt/"):
+            if not best or len(str(root)) > len(str(Path(best["path"]).resolve())):
+                best = p
+    return best
+
+
+def verdict(event, home, reg):
+    inp = event.get("tool_input") or {}
+    raw = inp.get("file_path") or inp.get("notebook_path") or ""
+    if not raw:
+        return None
+    path = Path(raw if os.path.isabs(raw) else os.path.join(event.get("cwd") or home, raw)).resolve()
+    if any(path == r or r in path.parents for r in roots(home, reg)):
+        return None
+    p = owner(path, reg, home)
+    if p:
+        name = p["name"]
+        return (f"{path} belongs to the registered project {name}. The butler never edits a repo: "
+                f"delegate it with `crow dispatch {name} <label> --prompt-file F` (background run) or "
+                f"`crow handoff {name} --task \"...\" --end-state \"...\"` (repo session), or the core "
+                f"tools dispatch_run / session_new. Name the run and the account in the reply.")
+    return (f"{path} is outside the butler's notes (hub logics/, local/, the vault crow folder). "
+            f"Write there, or delegate the change to a session.")
+
+
+def main():
+    try:
+        event = json.load(sys.stdin)
+    except ValueError:
+        return
+    if event.get("tool_name") not in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
+        return
+    home = Path(crow_lib.data_home()).resolve()
+    why = verdict(event, home, crow_lib.registry(str(home)))
+    if why:
+        print(json.dumps({"hookSpecificOutput": {
+            "hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": why}}))
+
+
+if __name__ == "__main__":
+    main()
