@@ -45,6 +45,7 @@
 # Decision framing
 - Product framing: Not needed
 - Architecture framing: Not needed
+- 01/12 (ef729ad): MRs that wait on others no longer show in Queued; Desk keeps only MRs that need the owner (folded line) or run a pipeline.
 
 # Links
 - Product brief(s): (none yet)
