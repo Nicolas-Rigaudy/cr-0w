@@ -1,10 +1,10 @@
 ## item_332_nest_chat_and_asks_update_as_fast_as_the_terminal - Nest chat and asks update as fast as the terminal
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
-> Understanding: 80%
-> Confidence: 75%
-> Progress: 0%
+> Status: In progress
+> Understanding: 90%
+> Confidence: 80%
+> Progress: 30%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -38,7 +38,7 @@
 - AC4: tsc, vitest and audit:scroll pass; live on the tailnet.
 
 # AC Traceability
-- Owner note 2026-12-01 -> this slice. Proof: An answered ask never shows again.
+- AC1 -> done 2026-12-01: `src/data/answered.ts` keeps answered prompt ids per pid, Chat and Desk read prompts through `promptOf`; `answered.test.ts` covers a stale refresh, the next prompt and a cleared prompt.
 
 # Decision framing
 - Product framing: Not needed
@@ -58,6 +58,8 @@
 - Rationale: The owner answers sessions from Nest every day. AC1 is a small fix and can go first.
 
 # Notes
+- 2026-12-01 AC1 built: one store for the page, so an answer given on Desk also hides it in Chat. A refused answer stays shown.
+- 2026-12-01 measured: the prompt lives in the `dispatch` section (`crow-runs json`, 1.9 to 2.2 s per run, core TTL 20 s in serve_cmd.go, 10 s in DefaultTTL). Core reads are stale-while-revalidate and Nest polls every 5 s, so a new ask can take 10 to 25 s. AC2 (1.5 s) needs a cheap prompt-only source (crow-prompt per live session, or a file watch) pushed over item_146 SSE; faster polling of `crow-runs json` cannot reach it.
 - Chat.tsx is not touched by the parallel MR session (Desk.tsx and deskPanes.ts are).
 
 # Executions

@@ -10,6 +10,7 @@ import { ago, elapsed, time, title } from '../format'
 import { Link, navigate } from '../router'
 import { REJECT, useAnswer, verbLabel } from '../ui/answer'
 import { AskDock } from '../ui/AskDock'
+import { promptOf, useMarkAnswered } from '../data/answered'
 import { DeliveryLine, useDeliveryClock } from '../ui/Delivery'
 import { enterSubmits, rowsOf } from '../ui/keys'
 import { Sheet, type Confirm } from '../ui/Sheet'
@@ -100,7 +101,8 @@ export function Chat({ snap, refresh, target, log }: { snap: Snapshot; refresh: 
   const inner = log !== undefined
 
   const name = agent ? (agent.kind === 'run' ? agent.label || agent.run_id || String(agent.pid) : agent.title || agent.project) : mission ? title(mission) : 'Conversation'
-  const prompt = agent?.prompt
+  const prompt = agent ? promptOf(agent) : undefined
+  const mark = useMarkAnswered()
   const waits = !!prompt || !!answer.item
   const state = waits ? 'waits' : agent?.state ?? mission?.state ?? ''
   const account = agent?.account ?? mission?.runs[mission.runs.length - 1]?.account ?? conv.account
@@ -169,7 +171,8 @@ export function Chat({ snap, refresh, target, log }: { snap: Snapshot; refresh: 
     if (!agent || !prompt) return
     setNote('')
     try {
-      await act.answer(agent.pid, prompt.id, key)
+      refused(await act.answer(agent.pid, prompt.id, key))
+      mark(agent.pid, prompt.id)
     } catch (e) {
       setNote(e instanceof Error ? e.message : String(e))
     }
@@ -181,7 +184,8 @@ export function Chat({ snap, refresh, target, log }: { snap: Snapshot; refresh: 
     setNote('')
     setBusy(true)
     try {
-      await act.ask(agent.pid, prompt.id, answers)
+      refused(await act.ask(agent.pid, prompt.id, answers))
+      mark(agent.pid, prompt.id)
       pinned.current = true
     } catch (e) {
       setNote(e instanceof Error ? e.message : String(e))

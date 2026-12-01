@@ -12,6 +12,7 @@ import { Link, navigate, useKeepQuery, useQuery } from '../router'
 import { Sheet, type Confirm } from '../ui/Sheet'
 import { cancelMission, refused, stopMissionRun } from '../ui/missionSheets'
 import { AskDock } from '../ui/AskDock'
+import { promptOf, useMarkAnswered } from '../data/answered'
 import { REJECT, useAnswer, verbLabel } from '../ui/answer'
 import { promptView } from '../ui/prompt'
 import { enterSubmits, rowsOf } from '../ui/keys'
@@ -120,6 +121,7 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
 
   // Success closes the sheet and answers in the chat; a refusal stays in the sheet
   // (thrown) and refetches when the view was stale (409).
+  const mark = useMarkAnswered()
   const wrap = (said: string, call: (account?: string) => Promise<LiveReply>, done?: () => void) => async (account?: string) => {
     try {
       const r = refused(await call(account))
@@ -250,7 +252,7 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
   const answer = (a: Agent, key: 'allow' | 'deny') => {
     const p = a.prompt
     if (!p) return
-    wrap(`${key === 'allow' ? 'Allow once' : 'Deny'} ${nameOf(a)}: ${p.tool} ${p.detail}`, () => act.answer(a.pid, p.id, key))()
+    wrap(`${key === 'allow' ? 'Allow once' : 'Deny'} ${nameOf(a)}: ${p.tool} ${p.detail}`, () => act.answer(a.pid, p.id, key), () => mark(a.pid, p.id))()
       .catch((e: Error) => setLog((l) => [...l, { text: e.message, f: true }]))
   }
   // An AskUserQuestion answer sends every step at once (item_193).
@@ -259,7 +261,7 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
     const p = a.prompt
     if (!p) return
     setAsking(true)
-    wrap(`Answer ${nameOf(a)}`, () => act.ask(a.pid, p.id, answers))()
+    wrap(`Answer ${nameOf(a)}`, () => act.ask(a.pid, p.id, answers), () => mark(a.pid, p.id))()
       .catch((e: Error) => setLog((l) => [...l, { text: e.message, f: true }]))
       .finally(() => setAsking(false))
   }
@@ -278,7 +280,7 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
       title: 'Allow once', lead: `${nameOf(a)} asks to run ${p.tool}${p.description ? `: ${p.description}` : ''}.`, quote: p.detail,
       target: [['session', nameOf(a)], ['project', a.project], ['account', a.account]],
       note: 'Same as Allow once in its window.', ok: 'Allow once',
-      run: wrap(`Allow once ${nameOf(a)}: ${p.tool} ${p.detail}`, () => act.answer(a.pid, p.id, 'allow')),
+      run: wrap(`Allow once ${nameOf(a)}: ${p.tool} ${p.detail}`, () => act.answer(a.pid, p.id, 'allow'), () => mark(a.pid, p.id)),
     })
   }
   // The main action of a unit (item_246): Retry a failed run, open an MR, allow or answer a session.
@@ -288,8 +290,9 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
     if (w.kind === 'session' && w.state === 'needs') {
       const a = agents.find((x) => String(x.pid) === w.source.ref)
       if (!a) return undefined
-      if (a.prompt && promptView(a.prompt) === 'options' && a.prompt.options.some((o) => o.key === 'allow')) return { label: 'Allow', run: () => allow(a) }
-      return { label: 'Answer', run: () => pick(a, !a.prompt) }
+      const ap = promptOf(a)
+      if (ap && promptView(ap) === 'options' && ap.options.some((o) => o.key === 'allow')) return { label: 'Allow', run: () => allow(a) }
+      return { label: 'Answer', run: () => pick(a, !ap) }
     }
     if (w.kind === 'mission' && w.state === 'needs') return { label: 'Answer', run: () => setTab('overview') }
     return undefined
@@ -397,7 +400,7 @@ function TellBox({ d, a }: { d: D; a: Agent }) {
 // The permission prompt of a waiting session: the exact command and one button per option.
 // A work push or MR shows only "Open in approvals" (item_175).
 function Ask({ d, a }: { d: D; a: Agent }) {
-  const p = a.prompt
+  const p = promptOf(a)
   if (!p) return null
   const view = promptView(p)
   if (view === 'questions') {
