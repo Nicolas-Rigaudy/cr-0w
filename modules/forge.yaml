@@ -11,7 +11,13 @@ runbooks: [ci-secrets, review-findings]
 claude_hooks: []
 git_hooks: []
 core_sections: [mrs]
-core_routes: []
+core_routes:
+  - GET /api/reviews
+  - POST /api/reviews/start
+  - POST /api/reviews/decide
+  - POST /api/reviews/apply
+  - POST /api/reviews/actions
+  - POST /api/reviews/act
 apps: []
 integrations: []
 gather: {}

@@ -37,6 +37,7 @@ core_routes:
   - POST /api/missions/{id}/start
   - POST /api/inbox/{id...}
   - GET /api/state
+  - GET /api/usage
   - GET /api/state/{section}
   - GET /api/modules
   - POST /api/modules/{brick}/actions/{id}

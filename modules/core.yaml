@@ -7,7 +7,9 @@ scripts:
   - crow
   - crow-accounts
   - crow-check
+  - crow-cdx-second
   - crow-ctx
+  - crow-dealwatch
   - crow-doctor
   - crow-download-relay
   - crow-focus

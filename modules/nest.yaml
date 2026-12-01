@@ -11,7 +11,10 @@ runbooks: [nest-phone-install, nest-screenshots]
 claude_hooks: []
 git_hooks: []
 core_sections: []
-core_routes: []
+core_routes:
+  - GET /api/settings/nest
+  - POST /api/settings/nest
+  - GET /api/settings/nest/build
 apps: [tools/nest]
 integrations: []
 gather: {}
