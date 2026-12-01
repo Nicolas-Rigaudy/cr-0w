@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
 """crow-routine: run, pause or resume a crow routine (a crow-*.timer of the user systemd).
 
-  crow-routine run <name>      start the routine's service now (crow-retro.timer, crow-retro or retro)
+  crow-routine run <name> [--account A]
+                               start the routine's service now (crow-retro.timer, crow-retro or retro);
+                               --account runs the service command once with CROW_ACCOUNT=A
   crow-routine pause <name>    stop and disable the timer: no next start until resumed
   crow-routine resume <name>   enable and start the timer again
 
 Prints one JSON line: {"ok": true, "message": "..."} or {"ok": false, "error": {"code", "message"}}.
 """
-import json, re, subprocess, sys
+import json, os, re, shlex, subprocess, sys, time
+
+BIN = os.path.dirname(os.path.abspath(__file__))
 
 
 def out(ok, msg, code="failed"):
@@ -15,7 +19,48 @@ def out(ok, msg, code="failed"):
     sys.exit(0 if ok else 1)
 
 
+def user(*args):
+    return subprocess.run(["systemctl", "--user", *args], capture_output=True, text=True)
+
+
+def last_line(r, what):
+    t = (r.stderr or r.stdout).strip()
+    return t.splitlines()[-1] if t else f"{what} failed"
+
+
+def run_as(base, account):
+    """Runs the service command once in its own unit, with CROW_ACCOUNT set."""
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+", account):
+        out(False, f"bad account name {account!r}", "bad_account")
+    if subprocess.run([os.path.join(BIN, "crow-accounts"), "require", account], capture_output=True).returncode:
+        out(False, f"crow may not run on account {account}", "account_refused")
+    if user("is-active", "--quiet", f"{base}.service").returncode == 0:
+        out(False, f"{base.removeprefix('crow-')} is already running", "busy")
+    # The unit file keeps the quoting that `systemctl show` loses.
+    unit = {}
+    for line in user("cat", f"{base}.service").stdout.splitlines():
+        k, _, v = line.partition("=")
+        if k.strip() in ("ExecStart", "Environment", "WorkingDirectory") and v.strip():
+            unit.setdefault(k.strip(), []).append(v.strip())
+    if len(unit.get("ExecStart", [])) != 1:
+        out(False, f"no single command in {base}.service", "not_found")
+    cmd = ["systemd-run", "--user", "--no-block", "--collect", f"--unit={base}-now-{int(time.time())}",
+           "-p", "Type=oneshot", f"--setenv=CROW_ACCOUNT={account}"]
+    cmd += [f"--setenv={e}" for v in unit.get("Environment", []) for e in shlex.split(v) if "=" in e]
+    wd = unit.get("WorkingDirectory", [""])[-1].lstrip("-!")
+    if wd:
+        cmd.append(f"--working-directory={wd}")
+    cmd += shlex.split(unit["ExecStart"][0].lstrip("-@:+!"))
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode:
+        out(False, last_line(r, "systemd-run"))
+    out(True, f"started {base.removeprefix('crow-')} on {account}")
+
+
 def main(argv):
+    account = ""
+    if len(argv) == 4 and argv[0] == "run" and argv[2] == "--account":
+        account, argv = argv[3], argv[:2]
     if len(argv) != 2 or argv[0] not in ("run", "pause", "resume"):
         print(__doc__.strip(), file=sys.stderr)
         sys.exit(2)
@@ -27,19 +72,19 @@ def main(argv):
         out(False, f"bad routine name {name!r}", "bad_name")
     if base == "crow-core":
         out(False, "crow-core is the service, not a routine", "bad_name")
-    known = subprocess.run(["systemctl", "--user", "list-unit-files", f"{base}.timer", "--no-legend"],
-                           capture_output=True, text=True).stdout.strip()
-    if not known:
+    if not user("list-unit-files", f"{base}.timer", "--no-legend").stdout.strip():
         out(False, f"no routine {base}.timer", "not_found")
+    if account:
+        run_as(base, account)
     cmds = {
         "run": [["start", "--no-block", f"{base}.service"]],
         "pause": [["disable", "--now", f"{base}.timer"]],
         "resume": [["enable", "--now", f"{base}.timer"]],
     }[verb]
     for c in cmds:
-        r = subprocess.run(["systemctl", "--user", *c], capture_output=True, text=True)
+        r = user(*c)
         if r.returncode:
-            out(False, (r.stderr or r.stdout).strip().splitlines()[-1] if (r.stderr or r.stdout).strip() else f"systemctl {c[0]} failed")
+            out(False, last_line(r, f"systemctl {c[0]}"))
     done = {"run": "started", "pause": "paused", "resume": "resumed"}[verb]
     out(True, f"{done} {base.removeprefix('crow-')}")
 

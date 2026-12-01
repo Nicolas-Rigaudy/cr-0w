@@ -120,7 +120,7 @@ export function apiActions(base = '/api', get: Fetch = (i, init) => fetch(i, ini
     missionStart: (mission) => post<unknown>(`/missions/${id(mission)}/start`),
     // Row ids hold slashes (<mission>/v<N>/<question>): each part is escaped, the slashes stay.
     inboxHide: (item) => post<unknown>(`/inbox/${item.split('/').map(id).join('/')}/hide`),
-    routine: (unit, verb) => post(`/routines/${id(unit)}/${verb}`),
+    routine: (unit, verb, account) => post(`/routines/${id(unit)}/${verb}`, account ? { account } : undefined),
     afkRead: async (job) => {
       const res = await get(`${base}/afk?id=${id(job)}`, { cache: 'no-store' })
       if (!res.ok) throw await failure(res)

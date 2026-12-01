@@ -174,7 +174,8 @@ export interface Actions {
   inboxHide(item: string): Promise<unknown>
   // Ops queue (item_190, core internal/api/queue.go): routines through crow-routine,
   // AFK job files under local/state/afk (id "job-x.md" or "queued/job-x.md").
-  routine(unit: string, verb: 'run' | 'pause' | 'resume'): Promise<LiveReply>
+  // account runs the routine once on that account (run only).
+  routine(unit: string, verb: 'run' | 'pause' | 'resume', account?: string): Promise<LiveReply>
   afkRead(id: string): Promise<{ id: string; text: string }>
   afkSave(id: string, text: string): Promise<LiveReply>
   afkSkip(id: string): Promise<LiveReply>

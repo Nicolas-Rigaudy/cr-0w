@@ -25,10 +25,10 @@ export function retroConfirm(act: Actions, refresh: () => Promise<void>, setSaid
   return {
     title: 'Generate a retro', lead: 'Starts the retro routine now as a background run.',
     target: [['Routine', RETRO_UNIT], ['Output', 'Retros folder in the vault']],
-    note: 'Changes to tracked files wait for your OK.', ok: 'Start retro',
-    run: async () => {
+    note: 'Changes to tracked files wait for your OK.', ok: 'Start retro', pick: {},
+    run: async (account?: string) => {
       try {
-        const r = await act.routine(RETRO_UNIT, 'run')
+        const r = await act.routine(RETRO_UNIT, 'run', account)
         setSaid({ text: r.message || `${r.action} ${r.target}`, f: !r.ok })
         if (r.ok) onStart()
       } catch (e) {

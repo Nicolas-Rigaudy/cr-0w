@@ -108,10 +108,13 @@ describe('Retro Generate', () => {
     const c = retroConfirm(src.actions, refresh, (s) => said.push(s.text), started)
     expect(c.target).toContainEqual(['Routine', 'crow-retro.timer'])
     await c.run()
-    expect(routine).toHaveBeenCalledWith('crow-retro.timer', 'run')
-    expect(started).toHaveBeenCalledTimes(1)
-    expect(refresh).toHaveBeenCalledTimes(1)
-    expect(said).toHaveLength(1)
+    expect(routine).toHaveBeenCalledWith('crow-retro.timer', 'run', undefined)
+    expect(c.pick).toEqual({})
+    await c.run('main')
+    expect(routine).toHaveBeenLastCalledWith('crow-retro.timer', 'run', 'main')
+    expect(started).toHaveBeenCalledTimes(2)
+    expect(refresh).toHaveBeenCalledTimes(2)
+    expect(said).toHaveLength(2)
   })
 
   it('refreshes on a 409 and rethrows', async () => {

@@ -20,8 +20,15 @@ func (s *Server) routeQueue(mux *http.ServeMux) {
 
 var reUnit = regexp.MustCompile(`^crow-[a-z0-9-]+\.timer$`)
 
+// RoutineRun is the optional body of POST /api/routines/{unit}/run: Account runs the
+// routine once on that account; empty keeps the unit's own pick.
+type RoutineRun struct {
+	Account string `json:"account,omitempty"`
+}
+
 func (s *Server) routine(w http.ResponseWriter, r *http.Request) {
-	if !decode(w, r, &struct{}{}, true) {
+	var b RoutineRun
+	if !decode(w, r, &b, true) {
 		return
 	}
 	unit, verb := r.PathValue("unit"), r.PathValue("verb")
@@ -29,7 +36,19 @@ func (s *Server) routine(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, fmt.Sprintf("no routine action %s %s", verb, unit))
 		return
 	}
-	s.runAction(w, LiveAction{Action: "routine_" + verb, Target: unit}, nil, "crow-routine", verb, unit)
+	if b.Account != "" && verb != "run" {
+		fail(w, http.StatusBadRequest, "account only applies to run")
+		return
+	}
+	if err := s.account(b.Account); err != nil {
+		liveFail(w, err, http.StatusBadRequest)
+		return
+	}
+	args := []string{verb, unit}
+	if b.Account != "" {
+		args = append(args, "--account", b.Account)
+	}
+	s.runAction(w, LiveAction{Action: "routine_" + verb, Target: unit, Account: b.Account}, nil, "crow-routine", args...)
 	s.Refresh("jobs")
 }
 

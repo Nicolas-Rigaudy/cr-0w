@@ -106,7 +106,8 @@ export function useOps(snap: Snapshot, refresh?: () => Promise<void>) {
     target: [['Routine', q.id], ...(q.next ? [['Next', when(q.next, now)] as [string, string]] : [])],
     note: `crow-routine ${verb} ${q.id}`,
     ok: verb === 'run' ? 'Run now' : verb === 'pause' ? 'Pause' : 'Resume',
-    run: async () => { await src.actions.routine(q.id, verb); await load() },
+    ...(verb === 'run' ? { pick: {} } : {}),
+    run: async (account?: string) => { await src.actions.routine(q.id, verb, account); await load() },
   })
   const skip = (q: OpsQueued) => setSheet({
     title: 'Drop this AFK job?',

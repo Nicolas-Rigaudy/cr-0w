@@ -175,9 +175,9 @@ function fixtureActions(data: LiveData, bodies: Map<SectionName, SectionBody>, n
       set('today', { ...t, important: t.important.filter((m) => m.id !== id), flagged: t.flagged.filter((m) => m.id !== id) })
       return reply(verb, id)
     },
-    async routine(unit, verb) {
+    async routine(unit, verb, account) {
       if (!/^crow-[a-z0-9-]+\.timer$/.test(unit)) throw new ApiError(404, `no routine ${unit}`)
-      return reply(`routine_${verb}`, unit)
+      return reply(`routine_${verb}`, unit, account ? { account } : {})
     },
     async afkRead(id) {
       return { id, text: afkJobs.get(id) ?? `# ${id}\n\nRead the open items and fix the first one.\n` }

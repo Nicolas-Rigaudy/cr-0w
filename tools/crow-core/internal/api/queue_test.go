@@ -20,6 +20,19 @@ func TestRoutineAction(t *testing.T) {
 	if l := logLines(t, log); len(l) != 1 || l[0].Action != "routine_pause" {
 		t.Errorf("log %+v", l)
 	}
+	*calls = nil
+	if w := do(t, s, post("/api/routines/crow-retro.timer/run", `{"account":"main"}`)); w.Code != 200 {
+		t.Fatalf("run on account %d %s", w.Code, w.Body)
+	}
+	if len(*calls) != 1 || !slices.Equal((*calls)[0].Args, []string{"run", "crow-retro.timer", "--account", "main"}) {
+		t.Errorf("calls %+v", *calls)
+	}
+	if w := do(t, s, post("/api/routines/crow-retro.timer/pause", `{"account":"main"}`)); w.Code != 400 {
+		t.Errorf("pause with account: %d", w.Code)
+	}
+	if w := do(t, s, post("/api/routines/crow-retro.timer/run", `{"account":"bad name"}`)); w.Code < 400 {
+		t.Errorf("bad account: %d", w.Code)
+	}
 	for _, p := range []string{"/api/routines/crow-retro.timer/drop", "/api/routines/other.timer/run"} {
 		if w := do(t, s, post(p, "")); w.Code != 404 {
 			t.Errorf("%s: %d", p, w.Code)
