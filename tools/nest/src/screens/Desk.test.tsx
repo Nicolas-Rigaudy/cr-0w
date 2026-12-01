@@ -150,7 +150,7 @@ describe('Needs you MR line (item_312)', () => {
     for (const w of [1300, 390]) {
       at(w, '')
       const html = renderToStaticMarkup(<DataContext.Provider value={src}><Desk snap={s} refresh={refresh} /></DataContext.Provider>)
-      expect(html).toMatch(/\d+ MRs? need you:/)
+      expect(html).toMatch(/\d+ MRs? need you</)
       expect(html).toMatch(/href="\/mrs\?mr=\w+&amp;tab=(review|threads|overview)"/)
       expect(html).not.toContain('Open MR')
     }

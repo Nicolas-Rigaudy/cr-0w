@@ -8,7 +8,7 @@ import { useSource, type Snapshot } from '../data/useData'
 import { ago, time, title } from '../format'
 import type { InboxVerb, Mission } from '../data/types'
 import { CANCELLABLE, LABEL, missionOfRun } from '../data/state'
-import { Link, navigate, useQuery } from '../router'
+import { Link, navigate, useKeepQuery, useQuery } from '../router'
 import { Sheet, type Confirm } from '../ui/Sheet'
 import { cancelMission, refused, stopMissionRun } from '../ui/missionSheets'
 import { AskDock } from '../ui/AskDock'
@@ -92,6 +92,7 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
   const [tab, setTab] = useState<Tab | null>(() => (TABS.some(([t]) => t === q.get('tab')) ? (q.get('tab') as Tab) : null))
   // Phone: the detail is its own page, open on a ?pid= link or a tap.
   const [page, setPage] = useState(() => !!q.get('pid'))
+  useKeepQuery({ pid: page ? sel : null, tab })
   const [text, setText] = useDraft(`desk.tell.${sel ?? ''}`)
   const [form, setForm] = useState<Form>(null)
   const [mode, setMode] = useState<Mode>('now')
@@ -554,13 +555,15 @@ function MrLine({ items }: { items: WorkItem[] }) {
   return (
     <div className="mrow mrsum">
       <span className={`ki ${stateClass('needs')}`} data-tag="REVW" data-tone="t"><KindIcon kind="mr" /></span>
-      <span className="ti"><b>{s.n} MR{s.n > 1 ? 's' : ''} need you:</b>{' '}
-        {s.groups.map((g, i) => (
-          <Fragment key={g.say}>
-            {g.links.map((l) => <Fragment key={l.href}><Link className="ref" href={l.href}>{l.ref}</Link>{' '}</Fragment>)}
-            <span className="sub">{g.say}{i < s.groups.length - 1 ? ', ' : ''}</span>{' '}
-          </Fragment>
-        ))}
+      <span className="ti"><b>{s.n} MR{s.n > 1 ? 's' : ''} need you</b>
+        <span className="mrrefs">
+          {s.groups.map((g) => (
+            <span key={g.say} className="grp">
+              <span className="say">{g.say}</span>
+              {g.links.map((l) => <Link key={l.href} className="ref" href={l.href}>{l.ref}</Link>)}
+            </span>
+          ))}
+        </span>
       </span>
     </div>
   )
