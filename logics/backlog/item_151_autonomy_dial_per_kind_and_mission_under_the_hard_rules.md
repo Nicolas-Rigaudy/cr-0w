@@ -8,6 +8,7 @@
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-01 14:29:03
 
 # AI Context
 - Summary: Autonomy (auto, notify, ask) from the kind file, overridable per mission, drives what core does at each gate and at the end: auto finishes with an FYI inbox item, notify parks nothing and sends an item, ask parks at the first decision. Hard rules sit above the dial.
@@ -55,6 +56,7 @@
 
 # Notes
 - Groomed 2026-11-09 from req_028 slice 5.
+- 01/12 (req_074, Dots): add a Nest page where the owner edits the dial per action kind; hard rules show locked.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
