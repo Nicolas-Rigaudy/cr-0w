@@ -92,14 +92,15 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
   const [tab, setTab] = useState<Tab | null>(() => (TABS.some(([t]) => t === q.get('tab')) ? (q.get('tab') as Tab) : null))
   // Phone: the detail is its own page, open on a ?pid= link or a tap.
   const [page, setPage] = useState(() => !!q.get('pid'))
-  useKeepQuery({ pid: page ? sel : null, unit: uid, tab })
+  // The pane picked by hand stays in the query, so a reload keeps the phone tab.
+  const [focusSet, setFocus] = useState<Focus | null>(() => PANE_IDS.find((id) => id === q.get('pane')) ?? null)
+  useKeepQuery({ pid: page ? sel : null, unit: uid, tab, pane: focusSet === 'detail' ? null : focusSet })
   const [text, setText] = useDraft(`desk.tell.${sel ?? ''}`)
   const [form, setForm] = useState<Form>(null)
   const [mode, setMode] = useState<Mode>('now')
   const [task, setTask] = useDraft('desk.task')
   const [run, setRun] = useState({ project: '', label: '', model: 'default', account: '', prompt: '' })
   const [start, setStart] = useState({ project: '', account: '', prompt: '' })
-  const [focusSet, setFocus] = useState<Focus | null>(null)
   const [folded, setFolded] = useState(true)
   // tmux session of a session just started here: its detail opens once a poll shows it (item_188).
   const [opening, setOpening] = useState<string | null>(null)
@@ -376,7 +377,7 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
     sheet, setSheet, log, tell, setTell, text, setText, 
     form, setForm, run, setRun, start, setStart, mode, setMode, task, setTask, launch, dispatch, open,
     send, settle, retell, answer, answerAsk, asking,
-    work, panes, unit, agent, focus, setFocus, folded, setFolded, tab: tab ?? (agent && agent.state !== 'setup' ? 'transcript' : 'overview') as Tab, setTab, page, setPage,
+    work, panes, unit, agent, focus, setFocus, paneTab: (focusSet === 'detail' ? null : focusSet) ?? 'needs' as PaneId, folded, setFolded, tab: tab ?? (agent && agent.state !== 'setup' ? 'transcript' : 'overview') as Tab, setTab, page, setPage,
     choose, actsOf, missionOf, paneOf,
   }
 }
@@ -761,7 +762,8 @@ const CHAT_ACTS = ['Answer', 'Allow', 'Message', 'Pause', 'Stop']
 const SHORT: Record<PaneId, string> = { needs: 'Needs', moving: 'Moving', queued: 'Queued', done: 'Done' }
 function DeskPhone({ d }: { d: D }) {
   if (d.page && d.unit) return <div className="desk dk m-ph"><Detail d={d} w={d.unit} phone /></div>
-  const tab: PaneId = d.focus === 'detail' ? 'needs' : d.focus
+  // The phone opens on Needs you, or the pane picked by hand; never the pane of the remembered pick.
+  const tab = d.paneTab
   return (
     <div className="desk dk m-ph">
       <div className="mhead"><h1>Desk</h1><Summary p={d.panes} /></div>

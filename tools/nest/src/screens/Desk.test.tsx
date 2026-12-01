@@ -132,6 +132,21 @@ describe('Desk layout C (item_295)', () => {
     expect(h).not.toContain('aria-label="Moving"')
   })
 
+  it('opens Needs you on the phone, or the pane kept in the query, not the pane of the remembered pick', async () => {
+    const src = fixtureSource()
+    const s = await snapshot(src)
+    const run = (s.sections.dispatch!.data as { agents: Array<{ pid: number; kind: string }> }).agents.find((a) => a.kind === 'run')!.pid
+    vi.stubGlobal('localStorage', { getItem: () => String(run), setItem() {} })
+    const tabOn = (q: string) => {
+      at(400, q)
+      const h = renderToStaticMarkup(<DataContext.Provider value={src}><Desk snap={s} refresh={refresh} /></DataContext.Provider>)
+      return /class="seg on"[^>]*>(\w+)/.exec(h)?.[1]
+    }
+    expect(tabOn('')).toBe('Needs')
+    expect(tabOn('?pane=moving')).toBe('Moving')
+    expect(tabOn('?pane=done')).toBe('Done')
+  })
+
   it('opens the detail as its own page on the phone, with a back button', async () => {
     const src = fixtureSource()
     const s = await snapshot(src)
