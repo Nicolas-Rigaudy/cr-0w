@@ -5,7 +5,7 @@ import { fixtureSource } from '../data/fixtures'
 import type { Mr } from '../data/mrs'
 import { EMPTY_REVIEW, type Review } from '../data/review'
 import { reviewBtn, type M } from './Mrs'
-import { ReviewPhone, ReviewRail, ReviewWork, findingOf, staticRv } from './MrsReview'
+import { ReviewTab, ReviewWork, findingOf, staticRv } from './MrsReview'
 
 const mr = {
   project: 'api', name: 'api', scope: 'work', forge: 'gitlab', repo: 'team/api', number: 242, ref: '!242', title: 'Alert ops',
@@ -27,7 +27,7 @@ describe('MR Review tab (item_301)', () => {
     expect(h).toContain('>Approve</button>')
     expect(h).toContain('class="btn p">Wait on author</button>')
     expect(h).not.toContain('Everything is sent.')
-    expect(html(<ReviewRail mr={mr} rv={staticRv(out)} back={() => {}} detail={() => {}} />)).toContain('CHANGES NEEDED')
+    expect(html(<ReviewTab mr={mr} rv={staticRv(out, { actions: end })} start={() => {}} />)).toContain('CHANGES NEEDED')
     const fin = { ...out, review: { ...out.review!, finished: { as: 'approved' as const, at: '2026-12-01T11:00:00Z' } } }
     expect(html(<ReviewWork rv={staticRv(fin, { step: 'send', actions: [] })} mr={mr} start={() => {}} />)).toContain('Approved 2026-12-01')
   })
@@ -55,12 +55,16 @@ describe('MR Review tab (item_301)', () => {
     expect(h).toContain('finding 4 of 6')
   })
 
-  it('draws the rail: plate, where it is, the verdict by severity with F links', async () => {
-    const rv = staticRv(await review())
-    const h = html(<ReviewRail mr={mr} rv={rv} back={() => {}} detail={() => {}} />)
-    for (const c of ['R-01', 'R-02', 'R-03', '‹ MRs', 'Details ›', 'PIPELINE', 'APPROVAL', 'Findings', '3 of 6']) expect(h).toContain(c)
+  it('lists every finding as a row with Keep, Drop and Edit, then one send bar', async () => {
+    const r = await review()
+    const actions = await fixtureSource().actions.reviewActions({ repo: 'team/api', number: 242 })
+    const h = html(<ReviewTab rv={staticRv(r, { actions })} mr={mr} start={() => {}} />)
+    expect(h.match(/class="mg-fd[ "]/g)?.length).toBe(r.findings.length)
+    for (const b of ['Keep', 'Drop', 'Edit', 'Undo']) expect(h).toContain(`>${b}</button>`)
     expect(h).toContain('Solid. Approve once F1 and F6 are answered.')
-    expect(h).toContain('class="mr-fl">F6</button>')
+    expect(h).toContain('3 left')
+    expect(h).toContain('>Send 2 comments</button>')
+    expect(h).not.toContain('mr-ln')
   })
 
   it('shows the batch with the exact text and the refused count', async () => {
@@ -93,17 +97,6 @@ describe('MR Review tab (item_301)', () => {
     expect(none).toContain('>Start review</button>')
     const run = html(<ReviewWork rv={staticRv({ ...EMPTY_REVIEW, review: { state: 'running' } })} mr={mr} start={() => {}} />)
     expect(run).toContain('refreshes every 20 s')
-  })
-
-  it('splits the phone into an overview and a step page', async () => {
-    const r = await review()
-    const o = html(<ReviewPhone rv={staticRv(r)} mr={mr} back={() => {}} detail={() => {}} start={() => {}} />)
-    expect(o).toContain('YOUR MOVE')
-    expect(o).toContain('>Decide findings</button>')
-    const w = html(<ReviewPhone rv={staticRv(r, { phoneWork: true })} mr={mr} back={() => {}} detail={() => {}} start={() => {}} />)
-    expect(w).toContain('‹ !242')
-    expect(w).toContain('finding 4 of 6')
-    expect(w).toContain('mr-nx ph')
   })
 
   it('turns the overview button into the way back to a running or finished review', async () => {

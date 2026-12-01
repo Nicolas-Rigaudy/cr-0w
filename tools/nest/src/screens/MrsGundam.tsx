@@ -10,7 +10,7 @@ import { LAPTOP, useMedia } from '../ui/useMedia'
 import type { Snapshot } from '../data/useData'
 import { reviewBtn, useMrs, type A, type M, type Pane, type Tab } from './Mrs'
 import { stageOf, verdictOf } from '../data/review'
-import { ReviewWork, Verdict } from './MrsReview'
+import { ReviewTab } from './MrsReview'
 import { Since, when } from './MrStatus'
 
 const PATTERN_ROWS = 8
@@ -280,7 +280,7 @@ function Detail({ m, phone }: { m: M; phone: boolean }) {
       </div>
       <div className="mg-body">
         {shown === 'since' && <Since history={m.rv.r.history} now={m.now} phone={phone} />}
-        {shown === 'review' && <>{!phone && <Verdict rv={m.rv} mr={r} />}<ReviewWork rv={m.rv} mr={r} start={start} phone={phone} bare />{phone && <Verdict rv={m.rv} mr={r} />}</>}
+        {shown === 'review' && <ReviewTab rv={m.rv} mr={r} start={start} phone={phone} />}
         {shown === 'threads' && <Threads r={r} now={m.now} all head={!phone} list={m.rv.r.threads} />}
         {shown === 'pipeline' && <Pipeline r={r} now={m.now} head={!phone} />}
         {shown === 'patterns' && <Patterns d={m.all} r={r} phone={phone} />}

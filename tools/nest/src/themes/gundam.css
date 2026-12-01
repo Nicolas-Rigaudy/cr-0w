@@ -1647,3 +1647,29 @@
 [data-theme='gundam'] .mr-nx.ph { position: sticky; bottom: 0; z-index: 5; margin: 0 -16px; padding: 12px 16px; background: var(--bg); border-top: 1px solid var(--line); }
 [data-theme='gundam'] .mr-nx.ph .btn { min-height: 44px; }
 .mr-back .mg-sec + .mg-sec { margin-top: 14px; }
+
+/* MR page, Your review tab (item_314, mockup B): one row per finding, one send bar. */
+[data-theme='gundam'] .mg-fds { display: flex; flex-direction: column; }
+[data-theme='gundam'] .mg-fd { border-bottom: 1px solid var(--line); }
+[data-theme='gundam'] .mg-fd:last-child { border-bottom: 0; }
+[data-theme='gundam'] .mg-fd .row { display: grid; grid-template-columns: 44px 1fr auto; gap: 4px 12px; align-items: start; padding: 10px 0; }
+[data-theme='gundam'] .mg-fd .row > .og-tag { text-align: center; padding: 3px 0; font: 600 12px var(--font-num); }
+[data-theme='gundam'] .mg-fd .x { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 0; border: 0; background: none; color: var(--fg); text-align: left; cursor: pointer; }
+[data-theme='gundam'] .mg-fd .x .ti { font: 400 14px / 1.4 var(--font-body); }
+[data-theme='gundam'] .mg-fd .x:hover .ti, [data-theme='gundam'] .mg-fd.on .x .ti { text-decoration: underline; text-underline-offset: 3px; }
+[data-theme='gundam'] .mg-fd .loc { font: 400 12.5px var(--font-num); color: var(--sub); overflow-wrap: anywhere; }
+[data-theme='gundam'] .mg-fd .ac { display: flex; gap: 6px; align-items: center; }
+[data-theme='gundam'] .mg-fd.done .x .ti { color: var(--sub); }
+[data-theme='gundam'] .mg-fd.on { padding-bottom: 10px; }
+[data-theme='gundam'] .mg-fd .mr-code { margin: 0; }
+[data-theme='gundam'] .mg-send { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 12px; margin-top: 4px; border-top: 1px solid var(--line); }
+[data-theme='gundam'] .mg-send .mr-note { margin: 0; }
+[data-theme='gundam'] .mg-send .btn.p { margin-left: auto; }
+[data-theme='gundam'] .mg-send > .btn:last-child { order: 9; }
+[data-theme='gundam'] .mg-send .chk { display: flex; align-items: center; gap: 6px; font: 400 14px var(--font-body); color: var(--fg); cursor: pointer; }
+[data-theme='gundam'] .mg-send .chk input { width: 16px; height: 16px; accent-color: var(--accent); }
+[data-theme='gundam'] .og-m .mg-fd .row { grid-template-columns: 36px 1fr; }
+[data-theme='gundam'] .og-m .mg-fd .ac { grid-column: 1 / -1; }
+[data-theme='gundam'] .og-m .mg-fd .ac .btn { flex: 1; min-height: 44px; }
+[data-theme='gundam'] .og-m .mg-send { flex-direction: column; align-items: stretch; }
+[data-theme='gundam'] .og-m .mg-send .btn { min-height: 44px; margin-left: 0; }

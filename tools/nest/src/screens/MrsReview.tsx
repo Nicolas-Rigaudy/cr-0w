@@ -5,9 +5,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError } from '../data/api'
 import type { Actions } from '../data/live'
-import { JOB_TAG, mrsTag, type Mr } from '../data/mrs'
+import type { Mr } from '../data/mrs'
 import {
-  EMPTY_REVIEW, SEV_SAY, SEV_TAG, STATE_TAG, decided, ends, excerpt, label, needsApply, postText, running, severityRows, shortPath, stageOf, verdictOf,
+  EMPTY_REVIEW, SEV_TAG, STATE_TAG, decided, ends, excerpt, label, needsApply, postText, running, shortPath, stageOf, verdictOf,
   type Decision, type Finding, type Review, type ReviewAction, type Step,
 } from '../data/review'
 import type { Confirm } from '../ui/Sheet'
@@ -35,7 +35,7 @@ export interface RV {
   decide: (f: Finding, d: Decision, note?: string) => Promise<void>
   actions: ReviewAction[] | null
   apply: () => void
-  send: () => void
+  send: (thenApprove?: boolean) => void
   finish: (a: ReviewAction) => void
   said: string
   sheet: Confirm | null
@@ -109,8 +109,8 @@ export function useReview(act: Actions, mr: Mr | null, on: boolean, tick = 0, op
     return list
   }, [act, key]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (on && shown === 'send' && r.review?.state === 'done') fetchActions().catch((e) => setSaid(e instanceof Error ? e.message : String(e)))
-  }, [on, shown, r, fetchActions])
+    if (on && r.review?.state === 'done') fetchActions().catch((e) => setSaid(e instanceof Error ? e.message : String(e)))
+  }, [on, r, fetchActions])
 
   const decide = async (f: Finding, d: Decision, note?: string) => {
     if (!ref) return
@@ -159,7 +159,10 @@ export function useReview(act: Actions, mr: Mr | null, on: boolean, tick = 0, op
     }
   }
 
-  const send = () => {
+  // Approve too: once the last comment of the batch posts, the approve sheet opens.
+  const approveAfter = useRef(false)
+  const send = (thenApprove = false) => {
+    approveAfter.current = thenApprove
     void (async () => {
       try {
         const list = (await fetchActions()).filter((a) => !ends(a))
@@ -174,19 +177,26 @@ export function useReview(act: Actions, mr: Mr | null, on: boolean, tick = 0, op
   }
 
   const closeSheet = () => {
-    const next = ran.current ? queue.current.shift() : undefined
+    const went = ran.current
+    const next = went ? queue.current.shift() : undefined
     ran.current = false
     if (!next) {
+      const approve = went && approveAfter.current
+      approveAfter.current = false
       queue.current = []
       setSheet(null)
       void load()
-      void fetchActions().catch(() => {})
+      void fetchActions().then((list) => {
+        const a = approve ? list.find((x) => x.kind === 'approve') : undefined
+        if (a) finishRef.current(a)
+      }).catch(() => {})
       return
     }
     setSheet(sendOne(next))
   }
 
   // Approve or wait: one sheet, then the review reloads with its end recorded.
+  const finishRef = useRef<(a: ReviewAction) => void>(() => {})
   const finish = (a: ReviewAction) => {
     if (!ref || !mr) return
     queue.current = []
@@ -210,6 +220,8 @@ export function useReview(act: Actions, mr: Mr | null, on: boolean, tick = 0, op
       },
     })
   }
+
+  finishRef.current = finish
 
   const fixes = r.findings.filter((f) => (f.state === 'accepted' || f.state === 'edited') && f.fix && !f.apply)
   const apply = () => {
@@ -244,117 +256,9 @@ export function staticRv(r: Review, over: Partial<RV> = {}): RV {
   }
 }
 
-const forgeName = (f: string) => (f === 'github' ? 'GitHub' : f === 'gitlab' ? 'GitLab' : f)
 const counts = (r: Review) => ({ done: r.findings.filter(decided).length, all: r.findings.length })
 // What the batch will post: accepted or edited findings with text that did not post yet.
 const toPost = (r: Review) => r.findings.filter((f) => (f.state === 'accepted' || f.state === 'edited') && !f.posted && postText(f))
-
-// R-01: the MR plate. The breadcrumb goes back to the MR list, Details to the MR's other tabs.
-function Plate({ mr, back, detail, phone }: { mr: Mr; back: () => void; detail: () => void; phone?: boolean }) {
-  return (
-    <section className="og-pn mr-plate" aria-label={`${mr.ref} ${mr.title}`}>
-      <div className="mr-bc">
-        <button type="button" className="mr-crumb" onClick={back}>‹ MRs</button><span>{mr.name}, {forgeName(mr.forge)}</span>
-        <T {...mrsTag(mr)} />{!phone && <span className="pc">R-01</span>}
-      </div>
-      <h2 className="mr-t2"><span className="ref">{mr.ref}</span>{mr.title}</h2>
-      <div className="mr-bc"><span>{[mr.role === 'AUTHOR' ? 'you' : mr.author, `${mr.branch} into ${mr.target}`].join(', ')}</span>
-        <button type="button" className="mr-crumb side" onClick={detail}>Details ›</button></div>
-    </section>
-  )
-}
-
-// R-02: where the MR stands, with the review steps as buttons.
-function Track({ mr, rv }: { mr: Mr; rv: RV }) {
-  const r = rv.r
-  const c = counts(r)
-  const mode = r.review?.mode
-  const steps: Array<[Step, string, string]> = [
-    ['summary', 'Summary', !r.review ? 'not run' : r.review.state === 'done' ? '✓' : r.review.state],
-    ...(r.findings.length ? [['findings', 'Findings', `${c.done} of ${c.all}`] as [Step, string, string]] : []),
-    ...(needsApply(mode) ? [['apply', 'Apply', r.apply?.state === 'done' ? '✓' : r.apply?.state ?? ''] as [Step, string, string]] : []),
-    ...(r.review?.state === 'done' ? [['send', 'Send', `${toPost(r).length}`] as [Step, string, string]] : []),
-  ]
-  const now = steps.find(([s]) => s === rv.step)?.[1].toLowerCase() ?? ''
-  const dot = (d: boolean, a?: boolean) => <i className={`mr-dot${d ? ' d' : a ? ' a' : ''}`} aria-hidden="true" />
-  const pipeTone = mr.pipeline === 'passed' ? 'd' : mr.pipeline === 'failed' ? 'f' : 'x'
-  return (
-    <section className="og-pn" aria-labelledby="rv-track">
-      <h2 className="og-ph" id="rv-track"><span>Where it is</span><span className="pc">R-02</span></h2>
-      <div className="mr-track">
-        {dot(mr.pipeline === 'passed')}<span className="k">PIPELINE</span>
-        <span className="v">{mr.pipeline === 'none' ? <span className="dim">none</span> : <T tag={JOB_TAG[mr.pipeline]} tone={pipeTone} />}</span>
-        {dot(false, true)}<span className="k">REVIEW</span><span className="v">{mode || 'review'}{now ? `, ${now}` : ''}</span>
-        {steps.map(([s, name, side]) => (
-          <button key={s} type="button" className={`mr-sub${rv.step === s ? ' on' : ''}`} aria-current={rv.step === s || undefined}
-            onClick={() => { rv.setStep(s); rv.setPhoneWork(true) }}>
-            {name}<span className="r">{side}</span>
-          </button>
-        ))}
-        {dot(mr.threads_open === 0 && mr.threads_resolved > 0)}<span className="k">THREADS</span>
-        <span className="v">{mr.threads_open || mr.threads_resolved ? `${mr.threads_open} open, ${mr.threads_resolved} resolved` : <span className="dim">none yet</span>}</span>
-        {dot(!!mr.approvals && mr.approvals.given >= mr.approvals.required)}<span className="k">APPROVAL</span>
-        <span className="v">{mr.approvals ? `${mr.approvals.given} of ${mr.approvals.required}` : <span className="dim">on the forge</span>}</span>
-        {dot(!!mr.merged_at)}<span className="k">MERGE</span><span className="v dim">{mr.target}, on the forge</span>
-      </div>
-    </section>
-  )
-}
-
-function Meter({ n }: { n: number }) {
-  return (
-    <svg className="mr-meter" width="58" height="10" viewBox="0 0 58 10" role="img" aria-label={`${n} of 5`}>
-      {[0, 1, 2, 3, 4].map((i) => <rect key={i} x={i * 12} y="0" width="10" height="10" className={i < n ? (n <= 2 ? 'lo' : 'on') : ''} />)}
-    </svg>
-  )
-}
-
-const SQ: Record<Finding['state'], string> = { pending: '', chat: 'e', accepted: 'd', edited: 'd', refused: 'x' }
-
-// R-03: crow's verdict. Per-area meters when the run scores areas, else one row per severity
-// with a square per finding in its decision colour.
-export function Verdict({ rv, mr }: { rv: RV; mr: Mr }) {
-  const r = rv.r
-  const go = (id: string) => {
-    const i = r.findings.findIndex((f) => label(f) === id)
-    if (i >= 0) { rv.setAt(i); rv.setStep('findings'); rv.setPhoneWork(true) }
-  }
-  const link = (id: string) => <button key={id} type="button" className="mr-fl" onClick={() => go(id)}>{id}</button>
-  if (!r.review || r.review.state !== 'done') return null
-  const v = verdictOf(r)
-  const fin = r.review.finished
-  return (
-    <section className="og-pn mr-vd" aria-labelledby="rv-vd">
-      <h2 className="og-ph" id="rv-vd"><span>crow's verdict</span><span className="n">{r.findings.length} finding{r.findings.length === 1 ? '' : 's'}</span><span className="pc">R-03</span></h2>
-      {r.review.mode === 'peer' && <div className={`mr-call ${v.say === 'approve' ? 'c-d' : 'c-f'}`} role="status">{v.say === 'approve' ? 'CAN APPROVE' : 'CHANGES NEEDED'}
-        <span>{v.say === 'approve' ? 'No blocking comment.' : v.blocking.map(link)}</span>{fin && <span className="fin">{mr.rereview ? `author pushed since your review ${when(fin.at, new Date())}` : `${fin.as === 'approved' ? 'approved' : 'waiting on the author'} ${fin.at.slice(0, 10)}`}</span>}</div>}
-      {r.review.summary && <div className="mr-say">{r.review.summary}</div>}
-      {r.areas?.length ? (
-        <div className="mr-vm">
-          {r.areas.map((a) => [
-            <span key={`${a.name}-a`} className="a">{a.name}</span>, <Meter key={`${a.name}-m`} n={a.score} />,
-            <span key={`${a.name}-w`} className="w">{a.say}{a.findings?.map((id) => link(id.toUpperCase()))}</span>,
-          ])}
-        </div>
-      ) : (
-        <div className="mr-vm sev">
-          {severityRows(r.findings).map((s) => {
-            const fs = r.findings.filter((f) => f.severity === s.sev)
-            return [
-              <span key={`${s.sev}-a`} className="a">{SEV_SAY[s.sev]}</span>,
-              <span key={`${s.sev}-q`} className="mr-sq" aria-hidden="true">{fs.map((f) => <i key={f.id} className={SQ[f.state]} />)}</span>,
-              <span key={`${s.sev}-w`} className="w">{s.ids.map(link)}</span>,
-            ]
-          })}
-        </div>
-      )}
-    </section>
-  )
-}
-
-export function ReviewRail({ mr, rv, back, detail }: { mr: Mr; rv: RV; back: () => void; detail: () => void }) {
-  return <div className="og-col mr-rail"><Plate mr={mr} back={back} detail={detail} /><Track mr={mr} rv={rv} /><Verdict rv={rv} mr={mr} /></div>
-}
 
 function Move({ rv }: { rv: RV }) {
   const s = stageOf(rv.r)
@@ -403,7 +307,7 @@ function Card({ rv, f, i }: { rv: RV; f: Finding; i: number }) {
   )
 }
 
-function Code({ rv, f, i, mr, phone }: { rv: RV; f: Finding; i: number; mr: Mr; phone?: boolean }) {
+function Code({ rv, f, i, mr, phone, nav = true }: { rv: RV; f: Finding; i: number; mr: Mr; phone?: boolean; nav?: boolean }) {
   const ex = excerpt(rv.r, f, phone ? 3 : 5)
   const line = (l: { n: number; old?: number; kind: string; text: string }, k: number) => (
     <div key={k} className={`mr-ln${ex && k === ex.at ? ' on' : ''}`} data-k={l.kind === '+' ? 'a' : l.kind === '-' ? 'r' : 'c'}>
@@ -422,7 +326,7 @@ function Code({ rv, f, i, mr, phone }: { rv: RV; f: Finding; i: number; mr: Mr; 
         {ex ? <>{ex.lines.slice(0, ex.at + 1).map(line)}<Card rv={rv} f={f} i={i} />{ex.lines.slice(ex.at + 1).map((l, k) => line(l, k + ex.at + 1))}</>
           : <><div className="mr-noc">{f.path ? `${f.path}${f.line ? `:${f.line}` : ''} is outside the diff.` : 'This finding is about the MR as a whole.'}</div><Card rv={rv} f={f} i={i} /></>}
       </div>
-      {!phone && <Nav rv={rv} />}
+      {!phone && nav && <Nav rv={rv} />}
     </section>
   )
 }
@@ -546,7 +450,7 @@ function Send({ rv, mr }: { rv: RV; mr: Mr }) {
         <span className="mr-note">{end.length ? 'Approve, or wait for the author to push.' : 'You confirm the exact text once more before it posts.'}</span>
         {end.length ? end.map((a) => <button key={a.id} type="button" className={`btn${a.kind === 'approve' && verdictOf(r).say === 'approve' ? ' p' : a.kind === 'wait' && verdictOf(r).say === 'changes' ? ' p' : ''}`} onClick={() => rv.finish(a)}>{a.kind === 'approve' ? 'Approve' : 'Wait on author'}</button>)
           : list && !list.length ? <button type="button" className="btn p" onClick={() => rv.setStep('summary')}>Done ›</button>
-          : <button type="button" className="btn p" disabled={!list} onClick={rv.send}>Send {list?.length ?? ''}</button>}
+          : <button type="button" className="btn p" disabled={!list} onClick={() => rv.send()}>Send {list?.length ?? ''}</button>}
       </div>
     </section>
   )
@@ -601,28 +505,99 @@ export function ReviewWork({ rv, mr, start, phone, bare }: { rv: RV; mr: Mr; sta
   )
 }
 
-// Phone: the overview (plate, move, track, verdict), then one step at a time as its own page.
-export function ReviewPhone({ rv, mr, back, detail, start }: { rv: RV; mr: Mr; back: () => void; detail: () => void; start: () => void }) {
-  const f = rv.r.findings[rv.at]
-  if (rv.phoneWork) {
-    return (
-      <div className="og og-m og-page mg mr-ph">
-        <div className="mr-bc"><button type="button" className="mr-crumb" onClick={() => rv.setPhoneWork(false)}>‹ {mr.ref}</button>
-          {rv.step === 'findings' && f && <span className="side">finding {rv.at + 1} of {rv.r.findings.length}</span>}</div>
-        <ReviewWork rv={rv} mr={mr} start={start} phone />
-        {rv.step === 'findings' && f && <Nav rv={rv} phone />}
-      </div>
-    )
-  }
-  const s = stageOf(rv.r)
+// The Your review tab of the MR page (item_314, mockup B): crow's call, one row per finding with
+// Keep / Drop / Edit, then one send bar. A row opens on its code and crow's full note.
+const SEV_TONE: Record<Finding['severity'], string> = { blocking: 'f', suggestion: 'n', question: 'n', nit: 'x' }
+const SEV_ONE: Record<Finding['severity'], [string, string]> = {
+  blocking: ['blocking', 'blocking'], suggestion: ['suggestion', 'suggestions'], question: ['question', 'questions'], nit: ['nit', 'nits'],
+}
+const plural = (n: number, [one, many]: [string, string]) => `${n} ${n === 1 ? one : many}`
+const where = (f: Finding) => (f.path ? `${shortPath(f.path)}${f.line ? `:${f.line}` : ''}` : 'whole MR')
+
+export function ReviewTab({ rv, mr, start, phone }: { rv: RV; mr: Mr; start: () => void; phone?: boolean }) {
+  const [open, setOpen] = useState<string | null>(null)
+  const [approveToo, setApproveToo] = useState(false)
+  const r = rv.r
+  const run = r.review
+  if (!run || run.state !== 'done') return <div className="mr-work"><Summary rv={rv} mr={mr} start={start} /></div>
+  const fs = r.findings
+  const live = fs.filter((f) => f.state !== 'refused')
+  const block = live.filter((f) => f.severity === 'blocking').map(label)
+  const sevs = (['blocking', 'suggestion', 'question', 'nit'] as const).map((s) => [s, fs.filter((f) => f.severity === s).length] as const).filter(([, n]) => n)
+  const fin = run.finished
+  const done = mr.rereview ? undefined : fin
+  const peer = run.mode === 'peer'
+  const kept = fs.filter((f) => (f.state === 'accepted' || f.state === 'edited') && !f.posted).length
+  const left = fs.filter((f) => !decided(f)).length
+  const sent = fs.filter((f) => f.posted).length
+  const batch = rv.actions?.filter((a) => !ends(a)) ?? null
+  const end = (rv.actions ?? []).filter(ends)
+  const nSend = batch ? batch.length : toPost(r).length
+  const fixes = needsApply(run.mode) ? fs.filter((f) => (f.state === 'accepted' || f.state === 'edited') && f.fix && (!f.apply || f.apply.status === 'failed')) : []
+  const applying = r.apply?.state === 'running'
+  const toggle = (f: Finding) => { setOpen(open === f.id ? null : f.id); rv.setEdit(null); rv.setAt(fs.indexOf(f)) }
+  const editRow = (f: Finding) => { setOpen(f.id); rv.setAt(fs.indexOf(f)); rv.setEdit({ mode: 'edit', text: f.note || f.comment || '' }) }
+  const status = [kept ? `${kept} kept` : '', left ? `${left} left` : '', sent ? `${sent} sent` : 'nothing sent yet'].filter(Boolean).join(', ').replace(/, (nothing sent yet|\d+ sent)$/, ' · $1')
+  const canApprove = peer && !block.length && end.some((a) => a.kind === 'approve')
   return (
-    <div className="og og-m og-page mg mr-ph">
-      <Plate mr={mr} back={back} detail={detail} phone />
-      <div className="mr-move"><span className="k">YOUR MOVE</span><span className="t">{mr.rereview ? 'Look again: the author pushed' : s.move}</span></div>
-      {mr.rereview && <Back mr={mr} rv={rv} phone />}
-      <Track mr={mr} rv={rv} />
-      <Verdict rv={rv} mr={mr} />
-      <div className="pbar"><button type="button" className="btn p" onClick={() => rv.setPhoneWork(true)}>{s.step === 'findings' ? 'Decide findings' : s.step === 'send' ? 'Check the batch' : s.step === 'apply' ? 'Apply fixes' : 'Open summary'}</button></div>
+    <div className="mr-work mg-rv">
+      <section className="og-pn mr-pane" aria-label="crow's review">
+        {peer ? (
+          <div className={`mr-call ${block.length ? 'c-f' : 'c-d'}`} role="status">{block.length ? 'CHANGES NEEDED' : 'CAN APPROVE'}
+            <span>{block.length ? `${block.join(', ')} ${block.length === 1 ? 'is' : 'are'} blocking.` : 'No blocking comment.'}
+              {sevs.filter(([s]) => s !== 'blocking').length > 0 && ` ${sevs.filter(([s]) => s !== 'blocking').map(([s, n]) => plural(n, SEV_ONE[s])).join(', ')}.`}</span>
+            {fin && <span className="fin">{mr.rereview ? `author pushed since your review ${when(fin.at, new Date())}` : `${fin.as === 'approved' ? 'approved' : 'waiting on the author'} ${fin.at.slice(0, 10)}`}</span>}
+          </div>
+        ) : run.summary && <div className="mr-say">{run.summary}</div>}
+        {peer && run.summary && <div className="mr-note">{run.summary}</div>}
+        <div className="mg-fds">
+          {fs.map((f) => {
+            const on = open === f.id
+            const st = STATE_TAG[f.state]
+            return (
+              <div key={f.id} className={`mg-fd${on ? ' on' : ''}${decided(f) ? ' done' : ''}`}>
+                <div className="row">
+                  <T tag={label(f)} tone={f.posted ? 'd' : f.state === 'refused' ? 'x' : SEV_TONE[f.severity]} />
+                  <button type="button" className="x" aria-expanded={on} onClick={() => toggle(f)}>
+                    <span className="ti">{f.title}</span>
+                    <span className="loc">{where(f)} · {f.posted ? 'sent' : f.severity}{f.apply ? ` · fix ${f.apply.status}` : ''}</span>
+                  </button>
+                  {!on && <span className="ac">
+                    {f.posted ? null : decided(f) ? <>{st && <T tag={st[0]} tone={st[1]} />}<button type="button" className="btn" onClick={() => void rv.decide(f, 'pending')}>Undo</button></>
+                      : <>
+                        <button type="button" className="btn p" onClick={() => void rv.decide(f, 'accept')}>Keep</button>
+                        <button type="button" className="btn" onClick={() => void rv.decide(f, 'refuse')}>Drop</button>
+                        <button type="button" className="btn" onClick={() => editRow(f)}>Edit</button>
+                      </>}
+                  </span>}
+                </div>
+                {on && <Code rv={rv} f={f} i={fs.indexOf(f)} mr={mr} phone={phone} nav={false} />}
+              </div>
+            )
+          })}
+          {!fs.length && <div className="og-empty">Nothing to flag.</div>}
+        </div>
+        <div className="mg-send">
+          {fixes.length > 0 ? <>
+            <span className="mr-note">{applying ? 'Applying. This refreshes every 20 s.' : `${plural(fixes.length, ['fix', 'fixes'])} to apply first. Nothing is pushed yet.`}</span>
+            <button type="button" className="btn p" disabled={applying} onClick={rv.apply}>{applying ? 'Applying' : `Apply ${plural(fixes.length, ['fix', 'fixes'])}`}</button>
+          </> : nSend > 0 ? <>
+            {canApprove && <label className="chk"><input type="checkbox" checked={approveToo} onChange={(e) => setApproveToo(e.target.checked)} />Approve too</label>}
+            <span className="mr-note">{status}</span>
+            <button type="button" className="btn p" disabled={!batch} onClick={() => rv.send(approveToo && canApprove)}>
+              {batch && batch[0]?.kind === 'push' ? `Push and send ${batch.length - 1}` : `Send ${plural(nSend, ['comment', 'comments'])}`}</button>
+          </> : left > 0 ? <span className="mr-note">{status}. Keep or drop each finding first.</span>
+            : end.length && !done ? <>
+              <span className="mr-note">{mr.rereview ? 'The author pushed since your review.' : sent ? 'Every comment is sent.' : 'Nothing to send.'} {block.length ? 'Wait for the author to fix the blocking ones.' : 'Approve, or wait on the author.'}</span>
+              {end.map((a) => <button key={a.id} type="button" className={`btn${(a.kind === 'approve') === !block.length ? ' p' : ''}`} onClick={() => rv.finish(a)}>{a.kind === 'approve' ? 'Approve' : 'Wait on author'}</button>)}
+            </> : done ? <span className="mr-note">{done.as === 'approved' ? `Approved ${done.at.slice(0, 10)}` : `Waiting on the author since ${done.at.slice(0, 10)}`}. It comes back when the author pushes.</span>
+              : <span className="mr-note">{rv.actions ? (sent ? 'Everything is sent.' : 'Nothing to send.') : 'Loading the batch.'}</span>}
+          <button type="button" className="btn" onClick={start}>Run again</button>
+        </div>
+        {rv.said && <div className="mr-note" role="status">{rv.said}</div>}
+        {rv.error && <div className="err" role="alert">{rv.error}</div>}
+      </section>
     </div>
   )
 }
+

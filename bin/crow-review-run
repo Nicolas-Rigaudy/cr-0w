@@ -740,8 +740,10 @@ def actions(doc):
             where = f"{f['path']}:{f['line']}" if f.get("path") and f.get("line") else doc["repo"] + f" !{doc['number']}"
             acts.append({"id": f"post-{f['id']}", "kind": "comment", "title": f"Comment {f['id']} on {where}",
                          "text": text, "warnings": [], "cmd": post_cmd(forge, doc["repo"], doc["number"], f, text)})
-    if doc.get("mode") == "peer" and not acts and any(f.get("posted") for f in doc.get("findings") or []) \
-            and not doc.get("finished"):
+    # Approve stays open until the owner approves: after a wait, after a push, or with nothing to post.
+    fs = doc.get("findings") or []
+    if doc.get("mode") == "peer" and not acts and all(f.get("state") not in ("pending", "chat", None) for f in fs) \
+            and (doc.get("finished") or {}).get("as") != "approved":
         acts += finish_actions(doc)
     for a in acts:
         a["hash"] = hashlib.sha256(json.dumps([a["cmd"], a["text"]], ensure_ascii=False).encode()).hexdigest()[:12]
