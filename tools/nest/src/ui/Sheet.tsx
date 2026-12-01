@@ -33,6 +33,8 @@ export function Sheet({ c, onClose }: { c: Confirm; onClose: () => void }) {
   const opts = pickOf(useAppSnapshot())
   const [account, setAccount] = useState(c.pick?.from ?? '')
   const chosen = opts.find((o) => o.name === account)
+  // A batch opens its next confirm in this same sheet: start it fresh, not stuck on "Working…".
+  useEffect(() => { setBusy(false); setError('') }, [c])
   useEffect(() => {
     first.current?.focus()
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !busy) onClose() }
