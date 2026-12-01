@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { deskOpening, keptUrl, match, navigate, setReloadOnRoute } from './router'
+import { deskOpening, keptUrl, placeOf, savePlace, match, navigate, setReloadOnRoute } from './router'
 
 afterEach(() => {
   setReloadOnRoute(false)
@@ -51,5 +51,16 @@ describe('keptUrl', () => {
   it('sets the place, drops empty keys, keeps the others', () => {
     expect(keptUrl('https://n/mrs?mr=251&x=1', { mr: 253, tab: 'review', step: null, pane: '' })).toBe('/mrs?mr=253&x=1&tab=review')
     expect(keptUrl('https://n/ops?mode=week', { mode: null, by: false })).toBe('/ops')
+  })
+})
+
+describe('placeOf', () => {
+  it('lands a nav link back on the page\'s last query', () => {
+    const m = new Map<string, string>()
+    const store = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) }
+    expect(placeOf('/mrs', store)).toBe('/mrs')
+    savePlace('/mrs', '?mr=251&tab=review', store)
+    expect(placeOf('/mrs', store)).toBe('/mrs?mr=251&tab=review')
+    expect(placeOf('/desk', store)).toBe('/desk')
   })
 })

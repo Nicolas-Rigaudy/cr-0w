@@ -65,16 +65,28 @@ export function useKeepQuery(values: Kept) {
   useEffect(() => {
     const to = keptUrl(location.href, JSON.parse(key) as Kept)
     if (to !== location.pathname + location.search + location.hash) history.replaceState(history.state, '', to)
+    savePlace(location.pathname, location.search)
   }, [key])
 }
 
-// A real <a href> that routes in place on a plain click.
-export function Link({ href, onClick, ...rest }: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) {
+// The last query of each page in this tab, so a nav link lands back where the owner left it.
+type PlaceStore = Pick<Storage, 'getItem' | 'setItem'>
+const places = (): PlaceStore | undefined => (typeof sessionStorage === 'undefined' ? undefined : sessionStorage)
+const PLACE = 'nest.place:'
+export function savePlace(path: string, search: string, store = places()) {
+  try { store?.setItem(PLACE + path, search) } catch { /* storage blocked */ }
+}
+export function placeOf(path: string, store = places()): string {
+  try { return path + (store?.getItem(PLACE + path) ?? '') } catch { return path }
+}
+
+// A real <a href> that routes in place on a plain click. `resume` goes back to the page's last place.
+export function Link({ href, onClick, resume, ...rest }: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string; resume?: boolean }) {
   const click = (e: MouseEvent<HTMLAnchorElement>) => {
     onClick?.(e)
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
     e.preventDefault()
-    navigate(href)
+    navigate(resume ? placeOf(href) : href)
   }
   return <a href={href} onClick={click} {...rest} />
 }

@@ -87,12 +87,12 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
   // Otherwise the last pick of this device (item_210): Desk remounts on every tab change.
   const [sel, setSel] = useState<number | null>(() => Number(q.get('pid')) || readPick())
   useEffect(() => { if (sel != null) savePick(sel) }, [sel])
-  const [uid, setUid] = useState<string | null>(null)
+  const [uid, setUid] = useState<string | null>(() => q.get('unit'))
   const [tell, setTell] = useState(() => q.get('tell') === '1')
   const [tab, setTab] = useState<Tab | null>(() => (TABS.some(([t]) => t === q.get('tab')) ? (q.get('tab') as Tab) : null))
   // Phone: the detail is its own page, open on a ?pid= link or a tap.
   const [page, setPage] = useState(() => !!q.get('pid'))
-  useKeepQuery({ pid: page ? sel : null, tab })
+  useKeepQuery({ pid: page ? sel : null, unit: uid, tab })
   const [text, setText] = useDraft(`desk.tell.${sel ?? ''}`)
   const [form, setForm] = useState<Form>(null)
   const [mode, setMode] = useState<Mode>('now')

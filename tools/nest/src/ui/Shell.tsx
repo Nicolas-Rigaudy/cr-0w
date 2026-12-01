@@ -114,7 +114,7 @@ export function Shell({ active, snap, scope, setScope, rail, badge, children }: 
         <span className="hdr-sep" aria-hidden="true" />
         <nav className="pills" aria-label="Tabs">
           {pills.map((t) => (
-            <Link key={t.key} href={t.path} className="pill" aria-current={t.key === active ? 'page' : undefined}>
+            <Link key={t.key} href={t.path} resume={t.key !== active} className="pill" aria-current={t.key === active ? 'page' : undefined}>
               {t.label}
               {b[t.key]?.n ? <span className={`badge-t num${b[t.key]!.failed ? ' f' : ''}`}>{b[t.key]!.n}</span> : null}
             </Link>
@@ -204,7 +204,7 @@ function TabBar({ active, b, hidden }: { active: TabKey; b: Badges; hidden: Read
   return (
     <nav className="tabbar" aria-label="Tabs">
       {tabs.map((t) => (
-        <Link key={t.key} href={t.path} className="tab" aria-current={t.key === cur ? 'page' : undefined}>
+        <Link key={t.key} href={t.path} resume={t.key !== active} className="tab" aria-current={t.key === cur ? 'page' : undefined}>
           <TabIcon>{t.icon}</TabIcon>
           {t.label}
           {b[t.key]?.n ? (
@@ -228,7 +228,7 @@ function TabBar({ active, b, hidden }: { active: TabKey; b: Badges; hidden: Read
         <ul ref={sheet} id={id} className="more-sheet" aria-label="More screens" onBlur={blur}>
           {more.map((t) => (
             <li key={t.key}>
-              <Link href={t.path} className="more-item" aria-current={t.key === active ? 'page' : undefined} onClick={() => close(true)}>
+              <Link href={t.path} resume={t.key !== active} className="more-item" aria-current={t.key === active ? 'page' : undefined} onClick={() => close(true)}>
                 <TabIcon>{t.icon}</TabIcon>
                 {t.label}
               </Link>
