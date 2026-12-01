@@ -3,7 +3,7 @@ name: mail
 summary: Calendar and mail counts (crow-today), today done and snooze, Today box, reply drafts (crow-mail-draft).
 default: true
 requires: []
-scripts: [crow-today, crow-mail-draft, crow-mail-draft-com.ps1]
+scripts: [crow-today, crow-mail-draft, crow-mail-draft-com.ps1, crow-pptx-slim]
 skills: []
 hub_skills: []
 skill_lists: []
