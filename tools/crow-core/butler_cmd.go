@@ -182,7 +182,7 @@ var butlerReadVerbs = []string{
 	"git log", "git status", "git diff", "git show", "git branch", "git rev-parse", "git ls-files", "git blame",
 	"glab mr view", "glab mr list", "glab mr diff", "glab ci", "glab issue view", "glab issue list",
 	"gh pr view", "gh pr list", "gh pr diff", "gh pr checks", "gh run list", "gh run view", "gh issue view", "gh issue list",
-	"ls", "cat", "head", "tail", "wc", "grep", "rg", "find", "date", "jq",
+	"cd", "ls", "cat", "head", "tail", "wc", "grep", "rg", "find", "date", "jq",
 }
 
 // butlerDelegateVerbs start work elsewhere: a run, a repo session, a mission.

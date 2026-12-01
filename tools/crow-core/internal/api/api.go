@@ -80,6 +80,7 @@ type Server struct {
 	// tickNow runs a tick now (start now); nil when serve runs no tick.
 	tickNow func()
 	build   builder // Nest rebuilds (build.go)
+	watch   watcher // butler notices (butler_watch.go)
 }
 
 // SetKick sets what start now calls to run a tick at once. Set it before serving.

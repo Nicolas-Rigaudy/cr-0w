@@ -52,6 +52,23 @@ type Meta struct {
 	Tools     []string `json:"tools,omitempty"`   // from the last init event
 	Args      []string `json:"args,omitempty"`    // launch args of the last process
 	Gen       string   `json:"gen,omitempty"`     // launch generation the session was made with
+	// Watch is the work this conversation started (item_255), by work feed id or id prefix
+	// ("run:57625bae", "mission:<id>"): core posts a notice when one ends or waits.
+	Watch map[string]Watch `json:"watch,omitempty"`
+}
+
+// Watch is one work item a conversation started.
+type Watch struct {
+	Added string `json:"added"`
+	State string `json:"state,omitempty"` // last feed state core saw; empty until seen
+}
+
+// Notice is one change core reports into a conversation.
+type Notice struct {
+	ID    string // watched id
+	State string // feed state now
+	Text  string // one line for the owner and the model
+	Chips []Chip
 }
 
 // View is GET /api/butler/{conv}.
@@ -125,9 +142,10 @@ type conv struct {
 	queue    []turn
 	proc     *proc
 	timer    *time.Timer
-	chips    []Chip // gathered from tool results during the turn
-	seed     bool   // next turn starts a fresh session: prefix the last turns
-	authFail bool   // the current turn failed on login
+	chips    []Chip          // gathered from tool results during the turn
+	seed     bool            // next turn starts a fresh session: prefix the last turns
+	authFail bool            // the current turn failed on login
+	starts   map[string]bool // tool_use ids of this turn that start work (item_255)
 }
 
 type turn struct{ text, surface, view string }
@@ -477,6 +495,12 @@ func (m *Manager) handle(c *conv, ev event) {
 				}
 			case "tool_use":
 				c.add(Msg{TS: now.Format(time.RFC3339), Role: "tool", Text: toolLine(b.Name, b.Input)})
+				if startsWork(b.Name, b.Input) {
+					if c.starts == nil {
+						c.starts = map[string]bool{}
+					}
+					c.starts[b.ID] = true
+				}
 			}
 		}
 	case "user":
@@ -486,7 +510,12 @@ func (m *Manager) handle(c *conv, ev event) {
 		}
 		for _, b := range blocks {
 			if b.Type == "tool_result" {
-				c.chips = append(c.chips, chipsFrom(resultText(b.Content))...)
+				text := resultText(b.Content)
+				c.chips = append(c.chips, chipsFrom(text)...)
+				if c.starts[b.ToolUseID] {
+					delete(c.starts, b.ToolUseID)
+					c.watch(now, startedIDs(text))
+				}
 			}
 		}
 	case "result":
@@ -573,6 +602,108 @@ func (c *conv) stop() {
 			_ = p.cmd.Process.Kill()
 		}
 	}()
+}
+
+// watch adds work ids this conversation started. c.mu is held.
+func (c *conv) watch(now time.Time, ids []string) {
+	if len(ids) == 0 {
+		return
+	}
+	if c.meta.Watch == nil {
+		c.meta.Watch = map[string]Watch{}
+	}
+	for _, id := range ids {
+		if _, ok := c.meta.Watch[id]; !ok {
+			c.meta.Watch[id] = Watch{Added: now.UTC().Format(time.RFC3339)}
+		}
+	}
+	c.saveMeta()
+}
+
+// Watching returns the watched work of every conversation on disk, by conversation.
+func (m *Manager) Watching() map[string]map[string]Watch {
+	out := map[string]map[string]Watch{}
+	ents, _ := os.ReadDir(m.o.Dir)
+	for _, e := range ents {
+		if !e.IsDir() || !convID.MatchString(e.Name()) {
+			continue
+		}
+		c, err := m.get(e.Name())
+		if err != nil {
+			continue
+		}
+		c.mu.Lock()
+		if len(c.meta.Watch) > 0 {
+			w := make(map[string]Watch, len(c.meta.Watch))
+			for k, v := range c.meta.Watch {
+				w[k] = v
+			}
+			out[c.id] = w
+		}
+		c.mu.Unlock()
+	}
+	return out
+}
+
+// Final reports whether a feed state ends the watch.
+func Final(state string) bool { return state == "done" || state == "failed" }
+
+// Update records the feed states core saw and posts the notices: one note in the
+// transcript and one turn for the model, queued behind a running turn, never cutting in.
+// A final state or a gone id drops the watch.
+func (m *Manager) Update(id string, seen map[string]string, gone []string, ns []Notice) error {
+	c, err := m.get(id)
+	if err != nil {
+		return err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for k, st := range seen {
+		if w, ok := c.meta.Watch[k]; ok {
+			w.State = st
+			c.meta.Watch[k] = w
+		}
+	}
+	for _, k := range gone {
+		delete(c.meta.Watch, k)
+	}
+	for _, n := range ns {
+		if Final(n.State) {
+			delete(c.meta.Watch, n.ID)
+		} else if w, ok := c.meta.Watch[n.ID]; ok {
+			w.State = n.State
+			c.meta.Watch[n.ID] = w
+		}
+	}
+	c.saveMeta()
+	if len(ns) == 0 {
+		return nil
+	}
+	now := m.o.Now()
+	lines := make([]string, len(ns))
+	var chips []Chip
+	for i, n := range ns {
+		lines[i] = n.Text
+		chips = append(chips, n.Chips...)
+	}
+	c.add(Msg{TS: now.Format(time.RFC3339), Role: "note", Text: strings.Join(lines, "\n"), Chips: dedupe(chips)})
+	t := turn{text: NoticePrompt(lines), surface: "core", view: "notice"}
+	if c.busy {
+		c.queue = append(c.queue, t)
+		return nil
+	}
+	if err := m.send(c, t); err != nil {
+		c.note(now, "butler could not report: "+err.Error())
+		return err
+	}
+	return nil
+}
+
+// NoticePrompt is the turn a batch of notices gives the model.
+func NoticePrompt(lines []string) string {
+	return "Work you started changed state:\n- " + strings.Join(lines, "\n- ") +
+		"\nRead what you need (the run report, the mission) and tell the owner in two or three lines " +
+		"what came out and the next step. A question waits on the owner: say what it asks. Start nothing new."
 }
 
 // Close stops every process.
@@ -709,9 +840,43 @@ func resultText(raw json.RawMessage) string {
 }
 
 var (
-	missionRe = regexp.MustCompile(`"mission_id"\s*:\s*"([0-9]{8}-[a-z0-9-]+)"`)
-	inboxRe   = regexp.MustCompile(`"inbox"\s*:\s*true`)
+	runIDRe      = regexp.MustCompile(`"run_id"\s*:\s*"([0-9a-f]{8,32})"`)
+	dispatchedRe = regexp.MustCompile(`(?m)^dispatched ([0-9a-f]{8})\b`)
+	startCmdRe   = regexp.MustCompile(`\bcrow(-runs)?\s+(dispatch|mission\s+new)\b`)
+	startedMRe   = regexp.MustCompile(`"(?:mission_id|id)"\s*:\s*"([0-9]{8}-[a-z0-9-]+)"`)
+	missionRe    = regexp.MustCompile(`"mission_id"\s*:\s*"([0-9]{8}-[a-z0-9-]+)"`)
+	inboxRe      = regexp.MustCompile(`"inbox"\s*:\s*true`)
 )
+
+// startsWork reports whether a tool call starts work core can follow: a core start tool
+// or a crow dispatch / mission new command.
+func startsWork(name string, input json.RawMessage) bool {
+	switch strings.TrimPrefix(name, ToolPrefix) {
+	case "dispatch_run", "mission_new":
+		return true
+	case "Bash":
+		var in struct {
+			Command string `json:"command"`
+		}
+		return json.Unmarshal(input, &in) == nil && startCmdRe.MatchString(in.Command)
+	}
+	return false
+}
+
+// startedIDs reads the work ids a start tool's result names, as work feed ids.
+func startedIDs(text string) []string {
+	var out []string
+	for _, m := range runIDRe.FindAllStringSubmatch(text, 5) {
+		out = append(out, "run:"+m[1])
+	}
+	for _, m := range dispatchedRe.FindAllStringSubmatch(text, 5) {
+		out = append(out, "run:"+m[1])
+	}
+	for _, m := range startedMRe.FindAllStringSubmatch(text, 5) {
+		out = append(out, "mission:"+m[1])
+	}
+	return out
+}
 
 // chipsFrom finds the links a tool result offers: a mission it created or read, and the
 // inbox when an action waits on the owner.

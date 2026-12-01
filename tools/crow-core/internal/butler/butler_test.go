@@ -271,3 +271,74 @@ done
 		t.Fatalf("want a fresh launch after the failure, got %+v", calls)
 	}
 }
+
+// item_255: a start tool's result adds a watch; a notice is a note plus a turn queued
+// behind the running one; a final state drops the watch, a question keeps it.
+func TestStartedWorkIsWatchedAndNoticesQueue(t *testing.T) {
+	var calls []launch
+	m := manager(t, fake(t, `[]`), &calls)
+	defer m.Close()
+	if _, err := m.Say("main", "review the api", "nest", ""); err != nil {
+		t.Fatal(err)
+	}
+	wait(t, m, "main", func(v View) bool { return len(crow(v)) == 1 && !v.Busy })
+	w := m.Watching()["main"]
+	if _, ok := w["mission:20261118-review-api-412"]; !ok || len(w) != 1 {
+		t.Fatalf("watch %+v", w)
+	}
+	c, _ := m.get("main")
+	c.mu.Lock()
+	c.meta.Watch["run:abcd1234"] = Watch{Added: "2026-12-01T10:00:00Z", State: "working"}
+	c.meta.Watch["run:eeee0000"] = Watch{Added: "2026-12-01T10:00:00Z", State: "working"}
+	c.mu.Unlock()
+
+	if _, err := m.Say("main", "slow one", "nest", ""); err != nil {
+		t.Fatal(err)
+	}
+	err := m.Update("main", nil, nil, []Notice{
+		{ID: "run:abcd1234", State: "done", Text: "run abcd1234 · api: done"},
+		{ID: "run:eeee0000", State: "needs", Text: "run eeee0000 · api: waits on you (asks Bash)"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := wait(t, m, "main", func(v View) bool { return len(crow(v)) == 3 && !v.Busy })
+	r := crow(v)
+	if !strings.Contains(r[1].Text, "slow one") || !strings.Contains(r[2].Text, "[core · notice] Work you started changed state") {
+		t.Fatalf("the notice runs after the owner's turn: %+v", r)
+	}
+	var note *Msg
+	for i := range v.Messages {
+		if v.Messages[i].Role == "note" {
+			note = &v.Messages[i]
+		}
+	}
+	if note == nil || note.Text != "run abcd1234 · api: done\nrun eeee0000 · api: waits on you (asks Bash)" {
+		t.Fatalf("note %+v", note)
+	}
+	w = m.Watching()["main"]
+	if _, ok := w["run:abcd1234"]; ok {
+		t.Fatalf("a done run stays watched: %+v", w)
+	}
+	if w["run:eeee0000"].State != "needs" {
+		t.Fatalf("a waiting run keeps its watch: %+v", w)
+	}
+}
+
+func TestStartedIDs(t *testing.T) {
+	for in, want := range map[string]string{
+		`{"ok":true,"run_id":"57625bae40774400a8fab46ec5c9341f"}`:      "run:57625bae40774400a8fab46ec5c9341f",
+		"dispatched f7c1c40d  lambda  apply-251  run on rk1\nNEXT: ...": "run:f7c1c40d",
+		`{"id":"20261201-build-godot-es-6c0861c3da","state":"queued"}`: "mission:20261201-build-godot-es-6c0861c3da",
+		`brief: run 57625bae done`: "",
+	} {
+		if got := strings.Join(startedIDs(in), ","); got != want {
+			t.Errorf("%q: %q, want %q", in, got, want)
+		}
+	}
+	if !startsWork("Bash", []byte(`{"command":"crow dispatch godot setup --prompt-file /tmp/p.md"}`)) ||
+		startsWork("Bash", []byte(`{"command":"crow runs"}`)) || !startsWork("mcp__core__dispatch_run", nil) ||
+		startsWork("mcp__core__brief", nil) {
+		t.Error("startsWork")
+	}
+}

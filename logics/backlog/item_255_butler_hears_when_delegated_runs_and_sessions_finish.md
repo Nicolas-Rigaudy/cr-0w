@@ -1,10 +1,10 @@
 ## item_255_butler_hears_when_delegated_runs_and_sessions_finish - Butler hears when delegated runs and sessions finish
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 100%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -47,10 +47,16 @@
 - Priority: High
 - Rationale: an orchestrator that cannot see results is the same gap as today.
 
+# Delivery
+- Core records the runs and missions the butler starts: a dispatch_run or mission_new call, or a `crow dispatch` / `crow mission new` shell call, adds the returned id to the conversation meta (`watch`).
+- `WatchButler` (internal/api/butler_watch.go) reads the work feed every 10 s. Done, failed and needs changes wait 20 s, then go out as one `[core · notice]` turn: one line per item with project, label, cost, commits and `crow report <id>`. The turn is queued when the butler is busy. Missions carry Open mission / Open inbox chips.
+- The persona tells the butler to read the report and answer in two or three lines with the next step, and never to start work from a notice. It also says to run one plain command per shell call. `cd` joined the read verbs: a chained `cd && crow report` was refused in the live check.
+- Proof: core tests `TestWatchBatchesEndedRunsIntoOneTurn` (AC1, AC3), `TestNoticeOfAWaitingMission` (AC2 chips), `TestStartedWorkIsWatchedAndNoticesQueue`, `TestStartedIDs`. Live, 2026-12-01: run ea66c819 (godot, `date`) ended 16:45:41Z, the notice landed at 16:46:07Z and the butler replied unprompted at 16:46:17Z.
+- Limits: repo sessions are not watched (session_new returns a tmux name, the feed keys sessions by pid). Answer buttons for a run's question come with item_253; until then the notice says what waits and links the inbox.
+
 # Notes
 - Generated locally by logics-manager.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-
