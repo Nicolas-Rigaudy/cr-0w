@@ -1,0 +1,167 @@
+<!doctype html><meta charset="utf-8"><title>Nest MR page round 4</title>
+<!-- One MR page (item_314 widened, round 4). Replaces the Overview tab + the Review layout switch.
+     ?v=A|B  A: one page, folding sections. B: one page, tabs under the header band.
+     ?f=laptop|phone  ?m=dark|light  ?s=back|findings  (back: author pushed after my review; findings: crow's findings to decide)
+     Fixed for both: one MR list on the left, one header band (steps, whose turn, next action), no mini list, no second rail. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=B612+Mono&family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap">
+<style>
+*{box-sizing:border-box}
+:root{--bg:#0d0d0f;--grid:color-mix(in srgb,#ecebe6 3.5%,transparent);--fg:#ecebe6;--dim:#a3a2a9;--sub:#8d8c94;--panel:#17171a;--line:#2e2e34;--line2:#3c3c44;--row:#202024;--well:#121214;
+ --acc:#b99cf2;--acc-ink:#17121f;--acc-soft:#2a2336;--hdr:#141416;--hdr-ink:#ecebe6;--hdr-dim:#a3a2a9;--w:#8fb4ff;--n:#f2c230;--f:#ff6470;--d:#86d3a0;--q:#8a8991;--tag-ink:#121214}
+.light{--bg:#e3e2dd;--grid:color-mix(in srgb,#1d3a8f 4.5%,transparent);--fg:#16171c;--dim:#4f5059;--sub:#5f6069;--panel:#f6f5f1;--line:#cfcec8;--line2:#b7b6b0;--row:#ecebe6;--well:#ecebe6;
+ --acc:#1d3a8f;--acc-ink:#f6f5f1;--acc-soft:#dfe3ee;--hdr:#1d3a8f;--hdr-ink:#f6f5f1;--hdr-dim:#c9d1ea;--w:#1d3a8f;--n:#8a6400;--f:#c8102e;--d:#2c6e45;--q:#63646c;--tag-ink:#f6f5f1}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font:14px/1.45 Barlow,system-ui,sans-serif}
+.scr{background:linear-gradient(var(--grid) 1px,transparent 1px) 0 0/24px 24px,linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/24px 24px,var(--bg);min-height:100vh;display:flex;flex-direction:column}
+.num{font-family:'B612 Mono',monospace}
+.hd{font-family:'Barlow Condensed',sans-serif;font-weight:600}
+/* top bar */
+.top{height:56px;flex:0 0 auto;background:var(--hdr);color:var(--hdr-ink);display:flex;align-items:center;gap:22px;padding:0 20px;border-bottom:1px solid var(--line)}
+.logo{font:700 21px 'Barlow Condensed';letter-spacing:.04em}.logo::before{content:'\\/ ';color:var(--acc)}
+.light .logo::before{color:#f5b800}
+.nav{display:flex;gap:20px;font:500 16px 'Barlow Condensed';color:var(--hdr-dim)}.nav .on{color:var(--hdr-ink);border-bottom:2px solid var(--acc);padding-bottom:3px}
+.light .nav .on{border-color:#f5b800}
+.top .r{margin-left:auto;font:13px 'B612 Mono';color:var(--hdr-dim)}
+/* body */
+.body{flex:1;display:flex;gap:18px;padding:16px 24px 24px}
+.pn{background:var(--panel);border:1px solid var(--line);clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px);padding:16px 18px}
+.list{width:330px;flex:0 0 330px;display:flex;flex-direction:column;gap:4px;align-self:flex-start}
+.grp{font:600 18px 'Barlow Condensed';display:flex;gap:8px;align-items:baseline;margin:10px 0 6px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.grp:first-child{margin-top:0}.grp small{font:12px 'B612 Mono';color:var(--sub)}
+.it{display:grid;grid-template-columns:auto 1fr auto;gap:2px 10px;align-items:center;padding:8px 10px;border-left:2px solid transparent}
+.it.on{background:var(--row);border-left-color:var(--acc)}
+.it b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.it .s{grid-column:2/4;font-size:12.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.it .a{font:12px 'B612 Mono';color:var(--sub)}
+.tag{font:600 12px 'B612 Mono';letter-spacing:.04em;padding:2px 8px;color:var(--tag-ink);clip-path:polygon(6px 0,100% 0,100% 100%,0 100%,0 6px);white-space:nowrap;display:inline-block;min-width:44px;text-align:center}
+.t-acc{background:var(--acc)}.t-d{background:var(--d)}.t-w{background:var(--w)}.t-n{background:var(--n)}.t-q{background:var(--q)}.t-f{background:var(--f)}
+.light .t-n{background:#f5b800;color:#16171c}
+.mr{flex:1;min-width:0;display:flex;flex-direction:column;gap:14px}
+/* header band */
+.band{display:flex;flex-direction:column;gap:12px}
+.ttl{display:flex;gap:12px;align-items:flex-start}
+.ttl h1{margin:0;font:600 26px/1.15 'Barlow Condensed';flex:1}.ttl h1 .ref{font:400 22px 'B612 Mono';color:var(--sub);margin-right:6px}
+.meta{font-size:13px;color:var(--dim)}
+.btn{display:inline-flex;align-items:center;gap:6px;font:600 15px 'Barlow Condensed';padding:7px 14px;border:1px solid var(--line2);background:var(--row);color:var(--fg);white-space:nowrap;clip-path:polygon(0 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%)}
+.btn.p{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}.btn.g{background:transparent}
+.steps{display:flex;gap:4px;flex-wrap:wrap}
+.st{font:13px 'B612 Mono';padding:4px 10px;border:1px solid var(--line);color:var(--sub)}
+.st.dn{color:var(--dim)}.st.dn::before{content:'✓ ';color:var(--d)}.st.on{background:var(--acc);border-color:var(--acc);color:var(--acc-ink);font-weight:600}
+.turn{display:flex;gap:14px;align-items:center;padding:12px 14px;background:var(--well);border-left:3px solid var(--acc)}
+.turn p{margin:0;flex:1;font-size:15px}.turn p small{display:block;color:var(--dim);font-size:13px}
+.facts{display:flex;gap:28px;font-size:13px}.facts small{display:block;font:12px 'B612 Mono';color:var(--sub)}
+/* sections */
+.sec{padding:0}
+.sh{display:flex;align-items:center;gap:10px;padding:12px 18px;font:600 19px 'Barlow Condensed'}
+.sh .car{font:14px 'B612 Mono';color:var(--acc);width:14px}
+.sh .cnt{font:13px 'B612 Mono';color:var(--sub);font-weight:400}
+.sh .sum{margin-left:auto;font:400 14px Barlow;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60%}
+.sec.open .sh{border-bottom:1px solid var(--line)}
+.sb{padding:4px 18px 16px}
+.ev{display:grid;grid-template-columns:64px 1fr;gap:4px 14px;padding:10px 0;border-bottom:1px solid var(--line)}
+.ev:last-child{border-bottom:0}.ev .w{font:12.5px 'B612 Mono';color:var(--sub)}.ev .x{grid-column:2;font-size:14px}
+.ev .c{grid-column:2;font:12.5px 'B612 Mono';color:var(--dim)}.ev .c i{font-style:normal;color:var(--sub)}
+.fd{display:grid;grid-template-columns:44px 1fr auto;gap:4px 12px;padding:10px 0;border-bottom:1px solid var(--line);align-items:start}
+.fd:last-child{border-bottom:0}.fd .loc{font:12.5px 'B612 Mono';color:var(--sub)}.fd .x{font-size:14px}.fd .ac{display:flex;gap:6px}
+.verd{display:flex;gap:12px;align-items:baseline;padding:10px 0 12px;border-bottom:1px solid var(--line)}
+.verd b{font:600 15px 'B612 Mono';color:var(--d)}.verd span{color:var(--dim);font-size:14px}
+.send{display:flex;align-items:center;gap:10px;padding-top:12px;font-size:14px;color:var(--dim)}.send .btn{margin-left:auto}
+.chk{display:inline-block;width:14px;height:14px;border:1px solid var(--line2);vertical-align:-2px;margin-right:4px}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);padding:0 10px;overflow-x:auto}
+.tab{font:600 16px 'Barlow Condensed';padding:12px 12px 10px;color:var(--dim);white-space:nowrap;border-bottom:2px solid transparent}
+.tab .cnt{font:12px 'B612 Mono';color:var(--sub);margin-left:4px}
+.tab.on{color:var(--fg);border-bottom-color:var(--acc)}
+.foot{font:12px 'B612 Mono';color:var(--sub);padding:2px 2px}
+/* phone */
+.phone .body{flex-direction:column;padding:12px 12px 20px;gap:12px}
+.phone .list{display:none}
+.phone .pick{display:flex}
+.pick{display:none;align-items:center;gap:10px;padding:10px 14px}
+.pick .x{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.phone .top .nav,.phone .top .r{display:none}
+.phone .ttl h1{font-size:22px}.phone .facts{gap:16px;flex-wrap:wrap}
+.phone .turn{flex-direction:column;align-items:stretch}.phone .turn .tag{align-self:flex-start}.phone .turn .btns{display:flex;gap:6px}.phone .turn .btns .btn{flex:1;justify-content:center}
+.phone .sh .sum{display:none}.phone .sh{flex-wrap:wrap}.phone .sh .psum{display:block;width:100%;padding-left:24px;font:400 13.5px Barlow;color:var(--dim)}
+.psum{display:none}
+.phone .fd{grid-template-columns:36px 1fr}.phone .fd .ac{grid-column:2}
+.phone .pn{padding:12px 12px}.phone .sb{padding:4px 12px 12px}.phone .sh{padding:11px 12px}
+</style>
+<body><div id="app"></div>
+<script>
+const q = new URLSearchParams(location.search)
+const V = q.get('v') || 'A', F = q.get('f') || 'laptop', M = q.get('m') || 'dark', S = q.get('s') || 'back'
+document.body.className = (M === 'light' ? 'light ' : '') + F
+const back = S === 'back'
+
+const list = `
+<div class="grp">To review <small>1</small></div>
+<div class="it on"><span class="tag ${back ? 't-acc' : 't-n'}">${back ? 'BACK' : 'YOU'}</span><b>!253 fix[PY]: ignore a replayed booking end</b><span class="a">28m</span><span class="s">demo-service, sam</span></div>
+<div class="grp">Mine <small>2</small></div>
+<div class="it"><span class="tag t-n">WAIT</span><b>!251 chg[PY/SQL]: rate limits</b><span class="a">1h</span><span class="s">demo-service, waiting on kim</span></div>
+<div class="it"><span class="tag t-q">BRCH</span><b>feature/XY-7-proxy-rate</b><span class="a"></span><span class="s">demo-web, 2 ahead, no MR yet</span></div>
+<div class="grp">Merged today <small>0</small></div>
+<div class="s" style="color:var(--sub);font-size:13px;padding:2px 10px">Nothing merged today.</div>`
+
+const steps = ['Review asked', 'You reviewed', 'Author fixing', 'Back to you', 'Approved']
+const on = back ? 3 : 1
+const stepHtml = `<div class="steps">${steps.map((s, i) => `<span class="st ${i < on ? 'dn' : i === on ? 'on' : ''}">${!back && i === 1 ? 'Your review' : s}</span>`).join('')}</div>`
+
+const turn = back
+  ? `<div class="turn"><span class="tag t-acc">YOU</span><p>sam pushed 2 commits after your review of 14:29 and resolved your 3 threads.<small>Look at what changed below, then approve or ask again.</small></p><span class="btns"><span class="btn p">Approve</span> <span class="btn g">Ask again</span></span></div>`
+  : `<div class="turn"><span class="tag t-acc">YOU</span><p>crow found 3 points. Keep or drop each one, then send them in one go.<small>Nothing reaches the forge before you click Send.</small></p><span class="btns"><span class="btn p">Decide findings</span></span></div>`
+
+const facts = `<div class="facts"><div><small>pipeline</small><span class="tag t-w">RUN</span></div><div><small>threads</small>${back ? '0 open, 3 resolved' : '0 open'}</div><div><small>crow</small>can approve</div><div><small>author</small>sam</div><div><small>updated</small>28m ago</div></div>`
+
+const band = `<div class="pn band">
+<div class="ttl"><h1><span class="ref">!253</span>fix[PY]: ignore a replayed booking end or unlock (XY-12)</h1><span class="btn g">Open on forge ↗</span></div>
+<div class="meta">XY-12-idempotent-booking-end-unlock into main, demo-service, opened 23h ago</div>
+${stepHtml}${turn}${facts}</div>`
+
+const since = `
+<div class="ev"><span class="tag t-w">PUSH</span><span class="w">sam, 14:37</span><span class="x">pushed 2 commits, rebased on the target</span><span class="c"><i>35197bd5</i> ignore a replayed booking end or unlock<br><i>7551ee6c</i> ignore a replayed booking cancel, rerun the cleanup</span></div>
+<div class="ev"><span class="tag t-d">DONE</span><span class="w">sam, 14:38</span><span class="x">resolved: cancel() has the same replay problem as end()</span></div>
+<div class="ev"><span class="tag t-d">DONE</span><span class="w">sam, 14:38</span><span class="x">resolved: why a client sends end twice</span></div>
+<div class="ev"><span class="tag t-d">DONE</span><span class="w">sam, 14:38</span><span class="x">resolved: nit on the two docstrings</span></div>
+<div class="ev"><span class="tag t-q">BOT</span><span class="w">SonarQube, 14:42</span><span class="x">quality gate passed</span></div>`
+
+const findings = back
+  ? `<div class="verd"><b>CAN APPROVE</b><span>No blocking comment. 3 findings sent at 10:34, all resolved.</span></div>
+<div class="fd"><span class="tag t-d">F1</span><span class="x">cancel() has the same replay problem as end()<br><span class="loc">booking.py:276 · sent · resolved by the author</span></span><span class="ac"></span></div>
+<div class="fd"><span class="tag t-d">F2</span><span class="x">Why would a client send end twice?<br><span class="loc">bookings.py:357 · sent · resolved by the author</span></span><span class="ac"></span></div>
+<div class="fd"><span class="tag t-d">F3</span><span class="x">Nit: the two docstrings say the same thing<br><span class="loc">session.py:41 · sent · resolved by the author</span></span><span class="ac"></span></div>`
+  : `<div class="verd"><b>CAN APPROVE</b><span>No blocking comment. 2 suggestions, 1 nit.</span></div>
+<div class="fd"><span class="tag t-n">F1</span><span class="x">cancel() has the same replay problem as end()<br><span class="loc">booking.py:276 · suggestion</span></span><span class="ac"><span class="btn p">Keep</span><span class="btn g">Drop</span><span class="btn g">Edit</span></span></div>
+<div class="fd"><span class="tag t-n">F2</span><span class="x">Why would a client send end twice?<br><span class="loc">bookings.py:357 · question</span></span><span class="ac"><span class="btn p">Keep</span><span class="btn g">Drop</span><span class="btn g">Edit</span></span></div>
+<div class="fd"><span class="tag t-q">F3</span><span class="x">Nit: the two docstrings say the same thing<br><span class="loc">session.py:41 · nit</span></span><span class="ac"><span class="btn p">Keep</span><span class="btn g">Drop</span><span class="btn g">Edit</span></span></div>
+<div class="send"><span><span class="chk"></span>Approve too</span><span>2 kept, 1 left · nothing sent yet</span><span class="btn p">Send 2 comments</span></div>`
+
+const threads = `
+<div class="ev"><span class="tag t-d">DONE</span><span class="w">booking.py:276</span><span class="x">cancel() has the same replay problem as end()</span><span class="c">resolved by sam at 14:38</span></div>
+<div class="ev"><span class="tag t-d">DONE</span><span class="w">bookings.py:357</span><span class="x">Why would a client send end twice?</span><span class="c">sam replied, resolved at 14:38</span></div>
+<div class="ev"><span class="tag t-d">DONE</span><span class="w">session.py:41</span><span class="x">Nit: the two docstrings say the same thing</span><span class="c">resolved by sam at 14:38</span></div>`
+
+const pipeline = `<div class="ev"><span class="tag t-w">RUN</span><span class="w">#88213</span><span class="x">tests running, 4 of 6 jobs done</span></div>`
+const patterns = `<div class="ev"><span class="tag t-n">HIT</span><span class="w">common</span><span class="x">replay guard on one route only: check the sibling routes</span></div>`
+
+const secs = back
+  ? [['Since your review', '5', since, '2 commits, 3 threads resolved, quality gate passed', true],
+     ['Your review', '3', findings, 'can approve · 3 findings sent, all resolved', false],
+     ['Threads', '3', threads, '0 open, 3 resolved', false],
+     ['Pipeline', '', pipeline, 'running, 4 of 6 jobs', false],
+     ['Patterns', '1', patterns, '94 checked, 1 hit', false]]
+  : [['Your review', '3', findings, 'can approve · 3 to decide', true],
+     ['Threads', '0', '<div class="ev"><span class="w"></span><span class="x" style="color:var(--dim)">No thread yet.</span></div>', 'none yet', false],
+     ['Pipeline', '', pipeline, 'running, 4 of 6 jobs', false],
+     ['Patterns', '1', patterns, '94 checked, 1 hit', false]]
+
+const sec = ([t, c, html, sum, open]) => `<div class="pn sec ${open ? 'open' : ''}"><div class="sh"><span class="car">${open ? '▾' : '▸'}</span>${t}<span class="cnt">${c}</span><span class="sum">${sum}</span><span class="psum">${sum}</span></div>${open ? `<div class="sb">${html}</div>` : ''}</div>`
+
+const body = V === 'A'
+  ? secs.map(sec).join('')
+  : `<div class="pn sec open" style="padding:0"><div class="tabs">${secs.map(([t, c], i) => `<span class="tab ${i === 0 ? 'on' : ''}">${t}<span class="cnt">${c}</span></span>`).join('')}</div><div class="sb" style="padding-top:8px">${secs[0][2]}</div></div>`
+
+const pick = `<div class="pn pick"><span class="btn g">‹ MRs</span><span class="x"><b>!253</b> <span style="color:var(--dim)">ignore a replayed booking end</span></span><span class="tag t-acc">${back ? 'BACK' : 'YOU'}</span></div>`
+
+document.getElementById('app').innerHTML = `<div class="scr">
+<div class="top"><span class="logo">CR-0W</span><span class="nav"><span>Home</span><span>Desk</span><span>Ops</span><span>Inbox</span><span class="on">MRs</span><span>Agenda</span><span>Reports</span></span><span class="r">15:20</span></div>
+<div class="body"><div class="pn list">${list}</div>${pick}<div class="mr">${band}${body}</div></div></div>`
+</script>
