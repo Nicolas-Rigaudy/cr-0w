@@ -18,7 +18,7 @@ import type { Actions, Dispatch, LiveReply } from './live'
 import type { Modules } from './modules'
 import { isLive, shortPath, type Changes, type Ops, type OpsQueued } from './ops'
 import type { NestBuild, NestKnown, NestSave, NestSaved, NestSettings, SettingsApi } from './settings'
-import { EMPTY_REVIEW, postText, type Decision, type FindingState, type Review, type ReviewAction, type ReviewRef, type ReviewStart } from './review'
+import { EMPTY_REVIEW, postText, verdictOf, type Decision, type FindingState, type Review, type ReviewAction, type ReviewRef, type ReviewStart } from './review'
 import type { DataSource } from './source'
 import { CANCELLABLE } from './state'
 import type { AgendaEvent, InboxItem, InboxVerb, Mission, SectionBody, SectionName } from './types'
@@ -213,11 +213,19 @@ function fixtureReviews(reply: (action: string, target: string, extra?: Partial<
   const actions = (r: ReviewRef): ReviewAction[] => {
     const v = store.get(key(r))
     if (!v?.review || v.review.mode !== 'peer') return []
-    return v.findings.filter((f) => (f.state === 'accepted' || f.state === 'edited') && !f.posted && postText(f)).map((f) => {
+    const posts = v.findings.filter((f) => (f.state === 'accepted' || f.state === 'edited') && !f.posted && postText(f)).map((f) => {
       const where = f.path && f.line ? `${f.path}:${f.line}` : `${r.repo} !${r.number}`
       const a = { id: `post-${f.id}`, kind: 'comment' as const, title: `Comment ${f.id} on ${where}`, text: postText(f), warnings: [], cmd: ['glab', 'api', 'discussions', where] }
       return { ...a, hash: hash(a) }
     })
+    // Once every comment is out, the review ends: approve or wait on the author (crow-review-run finish_actions).
+    if (posts.length || v.review.finished || !v.findings.some((f) => f.posted)) return posts
+    const block = verdictOf(v).blocking
+    return [
+      { id: 'approve', kind: 'approve' as const, title: `Approve ${r.repo} !${r.number}`, text: '', warnings: block.length ? [`${block.join(', ')} ${block.length === 1 ? 'is' : 'are'} blocking`] : [],
+        cmd: ['glab', 'api', '-X', 'POST', `projects/${encodeURIComponent(r.repo)}/merge_requests/${r.number}/approve`] },
+      { id: 'wait', kind: 'wait' as const, title: 'Wait on the author', text: 'The comments are posted. The MR comes back when the author pushes.', warnings: [], cmd: [] },
+    ].map((a) => ({ ...a, hash: hash(a) }))
   }
   return {
     async review(r: ReviewRef) {
@@ -250,6 +258,10 @@ function fixtureReviews(reply: (action: string, target: string, extra?: Partial<
       const a = actions(r).find((x) => x.id === id)
       if (!a) throw new ApiError(409, `no pending action ${id}`)
       if (a.hash !== h) throw new ApiError(409, `${id} changed since you read it: check the text again`)
+      if (a.kind === 'approve' || a.kind === 'wait') {
+        got(r).review!.finished = { as: a.kind === 'approve' ? 'approved' : 'waiting', at: new Date().toISOString() }
+        return reply('review_act', `${key(r)} ${id}`, { text: h, message: a.kind === 'approve' ? 'approved' : 'waiting on the author' })
+      }
       const f = got(r).findings.find((x) => `post-${x.id}` === id)!
       f.posted = { at: new Date().toISOString(), text: a.text }
       return reply('review_act', `${key(r)} ${id}`, { text: h, message: `posted ${f.id.toUpperCase()}` })

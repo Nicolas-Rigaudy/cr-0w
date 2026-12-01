@@ -37,6 +37,30 @@ function Row({ m, r, flat }: { m: M; r: Mr; flat?: boolean }) {
   )
 }
 
+// The MR list beside a review (laptop): every open MR one click away, and a click stays on the Review tab.
+function Jump({ m }: { m: M }) {
+  const groups: Array<[string, Mr[]]> = [['To review', m.d.review], ['Mine', m.d.mine]]
+  return (
+    <nav className="og-pn mg-jump" aria-label="MRs">
+      {groups.map(([title, list]) => (
+        <div key={title} className="mg-grp">
+          <h2 className="mg-sh"><span>{title}</span><span className="n">{list.length}</span></h2>
+          {list.map((r) => {
+            const on = m.picked === r
+            return (
+              <button key={keyOf(r)} type="button" className={`mg-jr${on ? ' on' : ''}`} aria-current={on || undefined} title={`${r.ref} ${r.title}`}
+                onClick={() => { m.open(r); m.setTab('review') }}>
+                <MrTag r={r} /><span className="t"><b>{r.ref}</b> {r.title}</span>
+              </button>
+            )
+          })}
+          {!list.length && <div className="og-empty">Nothing here.</div>}
+        </div>
+      ))}
+    </nav>
+  )
+}
+
 function BranchRow({ b, a }: { b: MrBranch; a: A }) {
   return (
     <div className="mg-row br">
@@ -332,7 +356,7 @@ export function MrsG({ snap, refresh }: { snap: Snapshot; refresh: () => Promise
           <span className="og-sum">{c.review} to review<Sep />{c.needs} needs you<Sep />{c.waiting} waiting<Sep />{c.merged} merged today</span>
         </div>
         {stale}
-        {r && m.tab === 'review' ? <><ReviewRail mr={r} rv={m.rv} back={toList} detail={toDetail} nav={tabs(m, r, false)} /><ReviewWork rv={m.rv} mr={r} start={start} /></> : <>
+        {r && m.tab === 'review' ? <><Jump m={m} /><ReviewRail mr={r} rv={m.rv} back={toList} detail={toDetail} /><ReviewWork rv={m.rv} mr={r} start={start} /></> : <>
         <div className="og-col">
           {PLATES.map(([p, title, code]) => (
             <section key={p} className="og-pn mg-pl" aria-labelledby={`mp-${p}`}>

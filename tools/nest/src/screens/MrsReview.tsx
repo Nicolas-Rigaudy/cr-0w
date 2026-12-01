@@ -2,12 +2,12 @@
 // crow's verdict; the work side shows the owner's next move and the current step: the summary, one
 // finding at a time beside its code, the fixes to apply, then the batch to send. Decisions save at
 // once. Every post goes out alone, behind a confirm sheet that quotes its exact text.
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError } from '../data/api'
 import type { Actions } from '../data/live'
 import { JOB_TAG, mrsTag, type Mr } from '../data/mrs'
 import {
-  EMPTY_REVIEW, SEV_SAY, SEV_TAG, STATE_TAG, decided, excerpt, label, needsApply, postText, running, severityRows, shortPath, stageOf,
+  EMPTY_REVIEW, SEV_SAY, SEV_TAG, STATE_TAG, decided, ends, excerpt, label, needsApply, postText, running, severityRows, shortPath, stageOf, verdictOf,
   type Decision, type Finding, type Review, type ReviewAction, type Step,
 } from '../data/review'
 import type { Confirm } from '../ui/Sheet'
@@ -18,7 +18,7 @@ const T = ({ tag, tone }: { tag: string; tone: string }) => <span className="og-
 
 // The finding a post action belongs to: post-f4, reply-f4 and resolve-f4 all point at F4.
 export const findingOf = (a: ReviewAction) => /-(f\d+)$/i.exec(a.id)?.[1] ?? ''
-const KIND_TAG: Record<ReviewAction['kind'], string> = { push: 'PUSH', comment: 'POST', reply: 'RPLY', resolve: 'RSLV' }
+const KIND_TAG: Record<ReviewAction['kind'], string> = { push: 'PUSH', comment: 'POST', reply: 'RPLY', resolve: 'RSLV', approve: 'APRV', wait: 'WAIT' }
 
 // Where the owner is in the review: the run, the picked step and finding, the edit box, the batch.
 export interface RV {
@@ -35,6 +35,7 @@ export interface RV {
   actions: ReviewAction[] | null
   apply: () => void
   send: () => void
+  finish: (a: ReviewAction) => void
   said: string
   sheet: Confirm | null
   closeSheet: () => void
@@ -160,7 +161,7 @@ export function useReview(act: Actions, mr: Mr | null, on: boolean, tick = 0, op
   const send = () => {
     void (async () => {
       try {
-        const list = await fetchActions()
+        const list = (await fetchActions()).filter((a) => !ends(a))
         if (!list.length) { setSaid('Nothing to send.'); return }
         queue.current = list.slice(1)
         ran.current = false
@@ -184,6 +185,31 @@ export function useReview(act: Actions, mr: Mr | null, on: boolean, tick = 0, op
     setSheet(sendOne(next))
   }
 
+  // Approve or wait: one sheet, then the review reloads with its end recorded.
+  const finish = (a: ReviewAction) => {
+    if (!ref || !mr) return
+    queue.current = []
+    ran.current = false
+    const v = verdictOf(r)
+    setSheet({
+      title: a.kind === 'approve' ? `Approve ${mr.ref}` : `Wait on ${mr.author || 'the author'}`,
+      lead: a.kind === 'approve' ? `Approves ${mr.ref} on ${mr.forge === 'github' ? 'GitHub' : 'GitLab'}.` : 'Leaves the MR as it is. Your comments stay posted.',
+      ...(a.cmd.length ? { quote: a.cmd.join(' ') } : {}),
+      target: [['MR', `${mr.ref} ${mr.title}`], ['Verdict', v.line], ...a.warnings.map((w) => ['Warning', w] as [string, string])],
+      note: 'The MR leaves To review until the author pushes new commits.', ok: a.kind === 'approve' ? 'Approve' : 'Wait on author',
+      run: async () => {
+        try {
+          const rep = await act.reviewAct(ref, a.id, a.hash)
+          setSaid(rep.message)
+          if (!rep.ok) throw new Error(rep.message)
+        } catch (e) {
+          if (e instanceof ApiError && e.status === 409) { void load(); void fetchActions() }
+          throw e
+        }
+      },
+    })
+  }
+
   const fixes = r.findings.filter((f) => (f.state === 'accepted' || f.state === 'edited') && f.fix && !f.apply)
   const apply = () => {
     if (!ref || !mr) return
@@ -204,7 +230,7 @@ export function useReview(act: Actions, mr: Mr | null, on: boolean, tick = 0, op
 
   return {
     r, loaded, error, step: shown, setStep: (s) => { setStepRaw(s); setEdit(null); if (s === 'findings') setAt((i) => (r.findings[i] ? i : firstOpen(r))) },
-    at: r.findings[at] ? at : 0, setAt: (i) => { setAt(i); setEdit(null) }, edit, setEdit, decide, actions, apply, send, said, sheet, closeSheet,
+    at: r.findings[at] ? at : 0, setAt: (i) => { setAt(i); setEdit(null) }, edit, setEdit, decide, actions, apply, send, finish, said, sheet, closeSheet,
     phoneWork, setPhoneWork,
   }
 }
@@ -213,7 +239,7 @@ export function staticRv(r: Review, over: Partial<RV> = {}): RV {
   const noop = () => {}
   return {
     r, loaded: true, error: '', step: stageOf(r).step, setStep: noop, at: firstOpen(r), setAt: noop, edit: null, setEdit: noop,
-    decide: async () => {}, actions: null, apply: noop, send: noop, said: '', sheet: null, closeSheet: noop, phoneWork: false, setPhoneWork: noop, ...over,
+    decide: async () => {}, actions: null, apply: noop, send: noop, finish: noop, said: '', sheet: null, closeSheet: noop, phoneWork: false, setPhoneWork: noop, ...over,
   }
 }
 
@@ -294,9 +320,13 @@ function Verdict({ rv }: { rv: RV }) {
   }
   const link = (id: string) => <button key={id} type="button" className="mr-fl" onClick={() => go(id)}>{id}</button>
   if (!r.review || r.review.state !== 'done') return null
+  const v = verdictOf(r)
+  const fin = r.review.finished
   return (
     <section className="og-pn mr-vd" aria-labelledby="rv-vd">
       <h2 className="og-ph" id="rv-vd"><span>crow's verdict</span><span className="n">{r.findings.length} finding{r.findings.length === 1 ? '' : 's'}</span><span className="pc">R-03</span></h2>
+      {r.review.mode === 'peer' && <div className={`mr-call ${v.say === 'approve' ? 'c-d' : 'c-f'}`} role="status">{v.say === 'approve' ? 'CAN APPROVE' : 'CHANGES NEEDED'}
+        <span>{v.say === 'approve' ? 'No blocking comment.' : v.blocking.map(link)}</span>{fin && <span className="fin">{fin.as === 'approved' ? 'approved' : 'waiting on the author'} {fin.at.slice(0, 10)}</span>}</div>}
       {r.review.summary && <div className="mr-say">{r.review.summary}</div>}
       {r.areas?.length ? (
         <div className="mr-vm">
@@ -321,9 +351,8 @@ function Verdict({ rv }: { rv: RV }) {
   )
 }
 
-// nav: the MR's panes (Overview, Review, Threads...), so every pane stays one click away during a review.
-export function ReviewRail({ mr, rv, back, detail, nav }: { mr: Mr; rv: RV; back: () => void; detail: () => void; nav?: ReactNode }) {
-  return <div className="og-col mr-rail"><Plate mr={mr} back={back} detail={detail} />{nav && <nav className="og-pn mr-nav" aria-label="MR panes">{nav}</nav>}<Track mr={mr} rv={rv} /><Verdict rv={rv} /></div>
+export function ReviewRail({ mr, rv, back, detail }: { mr: Mr; rv: RV; back: () => void; detail: () => void }) {
+  return <div className="og-col mr-rail"><Plate mr={mr} back={back} detail={detail} /><Track mr={mr} rv={rv} /><Verdict rv={rv} /></div>
 }
 
 function Move({ rv }: { rv: RV }) {
@@ -475,7 +504,9 @@ function Apply({ rv }: { rv: RV }) {
 
 function Send({ rv }: { rv: RV }) {
   const r = rv.r
-  const list = rv.actions
+  const list = rv.actions && rv.actions.filter((a) => !ends(a))
+  const end = (rv.actions ?? []).filter(ends)
+  const fin = r.review?.finished
   const refused = r.findings.filter((f) => f.state === 'refused').length
   const posted = r.findings.filter((f) => f.posted)
   const unapplied = r.findings.filter((f) => f.apply?.status === 'failed').length
@@ -484,6 +515,8 @@ function Send({ rv }: { rv: RV }) {
       <h2 className="og-ph" id="rv-send"><span>Send</span><span className="n">{list ? list.length : toPost(r).length}</span><span className="pc">R-04</span>
         {refused > 0 && <span className="side">{refused} refused, folded</span>}</h2>
       <div className="mr-bx">
+        {list && list[0]?.kind === 'push' && list.length > 1 && (
+          <div className="mr-note">One push, then {list.length - 1} thread action{list.length > 2 ? 's' : ''} in the same send: one pipeline.</div>)}
         {(list ?? []).map((a) => {
           const f = r.findings.find((x) => x.id === findingOf(a))
           return (
@@ -497,8 +530,9 @@ function Send({ rv }: { rv: RV }) {
             </div>
           )
         })}
-        {list && !list.length && <div className="og-empty">{posted.length ? 'Everything is sent.' : unapplied ? `Nothing to send yet: ${unapplied} fix${unapplied > 1 ? 'es' : ''} did not apply. Go back to Apply and run it again.` : 'Nothing to send.'}</div>}
+        {list && !list.length && !end.length && !fin && <div className="og-empty">{posted.length ? 'Everything is sent.' : unapplied ? `Nothing to send yet: ${unapplied} fix${unapplied > 1 ? 'es' : ''} did not apply. Go back to Apply and run it again.` : 'Nothing to send.'}</div>}
         {!list && <div className="og-empty">Loading the batch.</div>}
+        {list && !list.length && (end.length > 0 || fin) && <End rv={rv} end={end} />}
         {posted.map((f) => (
           <div key={f.id} className="it sent">
             <T tag={label(f)} tone="d" />
@@ -508,11 +542,28 @@ function Send({ rv }: { rv: RV }) {
       </div>
       <div className="mr-wa">
         <button type="button" className="btn" onClick={() => rv.setStep(needsApply(r.review?.mode) ? 'apply' : 'findings')}>‹ {needsApply(r.review?.mode) ? 'Apply' : 'Findings'}</button>
-        <span className="mr-note">You confirm the exact text once more before it posts.</span>
-        {list && !list.length ? <button type="button" className="btn p" onClick={() => rv.setStep('summary')}>Done ›</button>
+        <span className="mr-note">{end.length ? 'Approve, or wait for the author to push.' : 'You confirm the exact text once more before it posts.'}</span>
+        {end.length ? end.map((a) => <button key={a.id} type="button" className={`btn${a.kind === 'approve' && verdictOf(r).say === 'approve' ? ' p' : a.kind === 'wait' && verdictOf(r).say === 'changes' ? ' p' : ''}`} onClick={() => rv.finish(a)}>{a.kind === 'approve' ? 'Approve' : 'Wait on author'}</button>)
+          : list && !list.length ? <button type="button" className="btn p" onClick={() => rv.setStep('summary')}>Done ›</button>
           : <button type="button" className="btn p" disabled={!list} onClick={rv.send}>Send {list?.length ?? ''}</button>}
       </div>
     </section>
+  )
+}
+
+// The end of a peer review once every comment is out: crow's call, then Approve or Wait (in the action row).
+function End({ rv, end }: { rv: RV; end: ReviewAction[] }) {
+  const v = verdictOf(rv.r)
+  const fin = rv.r.review?.finished
+  return (
+    <div className="it mr-end">
+      <T tag={fin ? (fin.as === 'approved' ? 'APRV' : 'WAIT') : v.say === 'approve' ? 'OK' : 'BLCK'} tone={fin ? 'q' : v.say === 'approve' ? 'd' : 'f'} />
+      <div>
+        <div className="w">{fin ? (fin.as === 'approved' ? `Approved ${fin.at.slice(0, 10)}` : `Waiting on the author since ${fin.at.slice(0, 10)}`) : v.line}</div>
+        <div className="q">{fin ? 'The MR is out of To review. It comes back when the author pushes.'
+          : end.length ? (v.say === 'approve' ? 'Every comment is posted and none blocks. Approve, or wait on the author.' : 'Every comment is posted. Wait for the author to fix the blocking ones.') : ''}</div>
+      </div>
+    </div>
   )
 }
 

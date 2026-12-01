@@ -34,6 +34,18 @@ describe('MRs mapping (item_225)', () => {
     expect(needsYou(d.mine[0])).toBe(true)
   })
 
+  it('puts a review the owner ended last, out of the To review count', () => {
+    const rows = [
+      { project: 'p', number: 7, role: 'REVIEWER', reviewed: { as: 'waiting', at: '2026-11-08T00:00:00Z' }, updated: '2026-11-01T00:00:00Z' },
+      { project: 'p', number: 8, role: 'REVIEWER', updated: '2026-11-05T00:00:00Z' },
+    ]
+    const d = mrsOf(body({ mrs: rows }), NOW)
+    expect(d.review.map((m) => m.number)).toEqual([8, 7])
+    expect(countsOf(d).review).toBe(1)
+    expect(mrsTag(d.review[1]).tag).toBe('WAIT')
+    expect(mrSub(d.review[1])).toContain('waiting on the author')
+  })
+
   it('counts the header summary from the rows', () => {
     expect(countsOf(mrsOf(body(stateMrs), NOW))).toEqual({ review: 1, needs: 1, waiting: 2, merged: 1 })
   })

@@ -1,13 +1,26 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from './api'
 import { fixtureSource } from './fixtures'
-import { EMPTY_REVIEW, diffLines, excerpt, modeOf, postText, severityRows, stageOf, type Finding, type Review } from './review'
+import { EMPTY_REVIEW, verdictOf, diffLines, excerpt, modeOf, postText, severityRows, stageOf, type Finding, type Review } from './review'
 
 const ref = { repo: 'team/api', number: 242 }
 const f = (over: Partial<Finding>): Finding => ({ id: 'f1', title: 't', severity: 'nit', body: 'b', state: 'pending', ...over })
 const done = (findings: Finding[], mode: 'peer' | 'self' = 'peer'): Review => ({ ...EMPTY_REVIEW, findings, review: { state: 'done', mode } })
 
 describe('review helpers (item_301)', () => {
+  it('ends a peer review once every comment is out: approve or wait, with the blocking ones named', () => {
+    const posted = { at: '2026-12-01T10:00:00Z', text: 'x' }
+    const ok = done([f({ state: 'accepted', comment: 'c', posted }), f({ id: 'f2', state: 'refused' })])
+    expect(verdictOf(ok).say).toBe('approve')
+    expect(stageOf(ok)).toMatchObject({ step: 'send', move: 'Approve or wait on the author' })
+    const block = done([f({ severity: 'blocking', state: 'accepted', comment: 'c', posted })])
+    expect(verdictOf(block)).toMatchObject({ say: 'changes', blocking: ['F1'] })
+    expect(stageOf(block).say).toBe('Changes needed: F1 is blocking.')
+    const fin = { ...ok, review: { ...ok.review!, finished: { as: 'waiting' as const, at: '2026-12-01T11:00:00Z' } } }
+    expect(stageOf(fin).move).toBe('Waiting on the author')
+    expect(stageOf(done([f({ state: 'accepted', comment: 'c' })])).move).toBe('Check the batch, then send')
+  })
+
   it('picks peer on others, threads on your MR with open threads, self otherwise', () => {
     expect(modeOf({ role: 'REVIEWER', threads_open: 3 })).toBe('peer')
     expect(modeOf({ role: 'AUTHOR', threads_open: 2 })).toBe('threads')

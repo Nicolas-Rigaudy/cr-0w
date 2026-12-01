@@ -34,6 +34,8 @@ export interface ReviewRun {
   model?: string
   mode?: ReviewMode | ''
   summary?: string
+  // A peer review ended: approved on the forge, or waiting on the author's next push.
+  finished?: { as: 'approved' | 'waiting'; at: string; head?: string }
   started_at?: string
   ended_at?: string
 }
@@ -54,7 +56,7 @@ export interface Review {
 
 export interface ReviewAction {
   id: string
-  kind: 'push' | 'comment' | 'reply' | 'resolve'
+  kind: 'push' | 'comment' | 'reply' | 'resolve' | 'approve' | 'wait'
   title: string
   text: string
   warnings: string[]
@@ -93,6 +95,16 @@ export const running = (r: Review) => r.review?.state === 'running' || r.apply?.
 
 export type Step = 'summary' | 'findings' | 'apply' | 'send'
 
+// The end of a peer review: approve or wait on the author. They close the review, outside the send batch.
+export const ends = (a: ReviewAction) => a.kind === 'approve' || a.kind === 'wait'
+// crow's call on a peer review: blocking comments ask for changes, else it can be approved.
+export function verdictOf(r: Review): { say: 'approve' | 'changes'; blocking: string[]; line: string } {
+  const block = r.findings.filter((f) => f.severity === 'blocking' && (f.state === 'accepted' || f.state === 'edited')).map(label)
+  return block.length
+    ? { say: 'changes', blocking: block, line: `Changes needed: ${block.join(', ')} ${block.length === 1 ? 'is' : 'are'} blocking.` }
+    : { say: 'approve', blocking: [], line: 'Can approve: no blocking comment.' }
+}
+
 // Where the review stands: the step to show first and the owner's next move.
 export function stageOf(r: Review): { step: Step; move: string; say: string } {
   const run = r.review
@@ -110,6 +122,12 @@ export function stageOf(r: Review): { step: Step; move: string; say: string } {
     if (r.apply?.state === 'running') return { step: 'apply', move: 'Wait for the fixes', say: 'crow is applying the accepted fixes.' }
     if (toFix.some((f) => f.apply?.status === 'failed')) return { step: 'apply', move: 'Apply again', say: 'A fix did not apply. Its reason is under it.' }
     return { step: 'apply', move: 'Apply the accepted fixes', say: 'crow commits them in the review worktree. Nothing is pushed yet.' }
+  }
+  if (run.mode === 'peer' && !r.findings.some((f) => (f.state === 'accepted' || f.state === 'edited') && !f.posted && postText(f))
+    && r.findings.some((f) => f.posted)) {
+    const fin = run.finished
+    if (fin) return { step: 'send', move: fin.as === 'approved' ? 'Approved' : 'Waiting on the author', say: 'The MR comes back to To review when the author pushes.' }
+    return { step: 'send', move: 'Approve or wait on the author', say: verdictOf(r).line }
   }
   return { step: 'send', move: 'Check the batch, then send', say: 'Nothing is posted yet.' }
 }

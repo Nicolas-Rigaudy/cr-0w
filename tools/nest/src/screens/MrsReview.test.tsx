@@ -16,6 +16,32 @@ const review = async (): Promise<Review> => fixtureSource().actions.review({ rep
 const html = (n: ReactElement) => renderToStaticMarkup(n)
 
 describe('MR Review tab (item_301)', () => {
+  it('ends a peer review with the verdict, Approve and Wait on author, outside the send batch', async () => {
+    const r = await review()
+    const out: Review = { ...r, review: { state: 'done', mode: 'peer' },
+      findings: r.findings.map((f, i) => ({ ...f, state: 'accepted' as const, severity: i ? 'nit' as const : 'blocking' as const, posted: { at: '2026-12-01T10:00:00Z', text: 't' } })) }
+    const end = [{ id: 'approve', kind: 'approve' as const, title: 'Approve', text: '', warnings: ['f1 is blocking'], cmd: ['glab'], hash: 'h' },
+      { id: 'wait', kind: 'wait' as const, title: 'Wait', text: '', warnings: [], cmd: [], hash: 'h' }]
+    const h = html(<ReviewWork rv={staticRv(out, { step: 'send', actions: end })} mr={mr} start={() => {}} />)
+    expect(h).toContain('Changes needed: F1 is blocking.')
+    expect(h).toContain('>Approve</button>')
+    expect(h).toContain('class="btn p">Wait on author</button>')
+    expect(h).not.toContain('Everything is sent.')
+    expect(html(<ReviewRail mr={mr} rv={staticRv(out)} back={() => {}} detail={() => {}} />)).toContain('CHANGES NEEDED')
+    const fin = { ...out, review: { ...out.review!, finished: { as: 'approved' as const, at: '2026-12-01T11:00:00Z' } } }
+    expect(html(<ReviewWork rv={staticRv(fin, { step: 'send', actions: [] })} mr={mr} start={() => {}} />)).toContain('Approved 2026-12-01')
+  })
+
+  it('sends the thread resolves in the same batch as the single push', async () => {
+    const r = await review()
+    const own: Review = { ...r, review: { state: 'done', mode: 'threads' } }
+    const batch = [{ id: 'push', kind: 'push' as const, title: 'Push', text: '', warnings: [], cmd: ['git', 'push'], hash: 'h' },
+      { id: 'resolve-f1', kind: 'resolve' as const, title: 'Resolve f1', text: 't', warnings: ['goes after the push of cccccccc'], cmd: ['glab'], hash: 'h' }]
+    const h = html(<ReviewWork rv={staticRv(own, { step: 'send', actions: batch })} mr={mr} start={() => {}} />)
+    expect(h).toContain('One push, then 1 thread action in the same send: one pipeline.')
+    expect(h).toContain('goes after the push of cccccccc')
+  })
+
   it('opens on the first open finding beside its line, with the decision row', async () => {
     const rv = staticRv(await review())
     expect(rv.step).toBe('findings')
@@ -60,10 +86,6 @@ describe('MR Review tab (item_301)', () => {
     expect(send).not.toContain('disabled=""')
   })
 
-  it('keeps the MR panes in the rail during a review', async () => {
-    const h = html(<ReviewRail mr={mr} rv={staticRv(await review())} back={() => {}} detail={() => {}} nav={<button type="button">Threads</button>} />)
-    expect(h).toContain('aria-label="MR panes"')
-  })
 
   it('offers a start when no run exists, and waits while one runs', () => {
     const none = html(<ReviewWork rv={staticRv(EMPTY_REVIEW)} mr={mr} start={() => {}} />)

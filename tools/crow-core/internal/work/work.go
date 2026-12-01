@@ -452,7 +452,8 @@ func (b *builder) missionOf(run, cwd string) string {
 	return ""
 }
 
-// mr maps one merge request. The owner owes it when a review is asked of them, or when
+// mr maps one merge request. The owner owes it when a review is asked of them and not ended
+// (approved, or reviewed on the current head), or when
 // it is theirs and the pipeline is red or threads are open. A running pipeline works;
 // the rest waits on others (queued).
 func (b *builder) mr(m map[string]any) contract.WorkItem {
@@ -466,7 +467,17 @@ func (b *builder) mr(m map[string]any) contract.WorkItem {
 	draft, _ := m["draft"].(bool)
 	mine := str(m, "role") == "AUTHOR" || str(m, "role") == "ASSIGNEE"
 	open := int(num(m, "threads_open"))
+	approved, _ := m["approved"].(bool)
+	rv, _ := m["reviewed"].(map[string]any)
 	switch {
+	case str(m, "role") == "REVIEWER" && !draft && approved:
+		it.Why = "approved"
+	case str(m, "role") == "REVIEWER" && !draft && rv != nil:
+		// The owner ended the review on this head (crow-review-run approve or wait): the author owes the next move.
+		it.Why = "waiting on author"
+		if str(rv, "as") == "approved" {
+			it.Why = "approved"
+		}
 	case str(m, "role") == "REVIEWER" && !draft:
 		it.State, it.Why = "needs", "review asked"
 		it.WaitS = secs(int64(b.age(first(str(m, "created"), str(m, "updated"))) / time.Second))

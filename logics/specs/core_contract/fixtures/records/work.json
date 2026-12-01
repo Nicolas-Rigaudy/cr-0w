@@ -157,6 +157,32 @@
     }
   },
   {
+    "id": "mr:https://forge/lambda/232",
+    "kind": "mr",
+    "project": "platform-api",
+    "state": "queued",
+    "title": "!232 fix: reviewed",
+    "since": "2026-11-13T11:30:00Z",
+    "why": "waiting on author",
+    "source": {
+      "section": "mrs",
+      "ref": "https://forge/lambda/232"
+    }
+  },
+  {
+    "id": "mr:https://forge/lambda/233",
+    "kind": "mr",
+    "project": "platform-api",
+    "state": "queued",
+    "title": "!233 fix: approved",
+    "since": "2026-11-13T11:30:00Z",
+    "why": "approved",
+    "source": {
+      "section": "mrs",
+      "ref": "https://forge/lambda/233"
+    }
+  },
+  {
     "id": "mr:https://forge/cr-0w/5",
     "kind": "mr",
     "project": "cr-0w",

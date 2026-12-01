@@ -518,6 +518,28 @@ def test_peer_post_one_comment_per_accepted_finding(rr, tmp_path):
     assert [a["id"] for a in rr.actions(doc)] == ["post-f2"]
 
 
+def test_peer_review_ends_with_approve_or_wait_once_comments_are_out(rr, tmp_path):
+    doc = reviewed(rr, tmp_path, mode="peer", decisions=(("accepted", ""), ("refused", "")))
+    assert [a["id"] for a in rr.actions(doc)] == ["post-f1"]
+    doc["findings"][0]["posted"] = {"at": "now", "text": "x"}
+    doc["findings"][0]["severity"] = "blocking"
+    rr.save(rr.findings_path(REPO, 230), doc)
+    assert rr.verdict(doc) == {"say": "changes", "blocking": ["f1"]}
+    ap, wait = rr.actions(doc)
+    assert ap["id"] == "approve" and ap["cmd"][-1].endswith("/merge_requests/230/approve") and ap["warnings"] == ["f1 is blocking"]
+    assert wait["id"] == "wait" and wait["cmd"] == []
+    calls = []
+
+    def call(cmd):
+        calls.append(cmd)
+        return json.dumps({"diff_refs": {"base_sha": "b", "start_sha": "s", "head_sha": "h" * 40}})
+    rr.act(REPO, 230, "wait", wait["hash"], call=call)
+    assert not [c for c in calls if "-X" in c]
+    doc = rr.load(rr.findings_path(REPO, 230))
+    assert doc["finished"]["as"] == "waiting" and doc["finished"]["head"] == "h" * 40
+    assert rr.actions(doc) == []
+
+
 def test_post_refuses_when_the_mr_moved_and_records_nothing_on_failure(rr, forge):
     wt = rr.review_worktree(str(forge), 230, "feat")
     reviewed(rr, wt, mode="peer", decisions=(("accepted", ""),))
@@ -624,7 +646,7 @@ def test_threads_apply_fixes_only_threads_with_a_fix(rr, tmp_path):
     assert "- f3 [chat]" in text and "Et si on renommait" in text and "- f2" not in text
 
 
-def test_threads_actions_wait_for_the_push_then_reply_and_resolve(rr, tmp_path, monkeypatch):
+def test_threads_actions_batch_resolves_after_the_single_push(rr, tmp_path, monkeypatch):
     doc = threads_done(rr, tmp_path, (("accepted", ""), ("edited", "Le nom suit le module voisin, je le garde."), ("accepted", "")))
     # Before the fix is applied and pushed, only the reply-only threads can go.
     ids = [a["id"] for a in rr.actions(doc)]
@@ -635,10 +657,16 @@ def test_threads_actions_wait_for_the_push_then_reply_and_resolve(rr, tmp_path, 
     doc["findings"][0]["apply"] = {"status": "fixed", "detail": "ok", "for": ["accepted", ""], "run": "ap1"}
     doc["apply"] = {"id": "ap1", "state": "done", "reason": "", "commit": "c" * 40, "subject": "fix[PY]: x", "warnings": []}
     rr.save(rr.findings_path(REPO, 242), doc)
-    assert next(a["id"] for a in rr.actions(doc)) == "push" and "resolve-f1" not in [a["id"] for a in rr.actions(doc)]
+    # One batch: the push first, then the resolve of the fixed thread (one push, one pipeline).
+    before = rr.actions(doc)
+    assert [a["id"] for a in before][:2] == ["push", "resolve-f1"]
+    assert before[1]["warnings"] == ["goes after the push of cccccccc"]
+    with pytest.raises(SystemExit, match="send the push first"):
+        rr.act(REPO, 242, "resolve-f1", before[1]["hash"], call=lambda c: "{}")
     doc["apply"]["pushed"] = {"commit": "c" * 40, "at": "t"}
     rr.save(rr.findings_path(REPO, 242), doc)
     acts = {a["id"]: a for a in rr.actions(doc)}
+    assert acts["resolve-f1"]["hash"] == before[1]["hash"] and not acts["resolve-f1"]["warnings"]
     assert "reply-f1" not in acts  # fixed thread: resolved silently
     assert acts["resolve-f1"]["cmd"] == ["glab", "api", "-X", "PUT", "projects/grp%2Fdemo-service/merge_requests/242/discussions/disc-1", "-f", "resolved=true"]
     calls = []

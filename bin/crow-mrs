@@ -116,6 +116,7 @@ def gitlab_rows(projs, call=api):
         else:
             appr = call(["glab", "api", f"{base}/approvals"]) or {}
             r["approved"] = any((a.get("user") or {}).get("username") == me for a in appr.get("approved_by") or [])
+            r.update(reviewed(p["remote"], mr["iid"], mr.get("sha") or ""))
         rows.append(r)
     return rows
 
@@ -181,7 +182,7 @@ def github_rows(projs, call=api):
             continue
         author = pr["author"]["login"]
         role = "AUTHOR" if author == me else "REVIEWER" if flag == "--review-requested=@me" else "ASSIGNEE"
-        view = call(["gh", "pr", "view", str(number), "-R", repo, "--json", "headRefName,baseRefName,statusCheckRollup,latestReviews"]) or {}
+        view = call(["gh", "pr", "view", str(number), "-R", repo, "--json", "headRefName,headRefOid,baseRefName,statusCheckRollup,latestReviews"]) or {}
         r = row(p, "github", number, title=pr["title"], author=author, role=role, draft=bool(pr.get("isDraft")),
                 pipeline=github_pipeline(view.get("statusCheckRollup")), updated=pr["updatedAt"], created=pr["createdAt"],
                 branch=view.get("headRefName", ""), target=view.get("baseRefName", ""), url=pr["url"],
@@ -193,6 +194,7 @@ def github_rows(projs, call=api):
         else:
             r["approved"] = any((v.get("author") or {}).get("login") == me and v.get("state") == "APPROVED"
                                 for v in view.get("latestReviews") or [])
+            r.update(reviewed(repo, number, view.get("headRefOid") or ""))
         rows.append(r)
     return rows
 
@@ -248,6 +250,19 @@ def list_all(projs, gl=gitlab_rows, gh=github_rows):
             "now": datetime.now(timezone.utc).isoformat(timespec="seconds")}
 
 
+def reviewed(repo, number, head):
+    """The end the owner gave a peer review (crow-review-run approve or wait), while the MR head is the
+    one they reviewed: {"reviewed": {"as", "at"}}. A new push brings the MR back to To review."""
+    try:
+        doc = json.load(open(crow_lib.machine_dir(HOME) / "reviews" / f"{repo.replace('/', '_')}-{number}.json"))
+    except (FileNotFoundError, json.JSONDecodeError):
+        return {}
+    fin = doc.get("finished") if isinstance(doc, dict) else None
+    if not isinstance(fin, dict) or not head or fin.get("head") != head:
+        return {}
+    return {"reviewed": {"as": fin.get("as") or "waiting", "at": fin.get("at") or ""}}
+
+
 def findings_file(repo, number):
     """Path of the findings file when it exists, else empty."""
     try:
@@ -278,6 +293,8 @@ def findings(repo, number):
     run = doc.get("run")
     if run and doc.get("summary"):
         run = {**run, "summary": doc["summary"]}  # Nest's verdict line rides on the run
+    if run and doc.get("finished"):
+        run = {**run, "finished": doc["finished"]}  # approved or waiting on the author (crow-review-run act)
     return doc.get("findings") or [], run, doc.get("apply"), doc.get("mode") or ""
 
 

@@ -113,6 +113,9 @@ func TestItems(t *testing.T) {
 		{"parked:conv-parked", "platform-api", "sleeping", "usage limit", "", -1},
 		// review asked of the owner
 		{"mr:https://forge/lambda/230", "platform-api", "needs", "review asked", "", 3600},
+		// a review the owner ended on this head, and one they approved: the author moves next
+		{"mr:https://forge/lambda/232", "platform-api", "queued", "waiting on author", "", -1},
+		{"mr:https://forge/lambda/233", "platform-api", "queued", "approved", "", -1},
 		// own MR with a red pipeline, linked to its mission by branch
 		{"mr:https://forge/lambda/231", "platform-api", "failed", "red pipeline", "20261113-build-x", -1},
 		// own MR waiting on review

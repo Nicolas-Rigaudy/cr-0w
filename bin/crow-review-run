@@ -26,7 +26,8 @@ apply only answers chat notes, inside the same read-only sandbox.
 
 actions and act are the only commands that leave the machine. Self mode: one push of the apply commit
 to the MR branch (fast-forward only). Peer mode: one comment per accepted or edited finding, on its
-diff line when it has one. Threads mode (the owner's MR, reviewers' open threads): one finding per
+diff line when it has one; once they are out, approve or wait (local only) records `finished` with the
+MR head, and the MR leaves To review until the author pushes. Threads mode (the owner's MR, reviewers' open threads): one finding per
 thread with a proposed fix and reply; actions push the fix, then reply to and resolve each accepted
 thread. act runs exactly the command actions showed, one action per call.
 """
@@ -739,9 +740,33 @@ def actions(doc):
             where = f"{f['path']}:{f['line']}" if f.get("path") and f.get("line") else doc["repo"] + f" !{doc['number']}"
             acts.append({"id": f"post-{f['id']}", "kind": "comment", "title": f"Comment {f['id']} on {where}",
                          "text": text, "warnings": [], "cmd": post_cmd(forge, doc["repo"], doc["number"], f, text)})
+    if doc.get("mode") == "peer" and not acts and any(f.get("posted") for f in doc.get("findings") or []) \
+            and not doc.get("finished"):
+        acts += finish_actions(doc)
     for a in acts:
         a["hash"] = hashlib.sha256(json.dumps([a["cmd"], a["text"]], ensure_ascii=False).encode()).hexdigest()[:12]
     return acts
+
+
+def verdict(doc):
+    """What the review says about merging: changes needed while a posted comment is blocking, else approve."""
+    block = [f["id"] for f in doc.get("findings") or [] if f.get("severity") == "blocking" and f.get("posted")]
+    return {"say": "changes", "blocking": block} if block else {"say": "approve", "blocking": []}
+
+
+def finish_actions(doc):
+    """The end of a peer review once its comments are out: approve on the forge, or wait on the author.
+    Either one takes the MR out of To review until the author pushes again (crow-mrs reads `finished`)."""
+    forge = project_of(doc["repo"]).get("forge") or "gitlab"
+    v = verdict(doc)
+    if forge == "github":
+        cmd = ["gh", "pr", "review", str(doc["number"]), "-R", doc["repo"], "--approve"]
+    else:
+        cmd = ["glab", "api", "-X", "POST", f"projects/{quote(doc['repo'], safe='')}/merge_requests/{doc['number']}/approve"]
+    warn = [f"{', '.join(v['blocking'])} {'is' if len(v['blocking']) == 1 else 'are'} blocking"] if v["blocking"] else []
+    return [{"id": "approve", "kind": "approve", "title": f"Approve {doc['repo']} !{doc['number']}", "text": "", "warnings": warn, "cmd": cmd},
+            {"id": "wait", "kind": "wait", "title": "Wait on the author", "text": "The comments are posted. The MR comes back when the author pushes.",
+             "warnings": [], "cmd": []}]
 
 
 def thread_cmd(forge, repo, number, t, kind, text=""):
@@ -758,8 +783,9 @@ def thread_cmd(forge, repo, number, t, kind, text=""):
 
 
 def thread_actions(doc, ap):
-    """Per accepted or edited thread: its reply (when it has text), then resolve. A thread whose fix is not
-    pushed yet waits; a thread the run disagreed with gets its reply but stays open for the reviewer."""
+    """Per accepted or edited thread: its reply (when it has text), then resolve. A thread whose fix sits in
+    the pending push comes in the same batch, after the push (one push, one pipeline); a fix not applied
+    yet waits. A thread the run disagreed with gets its reply but stays open for the reviewer."""
     forge = project_of(doc["repo"]).get("forge") or "gitlab"
     pushed = bool(ap.get("commit")) and (ap.get("pushed") or {}).get("commit") == ap.get("commit")
     acts = []
@@ -767,16 +793,20 @@ def thread_actions(doc, ap):
         t = f.get("thread") or {}
         if f.get("state") not in ("accepted", "edited") or not t.get("id"):
             continue
-        if f.get("fix") and not ((f.get("apply") or {}).get("status") == "fixed" and pushed):
-            continue
+        later = []
+        if f.get("fix"):
+            if (f.get("apply") or {}).get("status") != "fixed" or not ap.get("commit"):
+                continue
+            if not pushed:
+                later = [f"goes after the push of {ap['commit'][:8]}"]
         who = f"{t.get('author') or 'reviewer'} on {t.get('path') or 'the MR'}" + (f":{t['line']}" if t.get("line") else "")
         text = comment_text(f)
         if text and not f.get("posted"):
             acts.append({"id": f"reply-{f['id']}", "kind": "reply", "title": f"Reply to {who}", "text": text,
-                         "warnings": [], "cmd": thread_cmd(forge, doc["repo"], doc["number"], t, "reply", text)})
+                         "warnings": list(later), "cmd": thread_cmd(forge, doc["repo"], doc["number"], t, "reply", text)})
         if not f.get("resolved") and f.get("agree") != "no":
             acts.append({"id": f"resolve-{f['id']}", "kind": "resolve", "title": f"Resolve the thread of {who}",
-                         "text": (t.get("body") or "").strip(), "warnings": [],
+                         "text": (t.get("body") or "").strip(), "warnings": list(later),
                          "cmd": thread_cmd(forge, doc["repo"], doc["number"], t, "resolve")})
     return acts
 
@@ -879,6 +909,8 @@ def act(repo, number, aid, expect, call=None):
         sys.exit(f"crow-review-run: {aid} is no longer pending on {repo} !{number}")
     if a["hash"] != expect:
         sys.exit(f"crow-review-run: {aid} changed since it was shown; P shows it again")
+    if any(w.startswith("goes after the push") for w in a["warnings"]):
+        sys.exit(f"crow-review-run: {aid} waits for the push of its fix; send the push first")
     cmd = a["cmd"]
     try:
         if any(REF.search(x) for x in cmd):
@@ -890,13 +922,18 @@ def act(repo, number, aid, expect, call=None):
                          "r reviews it again before posting")
             cmd = [x if x.startswith("body=") else REF.sub(lambda m: refs[m.group(1)], x) for x in cmd]
             cmd = context_line(repo, number, cmd, call)
-        out = call(cmd)
+        out = call(cmd) if cmd else ""
+        if a["kind"] in ("approve", "wait"):
+            head = diff_refs(project_of(repo).get("forge") or "gitlab", repo, number, call)["head"]
     except (RuntimeError, KeyError, ValueError) as e:
         sys.exit(f"crow-review-run: {aid} failed: {e}")
     doc = load(path)
     if a["kind"] == "push":
         doc["apply"]["pushed"] = {"commit": doc["apply"]["commit"], "at": now()}
         msg = f"pushed {doc['apply']['commit'][:8]} to origin/{doc['branch']}"
+    elif a["kind"] in ("approve", "wait"):
+        doc["finished"] = {"as": "approved" if a["kind"] == "approve" else "waiting", "at": now(), "head": head}
+        msg = "approved" if a["kind"] == "approve" else "waiting on the author"
     elif a["kind"] in ("reply", "resolve"):
         f = next(f for f in doc["findings"] if f"{a['kind']}-{f['id']}" == aid)
         if a["kind"] == "reply":

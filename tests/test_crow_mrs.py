@@ -128,3 +128,15 @@ def test_findings_file_path_only_when_the_file_exists(tmp_path, monkeypatch):
     (reviews / "grp_demo-service-5.json").write_text("[]")
     assert mod.findings_file("grp/demo-service", "5") == str(reviews / "grp_demo-service-5.json")
     assert mod.findings_file("grp/demo-service", "6") == ""
+
+
+def test_reviewed_holds_while_the_head_is_the_one_reviewed(tmp_path, monkeypatch):
+    import json
+    mod = load()
+    monkeypatch.setattr(mod.crow_lib, "machine_dir", lambda home: tmp_path)
+    (tmp_path / "reviews").mkdir()
+    (tmp_path / "reviews" / "grp_demo-service-6.json").write_text(json.dumps(
+        {"findings": [], "finished": {"as": "approved", "at": "2026-12-01T10:00:00Z", "head": "abc"}}))
+    assert mod.reviewed("grp/demo-service", 6, "abc") == {"reviewed": {"as": "approved", "at": "2026-12-01T10:00:00Z"}}
+    assert mod.reviewed("grp/demo-service", 6, "new") == {}
+    assert mod.reviewed("grp/demo-service", 7, "abc") == {}

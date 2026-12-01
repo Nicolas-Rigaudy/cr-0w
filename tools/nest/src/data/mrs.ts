@@ -40,6 +40,8 @@ export interface Mr {
   failure?: string
   threads?: MrThread[]
   merged_at?: string
+  // A peer review ended on this head (crow-review-run act): out of To review until the author pushes.
+  reviewed?: { as: 'approved' | 'waiting'; at: string }
 }
 
 export interface MrBranch { project: string; name?: string; scope: string; branch: string; ahead: number }
@@ -98,7 +100,9 @@ export function mrsOf(b: SectionBody | undefined, now: Date): MrsData {
   const d = obj(b?.data)
   const rows = arr<unknown>(d.mrs).map(mrOf)
   // To review: ready MRs the owner has not approved yet, the oldest wait first (unblock devs first).
-  const review = rows.filter((m) => m.role !== 'AUTHOR' && !m.draft && !m.approved).sort((a, c) => t(a.updated) - t(c.updated))
+  // A review the owner ended (waiting on the author) goes last.
+  const review = rows.filter((m) => m.role !== 'AUTHOR' && !m.draft && !m.approved)
+    .sort((a, c) => Number(!!a.reviewed) - Number(!!c.reviewed) || t(a.updated) - t(c.updated))
   // Mine: what needs the owner first, then the oldest.
   const mine = rows.filter((m) => m.role === 'AUTHOR').sort((a, c) => Number(needsYou(c)) - Number(needsYou(a)) || t(a.updated) - t(c.updated))
   const merged = arr<unknown>(d.merged).map(mrOf).filter((m) => m.merged_at && sameDay(new Date(m.merged_at), now))
@@ -120,7 +124,7 @@ export const hitsOf = (ps: Pattern[], m: Mr) => ps.filter((p) => p.hits?.include
 export interface MrsCounts { review: number; needs: number; waiting: number; merged: number }
 export function countsOf(d: MrsData): MrsCounts {
   const needs = d.mine.filter(needsYou).length
-  return { review: d.review.length, needs, waiting: d.mine.length - needs, merged: d.merged.length }
+  return { review: d.review.filter((m) => !m.reviewed).length, needs, waiting: d.mine.length - needs, merged: d.merged.length }
 }
 
 // A project filter keeps the rows, branches and counts of that project.
@@ -139,7 +143,7 @@ export const branchPrompt = (b: MrBranch) => `/mr ${b.branch}`
 export type MrTone = 'w' | 'n' | 'f' | 'd' | 'q' | 't' | 'x'
 export function mrsTag(m: Mr): { tag: string; tone: MrTone } {
   if (m.merged_at) return { tag: 'MRGD', tone: 'd' }
-  if (m.role !== 'AUTHOR') return { tag: 'REVW', tone: 't' }
+  if (m.role !== 'AUTHOR') return m.reviewed ? { tag: m.reviewed.as === 'approved' ? 'APRV' : 'WAIT', tone: 'q' } : { tag: 'REVW', tone: 't' }
   if (m.draft) return { tag: 'DRFT', tone: 'q' }
   switch (m.pipeline) {
     case 'failed': return { tag: 'FAIL', tone: 'f' }
@@ -155,6 +159,7 @@ const CI_SAY: Record<Pipeline, string> = { passed: 'CI passed', failed: 'CI fail
 export function mrSub(m: Mr, merged?: string): string {
   if (m.merged_at) return [m.name, merged && `merged ${merged}`].filter(Boolean).join(', ')
   const threads = m.threads_open ? `${m.threads_open} open thread${m.threads_open > 1 ? 's' : ''}` : ''
+  if (m.role !== 'AUTHOR' && m.reviewed) return [m.name, m.author, m.reviewed.as === 'approved' ? 'approved' : 'waiting on the author'].join(', ')
   if (m.role !== 'AUTHOR') return [m.name, m.author, m.draft ? 'draft' : CI_SAY[m.pipeline], threads].filter(Boolean).join(', ')
   if (m.pipeline === 'passed' && !m.threads_open) return [m.name, m.draft ? 'draft' : 'waiting on review'].join(', ')
   return [m.name, m.draft && 'draft', CI_SAY[m.pipeline], threads].filter(Boolean).join(', ')
