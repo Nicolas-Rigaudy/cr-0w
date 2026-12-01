@@ -331,6 +331,10 @@ def open_window(argv, title, cwd=None, env=None, show_env=(), backend=None):
                        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return "opened"
     if backend == "headless":
+        # A session started headless opens its own sessions headless too (crow handoff from Nest):
+        # the tmux server env does not carry this process's CROW_TERMINAL, so pass it explicitly.
+        env = {**(os.environ if env is None else env), "CROW_TERMINAL": "headless"}
+        show_env = (*show_env, "CROW_TERMINAL")
         name = headless_name(title)
         subprocess.run(headless_open_args(argv, name, cwd, env, keep=show_env), check=True, env=server_env(env, show_env),
                        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)

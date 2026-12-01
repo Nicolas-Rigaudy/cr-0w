@@ -420,3 +420,14 @@ def test_headless_set_vars_beat_the_tmux_server_env_and_never_leak_into_it(priva
             break
         time.sleep(0.1)
     assert out.read_text().strip() == "picked"
+
+
+def test_headless_session_inherits_the_headless_backend(monkeypatch):
+    """A handoff run inside a Nest session must open headless, not a desktop window."""
+    seen = {}
+    monkeypatch.setenv("CROW_TERMINAL", "headless")
+    monkeypatch.setattr(ct, "headless_settle", lambda name: None)
+    monkeypatch.setattr(ct.subprocess, "run", lambda cmd, **kw: seen.update(cmd=cmd, env=kw.get("env")))
+    ct.open_window(["claude"], "demo", env=dict(os.environ))
+    assert "CROW_TERMINAL=headless" in seen["cmd"]
+    assert "CROW_TERMINAL" not in seen["env"]
