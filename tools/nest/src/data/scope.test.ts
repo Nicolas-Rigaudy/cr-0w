@@ -194,9 +194,9 @@ describe('hero model under each scope (item_206)', () => {
 
   it('counts asks and runs from what is shown', () => {
     // all: 5 inbox asks + 1 waiting session; work: 2 asks; perso: 1 ask + 1 waiting session.
-    expect(hero('all')).toMatchObject({ asks: 6, mood: 'ask', line: 'Six asks wait on you, Sir.' })
-    expect(hero('work')).toMatchObject({ asks: 2, mood: 'ask', line: 'Two asks wait on you, Sir.' })
-    expect(hero('perso')).toMatchObject({ asks: 2, mood: 'ask', line: 'Two asks wait on you, Sir.' })
+    expect(hero('all')).toMatchObject({ asks: 6, mood: 'ask', line: 'Six asks wait on you.' })
+    expect(hero('work')).toMatchObject({ asks: 2, mood: 'ask', line: 'Two asks wait on you.' })
+    expect(hero('perso')).toMatchObject({ asks: 2, mood: 'ask', line: 'Two asks wait on you.' })
   })
 
   it('follows the mood of the shown work only', () => {
@@ -209,7 +209,7 @@ describe('hero model under each scope (item_206)', () => {
       return heroModel(s.missions, s.inbox, { registry: s.registry, agents: s.agents, parked: [] }, now)
     }
     expect(run('all').mood).toBe('fail')
-    expect(run('work')).toMatchObject({ mood: 'run', line: 'Two runs going, Sir.' })
+    expect(run('work')).toMatchObject({ mood: 'run', line: 'Two runs going.' })
     expect(run('perso').mood).toBe('fail')
   })
 })

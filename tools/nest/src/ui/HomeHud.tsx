@@ -75,7 +75,7 @@ export function HomeHud({ snap }: { snap: Snapshot }) {
           </span>
         </div>
         <div className="hpn-b">
-          {m.needs.length ? m.needs.slice(0, SHOWN).map((r, i) => <Need key={r.key} r={r} top={i === 0} n={i + 1} />) : <p className="hh-quiet">All quiet, Sir.</p>}
+          {m.needs.length ? m.needs.slice(0, SHOWN).map((r, i) => <Need key={r.key} r={r} top={i === 0} n={i + 1} />) : <p className="hh-quiet">All quiet.</p>}
           {m.needs.length > SHOWN && <Link href="/inbox" className="hh-more">{m.needs.length - SHOWN} more in Inbox ›</Link>}
         </div>
       </section>

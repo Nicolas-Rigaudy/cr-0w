@@ -23,7 +23,7 @@ describe('hero model', () => {
     expect(m.projects.length).toBe(new Set(missions.map((x) => x.project)).size)
     expect(m.projects[0].state).toBe('needs')
     expect(m.mood).toBe('fail') // the fixtures hold a failed run
-    expect(m.line).toMatch(/Sir\./)
+    expect(m.line).not.toMatch(/Sir/) // the greeting alone says Sir (item_289)
   })
 
   it('maps the holotable values from the fixtures', async () => {

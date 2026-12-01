@@ -532,7 +532,7 @@ function Summary({ p }: { p: Panes }) {
 
 // ---- panes ----
 const EMPTY: Record<PaneId, string> = {
-  needs: 'Nothing waits on you, Sir.', moving: 'Nothing runs.', queued: 'Nothing queued.', done: 'Nothing finished yet.',
+  needs: 'Nothing waits on you.', moving: 'Nothing runs.', queued: 'Nothing queued.', done: 'Nothing finished yet.',
 }
 
 // Kind icon of a unit; data-tag carries its text tag for themes that show tags (gundam).
@@ -752,7 +752,7 @@ function DeskLaptop({ d }: { d: D }) {
         <div className="mpanes">{PANE_IDS.map((id) => <Pane key={id} d={d} id={id} />)}</div>
         {d.unit
           ? <Detail d={d} w={d.unit} />
-          : <Deck n={5} title="Detail" cls="p-detail"><div className="empty dim">Nothing on the desk, Sir. Launch a task above.</div></Deck>}
+          : <Deck n={5} title="Detail" cls="p-detail"><div className="empty dim">Nothing on the desk. Launch a task above.</div></Deck>}
       </div>
       <LastReply d={d} />
     </div>

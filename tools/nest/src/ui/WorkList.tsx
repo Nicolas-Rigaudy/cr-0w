@@ -75,7 +75,7 @@ function Row({ w, now, open, act, compact }: { w: WorkItem; now: Date; open: (w:
 
 // The Desk work list (item_204 option A): one row per item, a mission's items on a
 // rail under its goal. `open` acts on a row (pick the agent, resume, open the mission).
-export function WorkList({ groups, now, open, act, compact, empty = 'Nothing on the desk, Sir.' }:
+export function WorkList({ groups, now, open, act, compact, empty = 'Nothing on the desk.' }:
   { groups: WorkGroup[]; now: Date; open: (w: WorkItem) => void; act?: ActOf; compact?: boolean; empty?: string }) {
   if (!groups.length) return <div className="sm">{empty}</div>
   return (

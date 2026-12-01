@@ -40,7 +40,7 @@ describe('work feed (item_204)', () => {
     const hero = heroModel(s.missions, s.inbox, heroLiveOf(s.sections), s.now)
     expect(hero.mood).toBe('fail')
     expect(hero.asks).toBe(c.needs)
-    expect(hero.line).toBe('Five asks wait on you, Sir. Two items failed.')
+    expect(hero.line).toBe('Five asks wait on you. Two items failed.')
   })
 
   it('maps every kind to a label and every state to a UI state', async () => {

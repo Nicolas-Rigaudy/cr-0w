@@ -1,10 +1,10 @@
 ## item_289_butler_says_sir_sparingly - Butler says Sir sparingly
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Draft
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 100%
 > Complexity: Small
 > Theme: nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -53,3 +53,11 @@ Read local/owner-prefs.md and local/prefs/design.md first. Work in a worktree un
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# Delivery
+- persona.md line 1: Sir in the first reply of a conversation or after a long pause, a refusal or bad news; never in two replies in a row; short acks carry none.
+- Nest copy: Sir only in the time greeting (`format.ts`). Dropped from `HomeHud.tsx`, `Home.tsx`, `Desk.tsx`, `WorkList.tsx`, `hero/model.ts`, the canned note in `data/butler.ts`. Fixtures keep one Sir reply.
+- Tests: `hero/model.test.ts` asserts the hero line has no Sir; `work.test.ts` and `scope.test.ts` updated. go test 361 passed, tsc clean, vitest 502 passed.
+- Live check (2026-12-01, conv t289, rebuilt core): five messages gave "Good morning, Sir. …", "It is 18:05…", "Very good.", "No background runs are going…", "Understood." Sir in one reply only (AC1).
+- AC3: memory `butler-is-cr-0w` says sparingly; no runbook mentioned Sir.
+- Note: the persona ships embedded in the crow-core binary. A persona change needs `go build -o crow-core .` in tools/crow-core before `crow core restart`.

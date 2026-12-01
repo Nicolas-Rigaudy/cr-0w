@@ -184,14 +184,14 @@ export function heroModel(missions: Mission[], inbox: InboxItem[], live: HeroLiv
   projects.sort((a, b) => Number(!!a.quiet) - Number(!!b.quiet) || RANK[a.state] - RANK[b.state] || (b.wait ?? 0) - (a.wait ?? 0) || a.name.localeCompare(b.name))
 
   const parts: string[] = []
-  if (asking) parts.push(`${word(asking)} ${asking === 1 ? 'ask waits' : 'asks wait'} on you, Sir.`)
+  if (asking) parts.push(`${word(asking)} ${asking === 1 ? 'ask waits' : 'asks wait'} on you.`)
   const failed = live.work
     ? live.work.filter((w) => w.state === 'failed').map((w) => w.title)
     : missions.filter((m) => uiState(m, inbox) === 'failed').map(title)
   if (failed.length === 1) parts.push(`${failed[0]} failed.`)
   else if (failed.length) parts.push(`${word(failed.length)} ${live.work ? 'items' : 'runs'} failed.`)
-  if (!parts.length && working) parts.push(`${word(working)} ${working === 1 ? 'run' : 'runs'} going, Sir.`)
-  if (!parts.length) parts.push('All quiet, Sir.')
+  if (!parts.length && working) parts.push(`${word(working)} ${working === 1 ? 'run' : 'runs'} going.`)
+  if (!parts.length) parts.push('All quiet.')
 
   return { mood, asks: asking, line: parts.join(' '), projects }
 }

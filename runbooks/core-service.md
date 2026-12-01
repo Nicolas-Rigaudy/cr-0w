@@ -7,7 +7,7 @@
 2. `bin/crow core install`: writes `~/.config/systemd/user/crow-core.service` under the real home (cdx sandboxes HOME), enables and restarts it, runs `tailscale serve --bg --https=443 http://127.0.0.1:8787`.
 3. Linger keeps the unit up after logout: `loginctl enable-linger <user>` (install prints the hint when it is off).
 4. `bin/crow core status`: unit state, listen address, socket, Nest dir, `tailscale serve status`.
-5. After rebuilding the binary (any `bin/crow core|mission|inbox` call rebuilds when Go sources are newer): `bin/crow core restart`.
+5. After rebuilding the binary (any `bin/crow core|mission|inbox` call rebuilds when Go sources are newer): `bin/crow core restart`. Embedded files (`internal/butler/persona.md`) do not count: after editing one, run `go build -o crow-core .` in `tools/crow-core` first.
 
 ## Access rules
 - TCP `127.0.0.1:8787` needs the `Tailscale-User-Login` header equal to the owner login. tailscale serve sets it for tailnet requests. The login comes from `serve.owner_login` in the config, else from `tailscale status --json`.

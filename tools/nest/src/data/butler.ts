@@ -134,7 +134,7 @@ export function fixtureButler(now: Date, seed: ButlerMsg[] = [], asks: ButlerAsk
       v.msgs.push(m)
       v.busy = true
       setTimeout(() => {
-        v.msgs.push({ seq: ++v.seq, ts, role: 'crow', text: 'Noted, Sir. Nothing else waits on you.', account: v.account ?? 'auto' })
+        v.msgs.push({ seq: ++v.seq, ts, role: 'crow', text: 'Noted. Nothing else waits on you.', account: v.account ?? 'auto' })
         v.busy = false
       }, 400)
       return m

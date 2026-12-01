@@ -70,7 +70,7 @@ function Needs({ m }: { m: HomeModel }) {
           <span className="t"><b>{r.title}</b><span>{r.sub}</span></span>
           <Link href={r.href} className={`btn p sm${r.answer ? ' ans' : ''}`}>{r.action}</Link>
         </div>
-      )) : <div className="empty">All quiet, Sir.</div>}
+      )) : <div className="empty">All quiet.</div>}
     </section>
   )
 }
@@ -118,8 +118,8 @@ function HomeCompact({ snap }: { snap: Snapshot }) {
   const m = homeModel(snap)
   const c = homeCounts(snap)
   const say = c.needs
-    ? `${c.needs} need you, Sir. ${c.working} working.`
-    : c.working ? `Nothing needs you, Sir. ${c.working} working.` : 'All quiet, Sir.'
+    ? `${c.needs} need you. ${c.working} working.`
+    : c.working ? `Nothing needs you. ${c.working} working.` : 'All quiet.'
   if (inner) return <HomeFold snap={snap} say={say} />
   const holo = HERO === 'none' ? null : <div className="hwrap"><HeroSlot snap={snap} missions={missions} inbox={inbox} now={now} say={say} sections={snap.sections} /></div>
   return (
