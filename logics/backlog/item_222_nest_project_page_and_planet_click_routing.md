@@ -8,7 +8,7 @@
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
-> Indicators reviewed: 2026-11-26 14:28:59
+> Indicators reviewed: 2026-12-01 14:58:36
 
 # AI Context
 - Summary: Clicking a planet opens the one thing that waits (question or running session) when there is exactly one, else a new Project page. On a group planet (Circle) a moon opens its member project, a second click on the planet opens the group page.
@@ -31,7 +31,8 @@
   - Added 2026-11-26 (req_073): the owner's unfinished ticket work, started on 2026-11-25 and not finished, showed nowhere in Nest.
   - Group page: one row per member (state, counts), sorted by urgency, plus the merged What needs you list.
   - Hero card `open →`, keyboard Enter and the hero list use the same rule.
-  - Mockups first: phone (cover, inner) and laptop, two options each, owner picks, then build one screen at a time.
+  - Added 2026-12-01 (req_075): the page also shows the project roadmap (milestones with progress, Now / Next / Later lanes of requests) and the ranked Ready items, each with Start (item_330). Work projects show Jira sprint and epics, the team roadmap link and Logics slices (item_327). Data from the `portfolio` section (item_326).
+  - Mockups come from item_328 (project page layout); build after the overview (item_329).
 - Out:
   - New core routes beyond filtering `/api/state/work` by project (add a `project` filter only if the client filter is too slow).
   - Missions board itself (item_190).
@@ -49,10 +50,12 @@
 # Dependencies
 - item_204 work feed (done). Moon hit-testing from item_221 placement.
 - item_307 in-flight data for the In flight section.
+- item_326 portfolio data, item_328 approved board, item_330 start sheet.
 
 # Links
 - Request: req_063_nest_pages_and_inbox_as_the_home_for_everything_that_waits.
 - Request: req_073_nest_shows_what_needs_doing_per_project_unfinished_work_included.
+- Request: req_075_nest_projects_page_portfolio_roadmap_and_start.
 
 # Priority
 - Priority: High

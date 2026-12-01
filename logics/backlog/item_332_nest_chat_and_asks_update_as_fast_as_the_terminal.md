@@ -1,0 +1,65 @@
+## item_332_nest_chat_and_asks_update_as_fast_as_the_terminal - Nest chat and asks update as fast as the terminal
+> From version: 1.0.0
+> Schema version: 1.0
+> Status: Ready
+> Understanding: 80%
+> Confidence: 75%
+> Progress: 0%
+> Complexity: Medium
+> Theme: Nest
+> Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+
+# AI Context
+- Summary: Chat messages and ask questions reach Nest seconds after the terminal, and an answered ask can show again. Push updates instead of polling, and hide an answered ask at once.
+- Keywords: nest, chat, ask dock, poll, latency, sse, stream, lag
+- Use when: Nest chat or ask lag, an ask shown twice.
+- Skip when: the Projects pages (req_075).
+
+# Problem
+- Owner 2026-12-01: asks from Nest are slow and sometimes laggy, they seem to ask again, and normal messages are slower than the terminal.
+- Findings:
+  - The chat polls every 3 s (`tools/nest/src/data/useConversation.ts:8` CHAT_POLL). The terminal view polls every 1 s (`ui/Terminal.tsx:11`).
+  - The ask comes from `agent.prompt` in the work data, which polls every 5 s (`data/api.ts:261`). A new question can take up to 5 s to show.
+  - After an answer, `sendAsk` (`screens/Chat.tsx:178`) calls `refresh()` once. If core has not cleared the prompt yet, the same ask comes back and the dock shows it again until the next 5 s poll. That is the "asks again" effect.
+
+# Scope
+- In:
+  - The dock hides an answered prompt id locally until the data shows another prompt or none (quick fix, unit tested).
+  - While a session is live or a prompt is open, chat and work data refresh fast (1 s or less) and slow down when idle, as `useButler` already does.
+  - Use the core SSE section stream (item_146) for `work` and the conversation tail when it carries them, with polling as the fallback.
+  - Measure before and after: the time from a terminal line to Nest, and from an ask to the dock, on the phone over the tailnet.
+- Out:
+  - Chat layout changes.
+
+# Acceptance criteria
+- AC1: An answered ask never shows again (test with a stale refresh fixture).
+- AC2: A new ask shows in Nest within 1.5 s of the terminal; a chat line within 1.5 s (measured, numbers in Notes).
+- AC3: An idle Nest does not poll faster than today (check in the network panel).
+- AC4: tsc, vitest and audit:scroll pass; live on the tailnet.
+
+# AC Traceability
+- Owner note 2026-12-01 -> this slice. Proof: An answered ask never shows again.
+
+# Decision framing
+- Product framing: Not needed
+- Architecture framing: Not needed
+
+# Links
+- Product brief(s): (none yet)
+- Architecture decision(s): (none yet)
+- Request: (owner side note 2026-12-01, no request)
+- Primary task(s): (none yet)
+
+# Dependencies
+- item_146 SSE section stream (reuse it when it covers work and conversations).
+
+# Priority
+- Priority: High
+- Rationale: The owner answers sessions from Nest every day. AC1 is a small fix and can go first.
+
+# Notes
+- Chat.tsx is not touched by the parallel MR session (Desk.tsx and deskPanes.ts are).
+
+# Executions
+| When | Runner | Run id | Title | State | PR | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
