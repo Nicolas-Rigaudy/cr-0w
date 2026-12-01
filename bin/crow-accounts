@@ -123,7 +123,11 @@ def pick(cfg, on_busy, scope=None, provider=None):
                  if runs[a["name"]] != provider and a["policy"] != "never"]
         accts = [a for a in accts if runs[a["name"]] == provider]
     st = crow_lib.pick_accounts(accts, rows, None, datetime.now().astimezone(), scope)
-    p = crow_lib.launch_pick(st, crow_lib.live_sessions(), default)
+    live = crow_lib.live_sessions()
+    if on_busy == "fail":  # cdx refuses a second session without a terminal: a live account is no candidate
+        other += [{"name": a["name"], "why": "live session"} for a in st["accounts"] if a["name"] in live]
+        st = {**st, "accounts": [a for a in st["accounts"] if a["name"] not in live]}
+    p = crow_lib.launch_pick(st, live, default)
     skipped = "; ".join(f"{s['name']}: {s['why']}" for s in other + p["skipped"])
     name = p["account"]
     if provider and not st["accounts"]:

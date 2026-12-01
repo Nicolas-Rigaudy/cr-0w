@@ -30,7 +30,7 @@ func TestButlerPickAsksForAClaudeAccount(t *testing.T) {
 		t.Fatalf("got %q %v", got, err)
 	}
 	args, _ := os.ReadFile(log)
-	if !strings.Contains(string(args), "pick --on-busy fail --provider claude") {
+	if !strings.Contains(string(args), "pick --on-busy allow --provider claude") {
 		t.Fatalf("args %q", args)
 	}
 }

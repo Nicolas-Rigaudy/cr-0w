@@ -26,8 +26,9 @@ var butlerPersona []byte
 
 var accountName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}$`)
 
-// butlerPickArgs picks the auto account among the accounts claude runs: the butler drives `claude -p`.
-var butlerPickArgs = []string{"pick", "--on-busy", "fail", "--provider", "claude"}
+// butlerPickArgs picks the auto account among the accounts claude runs: the butler drives `claude -p`,
+// so a live session on the account is no block (allow).
+var butlerPickArgs = []string{"pick", "--on-busy", "allow", "--provider", "claude"}
 
 // butlerManager builds the manager, or nil (logged) when claude or the cdx profiles are
 // missing: the rest of the core serves without the butler.

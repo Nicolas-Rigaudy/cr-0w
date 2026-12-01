@@ -13,7 +13,7 @@ cmd = sys.argv[1:2]
 if cmd == ["status"]:
     print(json.dumps({"rows": state["rows"]}))
 elif cmd == ["sessions"]:
-    print(json.dumps({"sessions": []}))
+    print(json.dumps({"sessions": [{"session": n, "active": True} for n in state.get("live", [])]}))
 elif cmd == ["configs"]:
     print(json.dumps({"sessions": []}))
 """
@@ -40,10 +40,10 @@ def pick(hub, tmp_path):
     state = tmp_path / "state.json"
     env = {"PATH": f"{d}:/usr/bin:/bin", "FAKE_STATE": str(state)}
 
-    def go(accounts, rows, *args):
+    def go(accounts, rows, *args, live=()):
         (home / "local/accounts.yaml").write_text(yaml.safe_dump({"default": accounts[0], "accounts": [
             {"name": n, "policy": "use"} for n in accounts]}))
-        state.write_text(json.dumps({"rows": rows}))
+        state.write_text(json.dumps({"rows": rows, "live": list(live)}))
         return run(hub, "crow-accounts", *args, env=env)
     return go
 
@@ -78,3 +78,23 @@ def test_butler_pick_with_only_codex_accounts_fails_with_the_reason(pick):
 def test_unknown_provider_is_a_usage_error(pick):
     r = pick(["cl"], [row("cl", "claude")], "pick", "--provider", "gemini")
     assert r.returncode == 1 and "crow-accounts pick" in r.stderr
+
+
+def test_on_busy_fail_skips_an_account_with_a_live_session(pick):
+    # cdx refuses a second session without a terminal: Nest's auto start must not pick a busy account.
+    r = pick(["cl", "cl2"], [row("cl", "claude"), row("cl2", "claude", 40)], "pick", "--on-busy", "fail", live=["cl"])
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.split()[-1] == "cl2"
+
+
+def test_on_busy_fail_with_every_account_busy_says_why(pick):
+    r = pick(["cl"], [row("cl", "claude")], "pick", "--on-busy", "fail", live=["cl"])
+    assert r.returncode != 0
+    assert "cl: live session" in r.stderr
+
+
+def test_butler_pick_still_takes_a_busy_account(pick):
+    # The butler drives claude -p, which a live cdx session does not block.
+    r = pick(["cl"], [row("cl", "claude")], *butler_pick_args(), live=["cl"])
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.split()[-1] == "cl"
