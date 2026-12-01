@@ -54,6 +54,8 @@
 - item_299_core_review_endpoints_over_crow_review_run
 - item_300_mrs_review_tab_mockup_options (parallel with 299, needs the owner's pick)
 - item_301_mrs_review_tab_build (after 299 and 300)
+- item_314_review_on_one_page_with_the_send_batch (after 301; mockup OK first)
+- item_315_review_fixes_in_one_commit_pushed_only_on_click (after 314)
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
