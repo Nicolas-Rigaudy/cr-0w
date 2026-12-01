@@ -8,6 +8,7 @@
 > Complexity: low
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-01 14:40:07
 
 # AI Context
 - Summary: MR units leave the Desk needs-you pane; one summary line counts them and opens the MRs screen.
