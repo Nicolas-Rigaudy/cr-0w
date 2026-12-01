@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""crow-pptx-slim SRC DST: copy a pptx with large opaque PNGs re-encoded as JPEG (max 2400 px, q85).
+
+Renames each converted part to .jpg and updates the rels and content types. Images with transparency stay PNG.
+Use it for a sending copy of a heavy deck; check renders against the original before sending.
+"""
+import io, re, sys, zipfile
+from PIL import Image
+src, dst = sys.argv[1], sys.argv[2]
+zin = zipfile.ZipFile(src)
+renamed, data = {}, {}
+for i in zin.infolist():
+    b = zin.read(i)
+    n = i.filename
+    if n.startswith("ppt/media/") and n.lower().endswith(".png") and len(b) > 400_000:
+        im = Image.open(io.BytesIO(b))
+        if im.mode in ("RGBA", "LA", "P"):
+            a = im.convert("RGBA").getchannel("A")
+            if a.getextrema()[0] < 255:
+                data[n] = b; continue
+        im = im.convert("RGB")
+        if max(im.size) > 2400:
+            im.thumbnail((2400, 2400), Image.LANCZOS)
+        out = io.BytesIO(); im.save(out, "JPEG", quality=85, optimize=True)
+        if out.tell() < len(b) * 0.8:
+            new = n[:-4] + ".jpg"
+            renamed[n.split("/")[-1]] = new.split("/")[-1]
+            data[new] = out.getvalue(); continue
+    data[n] = b
+for n in list(data):
+    if n.endswith(".rels"):
+        s = data[n].decode()
+        for a, b in renamed.items():
+            s = re.sub(r'(Target="[^"]*/)' + re.escape(a) + '"', r'\g<1>' + b + '"', s)
+        data[n] = s.encode()
+ct = data["[Content_Types].xml"].decode()
+if 'Extension="jpg"' not in ct:
+    ct = ct.replace("<Default ", '<Default Extension="jpg" ContentType="image/jpeg"/><Default ', 1)
+data["[Content_Types].xml"] = ct.encode()
+with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as z:
+    z.writestr("[Content_Types].xml", data.pop("[Content_Types].xml"))
+    for n, b in data.items():
+        z.writestr(n, b, zipfile.ZIP_STORED if n.endswith((".jpg", ".png", ".jpeg")) else zipfile.ZIP_DEFLATED)
+print(len(renamed), "images converted")

@@ -8,6 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+import yaml
 
 REPO = Path(__file__).resolve().parents[1]
 BIN = REPO / "bin" / "crow-mail-draft"
@@ -246,6 +247,74 @@ def test_graph_creates_reply_all_then_one_body_update_and_never_sends(tmp_path, 
     assert 'id="crow-reply"' in fake.body
 
 
+
+def test_graph_new_mail_with_a_large_attachment_uses_an_upload_session(tmp_path, cfg):
+    big = tmp_path / "deck.pptx"
+    big.write_bytes(b"x" * (M.GraphBackend.MAX_ATTACHMENT + M.GraphBackend.CHUNK + 5))
+    (tmp_path / "small.pdf").write_bytes(b"%PDF")
+    calls, state = [], {"body": "", "files": []}
+
+    def opener(req, timeout):
+        method, url = req.get_method(), req.full_url
+        calls.append((method, url, dict(req.headers)))
+        if url.startswith("https://upload.test"):
+            state["bytes"] = state.get("bytes", 0) + len(req.data)
+            value = {}
+        elif method == "POST" and url.endswith("/me/messages"):
+            data = json.loads(req.data)
+            state["body"] = data["body"]["content"]
+            state["to"] = data["toRecipients"]
+            value = {"id": "N1"}
+        elif url.endswith("/createUploadSession"):
+            state["files"].append(json.loads(req.data)["AttachmentItem"]["name"])
+            value = {"uploadUrl": "https://upload.test/s"}
+        elif method == "POST" and url.endswith("/attachments"):
+            state["files"].append(json.loads(req.data)["name"])
+            value = {}
+        elif "/attachments" in url:
+            value = {"value": [{"name": n} for n in state["files"]]}
+        elif req.headers.get("Prefer"):
+            value = {"body": {"content": M.html_text(state["body"])}}
+        else:
+            value = {"body": {"content": state["body"]}, "isDraft": True, "webLink": "https://example.test/n"}
+        raw = json.dumps(value).encode()
+        return SimpleNamespace(read=lambda: raw)
+
+    class Ctx:
+        def __init__(self, r):
+            self.r = r
+
+        def __enter__(self):
+            return self.r
+
+        def __exit__(self, *a):
+            return False
+
+    g = M.GraphBackend({**cfg, "draft_backend": "graph"}, token="t", opener=lambda r, timeout: Ctx(opener(r, timeout)))
+    path = tmp_path / "new.yaml"
+    path.write_text(yaml.safe_dump({"to": ["a@example.com"], "subject": "Deck", "text": "Bonjour,\nCi-joint.",
+                                    "signature": "none", "attachments": ["deck.pptx", "small.pdf"]}))
+    out = M.cmd_save(path, cfg, g)
+    assert out["ok"], out["checks"]
+    assert state["bytes"] == big.stat().st_size
+    assert state["to"] == [{"emailAddress": {"address": "a@example.com"}}]
+    uploads = [c for c in calls if c[1].startswith("https://upload.test")]
+    assert len(uploads) == 2 and all("Authorization" not in h for _, _, h in uploads)
+    assert not any("send" in c[1].lower() for c in calls)
+
+
+def test_new_mail_draft_refusals(tmp_path):
+    p = tmp_path / "n.yaml"
+    for data in ({"to": ["a@example.com"], "text": "x"},
+                 {"to": ["bad"], "subject": "S", "text": "x"},
+                 {"to": ["a@example.com"], "message_id": "M1", "subject": "S", "text": "x"}):
+        p.write_text(yaml.safe_dump(data))
+        with pytest.raises(M.Refused):
+            M.load_draft(p)
+    p.write_text(yaml.safe_dump({"to": ["a@example.com"], "subject": "S", "text": "x"}))
+    assert M.load_draft(p)["new"] is True
+
+
 def test_connector_queues_a_request_and_check_reads_the_readback(tmp_path, cfg):
     cfg = {**cfg, "draft_backend": "connector"}
     path = draft_file(tmp_path, recipients=["a@corp.test"])
@@ -344,3 +413,10 @@ def test_record_prunes_logs_older_than_the_retention(tmp_path, cfg):
     M.record(cfg, "new", {"ok": True})
     names = [p.name for p in old.glob("*.json")]
     assert "20000101-000000-old.json" not in names and len(names) == 1
+
+
+def test_body_check_ignores_plain_text_list_bullets():
+    readback = {"html": "<ul><li>un</li><li>deux</li></ul>", "body_text": "Intro * un * deux", "attachments": [],
+                "is_draft": True, "sent": False}
+    expected = {"body_text": "Intro un deux", "signature": [], "attachments": []}
+    assert by_name(M.run_checks(readback, expected))["body_visible"]

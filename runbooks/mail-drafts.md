@@ -24,6 +24,18 @@ cc: []
 ```
 `html:` replaces `text:` for formatted bodies. `bin/crow-mail-draft save draft.yaml` writes the draft and prints the checks; `--json` for the payload. Exit 1 means a check failed: open the draft in Outlook before anything else.
 
+## New mail (graph backend)
+Give `to:` and `subject:` instead of `message_id`. The draft is created with `POST /me/messages`; `mode` is ignored.
+```yaml
+to: [someone@example.com]
+subject: The subject
+signature: internal
+html: |
+  <p>Hello,</p>
+attachments: [deck.pptx]
+```
+Attachments over 3 MB go through an upload session. The mailbox caps a whole message near 35 MB: the upload fails past that point and leaves a partial draft (delete it with `delete-draft`). For a heavy deck, send a copy with photos re-encoded as JPEG (`bin/crow-pptx-slim SRC DST`, then compare renders) or a link.
+
 ## Checks after the write
 | Check | Fails when |
 | --- | --- |

@@ -2,6 +2,7 @@
 """crow-mail-draft: save one reply draft in the mailbox through a configurable backend, then check it. Never sends.
 
   crow-mail-draft save FILE [--json]            write the draft described by FILE, read it back, run the checks
+                                                (a reply when FILE has message_id, a new mail when it has to: and subject:)
   crow-mail-draft check FILE --readback R.json  run the checks on a readback another session wrote (connector backend)
   crow-mail-draft probe                         com: is classic Outlook reachable (read only)
   crow-mail-draft inbox [--limit N]             com: newest inbox summaries (read only)
@@ -15,6 +16,8 @@ Config: local/mail.yaml (docs/mail.example.yaml). draft_backend: graph | com | c
 Draft file (YAML or JSON): message_id, store_id (com, optional), mode (all | sender, default all),
   html or text, signature (auto | internal | external | none, default auto), cc [addresses], attachments [paths],
   recipients [addresses] (connector backend with signature auto: it cannot read the original message).
+New mail (graph backend only): to [addresses] and subject instead of message_id; mode is ignored.
+  Graph attachments over 3 MB go through an upload session (150 MB max per file).
 Signature lines in local/mail.yaml are text, or {image: PATH, width: PX, alt: TEXT} for an inline image
   (PATH relative to the data home); the image goes in as an inline attachment.
 Checks: body_visible, signature_once, no_native_signature, attachments, still_draft, not_sent.
@@ -149,8 +152,18 @@ def load_draft(path):
         raise Refused(f"cannot read draft file: {e}")
     if not isinstance(data, dict):
         raise Refused("draft file must be a mapping")
-    if not isinstance(data.get("message_id"), str) or not data["message_id"].strip():
-        raise Refused("message_id is required")
+    data.setdefault("to", [])
+    if data.get("message_id") is not None or not data["to"]:
+        if not isinstance(data.get("message_id"), str) or not data["message_id"].strip():
+            raise Refused("message_id is required (or to: and subject: for a new mail)")
+        if data["to"]:
+            raise Refused("give message_id (reply) or to: (new mail), not both")
+    else:
+        if not isinstance(data["to"], list):
+            raise Refused("to must be a list")
+        if not isinstance(data.get("subject"), str) or not data["subject"].strip():
+            raise Refused("a new mail needs a subject")
+        data["new"] = True
     if bool(data.get("html")) == bool(data.get("text")):
         raise Refused("give exactly one of html or text")
     data.setdefault("mode", "all")
@@ -163,9 +176,10 @@ def load_draft(path):
         raise Refused("signature must be one of: " + ", ".join(SIGNATURES))
     if not all(isinstance(data[k], list) for k in ("cc", "attachments")):
         raise Refused("cc and attachments must be lists")
-    for address in data["cc"]:
-        if not re.fullmatch(r"[^\s<>@;]+@[^\s<>@;]+\.[^\s<>@;]+", str(address)):
-            raise Refused(f"invalid cc address: {address}")
+    for key in ("to", "cc"):
+        for address in data[key]:
+            if not re.fullmatch(r"[^\s<>@;]+@[^\s<>@;]+\.[^\s<>@;]+", str(address)):
+                raise Refused(f"invalid {key} address: {address}")
     base = path.resolve().parent
     data["attachments"] = [str((base / a).resolve()) for a in data["attachments"]]
     return data
@@ -263,6 +277,9 @@ def run_checks(readback, expected):
     def add(name, ok, detail):
         out.append({"name": name, "ok": bool(ok), "detail": detail})
 
+    # Plain-text renderings mark list items with "*" or "-": drop the markers before comparing.
+    unbulleted = squash(re.sub(r"(?:^|(?<=\s))[*\u2022\u00b7-](?=\s)", " ", text))
+    text = text if body in text else unbulleted
     add("body_visible", body and body in text, "reply text found in the draft" if body in text else "reply text missing from the draft")
     if sig or cids:
         # Count inside the reply wrapper when present: the quote header repeats names ("To: First Last").
@@ -335,6 +352,8 @@ class ComBackend:
             Path(path).unlink(missing_ok=True)
 
     def recipients(self, draft):
+        if draft.get("new"):
+            raise Refused("new mail drafts need the graph backend")
         source = self.call("body", entry_id=draft["message_id"], store_id=draft.get("store_id"))
         rows = [source.get("from") or {}, *source.get("to", []), *source.get("cc", [])]
         if draft["mode"] == "sender":
@@ -357,6 +376,8 @@ class GraphBackend:
     name = "graph"
     BASE = "https://graph.microsoft.com/v1.0"
     MAX_ATTACHMENT = 3 * 1024 * 1024
+    MAX_UPLOAD = 150 * 1024 * 1024
+    CHUNK = 320 * 1024 * 12            # upload chunks must be multiples of 320 KiB
 
     def __init__(self, cfg, token=None, opener=None):
         self.cfg = cfg
@@ -384,14 +405,71 @@ class GraphBackend:
             raise BackendError(f"Graph {method} failed: {e}", write)
 
     def recipients(self, draft):
+        if draft.get("new"):
+            return list(draft["to"]) + list(draft["cc"])
         m = self.request("GET", f"/me/messages/{draft['message_id']}?$select=from,toRecipients,ccRecipients")
         rows = [m.get("from") or {}] + ([] if draft["mode"] == "sender" else (m.get("toRecipients") or []) + (m.get("ccRecipients") or []))
         return [(r.get("emailAddress") or {}).get("address", "") for r in rows] + list(draft["cc"])
 
+    def upload(self, did, path):
+        """One attachment over 3 MB: upload session, then chunked PUTs to the pre-authorised URL (no bearer)."""
+        size = path.stat().st_size
+        session = self.request("POST", f"/me/messages/{did}/attachments/createUploadSession", {
+            "AttachmentItem": {"attachmentType": "file", "name": path.name, "size": size}}, write=True)
+        url = session["uploadUrl"]
+        with path.open("rb") as f:
+            start = 0
+            while start < size:
+                chunk = f.read(self.CHUNK)
+                end = start + len(chunk) - 1
+                req = urllib.request.Request(url, chunk, method="PUT", headers={
+                    "Content-Type": "application/octet-stream", "Content-Length": str(len(chunk)),
+                    "Content-Range": f"bytes {start}-{end}/{size}"})
+                try:
+                    with self.opener(req, timeout=120) as r:
+                        r.read()
+                except OSError as e:
+                    raise BackendError(f"Graph upload of {path.name} failed at byte {start}: {e}", True)
+                start = end + 1
+
+    def attach(self, did, p):
+        path = Path(p)
+        if path.stat().st_size > self.MAX_ATTACHMENT:
+            return self.upload(did, path)
+        self.request("POST", f"/me/messages/{did}/attachments", {
+            "@odata.type": "#microsoft.graph.fileAttachment", "name": path.name,
+            "contentBytes": base64.b64encode(path.read_bytes()).decode()}, write=True)
+
+    def write_new(self, draft, html_body):
+        created = self.request("POST", "/me/messages", {
+            "subject": draft["subject"],
+            "body": {"contentType": "html", "content": '<div id="crow-reply">' + html_body + "</div>"},
+            "toRecipients": [{"emailAddress": {"address": a}} for a in draft["to"]],
+            "ccRecipients": [{"emailAddress": {"address": a}} for a in draft["cc"]]}, write=True)
+        did = created["id"]
+        try:
+            self.attach_all(did, draft)
+        except BackendError as e:
+            raise BackendError(f"{e} (draft {did} created, check it before retrying)", True)
+        value = self.readback(did)
+        value["quoted_text"] = ""
+        return value
+
+    def attach_all(self, did, draft):
+        for p in draft["attachments"]:
+            self.attach(did, p)
+        for img in draft.get("_inline") or []:
+            self.request("POST", f"/me/messages/{did}/attachments", {
+                "@odata.type": "#microsoft.graph.fileAttachment", "name": img["name"], "isInline": True,
+                "contentId": img["cid"], "contentBytes": base64.b64encode(Path(img["path"]).read_bytes()).decode()},
+                write=True)
+
     def write(self, draft, html_body):
         for p in draft["attachments"]:
-            if Path(p).stat().st_size > self.MAX_ATTACHMENT:
-                raise Refused(f"attachment over 3 MB, not supported by the graph backend: {Path(p).name}")
+            if Path(p).stat().st_size > self.MAX_UPLOAD:
+                raise Refused(f"attachment over 150 MB, too large for Graph: {Path(p).name}")
+        if draft.get("new"):
+            return self.write_new(draft, html_body)
         mid = draft["message_id"]
         source_text = self.request("GET", f"/me/messages/{mid}?$select=body", headers={"Prefer": 'outlook.body-content-type="text"'})
         verb = "createReplyAll" if draft["mode"] == "all" else "createReply"
@@ -406,15 +484,7 @@ class GraphBackend:
             if draft["cc"]:
                 patch["ccRecipients"] = (created.get("ccRecipients") or []) + [{"emailAddress": {"address": a}} for a in draft["cc"]]
             self.request("PATCH", f"/me/messages/{did}", patch, write=True)
-            for p in draft["attachments"]:
-                self.request("POST", f"/me/messages/{did}/attachments", {
-                    "@odata.type": "#microsoft.graph.fileAttachment", "name": Path(p).name,
-                    "contentBytes": base64.b64encode(Path(p).read_bytes()).decode()}, write=True)
-            for img in draft.get("_inline") or []:
-                self.request("POST", f"/me/messages/{did}/attachments", {
-                    "@odata.type": "#microsoft.graph.fileAttachment", "name": img["name"], "isInline": True,
-                    "contentId": img["cid"], "contentBytes": base64.b64encode(Path(img["path"]).read_bytes()).decode()},
-                    write=True)
+            self.attach_all(did, draft)
         except BackendError as e:
             raise BackendError(f"{e} (draft {did} created, check it before retrying)", True)
         value = self.readback(did)
@@ -449,6 +519,8 @@ class ConnectorBackend:
         return draft.get("recipients")
 
     def write(self, draft, html_body):
+        if draft.get("new"):
+            raise Refused("new mail drafts need the graph backend")
         directory = state_dir(self.cfg) / "connector"
         directory.mkdir(parents=True, exist_ok=True, mode=0o700)
         stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
