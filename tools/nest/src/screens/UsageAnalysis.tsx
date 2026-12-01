@@ -4,7 +4,7 @@ import {
   bars, bySession, cut, dayLimits, dayShort, daySummary, limitAccounts, localDay, modelName, modelsOf, PERIODS,
   periodLabel, sessionsIn, sumGroups, TABS, tok, topRuns, UNITS, usd, type Period, type Tab, type Unit,
 } from '../data/usageView'
-import { useQuery } from '../router'
+import { useKeepQuery, useQuery } from '../router'
 import { Deck } from './Mrs'
 import { COLORS, DayChart, HBars, Legend } from './usageCharts'
 
@@ -37,6 +37,7 @@ export function Analysis({ data, lim, now, period, setPeriod, phone }: AnalysisP
   const q = useQuery()
   const [tab, setTab] = useState<Tab>(TABS.find(([k]) => k === q.get('tab'))?.[0] ?? 'day')
   const [unit, setUnit] = useState<Unit>(UNITS.find(([k]) => k === q.get('unit'))?.[0] ?? 'usd')
+  useKeepQuery({ tab: tab === 'day' ? null : tab, unit: unit === 'usd' ? null : unit })
   const all = data.cost.data?.by_day ?? []
   const days = cut(all, period)
   const sess = sessionsIn(data.sessions, days)

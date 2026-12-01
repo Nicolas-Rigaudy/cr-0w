@@ -1546,6 +1546,9 @@
   [data-theme='gundam'] .og.og-lp.mg-lp.mr-lp { grid-template-columns: 380px minmax(0, 1fr); }
 }
 [data-theme='gundam'] .mr-rail { min-width: 0; }
+[data-theme='gundam'] .mr-nav .mg-tabs { flex-direction: column; padding: 4px 0; background: none; }
+[data-theme='gundam'] .mr-nav .mg-tabs button { justify-content: space-between; padding: 7px 14px; }
+[data-theme='gundam'] .mr-nav .mg-tabs button.on { box-shadow: inset 2px 0 0 var(--accent); background: var(--row); }
 [data-theme='gundam'] .mr-work { gap: 16px; }
 [data-theme='gundam'] .mr-work .og-ph { margin: 0 0 10px; font: 700 20px / 1.3 var(--font-head); }
 [data-theme='gundam'] .mr-work .og-ph .pc { display: inline; }

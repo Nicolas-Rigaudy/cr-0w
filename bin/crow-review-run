@@ -405,12 +405,14 @@ def review_worktree(project_path, number, branch, force=False):
     return wt
 
 
-def dispatch(project, label, prompt, model, power, cwd=None, continue_run=None, permission="review", isolate=False, account=None):
+def dispatch(project, label, prompt, model, power, cwd=None, continue_run=None, permission="review", isolate=False, account=None,
+             kind="review"):
     """crow-runs dispatch (review permission unless told); returns the full run id.
+    kind picks the run's tool sandbox: review reads only, apply needs task (Edit, Write, git commit).
     With continue_run, cdx pins the parent's model and effort, so none are passed (and an isolated parent's
     sandbox: crow-runs isolates the continuation itself)."""
     args = [str(BIN / "crow-runs"), "dispatch", project, label, "--prompt-file", str(prompt)]
-    args += ["--kind", "review"] + (["--continue-run", continue_run] if continue_run else ["--model", model, "--power", power])
+    args += ["--kind", kind] + (["--continue-run", continue_run] if continue_run else ["--model", model, "--power", power])
     args += ["--permission", permission] if permission else []
     args += ["--cwd", str(cwd)] if cwd else []
     args += ["--isolate"] if isolate else []
@@ -503,7 +505,8 @@ def sync(repo, number, lookup=None, message=None, checks=None):
 def todo(doc):
     """Findings the apply run acts on: chat notes in any mode, accepted and edited ones in self mode,
     accepted and edited threads that carry a fix in threads mode (edited there means the reply was
-    rewritten). A finding already handled for the same decision and note is left out."""
+    rewritten). A finding already handled for the same decision and note is left out, unless that
+    attempt failed: a failed one is retried."""
     mode = doc.get("mode")
     def wanted(f):
         if f.get("state") == "chat":
@@ -512,7 +515,8 @@ def todo(doc):
             return False
         return mode == "self" or (mode == "threads" and bool(f.get("fix")))
     return [f for f in doc.get("findings") or []
-            if wanted(f) and (f.get("apply") or {}).get("for") != [f["state"], f.get("note", "")]]
+            if wanted(f) and ((f.get("apply") or {}).get("for") != [f["state"], f.get("note", "")]
+                              or (f.get("apply") or {}).get("status") == "failed")]
 
 
 def apply_prompt(doc, items):
@@ -643,7 +647,7 @@ def apply(repo, number, run_dispatch=None):
     asked = {f["id"]: [f["state"], f.get("note", "")] for f in items}
     try:
         run_id = (run_dispatch or dispatch)(doc["project"], f"apply-{number}", prompt, None, None,
-                                            cwd=doc.get("worktree") or None, continue_run=parent, permission=None)
+                                            cwd=doc.get("worktree") or None, continue_run=parent, permission=None, kind="task")
     except SystemExit as e:
         reason = str(e.code or "dispatch failed")
         if "continue_run" in reason:

@@ -48,6 +48,26 @@ export function Router({ children }: { children: React.ReactNode }) {
   return <PathContext.Provider value={path}><SearchContext.Provider value={search}>{children}</SearchContext.Provider></PathContext.Provider>
 }
 
+// Keeps a page's place in the URL so a reload lands back there. replaceState: no history entry and
+// no re-route. An empty, null or false value drops its key (pass null for a default).
+type Kept = Record<string, string | number | boolean | null | undefined>
+export function keptUrl(href: string, values: Kept): string {
+  const u = new URL(href)
+  for (const [k, v] of Object.entries(values)) {
+    if (v === null || v === undefined || v === false || v === '') u.searchParams.delete(k)
+    else u.searchParams.set(k, String(v))
+  }
+  return u.pathname + u.search + u.hash
+}
+
+export function useKeepQuery(values: Kept) {
+  const key = JSON.stringify(values)
+  useEffect(() => {
+    const to = keptUrl(location.href, JSON.parse(key) as Kept)
+    if (to !== location.pathname + location.search + location.hash) history.replaceState(history.state, '', to)
+  }, [key])
+}
+
 // A real <a href> that routes in place on a plain click.
 export function Link({ href, onClick, ...rest }: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) {
   const click = (e: MouseEvent<HTMLAnchorElement>) => {

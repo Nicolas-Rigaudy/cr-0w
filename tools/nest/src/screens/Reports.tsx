@@ -7,7 +7,7 @@ import {
 } from '../data/reports'
 import { useSource, type Snapshot } from '../data/useData'
 import { ago } from '../format'
-import { useQuery } from '../router'
+import { useKeepQuery, useQuery } from '../router'
 import { Sheet, type Confirm } from '../ui/Sheet'
 import { useTheme } from '../ui/theme'
 import { useMedia } from '../ui/useMedia'
@@ -53,6 +53,7 @@ export function useReports(snap: Snapshot, refresh: () => Promise<void>) {
   const [pick, setPick] = useState<string | null>(want)
   const picked = rows.find((r) => r.id === pick) ?? rows[0] ?? null
   const [shown, setShown] = useState(!!want && !!picked)
+  useKeepQuery({ kind, id: pick })
   const [started, setStarted] = useState<string | null>(null)
   const [sheet, setSheet] = useState<Confirm | null>(null)
   const [said, setSaid] = useState<Said | null>(null)

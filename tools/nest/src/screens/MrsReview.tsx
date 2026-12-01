@@ -2,7 +2,7 @@
 // crow's verdict; the work side shows the owner's next move and the current step: the summary, one
 // finding at a time beside its code, the fixes to apply, then the batch to send. Decisions save at
 // once. Every post goes out alone, behind a confirm sheet that quotes its exact text.
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ApiError } from '../data/api'
 import type { Actions } from '../data/live'
 import { JOB_TAG, mrsTag, type Mr } from '../data/mrs'
@@ -321,8 +321,9 @@ function Verdict({ rv }: { rv: RV }) {
   )
 }
 
-export function ReviewRail({ mr, rv, back, detail }: { mr: Mr; rv: RV; back: () => void; detail: () => void }) {
-  return <div className="og-col mr-rail"><Plate mr={mr} back={back} detail={detail} /><Track mr={mr} rv={rv} /><Verdict rv={rv} /></div>
+// nav: the MR's panes (Overview, Review, Threads...), so every pane stays one click away during a review.
+export function ReviewRail({ mr, rv, back, detail, nav }: { mr: Mr; rv: RV; back: () => void; detail: () => void; nav?: ReactNode }) {
+  return <div className="og-col mr-rail"><Plate mr={mr} back={back} detail={detail} />{nav && <nav className="og-pn mr-nav" aria-label="MR panes">{nav}</nav>}<Track mr={mr} rv={rv} /><Verdict rv={rv} /></div>
 }
 
 function Move({ rv }: { rv: RV }) {
@@ -441,8 +442,10 @@ function Summary({ rv, mr, start }: { rv: RV; mr: Mr; start: () => void }) {
 
 function Apply({ rv }: { rv: RV }) {
   const fs = rv.r.findings.filter((f) => (f.state === 'accepted' || f.state === 'edited') && f.fix)
-  const left = fs.filter((f) => !f.apply)
+  const left = fs.filter((f) => !f.apply || f.apply.status === 'failed')
+  const failed = fs.filter((f) => f.apply?.status === 'failed').length
   const ap = rv.r.apply
+  const running = ap?.state === 'running'
   return (
     <section className="og-pn mr-pane" aria-labelledby="rv-ap">
       <h2 className="og-ph" id="rv-ap"><span>Apply the fixes</span><span className="n">{fs.length}</span><span className="pc">R-04</span>
@@ -451,16 +454,19 @@ function Apply({ rv }: { rv: RV }) {
         {fs.map((f) => (
           <div key={f.id} className="it">
             <T tag={label(f)} tone={f.apply ? (f.apply.status === 'fixed' ? 'd' : 'f') : 't'} />
-            <div><div className="w">{f.path ? `${f.path}${f.line ? `:${f.line}` : ''}` : f.title}{f.apply ? `, ${f.apply.status}` : ''}</div><div className="q">{f.fix}</div></div>
+            <div><div className="w">{f.path ? `${f.path}${f.line ? `:${f.line}` : ''}` : f.title}{f.apply ? `, ${f.apply.status}` : ''}</div><div className="q">{f.fix}</div>
+              {f.apply?.detail && f.apply.status !== 'fixed' && <div className="mr-note c-f">{f.apply.detail}</div>}</div>
           </div>
         ))}
         {!fs.length && <div className="og-empty">No accepted fix to apply.</div>}
       </div>
+      {ap?.state === 'failed' && ap.reason && <div className="mr-note c-f">{ap.reason}</div>}
       {ap?.warnings?.map((w) => <div key={w} className="mr-note c-f">{w}</div>)}
       <div className="mr-wa">
         <button type="button" className="btn" onClick={() => rv.setStep('findings')}>‹ Findings</button>
-        <span className="mr-note">Fixes commit in the review worktree. The push waits in the batch.</span>
-        {left.length > 0 ? <button type="button" className="btn p" disabled={ap?.state === 'running'} onClick={rv.apply}>Apply {left.length}</button>
+        <span className="mr-note">{running ? 'Applying. This refreshes every 20 s.' : failed ? `${failed} did not apply. Apply again, or send the rest.` : 'Fixes commit in the review worktree. The push waits in the batch.'}</span>
+        {failed > 0 && !running && <button type="button" className="btn" onClick={() => rv.setStep('send')}>Send ›</button>}
+        {left.length > 0 ? <button type="button" className="btn p" disabled={running} onClick={rv.apply}>{running ? 'Applying' : failed ? `Apply again ${left.length}` : `Apply ${left.length}`}</button>
           : <button type="button" className="btn p" onClick={() => rv.setStep('send')}>Send ›</button>}
       </div>
     </section>
@@ -472,6 +478,7 @@ function Send({ rv }: { rv: RV }) {
   const list = rv.actions
   const refused = r.findings.filter((f) => f.state === 'refused').length
   const posted = r.findings.filter((f) => f.posted)
+  const unapplied = r.findings.filter((f) => f.apply?.status === 'failed').length
   return (
     <section className="og-pn mr-pane" aria-labelledby="rv-send">
       <h2 className="og-ph" id="rv-send"><span>Send</span><span className="n">{list ? list.length : toPost(r).length}</span><span className="pc">R-04</span>
@@ -490,7 +497,7 @@ function Send({ rv }: { rv: RV }) {
             </div>
           )
         })}
-        {list && !list.length && <div className="og-empty">{posted.length ? 'Everything is sent.' : 'Nothing to send.'}</div>}
+        {list && !list.length && <div className="og-empty">{posted.length ? 'Everything is sent.' : unapplied ? `Nothing to send yet: ${unapplied} fix${unapplied > 1 ? 'es' : ''} did not apply. Go back to Apply and run it again.` : 'Nothing to send.'}</div>}
         {!list && <div className="og-empty">Loading the batch.</div>}
         {posted.map((f) => (
           <div key={f.id} className="it sent">
@@ -502,7 +509,8 @@ function Send({ rv }: { rv: RV }) {
       <div className="mr-wa">
         <button type="button" className="btn" onClick={() => rv.setStep(needsApply(r.review?.mode) ? 'apply' : 'findings')}>‹ {needsApply(r.review?.mode) ? 'Apply' : 'Findings'}</button>
         <span className="mr-note">You confirm the exact text once more before it posts.</span>
-        <button type="button" className="btn p" disabled={!list?.length} onClick={rv.send}>Send {list?.length ?? ''}</button>
+        {list && !list.length ? <button type="button" className="btn p" onClick={() => rv.setStep('summary')}>Done ›</button>
+          : <button type="button" className="btn p" disabled={!list} onClick={rv.send}>Send {list?.length ?? ''}</button>}
       </div>
     </section>
   )

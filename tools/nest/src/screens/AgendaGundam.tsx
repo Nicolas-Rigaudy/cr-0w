@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import { countsOf, dueTag, dueWhy, hhmm, hoursOf, prepPrompt, type AgendaData, type AgendaDay, type Due, type Meeting } from '../data/agenda'
 import type { Snapshot } from '../data/useData'
 import { date, weekday } from '../format'
-import { useQuery } from '../router'
+import { useKeepQuery, useQuery } from '../router'
 import { Sep } from '../ui/Sep'
 import { Sheet } from '../ui/Sheet'
 import { LAPTOP, useMedia } from '../ui/useMedia'
@@ -282,6 +282,7 @@ export function AgendaG({ snap, refresh }: { snap: Snapshot; refresh: () => Prom
   const [mode, setMode] = useState<'week' | 'day'>(q.get('view') === 'day' ? 'day' : 'week')
   // Phone: ?meet=next opens the next meeting as a page (shots, links).
   const [openKey, setOpenKey] = useState<string | null>(q.get('meet') === 'next' ? g.a.next?.key ?? null : null)
+  useKeepQuery({ view: mode === 'day' ? 'day' : null })
   const a = g.a
   if (a.off) {
     return (

@@ -6,7 +6,7 @@ import {
   type Bar, type Period, type Tab, type Unit,
 } from '../data/usageView'
 import { time } from '../format'
-import { Link, useQuery, usagePath } from '../router'
+import { Link, useKeepQuery, useQuery, usagePath } from '../router'
 import { dayTicks, hourTicks, useFit } from './usageCharts'
 
 // Usage in gundam (item_304, design-system/usage). Laptop: Accounts and Readouts on the left;
@@ -251,6 +251,7 @@ function GAnalysis({ data, lim, now, period, setPeriod, phone }: { data: UsageDa
   const q = useQuery()
   const [tab, setTab] = useState<Tab>(TABS.find(([k]) => k === q.get('tab'))?.[0] ?? 'day')
   const [unit, setUnit] = useState<Unit>(UNITS.find(([k]) => k === q.get('unit'))?.[0] ?? 'usd')
+  useKeepQuery({ tab: tab === 'day' ? null : tab, unit: unit === 'usd' ? null : unit })
   const all = data.cost.data?.by_day ?? []
   const days = cut(all, period)
   const sess = sessionsIn(data.sessions, days)

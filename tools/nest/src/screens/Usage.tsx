@@ -3,7 +3,7 @@ import { useSource } from '../data/useData'
 import type { UsageData, UsageLimit } from '../data/usage'
 import { cut, floorOf, localDay, periodLabel, tiles, tok, usd, weekOf, window5h, type Period } from '../data/usageView'
 import { time } from '../format'
-import { Link, useQuery, usagePath } from '../router'
+import { Link, useKeepQuery, useQuery, usagePath } from '../router'
 import { useTheme } from '../ui/theme'
 import { useMedia } from '../ui/useMedia'
 import { Deck } from './Mrs'
@@ -57,6 +57,7 @@ export function UsageView({ data, account, now }: { data: UsageData; account?: s
   const laptop = useMedia(LAPTOP)
   const q = useQuery()
   const [period, setPeriod] = useState<Period>((['D', 'W', 'M'] as const).find((p) => p === q.get('period')) ?? 'W')
+  useKeepQuery({ period: period === 'W' ? null : period })
   const lim = pickAccount(data.limits, account)
   const theme = useTheme()
   if (theme === 'gundam') return <UsageG data={data} lim={lim} now={now} period={period} setPeriod={setPeriod} laptop={laptop} />

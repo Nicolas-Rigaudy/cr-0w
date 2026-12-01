@@ -332,7 +332,7 @@ export function MrsG({ snap, refresh }: { snap: Snapshot; refresh: () => Promise
           <span className="og-sum">{c.review} to review<Sep />{c.needs} needs you<Sep />{c.waiting} waiting<Sep />{c.merged} merged today</span>
         </div>
         {stale}
-        {r && m.tab === 'review' ? <><ReviewRail mr={r} rv={m.rv} back={toList} detail={toDetail} /><ReviewWork rv={m.rv} mr={r} start={start} /></> : <>
+        {r && m.tab === 'review' ? <><ReviewRail mr={r} rv={m.rv} back={toList} detail={toDetail} nav={tabs(m, r, false)} /><ReviewWork rv={m.rv} mr={r} start={start} /></> : <>
         <div className="og-col">
           {PLATES.map(([p, title, code]) => (
             <section key={p} className="og-pn mg-pl" aria-labelledby={`mp-${p}`}>

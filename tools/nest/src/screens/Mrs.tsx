@@ -5,7 +5,7 @@ import { branchPrompt, countsOf, hitsOf, mrsOf, patternsFor, onlyProject, thread
 import { MODE_SAY, modeOf, type Step } from '../data/review'
 import { useSource, type Snapshot } from '../data/useData'
 import { ago, time } from '../format'
-import { deskOpening, navigate, useQuery } from '../router'
+import { deskOpening, navigate, useKeepQuery, useQuery } from '../router'
 import { Sheet, type Confirm } from '../ui/Sheet'
 import { useMedia } from '../ui/useMedia'
 import { useTheme } from '../ui/theme'
@@ -111,13 +111,22 @@ export function useMrs(snap: Snapshot, refresh: () => Promise<void>) {
   const [tab, setTab] = useState<Tab>(tq && TABS.includes(tq) ? tq : 'overview')
   // Phone: one pane at a time (the picked MR's pane until a pane tab is tapped), the
   // detail as its own page once a row is tapped (or named in the URL).
-  const [paneTab, setPaneTab] = useState<Pane | null>(null)
-  const [shown, setShown] = useState(!!want && !!picked)
+  const pq = q.get('pane') as Pane | null
+  const [paneTab, setPaneTab] = useState<Pane | null>(pq === 'review' || pq === 'mine' || pq === 'merged' ? pq : null)
+  // The URL names an MR: its detail opens once the data holds it (shown also needs picked).
+  const [shown, setShown] = useState(!!want)
   const [tick, setTick] = useState(0)
   go.current = (m) => { setPick(keyOf(m)); setTab('review'); setShown(true); setTick((t) => t + 1) }
   const sq = q.get('step') as Step | null
   const rv = useReview(act, picked, tab === 'review', tick, sq && STEPS.includes(sq) ? sq : null)
   const open = (m: Mr) => { setPick(keyOf(m)); setTab('overview'); setShown(true) }
+  // The place survives a reload: project, MR, pane tab, review step (once the review loaded).
+  const on = shown && !!picked
+  useKeepQuery({
+    project: project || null, mr: on ? bare(picked.ref) : pick ? null : want,
+    tab: on && tab !== 'overview' ? tab : null, step: on && tab === 'review' && rv.loaded ? rv.step : null,
+    pane: paneTab,
+  })
   return {
     a, all, d, project, setProject, picked, pane, tab, setTab, open, now: snap.now, rv,
     paneTab: paneTab ?? pane ?? 'mine', setPaneTab, shown: shown && !!picked, back: () => setShown(false),

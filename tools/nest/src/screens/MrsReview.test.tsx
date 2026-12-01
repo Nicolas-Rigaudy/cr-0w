@@ -47,6 +47,24 @@ describe('MR Review tab (item_301)', () => {
     expect(findingOf(actions[0])).toBe('f1')
   })
 
+  it('retries a failed apply with its reason, and never leaves a dead Send', async () => {
+    const r = await review()
+    const failed: Review = { ...r, review: { state: 'done', mode: 'threads' }, apply: { state: 'done' },
+      findings: r.findings.map((f, i) => (i ? { ...f, state: 'refused' as const } : { ...f, state: 'accepted' as const, fix: 'use poetry', apply: { status: 'failed', detail: 'write denied' } })) }
+    const ap = html(<ReviewWork rv={staticRv(failed, { step: 'apply' })} mr={mr} start={() => {}} />)
+    expect(ap).toContain('write denied')
+    expect(ap).toContain('>Apply again 1</button>')
+    const send = html(<ReviewWork rv={staticRv(failed, { step: 'send', actions: [] })} mr={mr} start={() => {}} />)
+    expect(send).toContain('did not apply. Go back to Apply')
+    expect(send).toContain('>Done ›</button>')
+    expect(send).not.toContain('disabled=""')
+  })
+
+  it('keeps the MR panes in the rail during a review', async () => {
+    const h = html(<ReviewRail mr={mr} rv={staticRv(await review())} back={() => {}} detail={() => {}} nav={<button type="button">Threads</button>} />)
+    expect(h).toContain('aria-label="MR panes"')
+  })
+
   it('offers a start when no run exists, and waits while one runs', () => {
     const none = html(<ReviewWork rv={staticRv(EMPTY_REVIEW)} mr={mr} start={() => {}} />)
     expect(none).toContain('Start the review')

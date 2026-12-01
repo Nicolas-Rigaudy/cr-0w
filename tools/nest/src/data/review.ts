@@ -105,8 +105,10 @@ export function stageOf(r: Review): { step: Step; move: string; say: string } {
     const rest = open.length > 1 ? `, then ${open.length === 2 ? label(open[1]) : `${label(open[1])} to ${label(open[open.length - 1])}`}` : ''
     return { step: 'findings', move: `Decide ${first}${rest}`, say: 'Accept, refuse, edit or ask crow. Nothing posts before Apply and send.' }
   }
-  if (needsApply(run.mode) && r.findings.some((f) => (f.state === 'accepted' || f.state === 'edited') && f.fix && !f.apply)) {
+  const toFix = r.findings.filter((f) => (f.state === 'accepted' || f.state === 'edited') && f.fix)
+  if (needsApply(run.mode) && toFix.some((f) => !f.apply || f.apply.status === 'failed')) {
     if (r.apply?.state === 'running') return { step: 'apply', move: 'Wait for the fixes', say: 'crow is applying the accepted fixes.' }
+    if (toFix.some((f) => f.apply?.status === 'failed')) return { step: 'apply', move: 'Apply again', say: 'A fix did not apply. Its reason is under it.' }
     return { step: 'apply', move: 'Apply the accepted fixes', say: 'crow commits them in the review worktree. Nothing is pushed yet.' }
   }
   return { step: 'send', move: 'Check the batch, then send', say: 'Nothing is posted yet.' }

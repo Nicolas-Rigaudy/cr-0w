@@ -4,7 +4,7 @@ import { agendaOf, countsOf, duePrompt, hhmm, hoursOf, prepPrompt, type AgendaDa
 import type { Actions, LiveReply } from '../data/live'
 import { useSource, type Snapshot } from '../data/useData'
 import { date, weekday } from '../format'
-import { deskOpening, navigate, useQuery } from '../router'
+import { deskOpening, navigate, useKeepQuery, useQuery } from '../router'
 import { Sheet, type Confirm } from '../ui/Sheet'
 import { useTheme } from '../ui/theme'
 import { useMedia } from '../ui/useMedia'
@@ -63,6 +63,7 @@ export function useAgenda(snap: Snapshot, refresh: () => Promise<void>) {
   // Phone: ?day=0..6 picks the day of the strip (shots, links).
   const qd = Number(q.get('day') ?? 0)
   const [day, setDay] = useState(Number.isInteger(qd) && qd >= 0 && qd < a.days.length ? qd : 0)
+  useKeepQuery({ day: day || null })
   const dayOf = (k: string) => a.days.find((d) => d.key === k)!
   return {
     a, sheet, setSheet, said, picked, pick: (m: Meeting) => setPick(m.key), day, setDay,

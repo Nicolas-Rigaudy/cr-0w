@@ -24,6 +24,7 @@ describe('review helpers (item_301)', () => {
     const self = done([f({ state: 'accepted', fix: 'x' })], 'self')
     expect(stageOf(self).step).toBe('apply')
     expect(stageOf({ ...self, findings: [{ ...self.findings[0], apply: { status: 'fixed' } }] }).step).toBe('send')
+    expect(stageOf({ ...self, findings: [{ ...self.findings[0], apply: { status: 'failed' } }] })).toMatchObject({ step: 'apply', move: 'Apply again' })
   })
 
   it('numbers the new side of a diff and finds the lines around a finding', () => {

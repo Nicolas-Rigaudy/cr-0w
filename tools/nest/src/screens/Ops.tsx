@@ -5,7 +5,7 @@ import {
   type Changes, type DiffStat, type Ops as OpsData, type Scale, type OpsLane, type OpsQueued, type RunReport,
 } from '../data/ops'
 import { useSource, type Snapshot } from '../data/useData'
-import { Link, navigate, useQuery } from '../router'
+import { Link, navigate, useKeepQuery, useQuery } from '../router'
 import { Sheet, type Confirm } from '../ui/Sheet'
 import { LAPTOP, useMedia } from '../ui/useMedia'
 import { useTheme } from '../ui/theme'
@@ -44,9 +44,10 @@ export function useOps(snap: Snapshot, refresh?: () => Promise<void>) {
   const project = q.get('project') ?? undefined
   // ?run=<id> (Desk "Open mission"): open the lane of that run once it loads.
   const wantRun = q.get('run')
-  const [mode, setMode] = useState<Mode>('day')
-  const [day, setDay] = useState(today)
-  const [by, setBy] = useState<By>('project')
+  const [mode, setMode] = useState<Mode>(q.get('mode') === 'week' ? 'week' : 'day')
+  const [day, setDay] = useState(/^\d{4}-\d{2}-\d{2}$/.test(q.get('day') ?? '') ? q.get('day')! : today)
+  const [by, setBy] = useState<By>(q.get('by') === 'kind' ? 'kind' : 'project')
+  useKeepQuery({ mode: mode === 'week' ? mode : null, day: day === today ? null : day, by: by === 'kind' ? by : null })
   const [view, setView] = useState<{ query: string; mode: Mode; day: string; data: OpsData } | null>(null)
   const data = view?.data ?? null
   const [error, setError] = useState('')
