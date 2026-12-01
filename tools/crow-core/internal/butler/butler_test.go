@@ -327,10 +327,10 @@ func TestStartedWorkIsWatchedAndNoticesQueue(t *testing.T) {
 
 func TestStartedIDs(t *testing.T) {
 	for in, want := range map[string]string{
-		`{"ok":true,"run_id":"57625bae40774400a8fab46ec5c9341f"}`:      "run:57625bae40774400a8fab46ec5c9341f",
+		`{"ok":true,"run_id":"57625bae40774400a8fab46ec5c9341f"}`:       "run:57625bae40774400a8fab46ec5c9341f",
 		"dispatched f7c1c40d  lambda  apply-251  run on rk1\nNEXT: ...": "run:f7c1c40d",
-		`{"id":"20261201-build-godot-es-6c0861c3da","state":"queued"}`: "mission:20261201-build-godot-es-6c0861c3da",
-		`brief: run 57625bae done`: "",
+		`{"id":"20261201-build-godot-es-6c0861c3da","state":"queued"}`:  "mission:20261201-build-godot-es-6c0861c3da",
+		`brief: run 57625bae done`:                                      "",
 	} {
 		if got := strings.Join(startedIDs(in), ","); got != want {
 			t.Errorf("%q: %q, want %q", in, got, want)

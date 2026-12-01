@@ -45,7 +45,7 @@ func TestButlerPickWithNoClaudeAccountSaysWhy(t *testing.T) {
 
 func TestButlerRunsAsHubSession(t *testing.T) {
 	args := strings.Join(butlerArgs("claude", "/p", "opus", "/m.json", "/s.json", "/persona.md", ""), " ")
-	for _, want := range []string{"--permission-mode dontAsk", "--settings /s.json", "--setting-sources project,local",
+	for _, want := range []string{"--permission-mode default", "--permission-prompt-tool mcp__core__permission_prompt", "--settings /s.json", "--setting-sources project,local",
 		"--append-system-prompt-file /persona.md", "CROW_TERMINAL=headless"} {
 		if !strings.Contains(args, want) {
 			t.Fatalf("args miss %q: %s", want, args)
@@ -71,9 +71,13 @@ func TestButlerSettingsWriteOnlyItsNotes(t *testing.T) {
 	if strings.Contains(allow, "Bash(git push") || strings.Contains(allow, "send_message") {
 		t.Fatal("allow holds a write verb")
 	}
+	ask := strings.Join(p["ask"].([]string), "\n")
+	if !strings.Contains(ask, "Bash(git push:*)") || !strings.Contains(ask, "send_message") {
+		t.Fatal("push and mail sends are not asked")
+	}
 	deny := strings.Join(p["deny"].([]string), "\n")
-	if !strings.Contains(deny, "Bash(git push:*)") {
-		t.Fatal("push not denied")
+	if !strings.Contains(deny, "Bash(git merge:*)") || strings.Contains(deny, "git push") {
+		t.Fatal("merge not denied, or push still denied")
 	}
 	hook := s["hooks"].(map[string]any)["PreToolUse"].([]any)[0].(map[string]any)
 	if cmd := hook["hooks"].([]any)[0].(map[string]any)["command"].(string); cmd != "CROW_HOME='/hub' '/eng/bin/crow-butler-guard'" {

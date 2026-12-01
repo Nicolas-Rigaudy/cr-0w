@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"net"
 	"net/http"
 	"path/filepath"
@@ -59,7 +60,7 @@ func TestMCPLoop(t *testing.T) {
 	if r[0]["result"].(map[string]any)["protocolVersion"] != "2025-03-26" {
 		t.Fatalf("init %v", r[0])
 	}
-	if n := len(r[1]["result"].(map[string]any)["tools"].([]any)); n != 8 {
+	if n := len(r[1]["result"].(map[string]any)["tools"].([]any)); n != 9 {
 		t.Fatalf("tools %d", n)
 	}
 	if !strings.Contains(lines[3], `"isError":true`) || !strings.Contains(lines[3], "no section ghost") {
@@ -73,5 +74,44 @@ func TestMCPLoop(t *testing.T) {
 	}
 	if strings.Join(got, "|") != "GET /api/state/runs 1|GET /api/state/ghost 1|POST /api/missions 1" {
 		t.Fatalf("calls %v", got)
+	}
+}
+
+func TestPermissionPrompt(t *testing.T) {
+	sock := filepath.Join(t.TempDir(), "core.sock")
+	l, err := net.Listen("unix", sock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var path, body string
+	srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		path, body = r.URL.Path, string(b)
+		if strings.Contains(body, "rm") {
+			w.Write([]byte(`{"allow":false,"why":"The owner denied this in Nest."}`))
+			return
+		}
+		w.Write([]byte(`{"allow":true}`))
+	})}
+	go srv.Serve(l)
+	defer srv.Close()
+	c := newCoreClient(sock)
+	in := func(cmd string) map[string]any {
+		return map[string]any{"tool_name": "Bash", "input": map[string]any{"command": cmd}, "tool_use_id": "t1"}
+	}
+	if got := permissionPrompt(c, "main", in("git push")); got != `{"behavior":"allow","updatedInput":{"command":"git push"}}` {
+		t.Fatalf("allow %s", got)
+	}
+	if path != "/api/butler/main/permission" || !strings.Contains(body, `"tool_name":"Bash"`) {
+		t.Fatalf("sent %s %s", path, body)
+	}
+	if got := permissionPrompt(c, "main", in("rm -rf x")); got != `{"behavior":"deny","message":"The owner denied this in Nest."}` {
+		t.Fatalf("deny %s", got)
+	}
+	if got := permissionPrompt(c, "", in("ls")); !strings.Contains(got, `"behavior":"deny"`) {
+		t.Fatalf("no conv %s", got)
+	}
+	if got := permissionPrompt(newCoreClient(filepath.Join(t.TempDir(), "none.sock")), "main", in("ls")); !strings.Contains(got, "could not ask the owner") {
+		t.Fatalf("core down %s", got)
 	}
 }

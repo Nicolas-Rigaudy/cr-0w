@@ -24,9 +24,16 @@ import (
 // settings layer and a hook bound what those may touch (item_252).
 const ToolPrefix = "mcp__core__"
 
-// PermissionMode is the only mode a butler process may run in: anything not allowed by
-// its settings is refused, never asked.
-const PermissionMode = "dontAsk"
+// PermissionMode is the only mode a butler process may run in. What its settings neither
+// allow nor deny goes to the permission prompt tool (PromptTool), which asks the owner in
+// Nest (item_253); without that tool the process refuses it.
+const PermissionMode = "default"
+
+// PromptTool answers the butler's permission asks through core (ask.go).
+const PromptTool = ToolPrefix + "permission_prompt"
+
+// ConvEnv names the conversation a butler process belongs to, for the core MCP server.
+const ConvEnv = "CROW_BUTLER_CONV"
 
 // Msg is one transcript line.
 type Msg struct {
@@ -83,6 +90,7 @@ type View struct {
 	Last     int      `json:"last"`    // highest seq
 	Cleared  int      `json:"cleared"` // seq of the last clear; messages up to it are hidden
 	Tools    []string `json:"tools,omitempty"`
+	Asks     []Ask    `json:"asks"` // open permission asks (item_253)
 }
 
 // Launcher builds the process for a conversation turn. account is resolved (never
@@ -102,6 +110,8 @@ type Options struct {
 	// Gen names the launch shape (cwd, settings). A session made under another one is not
 	// resumed: the transcript seeds a fresh session instead.
 	Gen string
+	// AskWait is how long a permission ask waits on the owner (default AskWait).
+	AskWait time.Duration
 }
 
 // Manager owns every conversation.
@@ -146,6 +156,7 @@ type conv struct {
 	seed     bool            // next turn starts a fresh session: prefix the last turns
 	authFail bool            // the current turn failed on login
 	starts   map[string]bool // tool_use ids of this turn that start work (item_255)
+	asks     map[string]*Ask // open permission asks by id (item_253)
 }
 
 type turn struct{ text, surface, view string }
@@ -188,7 +199,7 @@ func (m *Manager) Get(id string, after int) (View, error) {
 
 func (c *conv) view(after int) View {
 	v := View{Conv: c.id, Messages: []Msg{}, Partial: c.partial.String(), Busy: c.busy, Queued: len(c.queue),
-		Running: c.proc != nil, Account: c.want, Tools: c.meta.Tools}
+		Running: c.proc != nil, Account: c.want, Tools: c.meta.Tools, Asks: c.openAsks()}
 	for _, msg := range c.msgs {
 		if msg.Role == "clear" {
 			v.Cleared = msg.Seq
@@ -361,6 +372,10 @@ func (m *Manager) start(c *conv) error {
 	if err != nil {
 		return err
 	}
+	if cmd.Env == nil {
+		cmd.Env = os.Environ()
+	}
+	cmd.Env = append(cmd.Env, ConvEnv+"="+c.id) // the MCP server reads it for permission asks
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return err

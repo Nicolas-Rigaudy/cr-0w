@@ -1,6 +1,8 @@
 // Butler chat (item_176): one conversation with CR-0W, shared by the laptop rail and the
 // phone sheet. Core runs the claude process (internal/butler) and serves
 // GET /api/butler/<conv>?after=N, POST /api/butler/<conv>/say and POST /api/butler/<conv>/clear.
+// A call the butler's settings ask about waits as an open ask until the owner taps
+// Allow or Deny (POST /api/butler/<conv>/ask/<id>, item_253).
 
 import { viewNow } from './view'
 
@@ -19,6 +21,15 @@ export interface ButlerMsg {
   chips?: ButlerChip[]
 }
 
+// An open permission ask: the exact command, file or call, and when it is denied unanswered.
+export interface ButlerAsk {
+  id: string
+  tool: string
+  text: string
+  ts: string
+  expires: string
+}
+
 export interface ButlerView {
   conv: string
   messages: ButlerMsg[]
@@ -30,6 +41,7 @@ export interface ButlerView {
   last: number
   // Seq of the last clear: messages up to it are gone from the view.
   cleared?: number
+  asks?: ButlerAsk[]
 }
 
 export interface ButlerApi {
@@ -38,6 +50,8 @@ export interface ButlerApi {
   say(conv: string, text: string, surface: Surface, account?: string): Promise<ButlerMsg>
   // A fresh conversation: the next reply starts with no context. The core keeps the transcript.
   clear(conv: string): Promise<ButlerView>
+  // The owner's tap on an open ask.
+  answer(conv: string, id: string, allow: boolean): Promise<void>
 }
 
 // Merge a page of new messages into the list by seq: replays and overlaps are dropped.
@@ -83,18 +97,27 @@ export function apiButler(base = '/api', get: Fetch = (i, init) => fetch(i, init
       if (!res.ok) throw await failure(res)
       return (await res.json()) as ButlerView
     },
+    async answer(conv, id, allow) {
+      const res = await get(`${at(conv)}/ask/${encodeURIComponent(id)}`, {
+        method: 'POST',
+        headers: { 'X-Crow': '1', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ allow }),
+        cache: 'no-store',
+      })
+      if (!res.ok) throw await failure(res)
+    },
   }
 }
 
 // In-memory butler for fixtures and screenshots: a seeded exchange, and a canned reply
 // one tick after each message.
-export function fixtureButler(now: Date, seed: ButlerMsg[] = []): ButlerApi {
-  const convs = new Map<string, { msgs: ButlerMsg[]; busy: boolean; account?: string; cleared: number; seq: number }>()
+export function fixtureButler(now: Date, seed: ButlerMsg[] = [], asks: ButlerAsk[] = []): ButlerApi {
+  const convs = new Map<string, { msgs: ButlerMsg[]; busy: boolean; account?: string; cleared: number; seq: number; asks: ButlerAsk[] }>()
   const conv = (c: string) => {
     let v = convs.get(c)
     if (!v) {
       const msgs = c === 'main' ? structuredClone(seed) : []
-      convs.set(c, (v = { msgs, busy: false, cleared: 0, seq: msgs.at(-1)?.seq ?? 0 }))
+      convs.set(c, (v = { msgs, busy: false, cleared: 0, seq: msgs.at(-1)?.seq ?? 0, asks: c === 'main' ? structuredClone(asks) : [] }))
     }
     return v
   }
@@ -102,7 +125,7 @@ export function fixtureButler(now: Date, seed: ButlerMsg[] = []): ButlerApi {
   return {
     async get(c, after) {
       const v = conv(c)
-      return { conv: c, messages: v.msgs.filter((m) => m.seq > after), busy: v.busy, account: v.account, last: v.seq, cleared: v.cleared }
+      return { conv: c, messages: v.msgs.filter((m) => m.seq > after), busy: v.busy, account: v.account, last: v.seq, cleared: v.cleared, asks: v.asks }
     },
     async say(c, text, surface, account) {
       const v = conv(c)
@@ -122,6 +145,13 @@ export function fixtureButler(now: Date, seed: ButlerMsg[] = []): ButlerApi {
       v.busy = false
       v.cleared = ++v.seq
       return { conv: c, messages: [], busy: false, account: v.account, last: v.seq, cleared: v.cleared }
+    },
+    async answer(c, id, allow) {
+      const v = conv(c)
+      const a = v.asks.find((x) => x.id === id)
+      if (!a) throw new Error('no open ask with this id')
+      v.asks = v.asks.filter((x) => x !== a)
+      v.msgs.push({ seq: ++v.seq, ts, role: 'note', text: `${allow ? 'Allowed' : 'Denied'}: ${a.text}` })
     },
   }
 }

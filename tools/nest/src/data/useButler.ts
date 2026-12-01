@@ -1,5 +1,5 @@
 import { createContext, createElement, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { mergeMsgs, type ButlerApi, type ButlerMsg, type Surface } from './butler'
+import { mergeMsgs, type ButlerApi, type ButlerAsk, type ButlerMsg, type Surface } from './butler'
 import { useSource } from './useData'
 
 export interface Butler {
@@ -8,6 +8,9 @@ export interface Butler {
   busy: boolean
   account: string
   error: string
+  // Open permission asks, oldest first: each waits on Allow or Deny.
+  asks: ButlerAsk[]
+  answer(id: string, allow: boolean): Promise<void>
   // account: undefined keeps the current one, '' means auto.
   say(text: string, surface: Surface, account?: string): Promise<void>
   // Start over: CR-0W forgets the conversation and the view empties.
@@ -28,6 +31,7 @@ function useButlerState(api: ButlerApi | undefined, conv: string): Butler | null
   const [busy, setBusy] = useState(false)
   const [account, setAccount] = useState('')
   const [error, setError] = useState('')
+  const [asks, setAsks] = useState<ButlerAsk[]>([])
   const [sheet, setSheet] = useState(false)
   const last = useRef(0)
   const cleared = useRef(0)
@@ -55,8 +59,9 @@ function useButlerState(api: ButlerApi | undefined, conv: string): Butler | null
         setPartial(v.partial ?? '')
         setBusy(v.busy)
         setAccount(v.account ?? '')
+        setAsks(v.asks ?? [])
         setError('')
-        fast = v.busy
+        fast = v.busy || !!v.asks?.length
       } catch (e) {
         if (live) setError((e as Error).message)
       }
@@ -102,8 +107,20 @@ function useButlerState(api: ButlerApi | undefined, conv: string): Butler | null
     }
   }, [api, conv])
 
+  const answer = useCallback(async (id: string, allow: boolean) => {
+    if (!api) return
+    setAsks((h) => h.filter((a) => a.id !== id))
+    try {
+      await api.answer(conv, id, allow)
+      setError('')
+    } catch (e) {
+      setError((e as Error).message)
+    }
+    kick.current()
+  }, [api, conv])
+
   if (!api) return null
-  return { messages: msgs, partial, busy, account, error, say, clear, sheet, setSheet }
+  return { messages: msgs, partial, busy, account, error, asks, answer, say, clear, sheet, setSheet }
 }
 
 const ButlerContext = createContext<Butler | null>(null)

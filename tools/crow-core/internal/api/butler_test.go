@@ -71,3 +71,35 @@ func TestButlerRoutes(t *testing.T) {
 		t.Fatalf("clear: %d %s", w.Code, w.Body)
 	}
 }
+
+func TestButlerPermissionRoutes(t *testing.T) {
+	s, _, _ := liveServer(t, nil)
+	s.o.Butler = butler.New(butler.Options{Dir: t.TempDir(), AskWait: time.Minute})
+	defer s.o.Butler.Close()
+	if w := do(t, s, post("/api/butler/main/permission", `{"input":{}}`)); w.Code != 400 {
+		t.Fatalf("no tool: %d", w.Code)
+	}
+	if w := do(t, s, post("/api/butler/main/ask/nope", `{"allow":true}`)); w.Code != 409 {
+		t.Fatalf("unknown ask: %d %s", w.Code, w.Body)
+	}
+	got := make(chan string, 1)
+	go func() {
+		got <- do(t, s, post("/api/butler/main/permission", `{"tool_name":"Bash","input":{"command":"git push"}}`)).Body.String()
+	}()
+	var v butler.View
+	for deadline := time.Now().Add(2 * time.Second); len(v.Asks) == 0; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("no ask in the view")
+		}
+		_ = json.Unmarshal(do(t, s, call{method: http.MethodGet, path: "/api/butler/main"}).Body.Bytes(), &v)
+	}
+	if v.Asks[0].Text != "git push" {
+		t.Fatalf("ask %+v", v.Asks[0])
+	}
+	if w := do(t, s, post("/api/butler/main/ask/"+v.Asks[0].ID, `{"allow":false}`)); w.Code != 200 {
+		t.Fatalf("answer: %d %s", w.Code, w.Body)
+	}
+	if b := <-got; !strings.Contains(b, `"allow":false`) || !strings.Contains(b, "denied") {
+		t.Fatalf("decision %s", b)
+	}
+}

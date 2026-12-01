@@ -1,10 +1,10 @@
 ## item_253_butler_permission_prompts_answered_from_nest - Butler permission prompts answered from Nest
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 100%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -49,7 +49,15 @@
 # Notes
 - Generated locally by logics-manager.
 
+# Delivery
+- The butler runs in permission mode `default` with `--permission-prompt-tool mcp__core__permission_prompt`. Settings allow the read and delegate verbs, ask on git push / rebase / reset, MR and PR creation and Gmail send, reply and forward, and deny merges.
+- The core MCP tool reads the conversation from `CROW_BUTLER_CONV` (set on the butler process, inherited by the MCP server) and posts to `POST /api/butler/{conv}/permission`. Core parks the ask in the conversation (`asks` in the view) until `POST /api/butler/{conv}/ask/{id}` or 10 min. Any failure on the way is a deny with the reason.
+- Each outcome is a transcript note: Allowed, Denied, No answer in 10 min, or Ask dropped.
+- Nest shows each open ask in the chat (rail and phone sheet) with the tool, the exact command, the deny time, and Allow / Deny. The poll stays fast while an ask is open.
+- The persona says calls outside the list wait on the owner, to say what a call does before it, and that a deny is final.
+- Read-only shell commands (`uname -r`) still run without an ask: Claude Code allows them on its own.
+- Proof: `TestPermissionAllowDenyTimeout` (AC1, AC3, second tap, dropped ask), `TestAskText`, `TestButlerPermissionRoutes`, `TestPermissionPrompt` (MCP tool against a fake core: allow, deny, no conv, core down), `TestButlerArgs` (push and send asked, merge denied), Nest `butler.test.ts`. Live, 2026-12-01 on conv t253: `touch <scratchpad>/t253-probe` showed one ask with the exact command; Deny left no file and the butler said so; Allow created the file. Fixture screenshot of the rail shows the ask row; Allow cleared it with the note.
+
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-

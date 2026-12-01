@@ -17,6 +17,68 @@ func (s *Server) routeButler(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/butler/{conv}", s.butlerGet)
 	mux.HandleFunc("POST /api/butler/{conv}/say", s.butlerSay)
 	mux.HandleFunc("POST /api/butler/{conv}/clear", s.butlerClear)
+	mux.HandleFunc("POST /api/butler/{conv}/permission", s.butlerPermission)
+	mux.HandleFunc("POST /api/butler/{conv}/ask/{id}", s.butlerAnswer)
+}
+
+// PermissionAsk is POST /api/butler/{conv}/permission, sent by the butler's permission
+// prompt tool. It waits until the owner answers in Nest or the ask times out.
+type PermissionAsk struct {
+	ToolName string          `json:"tool_name"`
+	Input    json.RawMessage `json:"input"`
+}
+
+// Decision answers a PermissionAsk.
+type Decision struct {
+	Allow bool   `json:"allow"`
+	Why   string `json:"why,omitempty"`
+}
+
+func (s *Server) butlerPermission(w http.ResponseWriter, r *http.Request) {
+	if s.o.Butler == nil {
+		fail(w, http.StatusNotFound, "butler disabled on this core")
+		return
+	}
+	var in PermissionAsk
+	if !decode(w, r, &in, false) {
+		return
+	}
+	if in.ToolName == "" {
+		fail(w, http.StatusBadRequest, "tool_name: required")
+		return
+	}
+	allow, why, err := s.o.Butler.Permission(r.Context(), r.PathValue("conv"), in.ToolName, in.Input)
+	if err != nil {
+		fail(w, butlerStatus(err), err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, Decision{Allow: allow, Why: why})
+}
+
+// AskAnswer is POST /api/butler/{conv}/ask/{id}: the owner's tap on an open ask.
+type AskAnswer struct {
+	Allow bool `json:"allow"`
+}
+
+func (s *Server) butlerAnswer(w http.ResponseWriter, r *http.Request) {
+	if s.o.Butler == nil {
+		fail(w, http.StatusNotFound, "butler disabled on this core")
+		return
+	}
+	var in AskAnswer
+	if !decode(w, r, &in, false) {
+		return
+	}
+	conv := r.PathValue("conv")
+	if err := s.o.Butler.Answer(conv, r.PathValue("id"), in.Allow); err != nil {
+		code := butlerStatus(err)
+		if errors.Is(err, butler.ErrNoAsk) {
+			code = http.StatusConflict
+		}
+		fail(w, code, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 // butlerClear is POST /api/butler/{conv}/clear: a fresh conversation, transcript kept.

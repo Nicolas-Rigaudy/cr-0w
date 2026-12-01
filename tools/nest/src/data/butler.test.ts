@@ -26,3 +26,34 @@ describe('butler clear (item_259 follow-up)', () => {
     expect((await api.get('main', 0)).messages.map((x) => x.seq)).toEqual([3])
   })
 })
+
+describe('butler permission asks (item_253)', () => {
+  it('posts the tap to /ask/<id> with the CSRF header', async () => {
+    const calls: [string, RequestInit | undefined][] = []
+    const api = apiButler('/api', async (i, init) => {
+      calls.push([i, init])
+      return new Response('{"ok":true}', { status: 200 })
+    })
+    await api.answer('main', 'ab12', false)
+    expect(calls[0][0]).toBe('/api/butler/main/ask/ab12')
+    expect(calls[0][1]?.method).toBe('POST')
+    expect((calls[0][1]?.headers as Record<string, string>)['X-Crow']).toBe('1')
+    expect(JSON.parse(String(calls[0][1]?.body))).toEqual({ allow: false })
+  })
+
+  it('a second tap fails like core does', async () => {
+    const api = apiButler('/api', async () => new Response('{"error":"no open ask with this id"}', { status: 409 }))
+    await expect(api.answer('main', 'x', true)).rejects.toThrow('no open ask')
+  })
+
+  it('fixture: an answered ask leaves the view with a note', async () => {
+    const now = new Date('2026-12-01T10:00:00Z')
+    const ts = now.toISOString()
+    const api = fixtureButler(now, [], [{ id: 'a1', tool: 'Bash', text: 'git push origin main', ts, expires: ts }])
+    expect((await api.get('main', 0)).asks?.map((a) => a.text)).toEqual(['git push origin main'])
+    await api.answer('main', 'a1', true)
+    const v = await api.get('main', 0)
+    expect(v.asks).toEqual([])
+    expect(v.messages.at(-1)?.text).toBe('Allowed: git push origin main')
+  })
+})

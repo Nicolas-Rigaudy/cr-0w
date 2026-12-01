@@ -14,8 +14,11 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"time"
+
+	"crow-core/internal/butler"
 )
 
 const mcpProtocol = "2025-06-18"
@@ -99,7 +102,46 @@ func mcpTools() []mcpTool {
 			call: func(c *coreClient, in map[string]any) (string, error) {
 				return c.post("/api/dispatch", map[string]any{"project": arg(in, "project"), "label": arg(in, "label"), "prompt": arg(in, "prompt")})
 			}},
+		{Name: "permission_prompt", Description: "Internal: Claude Code calls this for a permission ask; it waits on the owner's tap in Nest. Never call it yourself.",
+			InputSchema: obj([]string{"tool_name", "input"}, map[string]any{"tool_name": strProp("tool asked for"),
+				"input": map[string]any{"type": "object"}, "tool_use_id": strProp("tool call id")}),
+			call: func(c *coreClient, in map[string]any) (string, error) {
+				return permissionPrompt(c, os.Getenv(butler.ConvEnv), in), nil
+			}},
 	}
+}
+
+// permissionPrompt asks core and returns the decision Claude Code reads. Anything that
+// fails is a deny that says why: an ask never runs without the owner's tap.
+func permissionPrompt(c *coreClient, conv string, in map[string]any) string {
+	deny := func(why string) string {
+		b, _ := json.Marshal(map[string]any{"behavior": "deny", "message": why})
+		return string(b)
+	}
+	if conv == "" {
+		return deny("no butler conversation to ask the owner in")
+	}
+	input, _ := in["input"].(map[string]any)
+	if input == nil {
+		input = map[string]any{}
+	}
+	b, _ := json.Marshal(map[string]any{"tool_name": arg(in, "tool_name"), "input": input})
+	out, err := c.doWith(c.long, "POST", "/api/butler/"+url.PathEscape(conv)+"/permission", b)
+	if err != nil {
+		return deny("could not ask the owner: " + err.Error())
+	}
+	var r struct {
+		Allow bool   `json:"allow"`
+		Why   string `json:"why"`
+	}
+	if json.Unmarshal([]byte(out), &r) != nil {
+		return deny("core gave no decision")
+	}
+	if !r.Allow {
+		return deny(r.Why)
+	}
+	a, _ := json.Marshal(map[string]any{"behavior": "allow", "updatedInput": input})
+	return string(a)
 }
 
 // markInbox adds "inbox": true to a created mission whose first gate waits on the owner.
@@ -123,13 +165,17 @@ func arg(in map[string]any, k string) string {
 	return strings.TrimSpace(s)
 }
 
-type coreClient struct{ http *http.Client }
+type coreClient struct {
+	http *http.Client
+	long *http.Client // permission asks wait on the owner
+}
 
 func newCoreClient(socket string) *coreClient {
-	return &coreClient{http: &http.Client{Timeout: 60 * time.Second, Transport: &http.Transport{
-		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-			return (&net.Dialer{}).DialContext(ctx, "unix", socket)
-		}}}}
+	tr := &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, "unix", socket)
+	}}
+	return &coreClient{http: &http.Client{Timeout: 60 * time.Second, Transport: tr},
+		long: &http.Client{Timeout: butler.AskWait + time.Minute, Transport: tr}}
 }
 
 func (c *coreClient) get(path string) (string, error) { return c.do("GET", path, nil) }
@@ -140,13 +186,17 @@ func (c *coreClient) post(path string, body any) (string, error) {
 }
 
 func (c *coreClient) do(method, path string, body []byte) (string, error) {
+	return c.doWith(c.http, method, path, body)
+}
+
+func (c *coreClient) doWith(h *http.Client, method, path string, body []byte) (string, error) {
 	req, err := http.NewRequest(method, "http://core"+path, bytes.NewReader(body))
 	if err != nil {
 		return "", err
 	}
 	req.Header.Set("X-Crow", "1")
 	req.Header.Set("Content-Type", "application/json")
-	resp, err := c.http.Do(req)
+	resp, err := h.Do(req)
 	if err != nil {
 		return "", fmt.Errorf("core unreachable: %w", err)
 	}

@@ -151,7 +151,7 @@ func butlerPick(engine string) func() (string, error) {
 const butlerGen = "hub-1"
 
 // butlerArgs is the `env` command line: the account's profile as HOME (so the account
-// shows in the launch args, AC7), then claude in dontAsk mode with the settings layer.
+// shows in the launch args, AC7), then claude with the settings layer; asks go to core (item_253).
 func butlerArgs(claude, profile, model, mcpFile, settingsFile, persona, resume string) []string {
 	args := []string{
 		"-u", "CLAUDE_CONFIG_DIR", "-u", "CLAUDE_CODE_OAUTH_TOKEN", "-u", "ANTHROPIC_API_KEY",
@@ -162,6 +162,7 @@ func butlerArgs(claude, profile, model, mcpFile, settingsFile, persona, resume s
 		"--mcp-config", mcpFile,
 		"--settings", settingsFile,
 		"--permission-mode", butler.PermissionMode,
+		"--permission-prompt-tool", butler.PromptTool,
 		"--setting-sources", "project,local",
 		"--append-system-prompt-file", persona,
 	}
@@ -172,7 +173,7 @@ func butlerArgs(claude, profile, model, mcpFile, settingsFile, persona, resume s
 }
 
 // butlerReadVerbs are the shell commands the butler runs freely: crow state, forge and
-// Logics reads, git reads. Anything else in the shell is refused (dontAsk).
+// Logics reads, git reads. Anything else in the shell is asked of the owner in Nest (item_253).
 var butlerReadVerbs = []string{
 	"crow runs", "crow report", "crow ls", "crow json", "crow doctor", "crow usage", "crow activity",
 	"crow notes", "crow note", "crow mission list", "crow mission show", "crow inbox list", "crow inbox show",
@@ -221,14 +222,16 @@ func butlerSettings(home, engine, notes string) map[string]any {
 			allow = append(allow, t+"(/"+root+"/**)")
 		}
 	}
-	deny := []string{
-		"Bash(git push:*)", "Bash(git merge:*)", "Bash(git rebase:*)", "Bash(git reset:*)",
-		"Bash(glab mr create:*)", "Bash(glab mr merge:*)", "Bash(gh pr create:*)", "Bash(gh pr merge:*)",
+	// Ask: the owner sees the exact call in Nest and taps Allow or Deny (item_253).
+	ask := []string{
+		"Bash(git push:*)", "Bash(git rebase:*)", "Bash(git reset:*)",
+		"Bash(glab mr create:*)", "Bash(gh pr create:*)",
 		"mcp__claude_ai_Gmail__send_message", "mcp__claude_ai_Gmail__reply", "mcp__claude_ai_Gmail__forward",
 	}
+	deny := []string{"Bash(git merge:*)", "Bash(glab mr merge:*)", "Bash(gh pr merge:*)"}
 	guard := "CROW_HOME=" + shellQuote(home) + " " + shellQuote(filepath.Join(engine, "bin", "crow-butler-guard"))
 	return map[string]any{
-		"permissions": map[string]any{"allow": allow, "deny": deny},
+		"permissions": map[string]any{"allow": allow, "ask": ask, "deny": deny},
 		"hooks": map[string]any{"PreToolUse": []any{map[string]any{
 			"matcher": "Edit|Write|MultiEdit|NotebookEdit",
 			"hooks":   []any{map[string]any{"type": "command", "command": guard, "timeout": 10}},

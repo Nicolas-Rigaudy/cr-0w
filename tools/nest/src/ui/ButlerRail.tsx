@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { isCommand, type ButlerMsg } from '../data/butler'
+import { isCommand, type ButlerAsk, type ButlerMsg } from '../data/butler'
 import { accountsOf } from '../data/live'
 import { useButler } from '../data/useButler'
 import type { Snapshot } from '../data/useData'
@@ -18,6 +18,21 @@ const FOLD_KEY = 'nest.rail'
 const HOME_FOLD_KEY = 'nest.rail.home'
 
 type Fold = 'folded' | 'open' | null
+
+// An open permission ask (item_253): the exact command and Allow / Deny. Unanswered, core
+// denies it at the expiry time.
+function AskRow({ a, answer }: { a: ButlerAsk; answer: (id: string, allow: boolean) => Promise<void> }) {
+  return (
+    <li className="rl-msg ask" aria-label={`CR-0W asks to run ${a.tool}`}>
+      <span className="rl-who"><i className="dot" aria-hidden="true" />cr-0w asks<span className="ts"> · {a.tool} · denied at {time(a.expires)} if unanswered</span></span>
+      <code className="rl-code">{a.text}</code>
+      <span className="rl-ask-btns">
+        <button type="button" className="btn p" onClick={() => void answer(a.id, true)}>Allow</button>
+        <button type="button" className="btn" onClick={() => void answer(a.id, false)}>Deny</button>
+      </span>
+    </li>
+  )
+}
 
 // The owner's fold choice, remembered; null until they pick one.
 function useFold(key: string, auto: boolean): [boolean, () => void] {
@@ -154,7 +169,7 @@ export function ButlerChat({ snap, fold, close, framed = false }: { snap: Snapsh
     stick.current = stickBottom(el)
     return () => { stick.current?.stop(); stick.current = null }
   }, [has])
-  useEffect(() => { stick.current?.follow() }, [n, b?.partial, b?.busy])
+  useEffect(() => { stick.current?.follow() }, [n, b?.partial, b?.busy, b?.asks.length])
 
   if (!b) return null
   const send = () => {
@@ -170,6 +185,7 @@ export function ButlerChat({ snap, fold, close, framed = false }: { snap: Snapsh
     <>
       <ol className="rl-log" ref={log} aria-live="polite">
         {b.messages.map((x) => <Msg key={x.seq} m={x} />)}
+        {b.asks.map((a) => <AskRow key={a.id} a={a} answer={b.answer} />)}
         {b.busy && (
           <li className="rl-msg cr typing">
             <span className="rl-who"><i className="dot" aria-hidden="true" />cr-0w</span>
