@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { fixtureSource } from '../data/fixtures'
 import type { Mr } from '../data/mrs'
 import { EMPTY_REVIEW, type Review } from '../data/review'
+import { reviewBtn, type M } from './Mrs'
 import { ReviewPhone, ReviewRail, ReviewWork, findingOf, staticRv } from './MrsReview'
 
 const mr = {
@@ -30,8 +31,8 @@ describe('MR Review tab (item_301)', () => {
 
   it('draws the rail: plate, where it is, the verdict by severity with F links', async () => {
     const rv = staticRv(await review())
-    const h = html(<ReviewRail mr={mr} rv={rv} back={() => {}} />)
-    for (const c of ['R-01', 'R-02', 'R-03', '‹ MRs', 'PIPELINE', 'APPROVAL', 'Findings', '3 of 6']) expect(h).toContain(c)
+    const h = html(<ReviewRail mr={mr} rv={rv} back={() => {}} detail={() => {}} />)
+    for (const c of ['R-01', 'R-02', 'R-03', '‹ MRs', 'Details ›', 'PIPELINE', 'APPROVAL', 'Findings', '3 of 6']) expect(h).toContain(c)
     expect(h).toContain('Solid. Approve once F1 and F6 are answered.')
     expect(h).toContain('class="mr-fl">F6</button>')
   })
@@ -56,12 +57,26 @@ describe('MR Review tab (item_301)', () => {
 
   it('splits the phone into an overview and a step page', async () => {
     const r = await review()
-    const o = html(<ReviewPhone rv={staticRv(r)} mr={mr} back={() => {}} start={() => {}} />)
+    const o = html(<ReviewPhone rv={staticRv(r)} mr={mr} back={() => {}} detail={() => {}} start={() => {}} />)
     expect(o).toContain('YOUR MOVE')
     expect(o).toContain('>Decide findings</button>')
-    const w = html(<ReviewPhone rv={staticRv(r, { phoneWork: true })} mr={mr} back={() => {}} start={() => {}} />)
+    const w = html(<ReviewPhone rv={staticRv(r, { phoneWork: true })} mr={mr} back={() => {}} detail={() => {}} start={() => {}} />)
     expect(w).toContain('‹ !242')
     expect(w).toContain('finding 4 of 6')
     expect(w).toContain('mr-nx ph')
+  })
+
+  it('turns the overview button into the way back to a running or finished review', async () => {
+    const r = await review()
+    const seen: string[] = []
+    const m = (rv: Review) => ({ picked: mr, rv: staticRv(rv), setTab: (t: string) => seen.push(t), a: { review: () => seen.push('start') } }) as unknown as M
+    const [none, start] = reviewBtn(m(EMPTY_REVIEW), mr)
+    expect(none).toBe('Review')
+    start()
+    expect(reviewBtn(m({ ...EMPTY_REVIEW, review: { state: 'running' } }), mr)[0]).toBe('Review running ›')
+    const [done, open] = reviewBtn(m(r), mr)
+    expect(done).toBe('Open review · 3 to decide')
+    open()
+    expect(seen).toEqual(['start', 'review'])
   })
 })

@@ -204,13 +204,26 @@ function BranchRow({ b, a }: { b: MrBranch; a: A }) {
 // The button that starts a review run, named after its mode (item_301).
 export const REVIEW_BTN: Record<ReturnType<typeof modeOf>, string> = { peer: 'Review', threads: 'Answer threads', self: 'Self-review' }
 
+// The overview's first button: a run in progress or done opens its tab; none yet starts one.
+export function reviewBtn(m: M, r: Mr): [string, () => void] {
+  const rv = m.rv.r
+  const toTab = () => m.setTab('review')
+  if (m.picked !== r || !rv.review) return [REVIEW_BTN[modeOf(r)], () => m.a.review(r)]
+  if (rv.review.state === 'running') return ['Review running ›', toTab]
+  if (rv.review.state === 'failed') return [REVIEW_BTN[modeOf(r)], () => m.a.review(r)]
+  const left = rv.findings.filter((f) => f.state === 'pending').length
+  return [left ? `Open review · ${left} to decide` : 'Open review', toTab]
+}
+
 // The detail's action row: the review run in its mode, then the repo session and the forge.
-function Actions({ r, a, phone }: { r: Mr; a: A; phone?: boolean }) {
+function Actions({ r, m, phone }: { r: Mr; m: M; phone?: boolean }) {
+  const a = m.a
   const merged = !!r.merged_at
+  const [say, go] = reviewBtn(m, r)
   return (
     <div className="macts">
       <div className="btnrow">
-        {!merged && <button type="button" className="btn p" onClick={() => a.review(r)}>{REVIEW_BTN[modeOf(r)]}</button>}
+        {!merged && <button type="button" className="btn p" onClick={go}>{say}</button>}
         <button type="button" className="btn" onClick={() => a.session(r)}>{phone ? 'Session' : 'Repo session'}</button>
         <a className="btn" href={r.url} target="_blank" rel="noreferrer">{phone ? 'Forge ↗' : 'Open on forge ↗'}</a>
       </div>
@@ -373,7 +386,7 @@ function Detail({ m }: { m: M }) {
           {m.tab === 'pipeline' && <Pipeline r={r} />}
           {m.tab === 'patterns' && <Patterns d={m.all} r={r} />}
         </div>
-        <Actions r={r} a={m.a} />
+        <Actions r={r} m={m} />
       </div>
     </Deck>
   )
@@ -400,7 +413,7 @@ function PhoneDetail({ m }: { m: M }) {
       <div className="mbody">
         {m.tab === 'review' ? <ReviewWork rv={m.rv} mr={r} start={() => m.a.review(r)} phone /> : m.tab === 'threads' ? <Threads r={r} now={m.now} all /> : m.tab === 'patterns' ? <Patterns d={m.all} r={r} /> : <><Pipeline r={r} /><Threads r={r} now={m.now} /></>}
       </div>
-      <Actions r={r} a={m.a} phone />
+      <Actions r={r} m={m} phone />
     </div>
   )
 }

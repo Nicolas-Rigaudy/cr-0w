@@ -87,16 +87,17 @@ export function useReview(act: Actions, mr: Mr | null, on: boolean, tick = 0, op
     if (on && mr && urlFor.current === null) urlFor.current = sig
     const want = open && urlFor.current === sig ? open : null
     setStepRaw(want); setEdit(null); setActions(null); setSaid(''); setLoaded(false); setPhoneWork(!!want)
-    if (on) void loadRef.current(false)
+    // The run loads with the MR, not the tab: the overview and the tab badge show a finished review.
+    if (mr) void loadRef.current(false)
   }, [key, on, tick]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // A run in progress refreshes every 20 s.
+  // A run in progress refreshes every 20 s, on any tab.
   const live = running(r)
   useEffect(() => {
-    if (!on || !live) return
+    if (!mr || !live) return
     const t = setInterval(() => { void load() }, POLL_MS)
     return () => clearInterval(t)
-  }, [on, live, load])
+  }, [key, live, load]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const shown = step ?? stageOf(r).step
   const fetchActions = useCallback(async () => {
@@ -221,8 +222,8 @@ const counts = (r: Review) => ({ done: r.findings.filter(decided).length, all: r
 // What the batch will post: accepted or edited findings with text that did not post yet.
 const toPost = (r: Review) => r.findings.filter((f) => (f.state === 'accepted' || f.state === 'edited') && !f.posted && postText(f))
 
-// R-01: the MR plate. The breadcrumb goes back to the MR list.
-function Plate({ mr, back, phone }: { mr: Mr; back: () => void; phone?: boolean }) {
+// R-01: the MR plate. The breadcrumb goes back to the MR list, Details to the MR's other tabs.
+function Plate({ mr, back, detail, phone }: { mr: Mr; back: () => void; detail: () => void; phone?: boolean }) {
   return (
     <section className="og-pn mr-plate" aria-label={`${mr.ref} ${mr.title}`}>
       <div className="mr-bc">
@@ -230,7 +231,8 @@ function Plate({ mr, back, phone }: { mr: Mr; back: () => void; phone?: boolean 
         <T {...mrsTag(mr)} />{!phone && <span className="pc">R-01</span>}
       </div>
       <h2 className="mr-t2"><span className="ref">{mr.ref}</span>{mr.title}</h2>
-      <div className="mr-bc">{[mr.role === 'AUTHOR' ? 'you' : mr.author, `${mr.branch} into ${mr.target}`].join(', ')}</div>
+      <div className="mr-bc"><span>{[mr.role === 'AUTHOR' ? 'you' : mr.author, `${mr.branch} into ${mr.target}`].join(', ')}</span>
+        <button type="button" className="mr-crumb side" onClick={detail}>Details ›</button></div>
     </section>
   )
 }
@@ -319,8 +321,8 @@ function Verdict({ rv }: { rv: RV }) {
   )
 }
 
-export function ReviewRail({ mr, rv, back }: { mr: Mr; rv: RV; back: () => void }) {
-  return <div className="og-col mr-rail"><Plate mr={mr} back={back} /><Track mr={mr} rv={rv} /><Verdict rv={rv} /></div>
+export function ReviewRail({ mr, rv, back, detail }: { mr: Mr; rv: RV; back: () => void; detail: () => void }) {
+  return <div className="og-col mr-rail"><Plate mr={mr} back={back} detail={detail} /><Track mr={mr} rv={rv} /><Verdict rv={rv} /></div>
 }
 
 function Move({ rv }: { rv: RV }) {
@@ -523,7 +525,7 @@ export function ReviewWork({ rv, mr, start, phone }: { rv: RV; mr: Mr; start: ()
 }
 
 // Phone: the overview (plate, move, track, verdict), then one step at a time as its own page.
-export function ReviewPhone({ rv, mr, back, start }: { rv: RV; mr: Mr; back: () => void; start: () => void }) {
+export function ReviewPhone({ rv, mr, back, detail, start }: { rv: RV; mr: Mr; back: () => void; detail: () => void; start: () => void }) {
   const f = rv.r.findings[rv.at]
   if (rv.phoneWork) {
     return (
@@ -538,7 +540,7 @@ export function ReviewPhone({ rv, mr, back, start }: { rv: RV; mr: Mr; back: () 
   const s = stageOf(rv.r)
   return (
     <div className="og og-m og-page mg mr-ph">
-      <Plate mr={mr} back={back} phone />
+      <Plate mr={mr} back={back} detail={detail} phone />
       <div className="mr-move"><span className="k">YOUR MOVE</span><span className="t">{s.move}</span></div>
       <Track mr={mr} rv={rv} />
       <Verdict rv={rv} />

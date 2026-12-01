@@ -8,8 +8,7 @@ import { Sep } from '../ui/Sep'
 import { Sheet } from '../ui/Sheet'
 import { LAPTOP, useMedia } from '../ui/useMedia'
 import type { Snapshot } from '../data/useData'
-import { modeOf } from '../data/review'
-import { REVIEW_BTN, useMrs, type A, type M, type Pane, type Tab } from './Mrs'
+import { reviewBtn, useMrs, type A, type M, type Pane, type Tab } from './Mrs'
 import { ReviewPhone, ReviewRail, ReviewWork } from './MrsReview'
 
 const PATTERN_ROWS = 8
@@ -175,9 +174,11 @@ function More({ r, m, menu, setMenu }: { r: Mr; m: M; menu: boolean; setMenu: (v
 }
 
 // The two visible actions: the review run in its mode (peer, threads, self), then Repo session.
-function Acts({ r, a, phone }: { r: Mr; a: A; phone?: boolean }) {
+function Acts({ r, m, phone }: { r: Mr; m: M; phone?: boolean }) {
   if (r.merged_at) return null
-  const first = <button type="button" className="btn og-p" onClick={() => a.review(r)}>{REVIEW_BTN[modeOf(r)]}</button>
+  const a = m.a
+  const [say, go] = reviewBtn(m, r)
+  const first = <button type="button" className="btn og-p" onClick={go}>{say}</button>
   if (phone) return <div className="pbar">{first}<button type="button" className="btn og-go" onClick={() => a.session(r)}>Repo session</button></div>
   return (
     <div className="mg-foot">
@@ -234,7 +235,7 @@ function Detail({ m }: { m: M }) {
         {m.tab === 'pipeline' && <Pipeline r={r} now={m.now} />}
         {m.tab === 'patterns' && <Patterns d={m.all} r={r} />}
       </div>
-      <Acts r={r} a={m.a} />
+      <Acts r={r} m={m} />
       {m.a.said && <div className={`mg-note${m.a.said.f ? ' c-f' : ''}`} role="status">{m.a.said.text}</div>}
     </section>
   )
@@ -261,7 +262,7 @@ function PhoneDetail({ m }: { m: M }) {
             <Pipeline r={r} now={m.now} head={false} />
             <Threads r={r} now={m.now} head={false} />
           </>}
-      <Acts r={r} a={m.a} phone />
+      <Acts r={r} m={m} phone />
       {m.a.said && <div className={`mg-note${m.a.said.f ? ' c-f' : ''}`} role="status">{m.a.said.text}</div>}
     </div>
   )
@@ -283,6 +284,7 @@ export function MrsG({ snap, refresh }: { snap: Snapshot; refresh: () => Promise
   const sheet = <>{m.a.sheet && <Sheet c={m.a.sheet} onClose={() => m.a.setSheet(null)} />}{m.rv.sheet && <Sheet c={m.rv.sheet} onClose={m.rv.closeSheet} />}</>
   const r = m.picked
   const toList = () => { m.setTab('overview'); m.back() }
+  const toDetail = () => m.setTab('overview')
   const start = () => { if (r) m.a.review(r) }
   const stale = m.all.stale && <div className="err" role="alert">MRs did not refresh: {m.all.error}</div>
   const projects = m.all.projects.length > 1 && (
@@ -294,7 +296,7 @@ export function MrsG({ snap, refresh }: { snap: Snapshot; refresh: () => Promise
   )
   const sort = <button type="button" className="side mg-sort" onClick={() => setNewest(!newest)}>{newest ? 'Needs you first' : 'Newest first'}</button>
 
-  if (!laptop && m.shown && r && m.tab === 'review') return <>{<ReviewPhone rv={m.rv} mr={r} back={toList} start={start} />}{sheet}</>
+  if (!laptop && m.shown && r && m.tab === 'review') return <>{<ReviewPhone rv={m.rv} mr={r} back={toList} detail={toDetail} start={start} />}{sheet}</>
   if (!laptop && m.shown) return <>{<PhoneDetail m={m} />}{sheet}</>
 
   if (!laptop) {
@@ -330,7 +332,7 @@ export function MrsG({ snap, refresh }: { snap: Snapshot; refresh: () => Promise
           <span className="og-sum">{c.review} to review<Sep />{c.needs} needs you<Sep />{c.waiting} waiting<Sep />{c.merged} merged today</span>
         </div>
         {stale}
-        {r && m.tab === 'review' ? <><ReviewRail mr={r} rv={m.rv} back={toList} /><ReviewWork rv={m.rv} mr={r} start={start} /></> : <>
+        {r && m.tab === 'review' ? <><ReviewRail mr={r} rv={m.rv} back={toList} detail={toDetail} /><ReviewWork rv={m.rv} mr={r} start={start} /></> : <>
         <div className="og-col">
           {PLATES.map(([p, title, code]) => (
             <section key={p} className="og-pn mg-pl" aria-labelledby={`mp-${p}`}>
