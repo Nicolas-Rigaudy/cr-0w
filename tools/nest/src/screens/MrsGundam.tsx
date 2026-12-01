@@ -2,15 +2,16 @@
 // left (to review, mine, merged today) and the picked MR on the right with underline tabs. Phone is
 // one plate with section headers; an MR opens as a page with ‹ MRs and a 44px action bar.
 import { useEffect, useState, type ReactNode } from 'react'
-import { JOB_TAG, countsOf, hitsOf, mrSub, mrsTag, patternsFor, type Mr, type MrBranch, type MrJob, type MrThread, type MrsData } from '../data/mrs'
+import { JOB_TAG, countsOf, hitsOf, mrSub, mrsTag, patternsFor, sinceReview, whereOf, type Mr, type MrBranch, type MrJob, type MrThread, type MrsData } from '../data/mrs'
 import { ago, time } from '../format'
 import { Sep } from '../ui/Sep'
 import { Sheet } from '../ui/Sheet'
 import { LAPTOP, useMedia } from '../ui/useMedia'
 import type { Snapshot } from '../data/useData'
 import { reviewBtn, useMrs, type A, type M, type Pane, type Tab } from './Mrs'
-import { ReviewPhone, ReviewRail, ReviewWork } from './MrsReview'
-import { Since, Where, when } from './MrStatus'
+import { stageOf, verdictOf } from '../data/review'
+import { ReviewWork, Verdict } from './MrsReview'
+import { Since, when } from './MrStatus'
 
 const PATTERN_ROWS = 8
 const keyOf = (m: Mr) => `${m.project}:${m.ref}`
@@ -35,30 +36,6 @@ function Row({ m, r, flat }: { m: M; r: Mr; flat?: boolean }) {
       <span className="og-rt"><b>{r.ref} {r.title}</b><span>{mrSub(r, merged)}</span></span>
       <span className="mg-age">{merged || ago(r.updated, m.now)}</span>
     </button>
-  )
-}
-
-// The MR list beside a review (laptop): every open MR one click away, and a click stays on the Review tab.
-function Jump({ m }: { m: M }) {
-  const groups: Array<[string, Mr[]]> = [['To review', m.d.review], ['Mine', m.d.mine]]
-  return (
-    <nav className="og-pn mg-jump" aria-label="MRs">
-      {groups.map(([title, list]) => (
-        <div key={title} className="mg-grp">
-          <h2 className="mg-sh"><span>{title}</span><span className="n">{list.length}</span></h2>
-          {list.map((r) => {
-            const on = m.picked === r
-            return (
-              <button key={keyOf(r)} type="button" className={`mg-jr${on ? ' on' : ''}`} aria-current={on || undefined} title={`${r.ref} ${r.title}`}
-                onClick={() => { m.open(r); m.setTab('review') }}>
-                <MrTag r={r} /><span className="t"><b>{r.ref}</b> {r.title}</span>
-              </button>
-            )
-          })}
-          {!list.length && <div className="og-empty">Nothing here.</div>}
-        </div>
-      ))}
-    </nav>
   )
 }
 
@@ -178,18 +155,20 @@ function Patterns({ d, r, phone }: { d: MrsData; r: Mr; phone?: boolean }) {
 }
 
 type Fact = [string, ReactNode]
-function facts(r: Mr, now: Date, phone: boolean): Fact[] {
+// The band's facts row: pipeline, threads, crow's call, the other person, the last update.
+function facts(m: M, r: Mr, phone: boolean): Fact[] {
   const failed = r.jobs?.find((j) => j.state === 'failed')?.name
   const t = mrsTag({ ...r, role: 'AUTHOR', merged_at: undefined, draft: false })
   const pipe: ReactNode = r.pipeline === 'none' ? 'none' : <span className="mg-pv"><T {...t} />{failed && r.pipeline === 'failed' ? failed : null}</span>
+  const run = m.rv.r.review
+  const crow: Fact | null = run?.state === 'done' && run.mode === 'peer'
+    ? ['crow', verdictOf(m.rv.r).say === 'approve' ? 'can approve' : 'changes needed']
+    : run?.state === 'running' ? ['crow', 'reviewing'] : null
   const who: Fact | null = r.role === 'AUTHOR'
     ? (r.reviewers?.length ? ['reviewer', r.reviewers.join(', ')] : null)
     : ['author', r.author]
-  const f: Array<Fact | null> = phone
-    ? [['pipeline', pipe], r.approvals ? ['approvals', `${r.approvals.given} of ${r.approvals.required}`] : null,
-      ['threads', `${r.threads_open} open, ${r.threads_resolved} resolved`], who]
-    : [['pipeline', pipe], ['threads', `${r.threads_open} open, ${r.threads_resolved} resolved`],
-      r.approvals ? ['approvals', `${r.approvals.given} of ${r.approvals.required}`] : null, who, ['updated', `${ago(r.updated, now)} ago`]]
+  const f: Array<Fact | null> = [['pipeline', pipe], ['threads', `${r.threads_open} open, ${r.threads_resolved} resolved`],
+    r.approvals ? ['approvals', `${r.approvals.given} of ${r.approvals.required}`] : null, crow, who, phone ? null : ['updated', `${ago(r.updated, m.now)} ago`]]
   return f.filter((x): x is Fact => !!x)
 }
 
@@ -214,103 +193,110 @@ function More({ r, m, menu, setMenu }: { r: Mr; m: M; menu: boolean; setMenu: (v
   )
 }
 
-// The two visible actions: the review run in its mode (peer, threads, self), then Repo session.
-function Acts({ r, m, phone }: { r: Mr; m: M; phone?: boolean }) {
-  if (r.merged_at) return null
-  const a = m.a
-  const [say, go] = reviewBtn(m, r)
-  const first = <button type="button" className="btn og-p" onClick={go}>{say}</button>
-  if (phone) return <div className="pbar">{first}<button type="button" className="btn og-go" onClick={() => a.session(r)}>Repo session</button></div>
-  return (
-    <div className="mg-foot">
-      {first}
-      <button type="button" className="btn og-go" onClick={() => a.session(r)}>Repo session</button>
-      <span className="mg-note">Nothing posts before you confirm each action.</span>
-    </div>
-  )
+type Btn = [string, () => void, boolean?]
+// Whose turn it is: the sentence from the MR's state, a sub-line from the review run, the next buttons.
+function turnOf(m: M, r: Mr): { you: boolean; say: string; sub: string; btns: Btn[]; tab: Tab } {
+  const w = whereOf(r, (iso) => when(iso, m.now).replace(/^at /, ''))
+  const rv = m.rv.r
+  const run = rv.review
+  const s = stageOf(rv)
+  const since = !!sinceReview(rv.history).since
+  const go = (t: Tab, step?: Parameters<typeof m.rv.setStep>[0]) => () => { m.setTab(t); if (step) m.rv.setStep(step) }
+  const [say, start] = reviewBtn(m, r)
+  if (r.merged_at) return { you: false, say: 'Merged.', sub: '', btns: [], tab: since ? 'since' : 'threads' }
+  if (r.role !== 'AUTHOR') {
+    if (r.rereview) return { you: true, say: w.say, sub: 'Look at what changed, then approve or ask again.',
+      btns: [['See what changed', go('since'), true], ['Approve or ask again', go('review', 'send')]], tab: 'since' }
+    if (!w.you) return { you: false, say: w.say, sub: since ? 'What they did since shows under Since your review.' : '', btns: [], tab: since ? 'since' : 'threads' }
+  }
+  if (r.role === 'AUTHOR' && r.pipeline === 'failed') return { you: true, say: w.say, sub: r.threads_open ? 'Then answer the open threads.' : '',
+    btns: [['See the failure', go('pipeline'), true], ...(r.threads_open ? [[say, start] as Btn] : [])], tab: 'pipeline' }
+  if (!run || run.state === 'failed') return { you: w.you, say: w.say, sub: s.say, btns: [[say, start, true]], tab: r.role === 'AUTHOR' && r.threads_open ? 'threads' : 'review' }
+  if (run.state === 'running') return { you: false, say: w.say, sub: s.say, btns: [], tab: 'review' }
+  const step = s.step
+  if (r.role === 'AUTHOR' && !w.you && (step === 'send' || step === 'summary'))
+    return { you: false, say: w.say, sub: 'Nothing for you until the reviewer answers.', btns: [["See crow's review", go('review', step)]], tab: 'review' }
+  const label = step === 'findings' ? 'Decide findings' : step === 'apply' ? 'Apply fixes' : step === 'send' ? (s.move.startsWith('Approve') ? 'Approve or wait' : 'Check the batch') : 'Open summary'
+  return { you: w.you, say: w.say, sub: s.move, btns: [[label, go('review', step), true]], tab: 'review' }
 }
 
-function tabs(m: M, r: Mr, phone: boolean) {
-  const hits = hitsOf(patternsFor(m.all, r), r).length
-  const list: Array<[Tab, string, number]> = [
-    ['overview', 'Overview', 0], ['review', 'Review', m.rv.r.findings.filter((f) => f.state === 'pending').length], ['threads', 'Threads', r.threads_open], ...(phone ? [] : [['pipeline', 'Pipeline', 0] as [Tab, string, number]]), ['patterns', 'Patterns', hits],
-  ]
-  const shown = phone && m.tab === 'pipeline' ? 'overview' : m.tab
-  return (
-    <div className={phone ? 'og-tabs' : 'mg-tabs'} role="tablist" aria-label="Detail">
-      {list.map(([t, label, n]) => (
-        <button key={t} type="button" role="tab" aria-selected={shown === t} className={shown === t ? 'on' : ''} onClick={() => m.setTab(t)}>
-          {label}{n ? <span className="n">{n}</span> : null}
-        </button>
-      ))}
-    </div>
-  )
-}
-
-function Detail({ m }: { m: M }) {
-  const r = m.picked
+// The header band: title and forge, the steps, whose turn with the next buttons, the facts.
+function Band({ m, r, phone }: { m: M; r: Mr; phone: boolean }) {
   const [menu, setMenu] = useMenu(r)
-  if (!r) return <section className="og-pn og-det mg-det"><div className="og-empty">No MR open on your forges.</div></section>
-  const by = r.role === 'AUTHOR' ? 'you' : r.author
-  const meta = [`${r.branch} into ${r.target}`, r.name, r.forge === 'github' ? 'GitHub' : r.forge === 'gitlab' ? 'GitLab' : r.forge,
-    `opened ${ago(r.created, m.now)} ago by ${by}`, `updated ${ago(r.updated, m.now)} ago`].filter(Boolean).join(', ')
+  const w = whereOf(r, (iso) => when(iso, m.now).replace(/^at /, ''))
+  const t = turnOf(m, r)
   return (
-    <section className="og-pn og-det mg-det" aria-labelledby="mdt">
+    <div className="mg-band">
       <div className="og-dh">
-        <h2 id="mdt"><span className="ref">{r.ref}</span> {r.title}</h2>
-        <MrTag r={r} />
+        {phone ? <h1><span className="ref">{r.ref}</span> {r.title}</h1> : <h2 id="mdt"><span className="ref">{r.ref}</span> {r.title}</h2>}
         <span className="og-acts">
-          {r.url && <a className="btn og-go" href={r.url} target="_blank" rel="noreferrer">Open on forge ↗</a>}
+          {r.url && <a className="btn og-go" href={r.url} target="_blank" rel="noreferrer">{phone ? 'Forge ↗' : 'Open on forge ↗'}</a>}
           <More r={r} m={m} menu={menu} setMenu={setMenu} />
         </span>
       </div>
-      <div className="og-sub">{meta}</div>
-      {tabs(m, r, false)}
-      <div className="mg-body">
-        {m.tab === 'overview' && <>
-          <Where r={r} now={m.now} />
-          <dl className="mg-fx">{facts(r, m.now, false).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-          <Since history={m.rv.r.history} now={m.now} />
-          <Threads r={r} now={m.now} all list={m.rv.r.threads} />
-          <Pipeline r={r} now={m.now} />
-        </>}
-        {m.tab === 'threads' && <Threads r={r} now={m.now} all list={m.rv.r.threads} />}
-        {m.tab === 'pipeline' && <Pipeline r={r} now={m.now} />}
-        {m.tab === 'patterns' && <Patterns d={m.all} r={r} />}
+      {!r.merged_at && (
+        <ol className="mg-steps" aria-label="Where it stands">
+          {w.steps.map((s, i) => <li key={s} className={i < w.at ? 'past' : i === w.at ? 'now' : undefined} aria-current={i === w.at ? 'step' : undefined}>{s}</li>)}
+        </ol>
+      )}
+      <div className={`mg-turn${t.you ? ' you' : ''}`} role="status">
+        <T tag={t.you ? 'YOU' : 'THEM'} tone={t.you ? 't' : 'q'} />
+        <p>{t.say}{t.sub && <small>{t.sub}</small>}</p>
+        {t.btns.length > 0 && <span className="btns">{t.btns.map(([label, f, p]) => <button key={label} type="button" className={`btn${p ? ' og-p' : ''}`} onClick={f}>{label}</button>)}</span>}
       </div>
-      <Acts r={r} m={m} />
-      {m.a.said && <div className={`mg-note${m.a.said.f ? ' c-f' : ''}`} role="status">{m.a.said.text}</div>}
-    </section>
+      <dl className="mg-fx">{facts(m, r, phone).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+    </div>
   )
 }
 
-function PhoneDetail({ m }: { m: M }) {
-  const r = m.picked!
-  const [menu, setMenu] = useMenu(r)
-  const by = r.role === 'AUTHOR' ? 'you' : r.author
-  return (
-    <div className="og og-m og-page mg">
-      <button type="button" className="og-back" onClick={m.back}>‹ MRs</button>
-      <div className="og-dh">
-        <h1><span className="ref">{r.ref}</span> {r.title}</h1>
-        {r.url && <a className="btn og-go" href={r.url} target="_blank" rel="noreferrer">Forge ↗</a>}
-        <More r={r} m={m} menu={menu} setMenu={setMenu} />
+// The tabs under the band. Since your review shows only after a review; the default is where the turn points.
+function tabsOf(m: M, r: Mr): { list: Array<[Tab, string, number]>; shown: Tab } {
+  const { since, events } = sinceReview(m.rv.r.history)
+  const hits = hitsOf(patternsFor(m.all, r), r).length
+  const list: Array<[Tab, string, number]> = [
+    ...(since ? [['since', 'Since your review', events.length] as [Tab, string, number]] : []),
+    ['review', r.role === 'AUTHOR' ? 'Review' : 'Your review', m.rv.r.findings.filter((f) => f.state === 'pending').length],
+    ['threads', 'Threads', r.threads_open], ['pipeline', 'Pipeline', 0], ['patterns', 'Patterns', hits],
+  ]
+  const want = m.tab === 'overview' ? turnOf(m, r).tab : m.tab
+  const shown = list.some(([t]) => t === want) ? want : list[0][0]
+  return { list, shown }
+}
+
+function Detail({ m, phone }: { m: M; phone: boolean }) {
+  const r = m.picked
+  if (!r) return <section className="og-pn og-det mg-det"><div className="og-empty">No MR open on your forges.</div></section>
+  const { list, shown } = tabsOf(m, r)
+  const start = () => m.a.review(r)
+  const body = (
+    <>
+      <Band m={m} r={r} phone={phone} />
+      <div className={phone ? 'og-tabs mg-ptabs' : 'mg-tabs'} role="tablist" aria-label="MR">
+        {list.map(([t, label, n]) => (
+          <button key={t} type="button" role="tab" aria-selected={shown === t} className={shown === t ? 'on' : ''} onClick={() => m.setTab(t)}>
+            {label}{n ? <span className="n">{n}</span> : null}
+          </button>
+        ))}
       </div>
-      <div className="mg-tl"><MrTag r={r} /><span className="og-sub">{r.name}, by {by}, updated {ago(r.updated, m.now)} ago</span></div>
-      {tabs(m, r, true)}
-      {m.tab === 'threads' ? <Threads r={r} now={m.now} all head={false} list={m.rv.r.threads} />
-        : m.tab === 'patterns' ? <Patterns d={m.all} r={r} phone />
-          : <>
-            <Where r={r} now={m.now} />
-            <dl className="og-kv mg-kv">{facts(r, m.now, true).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-            <Since history={m.rv.r.history} now={m.now} phone />
-            <Threads r={r} now={m.now} all list={m.rv.r.threads} />
-            <Pipeline r={r} now={m.now} head={false} />
-          </>}
-      <Acts r={r} m={m} phone />
+      <div className="mg-body">
+        {shown === 'since' && <Since history={m.rv.r.history} now={m.now} phone={phone} />}
+        {shown === 'review' && <>{!phone && <Verdict rv={m.rv} mr={r} />}<ReviewWork rv={m.rv} mr={r} start={start} phone={phone} bare />{phone && <Verdict rv={m.rv} mr={r} />}</>}
+        {shown === 'threads' && <Threads r={r} now={m.now} all head={!phone} list={m.rv.r.threads} />}
+        {shown === 'pipeline' && <Pipeline r={r} now={m.now} head={!phone} />}
+        {shown === 'patterns' && <Patterns d={m.all} r={r} phone={phone} />}
+      </div>
       {m.a.said && <div className={`mg-note${m.a.said.f ? ' c-f' : ''}`} role="status">{m.a.said.text}</div>}
-    </div>
+    </>
   )
+  if (phone) {
+    return (
+      <div className="og og-m og-page mg">
+        <button type="button" className="og-back mg-pick" onClick={m.back}>‹ MRs<span>{r.name}, {r.role === 'AUTHOR' ? 'yours' : `by ${r.author}`}</span></button>
+        {body}
+      </div>
+    )
+  }
+  return <section className="og-pn og-det mg-det" aria-labelledby="mdt">{body}</section>
 }
 
 export function MrsG({ snap, refresh }: { snap: Snapshot; refresh: () => Promise<void> }) {
@@ -327,10 +313,6 @@ export function MrsG({ snap, refresh }: { snap: Snapshot; refresh: () => Promise
   }
   const c = countsOf(m.d)
   const sheet = <>{m.a.sheet && <Sheet c={m.a.sheet} onClose={() => m.a.setSheet(null)} />}{m.rv.sheet && <Sheet c={m.rv.sheet} onClose={m.rv.closeSheet} />}</>
-  const r = m.picked
-  const toList = () => { m.setTab('overview'); m.back() }
-  const toDetail = () => m.setTab('overview')
-  const start = () => { if (r) m.a.review(r) }
   const stale = m.all.stale && <div className="err" role="alert">MRs did not refresh: {m.all.error}</div>
   const projects = m.all.projects.length > 1 && (
     <span className={laptop ? 'og-seg' : 'og-tabs mg-proj'} role="tablist" aria-label="Projects">
@@ -341,8 +323,7 @@ export function MrsG({ snap, refresh }: { snap: Snapshot; refresh: () => Promise
   )
   const sort = <button type="button" className="side mg-sort" onClick={() => setNewest(!newest)}>{newest ? 'Needs you first' : 'Newest first'}</button>
 
-  if (!laptop && m.shown && r && m.tab === 'review') return <>{<ReviewPhone rv={m.rv} mr={r} back={toList} detail={toDetail} start={start} />}{sheet}</>
-  if (!laptop && m.shown) return <>{<PhoneDetail m={m} />}{sheet}</>
+  if (!laptop && m.shown) return <><Detail m={m} phone />{sheet}</>
 
   if (!laptop) {
     return (
@@ -370,14 +351,13 @@ export function MrsG({ snap, refresh }: { snap: Snapshot; refresh: () => Promise
 
   return (
     <>
-      <div className={`og og-lp mg mg-lp${r && m.tab === 'review' ? ' mr-lp' : ''}`}>
+      <div className="og og-lp mg mg-lp">
         <div className="og-head">
           <h1>MRs</h1><span className="pc">M-00</span>
           {projects}
           <span className="og-sum">{c.review} to review<Sep />{c.needs} needs you<Sep />{c.waiting} waiting<Sep />{c.merged} merged today</span>
         </div>
         {stale}
-        {r && m.tab === 'review' ? <><Jump m={m} /><ReviewRail mr={r} rv={m.rv} back={toList} detail={toDetail} /><ReviewWork rv={m.rv} mr={r} start={start} /></> : <>
         <div className="og-col">
           {PLATES.map(([p, title, code]) => (
             <section key={p} className="og-pn mg-pl" aria-labelledby={`mp-${p}`}>
@@ -386,8 +366,7 @@ export function MrsG({ snap, refresh }: { snap: Snapshot; refresh: () => Promise
             </section>
           ))}
         </div>
-        <Detail m={m} />
-        </>}
+        <Detail m={m} phone={false} />
       </div>
       {sheet}
     </>

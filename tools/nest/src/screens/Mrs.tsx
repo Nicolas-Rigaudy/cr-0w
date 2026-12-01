@@ -20,9 +20,9 @@ const STEPS: Step[] = ['summary', 'findings', 'apply', 'send']
 
 const LAPTOP = '(min-width: 1100px)'
 export type Pane = 'review' | 'mine' | 'merged'
-export type Tab = 'overview' | 'review' | 'threads' | 'pipeline' | 'patterns'
+export type Tab = 'overview' | 'since' | 'review' | 'threads' | 'pipeline' | 'patterns'
 const PANES: Array<[Pane, string]> = [['review', 'To review'], ['mine', 'Mine'], ['merged', 'Merged today']]
-export const TABS: Tab[] = ['overview', 'review', 'threads', 'pipeline', 'patterns']
+export const TABS: Tab[] = ['overview', 'since', 'review', 'threads', 'pipeline', 'patterns']
 // The patterns tab keeps to the newest rows; the rest stay in the ledger files.
 const PATTERN_ROWS = 8
 const keyOf = (m: Mr) => `${m.project}:${m.ref}`

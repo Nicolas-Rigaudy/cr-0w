@@ -1064,6 +1064,20 @@
 [data-theme='gundam'] .mg-steps li.past { color: var(--sub); }
 [data-theme='gundam'] .mg-steps li.now { color: var(--tag-ink); background: var(--c-t); box-shadow: none; font-weight: 700; }
 [data-theme='gundam'] .mg-say { display: flex; align-items: baseline; gap: 10px; font: 500 15px / 1.4 var(--font-body); color: var(--fg); }
+[data-theme='gundam'] .mg-steps li.past::before { content: '✓ '; color: var(--c-d); }
+
+/* MR page header band (item_314): title, steps, whose turn with the next buttons, facts. */
+[data-theme='gundam'] .mg-band { display: flex; flex-direction: column; gap: 12px; }
+[data-theme='gundam'] .mg-turn { display: flex; align-items: center; gap: 14px; padding: 12px 14px; background: var(--row); box-shadow: inset 3px 0 0 var(--c-q); }
+[data-theme='gundam'] .mg-turn.you { box-shadow: inset 3px 0 0 var(--accent); }
+[data-theme='gundam'] .mg-turn p { flex: 1; min-width: 0; margin: 0; font: 500 15px / 1.4 var(--font-body); color: var(--fg); }
+[data-theme='gundam'] .mg-turn small { display: block; margin-top: 2px; font: 400 13px / 1.4 var(--font-body); color: var(--sub); }
+[data-theme='gundam'] .mg-turn .btns { display: flex; flex-wrap: wrap; gap: 8px; }
+[data-theme='gundam'] .og-m .mg-turn { flex-direction: column; align-items: stretch; gap: 10px; }
+[data-theme='gundam'] .og-m .mg-turn .og-tag { align-self: flex-start; }
+[data-theme='gundam'] .og-m .mg-turn .btns .btn { flex: 1; justify-content: center; }
+[data-theme='gundam'] .mg-ptabs button { flex: none; padding: 0 12px; }
+[data-theme='gundam'] .mg-pick span { margin-left: 10px; font: 400 13px var(--font-body); color: var(--sub); }
 
 /* Patterns: ledger table, HIT rows on accent-soft. */
 [data-theme='gundam'] .mg-pat { width: 100%; border-collapse: collapse; font: 400 13px var(--font-num); color: var(--fg); }
@@ -1553,22 +1567,6 @@
 
 /* MR Review tab (item_301, board mrs/review layout A): rail of three plates, the work column with
    the move bar, the code pane with the finding card under its line, the batch to send. */
-@media (min-width: 1200px) {
-  [data-theme='gundam'] .og.og-lp.mg-lp.mr-lp { grid-template-columns: 240px 340px minmax(0, 1fr); }
-}
-@media (min-width: 1600px) {
-  [data-theme='gundam'] .og.og-lp.mg-lp.mr-lp { grid-template-columns: 280px 380px minmax(0, 1fr); }
-}
-/* The MR list beside a review: compact rows, the picked one marked like a picked list row. */
-[data-theme='gundam'] .mg-jump { display: flex; flex-direction: column; gap: 10px; min-width: 0; max-height: calc(100vh - 132px); overflow-y: auto; }
-[data-theme='gundam'] .mg-jump .mg-sh { font-size: 15px; }
-[data-theme='gundam'] .mg-jr { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 8px; align-items: center; width: 100%; min-height: 36px; padding: 6px 8px; font: 400 13px / 1.35 var(--font-body); color: var(--sub); }
-[data-theme='gundam'] .mg-jr .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-[data-theme='gundam'] .mg-jr b { font: 600 13px var(--font-num); color: var(--fg); }
-[data-theme='gundam'] .mg-jr:hover { background: var(--row); color: var(--fg); }
-[data-theme='gundam'] .mg-jr.on { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); color: var(--fg); }
-[data-theme='gundam'] .mg-jr:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-[data-theme='gundam'] .mg-jump .og-tag { min-width: 0; padding: 0; border: 0; border-radius: 0; color: var(--tag-ink); font-size: 11px; }
 [data-theme='gundam'] .mr-rail { min-width: 0; }
 [data-theme='gundam'] .mr-work { gap: 16px; }
 [data-theme='gundam'] .mr-work .og-ph { margin: 0 0 10px; font: 700 20px / 1.3 var(--font-head); }

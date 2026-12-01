@@ -313,7 +313,7 @@ const SQ: Record<Finding['state'], string> = { pending: '', chat: 'e', accepted:
 
 // R-03: crow's verdict. Per-area meters when the run scores areas, else one row per severity
 // with a square per finding in its decision colour.
-function Verdict({ rv, mr }: { rv: RV; mr: Mr }) {
+export function Verdict({ rv, mr }: { rv: RV; mr: Mr }) {
   const r = rv.r
   const go = (id: string) => {
     const i = r.findings.findIndex((f) => label(f) === id)
@@ -584,14 +584,16 @@ function Back({ mr, rv, phone }: { mr: Mr; rv: RV; phone?: boolean }) {
 }
 
 // The work side: the move bar (or what changed since the review), then the step's pane.
-export function ReviewWork({ rv, mr, start, phone }: { rv: RV; mr: Mr; start: () => void; phone?: boolean }) {
+// bare: inside the MR page's Your review tab, where the header band already says the move.
+export function ReviewWork({ rv, mr, start, phone, bare }: { rv: RV; mr: Mr; start: () => void; phone?: boolean; bare?: boolean }) {
   const f = rv.r.findings[rv.at]
   const step = rv.step === 'findings' && !f ? 'summary' : rv.step
   return (
     <div className="mr-work">
-      {mr.rereview ? <Back mr={mr} rv={rv} phone={phone} /> : !phone && <Move rv={rv} />}
+      {bare ? null : mr.rereview ? <Back mr={mr} rv={rv} phone={phone} /> : !phone && <Move rv={rv} />}
       {step === 'summary' && <Summary rv={rv} mr={mr} start={start} />}
       {step === 'findings' && f && <Code rv={rv} f={f} i={rv.at} mr={mr} phone={phone} />}
+      {bare && phone && step === 'findings' && f && <Nav rv={rv} phone />}
       {step === 'apply' && <Apply rv={rv} />}
       {step === 'send' && <Send rv={rv} mr={mr} />}
       {rv.said && <div className="mr-note" role="status">{rv.said}</div>}
