@@ -4,7 +4,8 @@ import type { WorkGroup, WorkItem } from './work'
 
 // Desk layout C (item_295): four deck panes over the work feed.
 // Needs you holds what waits on the owner, failures included. Moving holds what runs or
-// sleeps on a usage limit. Queued holds what waits for a slot or a review. Done is history.
+// sleeps on a usage limit. Queued holds jobs that wait for a slot. Done is history.
+// An MR that waits on others (review, author, approved, draft) is not a job: it stays on the MRs screen.
 export type PaneId = 'needs' | 'moving' | 'queued' | 'done'
 export const PANE_IDS: PaneId[] = ['needs', 'moving', 'queued', 'done']
 export const PANE_TITLE: Record<PaneId, string> = { needs: 'Needs you', moving: 'Moving', queued: 'Queued', done: 'Done · failed' }
@@ -41,7 +42,7 @@ export function panesOf(work: WorkItem[] | null, agents: Agent[], queue: Mission
   const units = work ?? agents.map(agentUnit)
   const known = new Set(units.map((w) => w.id))
   const p: Panes = { needs: [], moving: [], queued: [], done: [] }
-  for (const w of units) p[PANE_OF[w.state]].push(w)
+  for (const w of units) if (!(w.kind === 'mr' && w.state === 'queued')) p[PANE_OF[w.state]].push(w)
   for (const w of queue.map(missionUnit)) if (!known.has(w.id)) p.queued.push(w)
   for (const w of finished.map(finishedUnit)) if (!known.has(w.id)) p.done.push(w)
   return p

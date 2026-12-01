@@ -15,11 +15,18 @@ const fin = (run_id: string, status: string): FinishedRun => ({ run_id, project:
 
 describe('desk panes (item_295)', () => {
   it('sorts the feed into the four panes, failures with what needs you', () => {
-    const p = panesOf([w('session:1', 'needs'), w('run:a', 'failed'), w('run:b', 'working'), w('parked:c', 'sleeping'), w('mr:x', 'queued'), w('mission:m', 'done')], [], [])
+    const p = panesOf([w('session:1', 'needs'), w('run:a', 'failed'), w('run:b', 'working'), w('parked:c', 'sleeping'), w('mission:q', 'queued'), w('mission:m', 'done')], [], [])
     expect(p.needs.map((x) => x.id)).toEqual(['session:1', 'run:a'])
     expect(p.moving.map((x) => x.id)).toEqual(['run:b', 'parked:c'])
-    expect(p.queued.map((x) => x.id)).toEqual(['mr:x'])
+    expect(p.queued.map((x) => x.id)).toEqual(['mission:q'])
     expect(p.done.map((x) => x.id)).toEqual(['mission:m'])
+  })
+
+  it('leaves MRs that wait on others off the desk; an MR that needs you or runs stays', () => {
+    const p = panesOf([w('mr:a', 'queued', { why: 'waiting on author' }), w('mr:b', 'queued', { why: 'approved' }), w('mr:c', 'needs'), w('mr:d', 'working')], [], [])
+    expect(p.queued).toEqual([])
+    expect(p.needs.map((x) => x.id)).toEqual(['mr:c'])
+    expect(p.moving.map((x) => x.id)).toEqual(['mr:d'])
   })
 
   it('adds queued missions and finished runs the feed does not list', () => {
@@ -44,9 +51,9 @@ describe('desk panes (item_295)', () => {
   it('nests mission units under their goal and skips a folded queue', () => {
     const items = [w('mission:m', 'working'), w('run:a', 'working', { mission: 'm' }), w('run:b', 'working')]
     expect(paneGroups(items).map((g) => [g.item.id, g.children.map((c) => c.id)])).toEqual([['mission:m', ['run:a']], ['run:b', []]])
-    const p = panesOf([...items, w('mr:x', 'queued')], [], [])
+    const p = panesOf([...items, w('mission:q', 'queued')], [], [])
     expect(flatOf(p, true).map((x) => x.id)).toEqual(['mission:m', 'run:a', 'run:b'])
-    expect(flatOf(p, false).map((x) => x.id)).toContain('mr:x')
+    expect(flatOf(p, false).map((x) => x.id)).toContain('mission:q')
   })
 
   it('links units and live agents both ways', () => {
