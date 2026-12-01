@@ -130,10 +130,8 @@ export function onlyProject(d: MrsData, p: string): MrsData {
   return { ...d, review: d.review.filter(f), mine: d.mine.filter(f), merged: d.merged.filter(f), branches: d.branches.filter(f) }
 }
 
-// Prompts of the row actions. The review and review-threads skills read the MR from its URL.
-export const reviewPrompt = (m: Mr) => `/review ${m.url || `${m.project} ${m.ref}`}`
+// Prompts of the session actions. The review-threads skill reads the MR from its URL.
 export const threadsPrompt = (m: Mr) => `/review-threads ${m.url || `${m.project} ${m.ref}`}`
-export const reviewLabel = (m: Mr) => `review-${m.project}-${m.number}`
 export const branchPrompt = (b: MrBranch) => `/mr ${b.branch}`
 
 // Gundam text tags (item_304, design-system/mrs). Tones are the state fills: t review, f failed,

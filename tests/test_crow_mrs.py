@@ -115,6 +115,9 @@ def test_findings_are_read_from_the_state_dir(tmp_path, monkeypatch):
         '{"schema": 1, "run": {"state": "done"}, "apply": {"state": "running"}, "findings": []}')
     monkeypatch.setattr(mod, "sync_review", lambda repo, n: {"run": {"state": "done"}, "apply": {"state": "done"}, "findings": []})
     assert mod.findings("grp/demo-service", "8") == ([], {"state": "done"}, {"state": "done"}, "")
+    (tmp_path / "local" / "state" / "reviews" / "grp_demo-service-9.json").write_text(
+        '{"schema": 1, "mode": "peer", "summary": "Solid.", "run": {"state": "done"}, "findings": []}')
+    assert mod.findings("grp/demo-service", "9") == ([], {"state": "done", "summary": "Solid."}, None, "peer")
 
 
 def test_findings_file_path_only_when_the_file_exists(tmp_path, monkeypatch):

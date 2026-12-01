@@ -10,6 +10,7 @@ import stateMrs from '../../fixtures/states/mrs.json'
 import stateWeek from '../../fixtures/states/agenda-week.json'
 import stateReports from '../../fixtures/states/reports.json'
 import stateJobs from '../../fixtures/states/jobs.json'
+import stateReviews from '../../fixtures/states/reviews.json'
 import { ApiError } from './api'
 import { fixtureButler, type ButlerMsg } from './butler'
 import type { ChatTarget, ConversationPage, Entry, PageAsk } from './conversation'
@@ -17,6 +18,7 @@ import type { Actions, Dispatch, LiveReply } from './live'
 import type { Modules } from './modules'
 import { isLive, shortPath, type Changes, type Ops, type OpsQueued } from './ops'
 import type { NestBuild, NestKnown, NestSave, NestSaved, NestSettings, SettingsApi } from './settings'
+import { EMPTY_REVIEW, postText, type Decision, type FindingState, type Review, type ReviewAction, type ReviewRef, type ReviewStart } from './review'
 import type { DataSource } from './source'
 import { CANCELLABLE } from './state'
 import type { AgendaEvent, InboxItem, InboxVerb, Mission, SectionBody, SectionName } from './types'
@@ -190,6 +192,67 @@ function fixtureActions(data: LiveData, bodies: Map<SectionName, SectionBody>, n
     },
     async module(brick, action, item) {
       return reply('module_action', `${brick}/${action}`, item ? { text: item } : {})
+    },
+    ...fixtureReviews(reply),
+  }
+}
+
+// MR reviews (item_301): an in-memory findings store per MR with crow-review-run's rules.
+// A start finishes at once on 242 (the reviews.json fixture) and on any other MR with no finding.
+const DECIDED: Record<Exclude<Decision, 'pending'>, FindingState> = { accept: 'accepted', refuse: 'refused', edit: 'edited', chat: 'chat' }
+function fixtureReviews(reply: (action: string, target: string, extra?: Partial<LiveReply>) => LiveReply) {
+  const seed = stateReviews as unknown as Record<string, Review>
+  const store = new Map<string, Review>(Object.entries(seed).map(([k, v]) => [k, structuredClone(v)]))
+  const key = (r: ReviewRef) => `${r.repo}!${r.number}`
+  const got = (r: ReviewRef) => {
+    const v = store.get(key(r))
+    if (!v?.review) throw new ApiError(409, `no review for ${key(r)}: start one first`)
+    return v
+  }
+  const hash = (a: Omit<ReviewAction, 'hash'>) => [...JSON.stringify([a.cmd, a.text])].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(16).padStart(12, '0').slice(-12)
+  const actions = (r: ReviewRef): ReviewAction[] => {
+    const v = store.get(key(r))
+    if (!v?.review || v.review.mode !== 'peer') return []
+    return v.findings.filter((f) => (f.state === 'accepted' || f.state === 'edited') && !f.posted && postText(f)).map((f) => {
+      const where = f.path && f.line ? `${f.path}:${f.line}` : `${r.repo} !${r.number}`
+      const a = { id: `post-${f.id}`, kind: 'comment' as const, title: `Comment ${f.id} on ${where}`, text: postText(f), warnings: [], cmd: ['glab', 'api', 'discussions', where] }
+      return { ...a, hash: hash(a) }
+    })
+  }
+  return {
+    async review(r: ReviewRef) {
+      return structuredClone(store.get(key(r)) ?? EMPTY_REVIEW)
+    },
+    async reviewStart(s: ReviewStart) {
+      const v = store.get(key(s))
+      if (v?.review?.state === 'running') throw new ApiError(409, `a review of ${key(s)} is already running`)
+      if (!v) store.set(key(s), { ...structuredClone(EMPTY_REVIEW), review: { id: `r${s.number}`, state: 'done', mode: s.mode, summary: 'Nothing to flag.' } })
+      return reply('review_start', key(s), { message: `review of ${key(s)} started (${s.mode})` })
+    },
+    async reviewDecide(r: ReviewRef, finding: string, decision: Decision, note?: string) {
+      const f = got(r).findings.find((x) => x.id === finding)
+      if (!f) throw new ApiError(409, `no finding ${finding}`)
+      if ((decision === 'edit' || decision === 'chat') && !note?.trim()) throw new ApiError(409, `${decision} needs a note`)
+      f.state = decision === 'pending' ? 'pending' : DECIDED[decision]
+      f.note = note ?? ''
+      return reply('review_decide', `${key(r)} ${finding}`, { text: decision, message: `${finding} ${f.state}` })
+    },
+    async reviewApply(r: ReviewRef) {
+      const v = got(r)
+      v.apply = { id: `a${r.number}`, state: 'done', commit: '4f2c9e1a7b' }
+      for (const f of v.findings) if ((f.state === 'accepted' || f.state === 'edited') && f.fix) f.apply = { status: 'fixed' }
+      return reply('review_apply', key(r), { message: 'fixes applied in the review worktree' })
+    },
+    async reviewActions(r: ReviewRef) {
+      return actions(r)
+    },
+    async reviewAct(r: ReviewRef, id: string, h: string) {
+      const a = actions(r).find((x) => x.id === id)
+      if (!a) throw new ApiError(409, `no pending action ${id}`)
+      if (a.hash !== h) throw new ApiError(409, `${id} changed since you read it: check the text again`)
+      const f = got(r).findings.find((x) => `post-${x.id}` === id)!
+      f.posted = { at: new Date().toISOString(), text: a.text }
+      return reply('review_act', `${key(r)} ${id}`, { text: h, message: `posted ${f.id.toUpperCase()}` })
     },
   }
 }

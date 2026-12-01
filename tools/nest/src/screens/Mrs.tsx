@@ -1,7 +1,8 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { ApiError } from '../data/api'
 import type { Actions, LiveReply } from '../data/live'
-import { branchPrompt, countsOf, hitsOf, mrsOf, patternsFor, onlyProject, reviewLabel, reviewPrompt, threadsPrompt, type Mr, type MrBranch, type MrJob, type MrsData } from '../data/mrs'
+import { branchPrompt, countsOf, hitsOf, mrsOf, patternsFor, onlyProject, threadsPrompt, type Mr, type MrBranch, type MrJob, type MrsData } from '../data/mrs'
+import { MODE_SAY, modeOf, type Step } from '../data/review'
 import { useSource, type Snapshot } from '../data/useData'
 import { ago, time } from '../format'
 import { deskOpening, navigate, useQuery } from '../router'
@@ -9,15 +10,18 @@ import { Sheet, type Confirm } from '../ui/Sheet'
 import { useMedia } from '../ui/useMedia'
 import { useTheme } from '../ui/theme'
 import { MrsG } from './MrsGundam'
+import { ReviewWork, useReview } from './MrsReview'
+
+const STEPS: Step[] = ['summary', 'findings', 'apply', 'send']
 
 // The MRs page (item_225, board round 2 option C): three deck panes (to review, mine,
 // merged today) and a tabbed detail of the picked MR.
 
 const LAPTOP = '(min-width: 1100px)'
 export type Pane = 'review' | 'mine' | 'merged'
-export type Tab = 'overview' | 'threads' | 'pipeline' | 'patterns'
+export type Tab = 'overview' | 'review' | 'threads' | 'pipeline' | 'patterns'
 const PANES: Array<[Pane, string]> = [['review', 'To review'], ['mine', 'Mine'], ['merged', 'Merged today']]
-const TABS: Tab[] = ['overview', 'threads', 'pipeline', 'patterns']
+export const TABS: Tab[] = ['overview', 'review', 'threads', 'pipeline', 'patterns']
 // The patterns tab keeps to the newest rows; the rest stay in the ledger files.
 const PATTERN_ROWS = 8
 const keyOf = (m: Mr) => `${m.project}:${m.ref}`
@@ -26,12 +30,15 @@ const keyOf = (m: Mr) => `${m.project}:${m.ref}`
 // actions. Posting on the forge stays in the review and review-threads sessions.
 type Said = { text: string; f?: boolean }
 // A session that starts opens on the Desk (`open`); a run stays in the background.
-export function confirmsOf(act: Actions, refresh: () => Promise<void>, setSaid: (s: Said) => void, open = (tmux: string) => navigate(deskOpening(tmux))) {
-  const wrap = (call: () => Promise<LiveReply>) => async () => {
+// A review starts through core (item_301); `started` shows its tab once core took it.
+export function confirmsOf(act: Actions, refresh: () => Promise<void>, setSaid: (s: Said) => void, open = (tmux: string) => navigate(deskOpening(tmux)),
+  started: (m: Mr) => void = () => {}) {
+  const wrap = (call: () => Promise<LiveReply>, after?: () => void) => async () => {
     try {
       const r = await call()
       setSaid({ text: r.message || `${r.action} ${r.target}`, f: !r.ok })
       if (r.ok && r.tmux) open(r.tmux)
+      if (r.ok) after?.()
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) void refresh()
       throw e
@@ -40,11 +47,14 @@ export function confirmsOf(act: Actions, refresh: () => Promise<void>, setSaid: 
   }
   const target = (m: Mr): Array<[string, string]> => [['MR', `${m.ref} ${m.title}`], ['Project', `${m.name} · ${m.forge}`]]
   return {
-    review: (m: Mr): Confirm => ({
-      title: `Review ${m.ref}`, lead: 'Starts a background review run on this MR.', quote: reviewPrompt(m),
-      target: [...target(m), ['Run', reviewLabel(m)]], note: 'Comments wait for your OK before they post.', ok: 'Start review',
-      run: wrap(() => act.dispatch({ project: m.project, label: reviewLabel(m), prompt: reviewPrompt(m) })),
-    }),
+    review: (m: Mr): Confirm => {
+      const mode = modeOf(m)
+      return {
+        title: `Review ${m.ref}`, lead: `Starts a ${mode} review run. ${MODE_SAY[mode]}`,
+        target: [...target(m), ['Mode', mode], ['Branch', m.branch]], note: 'Nothing posts or pushes before you confirm each action.', ok: 'Start review',
+        run: wrap(() => act.reviewStart({ repo: m.repo, number: m.number, mode, branch: m.branch }), () => started(m)),
+      }
+    },
     threads: (m: Mr): Confirm => ({
       title: `Answer threads on ${m.ref}`, lead: `Opens a session on the ${m.threads_open} open threads.`, quote: threadsPrompt(m),
       target: target(m), note: 'Replies post after your OK in the threads session.', ok: 'Open session',
@@ -63,11 +73,11 @@ export function confirmsOf(act: Actions, refresh: () => Promise<void>, setSaid: 
   }
 }
 
-export function useMrActions(refresh: () => Promise<void>) {
+export function useMrActions(refresh: () => Promise<void>, started: (m: Mr) => void = () => {}) {
   const act = useSource().actions
   const [sheet, setSheet] = useState<Confirm | null>(null)
   const [said, setSaid] = useState<Said | null>(null)
-  const c = confirmsOf(act, refresh, setSaid)
+  const c = confirmsOf(act, refresh, setSaid, undefined, started)
   return {
     sheet, setSheet, said,
     review: (m: Mr) => setSheet(c.review(m)),
@@ -79,7 +89,10 @@ export function useMrActions(refresh: () => Promise<void>) {
 export type A = ReturnType<typeof useMrActions>
 
 export function useMrs(snap: Snapshot, refresh: () => Promise<void>) {
-  const a = useMrActions(refresh)
+  // A review that starts opens its tab on the MR (set below, once the picking state exists).
+  const go = useRef<(m: Mr) => void>(() => {})
+  const a = useMrActions(refresh, (m) => go.current(m))
+  const act = useSource().actions
   const q = useQuery()
   const all = mrsOf(snap.sections.mrs, snap.now)
   const [project, setProject] = useState(q.get('project') ?? '')
@@ -87,8 +100,10 @@ export function useMrs(snap: Snapshot, refresh: () => Promise<void>) {
   const rows = [...d.review, ...d.mine, ...d.merged]
   // ?mr=239 or ?mr=!239 picks an MR (shots, links from other pages).
   const want = q.get('mr')
-  const [pick, setPick] = useState<string | null>(want ? rows.find((m) => m.ref.replace(/^[!#]/, '') === want.replace(/^[!#]/, ''))?.ref ?? null : null)
-  const picked = rows.find((m) => m.ref === pick || keyOf(m) === pick) ?? d.mine[0] ?? d.review[0] ?? d.merged[0] ?? null
+  // Data can arrive after the first render: the URL pick holds until the owner picks another MR.
+  const [pick, setPick] = useState<string | null>(null)
+  const bare = (s: string) => s.replace(/^[!#]/, '')
+  const picked = (pick ? rows.find((m) => m.ref === pick || keyOf(m) === pick) : want ? rows.find((m) => bare(m.ref) === bare(want)) : undefined) ?? d.mine[0] ?? d.review[0] ?? d.merged[0] ?? null
   const pane: Pane | null = !picked ? null : d.review.includes(picked) ? 'review' : d.mine.includes(picked) ? 'mine' : 'merged'
   const tq = q.get('tab') as Tab | null
   const [tab, setTab] = useState<Tab>(tq && TABS.includes(tq) ? tq : 'overview')
@@ -96,9 +111,13 @@ export function useMrs(snap: Snapshot, refresh: () => Promise<void>) {
   // detail as its own page once a row is tapped (or named in the URL).
   const [paneTab, setPaneTab] = useState<Pane | null>(null)
   const [shown, setShown] = useState(!!want && !!picked)
+  const [tick, setTick] = useState(0)
+  go.current = (m) => { setPick(keyOf(m)); setTab('review'); setShown(true); setTick((t) => t + 1) }
+  const sq = q.get('step') as Step | null
+  const rv = useReview(act, picked, tab === 'review', tick, sq && STEPS.includes(sq) ? sq : null)
   const open = (m: Mr) => { setPick(keyOf(m)); setTab('overview'); setShown(true) }
   return {
-    a, all, d, project, setProject, picked, pane, tab, setTab, open, now: snap.now,
+    a, all, d, project, setProject, picked, pane, tab, setTab, open, now: snap.now, rv,
     paneTab: paneTab ?? pane ?? 'mine', setPaneTab, shown: shown && !!picked, back: () => setShown(false),
   }
 }
@@ -180,21 +199,20 @@ function BranchRow({ b, a }: { b: MrBranch; a: A }) {
   )
 }
 
-// The detail's action row. Answer threads leads on your own MRs, Review on the others.
+// The button that starts a review run, named after its mode (item_301).
+export const REVIEW_BTN: Record<ReturnType<typeof modeOf>, string> = { peer: 'Review', threads: 'Answer threads', self: 'Self-review' }
+
+// The detail's action row: the review run in its mode, then the repo session and the forge.
 function Actions({ r, a, phone }: { r: Mr; a: A; phone?: boolean }) {
-  const mine = r.role === 'AUTHOR'
   const merged = !!r.merged_at
   return (
     <div className="macts">
       <div className="btnrow">
-        {!merged && mine && (
-          <button type="button" className={`btn${r.threads_open ? ' p' : ''}`} disabled={!r.threads_open} onClick={() => a.threads(r)}>Answer threads</button>
-        )}
-        {!merged && !mine && <button type="button" className="btn p" onClick={() => a.review(r)}>Review</button>}
+        {!merged && <button type="button" className="btn p" onClick={() => a.review(r)}>{REVIEW_BTN[modeOf(r)]}</button>}
         <button type="button" className="btn" onClick={() => a.session(r)}>{phone ? 'Session' : 'Repo session'}</button>
         <a className="btn" href={r.url} target="_blank" rel="noreferrer">{phone ? 'Forge ↗' : 'Open on forge ↗'}</a>
       </div>
-      {mine && !merged && !phone && <div className="note">Replies post after your OK in the threads session.</div>}
+      {!merged && !phone && <div className="note">Nothing posts before you confirm each action.</div>}
       {a.said && <div className={`note${a.said.f ? ' c-f' : ''}`} role="status">{a.said.text}</div>}
     </div>
   )
@@ -341,12 +359,14 @@ function Detail({ m }: { m: M }) {
         <div className="meta">{r.branch} → {r.target} · opened {ago(r.created, m.now)} ago by {r.author} · updated {ago(r.updated, m.now)} ago</div>
         <div className="mtabs" role="tablist">
           {tab('overview', 'Overview')}
+          {tab('review', 'Review')}
           {tab('threads', <>Threads {r.threads_open || ''}</>)}
           {tab('pipeline', <>Pipeline {CI[r.pipeline][0]}</>)}
           {tab('patterns', patTab(m.all, r))}
         </div>
         <div className="mbody">
           {m.tab === 'overview' && <><Facts r={r} now={m.now} /><Pipeline r={r} /><Threads r={r} now={m.now} /></>}
+          {m.tab === 'review' && <ReviewWork rv={m.rv} mr={r} start={() => m.a.review(r)} />}
           {m.tab === 'threads' && <Threads r={r} now={m.now} all />}
           {m.tab === 'pipeline' && <Pipeline r={r} />}
           {m.tab === 'patterns' && <Patterns d={m.all} r={r} />}
@@ -371,11 +391,12 @@ function PhoneDetail({ m }: { m: M }) {
       <Facts r={r} now={m.now} phone />
       <div className="mtabs" role="tablist">
         {tab('overview', 'Overview')}
+        {tab('review', 'Review')}
         {tab('threads', <>Threads {r.threads_open || ''}</>)}
         {tab('patterns', patTab(m.all, r))}
       </div>
       <div className="mbody">
-        {m.tab === 'threads' ? <Threads r={r} now={m.now} all /> : m.tab === 'patterns' ? <Patterns d={m.all} r={r} /> : <><Pipeline r={r} /><Threads r={r} now={m.now} /></>}
+        {m.tab === 'review' ? <ReviewWork rv={m.rv} mr={r} start={() => m.a.review(r)} phone /> : m.tab === 'threads' ? <Threads r={r} now={m.now} all /> : m.tab === 'patterns' ? <Patterns d={m.all} r={r} /> : <><Pipeline r={r} /><Threads r={r} now={m.now} /></>}
       </div>
       <Actions r={r} a={m.a} phone />
     </div>
@@ -395,7 +416,7 @@ function MrsCyber({ snap, refresh }: { snap: Snapshot; refresh: () => Promise<vo
   const laptop = useMedia(LAPTOP)
   if (m.all.off) return <Off d={m.all} />
   const stale = m.all.stale && <div className="empty c-f">MRs did not refresh: {m.all.error}</div>
-  const sheet = m.a.sheet && <Sheet c={m.a.sheet} onClose={() => m.a.setSheet(null)} />
+  const sheet = <>{m.a.sheet && <Sheet c={m.a.sheet} onClose={() => m.a.setSheet(null)} />}{m.rv.sheet && <Sheet c={m.rv.sheet} onClose={m.rv.closeSheet} />}</>
   if (!laptop) {
     return (
       <div className="desk mrs m-ph">

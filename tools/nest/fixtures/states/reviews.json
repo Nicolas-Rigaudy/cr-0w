@@ -1,0 +1,117 @@
+{
+ "team/api!242": {
+  "files": [
+   {
+    "path": "domain/car/alert_ops.py",
+    "add": 25,
+    "del": 0,
+    "diff": "@@ -0,0 +241,25 @@\n+def _open_power_alert(car, alert_type, started_at):\n+    alert = Alert(car_id=car.id, type=alert_type, triggered_at=started_at)\n+    session.add(alert)\n+    return alert\n+\n+\n+def handle_power_event(car, event):\n+    if event.kind == \"Failed\":\n+        return _open_power_alert(car, AlertType.POWER_FAILED, event.at)\n+    if event.kind in (\"Recovered\", \"TurnedOn\"):\n+        return _acknowledge_power_alerts(car, AlertType.POWER_FAILED, event.at)\n+    if event.voltage < LOW_VOLTAGE:\n+        return _open_power_alert(car, AlertType.LOW_VOLTAGE, event.at)\n+    return None\n+\n+\n+def _acknowledge_power_alerts(car, alert_type, ended_at):\n+    alerts = (session.query(Alert)\n+        .filter(Alert.car_id == car.id)\n+        .filter(Alert.type == alert_type)\n+        .filter(Alert.triggered_at < ended_at))\n+    for alert in alerts:\n+        alert.status = AlertStatus.ACKNOWLEDGED\n+        history.add(alert, by=SYSTEM_USER)\n+    return len(alerts)\n"
+   },
+   {
+    "path": "domain/car/events.py",
+    "add": 7,
+    "del": 0,
+    "diff": "@@ -0,0 +28,7 @@\n+class PowerEvent:\n+    kind: str\n+    at: datetime\n+    voltage: float = 12.0\n+\n+    def is_turn_on(self):\n+        return self.kind == \"TurnedOn\"\n"
+   }
+  ],
+  "threads": [],
+  "findings": [
+   {
+    "comment": "Failed and Recovered can arrive out of order. What happens when Recovered comes first?",
+    "fix": "",
+    "pattern": "",
+    "seen": 0,
+    "state": "accepted",
+    "note": "",
+    "id": "f1",
+    "title": "Events out of order",
+    "severity": "blocking",
+    "path": "domain/car/alert_ops.py",
+    "line": 248,
+    "body": "Failed and Recovered can arrive out of order from the box. A Recovered that lands first acknowledges nothing, then Failed opens an alert that stays open."
+   },
+   {
+    "comment": "Is the low-voltage threshold meant to be per car model or global?",
+    "fix": "",
+    "pattern": "",
+    "seen": 0,
+    "state": "accepted",
+    "note": "",
+    "id": "f2",
+    "title": "Low-voltage threshold scope",
+    "severity": "question",
+    "path": "domain/car/alert_ops.py",
+    "line": 252,
+    "body": "LOW_VOLTAGE is one constant for every car. A 24 V utility van would never trip it."
+   },
+   {
+    "comment": "Nit: flush here like _open_detection_alert does?",
+    "fix": "",
+    "pattern": "",
+    "seen": 0,
+    "state": "refused",
+    "note": "",
+    "id": "f3",
+    "title": "Session add without flush",
+    "severity": "nit",
+    "path": "domain/car/alert_ops.py",
+    "line": 243,
+    "body": "The other open helpers flush so the alert gets its id before the history row. This one relies on the caller."
+   },
+   {
+    "comment": "Suggestion: this repeats acknowledge_alerts (alert_service.py:88) with one more filter. Could acknowledge_alerts take an optional before= and be called here?",
+    "fix": "",
+    "pattern": "same loop copied",
+    "seen": 1,
+    "state": "pending",
+    "note": "",
+    "id": "f4",
+    "title": "Same query and loop copied",
+    "severity": "suggestion",
+    "path": "domain/car/alert_ops.py",
+    "line": 261,
+    "body": "acknowledge_alerts in alert_service.py:88 runs the same query and loop. Only the triggered_at filter on this line is new. The copies already drift: this one writes history as SYSTEM_USER."
+   },
+   {
+    "comment": "TurnedOn acknowledges the alert too. Worth a line in the docstring?",
+    "fix": "",
+    "pattern": "",
+    "seen": 0,
+    "state": "pending",
+    "note": "",
+    "id": "f5",
+    "title": "TurnedOn acknowledges too",
+    "severity": "suggestion",
+    "path": "domain/car/events.py",
+    "line": 33,
+    "body": "TurnedOn acknowledges the power alert like Recovered. The docstring only names Recovered."
+   },
+   {
+    "comment": "alerts is a Query here, so len() raises. .count() or list(...) first?",
+    "fix": "",
+    "pattern": "query used as list",
+    "seen": 2,
+    "state": "pending",
+    "note": "",
+    "id": "f6",
+    "title": "len() on a Query",
+    "severity": "blocking",
+    "path": "domain/car/alert_ops.py",
+    "line": 265,
+    "body": "alerts is a SQLAlchemy Query. len() raises TypeError on it. Use .count() or materialise the list first."
+   }
+  ],
+  "review": {
+   "id": "r0000242",
+   "state": "done",
+   "reason": "",
+   "model": "sonnet",
+   "started_at": "2026-11-09T14:52:00Z",
+   "ended_at": "2026-11-09T15:01:00Z",
+   "mode": "peer",
+   "summary": "Solid. Approve once F1 and F6 are answered."
+  },
+  "apply": null,
+  "findings_file": "/state/reviews/team_api-242.json"
+ }
+}

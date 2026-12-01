@@ -8,7 +8,9 @@ import { Sep } from '../ui/Sep'
 import { Sheet } from '../ui/Sheet'
 import { LAPTOP, useMedia } from '../ui/useMedia'
 import type { Snapshot } from '../data/useData'
-import { useMrs, type A, type M, type Pane, type Tab } from './Mrs'
+import { modeOf } from '../data/review'
+import { REVIEW_BTN, useMrs, type A, type M, type Pane, type Tab } from './Mrs'
+import { ReviewPhone, ReviewRail, ReviewWork } from './MrsReview'
 
 const PATTERN_ROWS = 8
 const keyOf = (m: Mr) => `${m.project}:${m.ref}`
@@ -172,19 +174,16 @@ function More({ r, m, menu, setMenu }: { r: Mr; m: M; menu: boolean; setMenu: (v
   )
 }
 
-// The two visible actions: Answer threads leads on your MRs, Review on the others, Repo session next.
+// The two visible actions: the review run in its mode (peer, threads, self), then Repo session.
 function Acts({ r, a, phone }: { r: Mr; a: A; phone?: boolean }) {
   if (r.merged_at) return null
-  const mine = r.role === 'AUTHOR'
-  const first = mine
-    ? <button type="button" className={`btn ${r.threads_open ? 'og-p' : 'og-go'}`} disabled={!r.threads_open} onClick={() => a.threads(r)}>Answer threads</button>
-    : <button type="button" className="btn og-p" onClick={() => a.review(r)}>Review</button>
+  const first = <button type="button" className="btn og-p" onClick={() => a.review(r)}>{REVIEW_BTN[modeOf(r)]}</button>
   if (phone) return <div className="pbar">{first}<button type="button" className="btn og-go" onClick={() => a.session(r)}>Repo session</button></div>
   return (
     <div className="mg-foot">
       {first}
       <button type="button" className="btn og-go" onClick={() => a.session(r)}>Repo session</button>
-      <span className="mg-note">{mine ? 'Replies post after your OK in the threads session.' : 'Comments wait for your OK before they post.'}</span>
+      <span className="mg-note">Nothing posts before you confirm each action.</span>
     </div>
   )
 }
@@ -192,7 +191,7 @@ function Acts({ r, a, phone }: { r: Mr; a: A; phone?: boolean }) {
 function tabs(m: M, r: Mr, phone: boolean) {
   const hits = hitsOf(patternsFor(m.all, r), r).length
   const list: Array<[Tab, string, number]> = [
-    ['overview', 'Overview', 0], ['threads', 'Threads', r.threads_open], ...(phone ? [] : [['pipeline', 'Pipeline', 0] as [Tab, string, number]]), ['patterns', 'Patterns', hits],
+    ['overview', 'Overview', 0], ['review', 'Review', m.rv.r.findings.filter((f) => f.state === 'pending').length], ['threads', 'Threads', r.threads_open], ...(phone ? [] : [['pipeline', 'Pipeline', 0] as [Tab, string, number]]), ['patterns', 'Patterns', hits],
   ]
   const shown = phone && m.tab === 'pipeline' ? 'overview' : m.tab
   return (
@@ -281,7 +280,10 @@ export function MrsG({ snap, refresh }: { snap: Snapshot; refresh: () => Promise
     )
   }
   const c = countsOf(m.d)
-  const sheet = m.a.sheet && <Sheet c={m.a.sheet} onClose={() => m.a.setSheet(null)} />
+  const sheet = <>{m.a.sheet && <Sheet c={m.a.sheet} onClose={() => m.a.setSheet(null)} />}{m.rv.sheet && <Sheet c={m.rv.sheet} onClose={m.rv.closeSheet} />}</>
+  const r = m.picked
+  const toList = () => { m.setTab('overview'); m.back() }
+  const start = () => { if (r) m.a.review(r) }
   const stale = m.all.stale && <div className="err" role="alert">MRs did not refresh: {m.all.error}</div>
   const projects = m.all.projects.length > 1 && (
     <span className={laptop ? 'og-seg' : 'og-tabs mg-proj'} role="tablist" aria-label="Projects">
@@ -292,6 +294,7 @@ export function MrsG({ snap, refresh }: { snap: Snapshot; refresh: () => Promise
   )
   const sort = <button type="button" className="side mg-sort" onClick={() => setNewest(!newest)}>{newest ? 'Needs you first' : 'Newest first'}</button>
 
+  if (!laptop && m.shown && r && m.tab === 'review') return <>{<ReviewPhone rv={m.rv} mr={r} back={toList} start={start} />}{sheet}</>
   if (!laptop && m.shown) return <>{<PhoneDetail m={m} />}{sheet}</>
 
   if (!laptop) {
@@ -320,13 +323,14 @@ export function MrsG({ snap, refresh }: { snap: Snapshot; refresh: () => Promise
 
   return (
     <>
-      <div className="og og-lp mg mg-lp">
+      <div className={`og og-lp mg mg-lp${r && m.tab === 'review' ? ' mr-lp' : ''}`}>
         <div className="og-head">
           <h1>MRs</h1><span className="pc">M-00</span>
           {projects}
           <span className="og-sum">{c.review} to review<Sep />{c.needs} needs you<Sep />{c.waiting} waiting<Sep />{c.merged} merged today</span>
         </div>
         {stale}
+        {r && m.tab === 'review' ? <><ReviewRail mr={r} rv={m.rv} back={toList} /><ReviewWork rv={m.rv} mr={r} start={start} /></> : <>
         <div className="og-col">
           {PLATES.map(([p, title, code]) => (
             <section key={p} className="og-pn mg-pl" aria-labelledby={`mp-${p}`}>
@@ -336,6 +340,7 @@ export function MrsG({ snap, refresh }: { snap: Snapshot; refresh: () => Promise
           ))}
         </div>
         <Detail m={m} />
+        </>}
       </div>
       {sheet}
     </>

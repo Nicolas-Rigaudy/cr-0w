@@ -1539,3 +1539,83 @@
 @media (max-width: 1350px) {
   [data-theme='gundam'] .ug-split { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* MR Review tab (item_301, board mrs/review layout A): rail of three plates, the work column with
+   the move bar, the code pane with the finding card under its line, the batch to send. */
+@media (min-width: 1200px) {
+  [data-theme='gundam'] .og.og-lp.mg-lp.mr-lp { grid-template-columns: 380px minmax(0, 1fr); }
+}
+[data-theme='gundam'] .mr-rail { min-width: 0; }
+[data-theme='gundam'] .mr-work { gap: 16px; }
+[data-theme='gundam'] .mr-work .og-ph { margin: 0 0 10px; font: 700 20px / 1.3 var(--font-head); }
+[data-theme='gundam'] .mr-work .og-ph .pc { display: inline; }
+[data-theme='gundam'] :is(.mr-work, .mr-ph, .mr-rail) .og-tag, [data-theme='gundam'] :is(.mr-work, .mr-ph, .mr-rail) .og-tag[data-tone] { min-width: 0; padding: 0; border: 0; border-radius: 0; color: var(--tag-ink); }
+[data-theme='gundam'] :is(.mr-work, .mr-ph, .mr-rail) .og-tag[data-tone='x'] { color: var(--fg); }
+[data-theme='gundam'] .mr-bc { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font: 400 13px var(--font-body); color: var(--sub); }
+[data-theme='gundam'] .mr-bc .pc, [data-theme='gundam'] .mr-bc .side { margin-left: auto; }
+[data-theme='gundam'] .mr-bc .og-tag { margin-left: auto; }
+[data-theme='gundam'] .mr-bc .og-tag + .pc { margin-left: 0; }
+[data-theme='gundam'] .mr-crumb { all: unset; cursor: pointer; min-height: 32px; display: inline-flex; align-items: center; font: 500 14px var(--font-body); color: var(--accent); }
+[data-theme='gundam'] .mr-crumb:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+[data-theme='gundam'] .mr-t2 { margin: 6px 0; font: 700 22px / 1.25 var(--font-head); color: var(--fg); }
+[data-theme='gundam'] .mr-t2 .ref { margin-right: 10px; font: 400 18px var(--font-num); color: var(--sub); }
+[data-theme='gundam'] .mr-track { display: grid; grid-template-columns: 10px 84px minmax(0, 1fr); gap: 8px 10px; align-items: center; }
+[data-theme='gundam'] .mr-track .k { font: 600 12px var(--font-head); letter-spacing: 0.06em; color: var(--sub); }
+[data-theme='gundam'] .mr-track .v { font: 400 14px var(--font-body); color: var(--fg); min-width: 0; }
+[data-theme='gundam'] .mr-track .v.dim, [data-theme='gundam'] .mr-track .dim { color: var(--dim); }
+[data-theme='gundam'] .mr-dot { width: 8px; height: 8px; background: var(--line-2); }
+[data-theme='gundam'] .mr-dot.d { background: var(--c-d); }
+[data-theme='gundam'] .mr-dot.a { background: var(--accent); }
+[data-theme='gundam'] .mr-sub { all: unset; cursor: pointer; grid-column: 2 / -1; display: flex; gap: 10px; align-items: center; min-height: 32px; padding: 0 10px; font: 500 14px var(--font-body); color: var(--dim); }
+[data-theme='gundam'] .mr-sub .r { margin-left: auto; font: 400 13px var(--font-num); }
+[data-theme='gundam'] .mr-sub:hover { color: var(--fg); background: var(--row); }
+[data-theme='gundam'] .mr-sub.on { color: var(--fg); background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+[data-theme='gundam'] .mr-sub:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+[data-theme='gundam'] .mr-vd .mr-say { margin: 2px 0 12px; }
+[data-theme='gundam'] .mr-say { font: 600 15px / 1.45 var(--font-body); color: var(--fg); }
+[data-theme='gundam'] .mr-say.c-f { color: var(--c-f); }
+[data-theme='gundam'] .mr-vm { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 8px 12px; align-items: center; }
+[data-theme='gundam'] .mr-vm .a { font: 500 14px var(--font-body); color: var(--fg); }
+[data-theme='gundam'] .mr-vm .w { display: flex; flex-wrap: wrap; gap: 4px 8px; font: 400 13px var(--font-body); color: var(--sub); }
+[data-theme='gundam'] .mr-meter rect { fill: var(--line-2); }
+[data-theme='gundam'] .mr-meter rect.on { fill: var(--c-d); }
+[data-theme='gundam'] .mr-meter rect.lo { fill: var(--c-n); }
+[data-theme='gundam'] .mr-sq { display: inline-flex; gap: 2px; }
+[data-theme='gundam'] .mr-sq i { width: 10px; height: 10px; background: var(--line-2); }
+[data-theme='gundam'] .mr-sq i.d { background: var(--c-d); }
+[data-theme='gundam'] .mr-sq i.x { background: var(--dim); }
+[data-theme='gundam'] .mr-sq i.e { background: var(--accent); }
+[data-theme='gundam'] .mr-fl { all: unset; cursor: pointer; font: 500 13px var(--font-num); color: var(--accent); }
+[data-theme='gundam'] .mr-fl:hover { text-decoration: underline; }
+[data-theme='gundam'] .mr-fl:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+[data-theme='gundam'] .mr-move { padding: 12px 16px; background: var(--row); box-shadow: inset 3px 0 0 var(--c-n); }
+[data-theme='gundam'] .mr-move.go { box-shadow: inset 3px 0 0 var(--accent); }
+[data-theme='gundam'] .mr-move .k { font: 600 12px var(--font-head); letter-spacing: 0.08em; color: var(--sub); }
+[data-theme='gundam'] .mr-move .t { font: 700 17px var(--font-head); color: var(--fg); }
+[data-theme='gundam'] .mr-move .s { font: 400 13px var(--font-body); color: var(--sub); }
+[data-theme='gundam'] .mr-cf { padding: 0 0 10px; font: 400 13px var(--font-body); }
+[data-theme='gundam'] .mr-cf b { font: 700 14px var(--font-num); }
+[data-theme='gundam'] .mr-src { background: var(--well); }
+[data-theme='gundam'] .mr-ln { grid-template-columns: 44px 16px minmax(0, 1fr); font: 400 13px / 1.7 var(--font-num); color: var(--fg); }
+[data-theme='gundam'] .mr-card { margin: 6px 10px 10px; padding: 14px 16px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--accent); font: 400 14px var(--font-body); }
+[data-theme='gundam'] .mr-card .h { font: 400 13px var(--font-num); }
+[data-theme='gundam'] .mr-card .ti { font: 700 15px var(--font-head); }
+[data-theme='gundam'] .mr-card .post { background: var(--row); }
+[data-theme='gundam'] .mr-card .post .k, [data-theme='gundam'] .mr-fld .k { font: 600 11px var(--font-head); }
+[data-theme='gundam'] .mr-nx { padding-top: 12px; border-top: 1px solid var(--line); margin-top: 10px; }
+[data-theme='gundam'] .mr-nx .c { font: 400 13px var(--font-num); }
+[data-theme='gundam'] .mr-pips button { background: var(--line-2); }
+[data-theme='gundam'] .mr-bx .w { font: 400 13px var(--font-num); }
+[data-theme='gundam'] .mr-bx .it { grid-template-columns: 60px minmax(0, 1fr); align-items: start; }
+[data-theme='gundam'] .mr-bx .og-tag { width: 52px; }
+[data-theme='gundam'] .mr-pane { display: flex; flex-direction: column; }
+/* Phone: the review overview, then each step as its own page with the finding nav at the bottom. */
+[data-theme='gundam'] .og-m.mr-ph .mr-t2 { font-size: 20px; }
+[data-theme='gundam'] .og-m.mr-ph .mr-crumb { min-height: 44px; font-size: 16px; }
+[data-theme='gundam'] .og-m.mr-ph .mr-sub { min-height: 44px; }
+[data-theme='gundam'] .og-m.mr-ph .mr-card { margin: 6px 4px 8px; padding: 12px; }
+[data-theme='gundam'] .og-m.mr-ph .mr-card .btn, [data-theme='gundam'] .og-m.mr-ph .mr-wa .btn { min-height: 44px; }
+[data-theme='gundam'] .og-m.mr-ph .mr-ln { grid-template-columns: 34px 12px minmax(0, 1fr); font-size: 12px; }
+[data-theme='gundam'] .og-m.mr-ph .mr-wa .mr-note { flex-basis: 100%; order: -1; }
+[data-theme='gundam'] .mr-nx.ph { position: sticky; bottom: 0; z-index: 5; margin: 0 -16px; padding: 12px 16px; background: var(--bg); border-top: 1px solid var(--line); }
+[data-theme='gundam'] .mr-nx.ph .btn { min-height: 44px; }

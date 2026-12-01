@@ -275,7 +275,10 @@ def findings(repo, number):
         return doc, None, None, ""
     if "running" in ((doc.get("run") or {}).get("state"), (doc.get("apply") or {}).get("state")):
         doc = sync_review(repo, number) or doc
-    return doc.get("findings") or [], doc.get("run"), doc.get("apply"), doc.get("mode") or ""
+    run = doc.get("run")
+    if run and doc.get("summary"):
+        run = {**run, "summary": doc["summary"]}  # Nest's verdict line rides on the run
+    return doc.get("findings") or [], run, doc.get("apply"), doc.get("mode") or ""
 
 
 def sync_review(repo, number):

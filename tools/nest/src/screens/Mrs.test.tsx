@@ -107,12 +107,12 @@ describe('MRs row actions (item_225)', () => {
     return { src, d: mrsOf(s.sections.mrs, s.now) }
   }
 
-  it('shows Answer threads, Repo session and Open on forge on your MR, Review on the others', async () => {
+  it('names the review button after its mode: Answer threads on your MR with threads, Review on the others', async () => {
     const h = await page(1440)
     expect(h).toContain('class="btn p">Answer threads</button>')
     expect(h).toContain('>Repo session</button>')
     expect(h).toContain('href="https://gitlab.example.com/team/api/-/merge_requests/239" target="_blank" rel="noreferrer">Open on forge ↗</a>')
-    expect(h).toContain('Replies post after your OK in the threads session.')
+    expect(h).toContain('Nothing posts before you confirm each action.')
     const r = await page(1440, '?mr=242')
     expect(r).toContain('class="btn p">Review</button>')
     expect(r).not.toContain('Answer threads')
@@ -121,35 +121,37 @@ describe('MRs row actions (item_225)', () => {
     expect(p).toContain('>Forge ↗</a>')
   })
 
-  it('starts a review run, a threads session, a repo session and an MR session through the live actions', async () => {
+  it('starts a core review, a threads session, a repo session and an MR session through the live actions', async () => {
     const { src, d } = await mrs()
     const said: string[] = []
     const refresh = vi.fn(async () => {})
     const opened: string[] = []
     const c = confirmsOf(src.actions, refresh, (s) => said.push(s.text), (t) => opened.push(t))
     const dispatch = vi.spyOn(src.actions, 'dispatch')
+    const reviewStart = vi.spyOn(src.actions, 'reviewStart')
     const start = vi.spyOn(src.actions, 'start')
     const review = d.review.find((m) => m.ref === '!242')!
     const mine = d.mine.find((m) => m.ref === '!239')!
     await c.review(review).run()
-    expect(dispatch).toHaveBeenCalledWith({ project: 'api', label: 'review-api-242', prompt: '/review https://gitlab.example.com/team/api/-/merge_requests/242' })
+    expect(reviewStart).toHaveBeenCalledWith({ repo: 'team/api', number: 242, mode: 'peer', branch: 'detection-alerts' })
+    expect(dispatch).not.toHaveBeenCalled()
     await c.threads(mine).run()
     expect(start).toHaveBeenCalledWith({ project: 'api', prompt: '/review-threads https://gitlab.example.com/team/api/-/merge_requests/239' })
     await c.session(mine).run()
     expect(start).toHaveBeenCalledWith({ project: 'api' })
     await c.branch(d.branches[0]).run()
     expect(start).toHaveBeenCalledWith({ project: 'api', prompt: '/mr proxy-rate-limit' })
-    expect(said[0]).toMatch(/^dispatched run /)
+    expect(said[0]).toBe('review of team/api!242 started (peer)')
     expect(refresh).toHaveBeenCalledTimes(4)
     // The three sessions open on the Desk; the review run does not.
     expect(opened).toHaveLength(3)
     expect(opened.every((t) => t.startsWith('crow-api-'))).toBe(true)
   })
 
-  it('refreshes and rethrows when the run slots are full', async () => {
+  it('refreshes and rethrows when core refuses the review', async () => {
     const { src, d } = await mrs()
     const refresh = vi.fn(async () => {})
-    const full = { ...src.actions, dispatch: async () => { throw new ApiError(409, 'too_many_runs') } }
+    const full = { ...src.actions, reviewStart: async () => { throw new ApiError(409, 'too_many_runs') } }
     const c = confirmsOf(full, refresh, () => {})
     await expect(c.review(d.review[0]).run()).rejects.toThrow('too_many_runs')
     expect(refresh).toHaveBeenCalledTimes(1)

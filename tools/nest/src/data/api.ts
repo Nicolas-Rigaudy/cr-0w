@@ -2,6 +2,7 @@ import { apiButler } from './butler'
 import { conversationPath, pageQuery, type ConversationPage } from './conversation'
 import type { Actions, LiveReply, Screen } from './live'
 import type { Modules } from './modules'
+import type { Review, ReviewAction } from './review'
 import type { Changes, Ops, RunReport } from './ops'
 import type { NestBuild, NestSaved, NestSettings, SettingsApi } from './settings'
 import type { DataSource } from './source'
@@ -128,6 +129,16 @@ export function apiActions(base = '/api', get: Fetch = (i, init) => fetch(i, ini
     afkSave: (job, text) => post('/afk', { id: job, text }, 'PUT'),
     afkSkip: (job) => post(`/afk/skip?id=${id(job)}`),
     module: (brick, action, item) => post(`/modules/${id(brick)}/actions/${id(action)}`, item === undefined ? undefined : { item }),
+    review: async (ref) => {
+      const res = await get(`${base}/reviews?repo=${id(ref.repo)}&number=${ref.number}`, { cache: 'no-store' })
+      if (!res.ok) throw await failure(res)
+      return (await res.json()) as Review
+    },
+    reviewStart: (s) => post('/reviews/start', s),
+    reviewDecide: (ref, finding, decision, note) => post('/reviews/decide', { ...ref, finding, decision, ...(note?.trim() ? { note } : {}) }),
+    reviewApply: (ref) => post('/reviews/apply', ref),
+    reviewActions: (ref) => post<ReviewAction[]>('/reviews/actions', ref),
+    reviewAct: (ref, action, hash) => post('/reviews/act', { ...ref, id: action, hash }),
   }
 }
 

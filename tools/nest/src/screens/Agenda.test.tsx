@@ -124,14 +124,16 @@ describe('Agenda actions (item_226)', () => {
     expect(opened).toHaveLength(2)
   })
 
-  it('sends an MR wait to the MRs review run', async () => {
+  it('sends an MR wait to the core review run (item_301)', async () => {
     const { src, a } = await ctx()
     const dispatch = vi.spyOn(src.actions, 'dispatch')
+    const start = vi.spyOn(src.actions, 'reviewStart')
     const open = vi.fn()
     const c = confirmsOf(src.actions, refresh, () => {}, open)
     await c.due(a.days[0].due[0], a.days[0]).run()
     expect(open).not.toHaveBeenCalled()
-    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ project: 'api', label: 'review-api-242' }))
+    expect(dispatch).not.toHaveBeenCalled()
+    expect(start).toHaveBeenCalledWith(expect.objectContaining({ repo: 'team/api', number: 242, mode: 'peer' }))
   })
 
   it('refreshes and rethrows when the session slots are full', async () => {

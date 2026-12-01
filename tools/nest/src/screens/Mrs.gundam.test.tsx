@@ -71,7 +71,7 @@ describe('MRs in gundam (item_304, design-system/mrs)', () => {
     expect(h).toContain('sync.py:112')
     expect(h).toContain('Answer threads')
     expect(h).toContain('Repo session')
-    expect(h).toContain('Replies post after your OK in the threads session.')
+    expect(h).toContain('Nothing posts before you confirm each action.')
   })
 
   it('shows Review first on a review MR and the patterns table with hits', async () => {

@@ -1,3 +1,4 @@
+import type { Decision, Review, ReviewAction, ReviewRef, ReviewStart } from './review'
 import type { InboxVerb, SectionBody } from './types'
 
 // Live sessions, dispatch runs and Today mail (item_170). Shapes are the parts of
@@ -179,6 +180,14 @@ export interface Actions {
   afkSkip(id: string): Promise<LiveReply>
   // A manifest action of a brick section (item_237): item is the row id of a row action.
   module(brick: string, action: string, item?: string): Promise<LiveReply>
+  // MR reviews (item_301, core review.go over crow-review-run): writes answer the action log line.
+  review(ref: ReviewRef): Promise<Review>
+  reviewStart(s: ReviewStart): Promise<LiveReply>
+  reviewDecide(ref: ReviewRef, finding: string, decision: Decision, note?: string): Promise<LiveReply>
+  reviewApply(ref: ReviewRef): Promise<LiveReply>
+  reviewActions(ref: ReviewRef): Promise<ReviewAction[]>
+  /** Run one action; the hash pins the text the owner confirmed (409 when it changed). */
+  reviewAct(ref: ReviewRef, id: string, hash: string): Promise<LiveReply>
 }
 
 const obj = (b: SectionBody | undefined) => (b?.data && typeof b.data === 'object' ? (b.data as Record<string, unknown>) : {})

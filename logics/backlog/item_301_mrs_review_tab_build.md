@@ -1,10 +1,10 @@
 ## item_301_mrs_review_tab_build - MRs review tab build
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
-> Understanding: 90%
-> Confidence: 85%
-> Progress: 0%
+> Status: Done
+> Understanding: 95%
+> Confidence: 90%
+> Progress: 100%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -51,6 +51,14 @@
 
 # Notes
 - Generated locally by logics-manager.
+- Built 2026-12-01 on the gundam board (src/screens/MrsReview.tsx, src/data/review.ts).
+- AC1: reviewPrompt is gone; Review calls reviewStart with modeOf (peer, threads, self).
+- AC2: the Review tab shows the summary, the findings beside their diff lines, and the send batch. A running review polls every 20 s.
+- AC3: each decision posts to /reviews/decide at once; apply calls /reviews/apply; each action posts alone behind a confirm sheet that quotes the exact text, pinned by its hash (409 when it changed).
+- AC4: tsc clean, vitest 475 passed, audit:scroll clean; shots laptop and phone, dark and light, in the vault design-system/mrs/review folder.
+- `?step=findings|send|summary|apply` opens a step (links and shots).
+- The fixture review lives on !242 (!245 is a draft, and drafts are not listed).
+- Left out of the board: free-form comment drafts, the "Approve the MR too" toggle, the "Review my edits" sub-step, and an approve route. Area meters show only when the run gives `areas`.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
