@@ -100,6 +100,18 @@ export function spansOf(s: string): Span[] {
   return out
 }
 
+// A streaming reply cut mid-span: drop the opener left without its closer, so `**` or a
+// backtick never shows for a moment before the rest of the span arrives (item_287).
+export function partialText(s: string): string {
+  const fence = (s.match(/^\s*```/gm) ?? []).length % 2 === 1
+  if (fence) return s
+  const last = s.lastIndexOf('\n') + 1
+  let tail = s.slice(last)
+  if ((tail.match(/\*\*/g) ?? []).length % 2) { const i = tail.lastIndexOf('**'); tail = tail.slice(0, i) + tail.slice(i + 2) }
+  if ((tail.replace(/\*\*/g, '').match(/`/g) ?? []).length % 2) { const i = tail.lastIndexOf('`'); tail = tail.slice(0, i) + tail.slice(i + 1) }
+  return s.slice(0, last) + tail
+}
+
 export const conversationPath = (t: ChatTarget) =>
   'pid' in t ? `/sessions/${t.pid}/conversation` : `/missions/${encodeURIComponent(t.mission)}/conversation`
 

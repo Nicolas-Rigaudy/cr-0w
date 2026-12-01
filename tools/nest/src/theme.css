@@ -1040,6 +1040,7 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
 .chat-cv .msg code { font-family: var(--font-head); font-size: 12px; background: rgba(24, 25, 38, 0.6); padding: 0 3px; border-radius: 4px; }
 .chat-cv .msg pre { margin: 0 0 6px; padding: 6px 8px; background: rgba(24, 25, 38, 0.7); border-radius: 6px; font: 12px var(--font-head); overflow-x: auto; white-space: pre; }
 .chat-cv .li { display: flex; gap: 0.6em; margin: 0 0 2px; }
+.chat-cv .msg .li + :not(.li) { margin-top: 6px; }
 .chat-cv .li > b { flex: none; min-width: 1em; color: #a6da95; font-weight: 500; }
 .chat-cv .who { font: 600 10.5px var(--font-head); letter-spacing: 0.06em; text-transform: uppercase; color: #8087a2; display: flex; gap: 6px; margin-bottom: -6px; }
 .chat-cv .who.r { align-self: flex-end; }
@@ -1174,12 +1175,21 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
   @keyframes rl-blink { 50% { opacity: 0; } }
   .rl-log { list-style: none; margin: 0; padding: 4px 14px 12px; flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
   .rl-msg { display: flex; flex-direction: column; gap: 6px; max-width: 92%; }
-  .rl-msg p { margin: 0; padding: 9px 12px; font-size: 12px; line-height: 1.5; border: 1px solid var(--line); border-radius: var(--r-row); }
+  .rl-bub { padding: 9px 12px; font-size: 12px; line-height: 1.5; border: 1px solid var(--line); border-radius: var(--r-row); overflow-wrap: anywhere; }
   .rl-msg.you { align-self: flex-end; align-items: flex-end; }
-  .rl-msg.you p { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+  .rl-msg.you .rl-bub { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 45%, transparent); white-space: pre-wrap; }
   .rl-msg.cr { align-self: flex-start; }
-  .rl-msg.cr p { background: var(--panel); }
-  .rl-msg.typing p { color: var(--sub); }
+  .rl-msg.cr .rl-bub { background: var(--panel); }
+  .rl-msg.typing .rl-bub { color: var(--sub); }
+  .rl-bub p { margin: 0 0 6px; white-space: pre-wrap; }
+  .rl-bub > :last-child { margin-bottom: 0; }
+  .rl-bub p.h { font-weight: 600; }
+  .rl-bub b { font-weight: 600; }
+  .rl-bub code { font: 11px 'Fira Code', ui-monospace, monospace; background: rgba(127, 127, 127, 0.16); padding: 0 3px; border-radius: 3px; }
+  .rl-bub pre { margin: 0 0 6px; padding: 6px 8px; background: rgba(127, 127, 127, 0.14); border-radius: 4px; font: 11px/1.4 'Fira Code', ui-monospace, monospace; overflow-x: auto; white-space: pre; }
+  .rl-bub .li { display: flex; gap: 0.6em; margin: 0 0 2px; }
+  .rl-bub .li + :not(.li) { margin-top: 6px; }
+  .rl-bub .li > b { flex: none; min-width: 1em; color: var(--c-d); font-weight: 500; }
   .rl-msg.tool, .rl-msg.note { align-self: center; font-size: 11px; color: var(--sub); }
   .rl-msg.note { overflow-wrap: anywhere; }
   .rl-msg.fresh { align-self: stretch; max-width: none; flex-direction: row; align-items: center; gap: 8px; font-size: 11px; color: var(--sub); }
@@ -1216,7 +1226,7 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
   [data-theme='cyber'] .b-rail { border-left-color: var(--c-w); box-shadow: -6px 0 18px -10px var(--c-w); }
   [data-theme='cyber'] .b-rail .dia { border-radius: 0; transform: rotate(45deg); width: 8px; height: 8px; }
   [data-theme='cyber'] .rl-mood, [data-theme='cyber'] .rl-who, [data-theme='cyber'] .rl-vert { font-family: var(--font-display); font-size: 10px; }
-  [data-theme='cyber'] .rl-msg p, [data-theme='cyber'] .rl-chip, [data-theme='cyber'] .rl-kbd,
+  [data-theme='cyber'] .rl-bub, [data-theme='cyber'] .rl-chip, [data-theme='cyber'] .rl-kbd,
   [data-theme='cyber'] .rl-meta select, [data-theme='cyber'] .rl-meta .bare { border-radius: 0; }
   [data-theme='cyber'] .rl-in { border-radius: 0; clip-path: var(--clip-btn); border-color: color-mix(in srgb, var(--c-w) 45%, transparent); }
   [data-theme='cyber'] .rl-in button { border-radius: 0; clip-path: var(--clip-btn); }
@@ -1325,7 +1335,7 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
 .b-sheet .rl-line { padding: 0; font-size: 13px; }
 .b-sheet .rl-log { padding: 6px 14px 12px; gap: 8px; }
 .b-sheet .rl-msg { max-width: 88%; }
-.b-sheet .rl-msg p { font-size: 13px; }
+.b-sheet .rl-bub { font-size: 13px; }
 .b-sheet .rl-foot { padding: 10px 14px calc(12px + env(safe-area-inset-bottom)); }
 .b-sheet .rl-in textarea { font-size: 14px; }
 .rl-close { width: 28px; height: 22px; padding: 0; background: none; border: 0; cursor: pointer; display: grid; place-items: center; }

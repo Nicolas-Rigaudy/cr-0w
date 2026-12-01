@@ -382,7 +382,7 @@ const BUTLER_SEED: ButlerMsg[] = [
   { seq: 9, ts: '2026-11-09T14:36:00Z', role: 'crow', text: 'That needs your OK on infra. I put the request in your Inbox.', account: 'main',
     chips: [{ label: 'Allow in Inbox', href: '/inbox' }] },
   { seq: 10, ts: '2026-11-09T14:40:00Z', role: 'you', text: 'what is left for today?', surface: 'nest' },
-  { seq: 11, ts: '2026-11-09T14:40:00Z', role: 'crow', text: 'Three things. The management weekly at 15:00, its prep is ready. Two reviews wait on you: !226 and !231. Sprint planning prep is due at 17:30.', account: 'main',
+  { seq: 11, ts: '2026-11-09T14:40:00Z', role: 'crow', text: '**Three things this afternoon**\n\n1. The management weekly at 15:00, its prep is ready.\n2. Two reviews wait on you: `!226` and `!231`.\n3. Sprint planning prep is due at 17:30.\n\nThe reviews come first; both are small.', account: 'main',
     chips: [{ label: 'Open prep', href: '/agenda' }, { label: 'Open reviews', href: '/mrs' }] },
 ]
 

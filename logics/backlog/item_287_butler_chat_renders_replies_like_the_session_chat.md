@@ -1,10 +1,10 @@
 ## item_287_butler_chat_renders_replies_like_the_session_chat - Butler chat renders replies like the session chat
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Draft
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 100%
 > Complexity: Small
 > Theme: nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -58,3 +58,13 @@ Read local/owner-prefs.md and local/prefs/design.md first. Work in a worktree un
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# Delivery
+- `ui/Reply.tsx`: `Spans` and `Reply` moved out of `screens/Chat.tsx`; the session chat imports them.
+- `ui/ButlerRail.tsx`: `Msg` (now exported) wraps the text in `.rl-bub`. CR-0W replies and the typing partial render through `Reply`; owner text stays plain. This covers the rail, the butler sheet and Home.
+- `data/conversation.ts` `partialText`: a streaming reply drops a `**` or backtick opener that has no closer yet, so no literal marker shows for a moment (AC3).
+- Label: the session chat says `cr-0w` like the rail (AC4).
+- CSS: the bubble moves from `.rl-msg p` to `.rl-bub`, with paragraph, list row, bold, code and pre rules sized for the rail. Cyber and gundam rules follow the new selector. A list followed by a paragraph gets a 6px gap in both chats.
+- Fixture seq 11 is now a Markdown reply (bold title, numbered list, code, closing paragraph).
+- Tests: `ui/Reply.test.tsx` covers bold, list, code, heading and pre, the butler row (same markup as the session chat, owner text plain) and `partialText`. tsc clean, vitest 505 passed.
+- Shots at 1440x900 in modern, cyber and gundam: vault `CR-0W/Research/nest-chat/desk-*.png`, `rail-reply-*.png`, `chat-reply-*.png`. No literal `**` in any rail bubble, 3 list rows per theme.

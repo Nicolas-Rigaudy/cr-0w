@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { partialText } from '../data/conversation'
 import { isCommand, type ButlerAsk, type ButlerMsg } from '../data/butler'
 import { accountsOf } from '../data/live'
 import { useButler } from '../data/useButler'
@@ -9,6 +10,7 @@ import { RailHead } from '../hero/RailHead'
 import { Link, navigate } from '../router'
 import { enterSubmits, rowsOf } from './keys'
 import { HomeHud } from './HomeHud'
+import { Reply } from './Reply'
 import { HOME_W, HOME_W_KEY, RAIL_W, RAIL_W_KEY, useRailWidth } from './railWidth'
 import { stickBottom } from './stickBottom'
 import { useDraft } from './draft'
@@ -74,7 +76,7 @@ function noteText(t: string) {
   return t.split('`').map((part, i) => (i % 2 ? <code key={i} className="rl-code">{part}</code> : part))
 }
 
-function Msg({ m }: { m: ButlerMsg }) {
+export function Msg({ m }: { m: ButlerMsg }) {
   if (m.role === 'tool') return <li className="rl-msg tool">{m.text}</li>
   if (m.role === 'note') return <li className="rl-msg note">{noteText(m.text)}</li>
   // A wrap past the context cap (item_254): one chat, a divider where the new session starts.
@@ -83,7 +85,7 @@ function Msg({ m }: { m: ButlerMsg }) {
   return (
     <li className={`rl-msg ${you ? 'you' : 'cr'}`}>
       <span className="rl-who">{you ? '' : <i className="dot" aria-hidden="true" />}<b className="nm" data-n={you ? 'You' : 'CR-0W'}>{you ? 'you' : 'cr-0w'}</b><span className="ts"> · {time(m.ts)}</span></span>
-      <p>{m.text}</p>
+      <div className="rl-bub">{you ? <p>{m.text}</p> : <Reply text={m.text} />}</div>
       {m.chips?.length ? (
         <span className="rl-chips">{m.chips.map((c) => <Link key={c.href + c.label} href={c.href} className="rl-chip">{c.label}</Link>)}</span>
       ) : null}
@@ -191,7 +193,7 @@ export function ButlerChat({ snap, fold, close, framed = false }: { snap: Snapsh
         {b.busy && (
           <li className="rl-msg cr typing">
             <span className="rl-who"><i className="dot" aria-hidden="true" />cr-0w</span>
-            <p>{b.partial || '…'}</p>
+            <div className="rl-bub">{b.partial ? <Reply text={partialText(b.partial)} /> : <p>…</p>}</div>
           </li>
         )}
       </ol>

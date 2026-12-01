@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ApiError } from '../data/api'
-import { blocksOf, partsOf, spansOf, type Block, type ChatTarget, type Entry } from '../data/conversation'
+import { blocksOf, type Block, type ChatTarget, type Entry } from '../data/conversation'
 import { deliveryOf, landedOf, pendingOf, type Pending } from '../data/delivery'
 import { dispatchOf, type Agent, type AskAnswer } from '../data/live'
 import type { InboxItem, InboxVerb, Mission } from '../data/types'
@@ -10,6 +10,7 @@ import { ago, elapsed, time, title } from '../format'
 import { Link, navigate } from '../router'
 import { REJECT, useAnswer, verbLabel } from '../ui/answer'
 import { AskDock } from '../ui/AskDock'
+import { Reply } from '../ui/Reply'
 import { promptOf, useMarkAnswered } from '../data/answered'
 import { DeliveryLine, useDeliveryClock } from '../ui/Delivery'
 import { enterSubmits, rowsOf } from '../ui/keys'
@@ -30,21 +31,6 @@ const Mic = () => (
     <rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
   </svg>
 )
-
-function Spans({ text }: { text: string }) {
-  return <>{spansOf(text).map((s, i) => (s.t === 'b' ? <b key={i}>{s.text}</b> : s.t === 'code' ? <code key={i}>{s.text}</code> : <Fragment key={i}>{s.text}</Fragment>))}</>
-}
-
-function Reply({ text }: { text: string }) {
-  return (
-    <>
-      {partsOf(text).map((p, i) =>
-        p.t === 'li' ? <div key={i} className="li"><b>{p.mark}</b><span><Spans text={p.text} /></span></div>
-          : p.t === 'code' ? <pre key={i}>{p.text}</pre>
-            : <p key={i} className={p.t === 'h' ? 'h' : undefined}><Spans text={p.text} /></p>)}
-    </>
-  )
-}
 
 function Fold({ b }: { b: Extract<Block, { kind: 'tools' }> }) {
   const [open, setOpen] = useState(false)
@@ -273,7 +259,7 @@ export function Chat({ snap, refresh, target, log }: { snap: Snapshot; refresh: 
           <Fragment key={b.id}>
             {b.who && (b.kind === 'me'
               ? <div className="who r">you · {time(b.at)}</div>
-              : <div className="who"><span className="c-d">●</span> crow · {time(b.at)}</div>)}
+              : <div className="who"><span className="c-d">●</span> cr-0w · {time(b.at)}</div>)}
             <div className={`msg ${b.kind}`}>{b.kind === 'me' ? b.text : <Reply text={b.text} />}</div>
             {landed.has(b.id) && <DeliveryLine state="delivered" />}
           </Fragment>
