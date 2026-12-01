@@ -1,10 +1,10 @@
 ## item_268_butler_auto_account_skips_codex_accounts - Butler auto account skips Codex accounts
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 95
 > Confidence: 90
-> Progress: 90%
+> Progress: 100%
 > Complexity: Small
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -44,7 +44,8 @@
 - AC1: `tests/test_crow_accounts_pick_provider.py::test_butler_pick_skips_a_codex_account_first_in_the_policy` (Codex first, picks the first claude account) and `::test_butler_pick_keeps_policy_order_among_claude_accounts`. The test reads the args from `butler_cmd.go`, so it runs the exact butler command. `TestButlerPickAsksForAClaudeAccount` checks the Go side passes `--provider claude`.
 - AC2: `::test_butler_pick_with_only_codex_accounts_fails_with_the_reason`, `TestButlerPickWithNoClaudeAccountSaysWhy`, and `internal/butler TestAutoPickFailureEndsTheTurnWithANote` (the note reads "butler could not start: auto account: no account can run the butler: ...", turn not busy, no process launched).
 - AC3: `go test ./...` and `go vet ./...` in tools/crow-core green (265 tests); `bin/crow-check` green (710 passed).
-- Left: restart crow-core to deploy, then confirm on the second user's install with auto account.
+- Deployed 2026-12-01: crow-core rebuilt and restarted. Live: `crow-accounts pick --on-busy fail --provider claude` returns the first claude account; `--provider codex` on an install with no Codex account exits with `crow: no allowed account runs codex (<account>: runs claude; ...)` A butler turn on auto (conv t268, cleared after) replied "Ready.".
+- Open outside this repo: the second user confirms on their install after pulling.
 
 # AC Traceability
 - req_064_paul_s_feedback_and_a_modular_public_crow-AC1 -> This backlog slice. Proof: the butler starts on a second user's install with auto account.
@@ -64,3 +65,6 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-11-19T14:37:22.545098+00:00 | cdx | 28d3b1184ae74e07b014fd29a073839b | item-268-butler-auto | succeeded |  | Steps 1-3 committed on branch item-268-butler-auto; core not restarted |
 
+
+# Delivery
+- Fix and proofs above. Deployed and checked live on 2026-12-01 (see AC proofs). Confirmation on the second user's install is theirs to do after they pull.
