@@ -540,7 +540,7 @@ def test_peer_review_ends_with_approve_or_wait_once_comments_are_out(rr, tmp_pat
     ap, _ = rr.actions(doc)
     rr.act(REPO, 230, "approve", ap["hash"], call=call)
     doc = rr.load(rr.findings_path(REPO, 230))
-    assert doc["finished"]["as"] == "approved" and rr.actions(doc) == []
+    assert doc["finished"]["as"] == "approved" and [a["kind"] for a in rr.actions(doc)] == ["approve", "wait"]
 
 
 def test_post_refuses_when_the_mr_moved_and_records_nothing_on_failure(rr, forge):

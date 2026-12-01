@@ -27,6 +27,8 @@ export interface RV {
   loaded: boolean
   error: string
   step: Step
+  // The step a link or a button asked for, null when the page picked it.
+  asked: Step | null
   setStep: (s: Step) => void
   at: number
   setAt: (i: number) => void
@@ -242,7 +244,7 @@ export function useReview(act: Actions, mr: Mr | null, on: boolean, tick = 0, op
   }
 
   return {
-    r, loaded, error, step: shown, setStep: (s) => { setStepRaw(s); setEdit(null); if (s === 'findings') setAt((i) => (r.findings[i] ? i : firstOpen(r))) },
+    r, loaded, error, step: shown, asked: step, setStep: (s) => { setStepRaw(s); setEdit(null); if (s === 'findings') setAt((i) => (r.findings[i] ? i : firstOpen(r))) },
     at: r.findings[at] ? at : 0, setAt: (i) => { setAt(i); setEdit(null) }, edit, setEdit, decide, actions, apply, send, finish, said, sheet, closeSheet,
     phoneWork, setPhoneWork,
   }
@@ -251,7 +253,7 @@ export function useReview(act: Actions, mr: Mr | null, on: boolean, tick = 0, op
 export function staticRv(r: Review, over: Partial<RV> = {}): RV {
   const noop = () => {}
   return {
-    r, loaded: true, error: '', step: stageOf(r).step, setStep: noop, at: firstOpen(r), setAt: noop, edit: null, setEdit: noop,
+    r, loaded: true, error: '', step: stageOf(r).step, asked: null, setStep: noop, at: firstOpen(r), setAt: noop, edit: null, setEdit: noop,
     decide: async () => {}, actions: null, apply: noop, send: noop, finish: noop, said: '', sheet: null, closeSheet: noop, phoneWork: false, setPhoneWork: noop, ...over,
   }
 }
@@ -519,13 +521,21 @@ export function ReviewTab({ rv, mr, start, phone }: { rv: RV; mr: Mr; start: () 
   const [approveToo, setApproveToo] = useState(false)
   const r = rv.r
   const run = r.review
+  // ?step= links land on their part of the page: the summary, the findings, or the send bar.
+  const ready = run?.state === 'done'
+  const asked = rv.asked
+  useEffect(() => {
+    const at = asked && { summary: '.mr-call', findings: '.mg-fds', apply: '.mg-send', send: '.mg-send' }[asked]
+    if (ready && at) requestAnimationFrame(() => document.querySelector(at)?.scrollIntoView({ block: 'center' }))
+  }, [ready, asked])
   if (!run || run.state !== 'done') return <div className="mr-work"><Summary rv={rv} mr={mr} start={start} /></div>
   const fs = r.findings
   const live = fs.filter((f) => f.state !== 'refused')
   const block = live.filter((f) => f.severity === 'blocking').map(label)
   const sevs = (['blocking', 'suggestion', 'question', 'nit'] as const).map((s) => [s, fs.filter((f) => f.severity === s).length] as const).filter(([, n]) => n)
   const fin = run.finished
-  const done = mr.rereview ? undefined : fin
+  // Only an approval closes the review: after a wait, approve stays on offer.
+  const done = mr.rereview || fin?.as !== 'approved' ? undefined : fin
   const peer = run.mode === 'peer'
   const kept = fs.filter((f) => (f.state === 'accepted' || f.state === 'edited') && !f.posted).length
   const left = fs.filter((f) => !decided(f)).length
@@ -588,9 +598,9 @@ export function ReviewTab({ rv, mr, start, phone }: { rv: RV; mr: Mr; start: () 
               {batch && batch[0]?.kind === 'push' ? `Push and send ${batch.length - 1}` : `Send ${plural(nSend, ['comment', 'comments'])}`}</button>
           </> : left > 0 ? <span className="mr-note">{status}. Keep or drop each finding first.</span>
             : end.length && !done ? <>
-              <span className="mr-note">{mr.rereview ? 'The author pushed since your review.' : sent ? 'Every comment is sent.' : 'Nothing to send.'} {block.length ? 'Wait for the author to fix the blocking ones.' : 'Approve, or wait on the author.'}</span>
+              <span className="mr-note">{mr.rereview ? 'The author pushed since your review.' : fin ? `Waiting on the author since ${fin.at.slice(0, 10)}.` : sent ? 'Every comment is sent.' : 'Nothing to send.'} {block.length ? 'Wait for the author to fix the blocking ones.' : 'Approve, or wait on the author.'}</span>
               {end.map((a) => <button key={a.id} type="button" className={`btn${(a.kind === 'approve') === !block.length ? ' p' : ''}`} onClick={() => rv.finish(a)}>{a.kind === 'approve' ? 'Approve' : 'Wait on author'}</button>)}
-            </> : done ? <span className="mr-note">{done.as === 'approved' ? `Approved ${done.at.slice(0, 10)}` : `Waiting on the author since ${done.at.slice(0, 10)}`}. It comes back when the author pushes.</span>
+            </> : done ? <span className="mr-note">Approved {done.at.slice(0, 10)}. It comes back when the author pushes.</span>
               : <span className="mr-note">{rv.actions ? (sent ? 'Everything is sent.' : 'Nothing to send.') : 'Loading the batch.'}</span>}
           <button type="button" className="btn" onClick={start}>Run again</button>
         </div>
