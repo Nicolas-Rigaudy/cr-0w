@@ -8,7 +8,7 @@ import { useSource, type Snapshot } from '../data/useData'
 import { ago, time, title } from '../format'
 import type { InboxVerb, Mission } from '../data/types'
 import { CANCELLABLE, LABEL, missionOfRun } from '../data/state'
-import { navigate, useQuery } from '../router'
+import { Link, navigate, useQuery } from '../router'
 import { Sheet, type Confirm } from '../ui/Sheet'
 import { cancelMission, refused, stopMissionRun } from '../ui/missionSheets'
 import { AskDock } from '../ui/AskDock'
@@ -26,7 +26,7 @@ import { isCommand } from '../data/butler'
 import { setPicked } from '../data/view'
 import { deskPick, readPick, savePick } from '../data/deskPick'
 import {
-  PANE_IDS, PANE_TITLE, agentOf, agentUnit, deskTag, itemRef, paneGroups, panesOf, summaryOf, unitOfAgent,
+  PANE_IDS, PANE_TITLE, agentOf, agentUnit, deskTag, itemRef, mrSummaryOf, paneGroups, panesOf, paneUnits, summaryOf, unitOfAgent,
   type PaneId, type Panes,
 } from '../data/deskPanes'
 import { useDraft } from '../ui/draft'
@@ -118,9 +118,9 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
 
   // Success closes the sheet and answers in the chat; a refusal stays in the sheet
   // (thrown) and refetches when the view was stale (409).
-  const wrap = (said: string, call: () => Promise<LiveReply>, done?: () => void) => async () => {
+  const wrap = (said: string, call: (account?: string) => Promise<LiveReply>, done?: () => void) => async (account?: string) => {
     try {
-      const r = refused(await call())
+      const r = refused(await call(account))
       setLog((l) => [...l, { me: true, text: said }, { text: r.message || `${r.action} ${r.target}`, f: !r.ok }])
       done?.()
     } catch (e) {
@@ -208,8 +208,9 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
   const resume = (r: Resumable) => setSheet({
     title: 'Resume session', lead: `Reopens the conversation of ${r.project} inside Nest, no desktop terminal. Its detail opens once it shows up.`,
     target: [['project', r.project], ['account', r.account], ['id', r.conversation_id.slice(0, 8)]],
-    note: 'Same conversation, same account.', ok: 'Resume', run: wrap(`Resume ${r.project}`, async () => {
-      const res = await act.resume(r.conversation_id, r.account)
+    note: 'Same conversation, on its own account unless you pick another.', ok: 'Resume', pick: { from: r.account },
+    run: wrap(`Resume ${r.project}`, async (account) => {
+      const res = await act.resume(r.conversation_id, account || r.account)
       if (res.tmux) setOpening(res.tmux)
       return res
     }),
@@ -265,8 +266,8 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
     setSheet({
       title: 'Retry run', lead: `Start ${w.title} of ${w.project} again on the same prompt.`,
       target: [['run', w.source.ref], ['project', w.project], ['account', f?.account || 'same'], ['slots', `${slots.busy} of ${slots.max} busy`]],
-      note: 'A new run with its own worktree. Nothing is pushed.', ok: 'Retry',
-      run: wrap(`Retry ${w.title}`, () => act.retryRun(w.source.ref)),
+      note: 'A new run with its own worktree. Nothing is pushed.', ok: 'Retry', pick: { from: f?.account || undefined },
+      run: wrap(`Retry ${w.title}`, (account) => act.retryRun(w.source.ref, account)),
     })
   }
   const allow = (a: Agent) => {
@@ -546,6 +547,25 @@ function Unit({ d, w, child }: { d: D; w: WorkItem; child?: boolean }) {
   )
 }
 
+// Needs you lists its MRs as one line (item_312): each ref opens the MR on the tab that acts on it.
+function MrLine({ items }: { items: WorkItem[] }) {
+  const s = mrSummaryOf(items)
+  if (!s) return null
+  return (
+    <div className="mrow mrsum">
+      <span className={`ki ${stateClass('needs')}`} data-tag="REVW" data-tone="t"><KindIcon kind="mr" /></span>
+      <span className="ti"><b>{s.n} MR{s.n > 1 ? 's' : ''} need you:</b>{' '}
+        {s.groups.map((g, i) => (
+          <Fragment key={g.say}>
+            {g.links.map((l) => <Fragment key={l.href}><Link className="ref" href={l.href}>{l.ref}</Link>{' '}</Fragment>)}
+            <span className="sub">{g.say}{i < s.groups.length - 1 ? ', ' : ''}</span>{' '}
+          </Fragment>
+        ))}
+      </span>
+    </div>
+  )
+}
+
 function Pane({ d, id, phone }: { d: D; id: PaneId; phone?: boolean }) {
   const items = d.panes[id]
   const n = PANE_IDS.indexOf(id) + 1
@@ -563,7 +583,8 @@ function Pane({ d, id, phone }: { d: D; id: PaneId; phone?: boolean }) {
     <Deck n={n} title={PANE_TITLE[id]} cls={`p-${id}`} on={on} count={items.length}>
       <div className="mlist">
         {items.length === 0 && <div className="empty dim">{EMPTY[id]}</div>}
-        {paneGroups(items).map((g) => (
+        {id === 'needs' && <MrLine items={items} />}
+        {paneGroups(paneUnits(id, items)).map((g) => (
           <Fragment key={g.item.id}>
             <Unit d={d} w={g.item} />
             {g.children.map((c) => <Unit key={c.id} d={d} w={c} child />)}

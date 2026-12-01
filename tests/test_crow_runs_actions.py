@@ -308,6 +308,15 @@ def test_retry_args_rebuild_the_run(cr, tmp_path):
         assert args[i:i + 2] == pair
 
 
+def test_retry_args_take_a_picked_account(cr, tmp_path):
+    p = tmp_path / "kept.md"
+    p.write_text("x")
+    rec = {"run_id": "abcd1234ef", "project": "hub", "label": "fix", "prompt_copy": str(p), "account": "spare"}
+    args, _ = cr.retry_args(rec, "other")
+    i = args.index("--account")
+    assert args[i:i + 2] == ["--account", "other"] and args.count("--account") == 1
+
+
 def test_retry_args_refuse_without_prompt(cr):
     args, why = cr.retry_args({"run_id": "x", "project": "hub", "label": "l", "prompt_file": "/gone.md"})
     assert args is None and "no prompt" in why

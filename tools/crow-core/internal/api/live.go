@@ -454,8 +454,16 @@ func (s *Server) stopRun(w http.ResponseWriter, r *http.Request) {
 }
 
 // retryRun starts a finished run again on its prompt, account and worktree (crow-runs retry).
+// Account, when set, starts it on that account instead of the run's own.
 func (s *Server) retryRun(w http.ResponseWriter, r *http.Request) {
-	if !decode(w, r, &struct{}{}, true) {
+	var b struct {
+		Account string `json:"account,omitempty"`
+	}
+	if !decode(w, r, &b, true) {
+		return
+	}
+	if err := s.account(b.Account); err != nil {
+		fail(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	run := r.PathValue("run")
@@ -483,7 +491,12 @@ func (s *Server) retryRun(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	ev := LiveAction{Action: "run_retry", Target: run, Account: str(row, "account"), Project: str(row, "project")}
-	s.runAction(w, ev, nil, "crow-runs", "retry", run, "--json")
+	args := []string{"retry", run, "--json"}
+	if b.Account != "" {
+		ev.Account = b.Account
+		args = append(args, "--account", b.Account)
+	}
+	s.runAction(w, ev, nil, "crow-runs", args...)
 	s.Refresh("dispatch")
 }
 

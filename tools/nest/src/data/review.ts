@@ -63,7 +63,7 @@ export interface ReviewAction {
 }
 
 export interface ReviewRef { repo: string; number: number }
-export interface ReviewStart extends ReviewRef { mode: ReviewMode; branch?: string }
+export interface ReviewStart extends ReviewRef { mode: ReviewMode; branch?: string; account?: string }
 
 export const EMPTY_REVIEW: Review = { files: [], threads: [], findings: [], review: null, apply: null, findings_file: '' }
 

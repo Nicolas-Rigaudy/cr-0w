@@ -169,6 +169,14 @@ def test_start_writes_bundle_prompt_and_running_file(rr, monkeypatch):
     assert rr.validate_file(doc) == []
 
 
+def test_start_passes_the_picked_account_to_the_run(rr, monkeypatch):
+    kw = []
+    monkeypatch.setattr(rr, "mr_detail", lambda repo, n: {"files": [], "threads": []})
+    monkeypatch.setattr(rr, "dispatch", lambda *a, **k: kw.append(k) or "rv000003-full")
+    rr.main(["start", REPO, "222", "--account", "spare"])
+    assert kw[0]["account"] == "spare"
+
+
 def test_start_refuses_to_drop_decisions(rr, monkeypatch):
     doc = json.loads((FIXTURES / "review-findings.json").read_text())
     rr.save(rr.findings_path(REPO, 220), {**doc, "repo": REPO})

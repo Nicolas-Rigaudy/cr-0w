@@ -41,6 +41,20 @@ func TestReviewStart(t *testing.T) {
 	}
 }
 
+func TestReviewStartOnAnAccount(t *testing.T) {
+	s, calls, _ := liveServer(t, func(scriptCall) ([]byte, error) { return []byte("started\n"), nil })
+	if w := do(t, s, post("/api/reviews/start", `{"repo":"grp/demo","number":12,"account":"spare"}`)); w.Code != 200 {
+		t.Fatalf("status %d: %s", w.Code, w.Body)
+	}
+	want := []string{"start", "grp/demo", "12", "--account", "spare"}
+	if len(*calls) != 1 || !reflect.DeepEqual((*calls)[0].Args, want) {
+		t.Fatalf("calls %+v", *calls)
+	}
+	if w := do(t, s, post("/api/reviews/start", `{"repo":"grp/demo","number":12,"account":"locked"}`)); w.Code != 400 {
+		t.Errorf("never account: status %d", w.Code)
+	}
+}
+
 func TestReviewDecide(t *testing.T) {
 	s, calls, log := liveServer(t, func(scriptCall) ([]byte, error) { return []byte("f2 edited\n"), nil })
 	w := do(t, s, post("/api/reviews/decide", `{"repo":"grp/demo","number":12,"finding":"f2","decision":"edit","note":"-say it shorter"}`))

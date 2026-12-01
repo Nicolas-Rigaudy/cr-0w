@@ -24,9 +24,9 @@ const span = (m: Meeting) => `${hhmm(m.from)} → ${hhmm(m.to)}`
 type Said = { text: string; f?: boolean }
 // A session that starts opens on the Desk (`open`).
 export function confirmsOf(act: Actions, refresh: () => Promise<void>, setSaid: (s: Said) => void, open = (tmux: string) => navigate(deskOpening(tmux))) {
-  const wrap = (call: () => Promise<LiveReply>) => async () => {
+  const wrap = (call: (account?: string) => Promise<LiveReply>) => async (account?: string) => {
     try {
-      const r = await call()
+      const r = await call(account)
       setSaid({ text: r.message || `${r.action} ${r.target}`, f: !r.ok })
       if (r.ok && r.tmux) open(r.tmux)
     } catch (e) {
@@ -39,13 +39,13 @@ export function confirmsOf(act: Actions, refresh: () => Promise<void>, setSaid: 
   return {
     prep: (m: Meeting, d: AgendaDay): Confirm => ({
       title: `Prep ${m.title}`, lead: 'Opens a hub session with this meeting as its context.', quote: prepPrompt(m, date(d.date)),
-      target: [['Meeting', m.title], ['When', `${date(d.date)} · ${span(m)}`]], note: 'The session reads and drafts. Nothing is sent without your OK.', ok: 'Open session',
-      run: wrap(() => act.start({ project: HUB, prompt: prepPrompt(m, date(d.date)) })),
+      target: [['Meeting', m.title], ['When', `${date(d.date)} · ${span(m)}`]], note: 'The session reads and drafts. Nothing is sent without your OK.', ok: 'Open session', pick: {},
+      run: wrap((account) => act.start({ project: HUB, account, prompt: prepPrompt(m, date(d.date)) })),
     }),
     due: (x: Due, d: AgendaDay): Confirm => x.mr ? mr.review(x.mr) : ({
       title: x.title, lead: 'Opens a hub session on this item.', quote: duePrompt(x),
-      target: [['Item', x.title], ['Due', `${date(d.date)} · ${x.sub}`]], note: 'Nothing is sent without your OK.', ok: 'Open session',
-      run: wrap(() => act.start({ project: HUB, prompt: duePrompt(x) })),
+      target: [['Item', x.title], ['Due', `${date(d.date)} · ${x.sub}`]], note: 'Nothing is sent without your OK.', ok: 'Open session', pick: {},
+      run: wrap((account) => act.start({ project: HUB, account, prompt: duePrompt(x) })),
     }),
   }
 }

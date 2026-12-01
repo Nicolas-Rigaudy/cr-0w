@@ -157,6 +157,19 @@ describe('MRs row actions (item_225)', () => {
     expect(refresh).toHaveBeenCalledTimes(1)
   })
 
+  it('starts on the account picked in the sheet (item_313)', async () => {
+    const { src, d } = await mrs()
+    const c = confirmsOf(src.actions, async () => {}, () => {}, () => {})
+    const reviewStart = vi.spyOn(src.actions, 'reviewStart')
+    const start = vi.spyOn(src.actions, 'start')
+    const mine = d.mine.find((m) => m.ref === '!239')!
+    expect(c.review(d.review[0]).pick).toBeDefined()
+    await c.review(d.review[0]).run('spare')
+    expect(reviewStart.mock.calls[0][0].account).toBe('spare')
+    await c.threads(mine).run('spare')
+    expect(start.mock.calls[0][0].account).toBe('spare')
+  })
+
   it('rejects a session start that exits at once with its reason', async () => {
     const { src, d } = await mrs()
     const refresh = vi.fn(async () => {})

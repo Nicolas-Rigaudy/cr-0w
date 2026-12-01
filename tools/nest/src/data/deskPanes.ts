@@ -56,9 +56,30 @@ export function paneGroups(items: WorkItem[]): WorkGroup[] {
   }))
 }
 
+// Units a pane lists as rows: Needs you folds its MRs into one summary line (item_312).
+export const paneUnits = (id: PaneId, items: WorkItem[]) => (id === 'needs' ? items.filter((w) => w.kind !== 'mr') : items)
+
+// The MR summary line of Needs you: each ref opens the MRs screen on the tab that acts on it.
+export interface MrLink { ref: string; href: string }
+export interface MrSummary { n: number; groups: Array<{ say: string; links: MrLink[] }> }
+const MR_TAB = { review: 'review', threads: 'threads', pipeline: 'overview' } as const
+export function mrSummaryOf(items: WorkItem[]): MrSummary | null {
+  const mrs = items.filter((w) => w.kind === 'mr')
+  if (!mrs.length) return null
+  const kind = (w: WorkItem): keyof typeof MR_TAB => (w.state === 'failed' ? 'pipeline' : /thread/.test(w.why ?? '') ? 'threads' : 'review')
+  const link = (w: WorkItem, k: keyof typeof MR_TAB): MrLink => {
+    const ref = w.title.split(' ')[0] || w.title
+    return { ref, href: `/mrs?mr=${encodeURIComponent(ref.replace(/^[!#]/, ''))}&tab=${MR_TAB[k]}` }
+  }
+  const groups = (Object.keys(MR_TAB) as Array<keyof typeof MR_TAB>)
+    .map((k) => ({ say: k, links: mrs.filter((w) => kind(w) === k).map((w) => link(w, k)) }))
+    .filter((g) => g.links.length)
+  return { n: mrs.length, groups }
+}
+
 // Row order across panes for j / k: the pane order, each pane in its own order.
 export const flatOf = (p: Panes, folded: boolean): WorkItem[] =>
-  PANE_IDS.flatMap((id) => (id === 'queued' && folded ? [] : paneGroups(p[id]).flatMap((g) => [g.item, ...g.children])))
+  PANE_IDS.flatMap((id) => (id === 'queued' && folded ? [] : paneGroups(paneUnits(id, p[id])).flatMap((g) => [g.item, ...g.children])))
 
 // The live agent behind a unit, if any.
 export function agentOf(w: WorkItem, agents: Agent[]): Agent | undefined {

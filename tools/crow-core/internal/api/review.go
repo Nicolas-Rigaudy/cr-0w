@@ -25,6 +25,8 @@ type ReviewStart struct {
 	ReviewRef
 	Mode   string `json:"mode,omitempty"`
 	Branch string `json:"branch,omitempty"`
+	// Account pins the review run to one allowed account; empty lets crow-runs pick.
+	Account string `json:"account,omitempty"`
 }
 
 // ReviewDecide is the body of POST /api/reviews/decide.
@@ -120,7 +122,14 @@ func (s *Server) reviewStart(w http.ResponseWriter, r *http.Request) {
 		}
 		args = append(args, "--branch", b.Branch)
 	}
-	ev := LiveAction{Action: "review_start", Target: b.target(), Text: b.Mode}
+	if err := s.account(b.Account); err != nil {
+		fail(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if b.Account != "" {
+		args = append(args, "--account", b.Account)
+	}
+	ev := LiveAction{Action: "review_start", Target: b.target(), Text: b.Mode, Account: b.Account}
 	s.reviewRun(w, ev, args...)
 }
 

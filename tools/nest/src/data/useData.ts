@@ -14,6 +14,11 @@ export function useSource() {
 
 export const useSnapshot = (): Snapshot | null => useFeed()[0]
 
+// The app's whole snapshot for leaf UI (the confirm sheet's account pick, item_313): no
+// second feed, and null outside the app (tests, shots).
+export const SnapContext = createContext<Snapshot | null>(null)
+export const useAppSnapshot = () => useContext(SnapContext)
+
 // Loads every section, then polls while the page is visible when the source asks
 // for it. Hidden pages stop polling and refetch everything on return. The second
 // value refetches at once (after a live action).

@@ -160,7 +160,7 @@ export interface Actions {
   dispatch(r: NewRun): Promise<LiveReply>
   stopRun(runId: string): Promise<LiveReply>
   /** Start a finished run again on its prompt, account and worktree (crow-runs retry). */
-  retryRun(runId: string): Promise<LiveReply>
+  retryRun(runId: string, account?: string): Promise<LiveReply>
   mail(id: string, verb: 'done' | 'snooze'): Promise<LiveReply>
   // Mission actions (item_168, core internal/api/actions.go). Replies differ per route;
   // callers only refetch. version is the mission version the owner saw (409 when older).

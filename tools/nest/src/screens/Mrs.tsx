@@ -34,9 +34,9 @@ type Said = { text: string; f?: boolean }
 // A review starts through core (item_301); `started` shows its tab once core took it.
 export function confirmsOf(act: Actions, refresh: () => Promise<void>, setSaid: (s: Said) => void, open = (tmux: string) => navigate(deskOpening(tmux)),
   started: (m: Mr) => void = () => {}) {
-  const wrap = (call: () => Promise<LiveReply>, after?: () => void) => async () => {
+  const wrap = (call: (account?: string) => Promise<LiveReply>, after?: () => void) => async (account?: string) => {
     try {
-      const r = await call()
+      const r = await call(account)
       setSaid({ text: r.message || `${r.action} ${r.target}`, f: !r.ok })
       if (r.ok && r.tmux) open(r.tmux)
       if (r.ok) after?.()
@@ -52,24 +52,24 @@ export function confirmsOf(act: Actions, refresh: () => Promise<void>, setSaid: 
       const mode = modeOf(m)
       return {
         title: `Review ${m.ref}`, lead: `Starts a ${mode} review run. ${MODE_SAY[mode]}`,
-        target: [...target(m), ['Mode', mode], ['Branch', m.branch]], note: 'Nothing posts or pushes before you confirm each action.', ok: 'Start review',
-        run: wrap(() => act.reviewStart({ repo: m.repo, number: m.number, mode, branch: m.branch }), () => started(m)),
+        target: [...target(m), ['Mode', mode], ['Branch', m.branch]], note: 'Nothing posts or pushes before you confirm each action.', ok: 'Start review', pick: {},
+        run: wrap((account) => act.reviewStart({ repo: m.repo, number: m.number, mode, branch: m.branch, account }), () => started(m)),
       }
     },
     threads: (m: Mr): Confirm => ({
       title: `Answer threads on ${m.ref}`, lead: `Opens a session on the ${m.threads_open} open threads.`, quote: threadsPrompt(m),
-      target: target(m), note: 'Replies post after your OK in the threads session.', ok: 'Open session',
-      run: wrap(() => act.start({ project: m.project, prompt: threadsPrompt(m) })),
+      target: target(m), note: 'Replies post after your OK in the threads session.', ok: 'Open session', pick: {},
+      run: wrap((account) => act.start({ project: m.project, account, prompt: threadsPrompt(m) })),
     }),
     session: (m: Mr): Confirm => ({
       title: `Session in ${m.name}`, lead: 'Opens a session in the repo of this MR.', target: [['Project', m.name], ['Branch', m.branch]],
-      note: 'Nothing runs until you write in the session.', ok: 'Open session',
-      run: wrap(() => act.start({ project: m.project })),
+      note: 'Nothing runs until you write in the session.', ok: 'Open session', pick: {},
+      run: wrap((account) => act.start({ project: m.project, account })),
     }),
     branch: (b: MrBranch): Confirm => ({
       title: `Open an MR for ${b.branch}`, lead: 'Opens a session that prepares the MR.', quote: branchPrompt(b),
-      target: [['Project', b.name || b.project], ['Branch', `${b.branch} · ${b.ahead} ahead`]], note: 'The MR opens after your OK in the session.', ok: 'Open session',
-      run: wrap(() => act.start({ project: b.project, prompt: branchPrompt(b) })),
+      target: [['Project', b.name || b.project], ['Branch', `${b.branch} · ${b.ahead} ahead`]], note: 'The MR opens after your OK in the session.', ok: 'Open session', pick: {},
+      run: wrap((account) => act.start({ project: b.project, account, prompt: branchPrompt(b) })),
     }),
   }
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """crow-review-run: review one MR in a read-only background run and keep its findings as JSON.
 
-  crow-review-run start REPO NUMBER [--branch B] [--mode peer|self|threads] [--model M] [--power P] [--force]
+  crow-review-run start REPO NUMBER [--branch B] [--mode peer|self|threads] [--model M] [--power P] [--account A] [--force]
   crow-review-run apply REPO NUMBER      resume the review session to apply the decisions (commit locally)
   crow-review-run sync REPO NUMBER       fold a finished run into the findings file (no-op otherwise)
   crow-review-run show REPO NUMBER       the findings file, synced first
@@ -366,7 +366,7 @@ def start(a):
     # threads reviews stay out of it, since apply resumes them with write rights (cdx keeps an isolated
     # continuation read-only).
     isolate = a.mode == "peer" and wt is not None
-    run_id = dispatch(p["name"], f"review-{a.number}", prompt, a.model, a.power, cwd=wt, isolate=isolate)
+    run_id = dispatch(p["name"], f"review-{a.number}", prompt, a.model, a.power, cwd=wt, isolate=isolate, account=a.account)
     doc = {"schema": SCHEMA, "repo": a.repo, "number": a.number, "project": p["name"], "mode": a.mode,
            "branch": a.branch or "", "worktree": str(wt or ""), "isolated": isolate,
            "run": {"id": run_id, "state": "running", "reason": "", "model": a.model,
@@ -405,7 +405,7 @@ def review_worktree(project_path, number, branch, force=False):
     return wt
 
 
-def dispatch(project, label, prompt, model, power, cwd=None, continue_run=None, permission="review", isolate=False):
+def dispatch(project, label, prompt, model, power, cwd=None, continue_run=None, permission="review", isolate=False, account=None):
     """crow-runs dispatch (review permission unless told); returns the full run id.
     With continue_run, cdx pins the parent's model and effort, so none are passed (and an isolated parent's
     sandbox: crow-runs isolates the continuation itself)."""
@@ -414,6 +414,7 @@ def dispatch(project, label, prompt, model, power, cwd=None, continue_run=None, 
     args += ["--permission", permission] if permission else []
     args += ["--cwd", str(cwd)] if cwd else []
     args += ["--isolate"] if isolate else []
+    args += ["--account", account] if account else []
     r = subprocess.run(args, capture_output=True, text=True)
     m = re.search(r"^dispatched (\S+)", r.stdout, re.M)
     if r.returncode or not m:
@@ -888,6 +889,7 @@ def main(argv=None):
     s.add_argument("--branch", help="the MR's source branch: the run works in <repo>.wt/review-<number>")
     s.add_argument("--model", default=DEFAULT_MODEL)
     s.add_argument("--power", default="medium")
+    s.add_argument("--account", help="pin the run to this allowed account (default: crow-runs picks)")
     s.add_argument("--force", action="store_true")
     for name in ("sync", "show", "apply", "actions"):
         x = sub.add_parser(name)

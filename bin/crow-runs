@@ -1044,16 +1044,17 @@ def keep_prompt(run_id, a):
     return str(f)
 
 
-def retry_args(rec):
-    """`crow-runs dispatch` arguments that start rec's run again on its prompt, or (None, why)."""
+def retry_args(rec, account=None):
+    """`crow-runs dispatch` arguments that start rec's run again on its prompt, or (None, why).
+    account replaces the run's own account."""
     src = next((f for f in (rec.get("prompt_copy"), rec.get("prompt_file")) if f and Path(f).is_file()), None)
     if not src:
         return None, "no prompt file left to restart from"
     args = ["dispatch", rec["project"], rec["label"], "--prompt-file", src, "--resumes", rec["run_id"],
             "--kind", rec.get("kind") or "task", "--context", rec.get("context") or "day"]
     for flag, key in (("--account", "account"), ("--model", "model"), ("--power", "power"), ("--logics", "logics_ref")):
-        if rec.get(key):
-            args += [flag, rec[key]]
+        if (v := account if key == "account" and account else rec.get(key)):
+            args += [flag, v]
     if rec.get("cwd") and os.path.isdir(rec["cwd"]):
         args += ["--cwd", rec["cwd"]]
     if rec.get("permission") == "review":
@@ -1063,7 +1064,7 @@ def retry_args(rec):
     return args, ""
 
 
-def retry(run_id, as_json):
+def retry(run_id, as_json, account=None):
     """Start a finished run again on the same prompt, project, account and worktree (--resumes hides the old one)."""
     def out(code, target, msg):
         if as_json:
@@ -1075,7 +1076,7 @@ def retry(run_id, as_json):
     rec = recs[-1]
     if any(r.get("run_id") == rec["run_id"] for r in running_runs()):
         out(1, rec["run_id"], f"run {rec['run_id'][:8]} is still running")
-    args, why = retry_args(rec)
+    args, why = retry_args(rec, account)
     if not args:
         out(1, rec["run_id"], f"cannot retry {rec['run_id'][:8]}: {why}")
     r = subprocess.run([sys.executable, os.path.realpath(__file__), *args, "--json"], capture_output=True, text=True)
@@ -1391,6 +1392,7 @@ def main():
     sp.add_argument("--json", action="store_true", help="print {schema, ok, action, target, message, code}; exit 0 stopped, 1 refused, 2 error")
     rp = sub.add_parser("retry", help="start a finished run again on its prompt, account and worktree")
     rp.add_argument("run_id")
+    rp.add_argument("--account", help="start it on this account instead of the run's own")
     rp.add_argument("--json", action="store_true", help="print {schema, ok, action, target, message, code}; exit 0 started, 1 refused")
     sub.add_parser("notify").add_argument("run_ids", nargs="+")
     cv = sub.add_parser("conversation", help="one page of a run's or session's conversation, as JSON (crow-core)")
@@ -1414,7 +1416,7 @@ def main():
     elif a.cmd == "stop":
         stop(a.run_id, a.json)
     elif a.cmd == "retry":
-        retry(a.run_id, a.json)
+        retry(a.run_id, a.json, a.account)
     elif a.cmd == "state":
         print(json.dumps(run_end_state(a.run_id)))
     elif a.cmd == "conversation":

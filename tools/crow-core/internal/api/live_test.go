@@ -147,6 +147,7 @@ func TestLiveActionsRunTheirScript(t *testing.T) {
 			[]string{"answer", "--pid", "7171", "--prompt", "p3", "--option", "deny", "--json"}, nil},
 		{"/api/dispatch/a1b2c3d4/stop", "", "crow-runs", []string{"stop", "a1b2c3d4", "--json"}, nil},
 		{"/api/dispatch/f00dfeed/retry", "", "crow-runs", []string{"retry", "f00dfeed", "--json"}, nil},
+		{"/api/dispatch/f00dfeed/retry", `{"account":"spare"}`, "crow-runs", []string{"retry", "f00dfeed", "--json", "--account", "spare"}, nil},
 		{"/api/today/mail-1/done", "", "crow-today", []string{"done", "mail-1", "--json"}, nil},
 		{"/api/today/mail-2/snooze", "", "crow-today", []string{"snooze", "mail-2", "--json"}, nil},
 		{"/api/sessions/c0ffee00-0000-4000-8000-000000000001/resume", "", "crow-focus",

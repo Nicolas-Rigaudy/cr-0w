@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import { scopeSnapshot } from './data/scope'
-import { useFeed } from './data/useData'
+import { SnapContext, useFeed } from './data/useData'
 import { useScope } from './data/useScope'
 import { match, setReloadOnRoute, usePath } from './router'
 import { pages as brickPages } from 'virtual:nest-modules'
@@ -73,8 +73,10 @@ export function App() {
   const badge = !laptop && snap && !(home && inner) ? <ButlerBadge snap={snap} /> : null
   return (
     <ButlerProvider>
-      <Shell active={active} snap={snap} scope={scope} setScope={setScope} rail={rail} badge={badge}>{body}</Shell>
-      {!laptop && snap && <ButlerSheet snap={snap} />}
+      <SnapContext.Provider value={raw}>
+        <Shell active={active} snap={snap} scope={scope} setScope={setScope} rail={rail} badge={badge}>{body}</Shell>
+        {!laptop && snap && <ButlerSheet snap={snap} />}
+      </SnapContext.Provider>
     </ButlerProvider>
   )
 }

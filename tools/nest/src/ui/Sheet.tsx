@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { pickOf } from '../data/accountPick'
+import { useAppSnapshot } from '../data/useData'
 
 // The confirm sheet (item_170, variant A): what happens, the exact text, the
 // target, then Cancel and the action. A bottom sheet on the cover screen, a side
@@ -14,7 +16,10 @@ export interface Confirm {
   ok: string
   // Heavy action: red button. The tap that opened the sheet was the first one.
   danger?: boolean
-  run: () => Promise<void>
+  // item_313: an action that starts work offers an account pick. run gets the picked
+  // account (undefined = auto); from is the preset (the run's or session's own account).
+  pick?: { from?: string }
+  run: (account?: string) => Promise<void>
   // A second action shown before the main one (item_279: Restart run next to Stop).
   alt?: { label: string; run: () => Promise<void> }
 }
@@ -24,21 +29,27 @@ export function Sheet({ c, onClose }: { c: Confirm; onClose: () => void }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const first = useRef<HTMLButtonElement>(null)
+  const sel = useRef<HTMLSelectElement>(null)
+  const opts = pickOf(useAppSnapshot())
+  const [account, setAccount] = useState(c.pick?.from ?? '')
+  const chosen = opts.find((o) => o.name === account)
   useEffect(() => {
     first.current?.focus()
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !busy) onClose() }
     addEventListener('keydown', key)
     return () => removeEventListener('keydown', key)
   }, [busy, onClose])
-  const go = (run: () => Promise<void>) => async () => {
+  const go = (run: (account?: string) => Promise<void>) => async () => {
     setBusy(true)
     setError('')
     try {
-      await run()
+      await run(c.pick ? account || undefined : undefined)
       onClose()
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
       setBusy(false)
+      // A refused start is mostly the account: the pick is the next thing to change.
+      if (c.pick) setTimeout(() => sel.current?.focus())
     }
   }
   const body = (
@@ -52,6 +63,16 @@ export function Sheet({ c, onClose }: { c: Confirm; onClose: () => void }) {
         <dl className="props">
           {c.target.map(([k, v]) => [<dt key={`${k}-t`}>{k}</dt>, <dd key={`${k}-d`}>{v}</dd>])}
         </dl>
+        {c.pick && (
+          <label className="pick">Account
+            <select ref={sel} className="field" value={account} onChange={(e) => setAccount(e.target.value)} disabled={busy}>
+              <option value="">auto · a free account</option>
+              {c.pick.from && !opts.some((o) => o.name === c.pick?.from) && <option value={c.pick.from}>{c.pick.from}</option>}
+              {opts.map((o) => <option key={o.name} value={o.name}>{o.label}</option>)}
+            </select>
+          </label>
+        )}
+        {chosen?.live && <div className="sub">{chosen.name} has a live session: this opens a second one.</div>}
         <div className="sub">{c.note}</div>
         {error && <div className="err" role="alert">{error}</div>}
         <div className="btns">

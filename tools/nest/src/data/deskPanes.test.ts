@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Agent, FinishedRun } from './live'
 import type { Mission } from './types'
 import type { WorkItem } from './work'
-import { agentOf, deskTag, flatOf, itemRef, paneGroups, panesOf, unitOfAgent } from './deskPanes'
+import { agentOf, deskTag, flatOf, itemRef, mrSummaryOf, paneGroups, panesOf, summaryOf, unitOfAgent } from './deskPanes'
 
 const w = (id: string, state: WorkItem['state'], extra: Partial<WorkItem> = {}): WorkItem => {
   const [kind, ref] = id.split(':') as [WorkItem['kind'], string]
@@ -73,5 +73,28 @@ describe('desk row tags (item_304)', () => {
     expect(t('run:a', 'working').tag).toBe('RUN')
     expect(t('parked:c', 'sleeping')).toEqual({ tag: 'HOLD', tone: 'q' })
     expect(t('mission:m', 'done')).toEqual({ tag: 'DONE', tone: 'd' })
+  })
+})
+
+describe('needs you MR line (item_312)', () => {
+  const mr = (ref: string, state: WorkItem['state'], why: string) => w(`mr:${ref}`, state, { title: `${ref} Some title`, why, source: { section: 'mrs', ref: `https://forge/${ref}` } })
+  const items = [w('session:1', 'needs'), mr('!245', 'needs', 'review asked'), mr('!251', 'needs', '2 open threads'), mr('!253', 'needs', 'review asked'), mr('#9', 'failed', 'red pipeline')]
+
+  it('sums the MRs by what they wait on, each ref linking to its tab', () => {
+    expect(mrSummaryOf(items)).toEqual({
+      n: 4,
+      groups: [
+        { say: 'review', links: [{ ref: '!245', href: '/mrs?mr=245&tab=review' }, { ref: '!253', href: '/mrs?mr=253&tab=review' }] },
+        { say: 'threads', links: [{ ref: '!251', href: '/mrs?mr=251&tab=threads' }] },
+        { say: 'pipeline', links: [{ ref: '#9', href: '/mrs?mr=9&tab=overview' }] },
+      ],
+    })
+    expect(mrSummaryOf([w('session:1', 'needs')])).toBeNull()
+  })
+
+  it('keeps the needs count but leaves MRs out of the rows and j / k', () => {
+    const p = panesOf(items, [], [])
+    expect(summaryOf(p).needs).toBe(5)
+    expect(flatOf(p, false).map((x) => x.id)).toEqual(['session:1'])
   })
 })
