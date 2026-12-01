@@ -11,6 +11,7 @@ import {
   type Decision, type Finding, type Review, type ReviewAction, type Step,
 } from '../data/review'
 import type { Confirm } from '../ui/Sheet'
+import { Since, Where, when } from './MrStatus'
 
 export const POLL_MS = 20_000
 
@@ -312,7 +313,7 @@ const SQ: Record<Finding['state'], string> = { pending: '', chat: 'e', accepted:
 
 // R-03: crow's verdict. Per-area meters when the run scores areas, else one row per severity
 // with a square per finding in its decision colour.
-function Verdict({ rv }: { rv: RV }) {
+function Verdict({ rv, mr }: { rv: RV; mr: Mr }) {
   const r = rv.r
   const go = (id: string) => {
     const i = r.findings.findIndex((f) => label(f) === id)
@@ -326,7 +327,7 @@ function Verdict({ rv }: { rv: RV }) {
     <section className="og-pn mr-vd" aria-labelledby="rv-vd">
       <h2 className="og-ph" id="rv-vd"><span>crow's verdict</span><span className="n">{r.findings.length} finding{r.findings.length === 1 ? '' : 's'}</span><span className="pc">R-03</span></h2>
       {r.review.mode === 'peer' && <div className={`mr-call ${v.say === 'approve' ? 'c-d' : 'c-f'}`} role="status">{v.say === 'approve' ? 'CAN APPROVE' : 'CHANGES NEEDED'}
-        <span>{v.say === 'approve' ? 'No blocking comment.' : v.blocking.map(link)}</span>{fin && <span className="fin">{fin.as === 'approved' ? 'approved' : 'waiting on the author'} {fin.at.slice(0, 10)}</span>}</div>}
+        <span>{v.say === 'approve' ? 'No blocking comment.' : v.blocking.map(link)}</span>{fin && <span className="fin">{mr.rereview ? `author pushed since your review ${when(fin.at, new Date())}` : `${fin.as === 'approved' ? 'approved' : 'waiting on the author'} ${fin.at.slice(0, 10)}`}</span>}</div>}
       {r.review.summary && <div className="mr-say">{r.review.summary}</div>}
       {r.areas?.length ? (
         <div className="mr-vm">
@@ -352,7 +353,7 @@ function Verdict({ rv }: { rv: RV }) {
 }
 
 export function ReviewRail({ mr, rv, back, detail }: { mr: Mr; rv: RV; back: () => void; detail: () => void }) {
-  return <div className="og-col mr-rail"><Plate mr={mr} back={back} detail={detail} /><Track mr={mr} rv={rv} /><Verdict rv={rv} /></div>
+  return <div className="og-col mr-rail"><Plate mr={mr} back={back} detail={detail} /><Track mr={mr} rv={rv} /><Verdict rv={rv} mr={mr} /></div>
 }
 
 function Move({ rv }: { rv: RV }) {
@@ -502,7 +503,7 @@ function Apply({ rv }: { rv: RV }) {
   )
 }
 
-function Send({ rv }: { rv: RV }) {
+function Send({ rv, mr }: { rv: RV; mr: Mr }) {
   const r = rv.r
   const list = rv.actions && rv.actions.filter((a) => !ends(a))
   const end = (rv.actions ?? []).filter(ends)
@@ -532,7 +533,7 @@ function Send({ rv }: { rv: RV }) {
         })}
         {list && !list.length && !end.length && !fin && <div className="og-empty">{posted.length ? 'Everything is sent.' : unapplied ? `Nothing to send yet: ${unapplied} fix${unapplied > 1 ? 'es' : ''} did not apply. Go back to Apply and run it again.` : 'Nothing to send.'}</div>}
         {!list && <div className="og-empty">Loading the batch.</div>}
-        {list && !list.length && (end.length > 0 || fin) && <End rv={rv} end={end} />}
+        {list && !list.length && (end.length > 0 || fin) && <End rv={rv} end={end} mr={mr} />}
         {posted.map((f) => (
           <div key={f.id} className="it sent">
             <T tag={label(f)} tone="d" />
@@ -552,9 +553,18 @@ function Send({ rv }: { rv: RV }) {
 }
 
 // The end of a peer review once every comment is out: crow's call, then Approve or Wait (in the action row).
-function End({ rv, end }: { rv: RV; end: ReviewAction[] }) {
+function End({ rv, end, mr }: { rv: RV; end: ReviewAction[]; mr: Mr }) {
   const v = verdictOf(rv.r)
-  const fin = rv.r.review?.finished
+  const fin = mr.rereview ? undefined : rv.r.review?.finished
+  if (mr.rereview) {
+    return (
+      <div className="it mr-end">
+        <T tag="RERV" tone="t" />
+        <div><div className="w">{mr.author} pushed after your review of {when(mr.rereview.at, new Date()).replace(/^at /, '')}</div>
+          <div className="q">Look at what changed above, then approve or wait on the author again.</div></div>
+      </div>
+    )
+  }
   return (
     <div className="it mr-end">
       <T tag={fin ? (fin.as === 'approved' ? 'APRV' : 'WAIT') : v.say === 'approve' ? 'OK' : 'BLCK'} tone={fin ? 'q' : v.say === 'approve' ? 'd' : 'f'} />
@@ -567,17 +577,23 @@ function End({ rv, end }: { rv: RV; end: ReviewAction[] }) {
   )
 }
 
-// The work side: the move bar, then the step's pane.
+// After a push on a reviewed MR: where it stands and what changed, before the step's pane.
+function Back({ mr, rv, phone }: { mr: Mr; rv: RV; phone?: boolean }) {
+  const now = new Date()
+  return <section className="og-pn mr-back" aria-label="Since your review"><div className="mr-bx"><Where r={mr} now={now} /><Since history={rv.r.history} now={now} phone={phone} /></div></section>
+}
+
+// The work side: the move bar (or what changed since the review), then the step's pane.
 export function ReviewWork({ rv, mr, start, phone }: { rv: RV; mr: Mr; start: () => void; phone?: boolean }) {
   const f = rv.r.findings[rv.at]
   const step = rv.step === 'findings' && !f ? 'summary' : rv.step
   return (
     <div className="mr-work">
-      {!phone && <Move rv={rv} />}
+      {mr.rereview ? <Back mr={mr} rv={rv} phone={phone} /> : !phone && <Move rv={rv} />}
       {step === 'summary' && <Summary rv={rv} mr={mr} start={start} />}
       {step === 'findings' && f && <Code rv={rv} f={f} i={rv.at} mr={mr} phone={phone} />}
       {step === 'apply' && <Apply rv={rv} />}
-      {step === 'send' && <Send rv={rv} />}
+      {step === 'send' && <Send rv={rv} mr={mr} />}
       {rv.said && <div className="mr-note" role="status">{rv.said}</div>}
     </div>
   )
@@ -600,9 +616,10 @@ export function ReviewPhone({ rv, mr, back, detail, start }: { rv: RV; mr: Mr; b
   return (
     <div className="og og-m og-page mg mr-ph">
       <Plate mr={mr} back={back} detail={detail} phone />
-      <div className="mr-move"><span className="k">YOUR MOVE</span><span className="t">{s.move}</span></div>
+      <div className="mr-move"><span className="k">YOUR MOVE</span><span className="t">{mr.rereview ? 'Look again: the author pushed' : s.move}</span></div>
+      {mr.rereview && <Back mr={mr} rv={rv} phone />}
       <Track mr={mr} rv={rv} />
-      <Verdict rv={rv} />
+      <Verdict rv={rv} mr={mr} />
       <div className="pbar"><button type="button" className="btn p" onClick={() => rv.setPhoneWork(true)}>{s.step === 'findings' ? 'Decide findings' : s.step === 'send' ? 'Check the batch' : s.step === 'apply' ? 'Apply fixes' : 'Open summary'}</button></div>
     </div>
   )

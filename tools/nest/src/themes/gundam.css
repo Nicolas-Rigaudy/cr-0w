@@ -1648,3 +1648,4 @@
 [data-theme='gundam'] .og-m.mr-ph .mr-wa .mr-note { flex-basis: 100%; order: -1; }
 [data-theme='gundam'] .mr-nx.ph { position: sticky; bottom: 0; z-index: 5; margin: 0 -16px; padding: 12px 16px; background: var(--bg); border-top: 1px solid var(--line); }
 [data-theme='gundam'] .mr-nx.ph .btn { min-height: 44px; }
+.mr-back .mg-sec + .mg-sec { margin-top: 14px; }
