@@ -15,6 +15,14 @@
 - Use when: building the data behind the Project page In flight section.
 - Skip when: the page UI (item_222), the Desk Ready list rows (item_247).
 
+# Delivered (2026-12-01)
+- `bin/crow_inflight.py`, called by `bin/crow-registry`: each project gets `in_flight` rows, and the output gets `in_flight_note`. The core passes them through `/api/state/projects`, so no Go change was needed and there is no Go test.
+- A row is a checkout (the repo or a `<repo>.wt/*` worktree) with changes, unpushed commits (past the default branch when it has no upstream), an open MR of the owner (mrs cache), or a ticket in progress. Each in-progress sprint ticket with no checkout gets a row too. Fields: checkout, branch, ticket, summary, jira_status, changed, ahead, last_commit_at, mr, session, active_at.
+- Untracked symlinks (tooling a worktree setup links in) do not count as changes.
+- The ticket key comes from the branch (`ticket_pattern` in local/jira.yaml, default `[A-Z][A-Z0-9]+-\d+`). Jira data comes from the item_247 cache.
+- The last session is the newest transcript in that checkout's folder across cdx profiles: conversation id, account, branch, last event. The live `cdx can-resume` check was left out (too slow for a 300 s section).
+- AC1: the req_073 branch was committed since and now has MR !251. It shows as one row with ticket, Jira status, MR link and the 2026-12-01 session. AC2 and AC3 are covered by tests. AC4 is pytest only (tests/test_crow_inflight.py).
+
 # Problem
 - A Jira ticket was started on 2026-11-25 in a work repo (its feature branch, 11 modified files, no commit, no MR). Its session ended. Nest shows nothing about it (req_073).
 - `bin/crow-registry` gives `dirty` and `ahead` counts only: no branch, no ticket, no session.

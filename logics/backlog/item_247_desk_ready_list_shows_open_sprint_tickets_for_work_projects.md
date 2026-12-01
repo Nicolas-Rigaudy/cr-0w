@@ -15,6 +15,12 @@
 - Use when: building the work side of the Desk Ready list.
 - Skip when: personal projects (their Logics Ready items stay as they are).
 
+# Rescope (2026-12-01)
+- The Desk Ready list was removed in 2489716 (2026-11-25). No screen reads `readyRows` anymore.
+- Built here: the data part that item_307 and item_327 reuse. `bin/crow-sprint` (hourly cache, project mapping in local/jira.yaml) and crow-ready swapping work Logics items for sprint tickets (`kind: ticket`, Jira error in `skipped.jira`). Runbook: runbooks/jira-sprint.md.
+- Moved out: the Nest rows (▶ start, + queue) and the vitest part of AC4. They come with the Projects page (item_222, item_329).
+- AC1/AC2 hold at the data level (crow-ready caps 2 per project). AC3 holds: a failed fetch keeps the last tickets and names the error. AC4 pytest part done.
+
 # Problem
 - Owner 2026-11-18: in scope All the Ready list showed only work Logics items, and in Perso it showed only a few. On the work side, only sprint tickets should appear.
 - Owner choice: Jira sprint tickets, not Logics items that name a CD key.
@@ -24,7 +30,7 @@
 - In:
   - A script (bin/, generic) that fetches the owner's open sprint tickets (`sprint in openSprints() AND assignee = currentUser() AND statusCategory != Done`). It reads the token the way local/state/sprint/fetch.py does (secret-tool, crow-jira) and caches key, summary, status and repo hint. Refresh hourly, cache read by the core.
   - crow-ready (or a new core section) drops work-scope Logics items and adds the sprint tickets as rows (project = the work repo the ticket maps to, else the work hub project).
-  - Nest ReadyLine for a ticket: key + summary, ▶ starts a session on the ticket (prompt names the key), + queues. Same 5 rows / 2 per project caps.
+  - (moved to item_222/item_329) Nest ReadyLine for a ticket: key + summary, ▶ starts a session on the ticket (prompt names the key), + queues. Same 5 rows / 2 per project caps.
 - Out:
   - Writing to Jira. Changing personal-project rows.
 

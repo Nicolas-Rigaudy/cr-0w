@@ -16,6 +16,7 @@ scripts:
   - crow-gather
   - crow-hub-guard
   - crow-isolation-probe
+  - crow_inflight.py
   - crow_lib.py
   - crow-log
   - crow-memory
@@ -37,6 +38,8 @@ scripts:
   - crow-secret
   - crow-sessions
   - crow_sidecar.py
+  - crow-sprint
+  - crow_sprint.py
   - crow-state
   - crow_term.py
   - crow-update
@@ -53,6 +56,7 @@ runbooks:
   - dispatch-background-runs
   - install-and-update
   - interrupted-sessions
+  - jira-sprint
   - live-claude-session-test
   - logics-task-closeout
   - long-sessions

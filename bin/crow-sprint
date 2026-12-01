@@ -1,0 +1,40 @@
+#!/usr/bin/env python3
+"""crow-sprint: the owner's open sprint tickets from Jira, with an hourly cache.
+
+  crow-sprint json [--refresh]   {"configured", "fetched_at", "tickets": [...], "error"?}
+  crow-sprint list [--refresh]   one line per ticket: KEY  status  project  summary
+
+Config in local/jira.yaml (see docs/jira.example.yaml). Without it: configured false, no tickets.
+"""
+import argparse
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import crow_sprint  # noqa: E402
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="crow-sprint")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for n in ("json", "list"):
+        sub.add_parser(n).add_argument("--refresh", action="store_true")
+    a = ap.parse_args()
+    out = crow_sprint.tickets(refresh=a.refresh)
+    if a.cmd == "json":
+        print(json.dumps(out))
+        return 0
+    if not out["configured"]:
+        print("not configured: copy docs/jira.example.yaml to local/jira.yaml")
+        return 0
+    for t in out["tickets"]:
+        print(f"{t['key']:<9} {t['status'][:22]:<22} {t['project'][:22]:<22} {t['summary']}")
+    if out.get("error"):
+        print(f"error: {out['error']}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

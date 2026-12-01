@@ -1,0 +1,15 @@
+# Jira sprint tickets for crow-sprint and crow-ready (copy to local/jira.yaml).
+# Token: secret-tool store --label "crow jira" service crow-jira user <user>
+cloud_id: 00000000-0000-0000-0000-000000000000   # GET https://<site>/_edge/tenant_info
+site: https://example.atlassian.net              # ticket links
+user: me@example.com
+keyring: crow-jira                               # secret-tool service (default crow-jira)
+ttl: 3600                                        # cache seconds
+# jql: sprint in openSprints() AND assignee = currentUser() AND statusCategory != Done ORDER BY rank
+skip_status: []                                  # statuses that need nothing from you
+ticket_pattern: "[A-Z][A-Z0-9]+-\\d+"                # ticket key in a branch name
+# First rule whose match names a label or a [TAG] of the summary sets the project (registry name).
+projects:
+  - {match: [Backend, BACK], project: api}
+  - {match: [Web, FRONT], project: webapp}
+default_project: work-notes

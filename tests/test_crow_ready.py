@@ -51,3 +51,16 @@ def test_ready_items_newest_first_and_skips(tmp_path):
 def test_capped_keeps_two_per_project_in_order():
     items = [{"project": p, "ref": r} for p, r in [("a", "1"), ("a", "2"), ("b", "3"), ("a", "4"), ("b", "5"), ("b", "6")]]
     assert [i["ref"] for i in _mod().capped(items, 2)] == ["1", "2", "3", "5"]
+
+
+def test_sprint_tickets_replace_work_logics_items():
+    m = _mod()
+    projects = [{"name": "api", "scope": "work"}, {"name": "home", "scope": "personal"}]
+    items = [{"project": "api", "ref": "item_1"}, {"project": "home", "ref": "item_2"}]
+    sprint = {"configured": True, "fetched_at": "t", "error": "HTTP 401",
+              "tickets": [{"key": "CD-1", "summary": "s", "status": "To Do", "project": "api", "url": "u"}]}
+    skipped = {}
+    out = m.with_sprint(items, skipped, projects, sprint)
+    assert [(i.get("kind"), i["ref"]) for i in out] == [("ticket", "CD-1"), (None, "item_2")]
+    assert skipped == {"jira": "HTTP 401"}
+    assert m.with_sprint(items, {}, projects, {"configured": False}) == items

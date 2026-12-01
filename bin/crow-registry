@@ -2,7 +2,8 @@
 """crow-registry: the project registry (local/projects.yaml) plus cheap git state, as JSON for the deck.
 
   crow-registry json   {identities, state_dir, projects: [{name, short, scope, nest_scope, layout, kind, planet, forge, remote, path, release,
-                        status, logics, road, git: {email, dirty, ahead, stale_trees}, work: {YYYY-MM-DD: commits}}]}
+                        status, logics, road, git: {email, dirty, ahead, stale_trees}, work: {YYYY-MM-DD: commits},
+                        in_flight: [...]}], in_flight_note}
 
 scope (work or personal) picks the identity and the accounts. nest_scope (work, personal or both) files the project
 under the Nest scope filter; both shows it under work and perso. It defaults to scope when absent or unknown.
@@ -22,7 +23,9 @@ for projects without a roadmap doc. work counts the scope identity's commits per
 every branch (the subdir only, when the project has one).
 
 state_dir is the machine state dir (local/state); threads_file is the open threads note (vault crow folder once vault.crow_dir is set); daily_dir holds the vault daily notes ("" without a vault). short is the first alias, else the name. stale_trees counts <path>.wt/* worktrees already merged into
-the default branch. Read only.
+the default branch. in_flight (bin/crow_inflight.py) lists the work started and not finished per repo: checkouts with
+changes, unpushed commits, an open MR or an in-progress ticket, joined to the sprint tickets (crow-sprint cache), the
+MR cache and the last session per checkout. in_flight_note says why ticket fields are empty ("" when fine). Read only.
 """
 import datetime as dt
 import json, os, re, subprocess, sys
@@ -32,6 +35,8 @@ import yaml
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import crow_lib  # noqa: E402
+import crow_inflight  # noqa: E402
+import crow_sprint  # noqa: E402
 HOME = crow_lib.data_home()
 NEST_SCOPES = ("work", "personal", "both")
 KINDS = ("work", "tool", "world", "notes")
@@ -176,8 +181,13 @@ def load():
             "road": road_info(p.get("path", ""), (p.get("release") or {}).get("roadmap")), "git": git_state("" if folder else p.get("path", "")),
             "work": folder_days(p) if folder else work_days(p.get("path", ""), ids.get(p.get("scope", ""), ""), p.get("subdir", "")),
         })
+    sprint = crow_sprint.tickets(HOME)
+    flight = crow_inflight.in_flight(reg.get("projects") or [], sprint, HOME,
+                                     (crow_sprint.conf(HOME) or {}).get("ticket_pattern") or crow_inflight.TICKET)
+    for p in out:
+        p["in_flight"] = flight.get(p["name"], [])
     state = str(crow_lib.machine_dir(HOME))
-    return {"identities": reg.get("identities") or {}, "state_dir": state,
+    return {"in_flight_note": crow_inflight.note(sprint), "identities": reg.get("identities") or {}, "state_dir": state,
             "threads_file": str(crow_lib.crow_path("threads", reg, HOME)),
             "daily_dir": daily_dir(reg), "projects": out}
 
