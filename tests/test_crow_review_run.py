@@ -494,21 +494,27 @@ def test_peer_post_one_comment_per_accepted_finding(rr, tmp_path):
     assert [a["id"] for a in acts] == ["post-f1", "post-f2"]
     f1, f2 = acts
     assert f1["text"] == doc["findings"][0]["comment"] and f2["text"] == "Texte revu"
-    assert f1["cmd"][4].endswith("/discussions") and "position[head_sha]={head_sha}" in f1["cmd"]
+    assert f1["cmd"][4].endswith("/discussions") and not any("position[" in x for x in f1["cmd"])
     assert f2["cmd"][4].endswith("/notes") and f2["cmd"][-1] == "body=Texte revu"
     calls = []
 
     def call(cmd):
         calls.append(cmd)
+        if cmd[:2] == ["glab", "api"] and cmd[2].endswith("/diffs?per_page=100"):
+            return json.dumps([{"new_path": doc["findings"][0]["path"], "diff": "@@ -1,2 +1,3 @@\n ctx\n+new\n ctx2"}])
         if cmd[:2] == ["glab", "api"] and "-X" not in cmd:
             return json.dumps({"diff_refs": {"base_sha": "b" * 40, "start_sha": "s" * 40, "head_sha": "h" * 40}})
         return json.dumps({"id": "d123"})
     rr.act(REPO, 230, "post-f1", f1["hash"], call=call)
     sent = calls[-1]
-    assert "position[head_sha]=" + "h" * 40 in sent and "body=" + f1["text"] in sent
+    pos = json.loads(next(x for x in sent if x.startswith("position="))[len("position="):])
+    assert pos["head_sha"] == "h" * 40 and pos["base_sha"] == "b" * 40 and pos["start_sha"] == "s" * 40
+    assert isinstance(pos["new_line"], int) and "body=" + f1["text"] in sent
     assert len([c for c in calls if "-X" in c]) == 1
     doc = rr.load(rr.findings_path(REPO, 230))
     assert doc["findings"][0]["posted"]["ref"] == "d123"
+    diff = "@@ -10,3 +10,4 @@\n a\n-b\n+c\n+d\n e"
+    assert [rr.old_line(diff, n) for n in (10, 11, 12, 13, 99)] == [10, None, None, 12, None]
     assert [a["id"] for a in rr.actions(doc)] == ["post-f2"]
 
 

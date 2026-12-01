@@ -684,7 +684,8 @@ def decide(repo, number, fid, state, note=""):
 # ---------- push and post ----------
 # cdx remaps HOME; git, glab and gh keep their login and keys in the real one.
 REAL_ENV = {**os.environ, "HOME": pwd.getpwuid(os.getuid()).pw_dir}
-REF = re.compile(r"=\{(base|start|head)_sha\}$")
+# A sha placeholder in a command argument, filled from the MR's diff refs just before it runs.
+REF = re.compile(r"\{(base|start|head)_sha\}")
 
 
 def forge_call(cmd):
@@ -709,9 +710,10 @@ def post_cmd(forge, repo, number, f, text):
         return ["gh", "pr", "comment", str(number), "-R", repo, "--body", text]
     base = f"projects/{quote(repo, safe='')}/merge_requests/{number}"
     if path and ln:
-        return ["glab", "api", "-X", "POST", f"{base}/discussions", "-f", f"body={text}", "-f", "position[position_type]=text",
-                "-f", "position[base_sha]={base_sha}", "-f", "position[start_sha]={start_sha}", "-f", "position[head_sha]={head_sha}",
-                "-f", f"position[old_path]={path}", "-f", f"position[new_path]={path}", "-F", f"position[new_line]={ln}"]
+        # glab sends a JSON body: a nested field goes as one JSON value (bracket names are refused).
+        pos = {"position_type": "text", "base_sha": "{base_sha}", "start_sha": "{start_sha}", "head_sha": "{head_sha}",
+               "old_path": path, "new_path": path, "new_line": int(ln)}
+        return ["glab", "api", "-X", "POST", f"{base}/discussions", "-f", f"body={text}", "-F", "position=" + json.dumps(pos)]
     return ["glab", "api", "-X", "POST", f"{base}/notes", "-f", f"body={text}"]
 
 
@@ -829,6 +831,42 @@ def diff_refs(forge, repo, number, call):
     return {"base": d["base_sha"], "start": d["start_sha"], "head": d["head_sha"]}
 
 
+def old_line(diff, new):
+    """The old-side number of `new` when it is an unchanged line of the diff, else None (added or absent)."""
+    o = n = 0
+    for raw in diff.split("\n"):
+        h = re.match(r"@@ -(\d+)(?:,\d+)? \+(\d+)", raw)
+        if h:
+            o, n = int(h.group(1)), int(h.group(2))
+            continue
+        if not n or raw.startswith("\\"):
+            continue
+        k = raw[:1]
+        if k == "-":
+            o += 1
+        elif k in ("+", " "):
+            if n == new:
+                return o if k == " " else None
+            n += 1
+            o += k == " "
+    return None
+
+
+def context_line(repo, number, cmd, call):
+    """GitLab needs old_line too on an unchanged line: add it from the MR diff."""
+    i = next((i for i, x in enumerate(cmd) if x.startswith("position=")), None)
+    if i is None:
+        return cmd
+    pos = json.loads(cmd[i][len("position="):])
+    diffs = json.loads(call(["glab", "api", f"projects/{quote(repo, safe='')}/merge_requests/{number}/diffs?per_page=100"]))
+    d = next((d for d in diffs if isinstance(d, dict) and d.get("new_path") == pos.get("new_path")), None) \
+        if isinstance(diffs, list) else None
+    old = old_line(d.get("diff") or "", pos["new_line"]) if d else None
+    if old is not None:
+        pos["old_line"] = old
+    return cmd[:i] + ["position=" + json.dumps(pos)] + cmd[i + 1:]
+
+
 def act(repo, number, aid, expect, call=None):
     """Run one action from `actions`, only if it is unchanged since it was shown, and record it."""
     call = call or forge_call
@@ -850,7 +888,8 @@ def act(repo, number, aid, expect, call=None):
             if tip and refs["head"] != tip:
                 sys.exit(f"crow-review-run: the MR moved since the review ({refs['head'][:8]}, reviewed {tip[:8]}); "
                          "r reviews it again before posting")
-            cmd = [x if x.startswith("body=") else REF.sub(lambda m: "=" + refs[m.group(1)], x) for x in cmd]
+            cmd = [x if x.startswith("body=") else REF.sub(lambda m: refs[m.group(1)], x) for x in cmd]
+            cmd = context_line(repo, number, cmd, call)
         out = call(cmd)
     except (RuntimeError, KeyError, ValueError) as e:
         sys.exit(f"crow-review-run: {aid} failed: {e}")
