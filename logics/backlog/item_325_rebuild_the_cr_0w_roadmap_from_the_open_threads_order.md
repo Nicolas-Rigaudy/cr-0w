@@ -1,10 +1,10 @@
 ## item_325_rebuild_the_cr_0w_roadmap_from_the_open_threads_order - Rebuild the cr-0w roadmap from the open threads order
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 85%
 > Confidence: 80%
-> Progress: 0%
+> Progress: 100%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -54,6 +54,7 @@
 
 # Notes
 - Owner priority order (CLAUDE.md): prod launch > reviews > sprint > management > R&D > side projects.
+- 2026-12-01: road_002 written; owner kept the drafted order (Now: Projects, in-flight; Next: butler polish, Desk/Ops, AFK, Dots; Later lane by request). Every open request is cited in a milestone; unlinked Ready items are named. `fleet roadmap` shows milestone 1 at 0/9. road_001 Superseded, Open Threads point at road_002. The crow-roadmap lint check comes with item_324.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |

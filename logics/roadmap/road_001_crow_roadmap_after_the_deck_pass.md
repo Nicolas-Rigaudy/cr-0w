@@ -1,10 +1,10 @@
 ## road_001_crow_roadmap_after_the_deck_pass - Crow roadmap after the deck pass
 > Date: 2026-11-05
-> Status: Proposed
+> Status: Superseded
 > Related product: `prod_005_crow_jarvis_layer`
 > Related request: `req_000_crow_watch_and_bar_modules_ui_ux_pass_session_titles_savings_stats`, `req_001_crow_account_switching_and_session_resume`, `req_004_portfolio_readmes_profile_readme_and_personal_page`, `req_006_clean_crow_releases_versioning_test_pipeline_install_and_update_path`, `req_007_crow_deck_interface_redesign_tabbed_tui_4_themes_command_map`, `req_008_crow_cost_and_reliability_pass_batched_retros_script_gathers_session_names_account_choice`, `req_011_crow_deck_rework_terminal_true_mockups`, `req_014_crow_management_checks_and_actionable_deck`, `req_016_crow_everywhere_multi_machine_and_mobile_control`, `req_018_deck_review_confirm_shows_the_stale_mode_when_an_own_mr_got_threads_after_the_list_fetch`, `req_019_release_leverage_cdx_0_25_logics_2_24`, `req_020_terminal_design_system_and_design_review_workflow`, `req_021_load_plugins_and_mcp_per_session_kind`, `req_022_crow_deck_as_the_work_hub_terminal_cockpit_and_phone_control`, `req_025_account_routing_by_scope`, `req_026_personal_butler`, `req_027_conversations_feed_for_core_deck_nest`, `req_039_news_board_for_tech_news_and_repos`
 > Reminder: Update status, milestone scope, linked refs, risks, and success signals when you edit this doc.
-> Indicators reviewed: 2026-11-10 16:17:24
+> Indicators reviewed: 2026-12-01 17:34:26
 
 # AI Context
 - Summary: Order for the remaining crow work: tidy, finish in-flight, safe runs, Jarvis core, Jarvis tracks, releases, design system, management deck, side projects. The cockpit milestone folded into the Jarvis tracks on 2026-11-06.
@@ -102,3 +102,6 @@ Agreed with the owner on 2026-11-05. Milestone numbers are roadmap steps, not cr
 - Request(s): `req_000_crow_watch_and_bar_modules_ui_ux_pass_session_titles_savings_stats`, `req_001_crow_account_switching_and_session_resume`, `req_004_portfolio_readmes_profile_readme_and_personal_page`, `req_006_clean_crow_releases_versioning_test_pipeline_install_and_update_path`, `req_007_crow_deck_interface_redesign_tabbed_tui_4_themes_command_map`, `req_008_crow_cost_and_reliability_pass_batched_retros_script_gathers_session_names_account_choice`, `req_011_crow_deck_rework_terminal_true_mockups`, `req_014_crow_management_checks_and_actionable_deck`, `req_016_crow_everywhere_multi_machine_and_mobile_control`, `req_018_deck_review_confirm_shows_the_stale_mode_when_an_own_mr_got_threads_after_the_list_fetch`, `req_019_release_leverage_cdx_0_25_logics_2_24`, `req_020_terminal_design_system_and_design_review_workflow`, `req_021_load_plugins_and_mcp_per_session_kind`, `req_022_crow_deck_as_the_work_hub_terminal_cockpit_and_phone_control`, `req_025_account_routing_by_scope`, `req_026_personal_butler`, `req_027_conversations_feed_for_core_deck_nest`
 - Backlog item(s): (none yet)
 - Task(s): `task_003_deliver_the_crow_cost_and_reliability_pass`, `task_010_orchestrate_terminal_design_system`
+
+# Notes
+- Status changed to Superseded on 2026-12-01: Replaced by road_002 (item_325, 2026-12-01)
