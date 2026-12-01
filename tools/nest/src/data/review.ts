@@ -1,6 +1,6 @@
 // The review of one MR (item_301): what GET /api/reviews answers (crow-mrs show, core review.go)
 // and the helpers the Review tab draws from. The findings file schema is runbooks/review-findings.md.
-import type { Mr } from './mrs'
+import type { Mr, MrEvent, MrThread } from './mrs'
 
 export type ReviewMode = 'peer' | 'self' | 'threads'
 export type Severity = 'blocking' | 'suggestion' | 'nit' | 'question'
@@ -46,7 +46,9 @@ export interface ReviewArea { name: string; score: number; say: string; findings
 
 export interface Review {
   files: ReviewFile[]
-  threads: Array<{ id: string; author: string; at: string; path: string; line: number; body: string; resolved: boolean }>
+  threads: Array<MrThread & { id: string; path: string; line: number }>
+  // What happened on the MR, oldest first (crow-mrs show history).
+  history?: MrEvent[]
   findings: Finding[]
   review: ReviewRun | null
   apply: ApplyRun | null

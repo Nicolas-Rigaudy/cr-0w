@@ -8,7 +8,15 @@ export type Pipeline = 'passed' | 'failed' | 'running' | 'none'
 export type MrRole = 'AUTHOR' | 'REVIEWER' | 'ASSIGNEE' | ''
 
 export interface MrJob { name: string; state: Pipeline | 'skipped' | 'manual'; duration?: string }
-export interface MrThread { path?: string; line?: number; author: string; at: string; body: string; resolved: boolean }
+export interface MrReply { author: string; at: string; body: string }
+export interface MrThread {
+  id?: string; path?: string; line?: number; author: string; at: string; body: string; resolved: boolean
+  resolved_by?: string; resolved_at?: string; replies?: MrReply[]
+}
+// One thing that happened on the MR (crow-mrs show history), oldest first.
+export type MrEventKind = 'push' | 'approve' | 'unapprove' | 'request' | 'ready' | 'draft' | 'review' | 'merge'
+  | 'comment' | 'bot' | 'thread' | 'reply' | 'resolve' | 'end'
+export interface MrEvent { at: string; who: string; kind: MrEventKind; text: string; commits?: Array<{ sha: string; title: string }>; thread?: string; head?: string }
 
 export interface Mr {
   project: string
@@ -42,6 +50,8 @@ export interface Mr {
   merged_at?: string
   // A peer review ended on this head (crow-review-run act): out of To review until the author pushes.
   reviewed?: { as: 'approved' | 'waiting'; at: string }
+  // A peer review ended on an older head: the author pushed since, the MR is back to the owner.
+  rereview?: { as: 'approved' | 'waiting'; at: string; head: string }
 }
 
 export interface MrBranch { project: string; name?: string; scope: string; branch: string; ahead: number }
@@ -143,6 +153,7 @@ export const branchPrompt = (b: MrBranch) => `/mr ${b.branch}`
 export type MrTone = 'w' | 'n' | 'f' | 'd' | 'q' | 't' | 'x'
 export function mrsTag(m: Mr): { tag: string; tone: MrTone } {
   if (m.merged_at) return { tag: 'MRGD', tone: 'd' }
+  if (m.role !== 'AUTHOR' && m.rereview && !m.reviewed) return { tag: 'RERV', tone: 't' }
   if (m.role !== 'AUTHOR') return m.reviewed ? { tag: m.reviewed.as === 'approved' ? 'APRV' : 'WAIT', tone: 'q' } : { tag: 'REVW', tone: 't' }
   if (m.draft) return { tag: 'DRFT', tone: 'q' }
   switch (m.pipeline) {
@@ -159,8 +170,40 @@ const CI_SAY: Record<Pipeline, string> = { passed: 'CI passed', failed: 'CI fail
 export function mrSub(m: Mr, merged?: string): string {
   if (m.merged_at) return [m.name, merged && `merged ${merged}`].filter(Boolean).join(', ')
   const threads = m.threads_open ? `${m.threads_open} open thread${m.threads_open > 1 ? 's' : ''}` : ''
+  if (m.role !== 'AUTHOR' && m.rereview && !m.reviewed) return [m.name, m.author, 'pushed since your review', threads].filter(Boolean).join(', ')
   if (m.role !== 'AUTHOR' && m.reviewed) return [m.name, m.author, m.reviewed.as === 'approved' ? 'approved' : 'waiting on the author'].join(', ')
   if (m.role !== 'AUTHOR') return [m.name, m.author, m.draft ? 'draft' : CI_SAY[m.pipeline], threads].filter(Boolean).join(', ')
   if (m.pipeline === 'passed' && !m.threads_open) return [m.name, m.draft ? 'draft' : 'waiting on review'].join(', ')
   return [m.name, m.draft && 'draft', CI_SAY[m.pipeline], threads].filter(Boolean).join(', ')
+}
+
+// Where the MR stands: the steps of its flow, the current one, a plain sentence and whose move it is.
+export interface MrWhere { steps: string[]; at: number; say: string; you: boolean }
+const REVIEW_STEPS = ['Review asked', 'You reviewed', 'Author fixing', 'Back to you', 'Approved']
+const MINE_STEPS = ['Draft', 'CI', 'In review', 'Fix threads', 'Approved']
+export function whereOf(m: Mr, hm: (iso: string) => string): MrWhere {
+  const threads = m.threads_open || m.threads_resolved ? `${m.threads_resolved} of ${m.threads_open + m.threads_resolved} threads resolved` : ''
+  if (m.role !== 'AUTHOR') {
+    const steps = REVIEW_STEPS
+    if (m.approved || m.reviewed?.as === 'approved') return { steps, at: 4, say: 'You approved it. The author merges.', you: false }
+    if (m.draft) return { steps, at: 0, say: `${m.author} keeps it as a draft.`, you: false }
+    if (m.reviewed) return { steps, at: 2, say: `You ended your review at ${hm(m.reviewed.at)}. Waiting on ${m.author} to push fixes.${threads ? ` ${threads}.` : ''}`, you: false }
+    if (m.rereview) return { steps, at: 3, say: `${m.author} pushed after your review of ${hm(m.rereview.at)}.${threads ? ` ${threads}.` : ''} Your turn to look again.`, you: true }
+    return { steps, at: 0, say: `${m.author} asked for your review.`, you: true }
+  }
+  const steps = MINE_STEPS
+  if (m.draft) return { steps, at: 0, say: 'Draft. Mark it ready to ask for a review.', you: true }
+  if (m.pipeline === 'failed') return { steps, at: 1, say: 'CI failed. Fix it before review.', you: true }
+  if (m.pipeline === 'running') return { steps, at: 1, say: 'CI is running.', you: false }
+  if (m.threads_open) return { steps, at: 3, say: `${m.threads_open} open thread${m.threads_open > 1 ? 's' : ''} to answer.`, you: true }
+  if (m.approvals && m.approvals.required && m.approvals.given >= m.approvals.required) return { steps, at: 4, say: 'Approved. Ready to merge.', you: true }
+  return { steps, at: 2, say: `Waiting on review${m.reviewers?.length ? ` from ${m.reviewers.join(', ')}` : ''}.`, you: false }
+}
+
+// The events after the owner's last review end (all of them when there is none), newest first.
+export function sinceReview(history: MrEvent[] | undefined): { since: string; events: MrEvent[] } {
+  const h = history ?? []
+  let i = -1
+  h.forEach((e, k) => { if (e.kind === 'end') i = k })
+  return { since: i >= 0 ? h[i].at : '', events: h.slice(i + 1).reverse() }
 }

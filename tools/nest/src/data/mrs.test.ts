@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import stateMrs from '../../fixtures/states/mrs.json'
-import { countsOf, hitsOf, mrOf, mrSub, mrsOf, mrsTag, needsYou, onlyProject, patternsFor } from './mrs'
+import { countsOf, hitsOf, mrOf, mrSub, mrsOf, mrsTag, needsYou, onlyProject, patternsFor, sinceReview, whereOf, type MrEvent } from './mrs'
 import { scopeSnapshot } from './scope'
 import type { Snapshot } from './feed'
 import type { SectionBody } from './types'
@@ -44,6 +44,27 @@ describe('MRs mapping (item_225)', () => {
     expect(countsOf(d).review).toBe(1)
     expect(mrsTag(d.review[1]).tag).toBe('WAIT')
     expect(mrSub(d.review[1])).toContain('waiting on the author')
+  })
+
+  it('brings a review back when the author pushed after it, and says so', () => {
+    const rows = [{ project: 'p', number: 9, role: 'REVIEWER', author: 'sam', threads_resolved: 3,
+      rereview: { as: 'waiting', at: '2026-11-08T13:29:00Z', head: 'abc' }, updated: '2026-11-08T13:40:00Z' }]
+    const d = mrsOf(body({ mrs: rows }), NOW)
+    expect(countsOf(d).review).toBe(1)
+    expect(mrsTag(d.review[0])).toEqual({ tag: 'RERV', tone: 't' })
+    expect(mrSub(d.review[0])).toContain('pushed since your review')
+    const w = whereOf(d.review[0], () => '13:29')
+    expect([w.steps[w.at], w.you]).toEqual(['Back to you', true])
+    expect(w.say).toBe('sam pushed after your review of 13:29. 3 of 3 threads resolved. Your turn to look again.')
+  })
+
+  it('lists what happened after the last review end, newest first', () => {
+    const h = [
+      { at: '1', who: 'me', kind: 'thread', text: 'guard' }, { at: '2', who: 'you', kind: 'end', text: 'ended' },
+      { at: '3', who: 'sam', kind: 'push', text: 'pushed 1 commit' }, { at: '4', who: 'sam', kind: 'resolve', text: 'guard' },
+    ] as MrEvent[]
+    expect(sinceReview(h)).toEqual({ since: '2', events: [h[3], h[2]] })
+    expect(sinceReview(h.slice(0, 1)).events).toEqual([h[0]])
   })
 
   it('counts the header summary from the rows', () => {

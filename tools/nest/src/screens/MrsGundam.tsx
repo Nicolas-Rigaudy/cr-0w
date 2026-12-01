@@ -2,8 +2,8 @@
 // left (to review, mine, merged today) and the picked MR on the right with underline tabs. Phone is
 // one plate with section headers; an MR opens as a page with ‹ MRs and a 44px action bar.
 import { useEffect, useState, type ReactNode } from 'react'
-import { JOB_TAG, countsOf, hitsOf, mrSub, mrsTag, patternsFor, type Mr, type MrBranch, type MrJob, type MrsData } from '../data/mrs'
-import { ago, time } from '../format'
+import { JOB_TAG, countsOf, hitsOf, mrSub, mrsTag, patternsFor, sinceReview, whereOf, type Mr, type MrBranch, type MrEvent, type MrJob, type MrThread, type MrsData } from '../data/mrs'
+import { ago, sameDay, time } from '../format'
 import { Sep } from '../ui/Sep'
 import { Sheet } from '../ui/Sheet'
 import { LAPTOP, useMedia } from '../ui/useMedia'
@@ -111,7 +111,17 @@ function Pipeline({ r, now, head = true }: { r: Mr; now: Date; head?: boolean })
   )
 }
 
-function Threads({ r, now, all, head = true }: { r: Mr; now: Date; all?: boolean; head?: boolean }) {
+// A comment's state: resolved (by whom, when), answered by the author, or open.
+function threadState(t: MrThread, r: Mr, now: Date): { tag: string; tone: string; say: string } {
+  const last = t.replies?.[t.replies.length - 1]
+  if (t.resolved) return { tag: 'DONE', tone: 'd', say: `resolved${t.resolved_by ? ` by ${t.resolved_by}` : ''}${t.resolved_at ? ` ${when(t.resolved_at, now)}` : ''}` }
+  if (last && last.author !== t.author) return { tag: 'RPLD', tone: 'w', say: `${last.author} replied ${when(last.at, now)}` }
+  return { tag: 'OPEN', tone: 'n', say: r.role === 'AUTHOR' && t.author !== 'you' ? 'waiting on your answer' : 'no answer yet' }
+}
+const when = (iso: string, now: Date) => sameDay(new Date(iso), now) ? `at ${time(iso)}` : `${ago(iso, now)} ago`
+
+function Threads({ r, now, all, head = true, list: got }: { r: Mr; now: Date; all?: boolean; head?: boolean; list?: MrThread[] }) {
+  if (got?.length) r = { ...r, threads: got }
   if (!r.threads) return <div className="og-empty">{r.threads_open} open, {r.threads_resolved} resolved. Thread texts open on the forge.</div>
   const list = r.threads.filter((t) => all || !t.resolved)
   return (
@@ -119,16 +129,66 @@ function Threads({ r, now, all, head = true }: { r: Mr; now: Date; all?: boolean
       {head && <h3 className="mg-h3"><span>{all ? 'Threads' : 'Open threads'}</span><span className="pc">{all ? r.threads.length : r.threads_open}</span>
         {!all && <span className="side">{r.threads_resolved} resolved</span>}</h3>}
       <div className="mg-ths">
-        {list.map((t, i) => (
+        {list.map((t, i) => {
+          const st = threadState(t, r, now)
+          return (
+            <div key={t.id ?? i} className="mg-th">
+              <T tag={st.tag} tone={st.tone} />
+              <div>
+                <div className="tm">{[t.path && `${t.path}${t.line ? `:${t.line}` : ''}`, t.author, `${ago(t.at, now)} ago`].filter(Boolean).join(', ')}</div>
+                <div className="tb mg-clamp">{t.body}</div>
+                <div className={`ts${t.resolved ? ' c-d' : ''}`}>{st.say}</div>
+                {t.replies?.map((x, k) => (
+                  <div key={k} className="mg-rp"><span className="tm">{x.author}, {when(x.at, now)}</span><div className="tb mg-clamp">{x.body}</div></div>
+                ))}
+              </div>
+            </div>
+          )
+        })}
+        {!list.length && <div className="og-empty">No open thread.</div>}
+      </div>
+    </div>
+  )
+}
+
+// Where the MR stands: its flow as steps, the current one lit, and one plain sentence.
+function Where({ r, now }: { r: Mr; now: Date }) {
+  const w = whereOf(r, (iso) => when(iso, now).replace(/^at /, ''))
+  return (
+    <div className="mg-sec mg-where">
+      <ol className="mg-steps" aria-label="Where it stands">
+        {w.steps.map((s, i) => <li key={s} className={i < w.at ? 'past' : i === w.at ? 'now' : undefined} aria-current={i === w.at ? 'step' : undefined}>{s}</li>)}
+      </ol>
+      <div className="mg-say"><T tag={w.you ? 'YOU' : 'THEM'} tone={w.you ? 't' : 'q'} /><span>{w.say}</span></div>
+    </div>
+  )
+}
+
+const EV_TAG: Record<MrEvent['kind'], [string, string]> = {
+  push: ['PUSH', 'w'], approve: ['APRV', 'd'], unapprove: ['UNAP', 'f'], request: ['ASK', 'q'], ready: ['RDY', 'q'], draft: ['DRFT', 'q'],
+  review: ['REVW', 'q'], merge: ['MRGD', 'd'], comment: ['NOTE', 'x'], bot: ['BOT', 'x'], thread: ['THRD', 'n'], reply: ['RPLY', 'w'],
+  resolve: ['DONE', 'd'], end: ['YOU', 't'],
+}
+// What happened since the owner's last review end (everything when there is none), newest first.
+function Since({ history, now, phone }: { history?: MrEvent[]; now: Date; phone?: boolean }) {
+  if (!history?.length) return null
+  const { since, events } = sinceReview(history)
+  return (
+    <div className="mg-sec">
+      <h3 className="mg-h3"><span>{since ? 'Since your review' : 'History'}</span><span className="pc">{events.length}</span>
+        {since && !phone && <span className="side">you ended it {when(since, now)}</span>}</h3>
+      {!events.length && <div className="og-empty">Nothing new since your review.</div>}
+      <div className="mg-ths">
+        {events.map((e, i) => (
           <div key={i} className="mg-th">
-            <T tag={t.resolved ? 'DONE' : 'OPEN'} tone={t.resolved ? 'd' : 'n'} />
+            <T tag={EV_TAG[e.kind][0]} tone={EV_TAG[e.kind][1]} />
             <div>
-              <div className="tm">{[t.path && `${t.path}${t.line ? `:${t.line}` : ''}`, t.author, ago(t.at, now)].filter(Boolean).join(', ')}</div>
-              <div className="tb">{t.body}</div>
+              <div className="tm">{e.who}, {when(e.at, now)}</div>
+              <div className="tb mg-clamp">{e.kind === 'resolve' ? `resolved: ${e.text}` : e.kind === 'reply' ? `replied: ${e.text}` : e.text}</div>
+              {e.commits?.map((c) => <div key={c.sha} className="mg-cm"><span className="pc">{c.sha}</span> {c.title}</div>)}
             </div>
           </div>
         ))}
-        {!list.length && <div className="og-empty">No open thread.</div>}
       </div>
     </div>
   )
@@ -251,11 +311,13 @@ function Detail({ m }: { m: M }) {
       {tabs(m, r, false)}
       <div className="mg-body">
         {m.tab === 'overview' && <>
+          <Where r={r} now={m.now} />
           <dl className="mg-fx">{facts(r, m.now, false).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+          <Since history={m.rv.r.history} now={m.now} />
+          <Threads r={r} now={m.now} all list={m.rv.r.threads} />
           <Pipeline r={r} now={m.now} />
-          <Threads r={r} now={m.now} />
         </>}
-        {m.tab === 'threads' && <Threads r={r} now={m.now} all />}
+        {m.tab === 'threads' && <Threads r={r} now={m.now} all list={m.rv.r.threads} />}
         {m.tab === 'pipeline' && <Pipeline r={r} now={m.now} />}
         {m.tab === 'patterns' && <Patterns d={m.all} r={r} />}
       </div>
@@ -279,12 +341,14 @@ function PhoneDetail({ m }: { m: M }) {
       </div>
       <div className="mg-tl"><MrTag r={r} /><span className="og-sub">{r.name}, by {by}, updated {ago(r.updated, m.now)} ago</span></div>
       {tabs(m, r, true)}
-      {m.tab === 'threads' ? <Threads r={r} now={m.now} all head={false} />
+      {m.tab === 'threads' ? <Threads r={r} now={m.now} all head={false} list={m.rv.r.threads} />
         : m.tab === 'patterns' ? <Patterns d={m.all} r={r} phone />
           : <>
+            <Where r={r} now={m.now} />
             <dl className="og-kv mg-kv">{facts(r, m.now, true).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+            <Since history={m.rv.r.history} now={m.now} phone />
+            <Threads r={r} now={m.now} all list={m.rv.r.threads} />
             <Pipeline r={r} now={m.now} head={false} />
-            <Threads r={r} now={m.now} head={false} />
           </>}
       <Acts r={r} m={m} phone />
       {m.a.said && <div className={`mg-note${m.a.said.f ? ' c-f' : ''}`} role="status">{m.a.said.text}</div>}

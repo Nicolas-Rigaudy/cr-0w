@@ -41,6 +41,20 @@
     }
   },
   {
+    "id": "mr:https://forge/lambda/234",
+    "kind": "mr",
+    "project": "platform-api",
+    "state": "needs",
+    "title": "!234 fix: pushed again",
+    "since": "2026-11-13T11:30:00Z",
+    "wait_s": 1800,
+    "why": "author pushed since your review",
+    "source": {
+      "section": "mrs",
+      "ref": "https://forge/lambda/234"
+    }
+  },
+  {
     "id": "mission:20261113-ask",
     "kind": "mission",
     "project": "cr-0w",

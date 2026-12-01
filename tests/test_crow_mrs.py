@@ -50,7 +50,7 @@ def test_gitlab_rows_roles_threads_and_unregistered_repos():
     assert by_ref["!5"]["role"] == "AUTHOR" and by_ref["!5"]["project"] == "demo"
     assert (by_ref["!5"]["threads_open"], by_ref["!5"]["threads_resolved"]) == (1, 1)
     assert by_ref["!5"]["pipeline"] == "failed" and by_ref["!5"]["branch"] == "feat/ids"
-    assert by_ref["!6"]["role"] == "REVIEWER" and by_ref["!6"]["threads_open"] == 0
+    assert by_ref["!6"]["role"] == "REVIEWER" and (by_ref["!6"]["threads_open"], by_ref["!6"]["threads_resolved"]) == (1, 1)
     assert by_ref["!6"]["approved"] is True and "approved" not in by_ref["!5"]
 
 
@@ -90,14 +90,36 @@ def test_show_returns_files_with_counts_and_threads():
     mod = load()
     diff = "@@ -1,2 +1,3 @@\n a\n-b\n+c\n+d\n"
 
+    sha = "a" * 40
+
     def call(cmd):
         if cmd[2].endswith("/diffs?per_page=100"):
             return [{"new_path": "a.py", "diff": diff}]
-        return [{"notes": [{"resolvable": True, "resolved": False, "author": {"username": "sam"}, "body": "x",
-                            "created_at": "2026-10-29T09:00:00Z", "position": {"new_path": "a.py", "new_line": 2}}]}]
+        if "/notes?" in cmd[2]:
+            return [
+                {"system": True, "author": {"username": "sam"}, "created_at": "2026-10-29T08:00:00Z",
+                 "body": "requested review from @me"},
+                {"system": True, "author": {"username": "sam"}, "created_at": "2026-10-29T11:00:00Z",
+                 "body": f"added 2 commits\n\n<ul><li>{sha} - fix gu...</li><li>{'b' * 40} - 1 commit from branch <code>main</code></li></ul>"},
+                {"system": True, "author": {"username": "sam"}, "created_at": "2026-10-29T11:01:00Z", "body": "changed this line in version 2"},
+                {"system": False, "type": None, "author": {"username": "me"}, "created_at": "2026-10-29T12:00:00Z",
+                 "body": "## SonarQube Code Analysis\nQuality Gate passed"}]
+        if "/commits?" in cmd[2]:
+            return [{"id": sha, "title": "fix guard"}]
+        return [{"id": "d1", "notes": [
+            {"resolvable": True, "resolved": True, "resolved_by": {"username": "sam"}, "resolved_at": "2026-10-29T11:05:00Z",
+             "author": {"username": "me"}, "body": "**guard** it", "created_at": "2026-10-29T09:00:00Z",
+             "position": {"new_path": "a.py", "new_line": 2}},
+            {"author": {"username": "sam"}, "body": "done", "created_at": "2026-10-29T10:00:00Z"}]}]
     out = mod.gitlab_show("grp/demo-service", "5", call=call)
     assert out["files"] == [{"path": "a.py", "add": 2, "del": 1, "diff": diff}]
-    assert out["threads"][0]["line"] == 2 and out["threads"][0]["resolved"] is False
+    t = out["threads"][0]
+    assert (t["line"], t["resolved"], t["resolved_by"]) == (2, True, "sam")
+    assert t["replies"] == [{"author": "sam", "at": "2026-10-29T10:00:00Z", "body": "done"}]
+    assert [(e["kind"], e["text"]) for e in out["history"]] == [
+        ("request", "requested review from @me"), ("thread", "guard it"), ("reply", "done"),
+        ("push", "pushed 1 commit, rebased on the target"), ("resolve", "guard it"), ("bot", "quality gate passed")]
+    assert out["history"][3]["commits"] == [{"sha": "aaaaaaaa", "title": "fix guard"}]
 
 
 def test_findings_are_read_from_the_state_dir(tmp_path, monkeypatch):
@@ -138,5 +160,5 @@ def test_reviewed_holds_while_the_head_is_the_one_reviewed(tmp_path, monkeypatch
     (tmp_path / "reviews" / "grp_demo-service-6.json").write_text(json.dumps(
         {"findings": [], "finished": {"as": "approved", "at": "2026-12-01T10:00:00Z", "head": "abc"}}))
     assert mod.reviewed("grp/demo-service", 6, "abc") == {"reviewed": {"as": "approved", "at": "2026-12-01T10:00:00Z"}}
-    assert mod.reviewed("grp/demo-service", 6, "new") == {}
+    assert mod.reviewed("grp/demo-service", 6, "new") == {"rereview": {"as": "approved", "at": "2026-12-01T10:00:00Z", "head": "abc"}}
     assert mod.reviewed("grp/demo-service", 7, "abc") == {}

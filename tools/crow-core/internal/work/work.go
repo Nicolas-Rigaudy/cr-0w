@@ -478,6 +478,10 @@ func (b *builder) mr(m map[string]any) contract.WorkItem {
 		if str(rv, "as") == "approved" {
 			it.Why = "approved"
 		}
+	case str(m, "role") == "REVIEWER" && !draft && m["rereview"] != nil:
+		// The owner ended a review on an older head and the author pushed since: look again.
+		it.State, it.Why = "needs", "author pushed since your review"
+		it.WaitS = secs(int64(b.age(str(m, "updated")) / time.Second))
 	case str(m, "role") == "REVIEWER" && !draft:
 		it.State, it.Why = "needs", "review asked"
 		it.WaitS = secs(int64(b.age(first(str(m, "created"), str(m, "updated"))) / time.Second))

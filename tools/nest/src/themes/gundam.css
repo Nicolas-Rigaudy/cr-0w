@@ -1053,6 +1053,17 @@
 [data-theme='gundam'] .mg-ths > .mg-th:first-child { border-top: 0; padding-top: 2px; }
 [data-theme='gundam'] .mg-th .tm { font: 400 12px var(--font-num); color: var(--sub); }
 [data-theme='gundam'] .mg-th .tb { margin-top: 2px; font: 400 14px / 1.45 var(--font-body); color: var(--fg); overflow-wrap: anywhere; }
+[data-theme='gundam'] .mg-th .ts { margin-top: 4px; font: 500 12px var(--font-num); color: var(--sub); }
+[data-theme='gundam'] .mg-th .ts.c-d { color: var(--c-d); }
+[data-theme='gundam'] .mg-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+[data-theme='gundam'] .mg-rp { margin-top: 6px; padding-left: 10px; border-left: 2px solid var(--line); }
+[data-theme='gundam'] .mg-cm { margin-top: 3px; font: 400 13px var(--font-body); color: var(--fg); overflow-wrap: anywhere; }
+[data-theme='gundam'] .mg-cm .pc { font: 400 12px var(--font-num); color: var(--sub); }
+[data-theme='gundam'] .mg-steps { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
+[data-theme='gundam'] .mg-steps li { padding: 4px 10px; font: 500 12px var(--font-num); color: var(--dim); background: var(--row); box-shadow: inset 0 0 0 1px var(--line); }
+[data-theme='gundam'] .mg-steps li.past { color: var(--sub); }
+[data-theme='gundam'] .mg-steps li.now { color: var(--tag-ink); background: var(--c-t); box-shadow: none; font-weight: 700; }
+[data-theme='gundam'] .mg-say { display: flex; align-items: baseline; gap: 10px; font: 500 15px / 1.4 var(--font-body); color: var(--fg); }
 
 /* Patterns: ledger table, HIT rows on accent-soft. */
 [data-theme='gundam'] .mg-pat { width: 100%; border-collapse: collapse; font: 400 13px var(--font-num); color: var(--fg); }
