@@ -23,6 +23,7 @@ import { KindIcon, type RowAct } from '../ui/WorkList'
 import { stateClass } from '../ui/Glyph'
 import { AccountField } from '../ui/AccountField'
 import { isCommand } from '../data/butler'
+import { setPicked } from '../data/view'
 import { deskPick, readPick, savePick } from '../data/deskPick'
 import {
   PANE_IDS, PANE_TITLE, agentOf, agentUnit, deskTag, itemRef, paneGroups, panesOf, summaryOf, unitOfAgent,
@@ -113,6 +114,7 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
   const unit: WorkItem | undefined = units.find((w) => w.id === uid) ?? pickedUnit ?? panes.needs[0] ?? panes.moving[0] ?? units[0]
   const agent = unit && agentOf(unit, agents)
   const focus: Focus = focusSet ?? (unit && paneOf(unit)) ?? 'needs'
+  setPicked('desk', unit && `${unit.kind} ${unit.title} in ${unit.project} (pane ${paneOf(unit) ?? 'none'}, state ${unit.state})`)
 
   // Success closes the sheet and answers in the chat; a refusal stays in the sheet
   // (thrown) and refetches when the view was stale (409).

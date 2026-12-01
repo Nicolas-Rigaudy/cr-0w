@@ -9,6 +9,7 @@ import { deskOpening, navigate, useQuery } from '../router'
 import { Sheet, type Confirm } from '../ui/Sheet'
 import { useMedia } from '../ui/useMedia'
 import { useTheme } from '../ui/theme'
+import { setPicked } from '../data/view'
 import { MrsG } from './MrsGundam'
 import { ReviewWork, useReview } from './MrsReview'
 
@@ -105,6 +106,7 @@ export function useMrs(snap: Snapshot, refresh: () => Promise<void>) {
   const bare = (s: string) => s.replace(/^[!#]/, '')
   const picked = (pick ? rows.find((m) => m.ref === pick || keyOf(m) === pick) : want ? rows.find((m) => bare(m.ref) === bare(want)) : undefined) ?? d.mine[0] ?? d.review[0] ?? d.merged[0] ?? null
   const pane: Pane | null = !picked ? null : d.review.includes(picked) ? 'review' : d.mine.includes(picked) ? 'mine' : 'merged'
+  setPicked('mrs', picked && `MR ${picked.ref} in ${picked.project} (${pane}): ${picked.title}`)
   const tq = q.get('tab') as Tab | null
   const [tab, setTab] = useState<Tab>(tq && TABS.includes(tq) ? tq : 'overview')
   // Phone: one pane at a time (the picked MR's pane until a pane tab is tapped), the

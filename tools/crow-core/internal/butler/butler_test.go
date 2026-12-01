@@ -79,7 +79,7 @@ func TestAutoPickFailureEndsTheTurnWithANote(t *testing.T) {
 	m.o.Pick = func() (string, error) {
 		return "", errors.New("no account can run the butler: crow: no allowed account runs claude (cx: runs codex).")
 	}
-	msg, err := m.Say("main", "hello", "nest")
+	msg, err := m.Say("main", "hello", "nest", "")
 	if err == nil || msg.Seq == 0 {
 		t.Fatalf("want the message kept and an error, got %+v %v", msg, err)
 	}
@@ -97,15 +97,15 @@ func TestTurnQueueAndChips(t *testing.T) {
 	var calls []launch
 	m := manager(t, fake(t, `["mcp__core__brief"]`), &calls)
 	defer m.Close()
-	if _, err := m.Say("main", "slow one", "nest"); err != nil {
+	if _, err := m.Say("main", "slow one", "nest", ""); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := m.Say("main", "two", "phone"); err != nil { // mid-turn: queued
+	if _, err := m.Say("main", "two", "phone", "mrs, picked: MR !251"); err != nil { // mid-turn: queued, with the view
 		t.Fatal(err)
 	}
 	v := wait(t, m, "main", func(v View) bool { return len(crow(v)) == 2 && !v.Busy })
 	c := crow(v)
-	if !strings.Contains(c[0].Text, "[nest] slow one") || !strings.Contains(c[1].Text, "[phone] two") {
+	if !strings.Contains(c[0].Text, "[nest] slow one") || !strings.Contains(c[1].Text, "[phone · mrs, picked: MR !251] two") {
 		t.Fatalf("replies %+v", c)
 	}
 	if len(c[1].Chips) != 2 || c[1].Chips[0].Href != "/missions/20261118-review-api-412" || c[1].Chips[1].Href != "/inbox" {
@@ -118,6 +118,11 @@ func TestTurnQueueAndChips(t *testing.T) {
 	if meta.SessionID != "S-auto1" || meta.Account != "auto1" {
 		t.Fatalf("meta %+v", meta)
 	}
+	for _, x := range v.Messages {
+		if x.Role == "you" && strings.Contains(x.Text, "picked") {
+			t.Fatalf("the view stays out of the transcript: %+v", x)
+		}
+	}
 	if v.Messages[1].Role != "you" || v.Messages[2].Role != "tool" || v.Messages[2].Text != "mission_new · review · api" {
 		t.Fatalf("messages %+v", v.Messages)
 	}
@@ -128,9 +133,9 @@ func TestResumeAfterIdleAndReload(t *testing.T) {
 	script := fake(t, `["mcp__core__brief"]`)
 	m := manager(t, script, &calls)
 	m.o.Idle = 50 * time.Millisecond
-	m.Say("main", "hello", "")
+	m.Say("main", "hello", "", "")
 	wait(t, m, "main", func(v View) bool { return len(crow(v)) == 1 && !v.Running })
-	m.Say("main", "again", "")
+	m.Say("main", "again", "", "")
 	wait(t, m, "main", func(v View) bool { return len(crow(v)) == 2 })
 	if len(calls) != 2 || calls[1] != (launch{"auto1", "S-auto1"}) {
 		t.Fatalf("launches %+v", calls)
@@ -148,12 +153,12 @@ func TestAccountChangeSeedsFreshSession(t *testing.T) {
 	var calls []launch
 	m := manager(t, fake(t, `["mcp__core__brief"]`), &calls)
 	defer m.Close()
-	m.Say("main", "first", "")
+	m.Say("main", "first", "", "")
 	wait(t, m, "main", func(v View) bool { return len(crow(v)) == 1 && !v.Busy })
 	if err := m.SetAccount("main", "spare2"); err != nil {
 		t.Fatal(err)
 	}
-	m.Say("main", "second", "")
+	m.Say("main", "second", "", "")
 	v := wait(t, m, "main", func(v View) bool { return len(crow(v)) == 2 && !v.Busy })
 	if len(calls) != 2 || calls[1] != (launch{"spare2", ""}) {
 		t.Fatalf("launches %+v", calls)
@@ -171,7 +176,7 @@ func TestForeignToolStopsProcess(t *testing.T) {
 	var calls []launch
 	m := manager(t, fake(t, `["mcp__core__brief","Bash"]`), &calls)
 	defer m.Close()
-	m.Say("main", "hi", "")
+	m.Say("main", "hi", "", "")
 	v := wait(t, m, "main", func(v View) bool { return !v.Busy && !v.Running && len(v.Messages) >= 2 })
 	if len(crow(v)) != 0 || !strings.Contains(v.Messages[1].Text, "tool Bash outside the core tools") {
 		t.Fatalf("view %+v", v)
@@ -183,10 +188,10 @@ func TestBadInput(t *testing.T) {
 	if _, err := m.Get("../x", 0); err != ErrConv {
 		t.Fatalf("conv: %v", err)
 	}
-	if _, err := m.Say("main", "  ", ""); err == nil {
+	if _, err := m.Say("main", "  ", "", ""); err == nil {
 		t.Fatal("empty text accepted")
 	}
-	if _, err := m.Say("main", "hi", ""); err == nil || !strings.Contains(err.Error(), "disabled") {
+	if _, err := m.Say("main", "hi", "", ""); err == nil || !strings.Contains(err.Error(), "disabled") {
 		t.Fatalf("no launcher: %v", err)
 	}
 	v, _ := m.Get("main", 0)
@@ -199,7 +204,7 @@ func TestClearStartsFreshAndHidesHistory(t *testing.T) {
 	var calls []launch
 	m := manager(t, fake(t, `["mcp__core__brief"]`), &calls)
 	defer m.Close()
-	m.Say("main", "first", "")
+	m.Say("main", "first", "", "")
 	wait(t, m, "main", func(v View) bool { return len(crow(v)) == 1 && !v.Busy })
 	v, err := m.Clear("main")
 	if err != nil {
@@ -208,7 +213,7 @@ func TestClearStartsFreshAndHidesHistory(t *testing.T) {
 	if len(v.Messages) != 0 || v.Cleared == 0 || v.Cleared != v.Last || v.Running {
 		t.Fatalf("after clear %+v", v)
 	}
-	m.Say("main", "second", "")
+	m.Say("main", "second", "", "")
 	v = wait(t, m, "main", func(v View) bool { return len(crow(v)) == 1 && !v.Busy })
 	if len(calls) != 2 || calls[1].resume != "" {
 		t.Fatalf("launches %+v", calls)
@@ -221,7 +226,7 @@ func TestClearStartsFreshAndHidesHistory(t *testing.T) {
 	}
 	// An account change after a clear seeds nothing from before it.
 	m.SetAccount("main", "spare2")
-	m.Say("main", "third", "")
+	m.Say("main", "third", "", "")
 	v = wait(t, m, "main", func(v View) bool { return len(crow(v)) == 2 && !v.Busy })
 	if last := crow(v)[1].Text; strings.Contains(last, "first") {
 		t.Fatalf("seed reached past the clear: %q", last)
@@ -253,14 +258,14 @@ done
 			return exec.Command(p), nil
 		}})
 	defer m.Close()
-	m.Say("main", "hi", "")
-	m.Say("main", "again", "")
+	m.Say("main", "hi", "", "")
+	m.Say("main", "again", "", "")
 	v := wait(t, m, "main", func(v View) bool { return !v.Busy && !v.Running && len(v.Messages) >= 3 })
 	if len(crow(v)) != 0 || len(v.Messages) != 3 || v.Messages[2].Role != "note" ||
 		!strings.Contains(v.Messages[2].Text, "account acct") || !strings.Contains(v.Messages[2].Text, "`login acct`") {
 		t.Fatalf("view %+v", v)
 	}
-	m.Say("main", "after login", "")
+	m.Say("main", "after login", "", "")
 	wait(t, m, "main", func(v View) bool { return !v.Busy && len(v.Messages) >= 5 })
 	if len(calls) != 2 {
 		t.Fatalf("want a fresh launch after the failure, got %+v", calls)

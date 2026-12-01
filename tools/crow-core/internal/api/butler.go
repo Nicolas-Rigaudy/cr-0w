@@ -38,6 +38,7 @@ func (s *Server) butlerClear(w http.ResponseWriter, r *http.Request) {
 type Say struct {
 	Text    string  `json:"text"`
 	Surface string  `json:"surface,omitempty"` // nest, phone
+	View    string  `json:"view,omitempty"`    // the screen and picked item, for the butler only
 	Account *string `json:"account,omitempty"` // "" = back to auto
 }
 
@@ -81,7 +82,7 @@ func (s *Server) butlerSay(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	msg, err := s.o.Butler.Say(conv, in.Text, in.Surface)
+	msg, err := s.o.Butler.Say(conv, in.Text, in.Surface, in.View)
 	if err != nil && msg.Seq == 0 {
 		fail(w, butlerStatus(err), err.Error())
 		return

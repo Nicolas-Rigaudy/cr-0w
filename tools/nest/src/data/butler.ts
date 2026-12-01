@@ -2,6 +2,8 @@
 // phone sheet. Core runs the claude process (internal/butler) and serves
 // GET /api/butler/<conv>?after=N, POST /api/butler/<conv>/say and POST /api/butler/<conv>/clear.
 
+import { viewNow } from './view'
+
 export type ButlerRole = 'you' | 'crow' | 'tool' | 'note'
 export type Surface = 'nest' | 'phone'
 
@@ -70,7 +72,7 @@ export function apiButler(base = '/api', get: Fetch = (i, init) => fetch(i, init
       const res = await get(`${at(conv)}/say`, {
         method: 'POST',
         headers: { 'X-Crow': '1', 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text, surface, ...(account === undefined ? {} : { account }) }),
+        body: JSON.stringify({ text, surface, view: viewNow(), ...(account === undefined ? {} : { account }) }),
         cache: 'no-store',
       })
       if (!res.ok) throw await failure(res)

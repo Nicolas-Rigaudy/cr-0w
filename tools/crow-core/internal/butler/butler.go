@@ -121,7 +121,7 @@ type conv struct {
 	authFail bool   // the current turn failed on login
 }
 
-type turn struct{ text, surface string }
+type turn struct{ text, surface, view string }
 
 type proc struct {
 	cmd    *exec.Cmd
@@ -219,7 +219,8 @@ func (m *Manager) SetAccount(id, account string) error {
 }
 
 // Say adds the owner's message and starts the turn, or queues it behind the running one.
-func (m *Manager) Say(id, text, surface string) (Msg, error) {
+// view is what the owner looks at in Nest (screen and picked item); it reaches the model, not the transcript.
+func (m *Manager) Say(id, text, surface, view string) (Msg, error) {
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return Msg{}, errors.New("text: required")
@@ -232,10 +233,10 @@ func (m *Manager) Say(id, text, surface string) (Msg, error) {
 	defer c.mu.Unlock()
 	msg := c.add(Msg{TS: m.o.Now().Format(time.RFC3339), Role: "you", Text: text, Surface: surface, Account: c.want})
 	if c.busy {
-		c.queue = append(c.queue, turn{text, surface})
+		c.queue = append(c.queue, turn{text, surface, oneLine(view, 200)})
 		return msg, nil
 	}
-	if err := m.send(c, turn{text, surface}); err != nil {
+	if err := m.send(c, turn{text, surface, oneLine(view, 200)}); err != nil {
 		c.note(m.o.Now(), "butler could not start: "+err.Error())
 		return msg, err
 	}
@@ -250,8 +251,11 @@ func (m *Manager) send(c *conv, t turn) error {
 		}
 	}
 	text := t.text
-	if t.surface != "" {
-		text = "[" + t.surface + "] " + text
+	if tag := t.surface; tag != "" {
+		if t.view != "" {
+			tag += " · " + t.view
+		}
+		text = "[" + tag + "] " + text
 	}
 	if c.seed {
 		text = c.seedText() + text
