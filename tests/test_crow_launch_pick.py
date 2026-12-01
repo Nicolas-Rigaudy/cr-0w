@@ -244,7 +244,7 @@ def test_term_headless_starts_a_detached_tmux_session_and_prints_json(hub, fake,
     out = json.loads(r.stdout.strip().splitlines()[-1])
     assert out["ok"] and out["account"] == "main" and out["tmux"].startswith("crow-demo-") and "running in Nest" in out["message"]
     call = calls.read_text()
-    assert call.startswith(f"new-session -d -s {out['tmux']} ") and "open --on-busy ask demo hello" in call
+    assert call.startswith(f"new-session -d -s {out['tmux']} ") and "open --on-busy allow demo hello" in call
     assert launches() == []
 
 

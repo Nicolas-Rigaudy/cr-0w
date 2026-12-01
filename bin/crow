@@ -224,6 +224,8 @@ case "$cmd" in
             # The account is picked here, where the caller sees a refusal, and passed down.
             launch_opts "$@"; shift "$n"
             dir="$(project_path "${1:?usage: crow term [--model M] <project> [prompt | --task T --end-state E]}")"
+            # Headless: nobody sees cdx's "second session on this account?" prompt, so ask means allow.
+            [[ "$on_busy" == ask && "$(python3 "$CROW_ENGINE/bin/crow_term.py" backend 2>/dev/null)" == headless ]] && on_busy=allow
             pick_account "$(project_scope "$1")"
             # Headless: a session that exits at once prints a JSON error line (exit status, last pane lines).
             rc=0
