@@ -201,7 +201,11 @@ function turnOf(m: M, r: Mr): { you: boolean; say: string; sub: string; btns: Bt
   const run = rv.review
   const s = stageOf(rv)
   const since = !!sinceReview(rv.history).since
-  const go = (t: Tab, step?: Parameters<typeof m.rv.setStep>[0]) => () => { m.setTab(t); if (step) m.rv.setStep(step) }
+  // A band button opens its tab and scrolls to it, so the click always shows something.
+  const go = (t: Tab, step?: Parameters<typeof m.rv.setStep>[0]) => () => {
+    m.setTab(t); if (step) m.rv.setStep(step)
+    requestAnimationFrame(() => document.querySelector(step === 'send' ? '.mg-send' : '.mg-body')?.scrollIntoView({ behavior: 'smooth', block: step === 'send' ? 'center' : 'start' }))
+  }
   const [say, start] = reviewBtn(m, r)
   if (r.merged_at) return { you: false, say: 'Merged.', sub: '', btns: [], tab: since ? 'since' : 'threads' }
   if (r.role !== 'AUTHOR') {
