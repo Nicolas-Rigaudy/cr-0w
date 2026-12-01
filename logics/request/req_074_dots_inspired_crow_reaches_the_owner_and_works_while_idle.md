@@ -16,7 +16,7 @@
 
 # Needs
 - Crow only speaks when asked. Dots messages its user with progress, questions and decisions, takes replies from the notification, and researches read-only while idle.
-- The owner picked four ideas on 01/12 from the research note `CR-0W/Research/openai-dots/Dots inspiration 2026-12-01.md`.
+- The owner picked four ideas, then five more from the deeper reviews, on 01/12 from the research note `CR-0W/Research/openai-dots/Dots inspiration 2026-12-01.md`.
 
 # Context
 - Existing work this builds on: phone push item_178 (Ready), autonomy dial item_151 (Ready), inbox item_134 (Done), Nest answer sheet item_168 (90%), take control item_103 (Draft), crow-toolwatch item_141, deny-by-default background runs.
@@ -47,7 +47,12 @@
 - item_316_reply_from_the_phone_notification (after 178)
 - item_151_autonomy_dial_per_kind_and_mission_under_the_hard_rules (parallel; Nest rules editor added 01/12)
 - item_318_runs_post_progress_to_the_inbox_and_show_live_in_nest (after 178)
-- item_317_idle_read_only_watch_on_open_threads_and_sprint (last; needs 151 for its rules)
+- item_317_idle_read_only_watch_on_open_threads_and_sprint (needs 151 for its rules)
+- item_322_independent_send_checker_before_each_outward_action (parallel, no dependency)
+- item_321_crow_drafts_autonomy_rules_from_repeated_approvals (after 151)
+- item_319_events_wake_a_read_only_triage_run (after 317)
+- item_320_follow_up_watch_list_for_things_the_owner_asks_crow_to_keep_an_eye_on (after 317)
+- item_323_nest_schedule_view_of_timers_and_rituals (after 234)
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
