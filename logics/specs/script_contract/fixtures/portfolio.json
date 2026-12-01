@@ -1,0 +1,79 @@
+{
+ "schema": 1,
+ "state_dir": "state_dir",
+ "projects": [
+  {
+   "name": "proj",
+   "short": "proj",
+   "scope": "personal",
+   "path": "/p",
+   "status": "active",
+   "release": {
+    "roadmap": "logics/roadmap/road_001_x.md"
+   },
+   "road": null,
+   "git": {},
+   "work": {
+    "2026-01-05": 3
+   },
+   "in_flight": [],
+   "health": {
+    "value": "at risk",
+    "reason": "pinned by the owner",
+    "pinned_until": "2026-01-12T09:00:00+00:00"
+   },
+   "milestone": {
+    "name": "1 - First (Now)",
+    "done": 1,
+    "of": 3,
+    "target": "2026-02-01",
+    "exit": "x",
+    "lane": "now"
+   },
+   "lanes": {
+    "now": [
+     {
+      "ref": "req_001",
+      "title": "First",
+      "items": 2
+     }
+    ],
+    "next": [],
+    "later": []
+   },
+   "ready": [
+    {
+     "ref": "item_002_b",
+     "title": "B",
+     "request": "req_001",
+     "path": "/p/logics/backlog/item_002_b.md",
+     "progress": "0%"
+    }
+   ],
+   "blocked": 0,
+   "mrs": {
+    "open": 1,
+    "mine": 1,
+    "review": 0,
+    "failed": 0
+   },
+   "last_activity": "2026-01-05"
+  }
+ ],
+ "strip": {
+  "health": {
+   "late": 0,
+   "at risk": 1,
+   "on time": 0,
+   "no date": 0,
+   "idle": 0
+  },
+  "in_flight": 0,
+  "ready": 1,
+  "blocked": 0,
+  "nearest": {
+   "project": "proj",
+   "date": "2026-02-01"
+  }
+ }
+}

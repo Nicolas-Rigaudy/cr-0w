@@ -38,6 +38,7 @@ type projCard struct {
 	Group         int
 	Glyph         string // blocked, needs, running, waiting, ready, quiet
 	Health        string // late, at risk, on time, no date, idle
+	Pinned        string // the owner's reason when Health is pinned (crow-portfolio pin)
 	Done, Of      int    // roadmap milestones
 	Start, Target time.Time
 	Mile, Exit    string // current milestone (or the release label) and its exit signal
@@ -233,6 +234,9 @@ func projectCardsOf(now time.Time, reg *registry, agents []agentRow, next []next
 		} else {
 			c.Health = cardHealth(now, c)
 		}
+		if h := p.Health; h.PinnedUntil != "" && healthKnown(h.Value) {
+			c.Health, c.Pinned = h.Value, h.Reason
+		}
 		cards = append(cards, c)
 	}
 	sortCards(cards)
@@ -247,6 +251,8 @@ func r0(rows []mrRow) mrRow {
 }
 
 var healthRank = map[string]int{"late": 0, "at risk": 1, "on time": 2, "no date": 3, "idle": 4}
+
+func healthKnown(h string) bool { _, ok := healthRank[h]; return ok }
 
 func sortCards(cards []projCard) {
 	sort.SliceStable(cards, func(i, j int) bool {

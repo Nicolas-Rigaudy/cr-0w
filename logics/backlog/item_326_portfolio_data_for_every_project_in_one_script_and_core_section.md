@@ -1,10 +1,10 @@
 ## item_326_portfolio_data_for_every_project_in_one_script_and_core_section - Portfolio data for every project in one script and core section
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 85%
 > Confidence: 80%
-> Progress: 0%
+> Progress: 100%
 > Complexity: High
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -60,3 +60,11 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# Outcome
+- 2026-12-01: `bin/crow-portfolio json` extends the registry payload with health (pin aware), the current milestone (closed items out of the items it cites), Now/Next/Later lanes, ranked ready items, MR counts from the cache and last activity, plus a top `strip`. It lists every registered project with its status; the deck keeps filtering to active.
+- AC1: schema `logics/specs/script_contract/schemas/portfolio.schema.json` + fixture; `tests/test_crow_portfolio.py` checks the ready order (roadmap mention, then request execution order, then Backlog list, then newest).
+- AC2: `crow-portfolio pin <project> <health> --reason R` / `unpin`, stored in `<state>/portfolio-pins.json`, expires 7 days after it was set (fixed-clock test). The deck shows the pinned value and a "pinned" row with the reason.
+- AC3: the deck fetches `crow-portfolio json`; `go test ./...` in tools/crow-deck green, plus a pin test.
+- AC4: core section `portfolio` (TTL 300 s); `curl --unix-socket local/state/core.sock http://x/api/state/portfolio` returns the strip after the restart. pytest (51) and go test (core 352) green.
+- cr-0w now carries `release.roadmap: road_002` in local/projects.yaml.

@@ -241,3 +241,21 @@ func TestProjectsEditOpensTheRoadmapDoc(t *testing.T) {
 		t.Errorf("flash %q", f)
 	}
 }
+
+func TestProjectsPinnedHealth(t *testing.T) {
+	reg := &registry{Projects: []regProject{{Name: "alpha", Short: "alpha", Scope: "work"}, {Name: "beta", Short: "beta", Scope: "work"}}}
+	reg.Projects[0].Release.Date = "2026-12-01"
+	reg.Projects[0].Health.Value, reg.Projects[0].Health.Reason, reg.Projects[0].Health.PinnedUntil = "at risk", "vendor slipped", "2026-11-03T09:00:00+00:00"
+	reg.Projects[1].Release.Date = "2026-12-01"
+	reg.Projects[1].Health.Value, reg.Projects[1].Health.Reason = "late", "computed only"
+	by := map[string]projCard{}
+	for _, c := range projectCardsOf(testNow(), reg, nil, nil, nil) {
+		by[c.Name] = c
+	}
+	if a := by["alpha"]; a.Health != "at risk" || a.Pinned != "vendor slipped" {
+		t.Errorf("pin ignored: %+v", a)
+	}
+	if b := by["beta"]; b.Health != "on time" || b.Pinned != "" {
+		t.Errorf("unpinned value overrode the deck: %+v", b)
+	}
+}

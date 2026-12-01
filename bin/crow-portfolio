@@ -1,0 +1,367 @@
+#!/usr/bin/env python3
+"""crow-portfolio: one card per registered project for the Projects page and the deck (item_326).
+
+  crow-portfolio json [--now ISO]
+      the crow-registry payload plus, per project: health {value, reason, pinned_until}, milestone {name, done, of,
+      target, exit, lane}, lanes {now, next, later: [{ref, title, items}]}, ready [{ref, title, request, path,
+      progress}], mrs {open, mine, review, failed}, last_activity, blocked; and a top strip {health: {value: n},
+      in_flight, ready, blocked, nearest: {project, date} | null}.
+  crow-portfolio pin <project> <health> --reason TEXT [--now ISO]
+  crow-portfolio unpin <project>
+
+health is late (past the current target), at risk (milestones done trail the time spent since the roadmap date by
+more than 10 %), on time, no date (no target), or idle (no target, nothing ready or in flight, no commit for 14 days).
+A pin replaces the computed value with the owner's, shows its reason and expires 7 days after it was set.
+
+milestone reads the roadmap doc named by release.roadmap: the first milestone not done, with done/of over the backlog
+items it cites directly or through a cited request (an item is done once it is closed). A milestone's lane is the
+"(Now)", "(Next)" or "(Later)" in its heading; without one the current milestone is now and the rest next.
+ready lists every Ready backlog item, ranked by first mention in the roadmap, then by the position of its request in
+the roadmap and its place in the request's "# Execution order" / "# Backlog", then newest first.
+mrs counts come from the crow-mrs cache only (no forge call). Read only, except pin/unpin.
+"""
+import argparse
+import datetime as dt
+import importlib.machinery
+import importlib.util
+import json
+import os
+import re
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+BIN = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, BIN)
+import crow_lib  # noqa: E402
+
+HOME = crow_lib.data_home()
+HEALTH = ["late", "at risk", "on time", "no date", "idle"]
+PIN_DAYS = 7
+IDLE_DAYS = 14
+REF = re.compile(r"\b((?:item|req)_\d{3})[a-z0-9_]*")
+
+
+def module(name):
+    loader = importlib.machinery.SourceFileLoader(name.replace("-", "_"), os.path.join(BIN, name))
+    spec = importlib.util.spec_from_loader(loader.name, loader)
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    return mod
+
+
+def short(ref):
+    m = REF.match(ref or "")
+    return m.group(1) if m else ref
+
+
+# ----- pins -----
+
+def pins_file():
+    return Path(crow_lib.machine_dir(HOME)) / "portfolio-pins.json"
+
+
+def read_pins():
+    try:
+        return json.loads(pins_file().read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def live_pin(pin, now):
+    """{value, reason, pinned_until} while the pin is younger than PIN_DAYS, else None."""
+    try:
+        until = dt.datetime.fromisoformat(pin["at"]) + dt.timedelta(days=PIN_DAYS)
+    except (KeyError, TypeError, ValueError):
+        return None
+    if until.tzinfo is None:
+        until = until.replace(tzinfo=now.tzinfo)
+    if now >= until:
+        return None
+    return {"value": pin.get("value", ""), "reason": pin.get("reason", ""), "pinned_until": until.isoformat(timespec="seconds")}
+
+
+# ----- roadmap and requests -----
+
+def milestones(doc):
+    """[{title, lane, exit, date, done, refs}] of a roadmap doc, refs as short ids in order of mention."""
+    try:
+        text = Path(doc).read_text()
+    except OSError:
+        return []
+    if "# Milestones" not in text:
+        return []
+    body = re.split(r"\n# (?!#)", text.split("# Milestones", 1)[1], maxsplit=1)[0]
+    out = []
+    for chunk in re.split(r"\n(?=## )", "\n" + body):
+        head = re.match(r"## (.+)", chunk.strip())
+        if not head:
+            continue
+        title = head.group(1).strip()
+        sig = re.search(r"^- Exit signal: (.+)$", chunk, re.M)
+        sig = sig.group(1).strip() if sig else ""
+        date = re.search(r"^- Target: (\d{4}-\d{2}-\d{2})", chunk, re.M)
+        lane = re.search(r"\((Now|Next|Later)\)", title) or re.search(r"^- Lane: (Now|Next|Later)", chunk, re.M | re.I)
+        refs = []
+        for m in REF.finditer(chunk.split("\n", 1)[1] if "\n" in chunk else ""):
+            if m.group(1) not in refs:
+                refs.append(m.group(1))
+        out.append({"title": re.sub(r"\s*\(delivered\)\s*$", "", title), "exit": sig, "date": date.group(1) if date else "",
+                    "done": "(delivered)" in title or sig.startswith("Met"), "lane": lane.group(1).lower() if lane else "",
+                    "refs": refs})
+    cur = next((i for i, m in enumerate(out) if not m["done"]), None)
+    for i, m in enumerate(out):
+        if not m["lane"]:
+            m["lane"] = "done" if m["done"] else ("now" if i == cur else "next")
+    return out
+
+
+def request_items(path):
+    """Short item ids of a request doc: its "# Execution order" mentions first, then its "# Backlog" list."""
+    try:
+        text = Path(path).read_text()
+    except OSError:
+        return []
+    out = []
+    for sec in ("Execution order", "Backlog"):
+        m = re.search(rf"^# {sec}\n(.*?)(?=^# |\Z)", text, re.M | re.S)
+        for r in REF.finditer(m.group(1) if m else ""):
+            if r.group(1).startswith("item_") and r.group(1) not in out:
+                out.append(r.group(1))
+    return out
+
+
+def corpus(root, lister):
+    """Open backlog and request entries of a repo, plus every item doc on disk (short id -> path)."""
+    items = lister(root, "backlog")
+    reqs = lister(root, "request")
+    on_disk = {short(p.stem): str(p) for p in Path(root, "logics", "backlog").glob("item_*.md")}
+    req_disk = {short(p.stem): str(p) for p in Path(root, "logics", "request").glob("req_*.md")}
+    return items, reqs, on_disk, req_disk
+
+
+def listing(root, kind):
+    import subprocess
+    r = subprocess.run(["logics-manager", "--repo-root", root, "flow", "list", "--kind", kind, "--format", "json"],
+                       capture_output=True, text=True, timeout=20)
+    if r.returncode:
+        raise RuntimeError((r.stderr or r.stdout).strip()[:160] or f"exit {r.returncode}")
+    return json.loads(r.stdout).get("entries") or []
+
+
+# ----- one project -----
+
+def health(now, p, ready_n, miles):
+    """(value, reason) from the target date, the roadmap progress and the activity."""
+    road = p.get("road") or {}
+    target = road.get("target") or (p.get("release") or {}).get("date") or ""
+    today = now.date()
+    if not target:
+        last = max(p.get("work") or {"": 0}, key=lambda k: k) if p.get("work") else ""
+        quiet = not last or (today - dt.date.fromisoformat(last)).days > IDLE_DAYS
+        if quiet and not ready_n and not p.get("in_flight"):
+            return "idle", f"no commit for {IDLE_DAYS} days, nothing ready or in flight"
+        return "no date", "no target date"
+    t = dt.date.fromisoformat(target)
+    if t < today:
+        return "late", f"target {target} passed"
+    start, done, total = road.get("start"), road.get("done", 0), road.get("total", 0)
+    if total and start:
+        s = dt.date.fromisoformat(start)
+        if t > s:
+            spent = (today - s).days / (t - s).days
+            if done / total + 0.1 < spent:
+                return "at risk", f"{done}/{total} milestones done, {round(spent * 100)}% of the time spent"
+    return "on time", f"target {target}"
+
+
+def card(now, p, entries, mrs, pins):
+    items, reqs, on_disk, req_disk = entries
+    open_items = {short(e["ref"]): e for e in items}
+    titles = {short(e["ref"]): e.get("title") or e["ref"] for e in reqs}
+    req_of, req_order = {}, {}
+    for rid, path in req_disk.items():
+        order = request_items(path)
+        req_order[rid] = order
+        for i in order:
+            req_of.setdefault(i, rid)
+    road = p.get("road") or {}
+    miles = milestones(road["doc"]) if road.get("doc") else []
+
+    # rank: first mention in the roadmap, then the request's mention and its execution order
+    first = {}
+    for mi, m in enumerate(miles):
+        for k, r in enumerate(m["refs"]):
+            first.setdefault(r, (mi, k))
+
+    def rank(e):
+        sid = short(e["ref"])
+        rid = req_of.get(sid, "")
+        if sid in first:
+            pos = (0, *first[sid], 0)
+        elif rid in first:
+            order = req_order.get(rid, [])
+            pos = (0, *first[rid], 1 + (order.index(sid) if sid in order else len(order)))
+        else:
+            pos = (1, 0, 0, 0)
+        return pos, -e.get("mtime", 0)
+
+    ready = []
+    for e in items:
+        if e.get("status") != "Ready":
+            continue
+        path = os.path.join(p["path"], e.get("path", ""))
+        try:
+            e["mtime"] = os.path.getmtime(path)
+        except OSError:
+            e["mtime"] = 0
+        ready.append(e)
+    ready.sort(key=rank)
+    ready_rows = [{"ref": e["ref"], "title": e.get("title") or e["ref"], "request": req_of.get(short(e["ref"]), ""),
+                   "path": os.path.join(p["path"], e.get("path", "")), "progress": e.get("progress") or ""} for e in ready]
+
+    def cited_items(m):
+        out = []
+        for r in m["refs"]:
+            for i in ([r] if r.startswith("item_") else req_order.get(r, [])):
+                if i in on_disk and i not in out:
+                    out.append(i)
+        return out
+
+    cur = next((m for m in miles if not m["done"]), None)
+    milestone = None
+    if cur:
+        its = cited_items(cur)
+        milestone = {"name": cur["title"], "done": sum(i not in open_items for i in its), "of": len(its),
+                     "target": cur["date"], "exit": cur["exit"], "lane": cur["lane"]}
+    elif (p.get("release") or {}).get("date"):
+        rel = p["release"]
+        milestone = {"name": rel.get("label") or "Release", "done": 0, "of": 0, "target": rel["date"], "exit": "",
+                     "lane": "now"}
+
+    lanes = {"now": [], "next": [], "later": []}
+    seen = set()
+    for m in miles:
+        if m["lane"] not in lanes:
+            continue
+        for r in m["refs"]:
+            if r.startswith("req_") and r not in seen:
+                seen.add(r)
+                n = sum(i in open_items for i in req_order.get(r, []))
+                lanes[m["lane"]].append({"ref": r, "title": titles.get(r, r), "items": n})
+
+    value, reason = health(now, p, len(ready_rows), miles)
+    h = {"value": value, "reason": reason, "pinned_until": ""}
+    pin = live_pin(pins.get(p["name"]), now)
+    if pin:
+        h = pin
+
+    mine = [r for r in mrs if r.get("project") in (p["name"], p.get("short"))]
+    acts = [x.get("active_at") or "" for x in p.get("in_flight") or []]
+    work = sorted(d for d, n in (p.get("work") or {}).items() if n)
+    last = max([a[:10] for a in acts if a] + work[-1:], default="")
+    return {**p, "health": h, "milestone": milestone, "lanes": lanes, "ready": ready_rows,
+            "blocked": sum(e.get("status") == "Blocked" for e in items),
+            "mrs": {"open": len(mine), "mine": sum(r.get("role") != "REVIEWER" for r in mine),
+                    "review": sum(r.get("role") == "REVIEWER" for r in mine),
+                    "failed": sum(r.get("pipeline") == "failed" for r in mine)},
+            "last_activity": last}
+
+
+def strip(cards):
+    counts = {h: 0 for h in HEALTH}
+    for c in cards:
+        counts[c["health"]["value"]] = counts.get(c["health"]["value"], 0) + 1
+    dated = sorted((c["milestone"]["target"], c["name"]) for c in cards if c["milestone"] and c["milestone"]["target"])
+    return {"health": counts, "in_flight": sum(len(c.get("in_flight") or []) for c in cards),
+            "ready": sum(len(c["ready"]) for c in cards), "blocked": sum(c["blocked"] for c in cards),
+            "nearest": {"project": dated[0][1], "date": dated[0][0]} if dated else None}
+
+
+def cached_mrs():
+    try:
+        return json.loads((Path(crow_lib.machine_dir(HOME)) / "mrs.json").read_text()).get("mrs") or []
+    except (OSError, ValueError):
+        return []
+
+
+def build(now, reg=None, lister=listing, mrs=None):
+    reg = reg if reg is not None else module("crow-registry").load()
+    active = reg.get("projects") or []
+    pins = read_pins()
+    mrs = cached_mrs() if mrs is None else mrs
+
+    def one(p):
+        root = p.get("path") or ""
+        if not os.path.isdir(os.path.join(root, "logics", "backlog")):
+            return p, ([], [], {}, {}), None
+        try:
+            return p, corpus(root, lister), None
+        except Exception as e:  # noqa: BLE001 - one broken repo must not hide the others
+            return p, ([], [], {}, {}), str(e)
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        done = list(pool.map(one, active))
+    cards, skipped = [], {}
+    for p, entries, err in done:
+        if err:
+            skipped[p["name"]] = err
+        cards.append(card(now, p, entries, mrs, pins))
+    out = {**{k: v for k, v in reg.items() if k != "projects"}, "projects": cards, "strip": strip(cards)}
+    if skipped:
+        out["skipped"] = skipped
+    return out
+
+
+def parse_now(s):
+    if not s:
+        return dt.datetime.now().astimezone()
+    t = dt.datetime.fromisoformat(s)
+    return t if t.tzinfo else t.astimezone()
+
+
+def action(ok, act, target, message, code):
+    print(json.dumps({"schema": crow_lib.SCRIPT_SCHEMA, "ok": ok, "action": act, "target": target,
+                      "message": message, "code": code}))
+    return code
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="crow-portfolio")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    j = sub.add_parser("json")
+    j.add_argument("--now", default="")
+    pn = sub.add_parser("pin")
+    pn.add_argument("project")
+    pn.add_argument("health")
+    pn.add_argument("--reason", required=True)
+    pn.add_argument("--now", default="")
+    un = sub.add_parser("unpin")
+    un.add_argument("project")
+    a = ap.parse_args(argv)
+    if a.cmd == "json":
+        print(json.dumps({"schema": crow_lib.SCRIPT_SCHEMA, **build(parse_now(a.now))}))
+        return 0
+    names = {p.get("name") for p in crow_lib.registry(HOME).get("projects") or []}
+    if a.project not in names:
+        return action(False, a.cmd, a.project, "not a registered project", 1)
+    pins = read_pins()
+    if a.cmd == "unpin":
+        if pins.pop(a.project, None) is None:
+            return action(False, "unpin", a.project, "no pin", 1)
+        msg = "pin removed"
+    else:
+        value = a.health.replace("-", " ")
+        if value not in HEALTH:
+            return action(False, "pin", a.project, f"health is one of: {', '.join(HEALTH)}", 1)
+        pins[a.project] = {"value": value, "reason": a.reason, "at": parse_now(a.now).isoformat(timespec="seconds")}
+        msg = f"pinned {value} for {PIN_DAYS} days"
+    f = pins_file()
+    f.parent.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_suffix(".tmp")
+    tmp.write_text(json.dumps(pins, indent=1))
+    tmp.replace(f)
+    return action(True, a.cmd, a.project, msg, 0)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

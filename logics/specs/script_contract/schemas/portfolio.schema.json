@@ -1,0 +1,366 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "crow/scripts/portfolio.schema.json",
+ "title": "portfolio",
+ "description": "crow-portfolio json: the registry plus health, current milestone, Now/Next/Later lanes and ranked ready items per project, and a top strip.",
+ "type": "object",
+ "required": [
+  "schema",
+  "state_dir",
+  "projects",
+  "strip"
+ ],
+ "properties": {
+  "schema": {
+   "const": 1
+  },
+  "state_dir": {
+   "type": "string"
+  },
+  "projects": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "name",
+     "short",
+     "scope",
+     "path",
+     "status",
+     "release",
+     "road",
+     "git",
+     "work",
+     "in_flight",
+     "health",
+     "milestone",
+     "lanes",
+     "ready",
+     "blocked",
+     "mrs",
+     "last_activity"
+    ],
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "short": {
+      "type": "string"
+     },
+     "scope": {
+      "type": "string"
+     },
+     "path": {
+      "type": "string"
+     },
+     "status": {
+      "type": "string"
+     },
+     "release": {
+      "type": [
+       "object",
+       "null"
+      ]
+     },
+     "road": {
+      "type": [
+       "object",
+       "null"
+      ]
+     },
+     "git": {
+      "type": "object"
+     },
+     "work": {
+      "type": "object"
+     },
+     "in_flight": {
+      "type": "array"
+     },
+     "health": {
+      "type": "object",
+      "required": [
+       "value",
+       "reason",
+       "pinned_until"
+      ],
+      "properties": {
+       "value": {
+        "enum": [
+         "late",
+         "at risk",
+         "on time",
+         "no date",
+         "idle"
+        ]
+       },
+       "reason": {
+        "type": "string"
+       },
+       "pinned_until": {
+        "type": "string"
+       }
+      }
+     },
+     "milestone": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "required": [
+       "name",
+       "done",
+       "of",
+       "target",
+       "exit",
+       "lane"
+      ],
+      "properties": {
+       "name": {
+        "type": "string"
+       },
+       "done": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "of": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "target": {
+        "type": "string"
+       },
+       "exit": {
+        "type": "string"
+       },
+       "lane": {
+        "enum": [
+         "now",
+         "next",
+         "later"
+        ]
+       }
+      }
+     },
+     "lanes": {
+      "type": "object",
+      "required": [
+       "now",
+       "next",
+       "later"
+      ],
+      "properties": {
+       "now": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": [
+          "ref",
+          "title",
+          "items"
+         ],
+         "properties": {
+          "ref": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "items": {
+           "type": "integer",
+           "minimum": 0
+          }
+         }
+        }
+       },
+       "next": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": [
+          "ref",
+          "title",
+          "items"
+         ],
+         "properties": {
+          "ref": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "items": {
+           "type": "integer",
+           "minimum": 0
+          }
+         }
+        }
+       },
+       "later": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": [
+          "ref",
+          "title",
+          "items"
+         ],
+         "properties": {
+          "ref": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "items": {
+           "type": "integer",
+           "minimum": 0
+          }
+         }
+        }
+       }
+      }
+     },
+     "ready": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "ref",
+        "title",
+        "request",
+        "path",
+        "progress"
+       ],
+       "properties": {
+        "ref": {
+         "type": "string"
+        },
+        "title": {
+         "type": "string"
+        },
+        "request": {
+         "type": "string"
+        },
+        "path": {
+         "type": "string"
+        },
+        "progress": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "blocked": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "mrs": {
+      "type": "object",
+      "required": [
+       "open",
+       "mine",
+       "review",
+       "failed"
+      ],
+      "properties": {
+       "open": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "mine": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "review": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "failed": {
+        "type": "integer",
+        "minimum": 0
+       }
+      }
+     },
+     "last_activity": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "strip": {
+   "type": "object",
+   "required": [
+    "health",
+    "in_flight",
+    "ready",
+    "blocked",
+    "nearest"
+   ],
+   "properties": {
+    "health": {
+     "type": "object",
+     "required": [
+      "late",
+      "at risk",
+      "on time",
+      "no date",
+      "idle"
+     ],
+     "properties": {
+      "late": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "at risk": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "on time": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "no date": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "idle": {
+       "type": "integer",
+       "minimum": 0
+      }
+     }
+    },
+    "in_flight": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "ready": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "blocked": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "nearest": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "required": [
+      "project",
+      "date"
+     ],
+     "properties": {
+      "project": {
+       "type": "string"
+      },
+      "date": {
+       "type": "string"
+      }
+     }
+    }
+   }
+  }
+ }
+}

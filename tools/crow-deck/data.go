@@ -238,6 +238,12 @@ type regProject struct {
 	Road *regRoad       `json:"road"`
 	Git  regGit         `json:"git"`
 	Work map[string]int `json:"work"` // owner commits per day, YYYY-MM-DD
+	// Health is crow-portfolio's value; the deck keeps its own unless the owner pinned one (PinnedUntil set).
+	Health struct {
+		Value       string `json:"value"`
+		Reason      string `json:"reason"`
+		PinnedUntil string `json:"pinned_until"`
+	} `json:"health"`
 }
 
 // regRoad is the milestone progress crow-registry reads from the roadmap doc.
@@ -308,7 +314,7 @@ func fetchAccounts() ([]acctPolicy, error) {
 
 func fetchRegistry() (*registry, error) {
 	var r registry
-	return &r, runJSON(30*time.Second, nil, &r, "crow-registry", "json")
+	return &r, runJSON(30*time.Second, nil, &r, "crow-portfolio", "json")
 }
 
 // ----- live state -----

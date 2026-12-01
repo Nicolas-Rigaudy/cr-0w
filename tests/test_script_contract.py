@@ -19,7 +19,7 @@ from schema_lite import Validator
 SPEC = REPO / "logics" / "specs" / "script_contract"
 SCHEMAS = SPEC / "schemas"
 FIX = SPEC / "fixtures"
-PAYLOADS = ["accounts", "checks", "mrs", "ready", "registry", "runs", "sessions", "today", "usage", "usage_summary"]
+PAYLOADS = ["accounts", "checks", "mrs", "portfolio", "ready", "registry", "runs", "sessions", "today", "usage", "usage_summary"]
 
 STATUS = {"rows": [
     {"session_name": "main", "provider": "claude", "remaining_5h_pct": 80, "reset_5h_at": "Jan 1 12:00",
@@ -147,6 +147,15 @@ def test_registry(hub, tmp_path, env):
     d = out_of(run(hub, "crow-registry", "json", env=env))
     assert [p["name"] for p in d["projects"]] == ["proj"]
     assert not errors("registry", d)
+
+
+def test_portfolio(hub, tmp_path, env):
+    registered(hub, tmp_path)
+    d = out_of(run(hub, "crow-portfolio", "json", "--now", "2026-01-05T09:00:00+00:00", env=env))
+    assert [p["name"] for p in d["projects"]] == ["proj"]
+    assert not errors("portfolio", d)
+    a = out_of(run(hub, "crow-portfolio", "pin", "proj", "at-risk", "--reason", "waiting on review", env=env))
+    assert a["ok"] and not errors("action", a)
 
 
 def test_sessions(hub, env):

@@ -91,7 +91,7 @@ func newServer(t *testing.T) (*Server, string) {
 var scriptPayloads = []struct{ section, fixture string }{
 	{"sessions", "sessions"}, {"dispatch", "runs"}, {"usage", "usage"}, {"today", "today"},
 	{"mrs", "mrs"}, {"checks", "checks"}, {"projects", "registry"}, {"accounts", "accounts"},
-	{"ready", "ready"},
+	{"ready", "ready"}, {"portfolio", "portfolio"},
 }
 
 func scriptSources(t *testing.T) []Source {

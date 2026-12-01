@@ -91,6 +91,7 @@ func serve(env mission.Env, cfg config.Config, stdout io.Writer) error {
 	bg, stopBg := context.WithCancel(context.Background())
 	defer stopBg()
 	go srv.Run(bg)
+	go srv.WatchButler(bg) // notices of the work the butler started (item_255)
 	startTicker(bg, srv, env, cfg.Engine)
 	errc := make(chan error, 2)
 	for i, l := range []net.Listener{tcp, sock} {
@@ -211,6 +212,7 @@ var scripts = []script{
 	{"mrs", 90 * time.Second, nil, []string{"crow-mrs", "json"}},
 	{"checks", 30 * time.Second, nil, []string{"crow-checks", "json"}},
 	{"projects", 30 * time.Second, nil, []string{"crow-registry", "json"}},
+	{"portfolio", 30 * time.Second, nil, []string{"crow-portfolio", "json"}},
 	{"accounts", 10 * time.Second, nil, []string{"crow-accounts", "json"}},
 	{"ready", 30 * time.Second, nil, []string{"crow-ready", "json"}},
 }

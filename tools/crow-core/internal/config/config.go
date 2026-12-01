@@ -46,17 +46,18 @@ type Serve struct {
 // DefaultTTL is the starting refresh period of each external section, tuned against the
 // measured script time (crow-mrs json takes ~10 s, crow-usage ~3 s, the rest under 1 s).
 var DefaultTTL = map[string]time.Duration{
-	"sessions": 5 * time.Second,
-	"dispatch": 10 * time.Second,
-	"accounts": 30 * time.Second,
-	"jobs":     30 * time.Second,
-	"usage":    60 * time.Second,
-	"today":    60 * time.Second,
-	"mrs":      120 * time.Second,
-	"checks":   300 * time.Second,
-	"projects": 300 * time.Second,
-	"ready":    300 * time.Second,
-	"reports":  60 * time.Second,
+	"sessions":  5 * time.Second,
+	"dispatch":  10 * time.Second,
+	"accounts":  30 * time.Second,
+	"jobs":      30 * time.Second,
+	"usage":     60 * time.Second,
+	"today":     60 * time.Second,
+	"mrs":       120 * time.Second,
+	"checks":    300 * time.Second,
+	"projects":  300 * time.Second,
+	"portfolio": 300 * time.Second,
+	"ready":     300 * time.Second,
+	"reports":   60 * time.Second,
 }
 
 // DefaultListen is the loopback address of the service.

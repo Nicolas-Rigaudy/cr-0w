@@ -1,6 +1,6 @@
 {
   "contract_version": 1,
-  "version": "b81a836a42dc85ab",
+  "version": "f7ce76f6f1b17f52",
   "sections": {
     "accounts": {
       "section": "accounts",
@@ -391,6 +391,90 @@
             "tokens": 0
           }
         ]
+      }
+    },
+    "portfolio": {
+      "section": "portfolio",
+      "version": "f5c3af6f3dac97e4",
+      "updated_at": "2026-11-10T09:00:00Z",
+      "data": {
+        "projects": [
+          {
+            "blocked": 0,
+            "git": {},
+            "health": {
+              "pinned_until": "2026-01-12T09:00:00+00:00",
+              "reason": "pinned by the owner",
+              "value": "at risk"
+            },
+            "in_flight": [],
+            "lanes": {
+              "later": [],
+              "next": [],
+              "now": [
+                {
+                  "items": 2,
+                  "ref": "req_001",
+                  "title": "First"
+                }
+              ]
+            },
+            "last_activity": "2026-01-05",
+            "milestone": {
+              "done": 1,
+              "exit": "x",
+              "lane": "now",
+              "name": "1 - First (Now)",
+              "of": 3,
+              "target": "2026-02-01"
+            },
+            "mrs": {
+              "failed": 0,
+              "mine": 1,
+              "open": 1,
+              "review": 0
+            },
+            "name": "proj",
+            "path": "/p",
+            "ready": [
+              {
+                "path": "/p/logics/backlog/item_002_b.md",
+                "progress": "0%",
+                "ref": "item_002_b",
+                "request": "req_001",
+                "title": "B"
+              }
+            ],
+            "release": {
+              "roadmap": "logics/roadmap/road_001_x.md"
+            },
+            "road": null,
+            "scope": "personal",
+            "short": "proj",
+            "status": "active",
+            "work": {
+              "2026-01-05": 3
+            }
+          }
+        ],
+        "schema": 1,
+        "state_dir": "state_dir",
+        "strip": {
+          "blocked": 0,
+          "health": {
+            "at risk": 1,
+            "idle": 0,
+            "late": 0,
+            "no date": 0,
+            "on time": 0
+          },
+          "in_flight": 0,
+          "nearest": {
+            "date": "2026-02-01",
+            "project": "proj"
+          },
+          "ready": 1
+        }
       }
     },
     "projects": {

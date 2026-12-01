@@ -380,6 +380,9 @@ func (pv projectsView) detailWith(iw, n int, port bool, keep int) boxSpec {
 		state = append(state, seg{"   " + cd.Scope + " · " + cd.Forge, lk.sub})
 	}
 	rows = append(rows, state)
+	if cd.Pinned != "" {
+		rows = append(rows, line{{"pinned  ", lk.sub}, {cd.Pinned, lk.dim}})
+	}
 	if cd.Now != "" && !port {
 		rows = append(rows, line{{"● ", lk.cyan}, {"crow session ", lk.bold}, {cd.Now, lk.sub}, {"  " + cd.NowSince, lk.dim}})
 	}
