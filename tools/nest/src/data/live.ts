@@ -163,6 +163,10 @@ export interface Actions {
   itemPrompt(project: string, ref: string): Promise<ItemPrompt>
   /** Start a session on the item's prompt and mark it In progress; account undefined = dispatch policy. */
   startItem(project: string, ref: string, account?: string): Promise<LiveReply>
+  /** Pin a project's health for 7 days with a one-line reason (item_329, crow-portfolio pin). */
+  pinHealth(project: string, health: string, reason: string): Promise<LiveReply>
+  /** Drop the pin; 409 when there is none. */
+  unpinHealth(project: string): Promise<LiveReply>
   dispatch(r: NewRun): Promise<LiveReply>
   stopRun(runId: string): Promise<LiveReply>
   /** Start a finished run again on its prompt, account and worktree (crow-runs retry). */

@@ -1,0 +1,982 @@
+{
+ "projects": [
+  {
+   "name": "lambda",
+   "short": "lambda",
+   "scope": "work",
+   "nest_scope": "work",
+   "kind": "work",
+   "status": "active",
+   "release": {
+    "label": "Prod launch",
+    "date": "2026-11-01"
+   },
+   "road": {
+    "done": 1,
+    "total": 5,
+    "current": "2 - Roles and permissions (Now)",
+    "start": "2026-09-01",
+    "target": "2027-03-15",
+    "miles": [
+     {
+      "title": "1 - Infra stable",
+      "done": true,
+      "date": "2026-10-10"
+     },
+     {
+      "title": "2 - Roles and permissions (Now)",
+      "done": false
+     },
+     {
+      "title": "3 - Observability (Next)",
+      "done": false,
+      "date": "2026-12-10"
+     },
+     {
+      "title": "4 - Canary and rollback (Next)",
+      "done": false,
+      "date": "2027-01-20"
+     },
+     {
+      "title": "5 - Pilot cars (Later)",
+      "done": false,
+      "date": "2027-03-15"
+     }
+    ]
+   },
+   "work": {
+    "2026-11-09": 3,
+    "2026-11-06": 1,
+    "2026-11-05": 9,
+    "2026-11-04": 10,
+    "2026-11-03": 9,
+    "2026-11-02": 2,
+    "2026-10-30": 2,
+    "2026-10-29": 9,
+    "2026-10-28": 10,
+    "2026-10-27": 4,
+    "2026-10-26": 10,
+    "2026-10-22": 7,
+    "2026-10-21": 4,
+    "2026-10-20": 3,
+    "2026-10-19": 3,
+    "2026-10-16": 10,
+    "2026-10-15": 11,
+    "2026-10-14": 10,
+    "2026-10-13": 4,
+    "2026-10-12": 9,
+    "2026-10-09": 10,
+    "2026-10-08": 4,
+    "2026-10-07": 9,
+    "2026-10-06": 6,
+    "2026-10-05": 8,
+    "2026-10-02": 4,
+    "2026-10-01": 12,
+    "2026-09-30": 2,
+    "2026-09-29": 9,
+    "2026-09-28": 6,
+    "2026-09-25": 5,
+    "2026-09-24": 2,
+    "2026-09-23": 7,
+    "2026-09-22": 6,
+    "2026-09-21": 8,
+    "2026-09-18": 11,
+    "2026-09-17": 9,
+    "2026-09-16": 6,
+    "2026-09-15": 6,
+    "2026-09-14": 10,
+    "2026-09-11": 2,
+    "2026-09-08": 11,
+    "2026-09-07": 12,
+    "2026-09-04": 11,
+    "2026-09-03": 11,
+    "2026-09-01": 7,
+    "2026-08-28": 8,
+    "2026-08-27": 10,
+    "2026-08-26": 1,
+    "2026-08-25": 5,
+    "2026-08-24": 4,
+    "2026-08-21": 8,
+    "2026-08-20": 8,
+    "2026-08-19": 5,
+    "2026-08-13": 7
+   },
+   "in_flight": [
+    {
+     "branch": "feature/CD-12-roles",
+     "ticket": "CD-12",
+     "summary": "",
+     "mr": {
+      "ref": "!251",
+      "url": "https://forge.example/mr/251"
+     },
+     "session": {
+      "account": "main"
+     },
+     "active_at": "2026-11-09T14:02:00+01:00"
+    },
+    {
+     "branch": "feature/CD-12-roles-1",
+     "ticket": "CD-12",
+     "summary": "",
+     "mr": {
+      "ref": "!251",
+      "url": "https://forge.example/mr/251"
+     },
+     "session": {
+      "account": "main"
+     },
+     "active_at": "2026-11-09T14:02:00+01:00"
+    },
+    {
+     "branch": "feature/CD-12-roles-2",
+     "ticket": "CD-12",
+     "summary": "",
+     "mr": {
+      "ref": "!251",
+      "url": "https://forge.example/mr/251"
+     },
+     "session": {
+      "account": "main"
+     },
+     "active_at": "2026-11-09T14:02:00+01:00"
+    }
+   ],
+   "health": {
+    "value": "late",
+    "reason": "target 1 Nov passed with 4 items open",
+    "pinned_until": ""
+   },
+   "milestone": {
+    "name": "2 - Roles and permissions (Now)",
+    "done": 4,
+    "of": 9,
+    "target": "2026-11-01",
+    "exit": "",
+    "lane": "now"
+   },
+   "lanes": {
+    "now": [
+     {
+      "ref": "req_031",
+      "title": "Role matrix for remote commands",
+      "items": 3
+     }
+    ],
+    "next": [],
+    "later": []
+   },
+   "ready": [
+    {
+     "ref": "item_410_health_pin_sheet_on_the_overview",
+     "title": "Health pin sheet on the overview",
+     "request": "req_031",
+     "progress": "0%"
+    },
+    {
+     "ref": "item_411_gantt_keeps_sparse_dates_honest",
+     "title": "Gantt keeps sparse dates honest",
+     "request": "req_031",
+     "progress": "0%"
+    },
+    {
+     "ref": "item_412_start_list_skips_running_items",
+     "title": "Start list skips running items",
+     "request": "req_031",
+     "progress": "0%"
+    }
+   ],
+   "mrs": {
+    "open": 3,
+    "mine": 2,
+    "review": 1,
+    "failed": 0
+   },
+   "blocked": 1,
+   "last_activity": "2026-11-09"
+  },
+  {
+   "name": "website",
+   "short": "web",
+   "scope": "work",
+   "nest_scope": "work",
+   "kind": "work",
+   "status": "active",
+   "release": {
+    "label": "New pricing page",
+    "date": "2026-11-20"
+   },
+   "road": null,
+   "work": {
+    "2026-11-05": 2,
+    "2026-11-04": 4,
+    "2026-11-02": 10,
+    "2026-10-30": 5,
+    "2026-10-29": 7,
+    "2026-10-26": 3,
+    "2026-10-19": 11,
+    "2026-10-13": 11,
+    "2026-10-09": 4,
+    "2026-10-07": 10,
+    "2026-10-06": 1,
+    "2026-09-29": 4,
+    "2026-09-25": 5,
+    "2026-09-21": 8,
+    "2026-09-15": 2,
+    "2026-09-07": 9,
+    "2026-08-31": 11,
+    "2026-08-26": 6,
+    "2026-08-21": 9,
+    "2026-08-19": 4,
+    "2026-08-13": 4
+   },
+   "in_flight": [
+    {
+     "branch": "feature/pricing",
+     "ticket": "",
+     "summary": "",
+     "mr": null,
+     "session": {
+      "account": "main"
+     },
+     "active_at": "2026-11-09T14:02:00+01:00"
+    }
+   ],
+   "health": {
+    "value": "at risk",
+    "reason": "7 of 12 done with 80% of the time used",
+    "pinned_until": ""
+   },
+   "milestone": {
+    "name": "1 - Pricing page (Now)",
+    "done": 7,
+    "of": 12,
+    "target": "2026-11-20",
+    "exit": "",
+    "lane": "now"
+   },
+   "lanes": {
+    "now": [
+     {
+      "ref": "req_012",
+      "title": "Pricing page with the new offers",
+      "items": 5
+     }
+    ],
+    "next": [],
+    "later": []
+   },
+   "ready": [
+    {
+     "ref": "item_120_health_pin_sheet_on_the_overview",
+     "title": "Health pin sheet on the overview",
+     "request": "req_012",
+     "progress": "0%"
+    },
+    {
+     "ref": "item_121_gantt_keeps_sparse_dates_honest",
+     "title": "Gantt keeps sparse dates honest",
+     "request": "req_012",
+     "progress": "0%"
+    },
+    {
+     "ref": "item_122_start_list_skips_running_items",
+     "title": "Start list skips running items",
+     "request": "req_012",
+     "progress": "0%"
+    },
+    {
+     "ref": "item_123_phone_reader_for_one_project",
+     "title": "Phone reader for one project",
+     "request": "req_012",
+     "progress": "0%"
+    }
+   ],
+   "mrs": {
+    "open": 1,
+    "mine": 1,
+    "review": 0,
+    "failed": 1
+   },
+   "blocked": 0,
+   "last_activity": "2026-11-08"
+  },
+  {
+   "name": "cr-0w",
+   "short": "crow",
+   "scope": "personal",
+   "nest_scope": "both",
+   "kind": "tool",
+   "status": "active",
+   "release": {},
+   "road": {
+    "done": 1,
+    "total": 5,
+    "current": "2 - Projects and roadmap (Now)",
+    "exit": "the Projects page reads the portfolio section.",
+    "start": "2026-10-12",
+    "target": "2026-12-18",
+    "miles": [
+     {
+      "title": "1 - Desk and chat (Now)",
+      "exit": "",
+      "done": true,
+      "date": "2026-10-30"
+     },
+     {
+      "title": "2 - Projects and roadmap (Now)",
+      "exit": "",
+      "done": false,
+      "date": "2026-11-27"
+     },
+     {
+      "title": "3 - Butler polish (Next)",
+      "exit": "",
+      "done": false,
+      "date": ""
+     },
+     {
+      "title": "4 - AFK runner (Next)",
+      "exit": "",
+      "done": false,
+      "date": ""
+     },
+     {
+      "title": "5 - Later",
+      "exit": "",
+      "done": false,
+      "date": ""
+     }
+    ]
+   },
+   "work": {
+    "2026-11-09": 4,
+    "2026-11-06": 8,
+    "2026-11-05": 1,
+    "2026-11-03": 8,
+    "2026-11-02": 12,
+    "2026-10-30": 6,
+    "2026-10-29": 12,
+    "2026-10-26": 4,
+    "2026-10-23": 8,
+    "2026-10-22": 4,
+    "2026-10-21": 10,
+    "2026-10-20": 8,
+    "2026-10-16": 11,
+    "2026-10-15": 11,
+    "2026-10-14": 7,
+    "2026-10-13": 4,
+    "2026-10-12": 3,
+    "2026-10-09": 11,
+    "2026-10-08": 12,
+    "2026-10-07": 7,
+    "2026-10-06": 2,
+    "2026-10-05": 3,
+    "2026-10-01": 10,
+    "2026-09-29": 3,
+    "2026-09-28": 10,
+    "2026-09-24": 6,
+    "2026-09-23": 9,
+    "2026-09-22": 1,
+    "2026-09-21": 12,
+    "2026-09-18": 9,
+    "2026-09-17": 3,
+    "2026-09-16": 4,
+    "2026-09-15": 4,
+    "2026-09-14": 4,
+    "2026-09-11": 4,
+    "2026-09-10": 6,
+    "2026-09-09": 7,
+    "2026-09-08": 1,
+    "2026-09-04": 8,
+    "2026-09-03": 9,
+    "2026-09-02": 9,
+    "2026-09-01": 3,
+    "2026-08-31": 1,
+    "2026-08-28": 3,
+    "2026-08-27": 3,
+    "2026-08-26": 8,
+    "2026-08-25": 2,
+    "2026-08-24": 6,
+    "2026-08-21": 9,
+    "2026-08-20": 2,
+    "2026-08-19": 1,
+    "2026-08-18": 5,
+    "2026-08-17": 2,
+    "2026-08-14": 9,
+    "2026-08-13": 2,
+    "2026-08-12": 10
+   },
+   "in_flight": [
+    {
+     "branch": "main",
+     "ticket": "",
+     "summary": "",
+     "mr": null,
+     "session": {
+      "account": "main"
+     },
+     "active_at": "2026-11-09T14:02:00+01:00"
+    },
+    {
+     "branch": "main-1",
+     "ticket": "",
+     "summary": "",
+     "mr": null,
+     "session": {
+      "account": "main"
+     },
+     "active_at": "2026-11-09T14:02:00+01:00"
+    }
+   ],
+   "health": {
+    "value": "on time",
+    "reason": "5 of 11 done with 60% of the time used",
+    "pinned_until": ""
+   },
+   "milestone": {
+    "name": "2 - Projects and roadmap (Now)",
+    "done": 5,
+    "of": 11,
+    "target": "2026-11-27",
+    "exit": "",
+    "lane": "now"
+   },
+   "lanes": {
+    "now": [
+     {
+      "ref": "req_075",
+      "title": "Projects page shows where every project goes",
+      "items": 6
+     }
+    ],
+    "next": [
+     {
+      "ref": "req_069",
+      "title": "Butler chat polish",
+      "items": 2
+     }
+    ],
+    "later": []
+   },
+   "ready": [
+    {
+     "ref": "item_324_health_pin_sheet_on_the_overview",
+     "title": "Health pin sheet on the overview",
+     "request": "req_075",
+     "progress": "0%"
+    },
+    {
+     "ref": "item_325_gantt_keeps_sparse_dates_honest",
+     "title": "Gantt keeps sparse dates honest",
+     "request": "req_075",
+     "progress": "0%"
+    },
+    {
+     "ref": "item_326_start_list_skips_running_items",
+     "title": "Start list skips running items",
+     "request": "req_069",
+     "progress": "0%"
+    },
+    {
+     "ref": "item_327_phone_reader_for_one_project",
+     "title": "Phone reader for one project",
+     "request": "req_075",
+     "progress": "0%"
+    },
+    {
+     "ref": "item_328_roadmap_lanes_follow_the_milestone",
+     "title": "Roadmap lanes follow the milestone",
+     "request": "req_075",
+     "progress": "0%"
+    },
+    {
+     "ref": "item_329_weekly_digest_links_each_project",
+     "title": "Weekly digest links each project",
+     "request": "req_069",
+     "progress": "0%"
+    },
+    {
+     "ref": "item_330_pinned_health_expires_after_a_week",
+     "title": "Pinned health expires after a week",
+     "request": "req_075",
+     "progress": "0%"
+    },
+    {
+     "ref": "item_331_sparkline_uses_the_work_log",
+     "title": "Sparkline uses the work log",
+     "request": "req_075",
+     "progress": "0%"
+    },
+    {
+     "ref": "item_332_archive_idle_projects_after_a_month",
+     "title": "Archive idle projects after a month",
+     "request": "req_069",
+     "progress": "0%"
+    },
+    {
+     "ref": "item_333_export_the_road_as_a_slide",
+     "title": "Export the road as a slide",
+     "request": "req_075",
+     "progress": "0%"
+    }
+   ],
+   "mrs": {
+    "open": 0,
+    "mine": 0,
+    "review": 0,
+    "failed": 0
+   },
+   "blocked": 0,
+   "last_activity": "2026-11-09"
+  },
+  {
+   "name": "nest",
+   "short": "nest",
+   "scope": "personal",
+   "nest_scope": "personal",
+   "kind": "tool",
+   "status": "active",
+   "release": {},
+   "road": null,
+   "work": {
+    "2026-11-05": 5,
+    "2026-11-04": 9,
+    "2026-10-30": 9,
+    "2026-10-27": 9,
+    "2026-10-23": 8,
+    "2026-10-22": 2,
+    "2026-10-21": 6,
+    "2026-10-20": 4,
+    "2026-10-19": 4,
+    "2026-10-13": 12,
+    "2026-10-09": 5,
+    "2026-10-06": 2,
+    "2026-10-05": 8,
+    "2026-10-02": 11,
+    "2026-09-30": 7,
+    "2026-09-28": 7,
+    "2026-09-25": 6,
+    "2026-09-24": 6,
+    "2026-09-23": 9,
+    "2026-09-22": 12,
+    "2026-09-21": 6,
+    "2026-09-17": 2,
+    "2026-09-16": 4,
+    "2026-09-14": 5,
+    "2026-09-11": 3,
+    "2026-09-10": 3,
+    "2026-09-03": 9,
+    "2026-08-28": 1,
+    "2026-08-26": 2,
+    "2026-08-25": 1,
+    "2026-08-20": 4,
+    "2026-08-19": 2,
+    "2026-08-18": 6,
+    "2026-08-14": 5,
+    "2026-08-12": 12
+   },
+   "in_flight": [
+    {
+     "branch": "main",
+     "ticket": "",
+     "summary": "",
+     "mr": null,
+     "session": {
+      "account": "main"
+     },
+     "active_at": "2026-11-09T14:02:00+01:00"
+    }
+   ],
+   "health": {
+    "value": "no date",
+    "reason": "no target date",
+    "pinned_until": ""
+   },
+   "milestone": {
+    "name": "1 - Themes (Now)",
+    "done": 2,
+    "of": 5,
+    "target": "",
+    "exit": "",
+    "lane": "now"
+   },
+   "lanes": {
+    "now": [
+     {
+      "ref": "req_072",
+      "title": "Third theme with system light and dark",
+      "items": 5
+     }
+    ],
+    "next": [],
+    "later": []
+   },
+   "ready": [
+    {
+     "ref": "item_200_health_pin_sheet_on_the_overview",
+     "title": "Health pin sheet on the overview",
+     "request": "req_072",
+     "progress": "0%"
+    },
+    {
+     "ref": "item_201_gantt_keeps_sparse_dates_honest",
+     "title": "Gantt keeps sparse dates honest",
+     "request": "req_072",
+     "progress": "0%"
+    },
+    {
+     "ref": "item_202_start_list_skips_running_items",
+     "title": "Start list skips running items",
+     "request": "req_072",
+     "progress": "0%"
+    }
+   ],
+   "mrs": {
+    "open": 0,
+    "mine": 0,
+    "review": 0,
+    "failed": 0
+   },
+   "blocked": 0,
+   "last_activity": "2026-11-07"
+  },
+  {
+   "name": "infra",
+   "short": "infra",
+   "scope": "work",
+   "nest_scope": "work",
+   "kind": "work",
+   "status": "active",
+   "release": {},
+   "road": null,
+   "work": {
+    "2026-11-09": 2,
+    "2026-11-04": 5,
+    "2026-10-30": 8,
+    "2026-10-28": 6,
+    "2026-10-23": 1,
+    "2026-10-20": 8,
+    "2026-10-19": 8,
+    "2026-10-16": 11,
+    "2026-09-28": 3,
+    "2026-09-25": 11,
+    "2026-09-22": 2,
+    "2026-09-11": 3,
+    "2026-09-10": 8,
+    "2026-09-09": 6,
+    "2026-09-03": 5,
+    "2026-09-02": 3,
+    "2026-09-01": 7,
+    "2026-08-31": 5,
+    "2026-08-27": 9,
+    "2026-08-25": 2,
+    "2026-08-24": 10,
+    "2026-08-21": 1,
+    "2026-08-18": 9,
+    "2026-08-14": 12
+   },
+   "in_flight": [
+    {
+     "branch": "chore/dns",
+     "ticket": "",
+     "summary": "",
+     "mr": null,
+     "session": {
+      "account": "main"
+     },
+     "active_at": "2026-11-09T14:02:00+01:00"
+    }
+   ],
+   "health": {
+    "value": "no date",
+    "reason": "no target date",
+    "pinned_until": ""
+   },
+   "milestone": null,
+   "lanes": {
+    "now": [],
+    "next": [],
+    "later": []
+   },
+   "ready": [
+    {
+     "ref": "item_60_health_pin_sheet_on_the_overview",
+     "title": "Health pin sheet on the overview",
+     "request": "req_004",
+     "progress": "0%"
+    },
+    {
+     "ref": "item_61_gantt_keeps_sparse_dates_honest",
+     "title": "Gantt keeps sparse dates honest",
+     "request": "req_004",
+     "progress": "0%"
+    }
+   ],
+   "mrs": {
+    "open": 1,
+    "mine": 1,
+    "review": 0,
+    "failed": 0
+   },
+   "blocked": 0,
+   "last_activity": "2026-11-05"
+  },
+  {
+   "name": "dotfiles",
+   "short": "dots",
+   "scope": "personal",
+   "nest_scope": "personal",
+   "kind": "tool",
+   "status": "active",
+   "release": {},
+   "road": null,
+   "work": {
+    "2026-11-04": 10,
+    "2026-11-02": 12,
+    "2026-10-26": 9,
+    "2026-10-20": 11,
+    "2026-10-13": 1,
+    "2026-10-12": 11,
+    "2026-10-08": 8,
+    "2026-09-30": 2,
+    "2026-09-23": 12,
+    "2026-09-17": 4,
+    "2026-09-16": 11,
+    "2026-09-03": 3,
+    "2026-08-27": 8,
+    "2026-08-26": 5,
+    "2026-08-24": 4,
+    "2026-08-20": 9,
+    "2026-08-19": 8,
+    "2026-08-17": 9,
+    "2026-08-14": 2,
+    "2026-08-12": 8
+   },
+   "in_flight": [],
+   "health": {
+    "value": "no date",
+    "reason": "no target date",
+    "pinned_until": ""
+   },
+   "milestone": null,
+   "lanes": {
+    "now": [],
+    "next": [],
+    "later": []
+   },
+   "ready": [
+    {
+     "ref": "item_30_health_pin_sheet_on_the_overview",
+     "title": "Health pin sheet on the overview",
+     "request": "req_009",
+     "progress": "0%"
+    },
+    {
+     "ref": "item_31_gantt_keeps_sparse_dates_honest",
+     "title": "Gantt keeps sparse dates honest",
+     "request": "req_009",
+     "progress": "0%"
+    },
+    {
+     "ref": "item_32_start_list_skips_running_items",
+     "title": "Start list skips running items",
+     "request": "req_009",
+     "progress": "0%"
+    },
+    {
+     "ref": "item_33_phone_reader_for_one_project",
+     "title": "Phone reader for one project",
+     "request": "req_009",
+     "progress": "0%"
+    },
+    {
+     "ref": "item_34_roadmap_lanes_follow_the_milestone",
+     "title": "Roadmap lanes follow the milestone",
+     "request": "req_009",
+     "progress": "0%"
+    }
+   ],
+   "mrs": {
+    "open": 0,
+    "mine": 0,
+    "review": 0,
+    "failed": 0
+   },
+   "blocked": 0,
+   "last_activity": "2026-11-06"
+  },
+  {
+   "name": "notes",
+   "short": "notes",
+   "scope": "work",
+   "nest_scope": "work",
+   "kind": "notes",
+   "status": "active",
+   "release": {},
+   "road": null,
+   "work": {
+    "2026-11-09": 9,
+    "2026-11-05": 5,
+    "2026-11-04": 4,
+    "2026-11-03": 2,
+    "2026-11-02": 9,
+    "2026-10-30": 6,
+    "2026-10-29": 11,
+    "2026-10-28": 2,
+    "2026-10-26": 8,
+    "2026-10-23": 3,
+    "2026-10-22": 8,
+    "2026-10-20": 12,
+    "2026-10-19": 6,
+    "2026-10-16": 2,
+    "2026-10-14": 6,
+    "2026-10-12": 4,
+    "2026-10-07": 6,
+    "2026-10-06": 7,
+    "2026-10-02": 6,
+    "2026-09-28": 1,
+    "2026-09-24": 3,
+    "2026-09-23": 5,
+    "2026-09-22": 6,
+    "2026-09-21": 6,
+    "2026-09-17": 1,
+    "2026-09-10": 12,
+    "2026-09-09": 12,
+    "2026-09-08": 10,
+    "2026-09-03": 1,
+    "2026-09-01": 3,
+    "2026-08-31": 6,
+    "2026-08-28": 5,
+    "2026-08-25": 11,
+    "2026-08-24": 8,
+    "2026-08-21": 7,
+    "2026-08-20": 11,
+    "2026-08-19": 4,
+    "2026-08-18": 8,
+    "2026-08-17": 8,
+    "2026-08-12": 3
+   },
+   "in_flight": [],
+   "health": {
+    "value": "no date",
+    "reason": "no target date",
+    "pinned_until": ""
+   },
+   "milestone": null,
+   "lanes": {
+    "now": [],
+    "next": [],
+    "later": []
+   },
+   "ready": [],
+   "mrs": {
+    "open": 0,
+    "mine": 0,
+    "review": 0,
+    "failed": 0
+   },
+   "blocked": 0,
+   "last_activity": "2026-11-09"
+  },
+  {
+   "name": "mobile",
+   "short": "mobile",
+   "scope": "work",
+   "nest_scope": "work",
+   "kind": "work",
+   "status": "active",
+   "release": {},
+   "road": null,
+   "work": {
+    "2026-09-29": 3,
+    "2026-09-25": 4,
+    "2026-09-22": 1,
+    "2026-09-11": 5,
+    "2026-09-02": 4,
+    "2026-08-24": 7,
+    "2026-08-17": 7
+   },
+   "in_flight": [],
+   "health": {
+    "value": "idle",
+    "reason": "no activity for 41 days",
+    "pinned_until": ""
+   },
+   "milestone": null,
+   "lanes": {
+    "now": [],
+    "next": [],
+    "later": []
+   },
+   "ready": [],
+   "mrs": {
+    "open": 0,
+    "mine": 0,
+    "review": 0,
+    "failed": 0
+   },
+   "blocked": 0,
+   "last_activity": "2026-09-29"
+  },
+  {
+   "name": "game",
+   "short": "game",
+   "scope": "personal",
+   "nest_scope": "personal",
+   "kind": "game",
+   "status": "active",
+   "release": {},
+   "road": null,
+   "work": {
+    "2026-09-14": 11,
+    "2026-09-11": 12,
+    "2026-09-07": 1,
+    "2026-09-04": 3,
+    "2026-08-28": 5,
+    "2026-08-24": 5,
+    "2026-08-14": 5
+   },
+   "in_flight": [],
+   "health": {
+    "value": "idle",
+    "reason": "no activity for 52 days",
+    "pinned_until": ""
+   },
+   "milestone": null,
+   "lanes": {
+    "now": [],
+    "next": [],
+    "later": []
+   },
+   "ready": [
+    {
+     "ref": "item_5_health_pin_sheet_on_the_overview",
+     "title": "Health pin sheet on the overview",
+     "request": "req_001",
+     "progress": "0%"
+    }
+   ],
+   "mrs": {
+    "open": 0,
+    "mine": 0,
+    "review": 0,
+    "failed": 0
+   },
+   "blocked": 0,
+   "last_activity": "2026-09-18"
+  }
+ ],
+ "strip": {
+  "health": {
+   "late": 1,
+   "at risk": 1,
+   "on time": 1,
+   "no date": 4,
+   "idle": 2
+  },
+  "in_flight": 8,
+  "ready": 28,
+  "blocked": 1
+ }
+}

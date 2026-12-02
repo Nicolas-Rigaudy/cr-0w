@@ -92,7 +92,7 @@ export function Link({ href, onClick, resume, ...rest }: AnchorHTMLAttributes<HT
 }
 
 export type Route =
-  | { tab: 'home' | 'desk' | 'ops' | 'inbox' | 'mrs' | 'agenda' | 'reports' }
+  | { tab: 'home' | 'projects' | 'desk' | 'ops' | 'inbox' | 'mrs' | 'agenda' | 'reports' }
   | { tab: 'chat'; target: ChatTarget }
   // A brick page (nest/pages/<key>.tsx, item_267).
   | { tab: 'brick'; key: string }
@@ -117,7 +117,7 @@ export function match(path: string, brickPages: readonly string[] = BRICK_PAGE_K
   const u = /^\/usage(?:\/([^/]+))?$/.exec(p)
   if (u) return u[1] ? { tab: 'usage', account: decodeURIComponent(u[1]) } : { tab: 'usage' }
   const key = p.slice(1)
-  if (['desk', 'ops', 'inbox', 'mrs', 'agenda', 'reports'].includes(key)) return { tab: key as 'desk' }
+  if (['projects', 'desk', 'ops', 'inbox', 'mrs', 'agenda', 'reports'].includes(key)) return { tab: key as 'desk' }
   if (key === 'settings') return { tab: 'settings' }
   if (brickPages.includes(key)) return { tab: 'brick', key }
   return { tab: 'missing' }

@@ -48,3 +48,36 @@
   --display-case: uppercase;
   color-scheme: dark;
 }
+
+/* Light register, from the approved Projects boards (item_328, modern light). */
+[data-theme='modern'][data-mode='light'] {
+  --bg: #dce0e8;
+  --fg: #363a4f;
+  --dim: #4c4f69;
+  --sub: #5a5d74;
+  --panel: rgba(239, 241, 245, 0.92);
+  --panel-solid: #eff1f5;
+  --line: #c4c8d4;
+  --row: #e6e9ef;
+  --btn: #e6e9ef;
+  --well: #e6e9ef;
+  --ph: #363a4f;
+  --accent: #7a2fd6;
+  --accent-ink: #eff1f5;
+  --accent-soft: #e6dcf8;
+  --logo: #1e5ad6;
+  --logo-lp: #7a2fd6;
+  --hdr: rgba(239, 241, 245, 0.92);
+  --c-w: #1e5ad6;
+  --c-n: #e8a33a;
+  --n-ink: #2a2112;
+  --c-f: #c8102e;
+  --c-d: #2e7d1f;
+  --c-b: #1e5ad6;
+  --c-q: #5f6278;
+  --c-s: #5f6278;
+  --c-t: #0f7f74;
+  --c-o: #c24e0a;
+  --focus: #1e5ad6;
+  color-scheme: light;
+}

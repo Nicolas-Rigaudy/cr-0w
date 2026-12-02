@@ -11,13 +11,14 @@ const bar = (path: string) => barTab(screenTab(match(path)))
 describe('phone tab bar B', () => {
   it('highlights the matching tab for the four bar screens', () => {
     expect(bar('/')).toBe('home')
+    expect(bar('/projects')).toBe('projects')
     expect(bar('/desk')).toBe('desk')
     expect(bar('/ops')).toBe('ops')
     expect(bar('/missions')).toBe('ops')
-    expect(bar('/inbox')).toBe('inbox')
   })
 
-  it('highlights More while MRs, Agenda or Reports is open', () => {
+  it('highlights More while Inbox, MRs, Agenda or Reports is open', () => {
+    expect(bar('/inbox')).toBe('more')
     expect(bar('/mrs')).toBe('more')
     expect(bar('/agenda')).toBe('more')
     expect(bar('/reports')).toBe('more')
@@ -41,7 +42,7 @@ describe('phone tab bar B', () => {
   })
 
   it('keeps today\'s bar and More with no nest config', () => {
-    expect(splitBar(NAV)).toEqual({ bar: ['home', 'desk', 'ops', 'inbox'], more: ['mrs', 'agenda', 'reports'] })
+    expect(splitBar(NAV)).toEqual({ bar: ['home', 'projects', 'desk', 'ops'], more: ['inbox', 'mrs', 'agenda', 'reports'] })
     expect([...NAV].sort()).toEqual(TABS.map((t) => t.key).sort())
   })
 })

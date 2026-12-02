@@ -36,6 +36,8 @@ const PORT = Number(process.env.SHOTS_PORT) || 4317 // another worktree may be s
 const SIZES = tabs ? { cover: [368, 812], inner: [707, 691] } : { cover: [368, 812], inner: [707, 691], laptop: [1440, 900] }
 const SCREENS = {
   home: '/',
+  projects: '/projects', // health groups, road, gantt and start list (item_329)
+  'projects-detail': '/projects?p=cr-0w', // the phone project detail (item_329)
   missions: '/missions',
   detail: '/missions/20261109-build-inbox-filters',
   inbox: '/inbox',

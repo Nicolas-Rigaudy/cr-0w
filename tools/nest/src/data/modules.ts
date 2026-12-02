@@ -39,7 +39,7 @@ export interface Modules {
 }
 
 // Pages that hold the core screens: they show whatever bricks are off.
-export const CORE_PAGES: ReadonlySet<string> = new Set(['home', 'desk', 'ops', 'inbox', 'agenda', 'reports'])
+export const CORE_PAGES: ReadonlySet<string> = new Set(['home', 'projects', 'desk', 'ops', 'inbox', 'agenda', 'reports'])
 
 // Core sections of off bricks. Nest does not ask core for them.
 export function offSections(m: Modules | null): ReadonlySet<string> {

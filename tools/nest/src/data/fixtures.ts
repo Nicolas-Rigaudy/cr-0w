@@ -11,6 +11,7 @@ import stateWeek from '../../fixtures/states/agenda-week.json'
 import stateReports from '../../fixtures/states/reports.json'
 import stateJobs from '../../fixtures/states/jobs.json'
 import stateReviews from '../../fixtures/states/reviews.json'
+import statePortfolio from '../../fixtures/states/portfolio.json'
 import { ApiError } from './api'
 import { fixtureButler, type ButlerMsg } from './butler'
 import type { ChatTarget, ConversationPage, Entry, PageAsk } from './conversation'
@@ -37,8 +38,9 @@ type LiveData = Partial<Record<SectionName, unknown>>
 // The MRs board (item_225) also carries the fields crow-mrs does not serve yet (src/data/mrs.ts).
 // The Agenda (item_226) adds crow-today `week` and dated crow-checks rows.
 // Reports (item_258): settled AFK reports, rollups and retros; jobs carries the retro routine.
+// Projects (item_329): one card per health, generic names.
 const LIVE: LiveData = {
-  ...stateLive, work: stateWork, mrs: stateMrs, reports: stateReports, jobs: stateJobs,
+  ...stateLive, work: stateWork, mrs: stateMrs, reports: stateReports, jobs: stateJobs, portfolio: statePortfolio,
   today: { ...stateLive.today, week: stateWeek.week },
   checks: { ...stateLive.checks, rows: [...stateLive.checks.rows, ...stateWeek.checks] },
 }
@@ -170,6 +172,22 @@ function fixtureActions(data: LiveData, bodies: Map<SectionName, SectionBody>, n
       const p = await this.itemPrompt(project, ref)
       const r = await this.start({ project, account, prompt: p.prompt })
       return { ...r, message: `${r.message}; ${p.short} In progress` }
+    },
+    // item_329: pin or unpin a card's health like crow-portfolio (7 days, 409 with no pin).
+    async pinHealth(project, health, reason) {
+      const pf = data.portfolio as { projects: { name: string; health: { value: string; reason?: string; pinned_until?: string } }[] }
+      const c = pf.projects.find((p) => p.name === project)
+      if (!c) throw new ApiError(400, `no project ${project}`)
+      const until = new Date(now.getTime() + 7 * 24 * 3600 * 1000).toISOString().slice(0, 10)
+      set('portfolio', { ...pf, projects: pf.projects.map((p) => (p === c ? { ...p, health: { value: health, reason, pinned_until: until } } : p)) })
+      return reply('pin', `${project} ${health}`, { text: reason, project, message: `${project} pinned ${health} until ${until}` })
+    },
+    async unpinHealth(project) {
+      const pf = data.portfolio as { projects: { name: string; health: { value: string; reason?: string; pinned_until?: string } }[] }
+      const c = pf.projects.find((p) => p.name === project)
+      if (!c?.health.pinned_until) throw new ApiError(409, `${project} has no pinned health`)
+      set('portfolio', { ...pf, projects: pf.projects.map((p) => (p === c ? { ...p, health: { value: 'no date', reason: 'pin removed', pinned_until: '' } } : p)) })
+      return reply('unpin', project, { project, message: `${project} unpinned` })
     },
     async dispatch(r) {
       const d = dispatch()
@@ -610,7 +628,7 @@ function fixtureChanges(cwd: string): Changes | undefined {
 export const FIXTURE_KNOWN: NestKnown = {
   themes: [...nestThemes],
   heroes: ['holotable', 'none', ...Object.keys(brickHeroes)],
-  pages: ['home', 'desk', 'ops', 'inbox', 'mrs', 'agenda', 'reports', ...brickPages.map((p) => p.key)],
+  pages: ['home', 'projects', 'desk', 'ops', 'inbox', 'mrs', 'agenda', 'reports', ...brickPages.map((p) => p.key)],
 }
 
 type NestYaml = Record<'theme' | 'hero' | 'pages', unknown>

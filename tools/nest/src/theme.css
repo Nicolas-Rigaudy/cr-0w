@@ -1921,6 +1921,96 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
   .reports.r-lp .rrow .rs { flex-basis: auto; }
 }
 
+/* Projects (item_329, board B3): groups left, the picked project right. Tokens only. */
+.projects { font-size: 12px; line-height: 1.45; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.projects .phead { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.projects .phead h1 { margin: 0; font: 400 20px var(--font-display); letter-spacing: 0.06em; }
+.projects .pstrip { margin-left: auto; color: var(--sub); font: 12px var(--font-head); letter-spacing: 0.04em; }
+.projects .psaid { color: var(--sub); font: 11px var(--font-head); }
+.projects .psaid.c-f { color: var(--c-f); }
+.projects .n { margin-left: 6px; color: var(--sub); font: 400 11px var(--font-head); letter-spacing: 0.04em; text-transform: none; }
+.projects .ptag { --h: var(--c-q); flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; padding: 2px 7px; border-radius: 4px; background: var(--h); color: var(--bg); border: 1px solid var(--h); font: 700 10.5px var(--font-head); letter-spacing: 0.06em; }
+.projects .ptag.c-f { --h: var(--c-f); } .projects .ptag.c-n { --h: var(--c-n); } .projects .ptag.c-d { --h: var(--c-d); } .projects .ptag.c-q { --h: var(--c-q); }
+.projects .ptag.c-n { color: var(--n-ink, var(--bg)); }
+.projects .ptag.c-s { background: none; color: var(--dim); border-color: var(--line); font-weight: 400; }
+.projects :is(.prow, .psrow) > .ptag { min-width: 58px; box-sizing: border-box; }
+.projects .ptagb { all: unset; cursor: pointer; display: inline-flex; border-radius: 4px; }
+.projects .ptagb:focus-visible, .projects .prow:focus-visible, .projects .mback:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.projects .ppane { background: var(--panel-solid, var(--panel)); border: 1px solid var(--line); border-radius: var(--r-pn); clip-path: var(--clip-pn); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; }
+.projects .pph { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.projects .pph h2 { margin: 0; font: 700 15px var(--font-head); }
+.projects .pord { color: var(--accent); font: 11px var(--font-head); letter-spacing: 0.04em; }
+.projects .plist { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.projects .pgrp { display: flex; flex-direction: column; }
+.projects .pgh { font: 700 12px var(--font-head); padding: 6px 4px 4px; border-bottom: 1px solid var(--line); }
+.projects .pgh::first-letter { text-transform: uppercase; }
+.projects .prow { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 12px; min-width: 0; padding: 7px 10px; border-bottom: 1px solid var(--line); font-family: var(--font-head); }
+.projects .prow:hover { background: var(--row); }
+.projects .prow.on { background: var(--accent-soft); }
+.projects .pbody { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.projects .pnm { font-weight: 700; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.projects .psub { color: var(--sub); font: 11.5px var(--font-head); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.projects .pspark { flex: none; width: 72px; height: 20px; }
+.projects .pspark polyline { fill: none; stroke: var(--fg); stroke-width: 1.4; vector-effect: non-scaling-stroke; }
+.projects .pdet { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.projects .pdh { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.projects .pdn { margin: 0; font: 700 18px var(--font-head); overflow-wrap: anywhere; }
+.projects .pchip { border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; color: var(--sub); font: 11px var(--font-head); }
+.projects .popen { margin-left: auto; min-height: 28px; padding: 0 10px; font: 600 11.5px var(--font-head); color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); border-color: transparent; }
+.projects .phero { margin: 0; font: 700 20px/1.25 var(--font-head); }
+.projects .phero em { font-style: normal; text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 4px; color: var(--fg); }
+.projects .phero em.c-f { text-decoration-color: var(--c-f); } .projects .phero em.c-n { text-decoration-color: var(--c-n); } .projects .phero em.c-d { text-decoration-color: var(--c-d); } .projects .phero em.c-q, .projects .phero em.c-s { text-decoration-color: var(--c-q); }
+.projects .pwhy { margin: 0; color: var(--sub); font: 12.5px var(--font-head); }
+.projects .psh { margin: 4px 0 6px; font: 700 14px var(--font-head); display: flex; align-items: baseline; }
+.projects .pgantt { --gt: 34%; position: relative; display: flex; flex-direction: column; gap: 4px; padding-top: 38px; font: 12px var(--font-head); overflow: hidden; }
+.projects .gax { position: absolute; top: 0; left: var(--gt); right: 0; height: 18px; border-bottom: 1px solid var(--line); }
+.projects .gtk { position: absolute; transform: translateX(4px); color: var(--sub); font-size: 11px; }
+.projects .grow { display: flex; align-items: center; min-height: 24px; }
+.projects .gtl { flex: 0 0 var(--gt); padding-right: 8px; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.projects .grow.done .gtl { color: var(--sub); }
+.projects .gtrack { position: relative; flex: 1; align-self: stretch; }
+.projects .ggrid { position: absolute; top: 0; bottom: 0; border-left: 1px solid color-mix(in srgb, var(--line) 50%, transparent); }
+.projects .gbar, .projects .grest { position: absolute; top: 5px; height: 14px; border-radius: 4px; }
+.projects .gbar { background: color-mix(in srgb, var(--accent) 80%, transparent); }
+.projects .grest { background: color-mix(in srgb, var(--accent) 25%, transparent); }
+.projects .gl { position: absolute; top: 3px; margin-left: 6px; white-space: nowrap; color: var(--sub); font-size: 11.5px; }
+.projects .gl.gdim { color: var(--dim); }
+.projects .gl.gleft { margin-left: 0; transform: translateX(calc(-100% - 6px)); }
+.projects .gnow { position: absolute; top: 18px; bottom: 0; border-left: 2px solid var(--c-w); pointer-events: none; }
+.projects .gnow::before { content: ''; position: absolute; top: -7px; left: -6px; border: 5px solid transparent; border-top: 7px solid var(--c-w); }
+.projects .gtarget { position: absolute; top: 18px; bottom: 0; border-left: 1px dashed var(--c-n); pointer-events: none; }
+.projects .gtarget span { position: absolute; top: 2px; left: 4px; white-space: nowrap; color: var(--c-n); font-size: 11px; }
+.projects .gtarget.gpast span { left: auto; right: 4px; }
+.projects .gbar.gdone { background: color-mix(in srgb, var(--sub) 55%, transparent); }
+.projects .pstart ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.projects .psrow { display: flex; align-items: center; gap: 12px; padding: 10px; border-bottom: 1px solid var(--line); font-family: var(--font-head); }
+.projects .psrow.next { background: var(--accent-soft); border-radius: var(--r-row); }
+.projects .pi { flex: none; width: 18px; text-align: center; color: var(--sub); }
+.projects .psrow .btn.sm { flex: none; min-height: 28px; padding: 0 12px; font: 600 12px var(--font-head); }
+.projects .plegend { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--sub); font: 11.5px var(--font-head); }
+.projects .plegend span { display: inline-flex; align-items: center; gap: 8px; }
+.projects .mback { all: unset; cursor: pointer; color: var(--sub); font: 11px var(--font-head); letter-spacing: 0.06em; min-height: 32px; display: flex; align-items: center; }
+.projects .empty { white-space: normal; }
+.ppin .seg { flex-wrap: wrap; }
+/* Phone (board B3 phone): full-width seg, the grouped list, the detail as its own page. */
+.projects.p-ph { padding: 12px 10px 16px; }
+.projects.p-ph .phead h1 { font-size: 22px; }
+.projects.p-ph .pseg { display: flex; }
+.projects.p-ph .pseg button { flex: 1; min-height: 36px; }
+.projects.p-ph .plist { background: var(--panel-solid, var(--panel)); border: 1px solid var(--line); border-radius: var(--r-pn); clip-path: var(--clip-pn); padding: 4px 8px; }
+.projects.p-ph .pdet { background: var(--panel-solid, var(--panel)); border: 1px solid var(--line); border-radius: var(--r-pn); clip-path: var(--clip-pn); padding: 12px 10px; }
+.projects.p-ph .prow { min-height: 52px; padding: 7px 4px; }
+.projects.p-ph .phero { font-size: 17px; }
+.projects.p-ph .pgantt { --gt: 40%; }
+.projects.p-ph .popen { margin-left: 0; }
+@media (min-width: 1100px) {
+  .projects.p-lp { padding: 16px 20px; flex: 1; height: 100%; min-height: 0; max-width: var(--page-max); margin: 0 auto; width: 100%; box-sizing: border-box; }
+  .projects.p-lp .phead h1 { font-size: 26px; }
+  .projects.p-lp .pgrid { display: grid; grid-template-columns: 0.75fr 1fr; grid-template-rows: minmax(0, 1fr); gap: 14px; flex: 1; min-height: 0; }
+  .projects.p-lp .pleft .plist { overflow-y: auto; }
+  .projects.p-lp .pright { overflow-y: auto; padding: 14px 16px; }
+}
+
 /* Settings (item_284, board D): panes in a window on laptop, a pane list on phone. Tokens only. */
 .set-sl { font: 600 11px var(--font-head); letter-spacing: 0.14em; text-transform: uppercase; color: var(--sub); margin: 20px 0 8px; }
 .set-card { display: flex; flex-direction: column; background: var(--row); border: 1px solid var(--line); border-radius: var(--r-card); clip-path: var(--clip-pn); }

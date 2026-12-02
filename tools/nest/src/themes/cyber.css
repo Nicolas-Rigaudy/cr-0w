@@ -3,13 +3,14 @@
 [data-theme='cyber'] {
   /* Netrunner register (archeotech cyberdeck tokens, item_161): near-black base, cyan the one light hue. */
   --bg: #05070c;
-  --bg-image: none;
+  --bg-image: repeating-linear-gradient(0deg, rgba(46,242,255,.05) 0 1px, transparent 1px 3px),
+    linear-gradient(rgba(46,242,255,.045) 1px, transparent 1px) 0 0 / 100% 24px;
   --scan: none;
   --fg: #e2f4ff;
   --dim: #8fb3c3;
   --sub: #7fa3b3;
-  --panel: rgba(9, 18, 24, 0.92);
-  --panel-solid: #070d12;
+  --panel: rgba(8, 17, 26, 0.94);
+  --panel-solid: #08111a;
   --line: #1d3a46;
   --row: #0b1820;
   --btn: #0b1820;
@@ -48,3 +49,54 @@
   --font-body: 'Oxanium', sans-serif;
   --body-size: 13px;
 }
+
+/* Light register, from the approved Projects boards (item_328, cyber-a light). */
+[data-theme='cyber'][data-mode='light'] { --bg-image: repeating-linear-gradient(0deg, rgba(0,120,138,.06) 0 1px, transparent 1px 3px), linear-gradient(rgba(0,120,138,.07) 1px, transparent 1px) 0 0 / 100% 24px;
+  --bg: #d9e4e9;
+  --fg: #0a1a22;
+  --dim: #24414e;
+  --sub: #365563;
+  --panel: rgba(241, 246, 248, 0.94);
+  --panel-solid: #f1f6f8;
+  --line: #b3c7d0;
+  --row: #e4edf1;
+  --btn: #e4edf1;
+  --well: #e4edf1;
+  --ph: #0a1a22;
+  --ph-line: #b3c7d0;
+  --logo-glow: none;
+  --chrome: #b3c7d0;
+  --c-quiet: #8a1fd6;
+  --chrome-text: #00788a;
+  --accent: #8a1fd6;
+  --accent-ink: #f1f6f8;
+  --accent-soft: #ecdcf9;
+  --logo: #00788a;
+  --logo-lp: #00788a;
+  --hdr: #f1f6f8;
+  --c-w: #00788a;
+  --c-n: #f0a000;
+  --n-ink: #1c1300;
+  --c-f: #c8102e;
+  --c-d: #0b7044;
+  --c-b: #1e5ad6;
+  --c-q: #57717d;
+  --c-s: #57717d;
+  --focus: #00788a;
+  color-scheme: light;
+}
+
+/* Projects page (item_329), board B3. Base theme.css draws the neutral chart; this theme's own language here.
+   Scoped .desk.projects so it outranks the cyber .desk rules that load later in theme.css. */
+[data-theme='cyber'] .desk.projects { text-transform: lowercase; } /* beats the cyber .desk reset in theme.css */
+[data-theme='cyber'] .desk.projects :is(.ptag, .ptagb, .btn, .popen, .pchip, .pseg button) { border-radius: 0; clip-path: var(--clip-btn); }
+[data-theme='cyber'] .desk.projects .psh .n::before { content: '//'; }
+[data-theme='cyber'] .desk.projects .popen { background: var(--accent-soft); color: var(--accent); letter-spacing: 0.02em; }
+[data-theme='cyber'] .desk.projects .psrow.next, [data-theme='cyber'] .desk.projects .prow { border-radius: 0; }
+[data-theme='cyber'] .desk.projects .gbar { border-radius: 0; background: repeating-linear-gradient(0deg, color-mix(in srgb, var(--accent) 60%, transparent) 0 1px, transparent 1px 4px); border: 1px solid var(--accent); box-sizing: border-box; }
+[data-theme='cyber'] .desk.projects .gbar.gdone { border-color: color-mix(in srgb, var(--fg) 55%, transparent); background: repeating-linear-gradient(0deg, color-mix(in srgb, var(--fg) 35%, transparent) 0 1px, transparent 1px 4px); }
+[data-theme='cyber'] .desk.projects .grest { border-radius: 0; }
+[data-theme='cyber'] .desk.projects .ptag { text-transform: none; }
+[data-theme='cyber'] .desk.projects .pgh::first-letter { text-transform: lowercase; }
+[data-theme='cyber'] .desk.projects :is(.btn, .popen) { text-transform: lowercase; letter-spacing: 0.02em; }
+[data-theme='cyber'] .desk.projects .grest { background: transparent; border: 1px dashed color-mix(in srgb, var(--fg) 55%, transparent); box-sizing: border-box; }

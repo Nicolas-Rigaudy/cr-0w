@@ -60,6 +60,7 @@
   --c-t: #b99cf2;
   --c-o: #e8a06a;
   --tag-ink: #121214;
+  --n-fill-ink: #121214;
   --focus: #ecebe6;
   --font-display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
   --font-head: 'Barlow Condensed', 'Arial Narrow', sans-serif;
@@ -1680,3 +1681,13 @@
 [data-theme='gundam'] .og-m .mg-fd .ac .btn { flex: 1; min-height: 44px; }
 [data-theme='gundam'] .og-m .mg-send { flex-direction: column; align-items: stretch; }
 [data-theme='gundam'] .og-m .mg-send .btn { min-height: 44px; margin-left: 0; }
+
+/* Projects page (item_329), board B3. Base theme.css draws the neutral chart; this theme's own language here. */
+[data-theme='gundam'] .projects .ptag { border: 0; border-radius: 0; clip-path: var(--clip-btn); padding: 4px 7px; color: var(--tag-ink); font: 700 12px / 1.2 var(--font-num); letter-spacing: 0.02em; }
+[data-theme='gundam'] .projects .ptag.c-n { background: var(--c-n-fill); color: var(--n-fill-ink); }
+[data-theme='gundam'] .projects .ptag.c-s { background: none; color: var(--dim); box-shadow: inset 0 0 0 1px var(--line); font-weight: 400; }
+[data-theme='gundam'] .projects .phero em.c-n { text-decoration-color: var(--c-n-fill); }
+[data-theme='gundam'] .projects :is(.gbar, .grest) { border-radius: 3px; }
+[data-theme='gundam'] .projects .gbar { background: repeating-linear-gradient(135deg, var(--accent) 0 3px, color-mix(in srgb, var(--accent) 45%, transparent) 3px 6px); }
+[data-theme='gundam'] .projects .gbar.gdone { background: repeating-linear-gradient(0deg, color-mix(in srgb, var(--fg) 35%, transparent) 0 1px, transparent 1px 4px); border: 1px solid color-mix(in srgb, var(--fg) 55%, transparent); box-sizing: border-box; }
+[data-theme='gundam'] .projects .grest { background: transparent; border: 1px dashed color-mix(in srgb, var(--fg) 55%, transparent); box-sizing: border-box; }

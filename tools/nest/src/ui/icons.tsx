@@ -6,6 +6,7 @@ export interface Tab { key: TabKey; label: string; path: string; icon: ReactNode
 
 export const TABS: Tab[] = [
   { key: 'home', label: 'Home', path: '/', icon: <path d="M3 10 11 3l8 7v9h-5v-6H8v6H3Z" /> },
+  { key: 'projects', label: 'Projects', path: '/projects', icon: <><path d="M3 5h16M3 11h16M3 17h16" /><path d="M5 5h6M5 11h10M5 17h3" strokeWidth="3" /></> },
   { key: 'desk', label: 'Desk', path: '/desk', icon: <><rect x="2.5" y="4" width="17" height="13" rx="2" /><path d="M6 9l3 2-3 2M11 14h5" /></> },
   { key: 'ops', label: 'Ops', path: '/ops', icon: <><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="12" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="12" width="7" height="7" rx="1.5" /><rect x="12" y="12" width="7" height="7" rx="1.5" /></> },
   { key: 'inbox', label: 'Inbox', path: '/inbox', icon: <><path d="M3 12 5.5 4h11L19 12v6H3Z" /><path d="M3 12h5l1 2h4l1-2h5" /></> },
@@ -24,7 +25,7 @@ export const SETTINGS_ICON: ReactNode = (
 export const PANE_ICONS: Record<'look' | 'pages' | 'modules' | 'general', ReactNode> = {
   look: <><circle cx="11" cy="11" r="8" /><path d="M11 3a8 8 0 0 1 0 16Z" fill="currentColor" /></>,
   pages: <path d="M4 6h14M4 11h14M4 16h14" />,
-  modules: TABS[2].icon,
+  modules: TABS.find((t) => t.key === 'ops')!.icon,
   general: SETTINGS_ICON,
 }
 

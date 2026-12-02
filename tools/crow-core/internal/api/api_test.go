@@ -189,6 +189,7 @@ func TestResponseFixtures(t *testing.T) {
 		"state-checks":        {path: "/api/state/checks"},
 		"state-projects":      {path: "/api/state/projects"},
 		"state-work":          {path: "/api/state/work"},
+		"state-portfolio":     {path: "/api/state/portfolio"},
 		"state-ops":           {path: "/api/state/ops?day=2026-11-10"},
 		"state-ops-week":      {path: "/api/state/ops?week=2026-W46"},
 		"error-ops-bad-week":  {path: "/api/state/ops?week=2026-46"},

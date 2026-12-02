@@ -19,11 +19,13 @@ export function scopeChip(m: ScopeMode) {
 // Scope of one thing; both shows under every mode, undefined = unknown, shown under all only.
 export type Side = 'work' | 'perso' | 'both' | undefined
 
+type PortfolioScope = { nest_scope?: string; scope?: string }
+const sideOf = (s?: string): Side => s === 'work' ? 'work' : s === 'personal' ? 'perso' : s === 'both' ? 'both' : undefined
+
 // Nest scope of a project (nest_scope, else scope): work, personal is perso, both, anything else unknown.
 export function projectSide(name: string, registry: RegProject[]): Side {
   const p = registry.find((x) => x.name === name)
-  const s = p?.nest_scope || p?.scope
-  return s === 'work' ? 'work' : s === 'personal' ? 'perso' : s === 'both' ? 'both' : undefined
+  return sideOf(p?.nest_scope || p?.scope)
 }
 
 // Mission scope: work is work, personal is perso. A crow mission takes its hub
@@ -92,7 +94,7 @@ const mailIn = (b: SectionBody, key: string, side: Side, mode: ScopeMode) =>
 // MRs and the Today calendar are not per project and stay whole.
 export function scopeSnapshot(s: Snapshot, mode: ScopeMode): Snapshot {
   if (mode === 'all') return s
-  const { projects, dispatch, sessions, today, work, ready, mrs } = s.sections
+  const { projects, dispatch, sessions, today, work, ready, mrs, portfolio } = s.sections
   const registry = arr<RegProject>(projects, 'projects')
   const reg = registryOf(projects)
   const items = workOf(work)
@@ -111,6 +113,8 @@ export function scopeSnapshot(s: Snapshot, mode: ScopeMode): Snapshot {
       sessions: withLists(sessions, { sessions: f.parked }),
       mrs: withLists(mrs, Object.fromEntries(['mrs', 'merged', 'branches'].map((k) => [k, arr<MrSide>(mrs, k).filter((m) => keep(mode, mrSide(m, reg)))]))),
       ready: withLists(ready, { items: arr<ReadyItem>(ready, 'items').filter((i) => keep(mode, projectSide(i.project, reg))) }),
+      // A portfolio card carries its own scope (item_329); the page counts its strip from the cards it gets.
+      portfolio: portfolio && withLists(portfolio, { projects: arr<PortfolioScope>(portfolio, 'projects').filter((p) => keep(mode, sideOf(p.nest_scope || p.scope))) }),
       work: items ? { ...work, data: items.filter((w) => keep(mode, workSide(w, reg, s.missions))) } : work,
       today: withLists(today, {
         flagged: mailIn(today, 'flagged', TODAY_MAIL_SIDE, mode),
