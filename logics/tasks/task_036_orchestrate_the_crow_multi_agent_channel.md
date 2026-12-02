@@ -4,7 +4,7 @@
 > Status: Ready
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 10%
+> Progress: 20%
 > Complexity: Medium
 > Theme: Implementation delivery
 > Reminder: Update status/understanding/confidence/progress and linked request/backlog references when you edit this doc.
@@ -22,7 +22,7 @@
 # Plan
 - [x] 1. 1. Agent messages never stand in for owner approval (guardrail first).
 - [ ] 2. 2. Send to sessions through the cdx channel.
-- [ ] 3. 3. Agent state from cdx agents.
+- [x] 3. 3. Agent state from cdx agents.
 - [ ] 4. 4. Run signals and stalls in the inbox.
 - [ ] 5. 5. Hub session as the supervisor that receives events (needs 1, 2, 3).
 - [ ] 6. 6. Hub and repo sessions talk both ways (needs 1, 2).
@@ -57,7 +57,7 @@
 # AC Traceability
 - request-AC4 -> `item_333_agent_messages_never_stand_in_for_owner_approval`. Proof: implemented in 920b2c0; validated with `python -m pytest -q tests/test_crow_approval.py`.
 - request-AC1 -> `item_334_send_to_sessions_through_the_cdx_channel`. Proof deferred to slice closeout.
-- request-AC2 -> `item_335_agent_state_from_cdx_agents`. Proof deferred to slice closeout.
+- request-AC2 -> `item_335_agent_state_from_cdx_agents`. Proof: implemented in 6c007e4 and 7278434; validated with `python -m pytest -q tests/test_cdx_agent_state.py` and `go test ./...` in crow-deck and crow-core.
 - request-AC3 -> `item_336_run_signals_and_stalls_in_the_inbox`. Proof deferred to slice closeout.
 - request-AC5 -> `item_337_hub_session_as_the_supervisor_that_receives_events`. Proof deferred to slice closeout.
 - request-AC6 -> `item_338_hub_and_repo_sessions_talk_both_ways`. Proof deferred to slice closeout.
