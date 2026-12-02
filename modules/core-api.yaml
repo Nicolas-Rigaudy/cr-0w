@@ -3,22 +3,26 @@ name: core-api
 summary: "crow-core: store, inbox, missions, butler, every /api route and the contract."
 default: true
 requires: []
-scripts: [crow-contract, crow_contract.py]
+scripts: [crow-butler-guard, crow-contract, crow_contract.py]
 skills: []
 hub_skills: []
 skill_lists: []
 runbooks: [core-service, mission-e2e-scratch]
 claude_hooks: []
 git_hooks: []
-core_sections: [sessions, dispatch, usage, projects, accounts, ready, jobs]
+core_sections: [sessions, dispatch, usage, projects, accounts, ready, portfolio, jobs]
 core_routes:
   - GET /api/butler/{conv}
   - POST /api/butler/{conv}/say
   - POST /api/butler/{conv}/clear
+  - POST /api/butler/{conv}/permission
+  - POST /api/butler/{conv}/ask/{id}
   - POST /api/routines/{unit}/{verb}
   - GET /api/sessions/{pid}/conversation
   - GET /api/missions/{id}/conversation
   - POST /api/sessions
+  - GET /api/items/{project}/{ref}/prompt
+  - POST /api/items/{project}/{ref}/start
   - POST /api/sessions/{id}/resume
   - POST /api/sessions/{pid}/send
   - POST /api/sessions/{pid}/interrupt

@@ -140,6 +140,8 @@ export interface Screen {
 export type TermKey = { key: string } | { text: string }
 
 export interface NewSession { project: string; account?: string; prompt?: string }
+// The session a backlog item starts (item_330, crow-start-item prompt): prompt is the exact text sent.
+export interface ItemPrompt { project: string; ref: string; short: string; title: string; status: string; request: string; path: string; prompt: string }
 export interface NewRun { project: string; label: string; prompt: string; model?: string; account?: string }
 
 // Each call resolves with the reply or rejects with an ApiError (4xx/5xx).
@@ -157,6 +159,10 @@ export interface Actions {
   resize(pid: number, cols: number, rows: number): Promise<unknown>
   resume(id: string, account?: string): Promise<LiveReply>
   start(s: NewSession): Promise<LiveReply>
+  /** The prompt a start of this backlog item sends (item_330); 409 when there is no such item. */
+  itemPrompt(project: string, ref: string): Promise<ItemPrompt>
+  /** Start a session on the item's prompt and mark it In progress; account undefined = dispatch policy. */
+  startItem(project: string, ref: string, account?: string): Promise<LiveReply>
   dispatch(r: NewRun): Promise<LiveReply>
   stopRun(runId: string): Promise<LiveReply>
   /** Start a finished run again on its prompt, account and worktree (crow-runs retry). */

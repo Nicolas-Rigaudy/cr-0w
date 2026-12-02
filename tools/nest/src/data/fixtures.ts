@@ -157,6 +157,20 @@ function fixtureActions(data: LiveData, bodies: Map<SectionName, SectionBody>, n
       })
       return reply('start', s.project, { text: s.prompt, account, project: s.project, message: `started ${s.project} on ${account}, running in Nest`, tmux })
     },
+    // item_330: the prompt crow-start-item builds, from the ref alone.
+    async itemPrompt(project, ref) {
+      const short = /^item_\d+/.exec(ref)?.[0]
+      if (!short) throw new ApiError(400, `${ref}: not a backlog item ref`)
+      const title = ref.slice(short.length + 1).replace(/_/g, ' ') || short
+      const path = `logics/backlog/${ref}.md`
+      return { project, ref, short, title, status: 'Ready', request: '', path,
+        prompt: `Build ${short} (${title}) from its backlog doc ${path}. Read local/owner-prefs.md first. Use the implement-task skill: build it per its acceptance criteria, validate, record the outcome on the item and close it out.` }
+    },
+    async startItem(project, ref, account) {
+      const p = await this.itemPrompt(project, ref)
+      const r = await this.start({ project, account, prompt: p.prompt })
+      return { ...r, message: `${r.message}; ${p.short} In progress` }
+    },
     async dispatch(r) {
       const d = dispatch()
       if (d.slots.busy >= d.slots.max) throw new ApiError(409, `too_many_runs: ${d.slots.busy} runs already running`)

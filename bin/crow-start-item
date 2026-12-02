@@ -1,0 +1,171 @@
+#!/usr/bin/env python3
+"""crow-start-item: start an interactive session that builds one Logics backlog item (item_330).
+
+  crow-start-item prompt <project> <ref>
+      {"project", "ref", "short", "title", "path", "status", "request", "prompt"}
+  crow-start-item start <project> <ref> [--on-busy fail|allow]
+      Runs `crow term --on-busy B <project> <prompt>` (CROW_TERMINAL and CROW_ACCOUNT pass
+      through), then marks the item In progress and places its request in the Now lane.
+      Prints one JSON line: the `crow term` reply plus item, marked and warning.
+
+<project> is a registry name or short name. <ref> is the full ref or its id (item_330).
+Done and Obsolete items are refused. One builder makes the prompt for Nest, core and deck.
+Exit: 0 started, 1 refused (unknown project or item, closed item, busy account), 2 failed.
+"""
+import argparse
+import glob
+import json
+import os
+import re
+import subprocess
+import sys
+
+BIN = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, BIN)
+import crow_lib  # noqa: E402
+
+CLOSED = {"Done", "Obsolete"}
+SHORT = re.compile(r"^(item_\d+)")
+
+
+class Refused(Exception):
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+
+
+def find_project(name, reg):
+    for p in reg.get("projects") or []:
+        if name in (p.get("name"), p.get("short")) and p.get("path"):
+            return p
+    raise Refused("no_project", f"no project {name!r} in the registry")
+
+
+def find_item(root, ref):
+    """Path of the backlog doc for a full ref or its item_N id."""
+    m = SHORT.match(ref)
+    if not m or "/" in ref or ".." in ref:
+        raise Refused("bad_ref", f"{ref!r} is not a backlog item ref")
+    backlog = os.path.join(root, "logics", "backlog")
+    exact = os.path.join(backlog, ref + ".md")
+    if os.path.isfile(exact):
+        return exact
+    hits = sorted(glob.glob(os.path.join(backlog, m.group(1) + "_*.md")))
+    if len(hits) != 1:
+        raise Refused("no_item", f"no single backlog doc for {ref} in {root}")
+    return hits[0]
+
+
+def read_item(path):
+    """Title, status and request of a backlog doc."""
+    title = status = request = ""
+    with open(path) as f:
+        for line in f:
+            if not title and line.startswith("## "):
+                title = line[3:].split(" - ", 1)[-1].strip()
+            elif not status and line.startswith("> Status:"):
+                status = line.split(":", 1)[1].strip()
+            elif not request and line.strip().startswith("- Request:"):
+                m = re.search(r"(req_\d+\w*)", line)
+                request = m.group(1) if m else ""
+    return title, status, request
+
+
+def build_prompt(short, title, rel, hub):
+    """The session prompt for one item."""
+    return (f"Build {short} ({title}) from its backlog doc {rel}. "
+            f"Read {os.path.join(hub, 'local', 'owner-prefs.md')} first. "
+            "Use the implement-task skill: build it per its acceptance criteria, validate, "
+            "record the outcome on the item and close it out.")
+
+
+def describe(project, ref, reg=None, hub=None):
+    reg = reg if reg is not None else crow_lib.registry()
+    hub = hub or crow_lib.data_home()
+    p = find_project(project, reg)
+    root = p["path"]
+    path = find_item(root, ref)
+    full = os.path.basename(path)[:-3]
+    short = SHORT.match(full).group(1)
+    title, status, request = read_item(path)
+    rel = os.path.relpath(path, root)
+    return {"project": p["name"], "root": root, "ref": full, "short": short, "title": title or full,
+            "path": path, "status": status, "request": request,
+            "prompt": build_prompt(short, title or full, rel, hub)}
+
+
+def tail_json(out):
+    for line in reversed((out or "").strip().splitlines()):
+        try:
+            v = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(v, dict):
+            return v
+    return None
+
+
+def mark(item, run=subprocess.run):
+    """Item In progress, its request in the Now lane. Returns warnings (the session runs anyway)."""
+    warns = []
+    if item["status"] != "In progress":
+        r = run(["logics-manager", "--repo-root", item["root"], "sync", "update-indicators", item["path"],
+                 "--status", "In progress"], capture_output=True, text=True, timeout=30)
+        if r.returncode:
+            warns.append("status not set: " + ((r.stderr or r.stdout).strip()[:160] or f"exit {r.returncode}"))
+    # The roadmap lane move needs crow-roadmap (item_324); until it exists the lane follows the milestone.
+    roadmap = os.path.join(BIN, "crow-roadmap")
+    if item["request"] and os.access(roadmap, os.X_OK):
+        r = run([roadmap, "place", item["request"], "--lane", "now", "--repo-root", item["root"]],
+                capture_output=True, text=True, timeout=30)
+        if r.returncode:
+            warns.append("roadmap not updated: " + ((r.stderr or r.stdout).strip()[:160] or f"exit {r.returncode}"))
+    return warns
+
+
+def start(item, on_busy="fail", run=subprocess.run):
+    r = run([os.path.join(BIN, "crow"), "term", "--on-busy", on_busy, item["project"], item["prompt"]],
+            capture_output=True, text=True, timeout=120)
+    reply = tail_json(r.stdout)
+    if r.returncode or not reply or not reply.get("ok"):
+        if reply is None:
+            reply = {"ok": False, "code": 2, "message": ((r.stderr or r.stdout).strip()[-300:] or f"crow term exit {r.returncode}")}
+        reply["item"] = item["ref"]
+        return reply, (r.returncode if r.returncode in (1, 2) else 2)
+    warns = mark(item, run)
+    reply.update({"item": item["ref"], "marked": not warns})
+    if warns:
+        reply["warning"] = "; ".join(warns)
+    reply["message"] = f"{reply.get('message') or 'started'}; {item['short']} " + (
+        "In progress" if not warns else "not marked")
+    return reply, 0
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="crow-start-item")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for name in ("prompt", "start"):
+        s = sub.add_parser(name)
+        s.add_argument("project")
+        s.add_argument("ref")
+        if name == "start":
+            s.add_argument("--on-busy", choices=("fail", "allow"), default="fail")
+    a = ap.parse_args(argv)
+    try:
+        item = describe(a.project, a.ref)
+        if a.cmd == "prompt":
+            print(json.dumps({k: v for k, v in item.items() if k != "root"}))
+            return 0
+        if item["status"] in CLOSED:
+            raise Refused("closed", f"{item['short']} is {item['status']}")
+        reply, code = start(item, a.on_busy)
+        print(json.dumps(reply))
+        return code
+    except Refused as e:
+        # No error object: core answers a code-1 reply 409 (refused), an error object 502.
+        print(json.dumps({"ok": False, "code": 1, "reason": e.code, "message": str(e)}))
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

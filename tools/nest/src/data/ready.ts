@@ -29,10 +29,10 @@ function perProject<T>(rows: T[], project: (r: T) => string, per = PER_PROJECT):
   return rows.filter((r) => { const k = project(r); n.set(k, (n.get(k) ?? 0) + 1); return n.get(k)! <= per })
 }
 
-// A Ready item already running (its short id in a live run label or title) is left out.
+// A Ready item already running (its short id in a live label, title or prompt: item_330 starts carry it) is left out.
 // Parked sessions keep their seats; Logics items fill the rest up to READY_MAX.
 export function readyRows(items: ReadyItem[], parked: Resumable[], agents: Agent[], now: Date): ReadyRow[] {
-  const live = agents.map((a) => `${a.label ?? ''} ${a.title ?? ''}`).join(' ').toLowerCase()
+  const live = agents.map((a) => `${a.label ?? ''} ${a.title ?? ''} ${a.last_prompt ?? ''}`).join(' ').toLowerCase()
   const free = items.filter((i) => !new RegExp(`\\b${shortRef(i.ref)}\\b`, 'i').test(live))
   const recent = parked
     .filter((r) => r.last_event && now.getTime() - Date.parse(r.last_event) < DAY)

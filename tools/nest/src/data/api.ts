@@ -1,6 +1,6 @@
 import { apiButler } from './butler'
 import { conversationPath, pageQuery, type ConversationPage } from './conversation'
-import type { Actions, LiveReply, Screen } from './live'
+import type { Actions, ItemPrompt, LiveReply, Screen } from './live'
 import type { Modules } from './modules'
 import type { Review, ReviewAction, ReviewCommit } from './review'
 import type { Changes, Ops, RunReport } from './ops'
@@ -107,6 +107,12 @@ export function apiActions(base = '/api', get: Fetch = (i, init) => fetch(i, ini
     resize: (pid, cols, rows) => post<unknown>(`/sessions/${pid}/resize`, { cols, rows }),
     resume: (conv, account) => post(`/sessions/${id(conv)}/resume`, account ? { account } : undefined),
     start: (s) => post('/sessions', s),
+    itemPrompt: async (project, ref) => {
+      const res = await get(`${base}/items/${id(project)}/${id(ref)}/prompt`, { cache: 'no-store' })
+      if (!res.ok) throw await failure(res)
+      return (await res.json()) as ItemPrompt
+    },
+    startItem: (project, ref, account) => post(`/items/${id(project)}/${id(ref)}/start`, account ? { account } : undefined),
     dispatch: (r) => post('/dispatch', r),
     stopRun: (run) => post(`/dispatch/${id(run)}/stop`),
     retryRun: (run, account) => post(`/dispatch/${id(run)}/retry`, account ? { account } : undefined),

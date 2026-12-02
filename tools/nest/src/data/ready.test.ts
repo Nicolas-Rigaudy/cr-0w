@@ -21,6 +21,12 @@ describe('ready rows', () => {
     expect(rows.map((r) => r.key)).toEqual(['demo:item_17_other'])
   })
 
+  it('hides an item a session started from its prompt (item_330)', () => {
+    const agents = [{ last_prompt: 'Build item_330 (Start a session) from its backlog doc x.md.' }] as Agent[]
+    const rows = readyRows([item('item_330_start'), item('item_33_other')], [], agents, now)
+    expect(rows.map((r) => r.key)).toEqual(['demo:item_33_other'])
+  })
+
   it('keeps only sessions parked in the last day, newest first, at most three', () => {
     const rows = readyRows([], [parked('a', 30), parked('b', 2), parked('c', 1), parked('d', 5), parked('e', 3), parked('f', null)], [], now)
     expect(rows.map((r) => r.key)).toEqual(['c', 'b', 'e'])

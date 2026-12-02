@@ -27,12 +27,14 @@ scripts:
   - crow_pending.py
   - crow-project
   - crow-prompt
+  - crow-portfolio
   - crow-ready
   - crow-registry
   - crow-relaunch
   - crow-room
   - crow-routine
   - crow-runs
+  - crow-start-item
   - crow_schema_lite.py
   - crow-screen
   - crow-secret
