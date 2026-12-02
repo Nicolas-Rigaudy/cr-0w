@@ -1,4 +1,4 @@
-import { accountsOf, dispatchOf, type Agent } from './live'
+import { accountsOf, agentNeeds, agentSaid, dispatchOf, type Agent } from './live'
 import { lastRun, openInbox, uiState } from './state'
 import type { Snapshot } from './feed'
 import type { AgendaEvent, SectionBody, TodayEvent } from './types'
@@ -119,8 +119,8 @@ export function homeModel(snap: Snapshot): HomeModel {
       code: CHECK_CODE[c.check] ?? 'A', answer: ANSWER_CHECKS.has(c.check),
     })),
     // setup (item_240): a headless session stuck on a first-run dialog, answered in its Terminal tab.
-    ...agents.filter((a) => a.kind === 'session' && (a.state === 'waiting' || a.state === 'setup')).map((a): NeedRow => ({
-      key: `s:${a.pid}`, kind: 'session', title: `${a.project} · ${bare(a)}`, sub: `${a.state === 'setup' ? 'session waits on setup' : 'session waits'} · ${mins(a.started_at, now)} · ${a.account}`, action: 'Answer', href: deskOf(a), code: 'D', answer: true,
+    ...agents.filter((a) => a.kind === 'session' && agentNeeds(a)).map((a): NeedRow => ({
+      key: `s:${a.pid}`, kind: 'session', title: `${a.project} · ${bare(a)}`, sub: `session ${agentSaid(a)} · ${mins(a.started_at, now)} · ${a.account}`, action: 'Answer', href: deskOf(a), code: 'D', answer: true,
     })),
     ...asks.map((r): NeedRow => {
       const m = missions.find((x) => x.id === r.mission)
@@ -141,7 +141,7 @@ export function homeModel(snap: Snapshot): HomeModel {
     }),
     ...agents.map((a): RunRow => ({
       key: `a:${a.pid}`, kind: a.kind, title: `${a.project} · ${bare(a)}`, state: a.state ?? 'working', age: mins(a.started_at, now),
-      account: a.account, waiting: a.state === 'waiting' || a.state === 'setup', href: deskOf(a, a.kind === 'session'),
+      account: a.account, waiting: agentNeeds(a), href: deskOf(a, a.kind === 'session'),
     })),
   ]
 

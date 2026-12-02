@@ -16,7 +16,11 @@ export interface Agent {
   run_id?: string | null
   label?: string | null
   title?: string | null
+  // working, waiting, setup, idle, or from cdx hooks (item_335): done, failed, limit.
   state?: string
+  state_reason?: string | null
+  // limit: when the account resets (epoch seconds).
+  reset_at?: number | null
   started_at?: string | null
   last_action?: string | null
   last_prompt?: string | null
@@ -26,6 +30,20 @@ export interface Agent {
   prompt?: Prompt | null
   // tmux session holding a headless Nest session (item_188); attach opens a terminal on it.
   tmux?: string | null
+}
+
+// A session that needs the owner: waiting on a prompt, stuck on setup, or a failed turn (cdx).
+export const agentNeeds = (a: Agent) => a.state === 'waiting' || a.state === 'setup' || a.state === 'failed'
+
+// Short word for an agent state: limit shows its reset clock, failed its reason.
+export function agentSaid(a: Agent): string {
+  if (a.state === 'setup') return 'waits on setup'
+  if (a.state === 'failed') return a.state_reason ? `failed: ${a.state_reason}` : 'failed'
+  if (a.state === 'limit') {
+    const at = a.reset_at ? new Date(a.reset_at * 1000) : null
+    return at ? `paused, back ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}` : 'paused on limit'
+  }
+  return agentNeeds(a) ? 'waits' : a.state ?? 'working'
 }
 
 // The permission prompt a waiting session shows (item_174, crow-prompt). work_approval

@@ -1,4 +1,4 @@
-import type { Agent, FinishedRun } from './live'
+import { agentNeeds, agentSaid, type Agent, type FinishedRun } from './live'
 import type { Mission } from './types'
 import type { WorkGroup, WorkItem } from './work'
 
@@ -23,11 +23,11 @@ const missionUnit = (m: Mission): WorkItem => ({
 // Without the feed (old core) the live agents stand in: a waiting session needs you, the rest moves.
 export const agentUnit = (a: Agent): WorkItem => {
   const run = a.kind === 'run'
-  const waiting = a.state === 'waiting' || a.state === 'setup'
+  const waiting = agentNeeds(a)
   return {
     id: run ? `run:${a.run_id ?? a.pid}` : `session:${a.pid}`, kind: run ? 'run' : 'session', project: a.project,
     title: (run ? a.label || a.run_id : a.title) || a.project, state: waiting ? 'needs' : 'working',
-    since: a.started_at ?? undefined, why: a.state === 'setup' ? 'waits on setup' : undefined,
+    since: a.started_at ?? undefined, why: a.state === 'setup' || a.state === 'failed' || a.state === 'limit' ? agentSaid(a) : undefined,
     source: { section: 'dispatch', ref: run ? String(a.run_id ?? a.pid) : String(a.pid) },
   }
 }

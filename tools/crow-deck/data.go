@@ -54,6 +54,8 @@ type liveAgent struct {
 	RunID         string  `json:"run_id"`
 	Label         string  `json:"label"`
 	Title         string  `json:"title"`
+	StateReason   string  `json:"state_reason"` // cdx: why waiting or failed (idle_prompt, permission (Bash))
+	ResetAt       int64   `json:"reset_at"`     // cdx limit state: epoch of the reset
 }
 
 type finishedRun struct {
@@ -537,7 +539,9 @@ func agentRows(now time.Time, runs *runsSnap, intr []intrSession, reg *registry)
 	if runs == nil {
 		return nil
 	}
+	live := map[string]bool{}
 	for _, a := range runs.Agents {
+		live[a.SessionID] = a.SessionID != ""
 		r := agentRow{
 			Account: a.Account, PID: a.PID, Session: a.SessionID, Cwd: a.Cwd, Project: reg.shortName(a.Project),
 			Title: a.Title, Ctx: a.ContextTokens,
@@ -556,17 +560,27 @@ func agentRows(now time.Time, runs *runsSnap, intr []intrSession, reg *registry)
 			r.Short = r.Name
 			r.Doing = cmpOr(last, "running")
 			r.Since = shortAge(now.Sub(started))
-		case a.State == "waiting":
+		case a.State == "limit":
+			// cdx saw the turn stop on a usage limit: paused like an interrupted session.
+			r.Group, r.State, r.Interrupted = gRuns, "waiting", true
+			r.Name = r.Project
+			r.Short = cmpOr(a.Title, r.Project)
+			r.Doing = "paused on usage limit, " + backClock(a.ResetAt) + "R relaunch"
+			r.Since = shortAge(idle)
+		case a.State == "waiting" || a.State == "failed":
 			r.Group, r.State = gNeeds, "needs"
 			r.Name = r.Project
 			r.Short = cmpOr(a.Title, r.Project)
 			r.Doing = "asks you: " + cmpOr(last, "waiting for your answer")
+			if a.State == "failed" {
+				r.Doing = "failed: " + cmpOr(a.StateReason, cmpOr(last, "turn failed"))
+			}
 			r.Ask = strings.TrimSpace(strings.TrimPrefix(a.LastAction, "says: "))
 			r.Since = shortAge(idle)
 		default:
 			r.Group, r.State = gRunning, "working"
-			if a.State == "idle" {
-				r.State = "idle"
+			if a.State == "idle" || a.State == "done" {
+				r.State = a.State
 			}
 			r.Name = r.Project
 			r.Short = cmpOr(a.Title, r.Project)
@@ -590,7 +604,7 @@ func agentRows(now time.Time, runs *runsSnap, intr []intrSession, reg *registry)
 		rows = append(rows, r)
 	}
 	for _, s := range intr {
-		if s.Relaunched != nil {
+		if s.Relaunched != nil || live[s.ID] {
 			continue
 		}
 		t, ok := parseTime(s.LastEvent)
@@ -639,6 +653,14 @@ func agentRows(now time.Time, runs *runsSnap, intr []intrSession, reg *registry)
 	}
 	sort.SliceStable(rows, func(i, j int) bool { return rows[i].Group < rows[j].Group })
 	return rows
+}
+
+// backClock is "back 15:20, " for a reset epoch, "" when unknown.
+func backClock(epoch int64) string {
+	if epoch <= 0 {
+		return ""
+	}
+	return "back " + clock(time.Unix(epoch, 0)) + ", "
 }
 
 func limitName(kind string) string {

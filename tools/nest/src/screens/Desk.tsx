@@ -3,7 +3,7 @@ import { ApiError } from '../data/api'
 import { deliveryOf, pendingOf, type Delivery, type Pending } from '../data/delivery'
 import { useConversation } from '../data/useConversation'
 import { DeliveryLine, useDeliveryClock } from '../ui/Delivery'
-import { accountsOf, dispatchOf, projectsOf, resumableOf, type Agent, type AskAnswer, type LiveReply, type Resumable } from '../data/live'
+import { accountsOf, agentSaid, dispatchOf, projectsOf, resumableOf, type Agent, type AskAnswer, type LiveReply, type Resumable } from '../data/live'
 import { useSource, type Snapshot } from '../data/useData'
 import { ago, time, title } from '../format'
 import type { InboxVerb, Mission } from '../data/types'
@@ -40,8 +40,7 @@ const MODELS = ['default', 'sonnet', 'opus', 'haiku']
 const CORE = 'item_297'
 const nameOf = (a: Agent) => (a.kind === 'run' ? a.label || a.run_id || String(a.pid) : a.title || a.project)
 // setup (item_240): a headless session stuck on a first-run dialog; its Transcript tab answers it.
-const waits = (a: Agent) => a.state === 'waiting' || a.state === 'setup'
-const said = (a: Agent) => (a.state === 'setup' ? 'waits on setup' : waits(a) ? 'waits' : a.state)
+const said = agentSaid
 
 
 interface Line { t?: string; tool: string; text: string; says?: boolean }

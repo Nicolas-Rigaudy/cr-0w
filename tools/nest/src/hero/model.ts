@@ -1,7 +1,7 @@
 import type { UiState } from '../data/state'
 import { countByState, lastRun, openInbox, uiState } from '../data/state'
 import type { InboxItem, Mission, SectionBody, SectionName } from '../data/types'
-import { dispatchOf, registryOf, resumableOf, type Agent, type RegProject, type Resumable } from '../data/live'
+import { agentNeeds, dispatchOf, registryOf, resumableOf, type Agent, type RegProject, type Resumable } from '../data/live'
 import { title } from '../format'
 import { workCounts, workOf, type WorkItem } from '../data/work'
 
@@ -101,7 +101,7 @@ export function moodOf(c: Record<UiState, number>, asks = 0): Mood {
 export function heroModel(missions: Mission[], inbox: InboxItem[], live: HeroLive = NO_LIVE, now: Date = new Date()): HeroModel {
   const c = countByState(missions, inbox)
   const asks = openInbox(inbox).filter((r) => r.type !== 'fyi').length
-  const agentState = (a: Agent): UiState => (a.state === 'waiting' ? 'needs' : 'working')
+  const agentState = (a: Agent): UiState => (agentNeeds(a) ? 'needs' : 'working')
   const waiting = live.agents.filter((a) => agentState(a) === 'needs').length
   // Live sessions and runs count like missions: waiting ones ask, the others work.
   // The work feed already holds every kind: its needs ask, its working work.

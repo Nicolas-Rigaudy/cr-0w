@@ -52,7 +52,7 @@ type Session struct {
 type Agent struct {
 	Session     string // session id, or run id for runs
 	Group       int
-	State       string // working, idle, needs, waiting (paused), done
+	State       string // working, idle, done (turn ended), needs, waiting (paused)
 	Interrupted bool
 	Doing       string
 	Project     string
@@ -277,7 +277,7 @@ func state(l Lane, agents []Agent, slots [2]int) (st, next string, you bool) {
 		return Needs, "answer", true
 	case a.Group == GroupRuns:
 		return Run, fmt.Sprintf("background %d/%d", slots[0], max(slots[1], 1)), false
-	case a.State == "idle":
+	case a.State == "idle" || a.State == "done": // done: the turn ended, the session waits for a prompt
 		return Idle, "next prompt", true
 	}
 	return Working, "working", false

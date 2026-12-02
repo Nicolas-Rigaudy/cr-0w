@@ -145,7 +145,9 @@ func session(s map[string]any, day string) lanes.Session {
 // (tools/crow-deck/data.go agentRows). Finished runs stay out: the lanes builder skips them.
 func Agents(now time.Time, dispatch, sessions map[string]any, reg lanes.Names) ([]lanes.Agent, [2]int) {
 	var out []lanes.Agent
+	live := map[string]bool{}
 	for _, a := range rows(dispatch, "agents") {
+		live[str(a, "session_id")] = str(a, "session_id") != ""
 		r := lanes.Agent{Account: str(a, "account"), Session: str(a, "session_id"), Cwd: str(a, "cwd"),
 			Project: reg.ShortName(repoOf(str(a, "cwd"), str(a, "project"))), Title: str(a, "title")}
 		ctx, _ := num(a, "context_tokens")
@@ -165,20 +167,30 @@ func Agents(now time.Time, dispatch, sessions map[string]any, reg lanes.Names) (
 				r.Name = "run " + short4(r.Session)
 			}
 			r.Short = r.Name
-		case str(a, "state") == "waiting":
+		case str(a, "state") == "limit":
+			// cdx saw the turn stop on a usage limit: paused like an interrupted session.
+			r.Group, r.State, r.Interrupted, r.Doing = lanes.GroupRuns, "waiting", true, "paused"
+			if reset, _ := num(a, "reset_at"); reset > 0 {
+				r.Doing = "paused, back " + time.Unix(int64(reset), 0).In(now.Location()).Format("15:04")
+			}
+			r.Name, r.Short = r.Project, or(r.Title, r.Project)
+		case str(a, "state") == "waiting" || str(a, "state") == "failed":
 			r.Group, r.State = lanes.GroupNeeds, "needs"
+			if str(a, "state") == "failed" {
+				r.Doing = "failed: " + or(str(a, "state_reason"), "turn failed")
+			}
 			r.Name, r.Short = r.Project, or(r.Title, r.Project)
 		default:
 			r.Group, r.State = lanes.GroupRunning, "working"
-			if str(a, "state") == "idle" {
-				r.State = "idle"
+			if st := str(a, "state"); st == "idle" || st == "done" {
+				r.State = st
 			}
 			r.Name, r.Short = r.Project, or(r.Title, r.Project)
 		}
 		out = append(out, r)
 	}
 	for _, s := range rows(sessions, "sessions") {
-		if s["relaunched"] != nil {
+		if s["relaunched"] != nil || live[str(s, "conversation_id")] {
 			continue
 		}
 		t, ok := parseTime(str(s, "last_event"))

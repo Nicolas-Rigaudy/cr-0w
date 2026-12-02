@@ -152,6 +152,8 @@ func (av agentsView) rightNowRows(iw int, wide bool) []line {
 			g, lab = seg{"◆", lk.cyan}, seg{"background", lk.cyan}
 		case a.State == "idle":
 			g, lab = seg{"○", lk.sub}, seg{"idle " + shortAge(av.now.Sub(a.Quiet)), lk.sub}
+		case a.State == "done":
+			g, lab = seg{"✓", lk.sub}, seg{"done " + shortAge(av.now.Sub(a.Quiet)), lk.sub}
 		default:
 			g, lab = seg{"●", lk.ok}, seg{"working", lk.ok}
 		}

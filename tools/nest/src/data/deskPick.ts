@@ -22,7 +22,7 @@ export function savePick(pid: number, store: Store | undefined = local()) {
 }
 
 // Session order without the feed: waiting (or setup), then working, then idle, then the rest.
-const RANK: Record<string, number> = { waiting: 0, setup: 0, working: 1, idle: 2 }
+const RANK: Record<string, number> = { waiting: 0, setup: 0, failed: 0, working: 1, idle: 2, done: 2 }
 const rank = (a: Agent) => RANK[a.state ?? ''] ?? 3
 const start = (a: Agent) => (a.started_at ? Date.parse(a.started_at) || 0 : 0)
 

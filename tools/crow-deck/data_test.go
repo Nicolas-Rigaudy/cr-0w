@@ -659,3 +659,31 @@ func TestFinishedRunDenialsShow(t *testing.T) {
 	}
 	t.Fatal("finished run row missing")
 }
+
+// cdx states from crow-runs: done stays a live row, failed asks the owner, limit pauses with
+// its reset and folds the registry row of the same session.
+func TestAgentRowsCdxStates(t *testing.T) {
+	resets := time.Date(2026, 10, 29, 15, 20, 0, 0, time.Local).Unix()
+	runs := &runsSnap{Agents: []liveAgent{
+		{PID: 21, Account: "main", Project: "orbit", SessionID: "s-done", State: "done", StartedAt: iso(13, 0)},
+		{PID: 22, Account: "main", Project: "orbit", SessionID: "s-fail", State: "failed", StateReason: "server_error", StartedAt: iso(13, 0)},
+		{PID: 23, Account: "main", Project: "orbit", SessionID: "s-limit", State: "limit", ResetAt: resets, StartedAt: iso(13, 0)},
+	}}
+	intr := []intrSession{{ID: "s-limit", Account: "main", Project: "orbit", LastEvent: iso(13, 30), ResetsAt: resets}}
+	got := map[string]agentRow{}
+	for _, r := range agentRows(testNow(), runs, intr, testReg()) {
+		if _, dup := got[r.Session]; dup {
+			t.Fatalf("%s listed twice", r.Session)
+		}
+		got[r.Session] = r
+	}
+	if r := got["s-done"]; r.Group != gRunning || r.State != "done" {
+		t.Errorf("done row: %d %q", r.Group, r.State)
+	}
+	if r := got["s-fail"]; r.Group != gNeeds || r.State != "needs" || r.Doing != "failed: server_error" {
+		t.Errorf("failed row: %d %q %q", r.Group, r.State, r.Doing)
+	}
+	if r := got["s-limit"]; !r.Interrupted || r.State != "waiting" || r.Doing != "paused on usage limit, back 15:20, R relaunch" {
+		t.Errorf("limit row: %v %q %q", r.Interrupted, r.State, r.Doing)
+	}
+}
