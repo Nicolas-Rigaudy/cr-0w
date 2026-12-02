@@ -784,10 +784,13 @@ RUN_FOOTER = ("\n\n---\nRun budget: one scope per run (one bug or one acceptance
 
 
 def run_brief(kind, text):
-    """The prompt a run gets: the brief plus the kind's stop-and-report footer (kinds with a call_cap)."""
+    """The prompt a run gets: the brief, the kind's stop-and-report footer (kinds with a call_cap)
+    and the agent-message rule (every kind, item_333)."""
+    import crow_approval
     cap = RUN_KINDS.get(kind, {}).get("call_cap")
     cap = int(os.environ.get(f"CROW_{kind.upper()}_CALL_CAP") or 0) or cap  # AFK nights raise it
-    return text.rstrip() + RUN_FOOTER.format(cap=cap) if cap else text
+    footer = RUN_FOOTER.format(cap=cap) if cap else "\n\n---\n"
+    return text.rstrip() + footer + crow_approval.RULE + "\n"
 
 
 def transcript_tokens(path):

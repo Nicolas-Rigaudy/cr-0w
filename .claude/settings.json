@@ -15,6 +15,12 @@
         "hooks": [
           { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/bin/crow-hub-guard", "timeout": 10 }
         ]
+      },
+      {
+        "matcher": "mcp__.*([Mm]ail|[Oo]utlook|[Tt]eams|m365).*",
+        "hooks": [
+          { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/bin/crow-hub-guard", "timeout": 10 }
+        ]
       }
     ],
     "SessionStart": [

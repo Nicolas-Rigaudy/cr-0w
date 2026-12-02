@@ -23,6 +23,7 @@ from pathlib import Path
 import yaml
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import crow_approval  # noqa: E402
 import crow_lib  # noqa: E402
 HOME = Path(crow_lib.data_home())
 REG = yaml.safe_load(open(HOME / "local/projects.yaml"))
@@ -205,6 +206,7 @@ def handoff(p, task, end_state, context, logics="", now=None):
         hub.append(f"Opening an MR/PR: use the `mr` skill (repo template, title validated first, owner assigned, ask which reviewer{rv}).")
     hub.append("Commits: `type[SCOPE]: message` (new|chg|fix, SCOPE = file kinds, uppercase, `/`-separated), no AI attribution.")
     hub.append(f"Worktrees: {ix['path']}.wt/<name>, never /tmp.")
+    hub.append(crow_approval.RULE)
     if p.get("scope") == "work":
         hub.append("Work repo: show each change before committing, ask before every push, never merge.")
     lines += ["", "Hub rules that apply here:"] + [f"- {h}" for h in hub]

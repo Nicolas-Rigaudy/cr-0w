@@ -9,6 +9,8 @@ Wired in the hub's .claude/settings.json; reads the hook event on stdin.
   PreToolUse Bash   commit, push, rebase, merge or MR/PR creation in a registered
                     project, or a git worktree under /tmp: ask the owner first.
                     xdg-open: deny, `bin/crow-open` opens the owner's real browser profile.
+  PreToolUse any    push, merge, int/prod infra, mail or Teams send whose latest instruction
+                    is a labelled agent message (cdx send --from): ask the owner (crow_approval).
 
 CROW_HUB_GUARD=off disables it (unattended hub runs that nobody can answer).
 """
@@ -18,6 +20,7 @@ from pathlib import Path
 import yaml
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import crow_approval  # noqa: E402
 import crow_lib  # noqa: E402
 HOME = Path(crow_lib.data_home())
 
@@ -137,12 +140,13 @@ def main():
     kind = event.get("hook_event_name")
     if kind == "PreToolUse":
         cmd = (event.get("tool_input") or {}).get("command", "")
-        if XDG_OPEN.search(cmd):
+        if event.get("tool_name") == "Bash" and XDG_OPEN.search(cmd):
             print(json.dumps({"hookSpecificOutput": {
                 "hookEventName": "PreToolUse", "permissionDecision": "deny",
                 "permissionDecisionReason": "Use bin/crow-open <url or abs path>: xdg-open opens the wrong browser profile."}}))
             return
-        reason = pre_tool(event, projs)
+        asked = crow_approval.agent_approval(event)
+        reason = crow_approval.reason(*asked) if asked else pre_tool(event, projs)
         if reason:
             print(json.dumps({"hookSpecificOutput": {
                 "hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason": reason}}))

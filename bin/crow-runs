@@ -1168,8 +1168,8 @@ def dispatch(a):
         dispatch_fail(a, "cwd_busy", f"a run is already working in {cwd}; --force to override")
     src = ["--prompt-file", a.prompt_file] if a.prompt_file else ["--prompt", a.prompt]
     # The prompt cdx reads (on the host, so an isolated run gets it too): the kind's stop-and-report footer
-    # (crow_lib.run_brief) and, for Codex, which does not load CLAUDE.md, the read-first list.
-    footer = not a.continue_run and crow_lib.run_brief(a.kind, "") != ""
+    # plus the agent-message rule (crow_lib.run_brief) and, for Codex, which does not load CLAUDE.md, the read-first list.
+    footer = not a.continue_run
     if (footer or provider == "codex") and (a.prompt or Path(a.prompt_file).is_file()):
         task = Path(a.prompt_file).read_text() if a.prompt_file else a.prompt
         task = crow_lib.run_brief(a.kind, task) if footer else task
