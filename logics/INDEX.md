@@ -456,6 +456,7 @@
 | [item_339_hub_restarts_itself_through_cdx_automatic_handoff](backlog/item_339_hub_restarts_itself_through_cdx_automatic_handoff.md) | Hub restarts itself through cdx automatic handoff | Ready |  | 0% | backlog/item_339_hub_restarts_itself_through_cdx_automatic_handoff.md |
 | [item_340_desk_chat_input_pinned_bottom](backlog/item_340_desk_chat_input_pinned_bottom.md) | Desk chat input pinned to the chat panel bottom | Ready |  | 0% | backlog/item_340_desk_chat_input_pinned_bottom.md |
 | [item_341_desk_chat_renders_markdown_tables](backlog/item_341_desk_chat_renders_markdown_tables.md) | Desk chat renders markdown tables | Ready |  | 0% | backlog/item_341_desk_chat_renders_markdown_tables.md |
+| [item_342_account_picks_trust_only_fresh_quota](backlog/item_342_account_picks_trust_only_fresh_quota.md) | Account picks trust only fresh quota | Ready |  | 0% | backlog/item_342_account_picks_trust_only_fresh_quota.md |
 
 ## Tasks
 

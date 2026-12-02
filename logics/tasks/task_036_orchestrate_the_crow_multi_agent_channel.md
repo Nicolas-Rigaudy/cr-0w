@@ -8,6 +8,7 @@
 > Complexity: Medium
 > Theme: Implementation delivery
 > Reminder: Update status/understanding/confidence/progress and linked request/backlog references when you edit this doc.
+> Indicators reviewed: 2026-12-02 11:26:02
 
 # AI Context
 - Summary: (unfilled: replace before this doc is used)
@@ -39,6 +40,7 @@
 - `item_337_hub_session_as_the_supervisor_that_receives_events`
 - `item_338_hub_and_repo_sessions_talk_both_ways`
 - `item_339_hub_restarts_itself_through_cdx_automatic_handoff`
+- `item_342_account_picks_trust_only_fresh_quota`
 
 # Definition of Done (DoD)
 - [ ] Generated request, product, backlog, and task docs are present.
@@ -54,6 +56,7 @@
 - request-AC5 -> `item_337_hub_session_as_the_supervisor_that_receives_events`. Proof deferred to slice closeout.
 - request-AC6 -> `item_338_hub_and_repo_sessions_talk_both_ways`. Proof deferred to slice closeout.
 - request-AC7 -> `item_339_hub_restarts_itself_through_cdx_automatic_handoff`. Proof deferred to slice closeout.
+- request-AC2 -> `item_342_account_picks_trust_only_fresh_quota`. Proof deferred to slice closeout.
 
 # Validation
 - (no validation recorded yet)
@@ -69,4 +72,3 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-

@@ -8,6 +8,7 @@
 > Complexity: Medium
 > Theme: Agents
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-02 11:25:54
 
 # AI Context
 - Summary: (unfilled: replace before this doc is used)
@@ -23,12 +24,15 @@
   - Dispatch and mission prompts explain `$CDX_SIGNAL_FILE` and when to use blocked, question and warning.
   - crow-core polls `cdx run-signals --since` for running runs and writes inbox items.
   - `stalled` and `stall_reason` from `cdx runs --json` show in crow runs and Nest dispatch rows.
+  - cdx stall detection replaces CR-0W's own stuck-run heuristics (no activity, or over 3x the usual duration for the kind, lock waits excluded). The old heuristic stays only as a fallback when cdx does not answer. Alerts carry cdx's reason.
+  - Signals show with their time on the mission card next to the last activity.
 - Out:
   - Answering a signal into the running run (needs remote control for headless runs; later).
 
 # Acceptance criteria
 - A scratch mission writing a question signal shows an inbox item within one poll while the run continues.
 - A forced idle run shows as stalled with its reason.
+- A long but active run is not flagged as stuck (Jarvis had a false stall alert before switching, M-1221).
 
 # AC Traceability
 - request-AC3 -> This backlog slice. Proof: A scratch mission writing a question signal shows an inbox item within one poll while the run continues.
@@ -50,4 +54,3 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-

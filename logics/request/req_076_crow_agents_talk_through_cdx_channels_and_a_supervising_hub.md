@@ -7,6 +7,7 @@
 > Complexity: High
 > Theme: Agents
 > Reminder: Update status/understanding/confidence and linked backlog/task references when you edit this doc.
+> Indicators reviewed: 2026-12-02 11:25:54
 
 # AI Context
 - Summary: (unfilled: replace before this doc is used)
@@ -75,8 +76,8 @@
 - `item_337_hub_session_as_the_supervisor_that_receives_events`
 - `item_338_hub_and_repo_sessions_talk_both_ways`
 - `item_339_hub_restarts_itself_through_cdx_automatic_handoff`
+- `item_342_account_picks_trust_only_fresh_quota`
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-
