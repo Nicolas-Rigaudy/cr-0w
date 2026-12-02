@@ -53,6 +53,7 @@
 - Rationale: owner asked 2026-12-01 to plan Projects and roadmap now, MRs on hold.
 
 # Notes
+- 2026-12-02: backend done and live (07a03af): crow-start-item, core GET prompt / POST start, Nest useStartItem sheet, probed live. Owner placed Start on the Projects page: AC1/AC2 close with item_329.
 - Planned 2026-12-01 in a hub session; build each item in a fresh session from this doc.
 
 # Executions
