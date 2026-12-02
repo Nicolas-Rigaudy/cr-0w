@@ -12,7 +12,7 @@ import os
 import re
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import crow_lib
@@ -23,7 +23,7 @@ TAIL = 64_000
 
 def git(path, *args):
     try:
-        r = subprocess.run(["git", "-C", str(path), *args], capture_output=True, text=True, timeout=15)
+        r = subprocess.run(["git", "-C", str(path), *args], capture_output=True, text=True, timeout=15, check=False)
     except (OSError, subprocess.TimeoutExpired):
         return None
     return r.stdout.strip() if r.returncode == 0 else None
@@ -95,7 +95,7 @@ def last_session(cwd, profiles=None):
     except OSError:
         pass
     return {"conversation_id": f.stem, "account": account, "branch": branch,
-            "last_event": datetime.fromtimestamp(mt, timezone.utc).isoformat(timespec="seconds")}
+            "last_event": datetime.fromtimestamp(mt, UTC).isoformat(timespec="seconds")}
 
 
 def rows(project, states, tickets, mrs, sessions, base):

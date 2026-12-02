@@ -11,7 +11,7 @@ import re
 import time
 import urllib.parse
 import urllib.request
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import crow_lib
 
@@ -95,7 +95,7 @@ def tickets(home=None, refresh=False, now=None, lookup=crow_lib.secret_lookup, f
     try:
         if not token:
             raise RuntimeError(f"no token in the keyring (service {c.get('keyring') or 'crow-jira'})")
-        out = {"fetched_at": datetime.fromtimestamp(now, timezone.utc).isoformat(timespec="seconds"),
+        out = {"fetched_at": datetime.fromtimestamp(now, UTC).isoformat(timespec="seconds"),
                "fetched_epoch": now, "tickets": fetcher(c, token)}
     except Exception as e:  # noqa: BLE001 - Jira down or refused: keep the last tickets, say why
         out = {**{k: cached[k] for k in ("fetched_at", "fetched_epoch", "tickets") if k in cached},

@@ -804,7 +804,6 @@ def sandbox_args(kind, state=None, write_dir=None):
     CDX_EXTRA_ARGS_MAX characters and the lists are longer. With write_dir, the run may also edit under that
     folder: its rules go in a file of their own (named by the folder) and the folder is added with --add-dir."""
     import hashlib
-    import time
     from pathlib import Path
     d = Path(state or machine_dir()) / "run-sandbox"
     d.mkdir(parents=True, exist_ok=True)

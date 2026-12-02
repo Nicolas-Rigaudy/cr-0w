@@ -234,7 +234,7 @@ def headless_settle(name, wait=None, step=0.2, keep=12):
     """Wait up to `wait` seconds (CROW_TERM_SETTLE, default 3) on a fresh headless session. Alive:
     remain-on-exit goes off again (a normal exit closes the session) and None is returned. Dead: the
     session is killed and the reason returned: exit status and the last `keep` lines of the pane."""
-    wait = float(os.environ.get("CROW_TERM_SETTLE", 3)) if wait is None else wait
+    wait = float(os.environ.get("CROW_TERM_SETTLE", "3")) if wait is None else wait
     end = time.monotonic() + wait
     while True:
         r = subprocess.run(["tmux", "display-message", "-p", "-t", name, "#{pane_dead} #{pane_dead_status}"],
