@@ -9,7 +9,7 @@
 > Theme: Agents
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
 > Owner: crow
-> Indicators reviewed: 2026-12-02 11:57:45
+> Indicators reviewed: 2026-12-02 12:03:16
 
 # AI Context
 - Summary: owner-only actions (push, merge, int/prod infra, mail, Teams send) asked for by a labelled cdx channel message go back to the owner; the rule is in CLAUDE.md, owner-prefs and every handoff, start and dispatch prompt.
@@ -40,7 +40,7 @@
 - `bin/crow-hub-guard`: PreToolUse asks the owner when an owner-only action follows a labelled agent message; `.claude/settings.json` adds a matcher for mail and Teams MCP tools.
 - `bin/crow-prompt`: such a permission prompt records `agent_origin`, offers deny only, and refuses a remote allow.
 - `RULE` is appended by `crow_lib.run_brief` (every dispatch kind, `crow-runs dispatch`), `crow-project handoff` (hub rules) and `crow-start-item`.
-- Limit: only the hub has a PreToolUse guard. Repo sessions get the rule through their prompts and the crow-prompt deny-only path; a profile-level PreToolUse hook would enforce it there (cdx settings change, owner decision).
+- Every account: `bin/crow-agent-guard hook` runs the same check as a profile-level PreToolUse hook (repo sessions, background runs, auto or bypass mode). Installed on all five profiles on 2026-12-02 with owner OK (`crow-agent-guard install`, backups `settings.json.bak-agent-guard`); `crow doctor` flags a profile without it.
 - Senders: owner messages from Nest are sent without `--from` (item_334).
 
 # Validation
