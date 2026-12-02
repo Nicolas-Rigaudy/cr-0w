@@ -70,3 +70,10 @@ Put a temporary `globalThis.__ring`-style switch in the scene, shoot each varian
 - The core answers "owner only" without its token. Open the URL `bin/crow core url` prints first (it sets the cookie), then go to the page, e.g. `/mrs?mr=<n>&tab=overview`.
 - Run the Playwright script from inside `tools/nest/scripts` so `playwright-core` resolves, with `PLAYWRIGHT_BROWSERS_PATH=<home>/.cache/ms-playwright`. Pass the output folder as an argument and check the file times: a missing argument leaves the old shots in place.
 - Set the theme and mode with `localStorage` `nest.theme` / `nest.mode` in an init script. Wait for a selector of the new UI before shooting.
+
+## Refactor check: pixel-identical before and after
+Use it when moving CSS (for example, theme rules into `themes/<name>.css`) where the look must not change.
+1. Shoot the affected screens in every theme and mode with `scripts/shots.mjs`, then copy the output folder to a scratch `before/` folder.
+2. Make the change, shoot again into the same output folder.
+3. Compare each PNG with PIL (`ImageChops.difference(a, b).getbbox()`). `None` means identical. Crop and look at any box that shows up.
+4. Theme files load before theme.css. A theme rule that ties a later theme.css rule loses. When a diff appears, look for a theme.css rule with the same specificity and add a class to the theme rule's scope.
