@@ -68,6 +68,10 @@ func (env Env) Hide(ref, surface string) (contract.InboxItem, error) {
 	if it.State != "open" {
 		return it, failf(ErrConflict, "%s is %s", it.ID, it.State)
 	}
+	if it.Source == "ask" {
+		a, err := env.CancelAsk(it.ID, surface)
+		return a.Row(), err
+	}
 	id := it.ID
 	ad := contract.ActionData{Action: "hide", Surface: surface, Item: &id}
 	if err := env.append(it.Mission, "owner", "action", env.Now().Format(time.RFC3339), ad); err != nil {

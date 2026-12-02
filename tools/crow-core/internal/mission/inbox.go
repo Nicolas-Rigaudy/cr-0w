@@ -36,6 +36,11 @@ func (env Env) Inbox(all bool) ([]contract.InboxItem, error) {
 			out = append(out, env.enrich(it))
 		}
 	}
+	asks, err := env.askRows(all)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, asks...)
 	slices.SortStableFunc(out, func(a, b contract.InboxItem) int {
 		if c := strings.Compare(a.Created, b.Created); c != 0 {
 			return c
@@ -156,6 +161,9 @@ func (env Env) InboxShow(ref string) (ItemDetail, error) {
 	dir := filepath.Join(env.Store.Root(), it.Mission)
 	d := ItemDetail{Item: it, Path: filepath.Join(dir, it.File), Questions: []contract.Question{},
 		Responses: []contract.Response{}, Publish: []contract.Publish{}, Artifacts: []contract.Artifact{}}
+	if it.Source == "ask" {
+		return env.askDetail(d)
+	}
 	d.Answers, _ = readPoints(filepath.Join(dir, AnswersFile(it.Version)))
 	if d.Answers == nil {
 		d.Answers = []string{}
@@ -212,6 +220,14 @@ func (env Env) InboxReply(ref string, r Reply) (InboxAnswer, error) {
 		return res, failf(ErrInvalid, "%s (%s): verb %q, want one of %v", it.ID, it.Type, r.Verb, it.Verbs)
 	}
 	if err := checkSurface(r.Surface); err != nil {
+		return res, err
+	}
+	if it.Source == "ask" {
+		a, err := env.AnswerAsk(it.ID, r.Words, r.Surface)
+		res.File, res.State, res.Validations, res.Dropped = "ask.json", a.State, []string{}, []string{}
+		if err == nil {
+			res.Points = 1
+		}
 		return res, err
 	}
 	if slices.Contains(validating, r.Verb) {

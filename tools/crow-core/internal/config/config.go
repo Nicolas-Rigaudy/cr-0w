@@ -20,6 +20,7 @@ type Config struct {
 	Home      string `json:"home" yaml:"-"`              // CROW_HOME, holds local/
 	Missions  string `json:"missions" yaml:"missions"`   // root of missions/<id>/
 	Store     string `json:"store" yaml:"store"`         // SQLite store, a view rebuilt from the event logs
+	Asks      string `json:"asks" yaml:"asks"`           // asks/<id>/ of crow ask (item_348)
 	Kinds     string `json:"kinds" yaml:"kinds"`         // shipped kind files
 	Overrides string `json:"overrides" yaml:"overrides"` // private kind overrides, same file names
 	Projects  string `json:"projects" yaml:"projects"`   // project registry (local/projects.yaml)
@@ -76,6 +77,7 @@ func Load(getenv func(string) string) (Config, error) {
 		Home:      home,
 		Missions:  state,
 		Store:     filepath.Join(state, "core.db"),
+		Asks:      filepath.Join(home, "local", "state", "asks"),
 		Overrides: filepath.Join(home, "local", "kinds"),
 		Projects:  filepath.Join(home, "local", "projects.yaml"),
 		Prefs:     filepath.Join(home, "local", "mission-prefs.yaml"),
@@ -107,7 +109,7 @@ func Load(getenv func(string) string) (Config, error) {
 		dst *string
 		v   string
 	}{
-		{&c.Missions, f.Missions}, {&c.Store, f.Store}, {&c.Kinds, f.Kinds}, {&c.Overrides, f.Overrides}, {&c.Projects, f.Projects}, {&c.Prefs, f.Prefs},
+		{&c.Missions, f.Missions}, {&c.Store, f.Store}, {&c.Asks, f.Asks}, {&c.Kinds, f.Kinds}, {&c.Overrides, f.Overrides}, {&c.Projects, f.Projects}, {&c.Prefs, f.Prefs},
 		{&c.Serve.Socket, f.Serve.Socket}, {&c.Serve.Nest, f.Serve.Nest},
 	} {
 		if p.v == "" {

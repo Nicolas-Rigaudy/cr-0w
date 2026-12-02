@@ -40,6 +40,12 @@ const usage = `usage: crow-core <command>
   inbox answer <item|prefix> <verb> [words] [--json]
                     answer with a gate verb, or with plain words for a question
   inbox hide <item|prefix> [--json]     drop an open item without answering it
+  ask post --title T --question Q [--option "label::description" ...] [--recommend N]
+           [--multi] [--other] [--attach FILE ...] [--project P] [--json]
+                    put a question in the owner's inbox; the asking cdx session
+                    (CDX_SESSION_NAME, CDX_AGENT_PID) gets the answer as the owner's words
+  ask wait <id> [--timeout S] [--json]  block until answered, print the answer as JSON
+  ask show|cancel <id> [--json]         ask list [--all] [--json]
   tick [--json]     finish the mission runs that ended, then start queued missions through
                     crow-runs (oldest first, CROW_MAX_RUNS at once, default 2)
   serve             run the HTTP service: /api read routes and the Nest app, on the loopback
@@ -96,6 +102,7 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	env := mission.Env{
 		Store: s, Kinds: kinds, KindDirs: []string{cfg.Overrides, cfg.Kinds},
 		Projects: cfg.Projects, Prefs: cfg.Prefs, Now: time.Now, StopRun: stopRun(cfg.Engine),
+		AsksDir: cfg.Asks, Deliver: mission.CdxSend,
 	}
 	switch cmd {
 	case "serve", "install", "status", "restart", "url":
@@ -104,6 +111,8 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 		return missionCmd(env, rest, stdout)
 	case "inbox":
 		return inboxCmd(env, rest, stdout)
+	case "ask":
+		return askCmd(env, rest, os.Getenv, stdout)
 	case "tick":
 		return tickCmd(env, cfg.Engine, rest, stdout)
 	case "append":

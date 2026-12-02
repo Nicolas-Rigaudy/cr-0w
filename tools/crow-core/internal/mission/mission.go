@@ -42,6 +42,8 @@ type Env struct {
 	Prefs    string   // owner prefs for briefs (brief.LoadPrefs)
 	Now      func() time.Time
 	StopRun  func(run string) error // stops a live cdx run (crow runs stop)
+	AsksDir  string                 // asks/<id>/ of crow ask; empty: next to the missions root
+	Deliver  Deliverer              // sends an ask answer to the asking session; nil keeps it on the record
 }
 
 // Project is the part of a registry entry missions use.

@@ -39,6 +39,7 @@
 #   crow core <cmd>      mission core: append, sync, rebuild, dump (see crow core help)
 #   crow mission new|list|show|cancel  missions recorded by the core (see crow core help)
 #   crow inbox list|show|answer        what missions ask the owner, answered with gate verbs
+#   crow ask post|wait|show|list|cancel  a session asks the owner in the inbox, gets the answer back
 #   crow projects [...]  release tracks: roadmap progress toward public releases
 #   crow release propose  draft the next version and notes from commits since the last tag (no tagging)
 #   crow doctor [--json] identity, accounts, profiles, stale worktrees (read only)
@@ -204,7 +205,7 @@ case "$cmd" in
   release)  need scripts crow-release-propose ;;
   focus|usage|secret) need scripts "crow-$cmd" ;;
   deck|watch) need apps tools/crow-deck ;;
-  core|mission|inbox) need apps tools/crow-core ;;
+  core|mission|inbox|ask) need apps tools/crow-core ;;
 esac
 case "$cmd" in
   hub)      # With ranks in accounts.yaml the hub is routed like any scope; otherwise the default account.
@@ -274,7 +275,7 @@ for p in yaml.safe_load(open('$REGISTRY'))['projects']:
               (cd "$src" && go build -o crow-deck .) || exit 1
             fi
             exec "$bin" "$@" ;;
-  core|mission|inbox)  # mission core (adr_001): event logs and the store rebuilt from them
+  core|mission|inbox|ask)  # mission core (adr_001): event logs and the store rebuilt from them
             src="$CROW_ENGINE/tools/crow-core"; bin="$src/crow-core"
             if [[ ! -x "$bin" || -n "$(find "$src" -name '*.go' -newer "$bin" -o -name go.mod -newer "$bin")" ]]; then
               (cd "$src" && go build -o crow-core .) || exit 1

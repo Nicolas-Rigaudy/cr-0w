@@ -1,0 +1,457 @@
+package mission
+
+// Asks from any session (req_077, item_348).
+//
+// A session runs `crow ask post`: core writes asks/<id>/ask.json and copies the attached
+// files next to it. Each ask is an inbox row of kind ask (id ask/<id>) next to the mission
+// rows, answered through the same InboxReply as a mission question. The answer is stored on
+// the record, then delivered to the asking session through `cdx send` with no --from label,
+// so the session reads it as the owner's words (crow_approval). A closed session keeps the
+// answer on the record: `crow ask wait` returns it.
+
+import (
+	"bytes"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"crow-core/contract"
+)
+
+// AskPrefix starts the inbox row id of an ask.
+const AskPrefix = "ask/"
+
+// AskOption is one choice of an ask.
+type AskOption struct {
+	Label       string `json:"label"`
+	Description string `json:"description,omitempty"`
+}
+
+// AskSession is the session that asked: the cdx account and launcher pid `cdx send` needs.
+type AskSession struct {
+	Account string `json:"account"`
+	Pid     int    `json:"pid"`
+	Cwd     string `json:"cwd,omitempty"`
+}
+
+// AskAnswer is the owner's answer: the words, and the options they name (1-based).
+type AskAnswer struct {
+	Text    string `json:"text"`
+	Picks   []int  `json:"picks"`
+	Surface string `json:"surface"`
+}
+
+// AskDelivery is what happened when core sent the answer to the asking session: sent, or
+// kept on the record (no live session, or cdx send failed).
+type AskDelivery struct {
+	State string `json:"state"`
+	Error string `json:"error,omitempty"`
+	At    string `json:"at"`
+}
+
+// Ask is asks/<id>/ask.json.
+type Ask struct {
+	ID          string       `json:"id"`
+	Title       string       `json:"title"`
+	Question    string       `json:"question"`
+	Options     []AskOption  `json:"options"`
+	Recommend   int          `json:"recommend,omitempty"` // 1-based option, 0 for none
+	Multi       bool         `json:"multi"`
+	Other       bool         `json:"other"`
+	Attachments []string     `json:"attachments"` // copies under the ask folder
+	Project     string       `json:"project"`
+	Session     AskSession   `json:"session"`
+	State       string       `json:"state"` // open, answered, dropped
+	Created     string       `json:"created"`
+	Answered    *string      `json:"answered"`
+	Answer      *AskAnswer   `json:"answer"`
+	Delivery    *AskDelivery `json:"delivery"`
+}
+
+// AskSpec is what `crow ask post` gives.
+type AskSpec struct {
+	Title       string
+	Question    string
+	Options     []AskOption
+	Recommend   int
+	Multi       bool
+	Other       bool
+	Attachments []string // source paths, copied
+	Project     string
+	Session     AskSession
+}
+
+// Deliverer sends text to a live session as the owner's words.
+type Deliverer func(s AskSession, text string) error
+
+// CdxSend delivers through `cdx send <account> --pid <pid> --stdin`: no --from, so the
+// session reads the owner's words. The text goes on stdin to stay out of argv.
+func CdxSend(s AskSession, text string) error {
+	cmd := exec.Command("cdx", CdxSendArgs(s)...)
+	cmd.Stdin = strings.NewReader(text)
+	var out bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &out
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("cdx send: %v: %s", err, strings.TrimSpace(out.String()))
+	}
+	return nil
+}
+
+// CdxSendArgs is the argv of CdxSend after cdx.
+func CdxSendArgs(s AskSession) []string {
+	return []string{"send", s.Account, "--pid", strconv.Itoa(s.Pid), "--stdin"}
+}
+
+func (env Env) asksDir() string {
+	if env.AsksDir != "" {
+		return env.AsksDir
+	}
+	return filepath.Join(filepath.Dir(env.Store.Root()), "asks")
+}
+
+func newAskID(now time.Time) string {
+	b := make([]byte, 3)
+	_, _ = rand.Read(b)
+	return now.UTC().Format("20060102-150405") + "-" + hex.EncodeToString(b)
+}
+
+// PostAsk writes a new open ask and copies its attachments.
+func (env Env) PostAsk(spec AskSpec) (Ask, error) {
+	title := strings.TrimSpace(spec.Title)
+	q := strings.TrimSpace(spec.Question)
+	if title == "" || q == "" {
+		return Ask{}, failf(ErrInvalid, "an ask needs a title and a question")
+	}
+	if spec.Recommend < 0 || spec.Recommend > len(spec.Options) {
+		return Ask{}, failf(ErrInvalid, "recommend %d: want an option number from 1 to %d", spec.Recommend, len(spec.Options))
+	}
+	for i, o := range spec.Options {
+		if strings.TrimSpace(o.Label) == "" {
+			return Ask{}, failf(ErrInvalid, "option %d has no label", i+1)
+		}
+	}
+	now := env.Now()
+	a := Ask{ID: newAskID(now), Title: title, Question: q, Options: spec.Options, Recommend: spec.Recommend,
+		Multi: spec.Multi, Other: spec.Other, Attachments: []string{}, Project: spec.Project,
+		Session: spec.Session, State: "open", Created: now.Format(time.RFC3339)}
+	if a.Options == nil {
+		a.Options = []AskOption{}
+	}
+	dir := filepath.Join(env.asksDir(), a.ID)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return Ask{}, err
+	}
+	for i, src := range spec.Attachments {
+		dst := filepath.Join(dir, fmt.Sprintf("%02d-%s", i+1, filepath.Base(src)))
+		if err := copyFile(src, dst); err != nil {
+			_ = os.RemoveAll(dir)
+			return Ask{}, failf(ErrInvalid, "attach %s: %v", src, err)
+		}
+		a.Attachments = append(a.Attachments, dst)
+	}
+	return a, env.writeAsk(a)
+}
+
+func copyFile(src, dst string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := os.Create(dst)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		out.Close()
+		return err
+	}
+	return out.Close()
+}
+
+func (env Env) writeAsk(a Ask) error {
+	b, err := json.MarshalIndent(a, "", "  ")
+	if err != nil {
+		return err
+	}
+	path := filepath.Join(env.asksDir(), a.ID, "ask.json")
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, append(b, '\n'), 0o644); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
+}
+
+// ListAsks lists every ask, oldest first.
+func (env Env) ListAsks() ([]Ask, error) {
+	ents, err := os.ReadDir(env.asksDir())
+	if errors.Is(err, os.ErrNotExist) {
+		return []Ask{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	out := []Ask{}
+	for _, e := range ents {
+		if !e.IsDir() {
+			continue
+		}
+		a, err := env.readAsk(e.Name())
+		if err != nil {
+			continue // a half-written or foreign folder
+		}
+		out = append(out, a)
+	}
+	slices.SortStableFunc(out, func(x, y Ask) int {
+		if c := strings.Compare(x.Created, y.Created); c != 0 {
+			return c
+		}
+		return strings.Compare(x.ID, y.ID)
+	})
+	return out, nil
+}
+
+func (env Env) readAsk(id string) (Ask, error) {
+	var a Ask
+	if id == "" || filepath.Base(id) != id {
+		return a, failf(ErrNotFound, "no ask %q", id)
+	}
+	b, err := os.ReadFile(filepath.Join(env.asksDir(), id, "ask.json"))
+	if errors.Is(err, os.ErrNotExist) {
+		return a, failf(ErrNotFound, "no ask %q", id)
+	}
+	if err != nil {
+		return a, err
+	}
+	if err := json.Unmarshal(b, &a); err != nil {
+		return a, fmt.Errorf("ask %s: %w", id, err)
+	}
+	return a, nil
+}
+
+// FindAsk finds an ask by id, unique id prefix, or its inbox row id.
+func (env Env) FindAsk(ref string) (Ask, error) {
+	ref = strings.TrimPrefix(ref, AskPrefix)
+	if a, err := env.readAsk(ref); err == nil {
+		return a, nil
+	}
+	all, err := env.ListAsks()
+	if err != nil {
+		return Ask{}, err
+	}
+	var hits []Ask
+	for _, a := range all {
+		if ref != "" && strings.HasPrefix(a.ID, ref) {
+			hits = append(hits, a)
+		}
+	}
+	switch len(hits) {
+	case 1:
+		return hits[0], nil
+	case 0:
+		return Ask{}, failf(ErrNotFound, "no ask %q", ref)
+	}
+	return Ask{}, failf(ErrInvalid, "%q matches %d asks", ref, len(hits))
+}
+
+// Row is the inbox row of an ask.
+func (a Ask) Row() contract.InboxItem {
+	it := contract.InboxItem{ID: AskPrefix + a.ID, Kind: "ask", Project: a.Project, Type: "question",
+		Source: "ask", File: "ask.json", Ask: a.Title + ": " + strings.Join(strings.Fields(a.Question), " "),
+		Verbs: []string{"answer"}, Blocking: true, Artifacts: slices.Clone(a.Attachments), State: a.State,
+		Created: a.Created, Answered: a.Answered}
+	if it.Artifacts == nil {
+		it.Artifacts = []string{}
+	}
+	if r := []rune(it.Ask); len(r) > askMax {
+		it.Ask = string(r[:askMax-1]) + "…"
+	}
+	return it
+}
+
+// InboxQuestion is the ask as an inbox question: option n has choice id "n", so the plain
+// option list of the inbox answers it with the number.
+func (a Ask) InboxQuestion() contract.Question {
+	q := contract.Question{ID: "q1", Text: a.Question, Blocking: true}
+	if len(a.Options) > 0 {
+		cs := make([]contract.Choice, len(a.Options))
+		for i, o := range a.Options {
+			cs[i] = contract.Choice{ID: strconv.Itoa(i + 1), Label: o.Label}
+			if o.Description != "" {
+				note := o.Description
+				cs[i].Note = &note
+			}
+		}
+		q.Choices = &cs
+	}
+	if a.Recommend > 0 {
+		r := strconv.Itoa(a.Recommend)
+		q.Recommended = &r
+	}
+	return q
+}
+
+// askDetail fills `crow inbox show` for an ask row.
+func (env Env) askDetail(d ItemDetail) (ItemDetail, error) {
+	a, err := env.FindAsk(d.Item.ID)
+	if err != nil {
+		return d, err
+	}
+	d.Path = filepath.Join(env.asksDir(), a.ID, "ask.json")
+	d.Summary = a.Title + ": " + a.Question
+	d.Questions = []contract.Question{a.InboxQuestion()}
+	d.Answers = []string{}
+	if a.Answer != nil {
+		d.Answers = append(d.Answers, a.Answer.Text)
+	}
+	return d, nil
+}
+
+// askRows are the inbox rows of the asks.
+func (env Env) askRows(all bool) ([]contract.InboxItem, error) {
+	asks, err := env.ListAsks()
+	if err != nil {
+		return nil, err
+	}
+	out := []contract.InboxItem{}
+	for _, a := range asks {
+		if all || a.State == "open" {
+			out = append(out, a.Row())
+		}
+	}
+	return out, nil
+}
+
+// AnswerAsk stores the answer, closes the row and delivers the answer to the asking
+// session. Words naming option numbers ("2", "1,3") pick those options.
+func (env Env) AnswerAsk(ref string, words []string, surface string) (Ask, error) {
+	if err := checkSurface(surface); err != nil {
+		return Ask{}, err
+	}
+	a, err := env.FindAsk(ref)
+	if err != nil {
+		return a, err
+	}
+	if a.State != "open" {
+		return a, failf(ErrConflict, "ask %s is %s", a.ID, a.State)
+	}
+	text := strings.Join(strings.Fields(strings.Join(words, " ")), " ")
+	if text == "" {
+		return a, failf(ErrInvalid, "ask %s: an answer needs words", a.ID)
+	}
+	ans := &AskAnswer{Text: text, Picks: []int{}, Surface: surface}
+	if picks, ok := optionPicks(text, len(a.Options)); ok {
+		if len(picks) > 1 && !a.Multi {
+			return a, failf(ErrInvalid, "ask %s takes one option", a.ID)
+		}
+		labels := make([]string, len(picks))
+		for i, p := range picks {
+			labels[i] = a.Options[p-1].Label
+		}
+		ans.Picks, ans.Text = picks, strings.Join(labels, ", ")
+	} else if len(a.Options) > 0 && !a.Other {
+		if p := slices.IndexFunc(a.Options, func(o AskOption) bool { return strings.EqualFold(o.Label, text) }); p >= 0 {
+			ans.Picks = []int{p + 1}
+		} else {
+			return a, failf(ErrInvalid, "ask %s: pick an option number (1 to %d)", a.ID, len(a.Options))
+		}
+	}
+	ts := env.Now().Format(time.RFC3339)
+	a.State, a.Answered, a.Answer = "answered", &ts, ans
+	if err := env.writeAsk(a); err != nil {
+		return a, err
+	}
+	return env.deliver(a)
+}
+
+// optionPicks reads "2" or "1, 3" as option numbers within 1..n.
+func optionPicks(text string, n int) ([]int, bool) {
+	if n == 0 {
+		return nil, false
+	}
+	var picks []int
+	for _, f := range strings.FieldsFunc(text, func(r rune) bool { return r == ',' || r == ' ' }) {
+		p, err := strconv.Atoi(f)
+		if err != nil || p < 1 || p > n {
+			return nil, false
+		}
+		if !slices.Contains(picks, p) {
+			picks = append(picks, p)
+		}
+	}
+	return picks, len(picks) > 0
+}
+
+// AnswerText is what the asking session receives. It never starts with "[": crow_approval
+// reads a leading [label] as an agent message.
+func (a Ask) AnswerText() string {
+	if a.Answer == nil {
+		return ""
+	}
+	return fmt.Sprintf("Answer to ask %s (%s): %s", a.ID, a.Title, a.Answer.Text)
+}
+
+// deliver sends the answer to the live asking session and records the outcome. A failed
+// send keeps the answer on the record for `crow ask wait`; it is not an error.
+func (env Env) deliver(a Ask) (Ask, error) {
+	d := &AskDelivery{State: "kept", At: env.Now().Format(time.RFC3339)}
+	switch {
+	case a.Session.Account == "" || a.Session.Pid <= 0:
+		d.Error = "no cdx session recorded"
+	case env.Deliver == nil:
+		d.Error = "no delivery configured"
+	default:
+		if err := env.Deliver(a.Session, a.AnswerText()); err != nil {
+			d.Error = err.Error()
+		} else {
+			d.State = "sent"
+		}
+	}
+	a.Delivery = d
+	return a, env.writeAsk(a)
+}
+
+// CancelAsk drops an open ask. The asking session gets nothing; `crow ask wait` ends.
+func (env Env) CancelAsk(ref, surface string) (Ask, error) {
+	if err := checkSurface(surface); err != nil {
+		return Ask{}, err
+	}
+	a, err := env.FindAsk(ref)
+	if err != nil {
+		return a, err
+	}
+	if a.State != "open" {
+		return a, failf(ErrConflict, "ask %s is %s", a.ID, a.State)
+	}
+	a.State = "dropped"
+	return a, env.writeAsk(a)
+}
+
+// WaitAsk polls the ask until it is no longer open or timeout passes (0 waits forever).
+func (env Env) WaitAsk(ref string, timeout, every time.Duration) (Ask, error) {
+	a, err := env.FindAsk(ref)
+	if err != nil {
+		return a, err
+	}
+	end := time.Now().Add(timeout)
+	for a.State == "open" {
+		if timeout > 0 && !time.Now().Before(end) {
+			return a, failf(ErrConflict, "ask %s: no answer after %s", a.ID, timeout)
+		}
+		time.Sleep(every)
+		if a, err = env.readAsk(a.ID); err != nil {
+			return a, err
+		}
+	}
+	return a, nil
+}

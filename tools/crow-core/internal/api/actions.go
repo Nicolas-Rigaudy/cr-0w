@@ -63,6 +63,52 @@ func (s *Server) routeActions(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/missions/{id}/next", s.next)
 	mux.HandleFunc("POST /api/missions/{id}/start", s.startNow)
 	mux.HandleFunc("POST /api/inbox/{id...}", s.hide)
+	mux.HandleFunc("POST /api/asks/{id}/answer", s.askAnswer)
+	mux.HandleFunc("POST /api/asks/{id}/cancel", s.askCancel)
+}
+
+// AskReply is the body of POST /api/asks/{id}/answer: the option numbers ("2", "1,3") or
+// the owner's words.
+type AskReply struct {
+	Text string `json:"text"`
+}
+
+// askAnswer answers a crow ask (item_348). Core stores the answer and sends it to the
+// asking session as the owner's words; a closed session keeps it on the record.
+func (s *Server) askAnswer(w http.ResponseWriter, r *http.Request) {
+	var b AskReply
+	if !decode(w, r, &b, false) {
+		return
+	}
+	id := r.PathValue("id")
+	s.act(w, http.StatusOK, func(env mission.Env) (any, error) {
+		if _, err := exactAsk(env, id); err != nil {
+			return nil, err
+		}
+		return env.AnswerAsk(id, []string{b.Text}, Surface)
+	})
+}
+
+func (s *Server) askCancel(w http.ResponseWriter, r *http.Request) {
+	if !decode(w, r, &struct{}{}, true) {
+		return
+	}
+	id := r.PathValue("id")
+	s.act(w, http.StatusOK, func(env mission.Env) (any, error) {
+		if _, err := exactAsk(env, id); err != nil {
+			return nil, err
+		}
+		return env.CancelAsk(id, Surface)
+	})
+}
+
+// exactAsk refuses an ask id prefix, like exact for missions.
+func exactAsk(env mission.Env, id string) (mission.Ask, error) {
+	a, err := env.FindAsk(id)
+	if err == nil && a.ID != id {
+		err = fmt.Errorf("no ask %q: %w", id, mission.ErrNotFound)
+	}
+	return a, err
 }
 
 func (s *Server) dispatch(w http.ResponseWriter, r *http.Request) {

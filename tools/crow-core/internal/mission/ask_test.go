@@ -1,0 +1,196 @@
+package mission
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+)
+
+type sent struct {
+	s    AskSession
+	text string
+}
+
+// askEnv is a mission env whose deliveries are recorded instead of run.
+func askEnv(t *testing.T, fail error) (Env, *[]sent) {
+	t.Helper()
+	env, _ := newEnv(t)
+	env.AsksDir = filepath.Join(t.TempDir(), "asks")
+	got := &[]sent{}
+	env.Deliver = func(s AskSession, text string) error {
+		*got = append(*got, sent{s, text})
+		return fail
+	}
+	return env, got
+}
+
+func postOne(t *testing.T, env Env, s AskSession) Ask {
+	t.Helper()
+	a, err := env.PostAsk(AskSpec{Title: "Theme", Question: "Which palette?", Project: "cr-0w", Session: s,
+		Options: []AskOption{{Label: "Amber", Description: "warm"}, {Label: "Teal"}}, Recommend: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return a
+}
+
+func TestPostAskIsAnInboxRow(t *testing.T) {
+	env, _ := askEnv(t, nil)
+	src := filepath.Join(t.TempDir(), "board.png")
+	if err := os.WriteFile(src, []byte("png"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a, err := env.PostAsk(AskSpec{Title: "Theme", Question: "Which palette?", Attachments: []string{src}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(src); err != nil { // the vault file moves: the row keeps its copy
+		t.Fatal(err)
+	}
+	items, err := env.Inbox(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var row *int
+	for k, it := range items {
+		if it.ID == AskPrefix+a.ID {
+			row = &k
+		}
+	}
+	if row == nil {
+		t.Fatalf("no ask row in %+v", items)
+	}
+	it := items[*row]
+	if it.Kind != "ask" || it.Source != "ask" || it.State != "open" || it.Ask != "Theme: Which palette?" {
+		t.Fatalf("row %+v", it)
+	}
+	if len(it.Artifacts) != 1 {
+		t.Fatalf("artifacts %v", it.Artifacts)
+	}
+	if b, err := os.ReadFile(it.Artifacts[0]); err != nil || string(b) != "png" {
+		t.Fatalf("attachment copy: %q %v", b, err)
+	}
+	d, err := env.InboxShow(a.ID[:8])
+	if err == nil {
+		t.Fatalf("an ask prefix without ask/ is not a row id: %+v", d.Item)
+	}
+	if d, err = env.InboxShow(AskPrefix + a.ID); err != nil || len(d.Questions) != 1 {
+		t.Fatalf("show %+v %v", d, err)
+	}
+}
+
+func TestPostAskRefusesBadSpecs(t *testing.T) {
+	env, _ := askEnv(t, nil)
+	for _, s := range []AskSpec{
+		{Question: "q"},
+		{Title: "t"},
+		{Title: "t", Question: "q", Recommend: 1},
+		{Title: "t", Question: "q", Options: []AskOption{{Label: " "}}},
+		{Title: "t", Question: "q", Attachments: []string{"/no/such/file"}},
+	} {
+		if _, err := env.PostAsk(s); !errors.Is(err, ErrInvalid) {
+			t.Errorf("%+v: %v", s, err)
+		}
+	}
+}
+
+func TestAnswerDeliversToTheAskingSessionWithoutLabel(t *testing.T) {
+	env, got := askEnv(t, nil)
+	s := AskSession{Account: "acct", Pid: 4242}
+	a := postOne(t, env, s)
+	res, err := env.InboxReply(AskPrefix+a.ID, Reply{Verb: "answer", Surface: "nest", Words: []string{"2"}})
+	if err != nil || res.State != "answered" {
+		t.Fatalf("%+v %v", res, err)
+	}
+	if len(*got) != 1 || (*got)[0].s != s {
+		t.Fatalf("deliveries %+v", *got)
+	}
+	text := (*got)[0].text
+	if !strings.Contains(text, "Teal") || strings.HasPrefix(strings.TrimSpace(text), "[") {
+		t.Fatalf("text %q: want the option label and no leading [label]", text)
+	}
+	if args := CdxSendArgs(s); slices.Contains(args, "--from") || !slices.Equal(args, []string{"send", "acct", "--pid", "4242", "--stdin"}) {
+		t.Fatalf("argv %v", args)
+	}
+	b, _ := env.FindAsk(a.ID)
+	if b.Answer == nil || !slices.Equal(b.Answer.Picks, []int{2}) || b.Delivery == nil || b.Delivery.State != "sent" {
+		t.Fatalf("record %+v %+v", b.Answer, b.Delivery)
+	}
+	open, _ := env.Inbox(false)
+	for _, it := range open {
+		if it.ID == AskPrefix+a.ID {
+			t.Fatal("answered ask still open")
+		}
+	}
+	if _, err := env.AnswerAsk(a.ID, []string{"1"}, "cli"); !errors.Is(err, ErrConflict) {
+		t.Fatalf("second answer: %v", err)
+	}
+}
+
+func TestClosedSessionKeepsTheAnswerForWait(t *testing.T) {
+	env, _ := askEnv(t, errors.New("Session acct did not answer"))
+	a := postOne(t, env, AskSession{Account: "acct", Pid: 1})
+	go func() {
+		time.Sleep(30 * time.Millisecond)
+		if _, err := env.AnswerAsk(a.ID, []string{"amber"}, "nest"); err != nil {
+			t.Error(err)
+		}
+	}()
+	w, err := env.WaitAsk(a.ID[:10], time.Second, 5*time.Millisecond)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w.State != "answered" || w.Answer.Text != "amber" || !slices.Equal(w.Answer.Picks, []int{1}) {
+		t.Fatalf("%+v", w.Answer)
+	}
+	if w.Delivery == nil || w.Delivery.State != "kept" || w.Delivery.Error == "" {
+		t.Fatalf("delivery %+v", w.Delivery)
+	}
+}
+
+func TestNoSessionKeepsTheAnswer(t *testing.T) {
+	env, got := askEnv(t, nil)
+	a := postOne(t, env, AskSession{})
+	b, err := env.AnswerAsk(a.ID, []string{"1"}, "cli")
+	if err != nil || len(*got) != 0 || b.Delivery.State != "kept" {
+		t.Fatalf("%+v %v %v", b.Delivery, *got, err)
+	}
+}
+
+func TestAnswerChecksOptions(t *testing.T) {
+	env, _ := askEnv(t, nil)
+	a := postOne(t, env, AskSession{})
+	for _, w := range []string{"1,2", "3", "purple"} {
+		if _, err := env.AnswerAsk(a.ID, []string{w}, "cli"); !errors.Is(err, ErrInvalid) {
+			t.Errorf("%q: %v", w, err)
+		}
+	}
+	o, err := env.PostAsk(AskSpec{Title: "t", Question: "q", Other: true, Multi: true,
+		Options: []AskOption{{Label: "A"}, {Label: "B"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, err := env.AnswerAsk(o.ID, []string{"something else"}, "cli"); err != nil || b.Answer.Text != "something else" {
+		t.Fatalf("other: %+v %v", b.Answer, err)
+	}
+}
+
+func TestCancelEndsWaitAndHideCancels(t *testing.T) {
+	env, got := askEnv(t, nil)
+	a := postOne(t, env, AskSession{Account: "x", Pid: 2})
+	if _, err := env.Hide(AskPrefix+a.ID, "nest"); err != nil {
+		t.Fatal(err)
+	}
+	w, err := env.WaitAsk(a.ID, time.Second, time.Millisecond)
+	if err != nil || w.State != "dropped" || len(*got) != 0 {
+		t.Fatalf("%+v %v", w, err)
+	}
+	b := postOne(t, env, AskSession{})
+	if _, err := env.WaitAsk(b.ID, 10*time.Millisecond, time.Millisecond); !errors.Is(err, ErrConflict) {
+		t.Fatalf("timeout: %v", err)
+	}
+}
