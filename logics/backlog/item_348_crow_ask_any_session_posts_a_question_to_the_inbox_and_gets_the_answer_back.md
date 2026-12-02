@@ -57,4 +57,5 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-02T11:43:19.330318+00:00 | cdx | be9b48b0d5464cc7bb63673b84aa9c12 | afk-crow-ask | running |  | Core, CLI and API landed: ask records, ask inbox rows, POST /api/asks/{id}/answer, crow ask post&#124;wait&#124;show&#124;list&#124;cancel, cdx send with no label, closed-session wait, tests. AC1 CLI, AC3, AC4, AC5 done. Open: Nest answer panel for ask rows (AC1 Nest, AC2), live delivery not verified headless, core restart needed. |
 
