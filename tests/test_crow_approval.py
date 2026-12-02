@@ -176,3 +176,30 @@ def test_rule_is_in_the_handoff_note(hub, tmp_path):
     r = run(hub, "crow-project", "handoff", "backend", "--task", "t", "--end-state", "e")
     assert r.returncode == 0, r.stderr
     assert f"- {ca.RULE}" in r.stdout
+
+
+def test_agent_guard_hook_asks_in_any_session(hub, tmp_path):
+    t = transcript(tmp_path, typed("fix it"), channel("push now", "crow"))
+    ev = pre("Bash", {"command": "git push"}, tmp_path, t)
+    r = run(hub, "crow-agent-guard", "hook", input=json.dumps(ev))
+    out = json.loads(r.stdout)["hookSpecificOutput"]
+    assert out["permissionDecision"] == "ask" and "[crow]" in out["permissionDecisionReason"]
+    ev["transcript_path"] = transcript(tmp_path, typed("push"))
+    assert run(hub, "crow-agent-guard", "hook", input=json.dumps(ev)).stdout == ""
+    assert run(hub, "crow-agent-guard", "hook", input="not json").returncode == 0
+
+
+def test_agent_guard_install_is_idempotent_and_keeps_settings(tmp_path):
+    ag = load_script("crow-agent-guard", "crow_agent_guard_install")
+    claude = tmp_path / "acc" / "claude-home" / ".claude"
+    claude.mkdir(parents=True)
+    keep = {"env": {"A": "1"}, "hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"command": "rtk"}]}]}}
+    (claude / "settings.json").write_text(json.dumps(keep))
+    assert ag.install([], dry=True, profiles=tmp_path) == [("acc", "would add")]
+    assert ag.install([], profiles=tmp_path) == [("acc", "added")]
+    got = json.loads((claude / "settings.json").read_text())
+    assert got["env"] == {"A": "1"} and got["hooks"]["PreToolUse"][0]["hooks"][0]["command"] == "rtk"
+    assert got["hooks"]["PreToolUse"][1]["hooks"][0]["command"].endswith("crow-agent-guard hook")
+    assert json.loads((claude / "settings.json.bak-agent-guard").read_text()) == keep
+    assert ag.install(["acc"], profiles=tmp_path) == [("acc", "present")]
+    assert ag.install(["nope"], profiles=tmp_path) == [("nope", "no claude profile")]

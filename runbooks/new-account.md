@@ -10,6 +10,8 @@ lists what a `use` account with permanent memory still misses.
    `crow-ctx idle-hook`, the RTK PreToolUse hook, `<hub>/bin/crow-prompt hook` as PermissionRequest so
    Nest shows the prompt), `attribution: {commit: "", pr: ""}`, `effortLevel`, `tui`.
    Skip account-specific blocks such as `autoMode`. `jq -s` merges them in one step.
+   Then `bin/crow-agent-guard install <account>` adds the PreToolUse guard: a push, merge, mail or Teams send
+   asked for by an agent message (`cdx send --from`) asks the owner (item_333).
 4. Skills: `crow modules link <account>` links the skills of on bricks (crow.yaml) into `<profile>/claude-home/.claude/skills/` and drops links to off ones (plain copies are left alone: delete them first). Step 2 does this too. Design skills are not linked: `bin/crow-skills-ext link` installs the crow-design plugin, disabled, and the hub project gets `"disabledMcpServers": ["playwright"]` in the profile `.claude.json`.
 5. Status line (optional): copy `plugins/claude-hud/` and `plugins/cache/claude-hud/` from the default profile and
    point `statusLine.command` at the new profile path.

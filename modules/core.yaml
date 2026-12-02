@@ -7,6 +7,7 @@ scripts:
   - crow
   - crow-accounts
   - crow-check
+  - crow-agent-guard
   - crow_approval.py
   - crow-cdx-second
   - crow-ctx

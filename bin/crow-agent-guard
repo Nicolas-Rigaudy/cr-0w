@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+"""Agent messages never stand in for owner approval, in every session of every account (item_333).
+
+  crow-agent-guard hook                      PreToolUse hook (stdin: the hook payload)
+  crow-agent-guard install [ACCOUNT ...]     add the hook to cdx profiles' Claude settings (default: all)
+                           [--dry-run]
+
+The hook asks the owner before a push, merge, int/prod infra change, mail or Teams send whose latest
+instruction is a labelled agent message (`cdx send --from`, see crow_approval). It prints nothing
+otherwise, so the session's own permission rules decide. The hub's crow-hub-guard runs the same check;
+this one covers repo sessions, background runs and auto or bypass modes, from the profile settings.
+
+install backs up settings.json (settings.json.bak-agent-guard) before the first change and is idempotent.
+"""
+import argparse
+import json
+import os
+import shutil
+import sys
+from pathlib import Path
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, HERE)
+import crow_approval  # noqa: E402
+import crow_lib  # noqa: E402
+
+MATCHER = "Bash|mcp__.*([Mm]ail|[Oo]utlook|[Tt]eams|m365).*"
+COMMAND = f"{os.path.join(HERE, 'crow-agent-guard')} hook"
+MARK = "crow-agent-guard hook"
+
+
+def hook(raw):
+    try:
+        event = json.loads(raw or "{}")
+    except ValueError:
+        return None
+    if not isinstance(event, dict) or event.get("hook_event_name") not in (None, "PreToolUse"):
+        return None
+    asked = crow_approval.agent_approval(event)
+    if not asked:
+        return None
+    return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask",
+                                   "permissionDecisionReason": crow_approval.reason(*asked)}}
+
+
+def installed(settings):
+    return MARK in json.dumps((settings.get("hooks") or {}).get("PreToolUse") or [])
+
+
+def install_one(path, dry=False):
+    """'added', 'present' or 'no settings' for one profile settings.json."""
+    path = Path(path)
+    try:
+        settings = json.loads(path.read_text())
+    except FileNotFoundError:
+        settings = {}
+    except ValueError:
+        return "unreadable settings"
+    if installed(settings):
+        return "present"
+    if dry:
+        return "would add"
+    hooks = settings.setdefault("hooks", {})
+    hooks.setdefault("PreToolUse", []).append(
+        {"matcher": MATCHER, "hooks": [{"type": "command", "command": COMMAND, "timeout": 10}]})
+    bak = path.with_name(path.name + ".bak-agent-guard")
+    if path.exists() and not bak.exists():
+        shutil.copy2(path, bak)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(settings, indent=2, ensure_ascii=False) + "\n")
+    os.replace(tmp, path)
+    return "added"
+
+
+def install(accounts, dry=False, profiles=None):
+    root = Path(profiles or crow_lib.profiles_dir())
+    names = accounts or sorted(d.name for d in root.iterdir() if (d / "claude-home" / ".claude").is_dir())
+    out = []
+    for n in names:
+        claude = root / n / "claude-home" / ".claude"
+        out.append((n, install_one(claude / "settings.json", dry) if claude.is_dir() else "no claude profile"))
+    return out
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("hook")
+    i = sub.add_parser("install")
+    i.add_argument("accounts", nargs="*")
+    i.add_argument("--dry-run", action="store_true")
+    a = ap.parse_args(argv)
+    if a.cmd == "hook":
+        out = hook(sys.stdin.read())
+        if out:
+            print(json.dumps(out))
+        return 0
+    rc = 0
+    for name, state in install(a.accounts, a.dry_run):
+        print(f"{name}: {state}")
+        rc |= state in ("unreadable settings", "no claude profile")
+    return rc
+
+
+if __name__ == "__main__":
+    sys.exit(main())
