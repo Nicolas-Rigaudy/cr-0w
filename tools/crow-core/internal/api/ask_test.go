@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"net/http"
 	"path/filepath"
 	"testing"
 
@@ -20,6 +21,14 @@ func TestAskAnswerDeliversAndClosesTheRow(t *testing.T) {
 		Session: mission.AskSession{Account: "acct", Pid: 7}})
 	if err != nil {
 		t.Fatal(err)
+	}
+	show := do(t, s, call{method: http.MethodGet, path: "/api/asks/" + a.ID})
+	var v AskView
+	if err := json.Unmarshal(show.Body.Bytes(), &v); show.Code != 200 || err != nil {
+		t.Fatalf("show: status %d %s", show.Code, show.Body)
+	}
+	if cs := v.Question.Choices; cs == nil || len(*cs) != 2 || (*cs)[1].ID != "2" || (*cs)[1].Label != "Teal" {
+		t.Fatalf("show question: %+v", v.Question)
 	}
 	if w := do(t, s, post("/api/asks/"+a.ID[:6]+"/answer", `{"text":"2"}`)); w.Code != 404 {
 		t.Fatalf("prefix: status %d %s", w.Code, w.Body)

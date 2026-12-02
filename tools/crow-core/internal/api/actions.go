@@ -12,6 +12,7 @@ import (
 	"io"
 	"net/http"
 
+	"crow-core/contract"
 	"crow-core/internal/mission"
 )
 
@@ -63,8 +64,28 @@ func (s *Server) routeActions(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/missions/{id}/next", s.next)
 	mux.HandleFunc("POST /api/missions/{id}/start", s.startNow)
 	mux.HandleFunc("POST /api/inbox/{id...}", s.hide)
+	mux.HandleFunc("GET /api/asks/{id}", s.askShow)
 	mux.HandleFunc("POST /api/asks/{id}/answer", s.askAnswer)
 	mux.HandleFunc("POST /api/asks/{id}/cancel", s.askCancel)
+}
+
+// AskView is the body of GET /api/asks/{id}: the record and its options as an inbox
+// question, the shape the Nest option list reads.
+type AskView struct {
+	Ask      mission.Ask       `json:"ask"`
+	Question contract.Question `json:"question"`
+}
+
+func (s *Server) askShow(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	a, err := exactAsk(s.o.Env, r.PathValue("id"))
+	s.mu.Unlock()
+	if err != nil {
+		fail(w, status(err), err.Error())
+		return
+	}
+	v := AskView{Ask: a, Question: a.InboxQuestion()}
+	reply(w, r, hash(v), v)
 }
 
 // AskReply is the body of POST /api/asks/{id}/answer: the option numbers ("2", "1,3") or
