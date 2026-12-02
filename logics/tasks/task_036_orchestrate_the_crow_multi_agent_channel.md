@@ -1,0 +1,72 @@
+## task_036_orchestrate_the_crow_multi_agent_channel - Orchestrate the crow multi-agent channel
+> From version: 1.0.0
+> Schema version: 1.0
+> Status: Ready
+> Understanding: 90%
+> Confidence: 85%
+> Progress: 0%
+> Complexity: Medium
+> Theme: Implementation delivery
+> Reminder: Update status/understanding/confidence/progress and linked request/backlog references when you edit this doc.
+
+# AI Context
+- Summary: (unfilled: replace before this doc is used)
+- Keywords: orchestrate, crow, multi, agent, channel
+- Use when: (unfilled: replace before this doc is used)
+- Skip when: (unfilled: replace before this doc is used)
+
+# Context
+- Orchestrate the scaffolded request chain and keep sibling implementation slices linked.
+
+# Plan
+- [ ] 1. 1. Agent messages never stand in for owner approval (guardrail first).
+- [ ] 2. 2. Send to sessions through the cdx channel.
+- [ ] 3. 3. Agent state from cdx agents.
+- [ ] 4. 4. Run signals and stalls in the inbox.
+- [ ] 5. 5. Hub session as the supervisor that receives events (needs 1, 2, 3).
+- [ ] 6. 6. Hub and repo sessions talk both ways (needs 1, 2).
+- [ ] 7. 7. Hub restarts itself through cdx automatic handoff.
+- [ ] 8. Each step runs in a fresh session from its backlog doc.
+- [ ] ADR 009 checkpoint: update affected Logics docs during each meaningful wave and leave the repo commit-ready.
+- [ ] Keep commit creation under operator control; do not force one commit per micro-step.
+- [ ] GATE: do not close until lint, audit, and scaffold validation pass.
+
+# Backlog
+- `item_333_agent_messages_never_stand_in_for_owner_approval`
+- `item_334_send_to_sessions_through_the_cdx_channel`
+- `item_335_agent_state_from_cdx_agents`
+- `item_336_run_signals_and_stalls_in_the_inbox`
+- `item_337_hub_session_as_the_supervisor_that_receives_events`
+- `item_338_hub_and_repo_sessions_talk_both_ways`
+- `item_339_hub_restarts_itself_through_cdx_automatic_handoff`
+
+# Definition of Done (DoD)
+- [ ] Generated request, product, backlog, and task docs are present.
+- [ ] Context-pack handoff is available when requested.
+- [ ] Validation passes.
+- [ ] Meaningful waves followed ADR 009: affected docs updated and the repo left commit-ready without automatic commits.
+
+# AC Traceability
+- request-AC4 -> `item_333_agent_messages_never_stand_in_for_owner_approval`. Proof deferred to slice closeout.
+- request-AC1 -> `item_334_send_to_sessions_through_the_cdx_channel`. Proof deferred to slice closeout.
+- request-AC2 -> `item_335_agent_state_from_cdx_agents`. Proof deferred to slice closeout.
+- request-AC3 -> `item_336_run_signals_and_stalls_in_the_inbox`. Proof deferred to slice closeout.
+- request-AC5 -> `item_337_hub_session_as_the_supervisor_that_receives_events`. Proof deferred to slice closeout.
+- request-AC6 -> `item_338_hub_and_repo_sessions_talk_both_ways`. Proof deferred to slice closeout.
+- request-AC7 -> `item_339_hub_restarts_itself_through_cdx_automatic_handoff`. Proof deferred to slice closeout.
+
+# Validation
+- (no validation recorded yet)
+
+# Report
+- Not started.
+
+# Links
+- Request: `req_076_crow_agents_talk_through_cdx_channels_and_a_supervising_hub`
+- Product brief(s): `prod_010_crow_multi_agent_channel`
+- Architecture decision(s): (none yet)
+
+# Executions
+| When | Runner | Run id | Title | State | PR | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+

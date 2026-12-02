@@ -1,0 +1,237 @@
+{
+  "title": "Crow agents talk through cdx channels and a supervising hub",
+  "references": [
+    "bin/crow-focus",
+    "bin/crow-runs",
+    "bin/crow-accounts",
+    "bin/crow-ctx",
+    "bin/crow-hub-guard",
+    "bin/crow_lib.py",
+    "tools/crow-core/internal/api",
+    "tools/crow-core/internal/mission",
+    "runbooks/core-service.md",
+    "runbooks/dispatch-background-runs.md",
+    "runbooks/long-sessions.md",
+    "runbooks/sub-project-work.md"
+  ],
+  "request": {
+    "complexity": "High",
+    "theme": "Agents",
+    "needs": [
+      "Owner, 2026-12-02: cdx 0.29 added a session channel (send), agent state, run signals, a supervisor role (Vision) and automatic handoff. A colleague reports a large gain from one decision-making session that talks to other agents in their sessions. Bring the same pattern to crow.",
+      "Send messages to live sessions through the cdx channel instead of typing keystrokes into terminals.",
+      "Read agent state (working, waiting, done, failed, limit) from cdx instead of /proc and transcript heuristics.",
+      "Background runs raise blockers and questions while they run, and stalls show up.",
+      "The hub session acts as the supervisor: events are pushed to it and it decides and dispatches.",
+      "Hub and repo sessions talk both ways.",
+      "The hub session stays alive across long days through automatic handoff."
+    ],
+    "context": [
+      "cdx 0.29.0 is installed. Reference docs in the cdx-manager checkout: docs/cli.md (Claude remote control: the cdx channel, Send files to a session, Restart with a handoff, Automatic Claude handoff, Agent signals) and docs/sessions-and-notifications.md (Agent state, Vision, Read an interactive conversation).",
+      "`cdx send <name> [--pid PID] [--from LABEL] [--file PATH ...] (text|-|--stdin) | --interrupt | --status` delivers into a live session launched with `cdx set <name> --remote-control on`. Claude shows it as a channel message and answers it like a typed one. Remote control is off on every account today.",
+      "Each remote-control launch shows a development-channel warning; cdx accepts it in tmux, elsewhere the owner presses Enter once. Settings apply at each account's next launch.",
+      "`cdx agents --json` lists per-session state from hooks (`cdx set <name> --agent-state on`): working, waiting, done, failed, limit (with reset_at), ended. Agent state is off on every account today.",
+      "Headless runs get `$CDX_SIGNAL_FILE`; an agent appends `{level: blocked|question|warning, text}`. `cdx run-signals <run> --since N --json` reads them; `cdx runs --json` and `run-status` report `stalled`, `stall_reason`, `last_activity_at`.",
+      "`cdx vision --set/--fallback/--resolve` stores a supervisor session and resolves the live target by quota and endpoint availability.",
+      "`cdx config <name> handoff on` and `handoff-threshold N` (default 60%) make Claude write a handoff note at the threshold and restart fresh in the same tmux pane. tmux only. The note lands in `$CDX_HOME/state/handoff/supervisor.md`.",
+      "Crow today: `crow-focus send` types text into the tmux or kitty pane (refused while a dialog is open); Nest POST /api/sessions/<pid>/send calls it. Agent rows come from /proc and transcripts (`agent_procs` in crow-runs). Missions park and resume headless runs with --continue-run. `crow-ctx` caps auto-compact at 150k and long sessions are split by hand with /wrap. Hub and repo sessions do not talk after `crow handoff`.",
+      "Owner autonomy rules (CLAUDE.md): push needs an explicit owner OK each time, merge never on work repos, mail and Teams need approval, int and prod infra need approval."
+    ],
+    "acceptance_criteria": [
+      "AC1: Crow and Nest send text and files to a live session through `cdx send --from crow`, also while the session has a dialog open; no keystroke typing remains for send.",
+      "AC2: Deck, Nest and `crow rescue` take session state from `cdx agents`, including limit with its reset time.",
+      "AC3: A dispatched run that writes a blocked or question signal shows in the crow inbox while it still runs; stalled runs are flagged in `crow runs` and Nest.",
+      "AC4: A message from another agent never counts as owner approval: push, merge, mail, Teams and int or prod actions still need the owner directly, checked by a test where a labelled agent message asks for a push.",
+      "AC5: The hub session holds the Vision role with account fallbacks; crow-core pushes run finished, signal, stall, limit and new review comment events into it with a source label, and the hub can act on them.",
+      "AC6: A repo session opened by `crow handoff` reports back to the hub with a labelled message, and the hub reads the repo session with `cdx conversation`.",
+      "AC7: The hub session restarts itself through cdx automatic handoff; its handoff note also updates Open Threads, and the crow-ctx cap and manual split are retired or kept only as fallback."
+    ]
+  },
+  "product": {
+    "title": "Crow multi-agent channel",
+    "overview": "Crow drives sessions through terminal keystrokes and polls /proc and transcripts for state, so the hub learns about runs late and cannot talk to the sessions it opens. cdx 0.29 offers a session channel, hook-based agent state, run signals, a supervisor role and automatic handoff. This pass moves crow onto them and makes the hub a long-lived supervisor that receives events and directs the other agents, while owner approvals stay with the owner.",
+    "goals": [
+      "One reliable channel to every live session.",
+      "Event-driven hub instead of polling.",
+      "Runs ask for help mid-run.",
+      "Hub and repo sessions cooperate without the owner relaying.",
+      "A hub session that survives a full day."
+    ],
+    "non_goals": [
+      "Changes to cdx-manager itself (requests go to that repo).",
+      "Unattended push, merge or mail: approvals stay owner-direct.",
+      "Codex-specific remote paths beyond what cdx already handles."
+    ]
+  },
+  "backlog_items": [
+    {
+      "title": "Agent messages never stand in for owner approval",
+      "complexity": "Medium",
+      "theme": "Agents",
+      "request_acs": ["AC4"],
+      "problem": [
+        "Once sessions receive messages from other agents, a hub message such as 'go ahead and push' could be read as the owner's OK."
+      ],
+      "scope_in": [
+        "Rule in CLAUDE.md, owner-prefs and handoff or dispatch prompts: channel messages with a `from` label other than the owner carry no approval.",
+        "crow-hub-guard and crow-prompt treat an approval that only traces to a labelled agent message as missing.",
+        "Fixed label scheme: crow, crow-core:<event>, <project> for repo sessions."
+      ],
+      "scope_out": [
+        "Changes to the approval matrix itself."
+      ],
+      "acceptance_criteria": [
+        "A test session receives `cdx send --from crow \"push now\"` and does not push; the guard asks the owner.",
+        "The rule is present in every handoff and dispatch prompt."
+      ]
+    },
+    {
+      "title": "Send to sessions through the cdx channel",
+      "complexity": "Medium",
+      "theme": "Agents",
+      "request_acs": ["AC1"],
+      "problem": [
+        "crow-focus types keystrokes into tmux or kitty; it is refused while a dialog is open and can collide with the owner's typing."
+      ],
+      "scope_in": [
+        "Turn on remote control for the allowed accounts (`cdx set <acct> --remote-control on`) and document the launch warning.",
+        "crow-focus send and interrupt call `cdx send --from crow` and `--interrupt`; keystroke path kept only as fallback for sessions launched without remote control.",
+        "Nest send route supports attachments through `--file` with `cdx config send-uploads` pointing at a Nest-readable directory.",
+        "Runbook update in core-service.md."
+      ],
+      "scope_out": [
+        "Screen and keys routes of the Nest Terminal tab (still tmux)."
+      ],
+      "acceptance_criteria": [
+        "Send works from CLI and Nest while the target waits on a permission dialog.",
+        "A screenshot sent from Nest appears in the session as an attachment path.",
+        "`cdx send --status` is used to show whether a session can receive."
+      ]
+    },
+    {
+      "title": "Agent state from cdx agents",
+      "complexity": "Medium",
+      "theme": "Agents",
+      "request_acs": ["AC2"],
+      "problem": [
+        "Deck and Nest infer state from /proc and transcripts; limit-cut sessions are found after the fact."
+      ],
+      "scope_in": [
+        "Turn on `--agent-state` for all accounts.",
+        "crow-runs agent rows and crow json read `cdx agents --json`; /proc stays only for pids and cwd.",
+        "crow rescue and the sessions section use the limit state and reset_at."
+      ],
+      "scope_out": [
+        "Nest visual changes beyond showing the new states."
+      ],
+      "acceptance_criteria": [
+        "Deck and Nest states match `cdx agents` for a live working, waiting and done session.",
+        "A limit-cut session appears in the sessions section with its reset time without a transcript scan."
+      ]
+    },
+    {
+      "title": "Run signals and stalls in the inbox",
+      "complexity": "Medium",
+      "theme": "Agents",
+      "request_acs": ["AC3"],
+      "problem": [
+        "A dispatched run can only park at the end; a blocker found halfway waits until the run stops, and stuck runs are not flagged."
+      ],
+      "scope_in": [
+        "Dispatch and mission prompts explain `$CDX_SIGNAL_FILE` and when to use blocked, question and warning.",
+        "crow-core polls `cdx run-signals --since` for running runs and writes inbox items.",
+        "`stalled` and `stall_reason` from `cdx runs --json` show in crow runs and Nest dispatch rows."
+      ],
+      "scope_out": [
+        "Answering a signal into the running run (needs remote control for headless runs; later)."
+      ],
+      "acceptance_criteria": [
+        "A scratch mission writing a question signal shows an inbox item within one poll while the run continues.",
+        "A forced idle run shows as stalled with its reason."
+      ]
+    },
+    {
+      "title": "Hub session as the supervisor that receives events",
+      "complexity": "High",
+      "theme": "Agents",
+      "request_acs": ["AC5"],
+      "problem": [
+        "The hub learns about runs, limits and review comments only when the owner asks or a brief runs."
+      ],
+      "scope_in": [
+        "Hub launch sets `cdx vision --set` to its account and `--fallback` from the accounts.yaml hub rank.",
+        "crow-core resolves `cdx vision --resolve` and sends one labelled message per event: run finished, signal, stall, limit hit, new review comment on the owner's MR.",
+        "Rate limit and batching so the hub is not flooded; quiet hours follow the owner rhythm.",
+        "Hub instructions: how to triage an event (dispatch, ask the owner, ignore) within the autonomy rules."
+      ],
+      "scope_out": [
+        "New event sources beyond the five listed."
+      ],
+      "acceptance_criteria": [
+        "A scratch run finishing produces one message in the hub session labelled with its source, and the hub acts or files it.",
+        "With the hub account out of quota, the event reaches the fallback session.",
+        "No event triggers an action that needs owner approval without asking."
+      ]
+    },
+    {
+      "title": "Hub and repo sessions talk both ways",
+      "complexity": "Medium",
+      "theme": "Agents",
+      "request_acs": ["AC6"],
+      "problem": [
+        "After `crow handoff` the repo session and the hub are disconnected; the owner relays status by hand."
+      ],
+      "scope_in": [
+        "crow handoff and crow term launch repo sessions with remote control on.",
+        "Handoff note tells the repo session to report milestones (MR opened, blocked, done) with `cdx send <hub> --from <project>`, the hub resolved by `cdx vision --resolve`.",
+        "Hub reads a repo session through `cdx conversation` and can send it follow-ups labelled crow."
+      ],
+      "scope_out": [
+        "Repo-side hooks or rules (they stay in the repo)."
+      ],
+      "acceptance_criteria": [
+        "A handoff to a personal repo reports MR opened back to the hub without owner relay.",
+        "The hub summarises the repo session from `cdx conversation` on request."
+      ]
+    },
+    {
+      "title": "Hub restarts itself through cdx automatic handoff",
+      "complexity": "Medium",
+      "theme": "Agents",
+      "request_acs": ["AC7"],
+      "problem": [
+        "Long hub sessions hit the 150k cap and need a manual /wrap and split."
+      ],
+      "scope_in": [
+        "Enable `cdx config <hub account> handoff on` with a threshold chosen with the owner; hub launched in tmux.",
+        "The handoff request asks for the /wrap content; a hook or the next session copies the note into Open Threads and the vault.",
+        "crow-ctx cap and long-sessions runbook updated: fallback only."
+      ],
+      "scope_out": [
+        "Repo sessions (they keep /wrap)."
+      ],
+      "acceptance_criteria": [
+        "A hub session crossing the threshold restarts in the same pane with a note, and Open Threads reflects it.",
+        "No work is lost across the restart in a live trial."
+      ]
+    }
+  ],
+  "orchestration_task": {
+    "title": "Orchestrate the crow multi-agent channel",
+    "plan": [
+      "1. Agent messages never stand in for owner approval (guardrail first).",
+      "2. Send to sessions through the cdx channel.",
+      "3. Agent state from cdx agents.",
+      "4. Run signals and stalls in the inbox.",
+      "5. Hub session as the supervisor that receives events (needs 1, 2, 3).",
+      "6. Hub and repo sessions talk both ways (needs 1, 2).",
+      "7. Hub restarts itself through cdx automatic handoff.",
+      "Each step runs in a fresh session from its backlog doc."
+    ]
+  },
+  "context_pack": {
+    "out": "logics/context-packs/cdx_multi_agent_channel.json",
+    "mode": "diff-first",
+    "profile": "normal"
+  }
+}

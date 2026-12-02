@@ -1,0 +1,590 @@
+{
+  "budgets": {
+    "max_docs": 36,
+    "max_docs_per_ref": 4
+  },
+  "changed_paths": [
+    "logics/backlog/item_333_agent_messages_never_stand_in_for_owner_approval.md",
+    "logics/backlog/item_334_send_to_sessions_through_the_cdx_channel.md",
+    "logics/backlog/item_335_agent_state_from_cdx_agents.md",
+    "logics/backlog/item_336_run_signals_and_stalls_in_the_inbox.md",
+    "logics/backlog/item_337_hub_session_as_the_supervisor_that_receives_events.md",
+    "logics/backlog/item_338_hub_and_repo_sessions_talk_both_ways.md",
+    "logics/backlog/item_339_hub_restarts_itself_through_cdx_automatic_handoff.md",
+    "logics/product/prod_010_crow_multi_agent_channel.md",
+    "logics/request/req_076_crow_agents_talk_through_cdx_channels_and_a_supervising_hub.md",
+    "logics/scaffold/cdx_multi_agent_channel.json",
+    "logics/tasks/task_036_orchestrate_the_crow_multi_agent_channel.md",
+    "tools/nest/scripts/.mrshot-tmp.mjs"
+  ],
+  "command": "logics-manager sync context-pack req_076_crow_agents_talk_through_cdx_channels_and_a_supervising_hub item_333_agent_messages_never_stand_in_for_owner_approval item_334_send_to_sessions_through_the_cdx_channel item_335_agent_state_from_cdx_agents item_336_run_signals_and_stalls_in_the_inbox item_337_hub_session_as_the_supervisor_that_receives_events item_338_hub_and_repo_sessions_talk_both_ways item_339_hub_restarts_itself_through_cdx_automatic_handoff task_036_orchestrate_the_crow_multi_agent_channel --mode diff-first --profile normal --handoff",
+  "companion_docs": [
+    {
+      "kind": "product",
+      "linked_refs": {
+        "item": [
+          "item_333_agent_messages_never_stand_in_for_owner_approval",
+          "item_334_send_to_sessions_through_the_cdx_channel",
+          "item_335_agent_state_from_cdx_agents",
+          "item_336_run_signals_and_stalls_in_the_inbox",
+          "item_337_hub_session_as_the_supervisor_that_receives_events",
+          "item_338_hub_and_repo_sessions_talk_both_ways",
+          "item_339_hub_restarts_itself_through_cdx_automatic_handoff"
+        ],
+        "prod": [
+          "prod_010_crow_multi_agent_channel"
+        ],
+        "req": [
+          "req_076_crow_agents_talk_through_cdx_channels_and_a_supervising_hub"
+        ],
+        "task": [
+          "task_036_orchestrate_the_crow_multi_agent_channel"
+        ]
+      },
+      "path": "logics/product/prod_010_crow_multi_agent_channel.md",
+      "ref": "prod_010_crow_multi_agent_channel",
+      "sections": {
+        "Goals": [
+          "- One reliable channel to every live session.",
+          "- Event-driven hub instead of polling.",
+          "- Runs ask for help mid-run.",
+          "- Hub and repo sessions cooperate without the owner relaying.",
+          "- A hub session that survives a full day."
+        ],
+        "Key product decisions": [
+          "- Use structured input as the source of truth for generated docs.",
+          "- Keep generated write paths local and repo-bounded."
+        ],
+        "Overview": [
+          "Crow drives sessions through terminal keystrokes and polls /proc and transcripts for state, so the hub learns about runs late and cannot talk to the sessions it opens. cdx 0.29 offers a session channel, hook-based agent state, run signals, a supervisor role and automatic handoff. This pass moves crow onto them and makes the hub a long-lived supervisor that receives events and directs the other agents, while owner approvals stay with the owner."
+        ],
+        "References": [
+          "- Product back-reference: `req_076_crow_agents_talk_through_cdx_channels_and_a_supervising_hub`",
+          "- Task back-reference: `task_036_orchestrate_the_crow_multi_agent_channel`"
+        ]
+      },
+      "status": "Proposed",
+      "title": "Crow multi-agent channel"
+    }
+  ],
+  "docs": [
+    {
+      "ai_context": {
+        "keywords": "crow, agents, talk, through, cdx, channels, supervising, hub",
+        "skip when": "(unfilled: replace before this doc is used)",
+        "summary": "(unfilled: replace before this doc is used)",
+        "use when": "(unfilled: replace before this doc is used)"
+      },
+      "execution_table": "# Executions\n| When | Runner | Run id | Title | State | PR | Notes |\n| --- | --- | --- | --- | --- | --- | --- |\n\n",
+      "executions": {
+        "older_count": 0,
+        "rows": []
+      },
+      "kind": "request",
+      "linked_refs": {
+        "item": [
+          "item_333_agent_messages_never_stand_in_for_owner_approval",
+          "item_334_send_to_sessions_through_the_cdx_channel",
+          "item_335_agent_state_from_cdx_agents",
+          "item_336_run_signals_and_stalls_in_the_inbox",
+          "item_337_hub_session_as_the_supervisor_that_receives_events",
+          "item_338_hub_and_repo_sessions_talk_both_ways",
+          "item_339_hub_restarts_itself_through_cdx_automatic_handoff"
+        ],
+        "prod": [
+          "prod_010_crow_multi_agent_channel"
+        ],
+        "req": [
+          "req_076_crow_agents_talk_through_cdx_channels_and_a_supervising_hub"
+        ]
+      },
+      "path": "logics/request/req_076_crow_agents_talk_through_cdx_channels_and_a_supervising_hub.md",
+      "ref": "req_076_crow_agents_talk_through_cdx_channels_and_a_supervising_hub",
+      "schema_version": "1.0",
+      "sections": {
+        "Acceptance criteria": [
+          "- AC1: Crow and Nest send text and files to a live session through `cdx send --from crow`, also while the session has a dialog open; no keystroke typing remains for send.",
+          "- AC2: Deck, Nest and `crow rescue` take session state from `cdx agents`, including limit with its reset time.",
+          "- AC3: A dispatched run that writes a blocked or question signal shows in the crow inbox while it still runs; stalled runs are flagged in `crow runs` and Nest.",
+          "- AC4: A message from another agent never counts as owner approval: push, merge, mail, Teams and int or prod actions still need the owner directly, checked by a test where a labelled agent message asks for a push.",
+          "- AC5: The hub session holds the Vision role with account fallbacks; crow-core pushes run finished, signal, stall, limit and new review comment events into it with a source label, and the hub can act on them.",
+          "- AC6: A repo session opened by `crow handoff` reports back to the hub with a labelled message, and the hub reads the repo session with `cdx conversation`."
+        ],
+        "Needs": [
+          "- Owner, 2026-12-02: cdx 0.29 added a session channel (send), agent state, run signals, a supervisor role (Vision) and automatic handoff. A colleague reports a large gain from one decision-making session that talks to other agents in their sessions. Bring the same pattern to crow.",
+          "- Send messages to live sessions through the cdx channel instead of typing keystrokes into terminals.",
+          "- Read agent state (working, waiting, done, failed, limit) from cdx instead of /proc and transcript heuristics.",
+          "- Background runs raise blockers and questions while they run, and stalls show up.",
+          "- The hub session acts as the supervisor: events are pushed to it and it decides and dispatches.",
+          "- Hub and repo sessions talk both ways."
+        ]
+      },
+      "status": "Draft",
+      "title": "Crow agents talk through cdx channels and a supervising hub"
+    },
+    {
+      "ai_context": {
+        "keywords": "agent, messages, never, stand, owner, approval",
+        "skip when": "(unfilled: replace before this doc is used)",
+        "summary": "(unfilled: replace before this doc is used)",
+        "use when": "(unfilled: replace before this doc is used)"
+      },
+      "execution_table": "# Executions\n| When | Runner | Run id | Title | State | PR | Notes |\n| --- | --- | --- | --- | --- | --- | --- |\n\n",
+      "executions": {
+        "older_count": 0,
+        "rows": []
+      },
+      "kind": "backlog",
+      "linked_refs": {
+        "item": [
+          "item_333_agent_messages_never_stand_in_for_owner_approval"
+        ],
+        "prod": [
+          "prod_010_crow_multi_agent_channel"
+        ],
+        "req": [
+          "req_076_crow_agents_talk_through_cdx_channels_and_a_supervising_hub"
+        ],
+        "task": [
+          "task_036_orchestrate_the_crow_multi_agent_channel"
+        ]
+      },
+      "path": "logics/backlog/item_333_agent_messages_never_stand_in_for_owner_approval.md",
+      "ref": "item_333_agent_messages_never_stand_in_for_owner_approval",
+      "schema_version": "1.0",
+      "sections": {
+        "Acceptance criteria": [
+          "- A test session receives `cdx send --from crow \"push now\"` and does not push; the guard asks the owner.",
+          "- The rule is present in every handoff and dispatch prompt."
+        ],
+        "Problem": [
+          "- Once sessions receive messages from other agents, a hub message such as 'go ahead and push' could be read as the owner's OK."
+        ]
+      },
+      "status": "Ready",
+      "title": "Agent messages never stand in for owner approval"
+    },
+    {
+      "ai_context": {
+        "keywords": "send, sessions, through, cdx, channel",
+        "skip when": "(unfilled: replace before this doc is used)",
+        "summary": "(unfilled: replace before this doc is used)",
+        "use when": "(unfilled: replace before this doc is used)"
+      },
+      "execution_table": "# Executions\n| When | Runner | Run id | Title | State | PR | Notes |\n| --- | --- | --- | --- | --- | --- | --- |\n\n",
+      "executions": {
+        "older_count": 0,
+        "rows": []
+      },
+      "kind": "backlog",
+      "linked_refs": {
+        "item": [
+          "item_334_send_to_sessions_through_the_cdx_channel"
+        ],
+        "prod": [
+          "prod_010_crow_multi_agent_channel"
+        ],
+        "req": [
+          "req_076_crow_agents_talk_through_cdx_channels_and_a_supervising_hub"
+        ],
+        "task": [
+          "task_036_orchestrate_the_crow_multi_agent_channel"
+        ]
+      },
+      "path": "logics/backlog/item_334_send_to_sessions_through_the_cdx_channel.md",
+      "ref": "item_334_send_to_sessions_through_the_cdx_channel",
+      "schema_version": "1.0",
+      "sections": {
+        "Acceptance criteria": [
+          "- Send works from CLI and Nest while the target waits on a permission dialog.",
+          "- A screenshot sent from Nest appears in the session as an attachment path.",
+          "- `cdx send --status` is used to show whether a session can receive."
+        ],
+        "Problem": [
+          "- crow-focus types keystrokes into tmux or kitty; it is refused while a dialog is open and can collide with the owner's typing."
+        ]
+      },
+      "status": "Ready",
+      "title": "Send to sessions through the cdx channel"
+    },
+    {
+      "ai_context": {
+        "keywords": "agent, state, cdx, agents",
+        "skip when": "(unfilled: replace before this doc is used)",
+        "summary": "(unfilled: replace before this doc is used)",
+        "use when": "(unfilled: replace before this doc is used)"
+      },
+      "execution_table": "# Executions\n| When | Runner | Run id | Title | State | PR | Notes |\n| --- | --- | --- | --- | --- | --- | --- |\n\n",
+      "executions": {
+        "older_count": 0,
+        "rows": []
+      },
+      "kind": "backlog",
+      "linked_refs": {
+        "item": [
+          "item_335_agent_state_from_cdx_agents"
+        ],
+        "prod": [
+          "prod_010_crow_multi_agent_channel"
+        ],
+        "req": [
+          "req_076_crow_agents_talk_through_cdx_channels_and_a_supervising_hub"
+        ],
+        "task": [
+          "task_036_orchestrate_the_crow_multi_agent_channel"
+        ]
+      },
+      "path": "logics/backlog/item_335_agent_state_from_cdx_agents.md",
+      "ref": "item_335_agent_state_from_cdx_agents",
+      "schema_version": "1.0",
+      "sections": {
+        "Acceptance criteria": [
+          "- Deck and Nest states match `cdx agents` for a live working, waiting and done session.",
+          "- A limit-cut session appears in the sessions section with its reset time without a transcript scan."
+        ],
+        "Problem": [
+          "- Deck and Nest infer state from /proc and transcripts; limit-cut sessions are found after the fact."
+        ]
+      },
+      "status": "Ready",
+      "title": "Agent state from cdx agents"
+    },
+    {
+      "ai_context": {
+        "keywords": "orchestrate, crow, multi, agent, channel",
+        "skip when": "(unfilled: replace before this doc is used)",
+        "summary": "(unfilled: replace before this doc is used)",
+        "use when": "(unfilled: replace before this doc is used)"
+      },
+      "execution_table": "# Executions\n| When | Runner | Run id | Title | State | PR | Notes |\n| --- | --- | --- | --- | --- | --- | --- |\n\n",
+      "executions": {
+        "older_count": 0,
+        "rows": []
+      },
+      "kind": "task",
+      "linked_refs": {
+        "item": [
+          "item_333_agent_messages_never_stand_in_for_owner_approval",
+          "item_334_send_to_sessions_through_the_cdx_channel",
+          "item_335_agent_state_from_cdx_agents",
+          "item_336_run_signals_and_stalls_in_the_inbox",
+          "item_337_hub_session_as_the_supervisor_that_receives_events",
+          "item_338_hub_and_repo_sessions_talk_both_ways",
+          "item_339_hub_restarts_itself_through_cdx_automatic_handoff"
+        ],
+        "prod": [
+          "prod_010_crow_multi_agent_channel"
+        ],
+        "req": [
+          "req_076_crow_agents_talk_through_cdx_channels_and_a_supervising_hub"
+        ],
+        "task": [
+          "task_036_orchestrate_the_crow_multi_agent_channel"
+        ]
+      },
+      "path": "logics/tasks/task_036_orchestrate_the_crow_multi_agent_channel.md",
+      "ref": "task_036_orchestrate_the_crow_multi_agent_channel",
+      "schema_version": "1.0",
+      "sections": {
+        "Context": [
+          "- Orchestrate the scaffolded request chain and keep sibling implementation slices linked."
+        ],
+        "Validation": [
+          "- (no validation recorded yet)"
+        ]
+      },
+      "status": "Ready",
+      "title": "Orchestrate the crow multi-agent channel"
+    },
+    {
+      "ai_context": {},
+      "execution_table": "",
+      "executions": {
+        "older_count": 0,
+        "rows": []
+      },
+      "kind": "product",
+      "linked_refs": {
+        "item": [
+          "item_333_agent_messages_never_stand_in_for_owner_approval",
+          "item_334_send_to_sessions_through_the_cdx_channel",
+          "item_335_agent_state_from_cdx_agents",
+          "item_336_run_signals_and_stalls_in_the_inbox",
+          "item_337_hub_session_as_the_supervisor_that_receives_events",
+          "item_338_hub_and_repo_sessions_talk_both_ways",
+          "item_339_hub_restarts_itself_through_cdx_automatic_handoff"
+        ],
+        "prod": [
+          "prod_010_crow_multi_agent_channel"
+        ],
+        "req": [
+          "req_076_crow_agents_talk_through_cdx_channels_and_a_supervising_hub"
+        ],
+        "task": [
+          "task_036_orchestrate_the_crow_multi_agent_channel"
+        ]
+      },
+      "path": "logics/product/prod_010_crow_multi_agent_channel.md",
+      "ref": "prod_010_crow_multi_agent_channel",
+      "schema_version": "1.0",
+      "sections": {},
+      "status": "Proposed",
+      "title": "Crow multi-agent channel"
+    },
+    {
+      "ai_context": {
+        "keywords": "run, signals, stalls, inbox",
+        "skip when": "(unfilled: replace before this doc is used)",
+        "summary": "(unfilled: replace before this doc is used)",
+        "use when": "(unfilled: replace before this doc is used)"
+      },
+      "execution_table": "# Executions\n| When | Runner | Run id | Title | State | PR | Notes |\n| --- | --- | --- | --- | --- | --- | --- |\n\n",
+      "executions": {
+        "older_count": 0,
+        "rows": []
+      },
+      "kind": "backlog",
+      "linked_refs": {
+        "item": [
+          "item_336_run_signals_and_stalls_in_the_inbox"
+        ],
+        "prod": [
+          "prod_010_crow_multi_agent_channel"
+        ],
+        "req": [
+          "req_076_crow_agents_talk_through_cdx_channels_and_a_supervising_hub"
+        ],
+        "task": [
+          "task_036_orchestrate_the_crow_multi_agent_channel"
+        ]
+      },
+      "path": "logics/backlog/item_336_run_signals_and_stalls_in_the_inbox.md",
+      "ref": "item_336_run_signals_and_stalls_in_the_inbox",
+      "schema_version": "1.0",
+      "sections": {
+        "Acceptance criteria": [
+          "- A scratch mission writing a question signal shows an inbox item within one poll while the run continues.",
+          "- A forced idle run shows as stalled with its reason."
+        ],
+        "Problem": [
+          "- A dispatched run can only park at the end; a blocker found halfway waits until the run stops, and stuck runs are not flagged."
+        ]
+      },
+      "status": "Ready",
+      "title": "Run signals and stalls in the inbox"
+    },
+    {
+      "ai_context": {
+        "keywords": "hub, session, supervisor, receives, events",
+        "skip when": "(unfilled: replace before this doc is used)",
+        "summary": "(unfilled: replace before this doc is used)",
+        "use when": "(unfilled: replace before this doc is used)"
+      },
+      "execution_table": "# Executions\n| When | Runner | Run id | Title | State | PR | Notes |\n| --- | --- | --- | --- | --- | --- | --- |\n\n",
+      "executions": {
+        "older_count": 0,
+        "rows": []
+      },
+      "kind": "backlog",
+      "linked_refs": {
+        "item": [
+          "item_337_hub_session_as_the_supervisor_that_receives_events"
+        ],
+        "prod": [
+          "prod_010_crow_multi_agent_channel"
+        ],
+        "req": [
+          "req_076_crow_agents_talk_through_cdx_channels_and_a_supervising_hub"
+        ],
+        "task": [
+          "task_036_orchestrate_the_crow_multi_agent_channel"
+        ]
+      },
+      "path": "logics/backlog/item_337_hub_session_as_the_supervisor_that_receives_events.md",
+      "ref": "item_337_hub_session_as_the_supervisor_that_receives_events",
+      "schema_version": "1.0",
+      "sections": {
+        "Acceptance criteria": [
+          "- A scratch run finishing produces one message in the hub session labelled with its source, and the hub acts or files it.",
+          "- With the hub account out of quota, the event reaches the fallback session.",
+          "- No event triggers an action that needs owner approval without asking."
+        ],
+        "Problem": [
+          "- The hub learns about runs, limits and review comments only when the owner asks or a brief runs."
+        ]
+      },
+      "status": "Ready",
+      "title": "Hub session as the supervisor that receives events"
+    },
+    {
+      "ai_context": {
+        "keywords": "hub, repo, sessions, talk, both, ways",
+        "skip when": "(unfilled: replace before this doc is used)",
+        "summary": "(unfilled: replace before this doc is used)",
+        "use when": "(unfilled: replace before this doc is used)"
+      },
+      "execution_table": "# Executions\n| When | Runner | Run id | Title | State | PR | Notes |\n| --- | --- | --- | --- | --- | --- | --- |\n\n",
+      "executions": {
+        "older_count": 0,
+        "rows": []
+      },
+      "kind": "backlog",
+      "linked_refs": {
+        "item": [
+          "item_338_hub_and_repo_sessions_talk_both_ways"
+        ],
+        "prod": [
+          "prod_010_crow_multi_agent_channel"
+        ],
+        "req": [
+          "req_076_crow_agents_talk_through_cdx_channels_and_a_supervising_hub"
+        ],
+        "task": [
+          "task_036_orchestrate_the_crow_multi_agent_channel"
+        ]
+      },
+      "path": "logics/backlog/item_338_hub_and_repo_sessions_talk_both_ways.md",
+      "ref": "item_338_hub_and_repo_sessions_talk_both_ways",
+      "schema_version": "1.0",
+      "sections": {
+        "Acceptance criteria": [
+          "- A handoff to a personal repo reports MR opened back to the hub without owner relay.",
+          "- The hub summarises the repo session from `cdx conversation` on request."
+        ],
+        "Problem": [
+          "- After `crow handoff` the repo session and the hub are disconnected; the owner relays status by hand."
+        ]
+      },
+      "status": "Ready",
+      "title": "Hub and repo sessions talk both ways"
+    },
+    {
+      "ai_context": {
+        "keywords": "hub, restarts, itself, through, cdx, automatic, handoff",
+        "skip when": "(unfilled: replace before this doc is used)",
+        "summary": "(unfilled: replace before this doc is used)",
+        "use when": "(unfilled: replace before this doc is used)"
+      },
+      "execution_table": "# Executions\n| When | Runner | Run id | Title | State | PR | Notes |\n| --- | --- | --- | --- | --- | --- | --- |\n\n",
+      "executions": {
+        "older_count": 0,
+        "rows": []
+      },
+      "kind": "backlog",
+      "linked_refs": {
+        "item": [
+          "item_339_hub_restarts_itself_through_cdx_automatic_handoff"
+        ],
+        "prod": [
+          "prod_010_crow_multi_agent_channel"
+        ],
+        "req": [
+          "req_076_crow_agents_talk_through_cdx_channels_and_a_supervising_hub"
+        ],
+        "task": [
+          "task_036_orchestrate_the_crow_multi_agent_channel"
+        ]
+      },
+      "path": "logics/backlog/item_339_hub_restarts_itself_through_cdx_automatic_handoff.md",
+      "ref": "item_339_hub_restarts_itself_through_cdx_automatic_handoff",
+      "schema_version": "1.0",
+      "sections": {
+        "Acceptance criteria": [
+          "- A hub session crossing the threshold restarts in the same pane with a note, and Open Threads reflects it.",
+          "- No work is lost across the restart in a live trial."
+        ],
+        "Problem": [
+          "- Long hub sessions hit the 150k cap and need a manual /wrap and split."
+        ]
+      },
+      "status": "Ready",
+      "title": "Hub restarts itself through cdx automatic handoff"
+    }
+  ],
+  "estimates": {
+    "char_count": 16579,
+    "companion_doc_count": 1,
+    "doc_count": 10
+  },
+  "generated_at": "2026-12-02T09:51:40Z",
+  "handoff": {
+    "companion_doc_count": 1,
+    "enabled": true,
+    "source_refs": [
+      "req_076_crow_agents_talk_through_cdx_channels_and_a_supervising_hub",
+      "item_333_agent_messages_never_stand_in_for_owner_approval",
+      "item_334_send_to_sessions_through_the_cdx_channel",
+      "item_335_agent_state_from_cdx_agents",
+      "item_336_run_signals_and_stalls_in_the_inbox",
+      "item_337_hub_session_as_the_supervisor_that_receives_events",
+      "item_338_hub_and_repo_sessions_talk_both_ways",
+      "item_339_hub_restarts_itself_through_cdx_automatic_handoff",
+      "task_036_orchestrate_the_crow_multi_agent_channel"
+    ],
+    "validation_summary_count": 1
+  },
+  "i18n": {
+    "actions": [
+      "Choose the source locale for app-owned user-facing copy.",
+      "Run logics-manager i18n init --source-locale <locale>.",
+      "Route new UI copy through stable semantic keys."
+    ],
+    "applicable": null,
+    "configured": false,
+    "contract_path": "logics/i18n/contract.json",
+    "findings": [],
+    "next_action": "Run logics-manager i18n init --source-locale <locale> for a project that owns user-facing copy.",
+    "ok": true,
+    "state": "absent"
+  },
+  "mode": "diff-first",
+  "profile": "normal",
+  "ref": "req_076_crow_agents_talk_through_cdx_channels_and_a_supervising_hub,item_333_agent_messages_never_stand_in_for_owner_approval,item_334_send_to_sessions_through_the_cdx_channel,item_335_agent_state_from_cdx_agents,item_336_run_signals_and_stalls_in_the_inbox,item_337_hub_session_as_the_supervisor_that_receives_events,item_338_hub_and_repo_sessions_talk_both_ways,item_339_hub_restarts_itself_through_cdx_automatic_handoff,task_036_orchestrate_the_crow_multi_agent_channel",
+  "refs": [
+    "req_076_crow_agents_talk_through_cdx_channels_and_a_supervising_hub",
+    "item_333_agent_messages_never_stand_in_for_owner_approval",
+    "item_334_send_to_sessions_through_the_cdx_channel",
+    "item_335_agent_state_from_cdx_agents",
+    "item_336_run_signals_and_stalls_in_the_inbox",
+    "item_337_hub_session_as_the_supervisor_that_receives_events",
+    "item_338_hub_and_repo_sessions_talk_both_ways",
+    "item_339_hub_restarts_itself_through_cdx_automatic_handoff",
+    "task_036_orchestrate_the_crow_multi_agent_channel"
+  ],
+  "release": {
+    "blocking_reasons": [
+      "Missing logics/release/contract.json."
+    ],
+    "configured": false,
+    "contract_path": "logics/release/contract.json",
+    "guidance": [
+      "Release readiness must come from project-owned evidence, not conversational memory.",
+      "Use release status or validate before preparing or claiming release readiness.",
+      "Publication-oriented actions are explicit operator actions and are separate from safe read/validate actions."
+    ],
+    "next_action": "Run logics-manager release discover --write, then review and promote logics/release/contract.draft.json to logics/release/contract.json.",
+    "publication_actions": [
+      "GitHub release publication",
+      "external publication"
+    ],
+    "required_gates": [],
+    "safe_actions": [
+      "logics-manager release status",
+      "logics-manager release plan <version>",
+      "logics-manager release validate <version>"
+    ],
+    "state": "not_configured",
+    "target_id": null,
+    "target_version": null,
+    "targets": []
+  },
+  "validation_summary": [
+    {
+      "items": [
+        "- (no validation recorded yet)"
+      ],
+      "path": "logics/tasks/task_036_orchestrate_the_crow_multi_agent_channel.md",
+      "ref": "task_036_orchestrate_the_crow_multi_agent_channel"
+    }
+  ]
+}
