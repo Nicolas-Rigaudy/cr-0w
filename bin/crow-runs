@@ -664,6 +664,7 @@ def agent_procs(proc="/proc"):
             out.append({
                 "pid": int(d.name), "provider": provider, "argv": argv, "cwd": os.readlink(d / "cwd"),
                 "home": env.get("HOME", ""), "account": env.get("CDX_SESSION_NAME"),
+                "launcher": env.get("CDX_AGENT_PID"),  # the cdx launch whose hooks keep its state
                 "started": (d / "cmdline").stat().st_mtime,
             })
         except (OSError, ValueError):
@@ -919,8 +920,13 @@ def collect(since="today", include_unledgered=False):
         t = read_transcript(tpath) if tpath else {}
         idle = now - mtime
         prompt = crow_lib.pending_prompt(p["pid"], meta)
+        # cdx hooks record working / waiting / done / failed / limit per launch (`cdx agents`);
+        # /proc and the transcript only guess for agents without a record (headless runs, plain claude).
+        cdx = crow_lib.cdx_agent_record(p.get("account"), p.get("launcher")) if not setup else None
         if setup:
             state = "setup"
+        elif cdx:
+            state = "waiting" if prompt else cdx["state"]
         elif prompt or meta.get("status") == "waiting":
             state = "waiting"
         elif meta.get("status") == "busy" or idle < WORKING_S:
@@ -941,6 +947,9 @@ def collect(since="today", include_unledgered=False):
             "mission": transcript_mission(tpath) if tpath and kind == "session" else None,
             "branch": t.get("branch") if kind == "session" else None,
             "tmux": tmux,
+            "state_source": "cdx" if cdx else "proc",
+            "state_reason": (cdx or {}).get("reason"),
+            "reset_at": crow_lib.cdx_reset_epoch((cdx or {}).get("reset_at")),
         }
         if kind == "run":
             for rec in reversed(recs):

@@ -345,6 +345,14 @@ def hook(argv):
 WINDOW_H = 5
 
 
+def back(resets_at):
+    """", back 15:20" for a reset time in epoch seconds (cdx limit state or the transcript), else ""."""
+    try:
+        return ", back " + datetime.fromtimestamp(int(resets_at)).astimezone().strftime("%a %H:%M") if resets_at else ""
+    except (TypeError, ValueError, OverflowError, OSError):
+        return ""
+
+
 def stranded(account, now):
     """Sessions of `account` worth moving: cut off by a limit in the last window and not relaunched,
     plus interactive sessions still open on it (they cannot go on either)."""
@@ -358,7 +366,8 @@ def stranded(account, now):
         except (KeyError, ValueError):
             continue
         if last >= since:
-            out.append({"id": s["conversation_id"], "cwd": s["cwd"], "why": "cut off " + (s.get("message") or "")[:60],
+            why = "cut off" + back(s.get("resets_at")) + " " + (s.get("message") or "")[:60]
+            out.append({"id": s["conversation_id"], "cwd": s["cwd"], "why": why.strip(),
                         "prompt": (s.get("last_prompt") or s.get("first_prompt") or "")[:70]})
     ids = {o["id"] for o in out}
     try:
@@ -369,7 +378,7 @@ def stranded(account, now):
     for a in live:
         if a.get("kind") == "session" and a.get("account") == account and a.get("session_id") \
                 and a["session_id"] not in ids and a["session_id"] != me:
-            out.append({"id": a["session_id"], "cwd": a.get("cwd"), "why": f"open ({a.get('state')})",
+            out.append({"id": a["session_id"], "cwd": a.get("cwd"), "why": f"open ({a.get('state')}{back(a.get('reset_at'))})",
                         "prompt": (a.get("title") or a.get("last_prompt") or "")[:70], "pid": a.get("pid")})
     return out
 

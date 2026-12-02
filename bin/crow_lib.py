@@ -99,6 +99,104 @@ def profiles_dir(env=None):
     return os.path.join(os.path.expanduser(root), "profiles")
 
 
+CDX_AGENT_STATES = ("working", "waiting", "done", "failed", "limit")
+
+
+def cdx_agents_dir(env=None):
+    """Where cdx hooks keep agent state (`cdx agents`): next to the profiles dir, under state/agents."""
+    return os.path.join(os.path.dirname(profiles_dir(env).rstrip("/")), "state", "agents")
+
+
+def _json_file(path):
+    try:
+        with open(path) as fh:
+            doc = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    return doc if isinstance(doc, dict) else None
+
+
+def cdx_agent_record(account, launcher_pid, env=None):
+    """The cdx state record of one launch (`cdx launch` pid, CDX_AGENT_PID in the agent's env), or None.
+
+    cdx writes launches/<account>@<pid>.json per launch and <account>.json for the latest one;
+    a record from another launch of the same account does not count.
+    """
+    if not account or not str(launcher_pid or "").isdigit() or os.path.basename(account) != account:
+        return None
+    base = cdx_agents_dir(env)
+    for path in (os.path.join(base, "launches", f"{account}@{launcher_pid}.json"), os.path.join(base, f"{account}.json")):
+        rec = _json_file(path)
+        if rec and str(rec.get("pid")) == str(launcher_pid) and rec.get("state") in CDX_AGENT_STATES:
+            return rec
+    return None
+
+
+def cdx_limit_records(env=None):
+    """Account records cut on a usage limit (state limit, or ended while on limit) with their reset."""
+    base = cdx_agents_dir(env)
+    out = []
+    try:
+        names = sorted(os.listdir(base))
+    except OSError:
+        return out
+    for name in names:
+        rec = _json_file(os.path.join(base, name)) if name.endswith(".json") else None
+        if rec and rec.get("state") == "limit":
+            out.append(rec)
+    return out
+
+
+def cdx_reset_epoch(value, ref=None):
+    """A cdx reset time as epoch seconds: epoch, ISO, or the status row's "Dec 8 07:00" (local, next one)."""
+    from datetime import datetime, timedelta
+    if value in (None, ""):
+        return None
+    if isinstance(value, (int, float)):
+        return int(value)
+    text = str(value).strip()
+    if text.isdigit():
+        return int(text)
+    try:
+        dt = datetime.fromisoformat(text)
+        return int((dt if dt.tzinfo else dt.astimezone()).timestamp())
+    except ValueError:
+        pass
+    ref = ref or datetime.now().astimezone()
+    for fmt in ("%b %d %H:%M", "%H:%M"):
+        try:
+            t = datetime.strptime(text, fmt)
+        except ValueError:
+            continue
+        dt = ref.replace(month=t.month, day=t.day, hour=t.hour, minute=t.minute, second=0, microsecond=0) \
+            if fmt != "%H:%M" else ref.replace(hour=t.hour, minute=t.minute, second=0, microsecond=0)
+        if dt < ref - timedelta(hours=1):  # already past: the next one (tomorrow, next year)
+            dt = dt + timedelta(days=1) if fmt == "%H:%M" else dt.replace(year=dt.year + 1)
+        return int(dt.timestamp())
+    return None
+
+
+def launch_session(launcher_pid, proc="/proc"):
+    """(pid, Claude's session meta) of the live agent launched by cdx pid launcher_pid (CDX_AGENT_PID), or (None, None)."""
+    want = str(launcher_pid)
+    try:
+        pids = [d for d in os.listdir(proc) if d.isdigit()]
+    except OSError:
+        return None, None
+    for d in pids:
+        try:
+            with open(os.path.join(proc, d, "environ"), "rb") as fh:
+                raw = fh.read()
+        except OSError:
+            continue
+        if b"CDX_AGENT_PID=" + want.encode() + b"\0" not in raw + b"\0":
+            continue
+        meta = session_meta(int(d), proc)
+        if meta and meta.get("sessionId"):
+            return int(d), meta
+    return None, None
+
+
 @functools.cache
 def _cdx_sessions(all_profiles, path_env):
     """Rows of `cdx sessions [--all] --json`, or None when cdx is missing or fails (path_env keys the cache)."""

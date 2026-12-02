@@ -6,7 +6,9 @@
   crow-sessions show <id>         one entry as JSON (id or a unique prefix)
   crow-sessions mark-relaunched <id> <source> <target> <cwd>   record a handoff (crow-relaunch)
 
-A session is interrupted when its last user/assistant turn is a usage-limit error.
+A session is interrupted when its last user/assistant turn is a usage-limit error, or when its cdx
+launch records state "limit" (`cdx agents`, kept by cdx hooks): those are listed with their reset
+time right away, before or without reading the transcript.
 Retros and automatic one-shot jobs (/retro, /brief, /daily, /weekly) are left out.
 Each transcript is read once per (mtime, size): unchanged files come from the cache.
 
@@ -15,7 +17,7 @@ Files, in the machine state dir (local/state):
   sessions-cache.json         per-transcript scan results
   relaunches.jsonl            written by crow-relaunch; entries listed there show as relaunched
 """
-import json, os, sys
+import json, os, re, sys
 from datetime import datetime, timezone
 
 import yaml
@@ -152,6 +154,51 @@ def scan_one(acct, path, size):
     }
 
 
+def newest_transcript(acct, cwd, before=None):
+    """Session id of the newest transcript of acct in cwd (file times only, no read), or None."""
+    slug = re.sub(r"[^A-Za-z0-9]", "-", cwd or "")
+    best = None
+    for a, base in crow_lib.transcript_dirs(PROFILES):
+        d = os.path.join(base, slug)
+        if a != acct or not slug or not os.path.isdir(d):
+            continue
+        for f in os.listdir(d):
+            if not f.endswith(".jsonl"):
+                continue
+            m = os.stat(os.path.join(d, f)).st_mtime
+            if (before is None or m <= before + 120) and (not best or m > best[0]):
+                best = (m, f[:-6], os.path.join(d, f))
+    return best
+
+
+def cdx_limited():
+    """Entries for cdx launches cut on a usage limit (state limit), from cdx state alone."""
+    out = []
+    for rec in crow_lib.cdx_limit_records():
+        acct, cwd = rec.get("session"), rec.get("cwd") or ""
+        try:
+            updated = datetime.fromisoformat(rec["updated_at"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        _, meta = crow_lib.launch_session(rec.get("pid")) if rec.get("pid") else (None, None)
+        sid, path = (meta or {}).get("sessionId"), None
+        if not sid:
+            hit = newest_transcript(acct, cwd, updated.timestamp())
+            sid, path = (hit[1], hit[2]) if hit else (None, None)
+        if not sid:
+            continue
+        out.append({
+            "conversation_id": sid, "account": acct, "cwd": cwd, "branch": None,
+            "last_event": updated.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
+            "limit": rec.get("reason"),
+            "resets_at": crow_lib.cdx_reset_epoch(rec.get("reset_at"), updated.astimezone()),
+            "message": "usage limit (cdx)", "first_prompt": None, "mission": None,
+            "last_prompt": rec.get("prompt"), "transcript": path, "size": 0, "workspaces": [],
+            "source": "cdx",
+        })
+    return out
+
+
 def load_json(path, default):
     try:
         with open(path) as fh:
@@ -197,8 +244,14 @@ def scan():
 
     done = relaunched(state)
     projects = registry().get("projects") or []
-    sessions = sorted((dict(v["entry"]) for v in new.values() if v["entry"]),
-                      key=lambda e: e.get("last_event") or "")
+    found = [dict(v["entry"]) for v in new.values() if v["entry"]]
+    seen = {e["conversation_id"]: e for e in found}
+    for e in cdx_limited():
+        if e["conversation_id"] in seen:  # the transcript scan has it too: keep cdx's reset when it lacks one
+            seen[e["conversation_id"]]["resets_at"] = seen[e["conversation_id"]].get("resets_at") or e["resets_at"]
+        else:
+            found.append(e)
+    sessions = sorted(found, key=lambda e: e.get("last_event") or "")
     for s in sessions:
         s["project"] = project_of(s["cwd"], projects)
         r = done.get(s["conversation_id"])
