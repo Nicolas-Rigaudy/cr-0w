@@ -8,7 +8,7 @@
 > Complexity: Medium
 > Theme: Implementation delivery
 > Reminder: Update status/understanding/confidence/progress and linked request/backlog references when you edit this doc.
-> Indicators reviewed: 2026-12-02 11:26:02
+> Indicators reviewed: 2026-12-02 11:48:33
 
 # AI Context
 - Summary: (unfilled: replace before this doc is used)
@@ -27,6 +27,9 @@
 - [ ] 5. 5. Hub session as the supervisor that receives events (needs 1, 2, 3).
 - [ ] 6. 6. Hub and repo sessions talk both ways (needs 1, 2).
 - [ ] 7. 7. Hub restarts itself through cdx automatic handoff.
+- [ ] 8. Hub picks inline work, a supervised repo session or a background run (item_344, needs 4).
+- [ ] 9. Hub unblocks its child sessions and relays only owner decisions (item_345, needs 5, 6).
+- [ ] 10. Several hub chats and Butler share one supervisor (item_346, needs 5, 9).
 - [ ] 8. Each step runs in a fresh session from its backlog doc.
 - [ ] ADR 009 checkpoint: update affected Logics docs during each meaningful wave and leave the repo commit-ready.
 - [ ] Keep commit creation under operator control; do not force one commit per micro-step.
@@ -41,6 +44,9 @@
 - `item_338_hub_and_repo_sessions_talk_both_ways`
 - `item_339_hub_restarts_itself_through_cdx_automatic_handoff`
 - `item_342_account_picks_trust_only_fresh_quota`
+- `item_344_hub_picks_inline_work_a_supervised_repo_session_or_a_background_run`
+- `item_345_hub_unblocks_its_child_sessions_and_relays_only_owner_decisions`
+- `item_346_several_hub_chats_and_butler_share_one_supervisor`
 
 # Definition of Done (DoD)
 - [ ] Generated request, product, backlog, and task docs are present.

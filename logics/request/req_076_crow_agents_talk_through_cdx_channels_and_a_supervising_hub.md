@@ -2,8 +2,8 @@
 > From version: 1.0.0
 > Schema version: 1.0
 > Status: Draft
-> Understanding: 90%
-> Confidence: 85%
+> Understanding: 85%
+> Confidence: 80%
 > Complexity: High
 > Theme: Agents
 > Reminder: Update status/understanding/confidence and linked backlog/task references when you edit this doc.
@@ -23,6 +23,7 @@
 - The hub session acts as the supervisor: events are pushed to it and it decides and dispatches.
 - Hub and repo sessions talk both ways.
 - The hub session stays alive across long days through automatic handoff.
+- Owner, 2026-12-02: one chat (or several hub chats, or Butler) that supervises everything under it. It exchanges with the repo sessions it opened, and sends easy work that needs no back-and-forth to background runs. Seen working by hand in the game art direction session: the hub read the repo session's pane, fixed its git setup and told it how to continue.
 
 # Context
 - cdx 0.29.0 is installed. Reference docs in the cdx-manager checkout: docs/cli.md (Claude remote control: the cdx channel, Send files to a session, Restart with a handoff, Automatic Claude handoff, Agent signals) and docs/sessions-and-notifications.md (Agent state, Vision, Read an interactive conversation).
@@ -42,6 +43,9 @@
 - AC4: A message from another agent never counts as owner approval: push, merge, mail, Teams and int or prod actions still need the owner directly, checked by a test where a labelled agent message asks for a push.
 - AC5: The hub session holds the Vision role with account fallbacks; crow-core pushes run finished, signal, stall, limit and new review comment events into it with a source label, and the hub can act on them.
 - AC6: A repo session opened by `crow handoff` reports back to the hub with a labelled message, and the hub reads the repo session with `cdx conversation`.
+- AC8: The hub routes each ask inline, to a supervised repo session or to a background run, and says which in one line.
+- AC9: The hub unblocks its child sessions itself and passes only owner decisions to the owner.
+- AC10: Several hub chats and Butler see and reach every child; one supervisor handles each event once.
 - AC7: The hub session restarts itself through cdx automatic handoff; its handoff note also updates Open Threads, and the crow-ctx cap and manual split are retired or kept only as fallback.
 
 # Definition of Ready (DoR)
@@ -77,6 +81,9 @@
 - `item_338_hub_and_repo_sessions_talk_both_ways`
 - `item_339_hub_restarts_itself_through_cdx_automatic_handoff`
 - `item_342_account_picks_trust_only_fresh_quota`
+- `item_344_hub_picks_inline_work_a_supervised_repo_session_or_a_background_run`
+- `item_345_hub_unblocks_its_child_sessions_and_relays_only_owner_decisions`
+- `item_346_several_hub_chats_and_butler_share_one_supervisor`
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
