@@ -1,5 +1,5 @@
 import type { Decision, Review, ReviewAction, ReviewCommit, ReviewRef, ReviewStart } from './review'
-import type { InboxVerb, SectionBody } from './types'
+import type { AskCards, InboxVerb, SectionBody } from './types'
 
 // Live sessions, dispatch runs and Today mail (item_170). Shapes are the parts of
 // the script sections Nest reads (logics/specs/script_contract); actions are the
@@ -202,7 +202,8 @@ export interface Actions {
   inboxHide(item: string): Promise<unknown>
   // A crow ask (item_348, core internal/api/actions.go): the option numbers or the
   // owner's words; core sends them to the asking session.
-  askAnswer(ask: string, text: string): Promise<unknown>
+  // Cards (item_349) carry the picks with their notes, Other and a general note.
+  askAnswer(ask: string, answer: string | AskCards): Promise<unknown>
   // Ops queue (item_190, core internal/api/queue.go): routines through crow-routine,
   // AFK job files under local/state/afk (id "job-x.md" or "queued/job-x.md").
   // account runs the routine once on that account (run only).

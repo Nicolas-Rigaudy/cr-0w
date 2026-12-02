@@ -80,7 +80,10 @@ export type InboxVerb =
 
 // One question of a mission version, with its options (core contract Question).
 export interface GateChoice { id: string; label: string; note?: string; preview?: string }
-export interface GateQuestion { id: string; text: string; blocking: boolean; choices?: GateChoice[]; default?: string; recommended?: string }
+// multi and other come from a crow ask (item_349): pick several, answer with own words.
+export interface GateQuestion { id: string; text: string; blocking: boolean; choices?: GateChoice[]; default?: string; recommended?: string; multi?: boolean; other?: boolean }
+// A card answer to a crow ask (core mission.AskCards): option numbers with notes.
+export interface AskCards { picks: Array<{ option: number; note?: string }>; other: string; note: string }
 
 export interface InboxItem {
   id: string

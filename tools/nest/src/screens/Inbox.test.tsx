@@ -5,8 +5,9 @@ import { fixtureSource } from '../data/fixtures'
 import { designOf, doneToday, kindOf, kindWord, type AnswerRow } from '../data/inbox'
 import type { InboxItem } from '../data/types'
 import { DataContext } from '../data/useData'
+import { EMPTY, type CardState } from '../ui/askCards'
 import { Desk } from './Desk'
-import { Inbox } from './Inbox'
+import { AskCardList, Inbox } from './Inbox'
 
 const snapshot = async (): Promise<Snapshot> => {
   const box: { s?: Snapshot } = {}
@@ -198,5 +199,36 @@ describe('Desk without flagged mail (item_204)', () => {
       expect(html).not.toContain('Flagged mail')
       expect(html).not.toContain('Invoice to check')
     }
+  })
+})
+
+describe('crow ask cards (item_349, option A)', () => {
+  const choices = [{ id: '1', label: 'Stale worktrees' }, { id: '2', label: 'Expiring logins' }, { id: '3', label: 'Disk space' }]
+  const q = { id: 'ask', text: 'Which checks?', blocking: true, choices, recommended: '2', multi: true, other: true }
+  const cards = (s: CardState, multi = true) =>
+    renderToStaticMarkup(<AskCardList q={{ ...q, multi }} choices={choices} s={s} set={() => {}} busy={false} />)
+
+  it('picks nothing at first and tags the recommended option without a border class', () => {
+    const html = cards(EMPTY)
+    expect(html).not.toContain('aria-checked="true"')
+    expect(html.match(/role="checkbox"/g)).toHaveLength(4)
+    expect(html).toContain('<span class="tag">recommended</span>')
+    expect(html).not.toMatch(/class="opt[^"]*rec/)
+    expect(html).not.toContain('Note on this pick')
+    expect(html).toContain('aria-label="General note"')
+  })
+
+  it('shows a note field under each picked card and the Other text when ticked', () => {
+    const html = cards({ ...EMPTY, picked: ['1', '3'], notes: { 1: '30 days' }, other: true, otherText: 'Backups' })
+    expect(html.match(/aria-checked="true"/g)).toHaveLength(3)
+    expect(html.match(/placeholder="Note on this pick \(optional\)"/g)).toHaveLength(2)
+    expect(html).toContain('value="30 days"')
+    expect(html).toContain('value="Backups"')
+  })
+
+  it('uses radio cards on a single-pick ask', () => {
+    const html = cards(EMPTY, false)
+    expect(html).toContain('role="radiogroup"')
+    expect(html).not.toContain('role="checkbox"')
   })
 })

@@ -858,8 +858,10 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
 .ibx .opt { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: baseline; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
 .ibx .opt > b { color: var(--sub); font-family: var(--font-head); }
 .ibx .opt .f1 { white-space: normal; }
-.ibx .opt.rec { border-color: var(--c-d); }
 .ibx .opt.on { background: var(--accent-soft); }
+.ibx .acard { display: flex; flex-direction: column; gap: 4px; }
+.ibx .acard > .inote { margin-left: 28px; width: calc(100% - 28px); }
+.ibx .asum { align-self: center; margin-right: auto; color: var(--sub); }
 .ibx .opt.on > b { color: var(--accent); }
 .ibx .opt:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .ibx .opt .tag { flex: none; font-size: 10px; color: var(--c-d); border: 1px solid var(--c-d); border-radius: 999px; padding: 0 6px; }

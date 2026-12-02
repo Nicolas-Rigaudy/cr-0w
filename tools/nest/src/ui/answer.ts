@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ApiError } from '../data/api'
-import type { InboxItem, InboxVerb, Mission } from '../data/types'
+import type { AskCards, InboxItem, InboxVerb, Mission } from '../data/types'
 import { useSource } from '../data/useData'
 import { useDraft } from './draft'
 
@@ -29,6 +29,14 @@ export function current(inbox: InboxItem[], asked: InboxItem): InboxItem | undef
     .sort((a, b) => b.version - a.version)[0]
 }
 
+// askBody is what a crow ask gets: the option number alone, the words alone, or a pick
+// with the typed note as cards (item_349) so the note is kept.
+export function askBody(lead: string | undefined, text: string): string | AskCards {
+  const note = text.trim()
+  if (!lead) return text
+  return note ? { picks: [{ option: Number(lead) }], other: '', note } : lead
+}
+
 export function useAnswer(asked: InboxItem | undefined, inbox: InboxItem[], missions: Mission[], refresh: () => Promise<void>) {
   const act = useSource().actions
   const [text, setText] = useDraft(`answer.${asked?.id ?? ''}`)
@@ -52,7 +60,7 @@ export function useAnswer(asked: InboxItem | undefined, inbox: InboxItem[], miss
     setError('')
     const body = lead ? [lead, text.trim()].filter(Boolean).join('. ') : text
     try {
-      if (isAsk(item)) await act.askAnswer(item.id.slice(ASK.length), lead ?? text)
+      if (isAsk(item)) await act.askAnswer(item.id.slice(ASK.length), askBody(lead, text))
       else await act.missionAnswer(m!.id, item.id, verb, body, m!.version)
       setText('')
       await refresh()

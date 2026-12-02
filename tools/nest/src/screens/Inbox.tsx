@@ -8,6 +8,7 @@ import type { WorkItem } from '../data/work'
 import { time, title } from '../format'
 import { Link } from '../router'
 import { answerable, isAsk, pickLead, REJECT, useAnswer, verbLabel } from '../ui/answer'
+import { cardsOf, ready, reviewRows, summaryOf, toggle, toggleOther, useCards, type CardState } from '../ui/askCards'
 import { Sep } from '../ui/Sep'
 import { Sheet, type Confirm } from '../ui/Sheet'
 import { useTheme } from '../ui/theme'
@@ -135,6 +136,31 @@ function useInbox(snap: Snapshot, refresh: () => Promise<void>) {
     ? { choices: design.letters.map((l) => ({ id: l, label: design.label(l) ?? `Option ${l}` })) }
     : q ? optionsOf(qs, q) : { choices: [] }
   const chosen = opts.choices.find((c) => c.id === choice) ?? opts.choices.find((c) => c.id === (opts.q?.recommended ?? design?.recommend)) ?? opts.choices[0]
+  // A crow ask with options answers with cards (item_349, option A): nothing preselected,
+  // a note per pick, Other, a general note, then a review sheet.
+  const cardMode = !!q && isAsk(q) && !design && opts.choices.length > 0
+  const cards = useCards(cardMode ? q!.id : undefined)
+  const answer = cardsOf(cards.v, opts.choices)
+  const review = () => {
+    const r = a.item
+    if (!r || !isAsk(r) || !ready(answer)) return
+    const c = answer
+    setSheet({
+      title: 'Your answer', lead: opts.q?.text ?? r.ask,
+      target: reviewRows(c, opts.choices),
+      note: 'Goes to the asking session, kept for crow ask wait if it closed. Logged with surface nest.', ok: 'Send answer',
+      run: async () => {
+        try {
+          await act.askAnswer(r.id.slice(r.id.indexOf('/') + 1), c)
+        } catch (e) {
+          if (e instanceof ApiError && e.status === 409) void refresh()
+          throw e
+        }
+        cards.reset()
+        await refresh()
+      },
+    })
+  }
   const setSel = (k: string) => { setSelRaw(k); setChoice(undefined) }
   const step = (d: 1 | -1) => {
     const n = shown.findIndex((r) => r.key === picked?.key)
@@ -163,7 +189,7 @@ function useInbox(snap: Snapshot, refresh: () => Promise<void>) {
     target: [['mail', m.subject]], note: 'Changes the Outlook flag only; nothing is sent.', ok: verb === 'done' ? 'Done' : 'Snooze',
     run: async () => { await act.mail(m.id, verb); await refresh() },
   })
-  return { filter, setFilter, rows, shown, done, fyis, count, sel: picked?.key, setSel, picked, q, a, design, opts, chosen, setChoice, open, setOpen, step, missions, line, hide, flag, sheet, setSheet }
+  return { filter, setFilter, rows, shown, done, fyis, count, sel: picked?.key, setSel, picked, q, a, design, opts, chosen, setChoice, cardMode, cards, answer, review, open, setOpen, step, missions, line, hide, flag, sheet, setSheet }
 }
 type I = ReturnType<typeof useInbox>
 
@@ -276,6 +302,15 @@ function Answer({ i }: { i: I }) {
   const item = i.a.item
   const r = p.item
   if (!answerable(item, i.a.mission)) return null
+  if (i.cardMode) {
+    return (
+      <div className="btnrow">
+        <CardSum i={i} />
+        <button type="button" className="btn p" onClick={i.review} disabled={i.a.busy || !ready(i.answer)}>Review answer</button>
+        {r.state === 'open' && <button type="button" className="btn x hide" onClick={() => i.hide(r)} disabled={i.a.busy}>Hide</button>}
+      </div>
+    )
+  }
   const pv = i.opts.choices.length ? pickVerb(item.verbs) : undefined
   const lead = (c: GateChoice) => leadOf(i, item, c)
   const letter = (c: GateChoice) => LETTERS[i.opts.choices.indexOf(c)]
@@ -337,13 +372,14 @@ function Body({ i }: { i: I }) {
     <>
       <h3 className="sh">Context</h3>
       <div className="body">{q && q.text !== r.ask ? `${r.ask}\n\n${q.text}` : r.ask}</div>
-      {choices.length > 0 && (
+      {i.cardMode && <Cards i={i} />}
+      {!i.cardMode && choices.length > 0 && (
         <>
           <h3 className="sh">Options</h3>
           <div className="opts" role="radiogroup" aria-label="Options">
             {choices.map((c, n) => (
               <button key={c.id} type="button" role="radio" aria-checked={c === i.chosen}
-                className={`opt${c === i.chosen ? ' on' : ''}${c.id === q?.recommended ? ' rec' : ''}`} onClick={() => i.setChoice(c.id)}>
+                className={`opt${c === i.chosen ? ' on' : ''}`} onClick={() => i.setChoice(c.id)}>
                 <b>{LETTERS[n]}</b><span className="f1">{c.label}{c.note && <span className="sm"> {c.note}</span>}</span>
                 {c.id === q?.recommended && <span className="tag">recommended</span>}
               </button>
@@ -353,6 +389,55 @@ function Body({ i }: { i: I }) {
       )}
     </>
   )
+}
+
+// ---- crow ask cards (item_349, option A): checkbox or radio cards, a note under each pick ----
+function Cards({ i }: { i: I }) {
+  return <AskCardList q={i.opts.q} choices={i.opts.choices} s={i.cards.v} set={i.cards.update} busy={i.a.busy} />
+}
+
+export function AskCardList({ q, choices, s, set, busy }: {
+  q?: GateQuestion; choices: GateChoice[]; s: CardState; set: (f: (x: CardState) => CardState) => void; busy: boolean
+}) {
+  const multi = !!q?.multi
+  const card = (key: string, on: boolean, head: ReactNode, pick: () => void, field?: ReactNode) => (
+    <div key={key} className={`acard${on ? ' on' : ''}`}>
+      <button type="button" role={multi ? 'checkbox' : 'radio'} aria-checked={on} className={`opt${on ? ' on' : ''}`} onClick={pick} disabled={busy}>{head}</button>
+      {on && field}
+    </div>
+  )
+  return (
+    <>
+      <h3 className="sh">{multi ? 'Options, pick one or more' : 'Options, pick one'}</h3>
+      <div className="opts acards" role={multi ? 'group' : 'radiogroup'} aria-label="Options">
+        {choices.map((c, n) => card(c.id, s.picked.includes(c.id),
+          <>
+            <b>{LETTERS[n]}</b><span className="f1">{c.label}{c.note && <span className="sm"> {c.note}</span>}</span>
+            {c.id === q?.recommended && <span className="tag">recommended</span>}
+          </>,
+          () => set((x) => toggle(x, c.id, multi)),
+          <input className="inote" placeholder="Note on this pick (optional)" aria-label={`Note on ${c.label}`} disabled={busy}
+            value={s.notes[c.id] ?? ''} onChange={(e) => { const t = e.target.value; set((x) => ({ ...x, notes: { ...x.notes, [c.id]: t } })) }} />,
+        ))}
+        {q?.other && card('other', s.other,
+          <><b>{LETTERS[choices.length]}</b><span className="f1">Other</span></>,
+          () => set((x) => toggleOther(x, multi)),
+          <input className="inote" placeholder="Your answer" aria-label="Other answer" disabled={busy}
+            value={s.otherText} onChange={(e) => { const t = e.target.value; set((x) => ({ ...x, otherText: t })) }} />,
+        )}
+      </div>
+      <h3 className="sh">General note (optional)</h3>
+      <input className="inote" placeholder="Anything the asking session should know" aria-label="General note" disabled={busy}
+        value={s.note} onChange={(e) => { const t = e.target.value; set((x) => ({ ...x, note: t })) }} />
+    </>
+  )
+}
+
+// The footer line of the cards: "4 picked · 2 notes · general note".
+function CardSum({ i }: { i: I }) {
+  const g = useContext(Gd)
+  const parts = summaryOf(i.answer)
+  return <span className="asum sm num">{g ? joined(parts) : parts.join(' · ')}</span>
 }
 
 // ---- flip stage (item_211, board 211-B): one option at a time, flip through the letters ----
@@ -447,7 +532,8 @@ const human = (why: string) => why.replace(/^asks (\w+)$/, (m, t: string) => TOO
 const gSub = (r: AnswerRow, l: Line) => (r.kind === 'prompt' ? l.sub.slice(1).map(human) : l.sub)
 const gVerb = (v: InboxVerb) => (v === 'change' ? 'Ask for changes' : verbLabel(v))
 
-interface Act { key: string; label: string; tone?: 'p' | 'x'; run?: () => void; href?: string }
+// off: shown but not ready yet (Review answer before any pick).
+interface Act { key: string; label: string; tone?: 'p' | 'x'; run?: () => void; href?: string; off?: boolean }
 // At most two visible actions; the rest go behind ⋯ (design system rule).
 function actionsOf(i: I): { main: Act[]; more: Act[] } {
   const p = i.picked
@@ -457,6 +543,9 @@ function actionsOf(i: I): { main: Act[]; more: Act[] } {
   const item = i.a.item
   // A crow ask has no mission: it answers through /api/asks.
   if (!answerable(item, i.a.mission)) return { main: [], more: [] }
+  const hide: Act[] = p.item.state === 'open' ? [{ key: 'hide', label: 'Hide', tone: 'x', run: () => i.hide(p.item) }] : []
+  // Mockup A: Hide and Review answer side by side under the cards.
+  if (i.cardMode) return { main: [...hide, { key: 'review', label: 'Review answer', tone: 'p', run: i.review, off: !ready(i.answer) }], more: [] }
   const pv = i.opts.choices.length ? pickVerb(item.verbs) : undefined
   const lead = (c: GateChoice) => leadOf(i, item, c)
   const all: Act[] = []
@@ -468,14 +557,12 @@ function actionsOf(i: I): { main: Act[]; more: Act[] } {
     const first = all.length === 0
     all.push({ key: v, label: first && i.a.busy ? 'Sending…' : gVerb(v), tone: first ? 'p' : REJECT.includes(v) ? 'x' : undefined, run: () => i.a.send(v) })
   })
-  const more = all.slice(2)
-  if (p.item.state === 'open') more.push({ key: 'hide', label: 'Hide', tone: 'x', run: () => i.hide(p.item) })
-  return { main: all.slice(0, 2), more }
+  return { main: all.slice(0, 2), more: [...all.slice(2), ...hide] }
 }
 function ActBtn({ a, busy }: { a: Act; busy?: boolean }) {
   const cls = `btn${a.tone ? ` ${a.tone}` : ''}${a.key === 'hide' ? ' hide' : ''}`
   if (a.href) return <Link className={cls} href={a.href}>{a.label}</Link>
-  return <button type="button" className={cls} onClick={a.run} disabled={busy} aria-busy={busy && a.tone === 'p'}>{a.label}</button>
+  return <button type="button" className={cls} onClick={a.run} disabled={busy || a.off} aria-busy={busy && a.tone === 'p'}>{a.label}</button>
 }
 
 function GHead({ i }: { i: I }) {
@@ -569,11 +656,12 @@ function GReader({ i, back }: { i: I; back?: () => void }) {
       <div className="foot">
         {i.a.error && <div className="err" role="alert">{i.a.error}</div>}
         {i.a.newer && <div className="stale" role="alert"><b>THE MISSION MOVED ON, NOW V{i.a.mission?.version}</b><span className="sm">Your text is kept.</span></div>}
-        {p.kind === 'ask' && i.a.item && (
+        {p.kind === 'ask' && i.a.item && !i.cardMode && (
           <input className="inote" placeholder="Change or note (optional)" aria-label="Change or note"
             value={i.a.text} onChange={(e) => i.a.setText(e.target.value)} disabled={i.a.busy} />
         )}
         <div className="btnrow">
+          {i.cardMode && <CardSum i={i} />}
           {main.map((a) => <ActBtn key={a.key} a={a} busy={i.a.busy} />)}
           <GRoute i={i} />
         </div>

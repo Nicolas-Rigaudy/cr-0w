@@ -22,7 +22,7 @@ import type { NestBuild, NestKnown, NestSave, NestSaved, NestSettings, SettingsA
 import { EMPTY_REVIEW, postText, verdictOf, type Decision, type FindingState, type Review, type ReviewAction, type ReviewCommit, type ReviewRef, type ReviewStart } from './review'
 import type { DataSource } from './source'
 import { CANCELLABLE } from './state'
-import type { AgendaEvent, InboxItem, InboxVerb, Mission, SectionBody, SectionName } from './types'
+import type { AgendaEvent, AskCards, InboxItem, InboxVerb, Mission, SectionBody, SectionName } from './types'
 import type { UsageData } from './usage'
 import { usageFixture } from './usageFixture'
 
@@ -532,11 +532,13 @@ function missionActions(rec: { missions: Mission[]; inbox: InboxItem[] }, now: D
       return find(mission)
     },
     // A crow ask row (item_348): "ask/<id>", answered with the option numbers or words.
-    async askAnswer(ask: string, text: string) {
+    // Cards (item_349) are kept as is: core composes their text.
+    async askAnswer(ask: string, a: string | AskCards) {
       const r = rec.inbox.find((x) => x.id === `ask/${ask}`)
       if (!r) throw new ApiError(404, `no ask "${ask}"`)
       if (r.state !== 'open') throw new ApiError(409, `ask ${ask} is ${r.state}`)
-      if (!text.trim()) throw new ApiError(400, 'answer: want the option numbers or the answer text')
+      const text = typeof a === 'string' ? a : JSON.stringify(a)
+      if (typeof a === 'string' ? !a.trim() : !a.picks.length && !a.other) throw new ApiError(400, 'answer: want the option numbers or the answer text')
       row({ ...r, state: 'answered', answered: ts })
       return { id: ask, state: 'answered', answer: { text, surface: 'nest' } }
     },

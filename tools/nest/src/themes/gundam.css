@@ -664,7 +664,8 @@
 [data-theme='gundam'] .ib-g .opt:hover, [data-theme='gundam'] .ib-g .opt.on { background: var(--accent-soft); }
 [data-theme='gundam'] .ib-g .opt > b { display: grid; place-items: center; width: 28px; height: 24px; flex: none; background: var(--panel); color: var(--fg); font: 700 12px var(--font-num); }
 [data-theme='gundam'] .ib-g .opt.on > b { background: var(--accent); color: var(--accent-ink); }
-[data-theme='gundam'] .ib-g .opt.rec { border: 0; }
+[data-theme='gundam'] .ib-g .acard > .inote { margin-left: 52px; width: calc(100% - 52px); height: 36px; font-size: 14px; }
+[data-theme='gundam'] .ib-g .asum { font: 400 13px var(--font-num); }
 [data-theme='gundam'] .ib-g .opt .tag { border: 0; border-radius: 0; padding: 2px 8px; background: var(--fg); color: var(--panel); font: 700 12px var(--font-num); text-transform: uppercase; }
 [data-theme='gundam'] .ib-g .opt:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 [data-theme='gundam'] .ib-g .foot { gap: 12px; padding-top: 4px; }
