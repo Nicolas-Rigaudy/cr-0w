@@ -16,6 +16,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"io"
 	"os"
 	"os/exec"
@@ -219,6 +220,30 @@ func (env Env) ListAsks() ([]Ask, error) {
 		return strings.Compare(x.ID, y.ID)
 	})
 	return out, nil
+}
+
+// AsksStamp changes whenever an ask file is written: it hashes the name, size and
+// modification time of every asks/<id>/ask.json.
+func (env Env) AsksStamp() (string, error) {
+	ents, err := os.ReadDir(env.asksDir())
+	if errors.Is(err, os.ErrNotExist) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	h := fnv.New64a()
+	for _, e := range ents {
+		if !e.IsDir() {
+			continue
+		}
+		fi, err := os.Stat(filepath.Join(env.asksDir(), e.Name(), "ask.json"))
+		if err != nil {
+			continue
+		}
+		fmt.Fprintf(h, "%s:%d:%d;", e.Name(), fi.Size(), fi.ModTime().UnixNano())
+	}
+	return strconv.FormatUint(h.Sum64(), 16), nil
 }
 
 func (env Env) readAsk(id string) (Ask, error) {

@@ -75,3 +75,49 @@ func TestAskRowsReachTheStoreInbox(t *testing.T) {
 	}
 	t.Fatalf("no ask row in %+v", s.storeInbox())
 }
+
+// TestDroppedAskLeavesTheCachedInbox: the store inbox is cached on the store version. An
+// ask cancelled or answered outside the API (crow ask cancel) must still leave it, and a
+// new ask must reach it.
+func TestDroppedAskLeavesTheCachedInbox(t *testing.T) {
+	s, _, _ := actionServer(t)
+	s.o.Env.AsksDir = filepath.Join(t.TempDir(), "asks")
+	has := func(id string) bool {
+		t.Helper()
+		if err := s.syncStore(); err != nil {
+			t.Fatal(err)
+		}
+		for _, it := range s.storeInbox() {
+			if it.ID == mission.AskPrefix+id {
+				return true
+			}
+		}
+		return false
+	}
+	a, err := s.o.Env.PostAsk(mission.AskSpec{Title: "T", Question: "Q"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !has(a.ID) {
+		t.Fatal("open ask missing from the inbox")
+	}
+	if _, err := s.o.Env.CancelAsk(a.ID, "cli"); err != nil {
+		t.Fatal(err)
+	}
+	if has(a.ID) {
+		t.Fatal("dropped ask still in the inbox")
+	}
+	b, err := s.o.Env.PostAsk(mission.AskSpec{Title: "T2", Question: "Q2"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !has(b.ID) {
+		t.Fatal("new ask missing from the cached inbox")
+	}
+	if _, err := s.o.Env.AnswerAsk(b.ID, []string{"yes"}, "cli"); err != nil {
+		t.Fatal(err)
+	}
+	if has(b.ID) {
+		t.Fatal("answered ask still in the inbox")
+	}
+}

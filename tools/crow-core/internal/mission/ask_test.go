@@ -194,3 +194,35 @@ func TestCancelEndsWaitAndHideCancels(t *testing.T) {
 		t.Fatalf("timeout: %v", err)
 	}
 }
+
+// TestAsksStampMovesOnEveryAskWrite: posting, cancelling or answering an ask changes the
+// stamp the serve cache keys on.
+func TestAsksStampMovesOnEveryAskWrite(t *testing.T) {
+	env, _ := askEnv(t, nil)
+	empty, err := env.AsksStamp()
+	if err != nil || empty != "" {
+		t.Fatalf("no asks dir: %q %v", empty, err)
+	}
+	a := postOne(t, env, AskSession{})
+	posted, _ := env.AsksStamp()
+	if posted == empty {
+		t.Fatal("post kept the stamp")
+	}
+	if again, _ := env.AsksStamp(); again != posted {
+		t.Fatalf("stamp moved with no write: %q %q", posted, again)
+	}
+	if _, err := env.CancelAsk(a.ID, "cli"); err != nil {
+		t.Fatal(err)
+	}
+	if dropped, _ := env.AsksStamp(); dropped == posted {
+		t.Fatal("cancel kept the stamp")
+	}
+	b := postOne(t, env, AskSession{})
+	before, _ := env.AsksStamp()
+	if _, err := env.AnswerAsk(b.ID, []string{"2"}, "cli"); err != nil {
+		t.Fatal(err)
+	}
+	if after, _ := env.AsksStamp(); after == before {
+		t.Fatal("answer kept the stamp")
+	}
+}

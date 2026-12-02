@@ -311,6 +311,12 @@ func (s *Server) syncStore() error {
 	if err != nil {
 		return err
 	}
+	// Asks live in their own files: a new, answered or dropped ask moves the stamp only.
+	stamp, err := env.AsksStamp()
+	if err != nil {
+		return err
+	}
+	v += "+" + stamp
 	if v == s.store.version && s.store.data != nil {
 		return nil
 	}
