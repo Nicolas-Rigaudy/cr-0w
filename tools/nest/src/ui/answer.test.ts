@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { InboxItem } from '../data/types'
-import { current } from './answer'
+import { answerable, current, pickLead } from './answer'
 
 const row = (id: string, version: number, state: InboxItem['state'] = 'open', type: InboxItem['type'] = 'choice'): InboxItem => ({
   id, mission: 'm1', kind: 'build', project: 'p', type, source: 'questions', version, file: '', ask: id,
@@ -31,5 +31,21 @@ describe('current', () => {
   it('returns nothing once the question is closed everywhere', () => {
     const asked = row('m1/v1/q1', 1)
     expect(current([row('m1/v1/q1', 1, 'answered'), row('m1/v2/q1', 2, 'dropped')], asked)).toBeUndefined()
+  })
+})
+
+describe('crow ask rows', () => {
+  const ask: InboxItem = { ...row('ask/20261202-125843-b03aa7', 0), mission: '', kind: 'ask', source: 'ask', file: 'ask.json' }
+
+  it('answers a crow ask with no mission, a mission row only with its mission', () => {
+    expect(answerable(ask, undefined)).toBe(true)
+    expect(answerable(row('m1/v1/q1', 1), undefined)).toBe(false)
+    expect(answerable(undefined, undefined)).toBe(false)
+  })
+
+  it('sends the option number for an ask, the question and label for a mission row', () => {
+    expect(pickLead(ask, 'q1', '2', 'Teal')).toBe('2')
+    expect(pickLead(row('m1/v1/q1', 1), 'q1', 'B', 'Teal')).toBe('q1: B (Teal)')
+    expect(pickLead(row('m1/v1', 1), undefined, 'A')).toBe('pick: A')
   })
 })

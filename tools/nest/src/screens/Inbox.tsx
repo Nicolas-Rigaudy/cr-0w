@@ -7,7 +7,7 @@ import { useSource, type Snapshot } from '../data/useData'
 import type { WorkItem } from '../data/work'
 import { time, title } from '../format'
 import { Link } from '../router'
-import { isAsk, REJECT, useAnswer, verbLabel } from '../ui/answer'
+import { answerable, isAsk, pickLead, REJECT, useAnswer, verbLabel } from '../ui/answer'
 import { Sep } from '../ui/Sep'
 import { Sheet, type Confirm } from '../ui/Sheet'
 import { useTheme } from '../ui/theme'
@@ -86,6 +86,8 @@ function optionsOf(qs: GateQuestion[], r: InboxItem): { q?: GateQuestion; choice
 // A pick answers the row with its own pick verb, else the verb that resumes the asker.
 const pickVerb = (verbs: InboxVerb[]): InboxVerb | undefined =>
   (['pick', 'answer', 'msg', 'go', 'ok', 'approve'] as InboxVerb[]).find((v) => verbs.includes(v))
+// A design review answers with the letter and, from a compare spec, the option label.
+const leadOf = (i: I, r: InboxItem, c: GateChoice) => pickLead(r, i.opts.q?.id, c.id, i.design?.label(c.id) ? c.label : undefined)
 
 function useQuestions(r: InboxItem | undefined) {
   const src = useSource()
@@ -273,12 +275,9 @@ function Answer({ i }: { i: I }) {
   if (p.kind === 'prompt') return <div className="btnrow"><Link className="btn p" href={workHref(p.item)}>Open</Link></div>
   const item = i.a.item
   const r = p.item
-  if (!item || (!i.a.mission && !isAsk(item))) return null
+  if (!answerable(item, i.a.mission)) return null
   const pv = i.opts.choices.length ? pickVerb(item.verbs) : undefined
-  // A design review answers with the letter and, from a compare spec, the option label.
-  // A crow ask answers with the option number.
-  const lead = (c: GateChoice) => isAsk(item) ? c.id
-    : `${i.opts.q?.id ?? 'pick'}: ${c.id}${i.design?.label(c.id) ? ` (${c.label})` : ''}`
+  const lead = (c: GateChoice) => leadOf(i, item, c)
   const letter = (c: GateChoice) => LETTERS[i.opts.choices.indexOf(c)]
   const rest = item.verbs.filter((v) => v !== pv)
   return (
@@ -456,9 +455,10 @@ function actionsOf(i: I): { main: Act[]; more: Act[] } {
   if (p.kind === 'mail') return { main: [{ key: 'done', label: 'Done', tone: 'p', run: () => i.flag(p.item, 'done') }, { key: 'snooze', label: 'Snooze', run: () => i.flag(p.item, 'snooze') }], more: [] }
   if (p.kind === 'prompt') return { main: [{ key: 'open', label: 'Open', tone: 'p', href: workHref(p.item) }], more: [] }
   const item = i.a.item
-  if (!item || !i.a.mission) return { main: [], more: [] }
+  // A crow ask has no mission: it answers through /api/asks.
+  if (!answerable(item, i.a.mission)) return { main: [], more: [] }
   const pv = i.opts.choices.length ? pickVerb(item.verbs) : undefined
-  const lead = (c: GateChoice) => `${i.opts.q?.id ?? 'pick'}: ${c.id}${i.design?.label(c.id) ? ` (${c.label})` : ''}`
+  const lead = (c: GateChoice) => leadOf(i, item, c)
   const all: Act[] = []
   if (pv && i.chosen) {
     const c = i.chosen
@@ -536,7 +536,7 @@ function GReader({ i, back }: { i: I; back?: () => void }) {
   const asked = l.at ? [`asked ${l.at}`] : []
   const meta: ReactNode[] = p.kind !== 'ask' ? gSub(p, l)
     : d ? [m ? title(m) : short(p.item.mission), p.item.project, ...(back ? [] : [`${d.letters.length} options`, `${d.scenarios.length} scenario${d.scenarios.length > 1 ? 's' : ''}`]), ...asked]
-      : [...gSub(p, l), `v${p.item.version}`, p.item.file, ...asked]
+      : isAsk(p.item) ? [...gSub(p, l), ...asked] : [...gSub(p, l), `v${p.item.version}`, p.item.file, ...asked]
   return (
     <section className="pn read" aria-labelledby="rt" aria-live="polite"
       onTouchStart={back && ((e) => { start.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } })}
@@ -586,6 +586,7 @@ function GRoute({ i }: { i: I }) {
   const p = i.picked!
   if (p.kind === 'mail') return <span className="route">Changes the Outlook flag only. Nothing is sent.</span>
   if (p.kind === 'prompt') return <span className="route">Opens the waiting {p.item.kind}.</span>
+  if (isAsk(p.item)) return <span className="route">The answer goes to the asking session, kept for crow ask wait if it closed.</span>
   const m = i.missions.find((x) => x.id === p.item.mission)
   return <span className="route">The answer goes to {m ? title(m) : short(p.item.mission)}, it resumes.</span>
 }

@@ -62,4 +62,20 @@ describe('Inbox in gundam (item_304, design-system/inbox)', () => {
     expect(html).not.toContain('role="dialog"')
     expect(html).not.toContain('I-01')
   })
+
+  // Laptop bug (ask 20261202-125843-b03aa7): a crow ask row has no mission and the reader
+  // drew no answer button, so nothing posted to /api/asks.
+  it('gives a crow ask row its answer button and the ask route on laptop', async () => {
+    const s = await snapshot()
+    const ask = { ...s.inbox[0], id: 'ask/20261202-125843-b03aa7', mission: '', kind: 'ask', source: 'ask' as const,
+      type: 'choice' as const, version: 0, file: 'ask.json', ask: 'Theme: which palette?', verbs: ['answer' as const], state: 'open' as const,
+      artifacts: [], compare: undefined, created: '2026-11-01T08:00:00+01:00', answered: null }
+    at(1440, `?item=${ask.id}`)
+    const html = render(<Inbox snap={{ ...s, inbox: [...s.inbox, ask] }} refresh={refresh} />)
+    expect(html).toContain('Theme: which palette?')
+    const row = html.slice(html.indexOf('class="btnrow"'))
+    expect(row.slice(0, row.indexOf('</div>'))).toContain('>Answer<')
+    expect(html).toContain('The answer goes to the asking session')
+    expect(html).not.toContain('ask.json')
+  })
 })
