@@ -4,7 +4,7 @@
 > Status: Ready
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 10%
 > Complexity: Medium
 > Theme: Implementation delivery
 > Reminder: Update status/understanding/confidence/progress and linked request/backlog references when you edit this doc.
@@ -20,7 +20,7 @@
 - Orchestrate the scaffolded request chain and keep sibling implementation slices linked.
 
 # Plan
-- [ ] 1. 1. Agent messages never stand in for owner approval (guardrail first).
+- [x] 1. 1. Agent messages never stand in for owner approval (guardrail first).
 - [ ] 2. 2. Send to sessions through the cdx channel.
 - [ ] 3. 3. Agent state from cdx agents.
 - [ ] 4. 4. Run signals and stalls in the inbox.
@@ -55,7 +55,7 @@
 - [ ] Meaningful waves followed ADR 009: affected docs updated and the repo left commit-ready without automatic commits.
 
 # AC Traceability
-- request-AC4 -> `item_333_agent_messages_never_stand_in_for_owner_approval`. Proof deferred to slice closeout.
+- request-AC4 -> `item_333_agent_messages_never_stand_in_for_owner_approval`. Proof: implemented in 920b2c0; validated with `python -m pytest -q tests/test_crow_approval.py`.
 - request-AC1 -> `item_334_send_to_sessions_through_the_cdx_channel`. Proof deferred to slice closeout.
 - request-AC2 -> `item_335_agent_state_from_cdx_agents`. Proof deferred to slice closeout.
 - request-AC3 -> `item_336_run_signals_and_stalls_in_the_inbox`. Proof deferred to slice closeout.
