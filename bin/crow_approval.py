@@ -33,11 +33,11 @@ _PUSH = re.compile(r"\bgit\b[^|;&\n]*?\spush\b")
 _MERGE = re.compile(r"\bgit\b[^|;&\n]*?\smerge\b|\bgh\s+pr\s+merge\b|\bglab\s+mr\s+merge\b")
 _INFRA = re.compile(r"\b(terraform|tofu|terragrunt)\b[^|;&\n]*?\s(apply|destroy)\b"
                     r"|\bkubectl\b[^|;&\n]*?\s(apply|delete)\b")
-_MAIL = re.compile(r"^mcp__.*(gmail|mail|outlook|m365|microsoft).*__.*(send|reply|forward)", re.I)
-_TEAMS = re.compile(r"^mcp__.*teams.*(send|post|reply)", re.I)
+_MAIL = re.compile(r"^mcp__.*(gmail|mail|outlook|m365|microsoft).*__.*(send|reply|forward)", re.IGNORECASE)
+_TEAMS = re.compile(r"^mcp__.*teams.*(send|post|reply)", re.IGNORECASE)
 _EVENT = re.compile(r"^[a-z][a-z0-9-]{0,40}$")
 _FROM_ATTR = re.compile(r'<channel\b[^>]*\bfrom="([^"]*)"')
-_PREFIX = re.compile(r"\A\s*\[([^\]\n]{1,%d})\] " % LABEL_MAX)
+_PREFIX = re.compile(rf"\A\s*\[([^\]\n]{{1,{LABEL_MAX}}})\] ")
 TAIL_BYTES = 2_000_000
 
 
@@ -50,7 +50,7 @@ def label(kind=CROW, value=None):
             raise ValueError(f"crow-core event must be lowercase words joined by '-', not {value!r}")
         return f"{CORE}:{value}"
     if kind == "project":
-        if not value or not re.match(r"^[\w.-]{1,%d}$" % LABEL_MAX, value) or value == CROW or value.startswith(CORE):
+        if not value or not re.match(rf"^[\w.-]{{1,{LABEL_MAX}}}$", value) or value == CROW or value.startswith(CORE):
             raise ValueError(f"not a project label: {value!r}")
         return value
     raise ValueError(f"unknown label kind {kind!r}")
