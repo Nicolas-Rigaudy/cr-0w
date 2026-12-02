@@ -1,10 +1,10 @@
 ## item_349_nest_choice_cards_notes_multi_pick_recommended_and_other - Nest choice cards: notes, multi pick, recommended and other
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 90%
-> Confidence: 85%
-> Progress: 0%
+> Confidence: 80%
+> Progress: 70%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -53,9 +53,13 @@
 # Notes
 - 2026-12-02 owner picked option A (inline cards): a note field opens under each picked card, Review answer opens a confirm sheet. Mockups and notes: vault `Research/nest-inbox/item349/` (A-*.png, design-notes.md). Recommended shows as a small tag, never a highlight border.
 - Planned in the hub session 2026-12-02.
+- 2026-12-02 build (branch item-349-build): core takes `cards` on POST /api/asks/{id}/answer (picks with notes, Other, general note; mission.AnswerAskCards composes the text the asker gets). Nest shows checkbox or radio cards for crow ask rows with options, nothing preselected, a note under each pick, Other with text, a general note, a footer summary and a Review answer sheet. A note typed on the old one-option path is kept as cards. The `.opt.rec` border is gone.
+- Left: Done today showing the answer, the mirrored AskUserQuestion rows (item_193), edit links in the review sheet (Back is used). AC2 and AC4 wait on a hub run of the Nest tests, audit:scroll and a phone check at 368x812.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-02T14:23:03.530813+00:00 | cdx | 41044c3776764b86bdd2b3d767a31be1 | item349-build | running |  |  |
+| 2026-12-02T13:12:28.992771+00:00 | cdx | fb73c8f0113f4cebac4835946482ad03 | item349-build | failed |  | limit |
 | 2026-12-02T12:52:04.743593+00:00 | cdx | d249b2b508fa48dd953298f125814dc2 | afk-item349-mockups | succeeded |  |  |
 
