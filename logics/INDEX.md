@@ -454,6 +454,8 @@
 | [item_337_hub_session_as_the_supervisor_that_receives_events](backlog/item_337_hub_session_as_the_supervisor_that_receives_events.md) | Hub session as the supervisor that receives events | Ready |  | 0% | backlog/item_337_hub_session_as_the_supervisor_that_receives_events.md |
 | [item_338_hub_and_repo_sessions_talk_both_ways](backlog/item_338_hub_and_repo_sessions_talk_both_ways.md) | Hub and repo sessions talk both ways | Ready |  | 0% | backlog/item_338_hub_and_repo_sessions_talk_both_ways.md |
 | [item_339_hub_restarts_itself_through_cdx_automatic_handoff](backlog/item_339_hub_restarts_itself_through_cdx_automatic_handoff.md) | Hub restarts itself through cdx automatic handoff | Ready |  | 0% | backlog/item_339_hub_restarts_itself_through_cdx_automatic_handoff.md |
+| [item_340_desk_chat_input_pinned_bottom](backlog/item_340_desk_chat_input_pinned_bottom.md) | Desk chat input pinned to the chat panel bottom | Ready |  | 0% | backlog/item_340_desk_chat_input_pinned_bottom.md |
+| [item_341_desk_chat_renders_markdown_tables](backlog/item_341_desk_chat_renders_markdown_tables.md) | Desk chat renders markdown tables | Ready |  | 0% | backlog/item_341_desk_chat_renders_markdown_tables.md |
 
 ## Tasks
 
