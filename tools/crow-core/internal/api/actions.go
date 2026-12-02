@@ -89,9 +89,11 @@ func (s *Server) askShow(w http.ResponseWriter, r *http.Request) {
 }
 
 // AskReply is the body of POST /api/asks/{id}/answer: the option numbers ("2", "1,3") or
-// the owner's words.
+// the owner's words. Cards (item_349) carries the picks with notes, Other and a general
+// note instead of text.
 type AskReply struct {
-	Text string `json:"text"`
+	Text  string            `json:"text"`
+	Cards *mission.AskCards `json:"cards,omitempty"`
 }
 
 // askAnswer answers a crow ask (item_348). Core stores the answer and sends it to the
@@ -105,6 +107,9 @@ func (s *Server) askAnswer(w http.ResponseWriter, r *http.Request) {
 	s.act(w, http.StatusOK, func(env mission.Env) (any, error) {
 		if _, err := exactAsk(env, id); err != nil {
 			return nil, err
+		}
+		if b.Cards != nil {
+			return env.AnswerAskCards(id, *b.Cards, Surface)
 		}
 		return env.AnswerAsk(id, []string{b.Text}, Surface)
 	})

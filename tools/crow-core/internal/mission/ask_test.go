@@ -195,6 +195,59 @@ func TestCancelEndsWaitAndHideCancels(t *testing.T) {
 	}
 }
 
+// TestAnswerAskCardsSendsEveryPickAndNote: a 6-option multi pick with notes, Other and a
+// general note reaches the asking session whole (item_349 AC2).
+func TestAnswerAskCardsSendsEveryPickAndNote(t *testing.T) {
+	env, got := askEnv(t, nil)
+	opts := []AskOption{{Label: "Stale worktrees"}, {Label: "Render folder size"}, {Label: "Expiring logins"},
+		{Label: "Overdue open threads"}, {Label: "Unpushed branches"}, {Label: "Disk"}}
+	a, err := env.PostAsk(AskSpec{Title: "Health", Question: "Which checks?", Options: opts, Recommend: 1,
+		Multi: true, Other: true, Session: AskSession{Account: "acct", Pid: 7}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := env.AnswerAskCards(a.ID, AskCards{Picks: []AskPick{{Option: 1, Note: " 30 days,  not 14 "}, {Option: 3},
+		{Option: 4, Note: "only threads tagged #due"}}, Other: "Vault sync conflicts", Note: "Keep it under a minute."}, "nest")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "Stale worktrees (note: 30 days, not 14); Expiring logins; Overdue open threads (note: only threads tagged #due); Other: Vault sync conflicts. Note: Keep it under a minute."
+	if b.State != "answered" || b.Answer.Text != want || !slices.Equal(b.Answer.Picks, []int{1, 3, 4}) {
+		t.Fatalf("answer %+v", b.Answer)
+	}
+	if !slices.Equal(b.Answer.PickNotes, []string{"30 days, not 14", "", "only threads tagged #due"}) || b.Answer.Other != "Vault sync conflicts" {
+		t.Fatalf("notes %+v", b.Answer)
+	}
+	if len(*got) != 1 || !strings.Contains((*got)[0].text, want) {
+		t.Fatalf("sent %+v", *got)
+	}
+	if _, err := env.AnswerAskCards(a.ID, AskCards{Picks: []AskPick{{Option: 2}}}, "nest"); !errors.Is(err, ErrConflict) {
+		t.Fatalf("second answer: %v", err)
+	}
+}
+
+// TestAnswerAskCardsChecksTheAsk refuses picks the ask does not allow.
+func TestAnswerAskCardsChecksTheAsk(t *testing.T) {
+	env, _ := askEnv(t, nil)
+	a := postOne(t, env, AskSession{}) // two options, one pick, no Other
+	for name, c := range map[string]AskCards{
+		"empty":     {Note: "just a note"},
+		"range":     {Picks: []AskPick{{Option: 3}}},
+		"twice":     {Picks: []AskPick{{Option: 1}, {Option: 1}}},
+		"multi":     {Picks: []AskPick{{Option: 1}, {Option: 2}}},
+		"other":     {Other: "something else"},
+		"pickOther": {Picks: []AskPick{{Option: 1}}, Other: "x"},
+	} {
+		if _, err := env.AnswerAskCards(a.ID, c, "nest"); !errors.Is(err, ErrInvalid) {
+			t.Fatalf("%s: %v", name, err)
+		}
+	}
+	b, err := env.AnswerAskCards(a.ID, AskCards{Picks: []AskPick{{Option: 2, Note: "darker"}}}, "nest")
+	if err != nil || b.Answer.Text != "Teal (note: darker)" {
+		t.Fatalf("%+v %v", b.Answer, err)
+	}
+}
+
 // TestAsksStampMovesOnEveryAskWrite: posting, cancelling or answering an ask changes the
 // stamp the serve cache keys on.
 func TestAsksStampMovesOnEveryAskWrite(t *testing.T) {

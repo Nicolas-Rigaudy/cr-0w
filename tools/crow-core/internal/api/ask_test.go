@@ -76,6 +76,28 @@ func TestAskRowsReachTheStoreInbox(t *testing.T) {
 	t.Fatalf("no ask row in %+v", s.storeInbox())
 }
 
+// TestAskAnswerTakesCards: POST /api/asks/{id}/answer with cards (item_349).
+func TestAskAnswerTakesCards(t *testing.T) {
+	s, _, _ := actionServer(t)
+	s.o.Env.AsksDir = filepath.Join(t.TempDir(), "asks")
+	a, err := s.o.Env.PostAsk(mission.AskSpec{Title: "Theme", Question: "Which?", Multi: true, Other: true,
+		Options: []mission.AskOption{{Label: "Amber"}, {Label: "Teal"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := do(t, s, post("/api/asks/"+a.ID+"/answer", `{"cards":{"picks":[{"option":2,"note":"darker"}],"other":"Grey","note":"soon"}}`))
+	if w.Code != 200 {
+		t.Fatalf("status %d %s", w.Code, w.Body)
+	}
+	var got mission.Ask
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Answer.Text != "Teal (note: darker); Other: Grey. Note: soon" || got.Answer.Surface != "nest" {
+		t.Fatalf("%+v", got.Answer)
+	}
+}
+
 // TestDroppedAskLeavesTheCachedInbox: the store inbox is cached on the store version. An
 // ask cancelled or answered outside the API (crow ask cancel) must still leave it, and a
 // new ask must reach it.

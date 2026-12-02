@@ -47,9 +47,27 @@ type AskSession struct {
 
 // AskAnswer is the owner's answer: the words, and the options they name (1-based).
 type AskAnswer struct {
-	Text    string `json:"text"`
-	Picks   []int  `json:"picks"`
-	Surface string `json:"surface"`
+	Text  string `json:"text"`
+	Picks []int  `json:"picks"`
+	// PickNotes holds the note of each pick, in the order of Picks ("" for none).
+	PickNotes []string `json:"pick_notes,omitempty"`
+	Other     string   `json:"other,omitempty"`
+	Note      string   `json:"note,omitempty"`
+	Surface   string   `json:"surface"`
+}
+
+// AskPick is one picked option of a card answer (item_349): its 1-based number and note.
+type AskPick struct {
+	Option int    `json:"option"`
+	Note   string `json:"note,omitempty"`
+}
+
+// AskCards is a card answer from Nest: the picks with their notes, the Other text and a
+// general note.
+type AskCards struct {
+	Picks []AskPick `json:"picks"`
+	Other string    `json:"other"`
+	Note  string    `json:"note"`
 }
 
 // AskDelivery is what happened when core sent the answer to the asking session: sent, or
@@ -390,6 +408,61 @@ func (env Env) AnswerAsk(ref string, words []string, surface string) (Ask, error
 		} else {
 			return a, failf(ErrInvalid, "ask %s: pick an option number (1 to %d)", a.ID, len(a.Options))
 		}
+	}
+	ts := env.Now().Format(time.RFC3339)
+	a.State, a.Answered, a.Answer = "answered", &ts, ans
+	if err := env.writeAsk(a); err != nil {
+		return a, err
+	}
+	return env.deliver(a)
+}
+
+// AnswerAskCards stores a card answer and delivers it. The session reads every pick with
+// its note, the Other text and the general note as one line.
+func (env Env) AnswerAskCards(ref string, c AskCards, surface string) (Ask, error) {
+	if err := checkSurface(surface); err != nil {
+		return Ask{}, err
+	}
+	a, err := env.FindAsk(ref)
+	if err != nil {
+		return a, err
+	}
+	if a.State != "open" {
+		return a, failf(ErrConflict, "ask %s is %s", a.ID, a.State)
+	}
+	flat := func(s string) string { return strings.Join(strings.Fields(s), " ") }
+	ans := &AskAnswer{Picks: []int{}, PickNotes: []string{}, Other: flat(c.Other), Note: flat(c.Note), Surface: surface}
+	var parts []string
+	for _, p := range c.Picks {
+		if p.Option < 1 || p.Option > len(a.Options) {
+			return a, failf(ErrInvalid, "ask %s: option %d: want 1 to %d", a.ID, p.Option, len(a.Options))
+		}
+		if slices.Contains(ans.Picks, p.Option) {
+			return a, failf(ErrInvalid, "ask %s: option %d picked twice", a.ID, p.Option)
+		}
+		note := flat(p.Note)
+		ans.Picks, ans.PickNotes = append(ans.Picks, p.Option), append(ans.PickNotes, note)
+		part := a.Options[p.Option-1].Label
+		if note != "" {
+			part += " (note: " + note + ")"
+		}
+		parts = append(parts, part)
+	}
+	if ans.Other != "" {
+		if !a.Other {
+			return a, failf(ErrInvalid, "ask %s takes no Other answer", a.ID)
+		}
+		parts = append(parts, "Other: "+ans.Other)
+	}
+	if len(parts) == 0 {
+		return a, failf(ErrInvalid, "ask %s: pick an option or write Other", a.ID)
+	}
+	if len(parts) > 1 && !a.Multi {
+		return a, failf(ErrInvalid, "ask %s takes one option", a.ID)
+	}
+	ans.Text = strings.Join(parts, "; ")
+	if ans.Note != "" {
+		ans.Text += ". Note: " + ans.Note
 	}
 	ts := env.Now().Format(time.RFC3339)
 	a.State, a.Answered, a.Answer = "answered", &ts, ans
