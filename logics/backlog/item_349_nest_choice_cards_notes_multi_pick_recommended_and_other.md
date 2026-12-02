@@ -51,9 +51,11 @@
 - Rationale: owner asked 2026-12-02 to move reviews and choices into Nest soon.
 
 # Notes
+- 2026-12-02 owner picked option A (inline cards): a note field opens under each picked card, Review answer opens a confirm sheet. Mockups and notes: vault `Research/nest-inbox/item349/` (A-*.png, design-notes.md). Recommended shows as a small tag, never a highlight border.
 - Planned in the hub session 2026-12-02.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-02T12:52:04.743593+00:00 | cdx | d249b2b508fa48dd953298f125814dc2 | afk-item349-mockups | succeeded |  |  |
 
