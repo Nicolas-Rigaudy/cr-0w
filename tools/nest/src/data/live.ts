@@ -200,6 +200,9 @@ export interface Actions {
   missionNext(mission: string): Promise<unknown>
   missionStart(mission: string): Promise<unknown>
   inboxHide(item: string): Promise<unknown>
+  // A crow ask (item_348, core internal/api/actions.go): the option numbers or the
+  // owner's words; core sends them to the asking session.
+  askAnswer(ask: string, text: string): Promise<unknown>
   // Ops queue (item_190, core internal/api/queue.go): routines through crow-routine,
   // AFK job files under local/state/afk (id "job-x.md" or "queued/job-x.md").
   // account runs the routine once on that account (run only).

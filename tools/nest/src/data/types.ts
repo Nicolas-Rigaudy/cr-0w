@@ -88,7 +88,8 @@ export interface InboxItem {
   kind: string
   project: string
   type: 'choice' | 'approval' | 'review' | 'fyi' | 'needs-input'
-  source: 'plan' | 'report' | 'mockup' | 'questions'
+  // ask: a crow ask from any session (item_348), id "ask/<ask id>", no mission.
+  source: 'plan' | 'report' | 'mockup' | 'questions' | 'ask'
   version: number
   file: string
   ask: string

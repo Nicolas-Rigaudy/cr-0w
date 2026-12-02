@@ -14,6 +14,8 @@ export interface DataSource {
   mission(id: string): Promise<Mission | undefined>
   // The questions and options of one mission version (Inbox decisions, item_223).
   questions?(mission: string, version: number): Promise<GateQuestion[]>
+  // The options of a crow ask row (item_348): choice ids are the option numbers.
+  askQuestion?(ask: string): Promise<GateQuestion | undefined>
   // The URL of one mission artifact, an image to compare in a design review (item_211).
   artifact?(mission: string, path: string): string
   inbox(): Promise<InboxItem[]>

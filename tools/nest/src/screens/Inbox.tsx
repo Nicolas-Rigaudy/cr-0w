@@ -7,7 +7,7 @@ import { useSource, type Snapshot } from '../data/useData'
 import type { WorkItem } from '../data/work'
 import { time, title } from '../format'
 import { Link } from '../router'
-import { REJECT, useAnswer, verbLabel } from '../ui/answer'
+import { isAsk, REJECT, useAnswer, verbLabel } from '../ui/answer'
 import { Sep } from '../ui/Sep'
 import { Sheet, type Confirm } from '../ui/Sheet'
 import { useTheme } from '../ui/theme'
@@ -71,6 +71,7 @@ function lineOf(r: AnswerRow, missions: Mission[]): Line {
     return { title: m.subject, sub: [k, m.from ?? 'Outlook', m.flag ?? 'flagged'] }
   }
   const q = r.item
+  if (isAsk(q)) return { title: q.ask, sub: [k, 'crow ask', ...(q.project ? [q.project] : [])], at }
   const m = missions.find((x) => x.id === q.mission)
   return { title: q.ask, sub: [k, m ? title(m) : short(q.mission), q.project], at }
 }
@@ -89,11 +90,16 @@ const pickVerb = (verbs: InboxVerb[]): InboxVerb | undefined =>
 function useQuestions(r: InboxItem | undefined) {
   const src = useSource()
   const [qs, setQs] = useState<{ key: string; list: GateQuestion[] }>({ key: '', list: [] })
-  const key = r ? `${r.mission}/v${r.version}` : ''
+  const key = !r ? '' : isAsk(r) ? r.id : `${r.mission}/v${r.version}`
   useEffect(() => {
-    if (!r || !src.questions || key === qs.key) return
+    if (!r || key === qs.key) return
+    // A crow ask carries its one question; a mission row reads its version's questions.
+    const load = isAsk(r)
+      ? src.askQuestion?.(r.id.slice(r.id.indexOf('/') + 1)).then((q) => (q ? [q] : []))
+      : src.questions?.(r.mission, r.version)
+    if (!load) return
     let live = true
-    src.questions(r.mission, r.version).then((list) => { if (live) setQs({ key, list }) }, () => { if (live) setQs({ key, list: [] }) })
+    load.then((list) => { if (live) setQs({ key, list }) }, () => { if (live) setQs({ key, list: [] }) })
     return () => { live = false }
   }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
   return qs.key === key ? qs.list : []
@@ -249,6 +255,7 @@ function Route({ i }: { i: I }) {
   const p = i.picked!
   if (p.kind === 'mail') return <div className="route">→ changes the Outlook flag only · nothing is sent</div>
   if (p.kind === 'prompt') return <div className="route">→ opens the waiting {p.item.kind}</div>
+  if (isAsk(p.item)) return <div className="route">→ answer goes to the asking session · kept for crow ask wait if it closed</div>
   const m = i.missions.find((x) => x.id === p.item.mission)
   return <div className="route">→ answer goes to mission {m ? title(m) : short(p.item.mission)} · it resumes</div>
 }
@@ -266,10 +273,12 @@ function Answer({ i }: { i: I }) {
   if (p.kind === 'prompt') return <div className="btnrow"><Link className="btn p" href={workHref(p.item)}>Open</Link></div>
   const item = i.a.item
   const r = p.item
-  if (!item || !i.a.mission) return null
+  if (!item || (!i.a.mission && !isAsk(item))) return null
   const pv = i.opts.choices.length ? pickVerb(item.verbs) : undefined
   // A design review answers with the letter and, from a compare spec, the option label.
-  const lead = (c: GateChoice) => `${i.opts.q?.id ?? 'pick'}: ${c.id}${i.design?.label(c.id) ? ` (${c.label})` : ''}`
+  // A crow ask answers with the option number.
+  const lead = (c: GateChoice) => isAsk(item) ? c.id
+    : `${i.opts.q?.id ?? 'pick'}: ${c.id}${i.design?.label(c.id) ? ` (${c.label})` : ''}`
   const letter = (c: GateChoice) => LETTERS[i.opts.choices.indexOf(c)]
   const rest = item.verbs.filter((v) => v !== pv)
   return (
@@ -301,7 +310,7 @@ function Reader({ i, back }: { i: I; back?: () => void }) {
   const l = i.line(p)
   const d = i.design
   const meta = d ? [...l.sub, `${d.letters.length} options × ${d.scenarios.length} scenario${d.scenarios.length > 1 ? 's' : ''}`]
-    : p.kind === 'ask' ? [...l.sub, `v${p.item.version}`, p.item.file] : l.sub
+    : p.kind === 'ask' && !isAsk(p.item) ? [...l.sub, `v${p.item.version}`, p.item.file] : l.sub
   return (
     <section className="pn read" aria-labelledby="rt" aria-live="polite">
       {back && <button type="button" className="btn back" onClick={back}>← Inbox</button>}

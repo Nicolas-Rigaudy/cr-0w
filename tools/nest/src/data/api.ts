@@ -128,6 +128,7 @@ export function apiActions(base = '/api', get: Fetch = (i, init) => fetch(i, ini
     missionStart: (mission) => post<unknown>(`/missions/${id(mission)}/start`),
     // Row ids hold slashes (<mission>/v<N>/<question>): each part is escaped, the slashes stay.
     inboxHide: (item) => post<unknown>(`/inbox/${item.split('/').map(id).join('/')}/hide`),
+    askAnswer: (ask, text) => post<unknown>(`/asks/${id(ask)}/answer`, { text }),
     routine: (unit, verb, account) => post(`/routines/${id(unit)}/${verb}`, account ? { account } : undefined),
     afkRead: async (job) => {
       const res = await get(`${base}/afk?id=${id(job)}`, { cache: 'no-store' })
@@ -227,6 +228,11 @@ export function apiSource(base = '/api', get: Fetch = (i, init) => fetch(i, init
       if (!res.ok) return []
       const d = (await res.json()) as MissionDetail
       return d.versions?.find((v) => v.version === version)?.questions ?? []
+    },
+    async askQuestion(ask) {
+      const res = await get(`${base}/asks/${encodeURIComponent(ask)}`, { cache: 'no-store' })
+      if (!res.ok) return undefined
+      return ((await res.json()) as { question?: GateQuestion }).question
     },
     artifact: (id, path) => `${base}/missions/${encodeURIComponent(id)}/artifacts/${path.split('/').map(encodeURIComponent).join('/')}`,
     async conversation(target, page) {

@@ -47,7 +47,7 @@ const LIVE: LiveData = {
 
 // In-memory live actions over the fixture sections: they check targets like core
 // (404 unknown, 409 full slots) and change the section so a refetch shows the result.
-type MissionActions = 'missionAnswer' | 'missionStop' | 'missionCancel' | 'inboxHide'
+type MissionActions = 'missionAnswer' | 'missionStop' | 'missionCancel' | 'inboxHide' | 'askAnswer'
 type QueueActions = 'missionMove' | 'missionNext' | 'missionStart'
 
 function fixtureActions(data: LiveData, bodies: Map<SectionName, SectionBody>, now: Date): Omit<Actions, MissionActions | QueueActions> {
@@ -530,6 +530,15 @@ function missionActions(rec: { missions: Mission[]; inbox: InboxItem[] }, now: D
       put({ ...m, state: 'cancelled', updated: ts, runs: m.runs.map((r) => (r.ended ? r : { ...r, ended: ts, cause: 'stopped' as const })) })
       rec.inbox = rec.inbox.map((x) => (x.mission === mission && x.state === 'open' ? { ...x, state: 'dropped' as const } : x))
       return find(mission)
+    },
+    // A crow ask row (item_348): "ask/<id>", answered with the option numbers or words.
+    async askAnswer(ask: string, text: string) {
+      const r = rec.inbox.find((x) => x.id === `ask/${ask}`)
+      if (!r) throw new ApiError(404, `no ask "${ask}"`)
+      if (r.state !== 'open') throw new ApiError(409, `ask ${ask} is ${r.state}`)
+      if (!text.trim()) throw new ApiError(400, 'answer: want the option numbers or the answer text')
+      row({ ...r, state: 'answered', answered: ts })
+      return { id: ask, state: 'answered', answer: { text, surface: 'nest' } }
     },
     async inboxHide(item: string) {
       const r = rec.inbox.find((x) => x.id === item)

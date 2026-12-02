@@ -8,6 +8,9 @@ import { useDraft } from './draft'
 // the newer question takes its place and the note stays.
 
 export const REJECT: InboxVerb[] = ['no', 'abandon']
+// A crow ask row (item_348): no mission, answered through /api/asks.
+const ASK = 'ask/'
+export const isAsk = (r: InboxItem) => r.source === 'ask'
 export const verbLabel = (v: InboxVerb) => v[0].toUpperCase() + v.slice(1)
 // The question part of a row id (<mission>/v<N>/<question>), empty for the version row.
 const question = (r: InboxItem) => r.id.slice(r.mission.length).replace(/^\/v\d+/, '')
@@ -36,14 +39,16 @@ export function useAnswer(asked: InboxItem | undefined, inbox: InboxItem[], miss
   const m = asked && missions.find((x) => x.id === asked.mission)
   const newer = moved && !!item && !!asked && item.id !== asked.id
 
-  // lead names a picked option ("q1: url"); the note follows it.
+  // lead names a picked option ("q1: url"); the note follows it. A crow ask takes the
+  // option number alone, else the owner's words.
   const send = async (verb: InboxVerb, lead?: string) => {
-    if (!item || !m) return
+    if (!item || (!m && !isAsk(item))) return
     setBusy(true)
     setError('')
     const body = lead ? [lead, text.trim()].filter(Boolean).join('. ') : text
     try {
-      await act.missionAnswer(m.id, item.id, verb, body, m.version)
+      if (isAsk(item)) await act.askAnswer(item.id.slice(ASK.length), lead ?? text)
+      else await act.missionAnswer(m!.id, item.id, verb, body, m!.version)
       setText('')
       await refresh()
     } catch (e) {
