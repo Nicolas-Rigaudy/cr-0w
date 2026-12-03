@@ -11,6 +11,7 @@
   crow-runs json                                     same data as JSON (schema in logics/specs/script_contract);
                                                      it reads <state>/runs.jsonl, so a watcher can re-read on change
   crow-runs stop <run_id> [--json]                   stop one running run; --json prints the action result
+  crow-runs dismiss <run_id> [--json]                mark a finished run dismissed: out of needs, kept in history
   crow-runs report <run_id>                          final report of a finished run, then its token line
   crow-runs final <stdout_path|run_id> [provider]    final message of a run's stdout log (claude | codex)
   crow-runs wait <run_id>...                         block until the runs finish (run in background to get notified)
@@ -175,12 +176,20 @@ def run_state(r):
 
 STUCK = STATE / "runs-stuck.json"
 STOPPED = STATE / "runs-stopped.json"
+DISMISSED = STATE / "runs-dismissed.json"
 STUCK_MIN = int(os.environ.get("CROW_STUCK_MIN", "20"))  # no transcript write for this long = stuck
 
 
 def stopped_ids():
     try:
         return set(json.loads(STOPPED.read_text()))
+    except (OSError, ValueError):
+        return set()
+
+
+def dismissed_ids():
+    try:
+        return set(json.loads(DISMISSED.read_text()))
     except (OSError, ValueError):
         return set()
 
@@ -258,6 +267,38 @@ def stop(run_id, as_json=False):
         code, target, msg = 2, run_id, f"stop failed: {str(why).removeprefix('crow: ')}"
     if as_json:
         sys.exit(crow_lib.action_result(code == 0, "stop", target, msg, code))
+    if code:
+        sys.exit(f"crow: {msg}")
+    print(msg)
+
+
+def dismiss_run(run_id):
+    """(exit code, target, message) for `crow runs dismiss`: 0 dismissed, 1 refused (no single finished match)."""
+    if not run_id.strip():
+        return 1, run_id, "give a run id"
+    ids = {r["run_id"] for r in ledger() if r["run_id"].startswith(run_id)}
+    ids |= {k for k in finished("7d") if k.startswith(run_id)}
+    if len(ids) != 1:
+        return 1, run_id, f"{len(ids)} runs match {run_id!r}; give one run id"
+    rid = ids.pop()
+    if any(r.get("run_id") == rid for r in running_runs()):
+        return 1, rid, f"run {rid} is still running; stop it first"
+    DISMISSED.parent.mkdir(parents=True, exist_ok=True)
+    DISMISSED.write_text(json.dumps(sorted(dismissed_ids() | {rid})))
+    return 0, rid, f"dismissed {rid}"
+
+
+def dismiss(run_id, as_json=False):
+    """Mark a finished run dismissed (`crow runs dismiss <id> [--json]`): it leaves needs and stays in history."""
+    try:
+        code, target, msg = dismiss_run(run_id)
+    except (Exception, SystemExit) as e:  # the --json caller gets an error line, not a traceback
+        if not as_json:
+            raise
+        why = e.code if isinstance(e, SystemExit) else e
+        code, target, msg = 2, run_id, f"dismiss failed: {str(why).removeprefix('crow: ')}"
+    if as_json:
+        sys.exit(crow_lib.action_result(code == 0, "dismiss", target, msg, code))
     if code:
         sys.exit(f"crow: {msg}")
     print(msg)
@@ -1056,9 +1097,20 @@ def collect(since="today", include_unledgered=False):
             if later["project"] == rec["project"] and later["label"].startswith(rec["label"]):
                 superseded.setdefault(rec["run_id"], later["run_id"])
                 break
+
+    def done_successor(rid):
+        """Last run of the supersede chain from rid when it ended done, else None."""
+        seen = {rid}
+        while rid in superseded and superseded[rid] not in seen:
+            rid = superseded[rid]
+            seen.add(rid)
+        return rid if len(seen) > 1 and done.get(rid) and run_state(done[rid]) == "done" else None
+
+    dismissed = dismissed_ids()
     past = []
     for rec in reversed(recs):
-        if rec["run_id"] in claimed or (rec["run_id"] in superseded and not include_unledgered):
+        by = done_successor(rec["run_id"])
+        if rec["run_id"] in claimed or (rec["run_id"] in superseded and not by and not include_unledgered):
             continue
         if cutoff and datetime.fromisoformat(rec["started_at"]).astimezone().date() < cutoff:
             continue
@@ -1076,6 +1128,7 @@ def collect(since="today", include_unledgered=False):
             "commits": commits_since(rec["cwd"], rec.get("start_sha"), r.get("ended_at") if r else None),
             "mission": run_mission(rec), "branch": rec.get("branch") or None,
             "worktree_removed": not os.path.isdir(rec.get("cwd") or ""),
+            "superseded_by": by, "dismissed": rec["run_id"] in dismissed,
         })
     if include_unledgered:
         known = {rec["run_id"] for rec in recs}
@@ -1086,7 +1139,7 @@ def collect(since="today", include_unledgered=False):
                              "status": "done" if r.get("exit_code") == 0 else "failed",
                              "duration_s": int(r.get("duration_seconds") or 0), "ended_at": r.get("ended_at"), "commits": [],
                              "cost_usd": run_cost(r), "budget_usd": None, "denials": crow_lib.run_denials(r),
-                             "worktree_removed": not os.path.isdir(cwd)})
+                             "worktree_removed": not os.path.isdir(cwd), "dismissed": rid in dismissed})
 
     busy = len(running_runs())
     pu = project_usage()
@@ -1427,6 +1480,10 @@ def render(data, color=True, width=None):
             d = fmt_age(f["duration_s"]) if f.get("duration_s") else "?"
             ended = f" · ended {fmt_age(iso_age(f['ended_at']))} ago" if f.get("ended_at") else ""
             resumed = f" · resumed {len(f['resumed_from'])}×" if f.get("resumed_from") else ""
+            if f.get("superseded_by"):
+                resumed += f" · superseded by {f['superseded_by'][:8]}"
+            if f.get("dismissed"):
+                resumed += " · dismissed"
             out.append(clip(f"{c[col]}{sym}{c['0']} {f['project']:<20} {f['label']}"))
             cost = fmt_cost(f.get("cost_usd"), f.get("budget_usd"))
             cost = f" · {cost}" if cost else ""
@@ -1523,6 +1580,9 @@ def main():
     rp.add_argument("run_id")
     rp.add_argument("--account", help="start it on this account instead of the run's own")
     rp.add_argument("--json", action="store_true", help="print {schema, ok, action, target, message, code}; exit 0 started, 1 refused")
+    dp = sub.add_parser("dismiss", help="mark a finished run dismissed: out of needs, kept in history")
+    dp.add_argument("run_id")
+    dp.add_argument("--json", action="store_true", help="print {schema, ok, action, target, message, code}; exit 0 dismissed, 1 refused, 2 error")
     sub.add_parser("notify").add_argument("run_ids", nargs="+")
     cv = sub.add_parser("conversation", help="one page of a run's or session's conversation, as JSON (crow-core)")
     cv.add_argument("--run"); cv.add_argument("--account"); cv.add_argument("--conversation")
@@ -1546,6 +1606,8 @@ def main():
         stop(a.run_id, a.json)
     elif a.cmd == "retry":
         retry(a.run_id, a.json, a.account)
+    elif a.cmd == "dismiss":
+        dismiss(a.run_id, a.json)
     elif a.cmd == "state":
         print(json.dumps(run_end_state(a.run_id)))
     elif a.cmd == "conversation":

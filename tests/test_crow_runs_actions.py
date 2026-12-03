@@ -325,3 +325,65 @@ def test_retry_args_refuse_without_prompt(cr):
 def test_pinned_run_never_moves_on_a_limit(cr):
     assert cr.move_target({"pinned": True}, "other") is None
     assert cr.move_target({}, "other") == "other"
+
+
+def _ledger(cr, tmp_path, recs):
+    from datetime import datetime
+    now = datetime.now().astimezone().isoformat(timespec="seconds")
+    cr.STATE.mkdir(parents=True, exist_ok=True)
+    base = {"project": "p", "cwd": str(tmp_path), "started_at": now}
+    cr.LEDGER.write_text("".join(json.dumps(base | r) + "\n" for r in recs))
+    return now
+
+
+def _collect(cr, monkeypatch, rows):
+    monkeypatch.setattr(cr, "finished_rows", lambda since, ttl=8: rows)
+    monkeypatch.setattr(cr, "running_runs", list)
+    monkeypatch.setattr(cr, "agent_procs", lambda proc="/proc": [])
+    return cr.collect("today")
+
+
+def test_failed_run_superseded_by_a_done_run_stays_in_history(cr, monkeypatch, tmp_path):
+    now = _ledger(cr, tmp_path, [{"run_id": "a1", "label": "fix x"}, {"run_id": "b2", "label": "fix x again"}])
+    rows = {"a1": {"run_id": "a1", "ended_at": now, "exit_code": 1}, "b2": {"run_id": "b2", "ended_at": now, "exit_code": 0}}
+    data = _collect(cr, monkeypatch, rows)
+    got = {f["run_id"]: f for f in data["finished"]}
+    assert got["a1"]["superseded_by"] == "b2" and got["b2"]["superseded_by"] is None
+    assert "superseded by b2" in "\n".join(cr.render(data, color=False))
+
+
+def test_run_superseded_by_a_failed_run_stays_hidden(cr, monkeypatch, tmp_path):
+    now = _ledger(cr, tmp_path, [{"run_id": "a1", "label": "fix"}, {"run_id": "b2", "label": "retry", "resumes": "a1"}])
+    rows = {"a1": {"run_id": "a1", "ended_at": now, "exit_code": 1}, "b2": {"run_id": "b2", "ended_at": now, "exit_code": 1}}
+    assert [f["run_id"] for f in _collect(cr, monkeypatch, rows)["finished"]] == ["b2"]
+
+
+def test_dismiss_marks_one_finished_run(cr, monkeypatch, tmp_path, capsys):
+    now = _ledger(cr, tmp_path, [{"run_id": "4881e267aa", "label": "fix"}, {"run_id": "aeb8be47bb", "label": "other"}])
+    rows = {k: {"run_id": k, "ended_at": now, "exit_code": 1} for k in ("4881e267aa", "aeb8be47bb")}
+    monkeypatch.setattr(cr, "finished", lambda since, ttl=8: rows)
+    monkeypatch.setattr(cr, "running_runs", list)
+    with pytest.raises(SystemExit) as e:
+        cr.dismiss("4881", as_json=True)
+    assert e.value.code == 0
+    assert json.loads(capsys.readouterr().out)["target"] == "4881e267aa"
+    assert cr.dismissed_ids() == {"4881e267aa"}
+    got = {f["run_id"]: f["dismissed"] for f in _collect(cr, monkeypatch, rows)["finished"]}
+    assert got == {"4881e267aa": True, "aeb8be47bb": False}
+
+
+@pytest.mark.parametrize("prefix", ["", "zz", "4"])
+def test_dismiss_refuses_no_single_match(cr, monkeypatch, tmp_path, prefix):
+    _ledger(cr, tmp_path, [{"run_id": "4881e267aa", "label": "a"}, {"run_id": "4aeb8be4bb", "label": "b"}])
+    monkeypatch.setattr(cr, "finished", lambda since, ttl=8: {})
+    monkeypatch.setattr(cr, "running_runs", list)
+    assert cr.dismiss_run(prefix)[0] == 1
+    assert cr.dismissed_ids() == set()
+
+
+def test_dismiss_refuses_a_running_run(cr, monkeypatch, tmp_path):
+    _ledger(cr, tmp_path, [{"run_id": "4881e267aa", "label": "a"}])
+    monkeypatch.setattr(cr, "finished", lambda since, ttl=8: {})
+    monkeypatch.setattr(cr, "running_runs", lambda: [{"run_id": "4881e267aa"}])
+    code, _, msg = cr.dismiss_run("4881")
+    assert code == 1 and "still running" in msg

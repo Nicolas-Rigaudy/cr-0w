@@ -236,6 +236,17 @@
       ],
       "description": "Branch the run started on."
      },
+     "superseded_by": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "A later run on the same work (retry, resume or label link) that ended done; the run leaves needs."
+     },
+     "dismissed": {
+      "type": "boolean",
+      "description": "The owner dismissed the run (crow runs dismiss); it leaves needs and stays in history."
+     },
      "worktree_removed": {
       "type": "boolean",
       "description": "The run's cwd (a worktree) no longer exists; commits are not read."
