@@ -47,7 +47,8 @@ RECENT_N = 30
 
 def sh(*args, cwd=None):
     try:
-        r = subprocess.run(args, cwd=cwd, capture_output=True, text=True)
+        r = subprocess.run(args, cwd=cwd, capture_output=True, text=True,
+                           env=crow_lib.cdx_env() if args[0] == "cdx" else None)
     except OSError:  # the tool is not installed
         return ""
     return r.stdout.strip() if r.returncode == 0 else ""
@@ -526,7 +527,9 @@ def report(run_id, since="7d"):
     """Final report text of a finished run (the `result` of its stdout JSON). A run with no final
     message (killed, failed, empty stdout) gets its status block. None when no run matches."""
     r = next((v for k, v in finished(since).items() if k.startswith(run_id)), None)
-    rep = cdx_run_report(r["run_id"] if r else run_id)
+    # cdx run-report takes the full id only: a short one comes from the ledger.
+    full = r["run_id"] if r else next((x["run_id"] for x in reversed(ledger()) if x["run_id"].startswith(run_id)), run_id)
+    rep = cdx_run_report(full)
     r = r or (rep.get("run") if (rep.get("run") or {}).get("ended_at") else None)
     if not r:
         return None
@@ -1011,10 +1014,11 @@ def collect(since="today", include_unledgered=False):
             state = "working"
         elif t.get("bg_open"):
             state = "working"  # waiting on its own background command, not on the owner
-        elif kind == "session" and t.get("ends_on_text"):
-            state = "waiting"
         else:
             state = "idle" if kind == "session" else "quiet"
+        # A session at its prompt after a finished turn is idle: cdx's idle_prompt notification is not an ask.
+        if kind == "session" and state == "waiting" and not prompt and (cdx or {}).get("reason") == "idle_prompt":
+            state = "idle"
         # A headless run never asks the owner: cdx's idle Notification hook (fired during a long tool call) is not a wait.
         if kind == "run" and state == "waiting":
             state = "working"
@@ -1463,7 +1467,7 @@ def conversation(a):
     elif a.before:
         page = ["--before", a.before]
     cmd = ["cdx", "conversation", acct, "--conversation", conv, *page, "--limit", str(a.limit), "--json"]
-    r = subprocess.run(cmd, capture_output=True, text=True)
+    r = subprocess.run(cmd, capture_output=True, text=True, env=crow_lib.cdx_env())
     try:
         d = json.loads(r.stdout)
     except ValueError:

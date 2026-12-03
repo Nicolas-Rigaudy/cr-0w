@@ -76,11 +76,11 @@ def collect(monkeypatch, tmp_path, procs):
 @pytest.mark.parametrize("state", ["working", "waiting", "done", "failed", "limit"])
 def test_session_state_is_cdx_state(monkeypatch, tmp_path, profiles, state):
     # The transcript is absent and the process old: /proc alone would say idle.
-    record(profiles, "main", 500, state, reason="idle_prompt" if state == "waiting" else None,
+    record(profiles, "main", 500, state, reason="permission_prompt" if state == "waiting" else None,
            reset_at="Dec 8 07:00" if state == "limit" else None)
     a = collect(monkeypatch, tmp_path, [fake_proc(tmp_path, 900, 500)])[900]
     assert (a["state"], a["state_source"]) == (state, "cdx")
-    assert a["state_reason"] == ("idle_prompt" if state == "waiting" else None)
+    assert a["state_reason"] == ("permission_prompt" if state == "waiting" else None)
     assert (a["reset_at"] is not None) == (state == "limit")
 
 

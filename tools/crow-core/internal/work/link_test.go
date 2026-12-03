@@ -124,6 +124,27 @@ func TestWaitingRunStaysWorking(t *testing.T) {
 	}
 }
 
+// A session idle at its prompt after a finished turn is done, never needs; an open ask still is.
+func TestIdleSessionIsDoneNotNeeds(t *testing.T) {
+	agents := []any{
+		map[string]any{"kind": "session", "pid": 601.0, "session_id": "s601", "cwd": "/p/demo", "state": "idle"},
+		map[string]any{"kind": "session", "pid": 602.0, "session_id": "s602", "cwd": "/p/demo", "state": "done"},
+		map[string]any{"kind": "session", "pid": 603.0, "session_id": "s603", "cwd": "/p/demo", "state": "waiting",
+			"prompt": map[string]any{"tool": "AskUserQuestion"}},
+	}
+	in := linkedInput(agents, nil, nil, nil)
+	in.Missions = nil
+	items := byID(Build(in))
+	for _, id := range []string{"session:601", "session:602"} {
+		if it := items[id]; it.State != "done" || it.Why != "idle" {
+			t.Errorf("%s = %s %q, want done idle", id, it.State, it.Why)
+		}
+	}
+	if it := items["session:603"]; it.State != "needs" || it.Why != "asks AskUserQuestion" {
+		t.Errorf("session:603 = %s %q, want needs asks AskUserQuestion", it.State, it.Why)
+	}
+}
+
 // Sessions in the repo root never link by cwd; a worktree holding two missions links nothing more.
 func TestWorktreeLinkingNeedsOneMission(t *testing.T) {
 	agents := []any{

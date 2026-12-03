@@ -176,6 +176,10 @@ func Build(in Input) []contract.WorkItem {
 				it.WaitS = secs(int64(s))
 			}
 		}
+		// A session that finished its turn sits idle at its prompt: done, never needs.
+		if st := str(a, "state"); kind == contract.WorkSession && (st == "idle" || st == "done") {
+			it.State, it.Why = "done", "idle"
+		}
 		b.addAt(it, str(a, "cwd"), str(a, "branch"))
 	}
 

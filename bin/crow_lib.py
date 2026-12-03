@@ -15,6 +15,14 @@ def real_home():
     return pwd.getpwuid(os.getuid()).pw_dir
 
 
+def cdx_env(env=None):
+    """Env for a `cdx` subprocess. A cdx session remaps HOME to its profile home, where cdx finds an
+    empty registry: CDX_HOME pins it to the real one."""
+    env = dict(os.environ if env is None else env)
+    env.setdefault("CDX_HOME", os.path.join(real_home(), ".cdx"))
+    return env
+
+
 ENGINE = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 
 
