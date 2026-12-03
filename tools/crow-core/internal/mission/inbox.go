@@ -41,6 +41,11 @@ func (env Env) Inbox(all bool) ([]contract.InboxItem, error) {
 		return nil, err
 	}
 	out = append(out, asks...)
+	afk, err := env.afkRows(all)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, afk...)
 	slices.SortStableFunc(out, func(a, b contract.InboxItem) int {
 		if c := strings.Compare(a.Created, b.Created); c != 0 {
 			return c
@@ -164,6 +169,9 @@ func (env Env) InboxShow(ref string) (ItemDetail, error) {
 	if it.Source == "ask" {
 		return env.askDetail(d)
 	}
+	if it.Source == "afk" {
+		return env.afkDetail(d)
+	}
 	d.Answers, _ = readPoints(filepath.Join(dir, AnswersFile(it.Version)))
 	if d.Answers == nil {
 		d.Answers = []string{}
@@ -225,6 +233,14 @@ func (env Env) InboxReply(ref string, r Reply) (InboxAnswer, error) {
 	if it.Source == "ask" {
 		a, err := env.AnswerAsk(it.ID, r.Words, r.Surface)
 		res.File, res.State, res.Validations, res.Dropped = "ask.json", a.State, []string{}, []string{}
+		if err == nil {
+			res.Points = 1
+		}
+		return res, err
+	}
+	if it.Source == "afk" {
+		a, err := env.AnswerAfk(it.ID, strings.Join(r.Words, " "), "", r.Surface)
+		res.File, res.State, res.Validations, res.Dropped = a.File, a.Decision.State, []string{}, []string{}
 		if err == nil {
 			res.Points = 1
 		}

@@ -28,6 +28,7 @@
 - Ids are exact (no prefix match). Errors: 400 bad body, 404 unknown, 409 wrong state or stale version.
 - Each action writes an `action` event `{action, surface, ...}` with `actor: owner`; Nest uses surface `nest`, the CLI `cli`. CLI and API call the same `mission` functions.
 - CLI twins: `crow mission new|cancel|stop <id>`, `crow inbox answer`, `crow inbox hide <item>`.
+- AFK decisions: the latest `local/state/afk/summary-<date>.json` gives one open `choice` row per decision (id `afk:<date>:<project>:<n>`, source `afk`). `GET /api/decisions/<id>` answers the decision and its question; `POST /api/decisions/<id>/answer` (body `{option, note?}`, option is the 1-based number) appends `picked` to `decisions-<date>.md` under `## Answers from Nest`. Hide appends `hidden`. The file is the state: an answered decision stays answered after a restart. 400 bad option, 404 unknown or older summary, 409 already answered.
 - Probe: `curl -s --unix-socket local/state/core.sock -H 'X-Crow: 1' -X POST http://x/api/missions/<id>/stop`.
 
 ## Live actions (sessions, runs, mail)

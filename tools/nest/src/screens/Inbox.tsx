@@ -8,7 +8,7 @@ import { useSource, type Snapshot } from '../data/useData'
 import type { WorkItem } from '../data/work'
 import { time, title } from '../format'
 import { Link } from '../router'
-import { answerable, isAsk, pickLead, REJECT, useAnswer, verbLabel } from '../ui/answer'
+import { answerable, isAfk, isAsk, pickLead, REJECT, useAnswer, verbLabel } from '../ui/answer'
 import { cardsOf, ready, reviewRows, summaryOf, toggle, toggleOther, useCards, type CardState } from '../ui/askCards'
 import { Sep } from '../ui/Sep'
 import { Sheet, type Confirm } from '../ui/Sheet'
@@ -73,7 +73,7 @@ function lineOf(r: AnswerRow, missions: Mission[]): Line {
     return { title: m.subject, sub: [k, m.from ?? 'Outlook', m.flag ?? 'flagged'] }
   }
   const q = r.item
-  if (isAsk(q)) return { title: q.ask, sub: [k, 'crow ask', ...(q.project ? [q.project] : [])], at }
+  if (isAsk(q) || isAfk(q)) return { title: q.ask, sub: [k, isAfk(q) ? 'AFK decision' : 'crow ask', ...(q.project ? [q.project] : [])], at }
   const m = missions.find((x) => x.id === q.mission)
   return { title: q.ask, sub: [k, m ? title(m) : short(q.mission), q.project], at }
 }
@@ -94,11 +94,12 @@ const leadOf = (i: I, r: InboxItem, c: GateChoice) => pickLead(r, i.opts.q?.id, 
 function useQuestions(r: InboxItem | undefined) {
   const src = useSource()
   const [qs, setQs] = useState<{ key: string; list: GateQuestion[] }>({ key: '', list: [] })
-  const key = !r ? '' : isAsk(r) ? r.id : `${r.mission}/v${r.version}`
+  const key = !r ? '' : isAsk(r) || isAfk(r) ? r.id : `${r.mission}/v${r.version}`
   useEffect(() => {
     if (!r || key === qs.key) return
     // A crow ask carries its one question; a mission row reads its version's questions.
-    const load = isAsk(r)
+    const load = isAfk(r) ? src.decisionQuestion?.(r.id).then((q) => (q ? [q] : []))
+      : isAsk(r)
       ? src.askQuestion?.(r.id.slice(r.id.indexOf('/') + 1)).then((q) => (q ? [q] : []))
       : src.questions?.(r.mission, r.version)
     if (!load) return
@@ -326,6 +327,7 @@ function Route({ i }: { i: I }) {
   if (p.kind === 'mail') return <div className="route">→ Save draft goes to Outlook Drafts · Done and Snooze change the flag · nothing is sent</div>
   if (p.kind === 'prompt') return <div className="route">→ opens the waiting {p.item.kind}</div>
   if (isAsk(p.item)) return <div className="route">→ answer goes to the asking session · kept for crow ask wait if it closed</div>
+  if (isAfk(p.item)) return <div className="route">→ answer goes to the AFK queue · {p.item.file}</div>
   const m = i.missions.find((x) => x.id === p.item.mission)
   return <div className="route">→ answer goes to mission {m ? title(m) : short(p.item.mission)} · it resumes</div>
 }
@@ -390,7 +392,7 @@ function Reader({ i, back }: { i: I; back?: () => void }) {
   const l = i.line(p)
   const d = i.design
   const meta = d ? [...l.sub, `${d.letters.length} options × ${d.scenarios.length} scenario${d.scenarios.length > 1 ? 's' : ''}`]
-    : p.kind === 'ask' && !isAsk(p.item) ? [...l.sub, `v${p.item.version}`, p.item.file] : l.sub
+    : p.kind === 'ask' && !isAsk(p.item) && !isAfk(p.item) ? [...l.sub, `v${p.item.version}`, p.item.file] : l.sub
   return (
     <section className="pn read" aria-labelledby="rt" aria-live="polite">
       {back && <button type="button" className="btn back" onClick={back}>← Inbox</button>}
@@ -691,7 +693,7 @@ export function actionsOf(i: I): { main: Act[]; more: Act[] } {
   }
   if (p.kind === 'prompt') return { main: [{ key: 'open', label: 'Open', tone: 'p', href: workHref(p.item) }], more: [] }
   const item = i.a.item
-  // A crow ask has no mission: it answers through /api/asks.
+  // A crow ask or an AFK decision has no mission: it answers through /api/asks or /api/decisions.
   if (!answerable(item, i.a.mission)) return { main: [], more: [] }
   const hide: Act[] = p.item.state === 'open' ? [{ key: 'hide', label: 'Hide', tone: 'x', run: () => i.hide(p.item) }] : []
   // Mockup A: Hide and Review answer side by side under the cards.
@@ -773,7 +775,7 @@ function GReader({ i, back }: { i: I; back?: () => void }) {
   const asked = l.at ? [`asked ${l.at}`] : []
   const meta: ReactNode[] = p.kind !== 'ask' ? gSub(p, l)
     : d ? [m ? title(m) : short(p.item.mission), p.item.project, ...(back ? [] : [`${d.letters.length} options`, `${d.scenarios.length} scenario${d.scenarios.length > 1 ? 's' : ''}`]), ...asked]
-      : isAsk(p.item) ? [...gSub(p, l), ...asked] : [...gSub(p, l), `v${p.item.version}`, p.item.file, ...asked]
+      : isAsk(p.item) || isAfk(p.item) ? [...gSub(p, l), ...asked] : [...gSub(p, l), `v${p.item.version}`, p.item.file, ...asked]
   return (
     <section className="pn read" aria-labelledby="rt" aria-live="polite"
       onTouchStart={back && ((e) => { start.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } })}
@@ -826,6 +828,7 @@ function GRoute({ i }: { i: I }) {
   if (p.kind === 'mail') return <span className="route">Save draft goes to Outlook Drafts. Nothing is sent.</span>
   if (p.kind === 'prompt') return <span className="route">Opens the waiting {p.item.kind}.</span>
   if (isAsk(p.item)) return <span className="route">The answer goes to the asking session, kept for crow ask wait if it closed.</span>
+  if (isAfk(p.item)) return <span className="route">The answer goes to the AFK queue, {p.item.file}.</span>
   const m = i.missions.find((x) => x.id === p.item.mission)
   return <span className="route">The answer goes to {m ? title(m) : short(p.item.mission)}, it resumes.</span>
 }

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"time"
 
 	"crow-core/contract"
@@ -102,7 +103,7 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	env := mission.Env{
 		Store: s, Kinds: kinds, KindDirs: []string{cfg.Overrides, cfg.Kinds},
 		Projects: cfg.Projects, Prefs: cfg.Prefs, Now: time.Now, StopRun: stopRun(cfg.Engine),
-		AsksDir: cfg.Asks, Deliver: mission.CdxSend,
+		AsksDir: cfg.Asks, Deliver: mission.CdxSend, AfkDir: afkDir(cfg.Home),
 	}
 	switch cmd {
 	case "serve", "install", "status", "restart", "url":
@@ -164,4 +165,12 @@ func printJSON(w io.Writer, v any) error {
 	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")
 	return enc.Encode(v)
+}
+
+// afkDir is the AFK state dir under CROW_HOME (item_353); empty without a home.
+func afkDir(home string) string {
+	if home == "" {
+		return ""
+	}
+	return filepath.Join(home, "local", "state", "afk")
 }

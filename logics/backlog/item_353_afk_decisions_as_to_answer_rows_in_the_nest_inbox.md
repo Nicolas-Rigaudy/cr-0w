@@ -1,10 +1,10 @@
 ## item_353_afk_decisions_as_to_answer_rows_in_the_nest_inbox - AFK decisions as To answer rows in the Nest Inbox
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0
+> Progress: 100%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -60,3 +60,10 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 
+
+# Delivery (2026-12-03)
+- Core: `internal/mission/afk.go` reads the latest summary (projects as a list or a map) and serves each decision as an open `choice` row; `decisions-<date>.md` is the answer state. Routes `GET /api/decisions/<id>`, `POST /api/decisions/<id>/answer`; hide through `/api/inbox/<id>/hide`. The store version includes the AFK files' stamp.
+- Nest: AFK rows use the decision reading pane (context, options, recommended, Pick, Hide); the route line names the AFK queue file.
+- Tests: `internal/api/afk_test.go` (rows, answer line and action log, 400/404/409, projects as a map); Nest `answer.test.ts` and `inbox.test.ts`.
+- Live walk on the installed core with a synthetic two-decision summary (removed after): 2 rows; Pick B with a note wrote the line and the `afk-answer` action (surface nest); the row left To answer (4 → 3); after a core restart it stayed answered and a second answer got 409.
+- Runbook: `runbooks/core-service.md` lists the routes.

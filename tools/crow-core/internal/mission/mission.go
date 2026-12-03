@@ -44,6 +44,7 @@ type Env struct {
 	StopRun  func(run string) error // stops a live cdx run (crow runs stop)
 	AsksDir  string                 // asks/<id>/ of crow ask; empty: next to the missions root
 	Deliver  Deliverer              // sends an ask answer to the asking session; nil keeps it on the record
+	AfkDir   string                 // local/state/afk: decisions of the latest AFK summary (item_353); empty: none
 }
 
 // Project is the part of a registry entry missions use.

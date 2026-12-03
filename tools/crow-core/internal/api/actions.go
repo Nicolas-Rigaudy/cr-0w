@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"time"
 
 	"crow-core/contract"
 	"crow-core/internal/mission"
@@ -67,6 +68,8 @@ func (s *Server) routeActions(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/asks/{id}", s.askShow)
 	mux.HandleFunc("POST /api/asks/{id}/answer", s.askAnswer)
 	mux.HandleFunc("POST /api/asks/{id}/cancel", s.askCancel)
+	mux.HandleFunc("GET /api/decisions/{id}", s.afkShow)
+	mux.HandleFunc("POST /api/decisions/{id}/answer", s.afkAnswer)
 }
 
 // AskView is the body of GET /api/asks/{id}: the record and its options as an inbox
@@ -125,6 +128,54 @@ func (s *Server) askCancel(w http.ResponseWriter, r *http.Request) {
 			return nil, err
 		}
 		return env.CancelAsk(id, Surface)
+	})
+}
+
+// AfkView is the body of GET /api/decisions/{id}: an AFK decision (item_353) and its
+// options as an inbox question.
+type AfkView struct {
+	Decision mission.AfkDecision `json:"decision"`
+	Question contract.Question   `json:"question"`
+}
+
+func (s *Server) afkShow(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	d, err := s.o.Env.FindAfk(r.PathValue("id"))
+	s.mu.Unlock()
+	if err != nil {
+		fail(w, status(err), err.Error())
+		return
+	}
+	v := AfkView{Decision: d, Question: d.InboxQuestion()}
+	reply(w, r, hash(v), v)
+}
+
+// AfkReply is the body of POST /api/decisions/{id}/answer: the option number (1 = first)
+// and an optional note.
+type AfkReply struct {
+	Option string `json:"option"`
+	Note   string `json:"note,omitempty"`
+}
+
+// afkAnswer records the owner's pick in decisions-<date>.md, the file the afk skill reads,
+// and logs it as an owner action.
+func (s *Server) afkAnswer(w http.ResponseWriter, r *http.Request) {
+	var b AfkReply
+	if !decode(w, r, &b, false) {
+		return
+	}
+	id := r.PathValue("id")
+	s.act(w, http.StatusOK, func(env mission.Env) (any, error) {
+		a, err := env.AnswerAfk(id, b.Option, b.Note, Surface)
+		if err != nil {
+			return nil, err
+		}
+		ev := LiveAction{TS: s.o.Now().UTC().Format(time.RFC3339), Actor: "owner", Surface: Surface,
+			Action: "afk-answer", Target: id, Text: a.Decision.Pick, Project: a.Decision.Project, OK: true}
+		if err := s.logAction(ev); err != nil {
+			return nil, fmt.Errorf("answer written, action log: %w", err)
+		}
+		return a, nil
 	})
 }
 

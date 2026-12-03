@@ -316,7 +316,12 @@ func (s *Server) syncStore() error {
 	if err != nil {
 		return err
 	}
-	v += "+" + stamp
+	// AFK decisions live in local/state/afk: a new summary or answer line moves the stamp.
+	afk, err := env.AfkStamp()
+	if err != nil {
+		return err
+	}
+	v += "+" + stamp + "+" + afk
 	if v == s.store.version && s.store.data != nil {
 		return nil
 	}

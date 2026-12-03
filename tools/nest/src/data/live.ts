@@ -222,6 +222,9 @@ export interface Actions {
   // owner's words; core sends them to the asking session.
   // Cards (item_349) carry the picks with their notes, Other and a general note.
   askAnswer(ask: string, answer: string | AskCards): Promise<unknown>
+  // Answers an AFK decision row (item_353): option is the number (1 = first). Core appends
+  // the pick and the note to local/state/afk/decisions-<date>.md.
+  decisionAnswer(decision: string, option: string, note: string): Promise<unknown>
   // Ops queue (item_190, core internal/api/queue.go): routines through crow-routine,
   // AFK job files under local/state/afk (id "job-x.md" or "queued/job-x.md").
   // account runs the routine once on that account (run only).

@@ -134,6 +134,7 @@ export function apiActions(base = '/api', get: Fetch = (i, init) => fetch(i, ini
     missionStart: (mission) => post<unknown>(`/missions/${id(mission)}/start`),
     // Row ids hold slashes (<mission>/v<N>/<question>): each part is escaped, the slashes stay.
     inboxHide: (item) => post<unknown>(`/inbox/${item.split('/').map(id).join('/')}/hide`),
+    decisionAnswer: (d, option, note) => post<unknown>(`/decisions/${id(d)}/answer`, note ? { option, note } : { option }),
     askAnswer: (ask, a) => post<unknown>(`/asks/${id(ask)}/answer`, typeof a === 'string' ? { text: a } : { cards: a }),
     routine: (unit, verb, account) => post(`/routines/${id(unit)}/${verb}`, account ? { account } : undefined),
     afkRead: async (job) => {
@@ -240,6 +241,13 @@ export function apiSource(base = '/api', get: Fetch = (i, init) => fetch(i, init
       if (!res.ok) return undefined
       const v = (await res.json()) as { question?: GateQuestion; ask?: { multi?: boolean; other?: boolean } }
       return v.question && { ...v.question, multi: !!v.ask?.multi, other: !!v.ask?.other }
+    },
+    async decisionQuestion(d) {
+      const res = await get(`${base}/decisions/${encodeURIComponent(d)}`, { cache: 'no-store' })
+      if (!res.ok) return undefined
+      // The reader shows the row's question, then the text: the context of the decision.
+      const v = (await res.json()) as { question?: GateQuestion; decision?: { context?: string } }
+      return v.question && { ...v.question, text: v.decision?.context || v.question.text }
     },
     artifact: (id, path) => `${base}/missions/${encodeURIComponent(id)}/artifacts/${path.split('/').map(encodeURIComponent).join('/')}`,
     async conversation(target, page) {

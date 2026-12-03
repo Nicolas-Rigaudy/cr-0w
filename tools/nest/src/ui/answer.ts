@@ -11,12 +11,15 @@ export const REJECT: InboxVerb[] = ['no', 'abandon']
 // A crow ask row (item_348): no mission, answered through /api/asks.
 const ASK = 'ask/'
 export const isAsk = (r: InboxItem) => r.source === 'ask'
+// An AFK decision row (item_353): no mission, answered through /api/decisions with the
+// option number and the note.
+export const isAfk = (r: InboxItem) => r.source === 'afk'
 export const verbLabel = (v: InboxVerb) => v[0].toUpperCase() + v.slice(1)
 // The lead a pick sends: a crow ask takes the option number, a mission row "q1: id (label)".
 export const pickLead = (r: InboxItem, qid: string | undefined, id: string, label?: string) =>
-  isAsk(r) ? id : `${qid ?? 'pick'}: ${id}${label ? ` (${label})` : ''}`
+  isAsk(r) || isAfk(r) ? id : `${qid ?? 'pick'}: ${id}${label ? ` (${label})` : ''}`
 // Rows the reader can answer: a mission row needs its mission, a crow ask has none.
-export const answerable = (r: InboxItem | undefined, m: Mission | undefined): r is InboxItem => !!r && (!!m || isAsk(r))
+export const answerable = (r: InboxItem | undefined, m: Mission | undefined): r is InboxItem => !!r && (!!m || isAsk(r) || isAfk(r))
 // The question part of a row id (<mission>/v<N>/<question>), empty for the version row.
 const question = (r: InboxItem) => r.id.slice(r.mission.length).replace(/^\/v\d+/, '')
 
@@ -60,7 +63,10 @@ export function useAnswer(asked: InboxItem | undefined, inbox: InboxItem[], miss
     setError('')
     const body = lead ? [lead, text.trim()].filter(Boolean).join('. ') : text
     try {
-      if (isAsk(item)) await act.askAnswer(item.id.slice(ASK.length), askBody(lead, text))
+      if (isAfk(item)) {
+        if (!lead) throw new Error('Pick an option first.')
+        await act.decisionAnswer(item.id, lead, text.trim())
+      } else if (isAsk(item)) await act.askAnswer(item.id.slice(ASK.length), askBody(lead, text))
       else await act.missionAnswer(m!.id, item.id, verb, body, m!.version)
       setText('')
       await refresh()

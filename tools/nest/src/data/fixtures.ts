@@ -47,7 +47,7 @@ const LIVE: LiveData = {
 
 // In-memory live actions over the fixture sections: they check targets like core
 // (404 unknown, 409 full slots) and change the section so a refetch shows the result.
-type MissionActions = 'missionAnswer' | 'missionStop' | 'missionCancel' | 'inboxHide' | 'askAnswer'
+type MissionActions = 'missionAnswer' | 'missionStop' | 'missionCancel' | 'inboxHide' | 'askAnswer' | 'decisionAnswer'
 type QueueActions = 'missionMove' | 'missionNext' | 'missionStart'
 
 function fixtureActions(data: LiveData, bodies: Map<SectionName, SectionBody>, now: Date): Omit<Actions, MissionActions | QueueActions> {
@@ -568,6 +568,15 @@ function missionActions(rec: { missions: Mission[]; inbox: InboxItem[] }, now: D
       if (typeof a === 'string' ? !a.trim() : !a.picks.length && !a.other) throw new ApiError(400, 'answer: want the option numbers or the answer text')
       row({ ...r, state: 'answered', answered: ts })
       return { id: ask, state: 'answered', answer: { text, surface: 'nest' } }
+    },
+    // An AFK decision row (item_353): "afk:<date>:<project>:<n>", answered with the option number.
+    async decisionAnswer(decision: string, option: string, note: string) {
+      const r = rec.inbox.find((x) => x.id === decision)
+      if (!r) throw new ApiError(404, `no afk decision "${decision}"`)
+      if (r.state !== 'open') throw new ApiError(409, `${decision} is ${r.state}`)
+      if (!/^[1-9]\d*$/.test(option)) throw new ApiError(400, `${decision}: option "${option}"`)
+      row({ ...r, state: 'answered', answered: ts })
+      return { decision: { id: decision, state: 'answered' }, note }
     },
     async inboxHide(item: string) {
       const r = rec.inbox.find((x) => x.id === item)

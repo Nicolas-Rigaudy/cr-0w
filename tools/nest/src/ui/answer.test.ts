@@ -49,3 +49,12 @@ describe('crow ask rows', () => {
     expect(pickLead(row('m1/v1', 1), undefined, 'A')).toBe('pick: A')
   })
 })
+
+describe('AFK decision rows (item_353)', () => {
+  const afk: InboxItem = { ...row('afk:2026-12-02:cr-0w:1', 0), mission: '', kind: 'afk', source: 'afk', file: 'decisions-2026-12-02.md' }
+
+  it('answers an AFK decision with the option number alone', () => {
+    expect(answerable(afk, undefined)).toBe(true)
+    expect(pickLead(afk, 'afk:2026-12-02:cr-0w:1', '2', 'B')).toBe('2')
+  })
+})
