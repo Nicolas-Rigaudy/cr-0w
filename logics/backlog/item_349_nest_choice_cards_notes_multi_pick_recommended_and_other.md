@@ -40,6 +40,7 @@
 # Decision framing
 - Product framing: Not needed
 - Architecture framing: Not needed
+- 2026-12-03 owner feedback, for later: the Review answer confirm opens as a whole side panel (Sheet); owner does not like it. Follow-up: a lighter confirm (inline under the cards or a small popover), mock first.
 
 # Links
 - Request: `req_077_sessions_ask_the_owner_through_the_nest_inbox`
@@ -62,4 +63,3 @@
 | 2026-12-02T14:27:52.143693+00:00 | cdx | 41044c3776764b86bdd2b3d767a31be1 | item349-build | succeeded |  |  |
 | 2026-12-02T13:12:28.992771+00:00 | cdx | fb73c8f0113f4cebac4835946482ad03 | item349-build | failed |  | limit |
 | 2026-12-02T12:52:04.743593+00:00 | cdx | d249b2b508fa48dd953298f125814dc2 | afk-item349-mockups | succeeded |  |  |
-
