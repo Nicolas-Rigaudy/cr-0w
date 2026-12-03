@@ -1,0 +1,555 @@
+#!/usr/bin/env python3
+"""crow-roadmap: keep a repo's Logics roadmap doc current while crow works (item_324).
+
+  crow-roadmap place <ref> [--lane now|next|later] [--after <ref>]
+      cite a request or item in the roadmap. Not cited yet: appended to the first open milestone of the lane
+      (later by default). Cited in another lane: moved there. --after puts it right after that ref.
+  crow-roadmap move <ref> --before <ref>        reorder: cite <ref> right before the other one
+  crow-roadmap sync                             milestone progress from statuses; a milestone whose exit refs
+                                                are all closed is marked delivered
+  crow-roadmap lint [--format text|json]        Ready items in no milestone, open milestones citing nothing
+  crow-roadmap hook                             PostToolUse hook (stdin: the hook payload), see below
+  crow-roadmap install [ACCOUNT ...] [--dry-run]   add the hook to cdx profiles' Claude settings (default: all)
+
+Common flags: --repo-root DIR (default: the current directory), --roadmap PATH (default: the registry's
+release.roadmap for that repo, else the newest Active doc in logics/roadmap/), --dry-run.
+
+Roadmap format: under "# Milestones", one "## <n> - <name> (Now|Next|Later)" per milestone, in order, with
+"- Goal:", optional "- Target: YYYY-MM-DD", "- Scope:" (refs in execution order), "- Exit signal:" and a
+"- Progress: d/n closed" line kept by sync. A delivered milestone gets " (delivered)" on its heading and its exit
+signal starts with "Met YYYY-MM-DD:". A request's lane is the lane of the milestone that cites it.
+
+The hook runs after a Bash call that ran logics-manager: new requests in its output are placed (Later),
+`flow start <ref>` moves the ref's request to Now, `flow closeout|close|finish|withdraw` runs sync. It only
+touches repos with a roadmap doc and tells the session what changed. Exit: 0 ok, 1 refused, 2 failed.
+"""
+import argparse
+import datetime as dt
+import json
+import os
+import re
+import shlex
+import shutil
+import sys
+from pathlib import Path
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, HERE)
+import crow_lib  # noqa: E402
+
+LANES = ("now", "next", "later")
+CLOSED = {"done", "obsolete", "withdrawn", "archived"}
+REF = re.compile(r"\b((?:item|req|task)_\d{3})[a-z0-9_]*")
+SEPS = (", ", " → ", " + ", " / ", "; ")
+MARK = "crow-roadmap hook"
+COMMAND = f"{os.path.join(HERE, 'crow-roadmap')} hook"
+KINDS = {"req": "request", "item": "backlog", "task": "tasks"}
+
+
+class Refused(Exception):
+    pass
+
+
+def short(ref):
+    m = REF.match(ref or "")
+    return m.group(1) if m else ref
+
+
+# ----- the repo and its docs -----
+
+def find_roadmap(root, explicit=None, home=None):
+    """Path of the repo's roadmap doc, or None."""
+    root = Path(root).resolve()
+    if explicit:
+        p = Path(explicit)
+        return p if p.is_absolute() else root / p
+    try:
+        reg = crow_lib.registry(home)
+    except Exception:  # noqa: BLE001 - no registry means no pinned doc
+        reg = {}
+    for p in reg.get("projects") or []:
+        doc = (p.get("release") or {}).get("roadmap")
+        if doc and p.get("path") and Path(p["path"]).resolve() == root:
+            d = Path(doc)
+            return d if d.is_absolute() else root / d
+    active = []
+    for d in sorted((root / "logics" / "roadmap").glob("road_*.md")):
+        if re.search(r"^> Status: Active", d.read_text(), re.M):
+            active.append(d)
+    return active[-1] if active else None
+
+
+def doc_path(root, ref):
+    """Path of a workflow doc from its full ref or short id, or None."""
+    sid = short(ref)
+    kind = KINDS.get(sid.split("_")[0])
+    if not kind:
+        return None
+    hits = sorted(Path(root, "logics", kind).glob(f"{sid}_*.md")) + sorted(Path(root, "logics", kind).glob(f"{sid}.md"))
+    return hits[0] if hits else None
+
+
+def doc_status(path):
+    m = re.search(r"^> Status: (.+)$", path.read_text(), re.M) if path else None
+    return m.group(1).strip() if m else ""
+
+
+def doc_title(path):
+    m = re.search(r"^## \S+ - (.+)$", path.read_text(), re.M) if path else None
+    return m.group(1).strip() if m else ""
+
+
+def request_of(root, ref):
+    """Full ref of the request behind an item or task (the ref itself for a request), or ''."""
+    p = doc_path(root, ref)
+    if not p:
+        return ""
+    if p.stem.startswith("req_"):
+        return p.stem
+    text = p.read_text()
+    m = re.search(r"^- Request: `?(req_\d{3}[a-z0-9_]*)", text, re.M)
+    if m:
+        return request_of(root, m.group(1))
+    if p.stem.startswith("task_"):
+        for m in re.finditer(r"\b(item_\d{3}[a-z0-9_]*)", text):
+            r = request_of(root, m.group(1))
+            if r:
+                return r
+    return ""
+
+
+# ----- roadmap parsing -----
+
+class Roadmap:
+    def __init__(self, path):
+        self.path = Path(path)
+        self.lines = self.path.read_text().split("\n")
+
+    def save(self):
+        self.path.write_text("\n".join(self.lines))
+
+    def milestones(self):
+        """[{title, start, end, lane, done}] in order; end is exclusive."""
+        try:
+            top = next(i for i, ln in enumerate(self.lines) if ln.strip() == "# Milestones")
+        except StopIteration:
+            return []
+        end = next((i for i in range(top + 1, len(self.lines)) if re.match(r"# (?!#)", self.lines[i])), len(self.lines))
+        heads = [i for i in range(top + 1, end) if self.lines[i].startswith("## ")]
+        out = []
+        for k, h in enumerate(heads):
+            stop = heads[k + 1] if k + 1 < len(heads) else end
+            while stop - 1 > h and not self.lines[stop - 1].strip():
+                stop -= 1
+            title = self.lines[h][3:].strip()
+            out.append({"title": title, "start": h, "end": stop, "done": "(delivered)" in title,
+                        "lane": heading_lane(title, self.lines[h + 1:stop])})
+        cur = next((i for i, m in enumerate(out) if not m["done"]), None)
+        for i, m in enumerate(out):
+            if not m["lane"]:
+                m["lane"] = "done" if m["done"] else ("now" if i == cur else "next")
+        return out
+
+    def refs(self, m, field=None):
+        """Short ids cited in a milestone (or in one of its "- <field>:" bullets), in order."""
+        out = []
+        lines = self.lines[m["start"] + 1:m["end"]]
+        if field:
+            lines = [ln for ln in lines if ln.startswith(f"- {field}:")]
+        for ln in lines:
+            for r in REF.finditer(ln):
+                if r.group(1) not in out:
+                    out.append(r.group(1))
+        return out
+
+    def cited_in(self, ref):
+        sid = short(ref)
+        return next((m for m in self.milestones() if sid in self.refs(m)), None)
+
+    def find_line(self, ref, m=None):
+        sid = short(ref)
+        rng = range(m["start"] + 1, m["end"]) if m else range(len(self.lines))
+        for i in rng:
+            if any(r.group(1) == sid for r in REF.finditer(self.lines[i])):
+                return i
+        return None
+
+    # ----- edits -----
+
+    def remove(self, ref):
+        """Drop every citation of ref from the milestones. True when something changed."""
+        sid = short(ref)
+        changed = False
+        for m in reversed(self.milestones()):
+            for i in range(m["end"] - 1, m["start"], -1):
+                ln = self.lines[i]
+                hits = [r for r in REF.finditer(ln) if r.group(1) == sid]
+                if not hits:
+                    continue
+                if re.match(rf"^\s*- `?{sid}[a-z0-9_]*`?(:.*)?$", ln):
+                    del self.lines[i]
+                    changed = True
+                    continue
+                tok = token(ln, hits[0])
+                new = None
+                for sep in SEPS:
+                    if sep + tok in ln:
+                        new = ln.replace(sep + tok, "", 1)
+                        break
+                    if tok + sep in ln:
+                        new = ln.replace(tok + sep, "", 1)
+                        break
+                if new is None:
+                    new = ln.replace(tok, "", 1)
+                self.lines[i] = re.sub(r"(?:(?<=^)|(?<=\. )|(?<=- ))[A-Z][\w ]*: \.\s*", "", new).rstrip()
+                changed = True
+        return changed
+
+    def append(self, m, ref, title):
+        """Cite ref as the last entry of the milestone's Scope (a sub-bullet), or at its end without one."""
+        text = f"`{ref}`" + (f": {title}" if title else "")
+        scope = next((i for i in range(m["start"] + 1, m["end"]) if self.lines[i].startswith("- Scope:")), None)
+        if scope is None:
+            self.lines.insert(m["end"], "- " + text)
+            return
+        i = scope + 1
+        while i < m["end"] and self.lines[i].startswith("  "):
+            i += 1
+        self.lines.insert(i, "  - " + text)
+
+    def insert_next_to(self, ref, anchor, before=False):
+        i = self.find_line(anchor, self.cited_in(anchor))
+        if i is None:
+            raise Refused(f"{short(anchor)} is not in the roadmap")
+        ln = self.lines[i]
+        hit = next(r for r in REF.finditer(ln) if r.group(1) == short(anchor))
+        tok = token(ln, hit)
+        lead = re.match(r"^(\s*)- `?" + re.escape(short(anchor)) + r"[a-z0-9_]*`?(:.*)?$", ln)
+        if lead:  # anchor has its own bullet: give ref one too
+            self.lines.insert(i if before else i + 1, f"{lead.group(1)}- `{ref}`")
+        elif before:
+            self.lines[i] = ln.replace(tok, f"`{ref}`, {tok}", 1)
+        else:
+            self.lines[i] = ln.replace(tok, f"{tok}, `{ref}`", 1)
+
+
+def heading_lane(title, body=()):
+    """now/next/later from "(Now)" in a heading, a heading ending in the lane word ("7 - Later") or a
+    "- Lane: Now" bullet, else ''."""
+    title = re.sub(r"\s*\(delivered\)\s*$", "", title)
+    m = (re.search(r"\((Now|Next|Later)\)", title) or re.search(r"\b(Now|Next|Later)$", title)
+         or next((re.match(r"- Lane: (Now|Next|Later)", ln, re.I) for ln in body if re.match(r"- Lane: ", ln)), None))
+    return m.group(1).lower() if m else ""
+
+
+def token(line, match):
+    """The text of a cited ref including its backticks when present."""
+    s, e = match.span()
+    e = s + len(match.group(0))
+    if s > 0 and line[s - 1] == "`" and line[e:e + 1] == "`":
+        return line[s - 1:e + 1]
+    return line[s:e]
+
+
+def full_ref(root, ref):
+    p = doc_path(root, ref)
+    if not p:
+        raise Refused(f"{ref}: no such workflow doc in {root}")
+    return p.stem, p
+
+
+def open_roadmap(a):
+    doc = find_roadmap(a.repo_root, a.roadmap)
+    if not doc or not doc.exists():
+        raise Refused(f"no roadmap doc in {a.repo_root}")
+    return Roadmap(doc)
+
+
+# ----- commands -----
+
+def place(root, rm, ref, lane=None, after=None):
+    """'placed', 'moved' or 'unchanged' (and the milestone title)."""
+    ref, path = full_ref(root, ref)
+    cur = rm.cited_in(ref)
+    if after:
+        if rm.cited_in(after) is None:
+            raise Refused(f"{short(after)} is not in the roadmap")
+        rm.remove(ref)
+        rm.insert_next_to(ref, after)
+        return ("moved" if cur else "placed"), rm.cited_in(ref)["title"]
+    if cur and (lane is None or cur["lane"] == lane):
+        return "unchanged", cur["title"]
+    lane = lane or "later"
+    target = next((m for m in rm.milestones() if not m["done"] and m["lane"] == lane), None)
+    if target is None:
+        raise Refused(f"no open milestone in the {lane.capitalize()} lane")
+    if cur:
+        rm.remove(ref)
+        target = next(m for m in rm.milestones() if m["title"] == target["title"])
+    rm.append(target, ref, doc_title(path))
+    return ("moved" if cur else "placed"), target["title"]
+
+
+def move(root, rm, ref, before):
+    ref, _ = full_ref(root, ref)
+    if rm.cited_in(before) is None:
+        raise Refused(f"{short(before)} is not in the roadmap")
+    if short(ref) == short(before):
+        return "unchanged", rm.cited_in(ref)["title"]
+    rm.remove(ref)
+    rm.insert_next_to(ref, before, before=True)
+    return "moved", rm.cited_in(ref)["title"]
+
+
+def closed(root, sid):
+    return doc_status(doc_path(root, sid)).lower() in CLOSED
+
+
+def sync(root, rm, today=None):
+    """Update each open milestone's Progress line; deliver those whose exit refs are all closed."""
+    today = today or dt.date.today().isoformat()
+    report = []
+    for m in reversed(rm.milestones()):
+        if m["done"]:
+            continue
+        refs = [r for r in rm.refs(m) if doc_path(root, r)]
+        if not refs:
+            continue
+        exit_refs = [r for r in rm.refs(m, "Exit signal") if doc_path(root, r)] or refs
+        n_closed = sum(closed(root, r) for r in refs)
+        line = f"- Progress: {n_closed}/{len(refs)} closed"
+        body = range(m["start"] + 1, m["end"])
+        prog = next((i for i in body if rm.lines[i].startswith("- Progress:")), None)
+        delivered = all(closed(root, r) for r in exit_refs)
+        if delivered:
+            sig = next((i for i in body if rm.lines[i].startswith("- Exit signal:")), None)
+            if sig is not None:
+                rm.lines[sig] = "- Exit signal: Met " + today + ": " + rm.lines[sig][len("- Exit signal:"):].strip()
+            rm.lines[m["start"]] = rm.lines[m["start"]].rstrip() + " (delivered)"
+        if prog is not None:
+            if rm.lines[prog] != line:
+                rm.lines[prog] = line
+                report.append(f"{m['title']}: {n_closed}/{len(refs)}")
+        else:
+            sig = next((i for i in body if rm.lines[i].startswith("- Exit signal:")), None)
+            rm.lines.insert(sig + 1 if sig is not None else m["end"], line)
+            report.append(f"{m['title']}: {n_closed}/{len(refs)}")
+        if delivered:
+            report.append(f"{m['title']}: delivered")
+    return list(reversed(report))
+
+
+def lint(root, rm):
+    """{'unplaced': [{ref, title, request}], 'empty': [milestone titles]}"""
+    miles = rm.milestones()
+    cited = set()
+    for m in miles:
+        cited.update(rm.refs(m))
+    unplaced = []
+    for p in sorted(Path(root, "logics", "backlog").glob("item_*.md")):
+        if doc_status(p) != "Ready" or short(p.stem) in cited:
+            continue
+        req = request_of(root, p.stem)
+        if req and short(req) in cited:
+            continue
+        unplaced.append({"ref": p.stem, "title": doc_title(p), "request": req})
+    empty = [m["title"] for m in miles if not m["done"] and not rm.refs(m)]
+    return {"roadmap": str(rm.path), "unplaced": unplaced, "empty": empty}
+
+
+# ----- hook -----
+
+def hook_actions(command, output):
+    """[(action, ref)] for one Bash command line and its output."""
+    if "logics-manager" not in command or "crow-roadmap" in command:
+        return []
+    out = []
+    try:
+        words = shlex.split(command)
+    except ValueError:
+        words = command.split()
+    for i, w in enumerate(words):
+        if not w.endswith("logics-manager"):
+            continue
+        rest = [x for x in words[i + 1:] if x not in ("&&", "||", ";", "|")]
+        j = 0
+        while j < len(rest) and rest[j] == "--repo-root":
+            j += 2
+        if j + 1 >= len(rest) or rest[j] != "flow":
+            continue
+        verb = rest[j + 1]
+        args = [x for x in rest[j + 2:] if not x.startswith("-")]
+        if verb == "start" and args:
+            out.append(("now", args[0]))
+        elif verb in ("closeout", "close", "finish", "withdraw"):
+            out.append(("sync", ""))
+        elif verb in ("new", "scaffold", "deliver", "split", "promote"):
+            for r in dict.fromkeys(re.findall(r"\b(req_\d{3}[a-z0-9_]*)", output or "")):
+                out.append(("later", r))
+    return out
+
+
+def repo_root_of(command, cwd):
+    m = re.search(r"--repo-root[ =](\S+)", command)
+    root = Path(m.group(1).strip("'\"")) if m else Path(cwd or ".")
+    if not root.is_absolute():
+        root = Path(cwd or ".") / root
+    while root != root.parent and not (root / "logics").is_dir():
+        root = root.parent
+    return root if (root / "logics").is_dir() else None
+
+
+def hook(raw):
+    try:
+        ev = json.loads(raw or "{}")
+    except ValueError:
+        return None
+    if not isinstance(ev, dict) or ev.get("tool_name") not in (None, "Bash"):
+        return None
+    command = (ev.get("tool_input") or {}).get("command") or ""
+    resp = ev.get("tool_response")
+    output = json.dumps(resp) if not isinstance(resp, str) else resp
+    acts = hook_actions(command, output)
+    if not acts:
+        return None
+    root = repo_root_of(command, ev.get("cwd"))
+    doc = find_roadmap(root) if root else None
+    if not doc or not doc.exists():
+        return None
+    rm = Roadmap(doc)
+    notes = []
+    for act, ref in acts:
+        try:
+            if act == "sync":
+                notes += sync(root, rm)
+            else:
+                req = request_of(root, ref) or (ref if doc_path(root, ref) else "")
+                if not req:
+                    continue
+                state, title = place(root, rm, req, lane=act if act == "now" else None)
+                if state != "unchanged":
+                    notes.append(f"{short(req)} {state} in {title}")
+        except Refused as e:
+            notes.append(str(e))
+    if not notes:
+        return None
+    rm.save()
+    msg = f"crow-roadmap updated {rm.path.relative_to(root)}: " + "; ".join(notes) + ". Commit it with the work."
+    return {"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": msg}}
+
+
+# ----- install -----
+
+def installed(settings):
+    return MARK in json.dumps((settings.get("hooks") or {}).get("PostToolUse") or [])
+
+
+def install_one(path, dry=False):
+    path = Path(path)
+    try:
+        settings = json.loads(path.read_text())
+    except FileNotFoundError:
+        settings = {}
+    except ValueError:
+        return "unreadable settings"
+    if installed(settings):
+        return "present"
+    if dry:
+        return "would add"
+    settings.setdefault("hooks", {}).setdefault("PostToolUse", []).append(
+        {"matcher": "Bash", "hooks": [{"type": "command", "command": COMMAND, "timeout": 20}]})
+    bak = path.with_name(path.name + ".bak-roadmap")
+    if path.exists() and not bak.exists():
+        shutil.copy2(path, bak)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(settings, indent=2, ensure_ascii=False) + "\n")
+    os.replace(tmp, path)
+    return "added"
+
+
+def install(accounts, dry=False, profiles=None):
+    root = Path(profiles or crow_lib.profiles_dir())
+    names = accounts or sorted(d.name for d in root.iterdir() if (d / "claude-home" / ".claude").is_dir())
+    return [(n, install_one(root / n / "claude-home" / ".claude" / "settings.json", dry)
+             if (root / n / "claude-home" / ".claude").is_dir() else "no claude profile") for n in names]
+
+
+# ----- main -----
+
+def main(argv=None):
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--repo-root", default=".")
+    common.add_argument("--roadmap")
+    common.add_argument("--dry-run", action="store_true")
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("place", parents=[common])
+    p.add_argument("ref")
+    p.add_argument("--lane", choices=LANES)
+    p.add_argument("--after")
+    mv = sub.add_parser("move", parents=[common])
+    mv.add_argument("ref")
+    mv.add_argument("--before", required=True)
+    sub.add_parser("sync", parents=[common])
+    li = sub.add_parser("lint", parents=[common])
+    li.add_argument("--format", choices=("text", "json"), default="text")
+    sub.add_parser("hook")
+    ins = sub.add_parser("install")
+    ins.add_argument("accounts", nargs="*")
+    ins.add_argument("--dry-run", action="store_true")
+    a = ap.parse_args(argv)
+
+    if a.cmd == "hook":
+        try:
+            out = hook(sys.stdin.read())
+        except Exception as e:  # noqa: BLE001 - a hook never breaks the session
+            out = {"hookSpecificOutput": {"hookEventName": "PostToolUse",
+                                          "additionalContext": f"crow-roadmap hook failed: {e}"}}
+        if out:
+            print(json.dumps(out))
+        return 0
+    if a.cmd == "install":
+        rc = 0
+        for name, state in install(a.accounts, a.dry_run):
+            print(f"{name}: {state}")
+            rc |= state in ("unreadable settings", "no claude profile")
+        return rc
+
+    root = Path(a.repo_root).resolve()
+    try:
+        rm = open_roadmap(a)
+        if a.cmd == "lint":
+            res = lint(root, rm)
+            if a.format == "json":
+                print(json.dumps(res, indent=2))
+            else:
+                print(f"{len(res['unplaced'])} Ready items in no milestone, {len(res['empty'])} open milestones citing nothing")
+                for u in res["unplaced"]:
+                    print(f"  unplaced  {u['ref']}" + (f" (request {short(u['request'])})" if u["request"] else ""))
+                for t in res["empty"]:
+                    print(f"  empty     {t}")
+            return 1 if res["unplaced"] or res["empty"] else 0
+        if a.cmd == "sync":
+            notes = sync(root, rm)
+            msg = "; ".join(notes) or "unchanged"
+        elif a.cmd == "place":
+            state, title = place(root, rm, a.ref, a.lane, a.after)
+            msg = f"{short(a.ref)} {state} in {title}"
+        else:
+            state, title = move(root, rm, a.ref, a.before)
+            msg = f"{short(a.ref)} {state} in {title}"
+        if not a.dry_run:
+            rm.save()
+        print(("(dry run) " if a.dry_run else "") + msg)
+        return 0
+    except Refused as e:
+        print(f"crow-roadmap: {e}", file=sys.stderr)
+        return 1
+    except OSError as e:
+        print(f"crow-roadmap: {e}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

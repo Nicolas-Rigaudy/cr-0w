@@ -131,7 +131,8 @@ def accounts(acc):
 
 
 CROW_ENV = ("CROW_HOME", "CLAUDE_CODE_AUTO_COMPACT_WINDOW")
-CROW_HOOKS = ("crow-ctx idle-hook", "rtk-rewrite", "crow-prompt hook", "crow-agent-guard hook")
+CROW_HOOKS = ("crow-ctx idle-hook", "rtk-rewrite", "crow-prompt hook", "crow-agent-guard hook",
+              "crow-roadmap hook")
 
 
 def profile_gaps(account, home, profiles):

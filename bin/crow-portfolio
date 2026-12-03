@@ -15,7 +15,7 @@ A pin replaces the computed value with the owner's, shows its reason and expires
 
 milestone reads the roadmap doc named by release.roadmap: the first milestone not done, with done/of over the backlog
 items it cites directly or through a cited request (an item is done once it is closed). A milestone's lane is the
-"(Now)", "(Next)" or "(Later)" in its heading; without one the current milestone is now and the rest next.
+"(Now)", "(Next)" or "(Later)" in its heading (or a heading ending in the lane word, "7 - Later"); without one the current milestone is now and the rest next.
 ready lists every Ready backlog item, ranked by first mention in the roadmap, then by the position of its request in
 the roadmap and its place in the request's "# Execution order" / "# Backlog", then newest first.
 mrs counts come from the crow-mrs cache only (no forge call). Read only, except pin/unpin.
@@ -101,7 +101,8 @@ def milestones(doc):
         sig = re.search(r"^- Exit signal: (.+)$", chunk, re.M)
         sig = sig.group(1).strip() if sig else ""
         date = re.search(r"^- Target: (\d{4}-\d{2}-\d{2})", chunk, re.M)
-        lane = re.search(r"\((Now|Next|Later)\)", title) or re.search(r"^- Lane: (Now|Next|Later)", chunk, re.M | re.I)
+        lane = (re.search(r"\((Now|Next|Later)\)", title) or re.search(r"^- Lane: (Now|Next|Later)", chunk, re.M | re.I)
+                or re.search(r"\b(Now|Next|Later)$", re.sub(r"\s*\(delivered\)\s*$", "", title)))
         refs = []
         for m in REF.finditer(chunk.split("\n", 1)[1] if "\n" in chunk else ""):
             if m.group(1) not in refs:

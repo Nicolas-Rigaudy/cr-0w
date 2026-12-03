@@ -12,6 +12,9 @@ claude_hooks: []
 git_hooks: []
 core_sections: [sessions, dispatch, usage, projects, accounts, ready, portfolio, jobs]
 core_routes:
+  - GET /api/asks/{id}
+  - POST /api/asks/{id}/answer
+  - POST /api/asks/{id}/cancel
   - GET /api/butler/{conv}
   - POST /api/butler/{conv}/say
   - POST /api/butler/{conv}/clear
