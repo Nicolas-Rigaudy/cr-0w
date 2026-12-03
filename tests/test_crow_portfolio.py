@@ -57,10 +57,12 @@ def entries(**status):
     return [{"ref": r, "title": r, "status": s, "path": f"logics/backlog/{r}.md", "progress": "0%"} for r, s in status.items()]
 
 
-def lister(items):
+def lister(items, tasks=()):
     def f(root, kind):
         if kind == "backlog":
             return items
+        if kind == "task":
+            return list(tasks)
         return [{"ref": r, "title": r.split("_", 2)[2]} for r in ("req_001_first", "req_002_second", "req_003_third")]
     return f
 
@@ -72,8 +74,30 @@ def project(root, **kw):
             "git": {}, "work": {"2026-01-09": 2}, "in_flight": [], **kw}
 
 
-def build(pf, root, items, **kw):
-    return pf.build(NOW, reg={"state_dir": "s", "projects": [project(root, **kw)]}, lister=lister(items), mrs=[])
+def build(pf, root, items, tasks=(), **kw):
+    return pf.build(NOW, reg={"state_dir": "s", "projects": [project(root, **kw)]}, lister=lister(items, tasks), mrs=[])
+
+
+def test_items_list_every_open_backlog_item_and_task_ready_first(pf, repo):
+    doc(repo, "tasks", "task_001_t", "# Links\n- Request: `req_002_second`\n")
+    doc(repo, "tasks", "task_002_u")
+    tasks = [{"ref": "task_001_t", "title": "t", "status": "In progress", "path": "logics/tasks/task_001_t.md",
+              "progress": "40%"},
+             {"ref": "task_002_u", "title": "u", "status": "Ready", "path": "logics/tasks/task_002_u.md", "progress": "0%"}]
+    items = entries(item_006_f="Draft", item_002_b="Ready", item_004_d="Blocked", item_001_a="Ready",
+                    item_005_e="Done", item_003_c="In progress")
+    c = build(pf, repo, items, tasks)["projects"][0]
+    refs = [r["ref"] for r in c["items"]]
+    # the Ready prefix equals ready[], then Ready tasks, then the rest by roadmap rank
+    assert refs[:2] == [r["ref"] for r in c["ready"]] == ["item_001_a", "item_002_b"]
+    assert refs == ["item_001_a", "item_002_b", "task_002_u", "item_003_c", "item_004_d", "task_001_t", "item_006_f"]
+    assert [r["rank"] for r in c["items"]] == list(range(1, 8))
+    t = next(r for r in c["items"] if r["ref"] == "task_001_t")
+    assert (t["kind"], t["status"], t["progress"], t["request"], t["lane"]) == ("task", "In progress", "40%", "req_002", "next")
+    a = c["items"][0]
+    assert (a["kind"], a["request"], a["lane"], a["title"]) == ("backlog", "req_001", "now", "item_001_a")
+    assert a["updated"].startswith("20") and a["path"].endswith("logics/backlog/item_001_a.md")
+    assert next(r for r in c["items"] if r["ref"] == "task_002_u")["lane"] == ""
 
 
 def test_ready_follows_the_roadmap_then_the_execution_order(pf, repo):

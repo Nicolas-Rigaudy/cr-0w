@@ -1,13 +1,14 @@
 ## item_369_projects_board_lists_every_launchable_logics_item_with_viewer_filters - Projects board lists every launchable Logics item with viewer filters
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 85%
 > Confidence: 80%
-> Progress: 0%
+> Progress: 10%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-03 17:43:01
 
 # AI Context
 - Summary: The Projects board "What you can start" becomes a full item list per project: backlog items and tasks in any open status, with type, status and focus filters taken from the Logics viewer, scrolling instead of a cap of 8.
@@ -47,3 +48,8 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-03T16:42:19.113067+00:00 | cdx | a6ed6e86b0364b4d989af982b15aae57 | item_369 board lists every item | running |  |  |
+
+
+# Tasks
+- `task_039_projects_board_lists_every_launchable_logics_item_with_viewer_filters`
