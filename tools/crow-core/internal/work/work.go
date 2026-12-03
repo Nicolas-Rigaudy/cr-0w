@@ -166,7 +166,8 @@ func Build(in Input) []contract.WorkItem {
 			Since: agentSince(a), Source: contract.WorkSource{Section: "dispatch", Ref: ref},
 			Mission: b.linked(str(a, "mission"), str(a, "run_id"), str(a, "cwd")),
 		}
-		if str(a, "state") == "waiting" {
+		// A headless run never asks the owner: only a session can wait on you.
+		if str(a, "state") == "waiting" && kind == contract.WorkSession {
 			it.State, it.Why = "needs", "waiting on you"
 			if p, _ := a["prompt"].(map[string]any); p != nil {
 				it.Why = strings.TrimSpace("asks " + str(p, "tool"))

@@ -107,6 +107,23 @@ func TestUnlinkedWorkStillShows(t *testing.T) {
 	}
 }
 
+// A headless run in a long tool call never lands in needs: only a session waits on the owner.
+func TestWaitingRunStaysWorking(t *testing.T) {
+	agents := []any{
+		map[string]any{"kind": "run", "pid": 501.0, "run_id": "r-bg", "cwd": "/p/demo", "state": "waiting", "last_activity_s": 150.0},
+		map[string]any{"kind": "session", "pid": 502.0, "session_id": "s502", "cwd": "/p/demo", "state": "waiting"},
+	}
+	in := linkedInput(agents, nil, nil, nil)
+	in.Missions = nil
+	items := byID(Build(in))
+	if it := items["run:r-bg"]; it.State != "working" || it.Why != "" {
+		t.Errorf("run = %s %q, want working", it.State, it.Why)
+	}
+	if it := items["session:502"]; it.State != "needs" || it.Why != "waiting on you" {
+		t.Errorf("session = %s %q, want needs waiting on you", it.State, it.Why)
+	}
+}
+
 // Sessions in the repo root never link by cwd; a worktree holding two missions links nothing more.
 func TestWorktreeLinkingNeedsOneMission(t *testing.T) {
 	agents := []any{

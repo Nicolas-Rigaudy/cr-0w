@@ -501,20 +501,44 @@ def requeue(rec, deadline):
     return where if r.returncode == 0 else f"requeue failed: {(r.stderr or r.stdout).strip()[:120]}"
 
 
+def cdx_run_report(run_id):
+    """`cdx run-report <id> --json` report dict ({} when cdx has no such run or fails)."""
+    rep = sh("cdx", "run-report", run_id, "--json") if run_id.strip() else ""
+    try:
+        return (json.loads(rep).get("report") or {}) if rep else {}
+    except ValueError:
+        return {}
+
+
+def run_status(r, final=""):
+    """Status block of a finished run: state, exit code, end time, last activity (its last transcript action)."""
+    act = (r.get("_output_activity") or {}).get("last_activity_at") or r.get("ended_at") or "?"
+    t = run_transcript(r) if (r.get("provider") or "claude") == "claude" else None
+    last = read_transcript(t).get("last_action") if t else None
+    lines = [f"run {r.get('run_id', '?')[:8]}: {run_state(r)} (status {r.get('status') or '?'}, exit {r.get('exit_code')})",
+             f"ended: {r.get('ended_at') or '?'}", f"last activity: {act}" + (f" · {last}" if last else "")]
+    if final.strip():
+        lines += ["", final]
+    return "\n".join(lines)
+
+
 def report(run_id, since="7d"):
-    """Final report text of a finished run (the `result` of its stdout JSON)."""
+    """Final report text of a finished run (the `result` of its stdout JSON). A run with no final
+    message (killed, failed, empty stdout) gets its status block. None when no run matches."""
     r = next((v for k, v in finished(since).items() if k.startswith(run_id)), None)
+    rep = cdx_run_report(r["run_id"] if r else run_id)
+    r = r or (rep.get("run") if (rep.get("run") or {}).get("ended_at") else None)
     if not r:
         return None
-    f = Path(r.get("artifacts", {}).get("stdout_path") or "/nonexistent")
-    if not f.exists():
-        return None
-    text = f.read_text(errors="replace")
-    provider = r.get("provider") or "claude"
-    rep = sh("cdx", "run-report", r["run_id"], "--json")
-    final = (json.loads(rep).get("report", {}) if rep else {}).get("final_message")
-    result = final or crow_lib.final_text(text, provider)
     mark_seen(r["run_id"])
+    f = Path((r.get("artifacts") or {}).get("stdout_path") or "/nonexistent")
+    text = f.read_text(errors="replace") if f.is_file() else ""
+    provider = r.get("provider") or "claude"
+    final = rep.get("final_message") or (crow_lib.final_text(text, provider) if text.strip() else "")
+    code = r.get("exit_code")
+    if not final.strip() or (isinstance(code, int) and code != 0):
+        return run_status(r, final)
+    result = final
     # A Claude run can end on a short postscript after its report: then take the last report-shaped message
     sid = next((o.get("session_id") for o in crow_lib._json_objects(text) if o.get("type") == "result"), None)
     if provider == "claude" and "Shipped" not in result and sid:
@@ -991,6 +1015,9 @@ def collect(since="today", include_unledgered=False):
             state = "waiting"
         else:
             state = "idle" if kind == "session" else "quiet"
+        # A headless run never asks the owner: cdx's idle Notification hook (fired during a long tool call) is not a wait.
+        if kind == "run" and state == "waiting":
+            state = "working"
         a = {
             "kind": kind, "provider": p["provider"], "pid": p["pid"], "account": account, "project": project_name(p["cwd"]),
             "cwd": p["cwd"], "session_id": sid, "state": state,
@@ -1526,7 +1553,10 @@ def main():
     elif a.cmd == "final":
         print(final_of(a.target, a.provider))
     elif a.cmd == "report":
-        print(report(a.run_id) or "")
+        out = report(a.run_id)
+        if out is None:
+            sys.exit(f"crow: no finished run matches '{a.run_id}'")
+        print(out)
         line = token_line(a.run_id)
         if line:
             print(line)
