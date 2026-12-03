@@ -78,10 +78,24 @@ type PromptAnswer struct {
 	Answers json.RawMessage `json:"answers,omitempty"`
 }
 
-// Send is the body of POST /api/sessions/{pid}/send.
+// Send is the body of POST /api/sessions/{pid}/send. Files go to the session as attachments
+// through the cdx channel (crow-focus --file); a session without remote control refuses them.
 type Send struct {
-	Text string `json:"text"`
+	Text  string     `json:"text"`
+	Files []SendFile `json:"files,omitempty"`
 }
+
+// SendFile is one attachment: a base name and its bytes (base64 in JSON).
+type SendFile struct {
+	Name string `json:"name"`
+	Data []byte `json:"data"`
+}
+
+const (
+	maxSendFiles = 8
+	maxSendFile  = 20 << 20 // cdx refuses larger files
+	maxSendBody  = 32 << 20
+)
 
 func (s *Server) routeLive(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/sessions", s.newSession)
@@ -242,11 +256,15 @@ func (s *Server) project(name string) error {
 
 func (s *Server) send(w http.ResponseWriter, r *http.Request) {
 	var b Send
-	if !decode(w, r, &b, false) {
+	if !decodeN(w, r, &b, false, maxSendBody) {
 		return
 	}
 	if strings.TrimSpace(b.Text) == "" {
 		fail(w, http.StatusBadRequest, "text: required")
+		return
+	}
+	if msg := checkFiles(b.Files); msg != "" {
+		fail(w, http.StatusBadRequest, msg)
 		return
 	}
 	pid := r.PathValue("pid")
@@ -255,9 +273,43 @@ func (s *Server) send(w http.ResponseWriter, r *http.Request) {
 		liveFail(w, err, http.StatusNotFound)
 		return
 	}
+	args := []string{"--pid", pid, "--send", b.Text}
+	if len(b.Files) > 0 {
+		// cdx reads sources from /tmp only (or the session's tree) and keeps its own copy.
+		dir, err := os.MkdirTemp("/tmp", "crow-send-")
+		if err != nil {
+			fail(w, http.StatusInternalServerError, "files: "+err.Error())
+			return
+		}
+		defer os.RemoveAll(dir)
+		for i, f := range b.Files {
+			p := filepath.Join(dir, fmt.Sprintf("%d-%s", i, f.Name))
+			if err := os.WriteFile(p, f.Data, 0o600); err != nil {
+				fail(w, http.StatusInternalServerError, "files: "+err.Error())
+				return
+			}
+			args = append(args, "--file", p)
+		}
+	}
 	ev := LiveAction{Action: "send", Target: pid, Text: b.Text, Account: str(a, "account"), Project: str(a, "project")}
-	s.runAction(w, ev, nil, "crow-focus", "--pid", pid, "--send", b.Text, "--json")
+	s.runAction(w, ev, nil, "crow-focus", append(args, "--json")...)
 	go s.Refresh("dispatch") // the reply does not wait: Nest polls the new state
+}
+
+// checkFiles returns why the attachments are refused, or "".
+func checkFiles(files []SendFile) string {
+	if len(files) > maxSendFiles {
+		return fmt.Sprintf("files: at most %d", maxSendFiles)
+	}
+	for _, f := range files {
+		if f.Name == "" || f.Name != filepath.Base(f.Name) || strings.HasPrefix(f.Name, ".") {
+			return "files: name must be a plain file name"
+		}
+		if len(f.Data) == 0 || len(f.Data) > maxSendFile {
+			return "files: " + f.Name + " is empty or over 20 MB"
+		}
+	}
+	return ""
 }
 
 func (s *Server) agentCtl(action string) http.HandlerFunc {

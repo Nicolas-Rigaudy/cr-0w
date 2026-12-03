@@ -263,6 +263,8 @@ func TestLiveRefusalsRunNothing(t *testing.T) {
 		{post("/api/sessions/9999/stop", ""), 404},
 		{post("/api/sessions/abc/send", `{"text":"x"}`), 404},
 		{post("/api/sessions/4242/send", `{"text":"  "}`), 400},
+		{post("/api/sessions/4242/send", `{"text":"x","files":[{"name":"../a.png","data":"aGk="}]}`), 400},
+		{post("/api/sessions/4242/send", `{"text":"x","files":[{"name":"a.png","data":""}]}`), 400},
 		{post("/api/dispatch/nope/stop", ""), 404},
 		{post("/api/dispatch/a1b2c3d4/retry", ""), 404},
 		{post("/api/sessions/4242/answer", `{"prompt":"old","option":"allow"}`), 409},
@@ -392,5 +394,36 @@ func TestMailDraftRefused(t *testing.T) {
 		if w := do(t, s, c); w.Code != 400 && w.Code != 404 || len(*calls) != 0 {
 			t.Errorf("%s: %d, ran %v", c.body, w.Code, *calls)
 		}
+	}
+}
+
+// item_334: attached files reach crow-focus as --file paths that cdx can read, then go away.
+func TestSendPassesFilesThroughTmp(t *testing.T) {
+	var seen []string
+	s, calls, _ := liveServer(t, func(c scriptCall) ([]byte, error) {
+		for i, a := range c.Args {
+			if a == "--file" {
+				b, err := os.ReadFile(c.Args[i+1])
+				if err != nil {
+					t.Errorf("file missing during the call: %v", err)
+				}
+				seen = append(seen, c.Args[i+1]+"="+string(b))
+			}
+		}
+		return []byte(`{"schema":1,"ok":true,"action":"send","target":"4242","message":"sent","code":0}`), nil
+	})
+	w := do(t, s, post("/api/sessions/4242/send", `{"text":"look","files":[{"name":"shot.png","data":"aGk="}]}`))
+	if w.Code != 200 || len(*calls) != 1 || len(seen) != 1 {
+		t.Fatalf("status %d calls %v seen %v", w.Code, *calls, seen)
+	}
+	path := strings.SplitN(seen[0], "=", 2)[0]
+	if !strings.HasPrefix(path, "/tmp/crow-send-") || !strings.HasSuffix(path, "-shot.png") || !strings.HasSuffix(seen[0], "=hi") {
+		t.Errorf("seen %q", seen[0])
+	}
+	if a := (*calls)[0].Args; a[len(a)-1] != "--json" || a[3] != "look" {
+		t.Errorf("args %q", a)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Errorf("%s still there after the call", path)
 	}
 }

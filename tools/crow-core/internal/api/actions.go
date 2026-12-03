@@ -367,7 +367,12 @@ func status(err error) int {
 // decode reads a JSON body into v. Unknown fields are refused. optional lets an empty
 // body through.
 func decode(w http.ResponseWriter, r *http.Request, v any, optional bool) bool {
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
+	return decodeN(w, r, v, optional, maxBody)
+}
+
+// decodeN is decode with its own body limit (a send carrying files).
+func decodeN(w http.ResponseWriter, r *http.Request, v any, optional bool, limit int64) bool {
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
 	dec.DisallowUnknownFields()
 	err := dec.Decode(v)
 	if optional && errors.Is(err, io.EOF) {

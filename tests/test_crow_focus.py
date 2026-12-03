@@ -431,3 +431,78 @@ def test_headless_session_inherits_the_headless_backend(monkeypatch):
     ct.open_window(["claude"], "demo", env=dict(os.environ))
     assert "CROW_TERMINAL=headless" in seen["cmd"]
     assert "CROW_TERMINAL" not in seen["env"]
+
+
+def fake_cdx(tmp_path, status_ok=True):
+    """A cdx stand-in that logs its argv and stdin, answers --status, and accepts sends."""
+    log = tmp_path / "cdx.log"
+    script = tmp_path / "cdx"
+    script.write_text(f"""#!/usr/bin/env python3
+import json, sys
+args = sys.argv[1:]
+data = "" if "--status" in args else sys.stdin.read()
+open({str(log)!r}, "a").write(json.dumps({{"args": args, "stdin": data}}) + "\\n")
+if "--status" in args:
+    print(json.dumps({{"ok": True, "mode": "channel", "pending": 0}} if {status_ok!r} else {{"ok": False, "error": "off"}}))
+    sys.exit(0 if {status_ok!r} else 1)
+print(json.dumps({{"ok": True, "queued": True}}))
+""")
+    script.chmod(0o755)
+    return script, log
+
+
+CDX_ENV = {"CDX_SESSION_NAME": "main", "CDX_AGENT_PID": "900"}
+
+
+def test_send_goes_through_the_cdx_channel_even_with_a_dialog_open(tmp_path, monkeypatch):
+    cf = load_focus()
+    script, log = fake_cdx(tmp_path)
+    monkeypatch.setenv("CROW_CDX", str(script))
+    typed = []
+    monkeypatch.setattr(cf.crow_term, "send", lambda *a: typed.append(a) or True)
+    asking = {"status": "waiting", "waitingFor": "input needed", "sessionId": "s1"}
+    code, msg = cf.send(42, "hello\nworld", "tmux", False, home=tmp_path, meta=asking, env=CDX_ENV,
+                        label="crow", files=["/tmp/a.png"])
+    assert code == 0 and "cdx channel" in msg and typed == []
+    calls = [json.loads(l) for l in log.read_text().splitlines()]
+    assert calls[0]["args"][:4] == ["send", "main", "--pid", "900"] and "--status" in calls[0]["args"]
+    assert calls[1]["args"] == ["send", "main", "--pid", "900", "--from", "crow", "--file", "/tmp/a.png", "-", "--json"]
+    assert calls[1]["stdin"] == "hello\nworld"
+
+
+def test_owner_send_carries_no_label_and_dry_run_sends_nothing(tmp_path, monkeypatch):
+    cf = load_focus()
+    script, log = fake_cdx(tmp_path)
+    monkeypatch.setenv("CROW_CDX", str(script))
+    code, msg = cf.send(42, "hi", "tmux", True, env=CDX_ENV)
+    assert code == 0 and "cdx send main --pid 900" in msg
+    assert cf.send(42, "hi", "tmux", False, env=CDX_ENV)[0] == 0
+    sent = json.loads(log.read_text().splitlines()[-1])["args"]
+    assert "--from" not in sent and sent[-2:] == ["-", "--json"]
+    assert len(log.read_text().splitlines()) == 3  # two status checks, one send
+
+
+def test_send_falls_back_to_keystrokes_without_remote_control(tmp_path, monkeypatch):
+    cf = load_focus()
+    script, log = fake_cdx(tmp_path, status_ok=False)
+    monkeypatch.setenv("CROW_CDX", str(script))
+    typed = []
+    monkeypatch.setattr(cf.crow_term, "send", lambda *a: typed.append(a) or True)
+    assert cf.send(42, "hi", "tmux", False, home=tmp_path, meta={"status": "idle"}, env=CDX_ENV) == (0, "sent")
+    assert len(typed) == 1
+    code, msg = cf.send(42, "hi", "tmux", False, home=tmp_path, meta={"status": "idle"}, env=CDX_ENV, files=["/x"])
+    assert code == 1 and "remote control" in msg
+    assert cf.send(42, "hi", "tmux", False, home=tmp_path, meta={"status": "idle"}, env={}) == (0, "sent")
+
+
+def test_status_reports_the_channel(tmp_path, monkeypatch):
+    cf = load_focus()
+    monkeypatch.setattr(cf.crow_lib, "proc_env", lambda pid, proc="/proc": CDX_ENV)
+    script, _ = fake_cdx(tmp_path)
+    monkeypatch.setenv("CROW_CDX", str(script))
+    assert cf.status(42) == (0, "remote control on (main, 0 pending)")
+    script, _ = fake_cdx(tmp_path, status_ok=False)
+    code, msg = cf.status(42)
+    assert code == 1 and "cdx set main --remote-control on" in msg
+    monkeypatch.setattr(cf.crow_lib, "proc_env", lambda pid, proc="/proc": {})
+    assert cf.status(42)[0] == 1

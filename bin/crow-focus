@@ -2,11 +2,12 @@
 """crow-focus: bring a Claude session to the front, or resume it when no window holds it.
 
   crow-focus --pid PID --account ACCOUNT --cwd DIR [--session ID] [--dry-run]
-  crow-focus --pid PID --send TEXT [--dry-run]
+  crow-focus --pid PID --send TEXT [--from LABEL] [--file PATH ...] [--dry-run]
+  crow-focus --pid PID --status
   crow-focus --pid PID --interrupt [--dry-run]
   crow-focus --pid PID --stop [--dry-run]
   crow-focus --pid PID --attach [--dry-run]
-  add --json to --send, --interrupt, --stop or --attach: one line {schema, ok, action, target, message, code}
+  add --json to --send, --status, --interrupt, --stop or --attach: one line {schema, ok, action, target, message, code}
 
 
 Goes through the terminal backend (crow_term: CROW_TERMINAL=kitty|tmux|print).
@@ -15,9 +16,14 @@ ancestor of PID (the shell the session was started from). Resume: when no window
 process is gone or runs elsewhere), opens a new window in DIR running `cdx resume ACCOUNT --project DIR [--conversation ID]`;
 the print backend prints that command instead. --session resumes that session id (`--conversation ID`);
 with --pid 0 it never looks for a window (a History row).
---send types TEXT and Enter into the window holding PID (the deck's answer to an agent question) and
-never resumes: it exits 1 when no window holds the session (always, on the print backend) or when the
-session waits on a permission or question dialog (the text would land in the dialog).
+--send delivers TEXT to the session (the deck's answer to an agent question) and never resumes.
+A session launched with cdx remote control (`cdx set ACCOUNT --remote-control on`) gets it through the
+cdx channel (`cdx send`): it reaches the session even while a dialog is open. Otherwise crow-focus types
+TEXT and Enter into the window holding PID, and exits 1 when no window holds the session (always, on the
+print backend) or when the session waits on a permission or question dialog (the text would land in it).
+--from LABEL marks the message as sent by an agent (`[LABEL] ...`); the owner's sends carry none.
+--file PATH (repeatable) attaches a file; it needs the channel and `cdx config send-uploads DIR`.
+--status says whether the session can receive through the channel (exit 0) or only by keystrokes (1).
 --interrupt presses Escape in the window holding PID (pauses the agent's turn; the session stays open).
 --stop sends SIGTERM to PID, only when PID runs the claude CLI; the session can be resumed later.
 --attach opens a kitty window attached to the tmux session holding PID (a headless Nest session);
@@ -71,8 +77,57 @@ def stop(pid, dry):
     return 0, "stopped"
 
 
-def send(pid, text, backend, dry, home=None, meta=None):
-    """(exit code, message): 0 done, 1 refused, 2 the terminal command failed."""
+def cdx_target(pid, env=None):
+    """(cdx session name, launcher pid) of a claude pid started by cdx, else None."""
+    env = crow_lib.proc_env(pid) if env is None else env
+    name, launcher = env.get("CDX_SESSION_NAME"), env.get("CDX_AGENT_PID")
+    return (name, launcher) if name and launcher and launcher.isdigit() else None
+
+
+def cdx_send(target, *args, stdin=None):
+    """Run `cdx send NAME --pid LAUNCHER ... --json`: (ok, answer dict)."""
+    cmd = [os.environ.get("CROW_CDX", "cdx"), "send", target[0], "--pid", target[1], *args, "--json"]
+    try:
+        out = subprocess.run(cmd, input=stdin, capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.SubprocessError) as e:
+        return False, {"error": str(e)}
+    try:
+        answer = json.loads(out.stdout)  # cdx prints one indented object
+    except ValueError:
+        answer = {"error": (out.stderr or out.stdout).strip() or f"cdx exited {out.returncode}"}
+    return out.returncode == 0 and bool(answer.get("ok")), answer
+
+
+def channel(pid, env=None):
+    """The cdx target of pid when its session runs with remote control, else None."""
+    target = cdx_target(pid, env)
+    return target if target and cdx_send(target, "--status")[0] else None
+
+
+def status(pid):
+    """(exit code, message): 0 the channel is on, 1 keystrokes only."""
+    target = cdx_target(pid)
+    if not target:
+        return 1, f"pid {pid} was not started by cdx: keystrokes only"
+    ok, answer = cdx_send(target, "--status")
+    if ok:
+        return 0, f"remote control on ({target[0]}, {answer.get('pending', 0)} pending)"
+    return 1, f"no remote control on {target[0]}: keystrokes only (cdx set {target[0]} --remote-control on, then relaunch)"
+
+
+def send(pid, text, backend, dry, home=None, meta=None, label=None, files=(), env=None):
+    """(exit code, message): 0 done, 1 refused, 2 the terminal or cdx command failed."""
+    target = channel(pid, env)
+    if target:
+        args = (["--from", label] if label else []) + [a for f in files for a in ("--file", f)]
+        if dry:
+            return 0, f"send {text!r} through cdx send {target[0]} --pid {target[1]} {' '.join(args)}".rstrip()
+        ok, answer = cdx_send(target, *args, "-", stdin=text)
+        if ok:
+            return 0, "sent through the cdx channel"
+        return 2, f"not sent: cdx send failed ({answer.get('error', 'no answer')})"
+    if files:
+        return 1, "not sent: files need a session launched with cdx remote control"
     p = crow_lib.pending_prompt(pid, meta if meta is not None else crow_lib.session_meta(pid), home)
     if p:
         # Keys typed now land in the open dialog, not in the session's input.
@@ -98,11 +153,14 @@ def report(action, pid, code, message, as_json):
 
 
 def main(argv):
-    flags = {f for f in ("--dry-run", "--interrupt", "--stop", "--attach", "--json") if f in argv}
+    flags = {f for f in ("--dry-run", "--interrupt", "--stop", "--attach", "--status", "--json") if f in argv}
     dry, as_json = "--dry-run" in flags, "--json" in flags
-    opts, args = {}, [a for a in argv if a not in flags]
+    opts, files, args = {}, [], [a for a in argv if a not in flags]
     for i in range(0, len(args) - 1, 2):
-        opts[args[i].lstrip("-")] = args[i + 1]
+        if args[i] == "--file":
+            files.append(args[i + 1])
+        else:
+            opts[args[i].lstrip("-")] = args[i + 1]
     try:
         pid = int(opts.get("pid", 0))
         backend = crow_term.choose()
@@ -110,7 +168,7 @@ def main(argv):
         if as_json:
             return crow_lib.action_result(False, "focus", opts.get("pid", ""), "bad --pid or terminal backend", 2)
         sys.exit(__doc__)
-    action = next((f[2:] for f in ("--interrupt", "--stop", "--attach") if f in flags), "send" if "send" in opts else "")
+    action = next((f[2:] for f in ("--interrupt", "--stop", "--attach", "--status") if f in flags), "send" if "send" in opts else "")
     if action:
         if not pid:
             if as_json:
@@ -122,8 +180,10 @@ def main(argv):
             code, msg = stop(pid, dry)
         elif action == "attach":
             code, msg = attach(pid, dry)
+        elif action == "status":
+            code, msg = status(pid)
         else:
-            code, msg = send(pid, opts["send"], backend, dry)
+            code, msg = send(pid, opts["send"], backend, dry, label=opts.get("from"), files=files)
         return report(action, pid, code, msg, as_json)
     account, cwd = opts.get("account"), opts.get("cwd")
     if not account or not cwd:
