@@ -1,10 +1,10 @@
 ## item_343_nest_design_system_theme_rules_cleanup - Nest design system: theme rules out of theme.css, per-theme components
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
-> Understanding: 90%
-> Confidence: 85%
-> Progress: 0%
+> Status: Done
+> Understanding: 100%
+> Confidence: 95%
+> Progress: 100%
 > Complexity: medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -60,6 +60,9 @@
 
 # Notes
 - Method used on item_329: copy the shots, move the rules, reshoot, pixel-diff with PIL. Every diff was a specificity tie against a later theme.css rule.
+
+- 2026-12-03 outcome. AC1: themeRules.test.ts fails on any `[data-theme` in theme.css (027092d). AC2: full reshoot of 6 themes against `local/state/i343/before`. Remaining diffs are noise only (home planets, cyber scanlines, chart now-line). The theme.css import stays last; the cyber stage badge and flip hint got matching selectors back. No visible change, so nothing needed owner approval. AC3: each theme file has one Tag and one Chart token section (`--tag-*`, `--chart-*`). `.ptag`, `.gbar` and `.grest` in theme.css read them, and a second test rejects per-theme tag or bar rules (ea7f9b4). AC4: tsc, vitest (559), audit:scroll and build pass. Live on the tailnet.
+- Out of scope: `og-tag` stays the gundam screens' own tag. Home `.bar` meters and the Settings/Inbox `.tag` keep the shared style.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
