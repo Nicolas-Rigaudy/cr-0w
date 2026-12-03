@@ -162,16 +162,45 @@ func (s *Server) agent(pid string) (map[string]any, error) {
 	if n, err := strconv.Atoi(pid); err != nil || n <= 0 {
 		return nil, fmt.Errorf("bad pid %q", pid)
 	}
+	// The cached view first: the scripts check the live state themselves (crow-prompt refuses
+	// a stale prompt id), so a fresh 2 s crow-runs read only runs for a pid the cache lacks.
+	if m := s.cached("dispatch"); m != nil {
+		if a := agentOf(m, pid); a != nil {
+			return a, nil
+		}
+	}
 	m, err := s.live("dispatch")
 	if err != nil {
 		return nil, err
 	}
-	for _, a := range rows(m, "agents") {
-		if str(a, "pid") == pid {
-			return a, nil
-		}
+	if a := agentOf(m, pid); a != nil {
+		return a, nil
 	}
 	return nil, fmt.Errorf("no live session with pid %s", pid)
+}
+
+func agentOf(m map[string]any, pid string) map[string]any {
+	for _, a := range rows(m, "agents") {
+		if str(a, "pid") == pid {
+			return a
+		}
+	}
+	return nil
+}
+
+// cached is the section's last good view without a refresh, nil when it has none.
+func (s *Server) cached(name string) map[string]any {
+	e := s.ext[name]
+	if e == nil {
+		return nil
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if !e.have || e.err != "" {
+		return nil
+	}
+	m, _ := e.data.(map[string]any)
+	return m
 }
 
 // account checks an account the owner named: it must exist and not be "never".
@@ -228,7 +257,7 @@ func (s *Server) send(w http.ResponseWriter, r *http.Request) {
 	}
 	ev := LiveAction{Action: "send", Target: pid, Text: b.Text, Account: str(a, "account"), Project: str(a, "project")}
 	s.runAction(w, ev, nil, "crow-focus", "--pid", pid, "--send", b.Text, "--json")
-	s.Refresh("dispatch")
+	go s.Refresh("dispatch") // the reply does not wait: Nest polls the new state
 }
 
 func (s *Server) agentCtl(action string) http.HandlerFunc {
@@ -244,7 +273,7 @@ func (s *Server) agentCtl(action string) http.HandlerFunc {
 		}
 		ev := LiveAction{Action: action, Target: pid, Account: str(a, "account"), Project: str(a, "project")}
 		s.runAction(w, ev, nil, "crow-focus", "--pid", pid, "--"+action, "--json")
-		s.Refresh("dispatch")
+		go s.Refresh("dispatch") // the reply does not wait: Nest polls the new state
 	}
 }
 
@@ -299,7 +328,7 @@ func (s *Server) promptAnswer(w http.ResponseWriter, r *http.Request) {
 	ev := LiveAction{Action: "answer", Target: pid, Text: verb + ": " + str(p, "tool") + " " + str(p, "detail"),
 		Account: str(a, "account"), Project: str(a, "project")}
 	s.runAction(w, ev, nil, "crow-prompt", append(append([]string{"answer", "--pid", pid, "--prompt", b.Prompt}, args...), "--json")...)
-	s.Refresh("dispatch")
+	go s.Refresh("dispatch") // the reply does not wait: Nest polls the new state
 }
 
 func (s *Server) resume(w http.ResponseWriter, r *http.Request) {
@@ -334,7 +363,7 @@ func (s *Server) resume(w http.ResponseWriter, r *http.Request) {
 	ev := LiveAction{Action: "resume", Target: id, Account: acct, Project: str(row, "project")}
 	// Headless like a new session (item_240): no desktop window, the reply names the tmux session.
 	s.runAction(w, ev, []string{"CROW_TERMINAL=headless"}, "crow-focus", "--pid", "0", "--account", acct, "--cwd", str(row, "cwd"), "--session", id)
-	s.Refresh("dispatch")
+	go s.Refresh("dispatch") // the reply does not wait: Nest polls the new state
 	s.Refresh("sessions")
 }
 
@@ -371,7 +400,7 @@ func (s *Server) newSession(w http.ResponseWriter, r *http.Request) {
 	}
 	ev := LiveAction{Action: "start", Target: b.Project, Text: b.Prompt, Account: b.Account, Project: b.Project}
 	s.runAction(w, ev, env, "crow", args...)
-	s.Refresh("dispatch")
+	go s.Refresh("dispatch") // the reply does not wait: Nest polls the new state
 }
 
 func (s *Server) dispatchRun(w http.ResponseWriter, r *http.Request) {
@@ -427,7 +456,7 @@ func (s *Server) dispatchRun(w http.ResponseWriter, r *http.Request) {
 	}
 	ev := LiveAction{Action: "dispatch", Target: b.Project, Text: b.Prompt, Account: b.Account, Project: b.Project}
 	s.runAction(w, ev, nil, "crow-runs", args...)
-	s.Refresh("dispatch")
+	go s.Refresh("dispatch") // the reply does not wait: Nest polls the new state
 }
 
 func (s *Server) stopRun(w http.ResponseWriter, r *http.Request) {
@@ -452,7 +481,7 @@ func (s *Server) stopRun(w http.ResponseWriter, r *http.Request) {
 	}
 	ev := LiveAction{Action: "run_stop", Target: run, Account: str(row, "account"), Project: str(row, "project")}
 	s.runAction(w, ev, nil, "crow-runs", "stop", run, "--json")
-	s.Refresh("dispatch")
+	go s.Refresh("dispatch") // the reply does not wait: Nest polls the new state
 }
 
 // retryRun starts a finished run again on its prompt, account and worktree (crow-runs retry).
@@ -499,7 +528,7 @@ func (s *Server) retryRun(w http.ResponseWriter, r *http.Request) {
 		args = append(args, "--account", b.Account)
 	}
 	s.runAction(w, ev, nil, "crow-runs", args...)
-	s.Refresh("dispatch")
+	go s.Refresh("dispatch") // the reply does not wait: Nest polls the new state
 }
 
 // todayMail checks the mail id is listed in Today (important or flagged) and writes the
