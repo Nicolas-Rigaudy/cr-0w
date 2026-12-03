@@ -1,13 +1,15 @@
 ## item_324_roadmap_docs_are_kept_current_by_crow_while_it_works - Roadmap docs are kept current by crow while it works
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
-> Understanding: 85%
-> Confidence: 80%
-> Progress: 0%
+> Status: Done
+> Understanding: 95%
+> Confidence: 90%
+> Progress: 100%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Owner: crow
+> Indicators reviewed: 2026-12-03 10:10:38
 
 # AI Context
 - Summary: Every step crow takes on a Logics item (create, start, progress, close) also updates the project's roadmap doc, so the roadmap is always the live order.
@@ -39,9 +41,15 @@
 # AC Traceability
 - req_075_nest_projects_page_portfolio_roadmap_and_start -> this slice. Proof: A new request made with the corpus skill appears in its repo roadmap without a manual step.
 
+- AC1 (new request lands in the roadmap) -> PostToolUse hook `crow-roadmap hook` places req refs from `flow new|scaffold|deliver|split|promote` output in Later; installed on all profiles, checked by crow doctor. Proof: e07a020, tests/test_crow_roadmap.py::test_hook_actions.
+- AC2 (start moves to Now, last exit ref closes the milestone) -> hook maps `flow start` to `place --lane now` and closeouts to `sync`, which writes Progress and marks "(delivered)" + "Met <date>". Proof: e07a020, test_hook_moves_started_items_request_to_now, test_sync_progress_and_delivery; fleet roadmap reads the result.
+- AC3 (move reorders, Projects page follows) -> `crow-roadmap move --before`; crow-portfolio ranks by first mention and now reads "7 - Later". Proof: e07a020, test_place_after_and_move_before, test_portfolio_reads_trailing_lane_word.
+- AC4 (lint, tests, runbook) -> `crow-roadmap lint` (19 unplaced on cr-0w today), tests/test_crow_roadmap.py, runbooks/roadmap-upkeep.md indexed, wrap runs sync, brief shows the count. Proof: e07a020, c70dc0e.
+
 # Decision framing
 - Product framing: Not needed
 - Architecture framing: Not needed
+- Delivered in e07a020, c70dc0e, cb50095. Validation: python -m pytest -q tests (962 passed), logics-manager review check (0 hits). Hook installed on all cdx profiles. Placing the 19 unplaced Ready items is item_325.
 
 # Links
 - Product brief(s): (none yet)
