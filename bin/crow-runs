@@ -1350,7 +1350,9 @@ def dispatch(a):
     if a.dry_run:
         print(" ".join(f"{k}={v}" for k, v in env.items()), " ".join(cmd))
         return
-    out = subprocess.run(cmd, capture_output=True, text=True, env=crow_lib.run_env(env, a.kind)).stdout.strip()
+    # own scope: under crow-core the cdx worker would stay in the service cgroup and die on a core restart
+    out = subprocess.run(crow_term.own_scope(cmd), capture_output=True, text=True,
+                         env=crow_lib.run_env(env, a.kind)).stdout.strip()
     try:
         res = json.loads(out)
     except ValueError:
@@ -1403,7 +1405,7 @@ def dispatch(a):
         print(json.dumps({"ok": True, "run_id": rec["run_id"], "account": acct}))
     if a.mission:  # crow-core tick finishes mission runs and parks them on a limit: no notify, no requeue
         return
-    subprocess.Popen([sys.executable, os.path.realpath(__file__), "notify", rec["run_id"]],
+    subprocess.Popen(crow_term.own_scope([sys.executable, os.path.realpath(__file__), "notify", rec["run_id"]]),
                      start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     if a.json:
         return

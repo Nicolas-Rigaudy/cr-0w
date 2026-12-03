@@ -192,6 +192,35 @@ def test_dispatch_hub_runs_in_the_hub(cr, monkeypatch, capsys):
     assert cmd[cmd.index("--label") + 1] == "hub/t"
 
 
+def test_dispatch_under_a_service_runs_in_its_own_scope(cr, monkeypatch):
+    """Under crow-core (INVOCATION_ID set) the cdx worker and the notifier get their own scope: a core restart kills its cgroup."""
+    import argparse
+    import shutil
+    import subprocess
+    calls, spawned = [], []
+    monkeypatch.setenv("INVOCATION_ID", "x")
+    monkeypatch.setattr(shutil, "which", lambda name: "/usr/bin/" + name)
+    monkeypatch.setattr(cr, "REG", REG)
+    monkeypatch.setattr(cr, "pick_account", lambda a: "main")
+    monkeypatch.setattr(cr, "running_runs", list)
+    monkeypatch.setattr(cr, "sh", lambda *a, **k: "")
+    monkeypatch.setattr(cr.crow_lib, "provider_of", lambda acct, status=None: "claude")
+
+    def run(cmd, *a, **k):
+        calls.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0, stdout='{"ok": true, "run_id": "abc"}')
+    monkeypatch.setattr(subprocess, "run", run)
+    monkeypatch.setattr(subprocess, "Popen", lambda cmd, **k: spawned.append(cmd))
+    a = argparse.Namespace(project="hub", label="t", prompt="do it", prompt_file=None, kind="task", power=None,
+                           model=None, budget=None, context="day", dry_run=False, permission=None, force=False,
+                           logics=None, resumes=None, cwd=None, account=None, isolate=False, continue_run=None,
+                           write_dir=None, mission=None, end_state=None, timeout_min=None, json=True)
+    cr.dispatch(a)
+    cdx = next(c for c in calls if "cdx" in c)
+    assert cdx[:5] == ["systemd-run", "--user", "--scope", "--quiet", "--collect"]
+    assert spawned and spawned[0][0] == "systemd-run" and "notify" in spawned[0]
+
+
 def test_dispatch_continue_run_passes_the_full_id(cr, monkeypatch, capsys):
     """`crow runs` shows 8-char ids; cdx only continues a run by its full id."""
     import argparse
