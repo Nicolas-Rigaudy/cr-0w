@@ -32,8 +32,12 @@ export interface Agent {
   tmux?: string | null
 }
 
-// A session that needs the owner: waiting on a prompt, stuck on setup, or a failed turn (cdx).
-export const agentNeeds = (a: Agent) => a.state === 'waiting' || a.state === 'setup' || a.state === 'failed'
+// A finished turn left at the prompt (cdx idle_prompt): idle, not an ask (owner, 02/12).
+export const agentIdle = (a: Agent) => a.state === 'waiting' && a.state_reason === 'idle_prompt'
+
+// A session that needs the owner: an open ask or approval, stuck on setup, or a failed turn (cdx).
+export const agentNeeds = (a: Agent) =>
+  (a.state === 'waiting' && !agentIdle(a)) || a.state === 'setup' || a.state === 'failed'
 
 // Short word for an agent state: limit shows its reset clock, failed its reason.
 export function agentSaid(a: Agent): string {
@@ -43,6 +47,7 @@ export function agentSaid(a: Agent): string {
     const at = a.reset_at ? new Date(a.reset_at * 1000) : null
     return at ? `paused, back ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}` : 'paused on limit'
   }
+  if (agentIdle(a)) return 'idle'
   return agentNeeds(a) ? 'waits' : a.state ?? 'working'
 }
 

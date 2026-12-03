@@ -567,6 +567,13 @@ func agentRows(now time.Time, runs *runsSnap, intr []intrSession, reg *registry)
 			r.Short = cmpOr(a.Title, r.Project)
 			r.Doing = "paused on usage limit, " + backClock(a.ResetAt) + "R relaunch"
 			r.Since = shortAge(idle)
+		case a.State == "waiting" && a.StateReason == "idle_prompt":
+			// A finished turn left at the prompt: idle, not an ask (owner, 02/12).
+			r.Group, r.State = gRunning, "idle"
+			r.Name = r.Project
+			r.Short = cmpOr(a.Title, r.Project)
+			r.Doing = cmpOr(last, "idle")
+			r.Since = shortAge(idle)
 		case a.State == "waiting" || a.State == "failed":
 			r.Group, r.State = gNeeds, "needs"
 			r.Name = r.Project

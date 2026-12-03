@@ -174,6 +174,10 @@ func Agents(now time.Time, dispatch, sessions map[string]any, reg lanes.Names) (
 				r.Doing = "paused, back " + time.Unix(int64(reset), 0).In(now.Location()).Format("15:04")
 			}
 			r.Name, r.Short = r.Project, or(r.Title, r.Project)
+		case str(a, "state") == "waiting" && str(a, "state_reason") == "idle_prompt":
+			// A finished turn left at the prompt: idle, not an ask (owner, 02/12).
+			r.Group, r.State = lanes.GroupRunning, "idle"
+			r.Name, r.Short = r.Project, or(r.Title, r.Project)
 		case str(a, "state") == "waiting" || str(a, "state") == "failed":
 			r.Group, r.State = lanes.GroupNeeds, "needs"
 			if str(a, "state") == "failed" {
