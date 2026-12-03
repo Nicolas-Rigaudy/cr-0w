@@ -41,6 +41,7 @@
 # Decision framing
 - Product framing: Not needed
 - Architecture framing: Not needed
+- 2026-12-03 live test (ask 20261203-091422-93ec60): Nest Pick stored the answer and crow ask wait returned it (AC3 proven live). Push delivery failed: cdx send exit 1, no remote-control launch for the asking session. AC2 needs a session started with remote control.
 
 # Links
 - Request: `req_077_sessions_ask_the_owner_through_the_nest_inbox`
@@ -58,4 +59,3 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-02T11:46:56.785845+00:00 | cdx | be9b48b0d5464cc7bb63673b84aa9c12 | afk-crow-ask | succeeded |  | Core, CLI and API on branch item-348-crow-ask (not pushed: crow-prepush-check needs approval). Added GET /api/asks/{id}. AC1 CLI, AC3, AC4, AC5 done. Nest option list for ask rows is on side branch item-348-crow-ask-nest, NOT type-checked (no node_modules in the worktree). AC2 and AC1 Nest stay open; live delivery not verified headless; core restart needed after merge. |
-
