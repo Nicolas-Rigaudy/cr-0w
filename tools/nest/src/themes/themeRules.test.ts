@@ -15,11 +15,11 @@ describe('theme.css', () => {
 describe('theme files', () => {
   it('style the tag and chart bars through tokens only', () => {
     const hits = ['modern', 'cyber', 'gundam'].flatMap((t) =>
-      readFileSync(new URL(`./${t}.css`, import.meta.url), 'utf8')
+      (readFileSync(new URL(`./${t}.css`, import.meta.url), 'utf8') as string)
         .replace(/\/\*[\s\S]*?\*\//g, '')
         .split('\n')
-        .filter((l) => /\.(ptag|gbar|grest)\b/.test(l))
-        .map((l) => `${t}: ${l}`),
+        .filter((l: string) => /\.(ptag|gbar|grest)\b/.test(l))
+        .map((l: string) => `${t}: ${l}`),
     )
     expect(hits).toEqual([])
   })
