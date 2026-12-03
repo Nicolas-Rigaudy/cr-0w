@@ -2,6 +2,7 @@ import { createContext, Fragment, useContext, useEffect, useRef, useState, type 
 import { ApiError } from '../data/api'
 import { answerOf, designOf, doneToday, inboxTag, isDesign, isFyi, kindOf, kindWord, KINDS, type AnswerRow, type Design, type InboxKind } from '../data/inbox'
 import type { Mail, MailThread } from '../data/live'
+import { initials, linkParts, parseMail, type MailBlock } from '../ui/mailText'
 import type { GateChoice, GateQuestion, InboxItem, InboxVerb, Mission } from '../data/types'
 import { useSource, type Snapshot } from '../data/useData'
 import type { WorkItem } from '../data/work'
@@ -436,19 +437,59 @@ function Body({ i }: { i: I }) {
   )
 }
 
-// ---- mail (item_224): the thread, newest first, and the reply box ----
-const QUOTE = /^\s*>/
-function MailBody({ text }: { text: string }) {
-  // Quoted lines (> ...) are dimmed; the rest keeps its line breaks.
-  const parts: { q: boolean; text: string }[] = []
-  for (const l of text.split('\n')) {
-    const q = QUOTE.test(l)
-    const last = parts[parts.length - 1]
-    if (last && last.q === q) last.text += '\n' + l
-    else parts.push({ q, text: l })
-  }
-  return <div className="mbody">{parts.map((x, n) => x.q ? <blockquote key={n}>{x.text}</blockquote> : <Fragment key={n}>{x.text}</Fragment>)}</div>
+// ---- mail (item_224): the thread, newest first, read like a mail client ----
+function Linked({ text }: { text: string }) {
+  return <>{linkParts(text).map((x, n) => x.href ? <a key={n} href={x.href} target="_blank" rel="noreferrer">{x.text}</a> : <Fragment key={n}>{x.text}</Fragment>)}</>
 }
+
+function MailBlocks({ blocks }: { blocks: MailBlock[] }) {
+  const out: React.ReactNode[] = []
+  for (let n = 0; n < blocks.length; n++) {
+    const b = blocks[n]
+    if (b.kind === 'li') {
+      const items: MailBlock[] = []
+      while (blocks[n]?.kind === 'li') items.push(blocks[n++])
+      n--
+      out.push(<ul key={n}>{items.map((x, k) => <li key={k}><Linked text={x.text} /></li>)}</ul>)
+    } else if (b.kind === 'q') out.push(<blockquote key={n}><Linked text={b.text} /></blockquote>)
+    else out.push(<p key={n}><Linked text={b.text} /></p>)
+  }
+  return <>{out}</>
+}
+
+function MailBody({ text }: { text: string }) {
+  const m = parseMail(text)
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="mbody">
+      {m.blocks.length ? <MailBlocks blocks={m.blocks} /> : <p className="sm">(no new text)</p>}
+      {m.history.length > 0 && (
+        <div className="mhist">
+          <button type="button" className="mmore" aria-expanded={open} onClick={() => setOpen(!open)}>
+            {open ? 'Hide' : 'Show'} the earlier messages quoted in this mail ({m.history.length})
+          </button>
+          {open && m.history.map((h, n) => (
+            <section key={n} className="mpart">
+              <div className="mph"><b>{h.from || 'unknown'}</b>{h.at && <span className="sm">{h.at}</span>}</div>
+              <MailBlocks blocks={h.blocks} />
+            </section>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+const HUES = [210, 160, 30, 280, 340, 100, 250, 0]
+const hue = (s: string) => HUES[[...s].reduce((a, c) => a + c.charCodeAt(0), 0) % HUES.length]
+// Like a mail client: the time today, the day and month otherwise, the year when not this one.
+const mailDate = (iso: string) => {
+  const d = new Date(iso), now = new Date()
+  if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+  return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) })
+    + ' ' + d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+}
+const peek = (body: string) => parseMail(body).blocks.map((b) => b.text).join(' ')
 
 export function Thread({ m }: { m: MailState }) {
   const [open, setOpen] = useState<Set<number>>(new Set([0]))
@@ -461,20 +502,21 @@ export function Thread({ m }: { m: MailState }) {
     <div className="mthread" aria-label="Thread">
       {msgs.map((x, n) => {
         const on = open.has(n)
-        const at = valid(x.at) ? new Date(x.at).toLocaleString(undefined, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''
+        const who = x.from || x.address || 'unknown'
+        const at = valid(x.at) ? mailDate(x.at) : ''
         return (
           <article key={n} className={`mmsg${on ? ' on' : ''}`}>
             <button type="button" className="mh" aria-expanded={on} onClick={() => flip(n)}>
-              <b>{x.from || x.address || 'unknown'}</b>
-              <span className="tm num">{at}</span>
-              {!on && <span className="mpeek">{x.body.split('\n').filter((l) => l.trim() && !QUOTE.test(l)).join(' ')}</span>}
+              <span className="mav" style={{ '--h': hue(who) } as React.CSSProperties} aria-hidden="true">{initials(who)}</span>
+              <span className="mwho">
+                <span className="mline"><b>{who}</b>{on && x.address && x.address !== who && <span className="maddr">{x.address}</span>}</span>
+                {on
+                  ? <span className="mto">to {x.to || 'me'}{x.cc && <> · cc {x.cc}</>}</span>
+                  : <span className="mpeek">{peek(x.body)}</span>}
+              </span>
+              <span className="tm">{at}</span>
             </button>
-            {on && (
-              <>
-                <div className="mto sm">to {x.to || 'me'}{x.cc && <> · cc {x.cc}</>}</div>
-                <MailBody text={x.body} />
-              </>
-            )}
+            {on && <MailBody text={x.body} />}
           </article>
         )
       })}

@@ -217,7 +217,12 @@ function fixtureActions(data: LiveData, bodies: Map<SectionName, SectionBody>, n
         subject: `Re: ${m.subject}`,
         messages: [
           { at: '2026-12-02T16:40:00Z', from: who, address: addr, to: 'Owner', cc: 'Ops',
-            body: `Bonjour,\n\nPetit rappel sur « ${m.subject} ». Il nous faut ta validation avant vendredi : montant 4 200 €, échéance le 06/12.\n\nMerci,\n${who}` },
+            body: [
+              'Bonjour,', `Petit rappel sur « ${m.subject} ». Il nous faut ta validation avant vendredi :`, '  *', 'montant 4 200 € HT', '  *', 'échéance le 06/12',
+              'Le détail est ici : https://example.com/contrats/2026-12', 'Merci,', who, '', '',
+              '________________________________', `De : ${who} <${addr}>`, 'Envoyé : jeudi 27 novembre 2026 10:02', 'À : Owner <owner@example.com>', `Objet : ${m.subject}`, '',
+              'Bonjour,', `Peux-tu valider « ${m.subject} » ? Le document est en pièce jointe.`, 'Bonne journée,', who,
+            ].join('\n') },
           { at: '2026-11-28T09:12:00Z', from: 'Owner', address: 'owner@example.com', to: who, cc: '',
             body: `Bonjour,\n\nJe regarde ça la semaine prochaine.\n\n> Le 27/11, ${who} a écrit :\n> Peux-tu valider « ${m.subject} » ?\n\nBonne journée` },
         ],

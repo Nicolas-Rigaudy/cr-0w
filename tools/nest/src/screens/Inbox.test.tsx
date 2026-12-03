@@ -249,7 +249,7 @@ describe('Mail in the Inbox (item_224)', () => {
   it('splits quoted lines into a blockquote', () => {
     const t = { subject: 's', messages: [{ at: '2026-12-01T09:00:00Z', from: 'A', address: 'a@x', to: 'me', cc: '', body: 'Oui.\n> avant\n> encore' }] }
     const html = renderToStaticMarkup(<Thread m={state({ thread: t })} />)
-    expect(html).toContain('Oui.<blockquote>&gt; avant\n&gt; encore</blockquote>')
+    expect(html).toContain('<p>Oui.</p><blockquote>avant\nencore</blockquote>')
   })
   it('shows loading and error states', () => {
     expect(renderToStaticMarkup(<Thread m={state()} />)).toContain('Reading the thread')
