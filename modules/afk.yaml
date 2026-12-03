@@ -15,6 +15,8 @@ core_routes:
   - GET /api/afk
   - PUT /api/afk
   - POST /api/afk/skip
+  - GET /api/decisions/{id}
+  - POST /api/decisions/{id}/answer
 apps: []
 integrations: []
 gather:

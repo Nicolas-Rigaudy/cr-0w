@@ -322,18 +322,21 @@ def test_today_thread_json(hub, env, monkeypatch):
     ct = module("crow_today_thread", BIN / "crow-today")
     monkeypatch.setattr(ct, "conf", dict)
     monkeypatch.setattr(ct, "access", lambda c: "tok")
-    pages = {"/me/messages/m1?$select=conversationId,subject": {"conversationId": "c1", "subject": "Re: box"}}
+    pages = {"/me/messages/m1?$select=conversationId,subject": {"conversationId": "c1", "subject": "Re: box"},
+             "/me/mailFolders/deleteditems?$select=id": {"id": "del"}, "/me/mailFolders/junkemail?$select=id": {"id": "junk"}}
     msg = lambda at, who: {"receivedDateTime": at, "from": {"emailAddress": {"name": who, "address": who + "@x.fr"}},
                            "toRecipients": [{"emailAddress": {"address": "me@x.fr"}}], "body": {"content": " hi\n"}}
     monkeypatch.setattr(ct, "get", lambda tok, path, h=None: pages.get(path) or {"value": [msg("2026-12-01T09:00:00Z", "A"),
-                                                                                         msg("2026-12-02T09:00:00Z", "B")]})
+                                                                                         msg("2026-12-02T09:00:00Z", "B"),
+                                                                                         {**msg("2026-12-03T09:00:00Z", "C"),
+                                                                                          "parentFolderId": "del"}]})
     printed = []
     monkeypatch.setattr("builtins.print", lambda s, *a, **k: printed.append(s))
     assert ct.thread_json("m1") == 0
     d = json.loads(printed[0])
     assert d["ok"] and d["subject"] == "Re: box" and [m["from"] for m in d["messages"]] == ["B", "A"]
     assert d["messages"][0] == {"at": "2026-12-02T09:00:00Z", "from": "B", "address": "B@x.fr", "to": "me@x.fr",
-                                "cc": "", "body": "hi"}
+                                "cc": "", "body": "hi", "draft": False}
 
 @pytest.mark.parametrize("name", ["action_ok", "action_refused"])
 def test_action_fixtures(name):

@@ -8,9 +8,10 @@ import sys
 from conftest import BIN
 
 sys.path.insert(0, str(BIN))
-from datetime import UTC
+from datetime import UTC, datetime
 
 import crow_lib
+import pytest
 
 os.environ.setdefault("CROW_ACCOUNT", "test")
 loader = importlib.machinery.SourceFileLoader("crow_runs_flags", str(BIN / "crow-runs"))
@@ -60,15 +61,27 @@ def test_states_budget_and_stuck(monkeypatch, tmp_path):
     assert cr.run_state({"run_id": "b", "exit_code": 1, "status": "timed_out"}) == "stuck"
 
 
-def test_watchdog_kills_idle_run_and_spares_young_one(monkeypatch, tmp_path):
+@pytest.fixture
+def sleeper():
+    """A child the test may signal; detached from pytest's output and reaped even when the test fails."""
+    p = subprocess.Popen(["sleep", "60"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    yield p
+    if p.poll() is None:
+        p.kill()
+    p.wait()
+
+
+def test_watchdog_kills_idle_run_and_spares_young_one(monkeypatch, tmp_path, sleeper):
     monkeypatch.setattr(cr, "STUCK", tmp_path / "stuck.json")
     monkeypatch.setattr(cr, "run_transcript", lambda row: None)
     monkeypatch.setattr(cr, "agent_procs", list)
-    p = subprocess.Popen(["sleep", "60"])
-    from datetime import datetime
+    p = sleeper
     young = {"run_id": "y", "started_at": datetime.now(UTC).isoformat(), "pid": p.pid}
     assert not cr.watchdog(young)
     old = {"run_id": "o", "started_at": "2026-11-03T10:00:00+00:00", "pid": p.pid}
+    # The cdx pid must have started with the run: a younger process on that pid is never signalled.
+    monkeypatch.setattr(cr, "pid_started", lambda pid, proc="/proc": datetime.fromisoformat(old["started_at"]).timestamp())
+    monkeypatch.setattr(cr, "boot_time", lambda proc="/proc": None)
     assert cr.watchdog(old)
     assert p.wait(timeout=5) < 0
     assert cr.run_state({"run_id": "o", "exit_code": 1}) == "stuck"
@@ -88,11 +101,11 @@ def test_per_run_budget_overrides_kind_and_env():
     assert opt(args, "--budget") == "1.5"
 
 
-def test_stop_kills_one_running_run_and_refuses_ambiguity(monkeypatch, capsys):
-    import pytest
+def test_stop_kills_one_running_run_and_refuses_ambiguity(monkeypatch, capsys, sleeper):
     monkeypatch.setattr(cr, "agent_procs", list)
-    p = subprocess.Popen(["sleep", "60"])
-    monkeypatch.setattr(cr, "running_runs", lambda: [{"run_id": "abc123", "pid": p.pid}, {"run_id": "abd456"}])
+    p = sleeper
+    now = datetime.now(UTC).isoformat()  # the cdx pid counts only when it started with the run
+    monkeypatch.setattr(cr, "running_runs", lambda: [{"run_id": "abc123", "pid": p.pid, "started_at": now}, {"run_id": "abd456"}])
     with pytest.raises(SystemExit):
         cr.stop("ab")
     cr.stop("abc")
@@ -102,12 +115,12 @@ def test_stop_kills_one_running_run_and_refuses_ambiguity(monkeypatch, capsys):
         cr.stop("abd")
 
 
-def test_stop_refuses_an_empty_id_and_records_the_stopped_run(monkeypatch, tmp_path):
-    import pytest
+def test_stop_refuses_an_empty_id_and_records_the_stopped_run(monkeypatch, tmp_path, sleeper):
     monkeypatch.setattr(cr, "STOPPED", tmp_path / "stopped.json")
     monkeypatch.setattr(cr, "agent_procs", list)
-    p = subprocess.Popen(["sleep", "60"])
-    monkeypatch.setattr(cr, "running_runs", lambda: [{"run_id": "abc123", "pid": p.pid}])
+    p = sleeper
+    now = datetime.now(UTC).isoformat()
+    monkeypatch.setattr(cr, "running_runs", lambda: [{"run_id": "abc123", "pid": p.pid, "started_at": now}])
     with pytest.raises(SystemExit):
         cr.stop("")
     assert p.poll() is None

@@ -216,11 +216,13 @@ def watchdog(row, now=None):
 
 
 def kill_run(row):
-    """SIGTERM the run's cdx process and the agent behind it. Returns the pids signalled."""
+    """SIGTERM the run's cdx process and the agent behind it. Returns the pids signalled.
+    The cdx pid counts only when its process started with the run (a reused pid is another process)."""
     sid = row.get("conversation_id") or ""
     pids = [x["pid"] for x in agent_procs() if sid and sid in " ".join(x["argv"])]
+    own = row.get("pid") and started_with_run(pid_started(row["pid"]), row.get("started_at"), boot_time())
     hit = []
-    for pid in pids + ([row["pid"]] if row.get("pid") else []):
+    for pid in pids + ([row["pid"]] if own else []):
         try:
             os.kill(pid, signal.SIGTERM)
             hit.append(pid)
@@ -665,11 +667,59 @@ def agent_procs(proc="/proc"):
                 "pid": int(d.name), "provider": provider, "argv": argv, "cwd": os.readlink(d / "cwd"),
                 "home": env.get("HOME", ""), "account": env.get("CDX_SESSION_NAME"),
                 "launcher": env.get("CDX_AGENT_PID"),  # the cdx launch whose hooks keep its state
-                "started": (d / "cmdline").stat().st_mtime,
+                "started": pid_started(d.name, proc) or (d / "cmdline").stat().st_mtime,
             })
         except (OSError, ValueError):
             continue
     return out
+
+
+def boot_time(proc="/proc"):
+    """Epoch of the last boot (btime in /proc/stat), or None."""
+    try:
+        line = next(l for l in (Path(proc) / "stat").read_text().splitlines() if l.startswith("btime "))
+        return int(line.split()[1])
+    except (OSError, ValueError, StopIteration):
+        return None
+
+
+def pid_started(pid, proc="/proc"):
+    """Epoch the process started: /proc/<pid>/stat starttime after boot, else its cmdline mtime. None when gone."""
+    d = Path(proc) / str(pid)
+    try:
+        ticks = int((d / "stat").read_text().rsplit(")", 1)[1].split()[19])
+        boot = boot_time(proc)
+        if boot is not None:
+            return boot + ticks / os.sysconf("SC_CLK_TCK")
+    except (OSError, ValueError, IndexError):
+        pass
+    try:
+        return (d / "cmdline").stat().st_mtime
+    except OSError:
+        return None
+
+
+RUN_START_BEFORE_S = 300   # the agent may start this long before crow writes the ledger record
+RUN_START_AFTER_S = 900    # and must start within this long after it
+
+
+def started_with_run(proc_started, run_started_at, boot=None):
+    """True when a process that started at proc_started can be the agent of a run started at run_started_at.
+    A run from before the last boot has no live process; a pid reused later starts outside the window."""
+    if proc_started is None or not run_started_at:
+        return False
+    try:
+        start = datetime.fromisoformat(str(run_started_at)).timestamp()
+    except ValueError:
+        return False
+    if boot is not None and start < boot:
+        return False
+    return start - RUN_START_BEFORE_S <= proc_started <= start + RUN_START_AFTER_S
+
+
+def is_hosted_chat(argv):
+    """A live chat a host drives over stream-json (the crow-core butler): neither a run nor a session."""
+    return arg(argv, "--input-format") == "stream-json"
 
 
 def is_headless(argv):
@@ -897,8 +947,12 @@ def collect(since="today", include_unledgered=False):
     agents, claimed = [], set()
     titles = session_titles()
     panes = crow_term.tmux_sessions_by_pid()
+    boot = boot_time()
 
     for p in agent_procs():
+        # The butler chat lives in its own Nest chat: never a run or a session in the work feed.
+        if is_hosted_chat(p["argv"]):
+            continue
         # Claude keeps <home>/.claude/sessions/<pid>.json current (session id changes on /clear).
         meta = {}
         try:
@@ -953,9 +1007,12 @@ def collect(since="today", include_unledgered=False):
         }
         if kind == "run":
             for rec in reversed(recs):
-                if rec["cwd"] == p["cwd"] and rec["run_id"] not in done and rec["run_id"] not in claimed:
+                if (rec["cwd"] == p["cwd"] and rec["run_id"] not in done and rec["run_id"] not in claimed
+                        and started_with_run(p["started"], rec.get("started_at"), boot)):
                     claimed.add(rec["run_id"])
-                    a.update(run_id=rec["run_id"], label=rec["label"], commits=commits_since(rec["cwd"], rec.get("start_sha")),
+                    # The run's own label: the process's session title may belong to another conversation.
+                    a.update(run_id=rec["run_id"], label=rec["label"], title=rec["label"],
+                             commits=commits_since(rec["cwd"], rec.get("start_sha")),
                              mission=run_mission(rec), branch=rec.get("branch") or None)
                     break
         agents.append(a)
