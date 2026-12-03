@@ -1,10 +1,10 @@
 ## item_168_nest_answer_sheet_for_inbox_items_and_mission_actions - Nest answer sheet for inbox items and mission actions
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 95%
 > Confidence: 90%
-> Progress: 90%
+> Progress: 100%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -53,6 +53,8 @@
 - Request: `req_028_jarvis_layer_missions_inbox_butler_chat_model_router`
 - Depends on: `item_147_core_action_endpoints_for_dispatch_answer_stop_cancel_and_hide`, `item_167_nest_reads_live_data_from_the_core_api`, `item_135_resume_a_parked_mission_from_the_owner_s_answer` (Done)
 - Primary task(s): `task_020_orchestrate_nest_going_live_on_the_core_api`
+
+- 2026-12-03 AC4 live: probe mission 20261203-research-nest-stop-ac4 (sleep 900) stopped through the Nest route `POST /api/missions/{id}/stop` on the tailnet URL. Events: owner `action` stop, surface nest, run c34efb7d (same writer as `crow mission stop`, env.Stop); `run_end` cause stopped exit 143 eight seconds later, no process left; mission running to failed (no version file, expected for the probe). AC4 passes; all AC done.
 
 # Priority
 - Priority: High
