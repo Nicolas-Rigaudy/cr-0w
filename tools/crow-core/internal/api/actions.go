@@ -247,8 +247,19 @@ func (s *Server) cancel(w http.ResponseWriter, r *http.Request) {
 		if err := exact(env, id); err != nil {
 			return nil, err
 		}
-		return env.Cancel(id, b.Reason, Surface, func(string) {})
+		var rep CancelReply
+		m, err := env.Cancel(id, b.Reason, Surface, func(w string) { rep.Warnings = append(rep.Warnings, w) })
+		rep.Mission = m
+		return rep, err
 	})
+}
+
+// CancelReply is the reply of POST /api/missions/{id}/cancel: the cancelled mission, plus
+// one warning per live run the kill failed on (item_279). The mission is cancelled either
+// way; a warned run may still be alive.
+type CancelReply struct {
+	contract.Mission
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 // move places a queued mission (item_272). It answers the queue in its new order.
