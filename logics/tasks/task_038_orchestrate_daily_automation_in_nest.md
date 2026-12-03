@@ -1,0 +1,69 @@
+## task_038_orchestrate_daily_automation_in_nest - Orchestrate daily automation in Nest
+> From version: 1.0.0
+> Schema version: 1.0
+> Status: Ready
+> Understanding: 90%
+> Confidence: 85%
+> Progress: 0%
+> Complexity: Medium
+> Theme: Implementation delivery
+> Reminder: Update status/understanding/confidence/progress and linked request/backlog references when you edit this doc.
+
+# AI Context
+- Summary: (unfilled: replace before this doc is used)
+- Keywords: orchestrate, daily, automation, nest
+- Use when: (unfilled: replace before this doc is used)
+- Skip when: (unfilled: replace before this doc is used)
+
+# Context
+- Orchestrate the scaffolded request chain and keep sibling implementation slices linked.
+
+# Plan
+- [ ] 1. item_234 first (scheduling base)
+- [ ] 2. Prepared rituals, then the brief card
+- [ ] 3. Push watchers on item_178 and item_317
+- [ ] 4. Quick buttons
+- [ ] 5. Evening card with req_078
+- [ ] 6. Fold in Jarvis's answer on nexus #3 when it lands
+- [ ] ADR 009 checkpoint: update affected Logics docs during each meaningful wave and leave the repo commit-ready.
+- [ ] Keep commit creation under operator control; do not force one commit per micro-step.
+- [ ] GATE: do not close until lint, audit, and scaffold validation pass.
+
+# Backlog
+- `item_364_prepared_rituals_on_timers_with_saved_output`
+- `item_365_brief_as_the_first_nest_card_of_the_day`
+- `item_366_nest_quick_buttons_for_routines_ready_items_and_rescue`
+- `item_367_push_watchers_for_runs_mrs_quota_and_threads`
+- `item_368_evening_eod_card_in_nest`
+
+# Definition of Done (DoD)
+- [ ] Generated request, product, backlog, and task docs are present.
+- [ ] Context-pack handoff is available when requested.
+- [ ] Validation passes.
+- [ ] Meaningful waves followed ADR 009: affected docs updated and the repo left commit-ready without automatic commits.
+
+# AC Traceability
+- request-AC1 -> `item_364_prepared_rituals_on_timers_with_saved_output`. Proof deferred to slice closeout.
+- request-AC7 -> `item_364_prepared_rituals_on_timers_with_saved_output`. Proof deferred to slice closeout.
+- request-AC2 -> `item_365_brief_as_the_first_nest_card_of_the_day`. Proof deferred to slice closeout.
+- request-AC3 -> `item_365_brief_as_the_first_nest_card_of_the_day`. Proof deferred to slice closeout.
+- request-AC4 -> `item_366_nest_quick_buttons_for_routines_ready_items_and_rescue`. Proof deferred to slice closeout.
+- request-AC7 -> `item_366_nest_quick_buttons_for_routines_ready_items_and_rescue`. Proof deferred to slice closeout.
+- request-AC5 -> `item_367_push_watchers_for_runs_mrs_quota_and_threads`. Proof deferred to slice closeout.
+- request-AC6 -> `item_368_evening_eod_card_in_nest`. Proof deferred to slice closeout.
+
+# Validation
+- (no validation recorded yet)
+
+# Report
+- Not started.
+
+# Links
+- Request: `req_079_daily_automation_prepared_rituals_nest_buttons_push_watchers_evening_card`
+- Product brief(s): `prod_012_daily_automation_in_nest`
+- Architecture decision(s): (none yet)
+
+# Executions
+| When | Runner | Run id | Title | State | PR | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+

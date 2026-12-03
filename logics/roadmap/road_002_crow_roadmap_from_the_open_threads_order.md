@@ -62,5 +62,6 @@ Agreed with the owner on 2026-12-01 (item_325). Milestones are ordered by goal a
   - Tower: `req_056_crow_on_the_windows_tower`. Tool watch: `req_045_periodic_tool_update_watch`. Plugins per session: `req_021_load_plugins_and_mcp_per_session_kind`.
   - Release path: `req_006_clean_crow_releases_versioning_test_pipeline_install_and_update_path` (AUR, Homebrew, docs).
   - `req_078_daily_learnings_review_approve_what_crow_learns_then_plan_and_launch_it`: Daily learnings review: approve what crow learns, then plan and launch it
+  - `req_079_daily_automation_prepared_rituals_nest_buttons_push_watchers_evening_card`: Daily automation: prepared rituals, Nest buttons, push watchers, evening card
 - Exit signal: each request is pulled into a numbered milestone before it starts.
 - Progress: 0/28 closed

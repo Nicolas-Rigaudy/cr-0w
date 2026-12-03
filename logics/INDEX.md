@@ -22,6 +22,7 @@
 | [prod_009_nest_laptop_parity](product/prod_009_nest_laptop_parity.md) | Nest laptop parity | Proposed |  |  | product/prod_009_nest_laptop_parity.md |
 | [prod_010_crow_multi_agent_channel](product/prod_010_crow_multi_agent_channel.md) | Crow multi-agent channel | Proposed |  |  | product/prod_010_crow_multi_agent_channel.md |
 | [prod_011_daily_learnings_review](product/prod_011_daily_learnings_review.md) | Daily learnings review | Proposed |  |  | product/prod_011_daily_learnings_review.md |
+| [prod_012_daily_automation_in_nest](product/prod_012_daily_automation_in_nest.md) | Daily automation in Nest | Proposed |  |  | product/prod_012_daily_automation_in_nest.md |
 
 ## Roadmaps
 
@@ -113,6 +114,7 @@
 | [req_076_crow_agents_talk_through_cdx_channels_and_a_supervising_hub](request/req_076_crow_agents_talk_through_cdx_channels_and_a_supervising_hub.md) | Crow agents talk through cdx channels and a supervising hub | Draft |  |  | request/req_076_crow_agents_talk_through_cdx_channels_and_a_supervising_hub.md |
 | [req_077_sessions_ask_the_owner_through_the_nest_inbox](request/req_077_sessions_ask_the_owner_through_the_nest_inbox.md) | Sessions ask the owner through the Nest Inbox | Ready |  |  | request/req_077_sessions_ask_the_owner_through_the_nest_inbox.md |
 | [req_078_daily_learnings_review_approve_what_crow_learns_then_plan_and_launch_it](request/req_078_daily_learnings_review_approve_what_crow_learns_then_plan_and_launch_it.md) | Daily learnings review: approve what crow learns, then plan and launch it | Draft |  |  | request/req_078_daily_learnings_review_approve_what_crow_learns_then_plan_and_launch_it.md |
+| [req_079_daily_automation_prepared_rituals_nest_buttons_push_watchers_evening_card](request/req_079_daily_automation_prepared_rituals_nest_buttons_push_watchers_evening_card.md) | Daily automation: prepared rituals, Nest buttons, push watchers, evening card | Draft |  |  | request/req_079_daily_automation_prepared_rituals_nest_buttons_push_watchers_evening_card.md |
 
 ## Backlog
 
@@ -481,6 +483,11 @@
 | [item_361_nexus_and_review_ledger_sources_for_the_learnings_store](backlog/item_361_nexus_and_review_ledger_sources_for_the_learnings_store.md) | nexus and review-ledger sources for the learnings store | Ready |  | 0% | backlog/item_361_nexus_and_review_ledger_sources_for_the_learnings_store.md |
 | [item_362_daily_review_step_that_approves_dispatches_and_plans](backlog/item_362_daily_review_step_that_approves_dispatches_and_plans.md) | Daily review step that approves, dispatches and plans | Ready |  | 0% | backlog/item_362_daily_review_step_that_approves_dispatches_and_plans.md |
 | [item_363_learnings_feed_in_nest_and_deck](backlog/item_363_learnings_feed_in_nest_and_deck.md) | Learnings feed in Nest and deck | Ready |  | 0% | backlog/item_363_learnings_feed_in_nest_and_deck.md |
+| [item_364_prepared_rituals_on_timers_with_saved_output](backlog/item_364_prepared_rituals_on_timers_with_saved_output.md) | Prepared rituals on timers with saved output | Ready |  | 0% | backlog/item_364_prepared_rituals_on_timers_with_saved_output.md |
+| [item_365_brief_as_the_first_nest_card_of_the_day](backlog/item_365_brief_as_the_first_nest_card_of_the_day.md) | Brief as the first Nest card of the day | Ready |  | 0% | backlog/item_365_brief_as_the_first_nest_card_of_the_day.md |
+| [item_366_nest_quick_buttons_for_routines_ready_items_and_rescue](backlog/item_366_nest_quick_buttons_for_routines_ready_items_and_rescue.md) | Nest quick buttons for routines, Ready items and rescue | Ready |  | 0% | backlog/item_366_nest_quick_buttons_for_routines_ready_items_and_rescue.md |
+| [item_367_push_watchers_for_runs_mrs_quota_and_threads](backlog/item_367_push_watchers_for_runs_mrs_quota_and_threads.md) | Push watchers for runs, MRs, quota and threads | Ready |  | 0% | backlog/item_367_push_watchers_for_runs_mrs_quota_and_threads.md |
+| [item_368_evening_eod_card_in_nest](backlog/item_368_evening_eod_card_in_nest.md) | Evening eod card in Nest | Ready |  | 0% | backlog/item_368_evening_eod_card_in_nest.md |
 
 ## Tasks
 
@@ -525,6 +532,7 @@
 | [task_035_core_review_endpoints_over_crow_review_run](tasks/task_035_core_review_endpoints_over_crow_review_run.md) | Core review endpoints over crow-review-run | Done | crow | 100% | tasks/task_035_core_review_endpoints_over_crow_review_run.md |
 | [task_036_orchestrate_the_crow_multi_agent_channel](tasks/task_036_orchestrate_the_crow_multi_agent_channel.md) | Orchestrate the crow multi-agent channel | Ready |  | 20% | tasks/task_036_orchestrate_the_crow_multi_agent_channel.md |
 | [task_037_orchestrate_the_daily_learnings_review](tasks/task_037_orchestrate_the_daily_learnings_review.md) | Orchestrate the daily learnings review | Ready |  | 0% | tasks/task_037_orchestrate_the_daily_learnings_review.md |
+| [task_038_orchestrate_daily_automation_in_nest](tasks/task_038_orchestrate_daily_automation_in_nest.md) | Orchestrate daily automation in Nest | Ready |  | 0% | tasks/task_038_orchestrate_daily_automation_in_nest.md |
 
 ## Runbooks
 
