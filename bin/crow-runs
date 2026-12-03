@@ -1300,7 +1300,8 @@ def render(data, color=True, width=None):
                f"background slots {sl['busy']}/{sl['max']}   sessions {len(sess)}")
 
     def agent_lines(a, title):
-        sym, col = STATE_STYLE[a["state"]]
+        # cdx can report states this table does not know (e.g. done): show them dim, never crash.
+        sym, col = STATE_STYLE.get(a["state"]) or PAST_STYLE.get(a["state"]) or ("·", "dim")
         ctx = f" · context {a['context_tokens'] // 1000}k tokens" if a.get("context_tokens") else ""
         subs = f" · {a['subagents_active']} subagents" if a.get("subagents_active") else ""
         meta = f"{a['state']} {fmt_age(a['last_activity_s'])} ago · up {fmt_age(iso_age(a['started_at']))}{ctx}{subs} · {a['account']}"

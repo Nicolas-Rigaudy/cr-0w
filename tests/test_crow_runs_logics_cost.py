@@ -109,3 +109,10 @@ def test_render_shows_cost_and_total_only_when_known():
     assert "background runs cost $1.75" in out
     none = "\n".join(cr.render(_data([_row("dddddddd", None)]), color=False, width=200))
     assert "$" not in none
+
+
+def test_render_survives_a_session_state_it_does_not_know():
+    sess = {"kind": "session", "state": "done", "project": "p", "last_activity_s": 5, "started_at": "2026-12-03T10:00:00+00:00",
+            "account": "a", "session_id": "s", "cwd": "/x"}
+    out = "\n".join(cr.render({**_data([]), "agents": [sess]}, color=False, width=200))
+    assert "done" in out
