@@ -4,6 +4,7 @@
 > Related product: `prod_005_crow_jarvis_layer`
 > Related request: `req_075_nest_projects_page_portfolio_roadmap_and_start`, `req_071_nest_mrs_review_flow_and_visible_session_starts`, `req_069_nest_butler_chat_polish_and_failure_clarity`, `req_068_a_full_work_day_from_nest_without_a_terminal`, `req_070_desk_and_ops_handle_missions_runs_and_queues`, `req_067_afk_queue_runs_itself`, `req_074_dots_inspired_crow_reaches_the_owner_and_works_while_idle`, `req_072_nest_gundam_theme_with_system_light_and_dark`, `req_057_nest_on_the_laptop_replaces_the_owner_s_terminals`, `req_055_a_work_day_from_nest_without_a_terminal`, `req_054_nest_sees_and_pilots_everything_deck_does`, `req_028_jarvis_layer_missions_inbox_butler_chat_model_router`, `req_062_nest_hero_holotable_redesign_detailed_planets_and_a_new_board`, `req_060_nest_deck_track_all_work`, `req_059_nest_hero_planets_from_projects`, `req_056_crow_on_the_windows_tower`, `req_053_nest_home_design_pass_netrunner_palette_holographic_hero_and_jarvis_chrome`, `req_045_periodic_tool_update_watch`, `req_040_nest_deck_two_themes_3d_world`, `req_026_personal_butler`, `req_024_background_mail_drafts`, `req_022_crow_deck_as_the_work_hub_terminal_cockpit_and_phone_control`, `req_021_load_plugins_and_mcp_per_session_kind`, `req_020_terminal_design_system_and_design_review_workflow`, `req_014_crow_management_checks_and_actionable_deck`, `req_011_crow_deck_rework_terminal_true_mockups`, `req_008_crow_cost_and_reliability_pass_batched_retros_script_gathers_session_names_account_choice`, `req_006_clean_crow_releases_versioning_test_pipeline_install_and_update_path`, `req_000_crow_watch_and_bar_modules_ui_ux_pass_session_titles_savings_stats`, `req_063_nest_pages_and_inbox_as_the_home_for_everything_that_waits`, `req_064_paul_s_feedback_and_a_modular_public_crow`, `req_065_nest_butler_is_the_cr_0w_hub_and_queued_missions_start_on_their_own`
 > Reminder: Update status, milestone scope, linked refs, risks, and success signals when you edit this doc.
+> Indicators reviewed: 2026-12-03 17:21:15
 
 # AI Context
 - Summary: Order for crow after the Nest pass: projects and roadmap, finish in-flight, butler polish, Desk/Ops, AFK runner, Dots features, then the Later lane. Replaces road_001.
@@ -19,7 +20,7 @@ Agreed with the owner on 2026-12-01 (item_325). Milestones are ordered by goal a
 - Goal: every project shows health, milestone and its next ready items from one source.
 - Scope: `req_075_nest_projects_page_portfolio_roadmap_and_start`: `item_325_rebuild_the_cr_0w_roadmap_from_the_open_threads_order` + `item_324_roadmap_docs_are_kept_current_by_crow_while_it_works` → `item_326_portfolio_data_for_every_project_in_one_script_and_core_section` → `item_330_start_a_session_from_any_ready_row_in_one_click` → `item_329_projects_overview_page_build`, `req_077_sessions_ask_the_owner_through_the_nest_inbox` → `item_222_nest_project_page_and_planet_click_routing` → `item_327_work_projects_take_their_roadmap_from_jira_and_the_team_roadmap_doc` → `item_331_desk_keeps_done_and_failed_apart` (after the MR session).
 - Exit signal: the Nest Projects page reads the core `portfolio` section and ready order equals roadmap order.
-- Progress: 5/9 closed
+- Progress: 5/10 closed
 
 ## 2 - Finish in-flight work (Now)
 - Goal: nothing left In progress.
@@ -63,5 +64,7 @@ Agreed with the owner on 2026-12-01 (item_325). Milestones are ordered by goal a
   - Release path: `req_006_clean_crow_releases_versioning_test_pipeline_install_and_update_path` (AUR, Homebrew, docs).
   - `req_078_daily_learnings_review_approve_what_crow_learns_then_plan_and_launch_it`: Daily learnings review: approve what crow learns, then plan and launch it
   - `req_079_daily_automation_prepared_rituals_nest_buttons_push_watchers_evening_card`: Daily automation: prepared rituals, Nest buttons, push watchers, evening card
+  - `req_080_manage_the_work_queue_from_the_nest_projects_board`: Manage the work queue from the Nest Projects board
+  - `req_073_nest_shows_what_needs_doing_per_project_unfinished_work_included`: Nest shows what needs doing per project, unfinished work included
 - Exit signal: each request is pulled into a numbered milestone before it starts.
-- Progress: 0/28 closed
+- Progress: 0/30 closed

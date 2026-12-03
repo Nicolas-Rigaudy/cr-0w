@@ -8,7 +8,7 @@
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
-> Indicators reviewed: 2026-12-01 14:58:36
+> Indicators reviewed: 2026-12-03 17:21:14
 
 # AI Context
 - Summary: Clicking a planet opens the one thing that waits (question or running session) when there is exactly one, else a new Project page. On a group planet (Circle) a moon opens its member project, a second click on the planet opens the group page.
@@ -32,6 +32,7 @@
   - Group page: one row per member (state, counts), sorted by urgency, plus the merged What needs you list.
   - Hero card `open →`, keyboard Enter and the hero list use the same rule.
   - Added 2026-12-01 (req_075): the page also shows the project roadmap (milestones with progress, Now / Next / Later lanes of requests) and the ranked Ready items, each with Start (item_330). Work projects show Jira sprint and epics, the team roadmap link and Logics slices (item_327). Data from the `portfolio` section (item_326).
+  - Added 2026-12-03 (req_080): roadmap lanes and milestone items open the item_370 detail; the header `Open project` link on the Projects board routes here (today it lands on Not found).
   - Mockups come from item_328 (project page layout); build after the overview (item_329).
 - Out:
   - New core routes beyond filtering `/api/state/work` by project (add a `project` filter only if the client filter is too slow).
@@ -56,6 +57,7 @@
 - Request: req_063_nest_pages_and_inbox_as_the_home_for_everything_that_waits.
 - Request: req_073_nest_shows_what_needs_doing_per_project_unfinished_work_included.
 - Request: req_075_nest_projects_page_portfolio_roadmap_and_start.
+- Request: req_080_manage_the_work_queue_from_the_nest_projects_board.
 
 # Priority
 - Priority: High
