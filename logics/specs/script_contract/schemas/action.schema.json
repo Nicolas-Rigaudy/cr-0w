@@ -9,7 +9,7 @@
  "properties": {
   "schema": {"const": 1},
   "ok": {"type": "boolean"},
-  "action": {"enum": ["send", "interrupt", "stop", "attach", "answer", "done", "snooze", "pin", "unpin"]},
+  "action": {"enum": ["send", "interrupt", "stop", "attach", "answer", "done", "snooze", "pin", "unpin", "draft"]},
   "target": {"type": "string"},
   "message": {"type": "string"},
   "code": {"enum": [0, 1, 2]}

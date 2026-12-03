@@ -14,6 +14,8 @@ core_sections: [today]
 core_routes:
   - POST /api/today/{id}/done
   - POST /api/today/{id}/snooze
+  - GET /api/today/{id}/thread
+  - POST /api/today/{id}/draft
 apps: []
 integrations: []
 gather: {}

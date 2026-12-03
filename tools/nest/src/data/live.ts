@@ -120,6 +120,20 @@ export interface Mail {
   flag?: 'flagged' | 'important'
 }
 
+// GET /api/today/{id}/thread (item_224): the mail's thread from crow-today, newest first.
+export interface MailMessage {
+  at: string
+  from: string
+  address: string
+  to: string
+  cc: string
+  body: string
+}
+export interface MailThread {
+  subject: string
+  messages: MailMessage[]
+}
+
 export interface Account {
   name: string
   policy: string
@@ -190,6 +204,10 @@ export interface Actions {
   /** Start a finished run again on its prompt, account and worktree (crow-runs retry). */
   retryRun(runId: string, account?: string): Promise<LiveReply>
   mail(id: string, verb: 'done' | 'snooze'): Promise<LiveReply>
+  /** The mail's thread, newest first (item_224). */
+  mailThread(id: string): Promise<MailThread>
+  /** Save a reply draft in Outlook Drafts (crow-mail-draft checks run); nothing is sent. 409 when a check fails. */
+  mailDraft(id: string, text: string, all: boolean): Promise<LiveReply>
   // Mission actions (item_168, core internal/api/actions.go). Replies differ per route;
   // callers only refetch. version is the mission version the owner saw (409 when older).
   missionAnswer(mission: string, item: string, verb: InboxVerb, text: string, version: number): Promise<unknown>

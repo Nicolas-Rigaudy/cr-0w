@@ -1,6 +1,6 @@
 import { apiButler } from './butler'
 import { conversationPath, pageQuery, type ConversationPage } from './conversation'
-import type { Actions, ItemPrompt, LiveReply, Screen } from './live'
+import type { Actions, ItemPrompt, LiveReply, MailThread, Screen } from './live'
 import type { Modules } from './modules'
 import type { Review, ReviewAction, ReviewCommit } from './review'
 import type { Changes, Ops, RunReport } from './ops'
@@ -119,6 +119,12 @@ export function apiActions(base = '/api', get: Fetch = (i, init) => fetch(i, ini
     stopRun: (run) => post(`/dispatch/${id(run)}/stop`),
     retryRun: (run, account) => post(`/dispatch/${id(run)}/retry`, account ? { account } : undefined),
     mail: (mail, verb) => post(`/today/${id(mail)}/${verb}`),
+    mailThread: async (mail) => {
+      const res = await get(`${base}/today/${id(mail)}/thread`, { cache: 'no-store' })
+      if (!res.ok) throw await failure(res)
+      return (await res.json()) as MailThread
+    },
+    mailDraft: (mail, text, all) => post(`/today/${id(mail)}/draft`, { text, all }),
     missionAnswer: (mission, item, verb, text, version) =>
       post<unknown>(`/missions/${id(mission)}/answer`, { item, verb, ...(text.trim() ? { text } : {}), version }),
     missionStop: (mission) => post<unknown>(`/missions/${id(mission)}/stop`),

@@ -7,9 +7,11 @@
   crow-today done ID [--json]    mark the mail's flag complete
   crow-today snooze ID [--json]  flag the mail due tomorrow 08:00; Today hides it until then
                        --json prints {schema, ok, action, target, message, code}; exit 0 ok, 1 refused, 2 error
-  crow-today thread ID print the mail's thread, newest first (sender, date, plain body)
-  crow-today draft ID [--all] < text   save a reply draft via crow-mail-draft (graph, signature from
-                                       local/mail.yaml, checks run); never sends
+  crow-today thread ID [--json]  print the mail's thread, newest first (sender, date, plain body);
+                       --json prints {schema, ok, subject, messages: [{at, from, address, to, cc, body}]}
+  crow-today draft ID [--all] [--file PATH] [--json] < text   save a reply draft via crow-mail-draft (graph,
+                       signature from local/mail.yaml, checks run); never sends. Text from PATH or stdin;
+                       --json prints the action result (code 1 when a check fails)
 
 Config: local/graph.yaml (tenant, client_id, user, timezone, mark_important).
 With mark_important: true, crow flags the mail it picks (category "crow"), once per mail, and
@@ -262,7 +264,8 @@ def act_json(verb, mid):
     return crow_lib.action_result(True, verb, mid, msg, 0)
 
 
-def thread(c, mid):
+def thread_data(c, mid):
+    """The mail's thread, newest first: {subject, messages: [{at, from, address, to, cc, body}]} (plain-text bodies)."""
     tok = access(c)
     m = get(tok, "/me/messages/" + mid + "?$select=conversationId,subject")
     q = urllib.parse.urlencode({"$filter": f"conversationId eq '{m['conversationId']}'",
@@ -270,19 +273,46 @@ def thread(c, mid):
     msgs = get(tok, "/me/messages?" + q, {"Prefer": 'outlook.body-content-type="text"'})["value"]
     msgs.sort(key=lambda x: x.get("receivedDateTime", ""), reverse=True)
     addr = lambda rs: ", ".join(r["emailAddress"].get("name") or r["emailAddress"]["address"] for r in rs or [])
-    print("Subject: " + (m.get("subject") or ""))
+    out = []
     for x in msgs:
         a = (x.get("from") or {}).get("emailAddress") or {}
-        print(f"\n--- {x.get('receivedDateTime', '')[:16]} from {a.get('name', '')} <{a.get('address', '')}>")
-        print("To: " + addr(x.get("toRecipients")) + (("  Cc: " + addr(x.get("ccRecipients"))) if x.get("ccRecipients") else ""))
-        print((x.get("body") or {}).get("content", "").strip())
+        out.append({"at": x.get("receivedDateTime", ""), "from": a.get("name", ""), "address": a.get("address", ""),
+                    "to": addr(x.get("toRecipients")), "cc": addr(x.get("ccRecipients")),
+                    "body": (x.get("body") or {}).get("content", "").strip()})
+    return {"subject": m.get("subject") or "", "messages": out}
 
 
-def draft(mid, text, reply_all):
+def thread(c, mid):
+    t = thread_data(c, mid)
+    print("Subject: " + t["subject"])
+    for x in t["messages"]:
+        print(f"\n--- {x['at'][:16]} from {x['from']} <{x['address']}>")
+        print("To: " + x["to"] + (("  Cc: " + x["cc"]) if x["cc"] else ""))
+        print(x["body"])
+
+
+def thread_json(mid):
+    """`thread ID --json`: {schema, ok, subject, messages} or {schema, ok: false, error}; exit 2 on failure."""
+    global TZ
+    try:
+        c = conf()
+        TZ = c.get("timezone", TZ)
+        t = thread_data(c, mid)
+    except SystemExit as e:
+        print(json.dumps({"schema": crow_lib.SCRIPT_SCHEMA, "ok": False, "error": "not signed in: run crow-today login"}))
+        return 2
+    except Exception as e:
+        print(json.dumps({"schema": crow_lib.SCRIPT_SCHEMA, "ok": False, "error": f"thread failed: {e}"}))
+        return 2
+    print(json.dumps({"schema": crow_lib.SCRIPT_SCHEMA, "ok": True, **t}))
+    return 0
+
+
+def save_draft(mid, text, reply_all):
     """A reply draft through crow-mail-draft on the graph backend: signature from local/mail.yaml, checks run.
-    Nothing is sent. Exits 1 when a check fails."""
+    Nothing is sent. Returns crow-mail-draft's result {ok, checks, link, draft_id}; raises RuntimeError when refused."""
     if not text:
-        sys.exit("draft: empty text on stdin")
+        raise RuntimeError("empty text")
     from importlib.machinery import SourceFileLoader
     from importlib.util import module_from_spec, spec_from_loader
     import tempfile
@@ -298,14 +328,53 @@ def draft(mid, text, reply_all):
                 json.dump({"message_id": mid, "text": text, "mode": "all" if reply_all else "sender"}, fh)
             out = md.cmd_save(f, cfg)
     except (md.Refused, md.BackendError) as e:
-        sys.exit(f"draft: {e}")
+        raise RuntimeError(str(e))
     drop_cache()
+    return out
+
+
+def draft(mid, text, reply_all):
+    """Print the saved draft and its failed checks. Exits 1 when a check fails."""
+    try:
+        out = save_draft(mid, text, reply_all)
+    except RuntimeError as e:
+        sys.exit(f"draft: {e}")
     for ch in out["checks"]:
         if not ch["ok"]:
             print(f"check failed: {ch['name']}: {ch['detail']}")
     print(("draft saved: " if out["ok"] else "draft saved, checks failed: ") + (out.get("link") or out.get("draft_id") or ""))
     if not out["ok"]:
         sys.exit(1)
+
+
+def draft_json(mid, text, reply_all):
+    """`draft ID --file PATH [--all] --json`: one action result line; exit 0 saved, 1 checks failed or refused, 2 error."""
+    if not text:
+        return crow_lib.action_result(False, "draft", mid, "the reply is empty", 1)
+    try:
+        conf()
+        out = save_draft(mid, text, reply_all)
+    except SystemExit:
+        return crow_lib.action_result(False, "draft", mid, "not signed in: run crow-today login", 2)
+    except RuntimeError as e:
+        return crow_lib.action_result(False, "draft", mid, f"draft refused: {e}", 1)
+    except Exception as e:
+        return crow_lib.action_result(False, "draft", mid, f"draft failed: {e}", 2)
+    bad = [f"{ch['name']}: {ch['detail']}" for ch in out["checks"] if not ch["ok"]]
+    if bad:
+        return crow_lib.action_result(False, "draft", mid, "draft saved in Outlook, checks failed: " + "; ".join(bad), 1)
+    return crow_lib.action_result(True, "draft", mid, "draft saved in Outlook Drafts, nothing sent", 0)
+
+
+def draft_text(a):
+    """The reply text: --file PATH when given, stdin otherwise."""
+    if "--file" in a:
+        i = a.index("--file")
+        if i + 1 >= len(a):
+            sys.exit("draft: --file needs a path")
+        with open(a[i + 1]) as fh:
+            return fh.read().strip()
+    return sys.stdin.read().strip()
 
 
 def fetch(c):
@@ -333,6 +402,13 @@ def main():
         if not rest:
             sys.exit(crow_lib.action_result(False, a[0], "", "give a mail id", 1))
         sys.exit(act_json(a[0], rest[0]))
+    if a[:1] in (["thread"], ["draft"]) and "--json" in a:
+        rest = [x for i, x in enumerate(a[1:], 1) if not x.startswith("--") and a[i - 1] != "--file"]
+        if not rest:
+            sys.exit(crow_lib.action_result(False, a[0], "", "give a mail id", 1))
+        if a[0] == "thread":
+            sys.exit(thread_json(rest[0]))
+        sys.exit(draft_json(rest[0], draft_text(a), "--all" in a))
     c = conf()
     TZ = c.get("timezone", TZ)
     if a[:1] == ["login"]:
@@ -344,7 +420,7 @@ def main():
     if a[:1] == ["thread"]:
         return thread(c, a[1])
     if a[:1] == ["draft"]:
-        return draft(a[1], sys.stdin.read().strip(), "--all" in a)
+        return draft(a[1], draft_text(a), "--all" in a)
     if a[:1] != ["json"]:
         sys.exit(__doc__)
     if "-f" not in a and os.path.exists(CACHE) and time.time() - os.path.getmtime(CACHE) < TTL:

@@ -96,6 +96,8 @@ func (s *Server) routeLive(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/dispatch/{run}/retry", s.retryRun)
 	mux.HandleFunc("POST /api/today/{id}/done", s.mail("done"))
 	mux.HandleFunc("POST /api/today/{id}/snooze", s.mail("snooze"))
+	mux.HandleFunc("GET /api/today/{id}/thread", s.mailThread)
+	mux.HandleFunc("POST /api/today/{id}/draft", s.mailDraft)
 }
 
 // errStale answers 409 when the section a target is checked against has no fresh data.
@@ -500,30 +502,114 @@ func (s *Server) retryRun(w http.ResponseWriter, r *http.Request) {
 	s.Refresh("dispatch")
 }
 
+// todayMail checks the mail id is listed in Today (important or flagged) and writes the
+// error reply when it is not.
+func (s *Server) todayMail(w http.ResponseWriter, id string) bool {
+	m, err := s.live("today")
+	if err != nil {
+		liveFail(w, err, http.StatusNotFound)
+		return false
+	}
+	for _, key := range []string{"important", "flagged"} {
+		for _, x := range rows(m, key) {
+			if str(x, "id") == id {
+				return true
+			}
+		}
+	}
+	fail(w, http.StatusNotFound, fmt.Sprintf("no mail %q in Today", id))
+	return false
+}
+
 func (s *Server) mail(action string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !decode(w, r, &struct{}{}, true) {
 			return
 		}
 		id := r.PathValue("id")
-		m, err := s.live("today")
-		if err != nil {
-			liveFail(w, err, http.StatusNotFound)
-			return
-		}
-		found := false
-		for _, key := range []string{"important", "flagged"} {
-			for _, x := range rows(m, key) {
-				found = found || str(x, "id") == id
-			}
-		}
-		if !found {
-			fail(w, http.StatusNotFound, fmt.Sprintf("no mail %q in Today", id))
+		if !s.todayMail(w, id) {
 			return
 		}
 		s.runAction(w, LiveAction{Action: action, Target: id}, nil, "crow-today", action, id, "--json")
 		s.Refresh("today")
 	}
+}
+
+// mailThread is GET /api/today/{id}/thread: the mail's thread from crow-today, newest first.
+func (s *Server) mailThread(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if !s.todayMail(w, id) {
+		return
+	}
+	if s.o.Script == nil {
+		fail(w, http.StatusServiceUnavailable, "no script runner (CROW_ENGINE unset)")
+		return
+	}
+	out, err := s.o.Script(nil, "crow-today", "thread", id, "--json")
+	var t struct {
+		OK       bool             `json:"ok"`
+		Error    string           `json:"error"`
+		Subject  string           `json:"subject"`
+		Messages []map[string]any `json:"messages"`
+	}
+	if jerr := json.Unmarshal(lastLineOf(out), &t); jerr != nil || !t.OK {
+		msg := "crow-today thread: no reply"
+		switch {
+		case t.Error != "":
+			msg = t.Error
+		case err != nil:
+			msg = err.Error()
+		}
+		fail(w, http.StatusBadGateway, msg)
+		return
+	}
+	if t.Messages == nil {
+		t.Messages = []map[string]any{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"subject": t.Subject, "messages": t.Messages})
+}
+
+// MailDraft is the body of POST /api/today/{id}/draft.
+type MailDraft struct {
+	Text string `json:"text"`
+	All  bool   `json:"all"`
+}
+
+// mailDraft is POST /api/today/{id}/draft: saves the reply as an Outlook draft through
+// crow-today (crow-mail-draft checks run). Nothing is sent.
+func (s *Server) mailDraft(w http.ResponseWriter, r *http.Request) {
+	var b MailDraft
+	if !decode(w, r, &b, false) {
+		return
+	}
+	if strings.TrimSpace(b.Text) == "" {
+		fail(w, http.StatusBadRequest, "text: the reply is empty")
+		return
+	}
+	id := r.PathValue("id")
+	if !s.todayMail(w, id) {
+		return
+	}
+	f, err := os.CreateTemp(s.o.StateDir, "mail-draft-*.txt")
+	if err == nil {
+		_, err = f.WriteString(b.Text)
+		if cerr := f.Close(); err == nil {
+			err = cerr
+		}
+	}
+	if f != nil {
+		defer os.Remove(f.Name())
+	}
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "draft text not written: "+err.Error())
+		return
+	}
+	args := []string{"draft", id, "--file", f.Name(), "--json"}
+	if b.All {
+		args = append(args, "--all")
+	}
+	s.runAction(w, LiveAction{Action: "draft", Target: id}, nil, "crow-today", args...)
+	s.Refresh("today")
 }
 
 // result is the action result line of a --json script (script action.schema.json) or

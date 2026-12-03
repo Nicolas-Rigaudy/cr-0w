@@ -207,6 +207,28 @@ function fixtureActions(data: LiveData, bodies: Map<SectionName, SectionBody>, n
       set('today', { ...t, important: t.important.filter((m) => m.id !== id), flagged: t.flagged.filter((m) => m.id !== id) })
       return reply(verb, id)
     },
+    async mailThread(id) {
+      const t = data.today as { important: Array<{ id: string; subject: string; from?: string }>; flagged: Array<{ id: string; subject: string; from?: string }> }
+      const m = [...t.important, ...t.flagged].find((x) => x.id === id)
+      if (!m) throw new ApiError(404, `no mail ${id}`)
+      const who = m.from ?? 'Sender'
+      const addr = `${who.toLowerCase().replace(/[^a-z]+/g, '.')}@example.com`
+      return {
+        subject: `Re: ${m.subject}`,
+        messages: [
+          { at: '2026-12-02T16:40:00Z', from: who, address: addr, to: 'Owner', cc: 'Ops',
+            body: `Bonjour,\n\nPetit rappel sur « ${m.subject} ». Il nous faut ta validation avant vendredi : montant 4 200 €, échéance le 06/12.\n\nMerci,\n${who}` },
+          { at: '2026-11-28T09:12:00Z', from: 'Owner', address: 'owner@example.com', to: who, cc: '',
+            body: `Bonjour,\n\nJe regarde ça la semaine prochaine.\n\n> Le 27/11, ${who} a écrit :\n> Peux-tu valider « ${m.subject} » ?\n\nBonne journée` },
+        ],
+      }
+    },
+    async mailDraft(id, text, all) {
+      const t = data.today as { important: Array<{ id: string }>; flagged: Array<{ id: string }> }
+      if (![...t.important, ...t.flagged].some((m) => m.id === id)) throw new ApiError(404, `no mail ${id}`)
+      if (!text.trim()) throw new ApiError(400, 'text: the reply is empty')
+      return reply('draft', id, { text, message: `draft saved in Outlook Drafts${all ? ' (reply all)' : ''}, nothing sent` })
+    },
     async routine(unit, verb, account) {
       if (!/^crow-[a-z0-9-]+\.timer$/.test(unit)) throw new ApiError(404, `no routine ${unit}`)
       return reply(`routine_${verb}`, unit, account ? { account } : {})

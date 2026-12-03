@@ -7,7 +7,7 @@ import type { InboxItem } from '../data/types'
 import { DataContext } from '../data/useData'
 import { EMPTY, type CardState } from '../ui/askCards'
 import { Desk } from './Desk'
-import { AskCardList, Inbox } from './Inbox'
+import { AskCardList, Inbox, ReplyBox, Thread, type MailState } from './Inbox'
 
 const snapshot = async (): Promise<Snapshot> => {
   const box: { s?: Snapshot } = {}
@@ -230,5 +230,41 @@ describe('crow ask cards (item_349, option A)', () => {
     const html = cards(EMPTY, false)
     expect(html).toContain('role="radiogroup"')
     expect(html).not.toContain('role="checkbox"')
+  })
+})
+
+describe('Mail in the Inbox (item_224)', () => {
+  const state = (over: Partial<MailState> = {}): MailState => ({
+    thread: undefined, error: undefined, text: '', setText() {}, all: false, setAll() {}, busy: false, save: async () => {}, note: null, ...over,
+  })
+  it('reads the thread newest first, opens the newest and dims quoted lines', async () => {
+    const t = await fixtureSource().actions.mailThread('mail-1')
+    const html = renderToStaticMarkup(<Thread m={state({ thread: t })} />)
+    expect(html).toContain('aria-label="Thread"')
+    expect((html.match(/class="mmsg/g) ?? []).length).toBe(t.messages.length)
+    expect(html).toContain('class="mmsg on"')
+    expect(html).toContain(`<b>${t.messages[0].from}</b>`)
+    expect(html).toContain('aria-expanded="false"')
+  })
+  it('splits quoted lines into a blockquote', () => {
+    const t = { subject: 's', messages: [{ at: '2026-12-01T09:00:00Z', from: 'A', address: 'a@x', to: 'me', cc: '', body: 'Oui.\n> avant\n> encore' }] }
+    const html = renderToStaticMarkup(<Thread m={state({ thread: t })} />)
+    expect(html).toContain('Oui.<blockquote>&gt; avant\n&gt; encore</blockquote>')
+  })
+  it('shows loading and error states', () => {
+    expect(renderToStaticMarkup(<Thread m={state()} />)).toContain('Reading the thread')
+    expect(renderToStaticMarkup(<Thread m={state({ error: 'boom' })} />)).toContain('role="alert"')
+  })
+  it('keeps the reply editable with reply all and the saved note', () => {
+    const html = renderToStaticMarkup(<ReplyBox m={state({ text: 'Merci', note: { id: 'mail-1', ok: true, text: 'draft saved in Outlook Drafts, nothing sent' } })} />)
+    expect(html).toContain('aria-label="Reply"')
+    expect(html).toContain('>Merci</textarea>')
+    expect(html).toContain('Reply all')
+    expect(html).toContain('role="status"')
+  })
+  it('saves a draft in the fixtures and refuses an empty one', async () => {
+    const act = fixtureSource().actions
+    await expect(act.mailDraft('mail-1', 'Merci', true)).resolves.toMatchObject({ message: expect.stringContaining('reply all') })
+    await expect(act.mailDraft('mail-1', ' ', false)).rejects.toThrow()
   })
 })

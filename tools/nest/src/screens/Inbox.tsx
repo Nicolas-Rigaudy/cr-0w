@@ -1,7 +1,7 @@
 import { createContext, Fragment, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ApiError } from '../data/api'
 import { answerOf, designOf, doneToday, inboxTag, isDesign, isFyi, kindOf, kindWord, KINDS, type AnswerRow, type Design, type InboxKind } from '../data/inbox'
-import type { Mail } from '../data/live'
+import type { Mail, MailThread } from '../data/live'
 import type { GateChoice, GateQuestion, InboxItem, InboxVerb, Mission } from '../data/types'
 import { useSource, type Snapshot } from '../data/useData'
 import type { WorkItem } from '../data/work'
@@ -108,6 +108,46 @@ function useQuestions(r: InboxItem | undefined) {
   return qs.key === key ? qs.list : []
 }
 
+// Mail in the Inbox (item_224): the thread, newest first, and a reply draft kept per mail
+// while the screen is open. Save draft writes it to Outlook Drafts; nothing is sent.
+function useMail(m: Mail | undefined) {
+  const act = useSource().actions
+  const id = m?.id ?? ''
+  const [thread, setThread] = useState<{ id: string; t?: MailThread; error?: string }>({ id: '' })
+  const [texts, setTexts] = useState<Record<string, string>>({})
+  const [all, setAll] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState<{ id: string; ok: boolean; text: string } | null>(null)
+  useEffect(() => {
+    if (!id || thread.id === id) return
+    let live = true
+    setThread({ id })
+    act.mailThread(id).then((t) => { if (live) setThread({ id, t }) },
+      (e: unknown) => { if (live) setThread({ id, error: e instanceof Error ? e.message : String(e) }) })
+    return () => { live = false }
+  }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const text = texts[id] ?? ''
+  const save = async () => {
+    if (!id || !text.trim() || busy) return
+    setBusy(true)
+    setNote(null)
+    try {
+      const r = await act.mailDraft(id, text, all)
+      setNote({ id, ok: true, text: r.message ?? 'Draft saved in Outlook Drafts. Nothing was sent.' })
+    } catch (e) {
+      setNote({ id, ok: false, text: e instanceof Error ? e.message : String(e) })
+    } finally {
+      setBusy(false)
+    }
+  }
+  return {
+    thread: thread.id === id ? thread.t : undefined, error: thread.id === id ? thread.error : undefined,
+    text, setText: (t: string) => setTexts((x) => ({ ...x, [id]: t })), all, setAll, busy, save,
+    note: note?.id === id ? note : null,
+  }
+}
+export type MailState = ReturnType<typeof useMail>
+
 function useInbox(snap: Snapshot, refresh: () => Promise<void>) {
   const { inbox, missions } = snap
   const act = useSource().actions
@@ -189,7 +229,8 @@ function useInbox(snap: Snapshot, refresh: () => Promise<void>) {
     target: [['mail', m.subject]], note: 'Changes the Outlook flag only; nothing is sent.', ok: verb === 'done' ? 'Done' : 'Snooze',
     run: async () => { await act.mail(m.id, verb); await refresh() },
   })
-  return { filter, setFilter, rows, shown, done, fyis, count, sel: picked?.key, setSel, picked, q, a, design, opts, chosen, setChoice, cardMode, cards, answer, review, open, setOpen, step, missions, line, hide, flag, sheet, setSheet }
+  const mail = useMail(picked?.kind === 'mail' ? picked.item : undefined)
+  return { filter, setFilter, rows, shown, done, fyis, count, sel: picked?.key, setSel, picked, q, a, design, opts, chosen, setChoice, cardMode, cards, answer, review, open, setOpen, step, missions, line, hide, flag, mail, sheet, setSheet }
 }
 type I = ReturnType<typeof useInbox>
 
@@ -281,7 +322,7 @@ function Chips({ i }: { i: I }) {
 // ---- reader ----
 function Route({ i }: { i: I }) {
   const p = i.picked!
-  if (p.kind === 'mail') return <div className="route">→ changes the Outlook flag only · nothing is sent</div>
+  if (p.kind === 'mail') return <div className="route">→ Save draft goes to Outlook Drafts · Done and Snooze change the flag · nothing is sent</div>
   if (p.kind === 'prompt') return <div className="route">→ opens the waiting {p.item.kind}</div>
   if (isAsk(p.item)) return <div className="route">→ answer goes to the asking session · kept for crow ask wait if it closed</div>
   const m = i.missions.find((x) => x.id === p.item.mission)
@@ -292,10 +333,14 @@ function Answer({ i }: { i: I }) {
   const p = i.picked!
   if (p.kind === 'mail') {
     return (
-      <div className="btnrow">
-        <button type="button" className="btn p" onClick={() => i.flag(p.item, 'done')}>Done</button>
-        <button type="button" className="btn" onClick={() => i.flag(p.item, 'snooze')}>Snooze</button>
-      </div>
+      <>
+        <ReplyBox m={i.mail} />
+        <div className="btnrow">
+          <button type="button" className="btn p" onClick={() => void i.mail.save()} disabled={i.mail.busy || !i.mail.text.trim()} aria-busy={i.mail.busy}>{i.mail.busy ? 'Saving…' : 'Save draft'}</button>
+          <button type="button" className="btn" onClick={() => i.flag(p.item, 'done')}>Done</button>
+          <button type="button" className="btn" onClick={() => i.flag(p.item, 'snooze')}>Snooze</button>
+        </div>
+      </>
     )
   }
   if (p.kind === 'prompt') return <div className="btnrow"><Link className="btn p" href={workHref(p.item)}>Open</Link></div>
@@ -363,7 +408,7 @@ function Reader({ i, back }: { i: I; back?: () => void }) {
 
 function Body({ i }: { i: I }) {
   const p = i.picked!
-  if (p.kind === 'mail') return <div className="body">from {p.item.from ?? 'unknown'}{p.item.scope && <> · {p.item.scope} mailbox</>}. Crow does not read the body yet. Open it in Outlook.</div>
+  if (p.kind === 'mail') return <Thread m={i.mail} />
   if (p.kind === 'prompt') return <div className="body">{p.item.why ?? 'Waiting on you.'}</div>
   const r = i.a.item ?? p.item
   const { q, choices } = i.opts
@@ -388,6 +433,63 @@ function Body({ i }: { i: I }) {
         </>
       )}
     </>
+  )
+}
+
+// ---- mail (item_224): the thread, newest first, and the reply box ----
+const QUOTE = /^\s*>/
+function MailBody({ text }: { text: string }) {
+  // Quoted lines (> ...) are dimmed; the rest keeps its line breaks.
+  const parts: { q: boolean; text: string }[] = []
+  for (const l of text.split('\n')) {
+    const q = QUOTE.test(l)
+    const last = parts[parts.length - 1]
+    if (last && last.q === q) last.text += '\n' + l
+    else parts.push({ q, text: l })
+  }
+  return <div className="mbody">{parts.map((x, n) => x.q ? <blockquote key={n}>{x.text}</blockquote> : <Fragment key={n}>{x.text}</Fragment>)}</div>
+}
+
+export function Thread({ m }: { m: MailState }) {
+  const [open, setOpen] = useState<Set<number>>(new Set([0]))
+  if (m.error) return <div className="err" role="alert">Thread not readable: {m.error}</div>
+  if (!m.thread) return <div className="sm">Reading the thread…</div>
+  const msgs = m.thread.messages
+  if (!msgs.length) return <div className="sm">The thread is empty.</div>
+  const flip = (n: number) => setOpen((s) => { const x = new Set(s); if (x.has(n)) x.delete(n); else x.add(n); return x })
+  return (
+    <div className="mthread" aria-label="Thread">
+      {msgs.map((x, n) => {
+        const on = open.has(n)
+        const at = valid(x.at) ? new Date(x.at).toLocaleString(undefined, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''
+        return (
+          <article key={n} className={`mmsg${on ? ' on' : ''}`}>
+            <button type="button" className="mh" aria-expanded={on} onClick={() => flip(n)}>
+              <b>{x.from || x.address || 'unknown'}</b>
+              <span className="tm num">{at}</span>
+              {!on && <span className="mpeek">{x.body.split('\n').filter((l) => l.trim() && !QUOTE.test(l)).join(' ')}</span>}
+            </button>
+            {on && (
+              <>
+                <div className="mto sm">to {x.to || 'me'}{x.cc && <> · cc {x.cc}</>}</div>
+                <MailBody text={x.body} />
+              </>
+            )}
+          </article>
+        )
+      })}
+    </div>
+  )
+}
+
+export function ReplyBox({ m }: { m: MailState }) {
+  return (
+    <div className="mreply">
+      <textarea className="inote mtext" rows={5} placeholder="Reply (saved as an Outlook draft)" aria-label="Reply"
+        value={m.text} onChange={(e) => m.setText(e.target.value)} disabled={m.busy} />
+      <label className="mall sm"><input type="checkbox" checked={m.all} onChange={(e) => m.setAll(e.target.checked)} disabled={m.busy} /> Reply all</label>
+      {m.note && <div className={m.note.ok ? 'ok sm' : 'err'} role={m.note.ok ? 'status' : 'alert'}>{m.note.text}</div>}
+    </div>
   )
 }
 
@@ -538,7 +640,13 @@ interface Act { key: string; label: string; tone?: 'p' | 'x'; run?: () => void; 
 export function actionsOf(i: I): { main: Act[]; more: Act[] } {
   const p = i.picked
   if (!p) return { main: [], more: [] }
-  if (p.kind === 'mail') return { main: [{ key: 'done', label: 'Done', tone: 'p', run: () => i.flag(p.item, 'done') }, { key: 'snooze', label: 'Snooze', run: () => i.flag(p.item, 'snooze') }], more: [] }
+  if (p.kind === 'mail') {
+    return {
+      main: [{ key: 'draft', label: i.mail.busy ? 'Saving…' : 'Save draft', tone: 'p', run: () => void i.mail.save(), off: !i.mail.text.trim() },
+        { key: 'done', label: 'Done', run: () => i.flag(p.item, 'done') }],
+      more: [{ key: 'snooze', label: 'Snooze', run: () => i.flag(p.item, 'snooze') }],
+    }
+  }
   if (p.kind === 'prompt') return { main: [{ key: 'open', label: 'Open', tone: 'p', href: workHref(p.item) }], more: [] }
   const item = i.a.item
   // A crow ask has no mission: it answers through /api/asks.
@@ -656,6 +764,7 @@ function GReader({ i, back }: { i: I; back?: () => void }) {
       <div className="foot">
         {i.a.error && <div className="err" role="alert">{i.a.error}</div>}
         {i.a.newer && <div className="stale" role="alert"><b>THE MISSION MOVED ON, NOW V{i.a.mission?.version}</b><span className="sm">Your text is kept.</span></div>}
+        {p.kind === 'mail' && <ReplyBox m={i.mail} />}
         {p.kind === 'ask' && i.a.item && !i.cardMode && (
           <input className="inote" placeholder="Change or note (optional)" aria-label="Change or note"
             value={i.a.text} onChange={(e) => i.a.setText(e.target.value)} disabled={i.a.busy} />
@@ -672,7 +781,7 @@ function GReader({ i, back }: { i: I; back?: () => void }) {
 
 function GRoute({ i }: { i: I }) {
   const p = i.picked!
-  if (p.kind === 'mail') return <span className="route">Changes the Outlook flag only. Nothing is sent.</span>
+  if (p.kind === 'mail') return <span className="route">Save draft goes to Outlook Drafts. Nothing is sent.</span>
   if (p.kind === 'prompt') return <span className="route">Opens the waiting {p.item.kind}.</span>
   if (isAsk(p.item)) return <span className="route">The answer goes to the asking session, kept for crow ask wait if it closed.</span>
   const m = i.missions.find((x) => x.id === p.item.mission)

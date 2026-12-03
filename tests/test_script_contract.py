@@ -302,6 +302,39 @@ def test_today_action_without_graph_is_an_error(hub, env):
     assert d["action"] == "snooze"
 
 
+
+def test_today_draft_json(hub, env, tmp_path):
+    empty = tmp_path / "empty.txt"
+    empty.write_text("  \n")
+    d = action_of(run(hub, "crow-today", "draft", "m1", "--file", str(empty), "--json", env=env), 1)
+    assert d["action"] == "draft" and d["target"] == "m1" and "empty" in d["message"]
+    body = tmp_path / "reply.txt"
+    body.write_text("Bonjour")
+    d = action_of(run(hub, "crow-today", "draft", "m1", "--file", str(body), "--all", "--json", env=env), 2)
+    assert d["target"] == "m1"
+
+
+def test_today_thread_json(hub, env, monkeypatch):
+    r = run(hub, "crow-today", "thread", "m1", "--json", env=env)
+    d = json.loads(r.stdout)
+    assert r.returncode == 2 and d["ok"] is False and d["error"]
+    monkeypatch.setenv("CROW_HOME", str(hub[0]))
+    ct = module("crow_today_thread", BIN / "crow-today")
+    monkeypatch.setattr(ct, "conf", dict)
+    monkeypatch.setattr(ct, "access", lambda c: "tok")
+    pages = {"/me/messages/m1?$select=conversationId,subject": {"conversationId": "c1", "subject": "Re: box"}}
+    msg = lambda at, who: {"receivedDateTime": at, "from": {"emailAddress": {"name": who, "address": who + "@x.fr"}},
+                           "toRecipients": [{"emailAddress": {"address": "me@x.fr"}}], "body": {"content": " hi\n"}}
+    monkeypatch.setattr(ct, "get", lambda tok, path, h=None: pages.get(path) or {"value": [msg("2026-12-01T09:00:00Z", "A"),
+                                                                                         msg("2026-12-02T09:00:00Z", "B")]})
+    printed = []
+    monkeypatch.setattr("builtins.print", lambda s, *a, **k: printed.append(s))
+    assert ct.thread_json("m1") == 0
+    d = json.loads(printed[0])
+    assert d["ok"] and d["subject"] == "Re: box" and [m["from"] for m in d["messages"]] == ["B", "A"]
+    assert d["messages"][0] == {"at": "2026-12-02T09:00:00Z", "from": "B", "address": "B@x.fr", "to": "me@x.fr",
+                                "cc": "", "body": "hi"}
+
 @pytest.mark.parametrize("name", ["action_ok", "action_refused"])
 def test_action_fixtures(name):
     assert not errors("action", load(FIX / f"{name}.json"))

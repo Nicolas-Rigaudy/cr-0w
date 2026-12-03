@@ -332,3 +332,65 @@ func TestLiveScriptRefusal(t *testing.T) {
 		t.Errorf("status %d log %+v", w.Code, evs)
 	}
 }
+
+// item_224: the thread route passes crow-today's thread through; the draft route writes the
+// text to a temp file, runs crow-today draft once, logs the action and removes the file.
+func TestMailThreadAndDraft(t *testing.T) {
+	s, calls, _ := liveServer(t, func(c scriptCall) ([]byte, error) {
+		return []byte(`{"schema":1,"ok":true,"subject":"Re: box","messages":[{"at":"2026-12-02T09:00:00Z","from":"B","body":"hi"}]}`), nil
+	})
+	w := do(t, s, call{path: "/api/today/mail-1/thread"})
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"subject":"Re: box"`) || strings.Contains(w.Body.String(), `"ok"`) {
+		t.Fatalf("thread: %d %s", w.Code, w.Body)
+	}
+	if c := (*calls)[0]; c.Name != "crow-today" || strings.Join(c.Args, " ") != "thread mail-1 --json" {
+		t.Errorf("thread ran %s %q", c.Name, c.Args)
+	}
+	if w := do(t, s, call{path: "/api/today/mail-9/thread"}); w.Code != 404 {
+		t.Errorf("unknown mail thread: %d", w.Code)
+	}
+
+	s, calls, log := liveServer(t, nil)
+	s.o.StateDir = t.TempDir()
+	var text string
+	s.o.Script = func(env []string, name string, args ...string) ([]byte, error) {
+		*calls = append(*calls, scriptCall{env, name, args})
+		b, err := os.ReadFile(args[3])
+		text = string(b)
+		return []byte(`{"schema":1,"ok":true,"action":"draft","target":"mail-2","message":"draft saved in Outlook Drafts, nothing sent","code":0}`), err
+	}
+	if w := do(t, s, post("/api/today/mail-2/draft", `{"text":"Bonjour,\nOK pour moi.","all":true}`)); w.Code != 200 {
+		t.Fatalf("draft: %d %s", w.Code, w.Body)
+	}
+	c := (*calls)[0]
+	if c.Name != "crow-today" || len(c.Args) != 6 || c.Args[0] != "draft" || c.Args[1] != "mail-2" || c.Args[2] != "--file" ||
+		c.Args[4] != "--json" || c.Args[5] != "--all" || filepath.Dir(c.Args[3]) != s.o.StateDir {
+		t.Errorf("draft ran %s %q", c.Name, c.Args)
+	}
+	if text != "Bonjour,\nOK pour moi." {
+		t.Errorf("draft text %q", text)
+	}
+	if _, err := os.Stat(c.Args[3]); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("temp file left: %v", err)
+	}
+	if evs := logLines(t, log); len(evs) != 1 || evs[0].Action != "draft" || evs[0].Target != "mail-2" || !evs[0].OK {
+		t.Errorf("log = %+v", evs)
+	}
+}
+
+// item_224: a draft that fails its checks answers 409; an empty or unknown one runs nothing.
+func TestMailDraftRefused(t *testing.T) {
+	s, _, _ := liveServer(t, func(c scriptCall) ([]byte, error) {
+		return []byte(`{"schema":1,"ok":false,"action":"draft","target":"mail-1","message":"checks failed","code":1}`), exitOne(t)
+	})
+	s.o.StateDir = t.TempDir()
+	if w := do(t, s, post("/api/today/mail-1/draft", `{"text":"x"}`)); w.Code != 409 {
+		t.Errorf("checks failed: %d %s", w.Code, w.Body)
+	}
+	for _, c := range []call{post("/api/today/mail-1/draft", `{"text":"  "}`), post("/api/today/mail-9/draft", `{"text":"x"}`)} {
+		s, calls, _ := liveServer(t, nil)
+		if w := do(t, s, c); w.Code != 400 && w.Code != 404 || len(*calls) != 0 {
+			t.Errorf("%s: %d, ran %v", c.body, w.Code, *calls)
+		}
+	}
+}
