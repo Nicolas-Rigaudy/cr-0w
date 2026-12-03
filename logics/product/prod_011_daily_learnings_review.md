@@ -6,6 +6,7 @@
 > Related task: `task_037_orchestrate_the_daily_learnings_review`
 > Related architecture: (none yet)
 > Reminder: Update status, linked refs, scope, decisions, success signals, and open questions when you edit this doc.
+> Indicators reviewed: 2026-12-03 15:11:47
 
 # Overview
 One daily list of what crow learned, auto-applied when small, approved by the owner when big, then planned and launched.
