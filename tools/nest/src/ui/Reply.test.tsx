@@ -25,6 +25,12 @@ describe('shared Reply (item_287)', () => {
     expect(you).toContain('<div class="rl-bub"><p>**not bold**</p></div>')
   })
 
+  it('renders a table in a scroll box with inline marks and alignment (item_341)', () => {
+    const html = renderToStaticMarkup(<Reply text={'| A | B |\n|---|--:|\n| **x** | `y` |'} />)
+    expect(html).toContain('<div class="tbl"><table><thead><tr><th>A</th><th style="text-align:right">B</th></tr></thead>')
+    expect(html).toContain('<td><b>x</b></td><td style="text-align:right"><code>y</code></td>')
+  })
+
   it('hides an opener whose closer has not streamed in yet', () => {
     expect(partialText('Done. **Where Desk')).toBe('Done. Where Desk')
     expect(partialText('Run `crow rep')).toBe('Run crow rep')

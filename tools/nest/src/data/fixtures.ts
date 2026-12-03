@@ -370,7 +370,7 @@ export const CHAT: Entry[] = [
   { at: at('15:59'), id: 'e2', role: 'assistant', text: 'Clear. On the phone you get every word I write, no diffs or logs.\n\nWhat changes:\n- Tap a session: its chat opens\n- Replies show in full, line breaks kept\n- Tool calls fold to one line, tap to open\n- The box at the bottom talks to that session' },
   { at: at('16:01'), id: 'e3', role: 'user', text: 'show me how it looks in nest' },
   ...['Bash', 'Read', 'Edit', 'Bash', 'Read', 'Edit', 'Bash', 'Read', 'Edit'].flatMap((n, i) => tool(`u${i}`, '16:02', n)),
-  { at: at('16:06'), id: 'e4', role: 'assistant', text: 'Agenda modern is updated: reminder card, +38 -6.\n\nPublish now or continue with Reports?' },
+  { at: at('16:06'), id: 'e4', role: 'assistant', text: 'Agenda modern is updated: reminder card, +38 -6.\n\n| Screen | State | Diff | Theme | Notes |\n|---|---|--:|---|---|\n| Agenda | **built** | +38 -6 | modern | reminder card, next meeting pinned at the top of the day column |\n| Reports | open | 0 | modern | waits for the Agenda publish |\n\nPublish now or continue with Reports?' },
 ]
 
 // Pages over one in-memory list per target: the cursor is the count already read.

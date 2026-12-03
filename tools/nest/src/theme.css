@@ -1044,6 +1044,12 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
 .chat-cv .li { display: flex; gap: 0.6em; margin: 0 0 2px; }
 .chat-cv .msg .li + :not(.li) { margin-top: 6px; }
 .chat-cv .li > b { flex: none; min-width: 1em; color: #a6da95; font-weight: 500; }
+.chat-cv .msg .tbl { margin: 0 0 6px; max-width: 100%; overflow-x: auto; }
+.chat-cv .msg .tbl:last-child { margin-bottom: 0; }
+.chat-cv .msg table { border-collapse: collapse; font-size: 12.5px; overflow-wrap: normal; }
+.chat-cv .msg :is(th, td) { padding: 3px 10px; border: 1px solid var(--line); text-align: left; vertical-align: top; white-space: nowrap; }
+.chat-cv .msg th { font-weight: 600; background: rgba(24, 25, 38, 0.5); }
+.chat-cv .msg tbody tr:nth-child(even) td { background: rgba(24, 25, 38, 0.25); }
 .chat-cv .who { font: 600 10.5px var(--font-head); letter-spacing: 0.06em; text-transform: uppercase; color: #8087a2; display: flex; gap: 6px; margin-bottom: -6px; }
 .chat-cv .who.r { align-self: flex-end; }
 :is(.chat-cv, .desk) .dlv { align-self: flex-end; display: flex; gap: 8px; align-items: center; margin-top: -6px; font-size: 11px; color: var(--dim); }
@@ -1192,6 +1198,10 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
   .rl-bub .li { display: flex; gap: 0.6em; margin: 0 0 2px; }
   .rl-bub .li + :not(.li) { margin-top: 6px; }
   .rl-bub .li > b { flex: none; min-width: 1em; color: var(--c-d); font-weight: 500; }
+  .rl-bub .tbl { margin: 0 0 6px; max-width: 100%; overflow-x: auto; }
+  .rl-bub table { border-collapse: collapse; font-size: 11.5px; overflow-wrap: normal; }
+  .rl-bub :is(th, td) { padding: 2px 8px; border: 1px solid var(--line); text-align: left; vertical-align: top; white-space: nowrap; }
+  .rl-bub th { font-weight: 600; background: rgba(127, 127, 127, 0.14); }
   .rl-msg.tool, .rl-msg.note { align-self: center; font-size: 11px; color: var(--sub); }
   .rl-msg.note { overflow-wrap: anywhere; }
   .rl-msg.fresh { align-self: stretch; max-width: none; flex-direction: row; align-items: center; gap: 8px; font-size: 11px; color: var(--sub); }

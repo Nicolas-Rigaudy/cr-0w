@@ -38,6 +38,27 @@ describe('partsOf / spansOf', () => {
     ])
   })
 
+  it('parses a GFM table with alignment, inline marks and short rows (item_341)', () => {
+    expect(partsOf('Status:\n| Item | **State** | n |\n|:---|:---:|---:|\n| `341` | done | 3 |\n| 211 | open |\n\nafter')).toEqual([
+      { t: 'p', text: 'Status:' },
+      { t: 'table', head: ['Item', '**State**', 'n'], align: ['l', 'c', 'r'], rows: [['`341`', 'done', '3'], ['211', 'open', '']] },
+      { t: 'p', text: 'after' },
+    ])
+  })
+
+  it('keeps a table next to a list apart, without outer pipes and with escaped pipes', () => {
+    expect(partsOf('- a\na | b\n--- | ---\nx \\| y | z\n- b')).toEqual([
+      { t: 'li', mark: '•', text: 'a' },
+      { t: 'table', head: ['a', 'b'], align: ['', ''], rows: [['x | y', 'z']] },
+      { t: 'li', mark: '•', text: 'b' },
+    ])
+  })
+
+  it('leaves pipe lines without a separator row, or with a mismatched one, as text', () => {
+    expect(partsOf('| a | b |\n| c | d |')).toEqual([{ t: 'p', text: '| a | b |\n| c | d |' }])
+    expect(partsOf('| a | b |\n| --- |')).toEqual([{ t: 'p', text: '| a | b |\n| --- |' }])
+  })
+
   it('marks bold and inline code, keeps the rest', () => {
     expect(spansOf('run **now** with `crow x` ok')).toEqual([
       { t: 'txt', text: 'run ' }, { t: 'b', text: 'now' }, { t: 'txt', text: ' with ' }, { t: 'code', text: 'crow x' }, { t: 'txt', text: ' ok' },

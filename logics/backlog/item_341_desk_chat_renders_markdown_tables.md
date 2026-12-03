@@ -1,10 +1,10 @@
 ## item_341_desk_chat_renders_markdown_tables - Desk chat renders markdown tables
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
-> Understanding: 90%
-> Confidence: 85%
-> Progress: 0%
+> Status: Done
+> Understanding: 100%
+> Confidence: 95%
+> Progress: 100%
 > Complexity: Low
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -57,3 +57,8 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# Outcome (2026-12-03)
+- partsOf parses GFM tables (optional outer pipes, `\|`, alignment, short rows padded); a pipe line without a matching separator row stays text (AC3).
+- Reply.tsx renders them in a `.tbl` scroll box, so every chat that uses Reply gets them (AC1). Styled for the session chat and the butler rail.
+- Headless check with a wide fixture table: laptop 1440 and phone 368, page scrollWidth equals the viewport, table scrolls inside (AC2). vitest 540/540, tsc clean, audit:scroll no clipped content (AC4).

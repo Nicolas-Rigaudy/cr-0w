@@ -55,11 +55,24 @@ export function blocksOf(entries: Entry[]): Block[] {
   return out
 }
 
-// Assistant text as display parts: paragraphs, list lines, code blocks, headings.
+// Assistant text as display parts: paragraphs, list lines, code blocks, headings, tables.
+export type Align = 'l' | 'c' | 'r' | ''
 export type Part =
   | { t: 'p' | 'h'; text: string }
   | { t: 'li'; mark: string; text: string }
   | { t: 'code'; text: string }
+  | { t: 'table'; head: string[]; align: Align[]; rows: string[][] }
+
+// GFM table cells: outer pipes optional, `\|` stays a literal pipe.
+const isRow = (l: string) => /^\s*\|/.test(l) || /[^\\]\|/.test(l)
+function cellsOf(l: string): string[] {
+  let s = l.trim()
+  if (s.startsWith('|')) s = s.slice(1)
+  if (s.endsWith('|') && !s.endsWith('\\|')) s = s.slice(0, -1)
+  return s.split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, '|'))
+}
+const SEP = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/
+const alignOf = (c: string): Align => (c.startsWith(':') ? (c.endsWith(':') ? 'c' : 'l') : c.endsWith(':') ? 'r' : '')
 
 export function partsOf(text: string): Part[] {
   const out: Part[] = []
@@ -74,6 +87,21 @@ export function partsOf(text: string): Part[] {
       while (++i < lines.length && !/^\s*```/.test(lines[i])) code.push(lines[i])
       out.push({ t: 'code', text: code.join('\n') })
       continue
+    }
+    if (isRow(l) && i + 1 < lines.length && SEP.test(lines[i + 1])) {
+      const head = cellsOf(l)
+      const align = cellsOf(lines[i + 1]).map(alignOf)
+      if (align.length === head.length) {
+        flush()
+        const rows: string[][] = []
+        i++
+        while (i + 1 < lines.length && lines[i + 1].trim() && isRow(lines[i + 1])) {
+          const r = cellsOf(lines[++i])
+          rows.push(head.map((_, k) => r[k] ?? ''))
+        }
+        out.push({ t: 'table', head, align, rows })
+        continue
+      }
     }
     const h = /^#{1,6}\s+(.*)$/.exec(l)
     const li = /^(\s*)([-*•]|\d+[.)])\s+(.*)$/.exec(l)
