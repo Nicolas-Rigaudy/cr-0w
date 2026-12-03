@@ -1,10 +1,10 @@
 ## item_354_markdown_and_pdf_doc_viewer_in_the_nest_inbox - Markdown and PDF doc viewer in the Nest Inbox
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0
+> Progress: 80
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -55,6 +55,7 @@
 
 # Notes
 - Split from item_223 on 2026-12-03 (AC3). Show the viewer as shots to the owner before closing (gundam dark).
+- 2026-12-03 build (commit 0696441, live): core `GET /api/doc/<row>[?path=]` serves the row file or one of its artifacts only (403 outside, 404 unknown; mission/doc_test.go, api TestDoc). Nest DocView under Context: tabs per doc, Markdown through the Reports renderer, PDF in a frame plus an open-in-new-tab link. Shots in vault Research/nest-inbox-docs (scripts/doc-inbox-check.mjs, 14 checks pass). AC1/AC2/AC4 done pending owner look at the shots. AC3 open: Approve / Ask for changes are the existing verbs, not yet proven live on a probe mission. Phone browsers may not render a framed PDF: the new-tab link is the fallback.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |

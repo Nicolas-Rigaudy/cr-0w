@@ -38,6 +38,7 @@ Run from `tools/nest` with `PLAYWRIGHT_BROWSERS_PATH` set as above.
 - `node scripts/hero-fit.mjs <out_dir>`: the hero alone at cover, inner, laptop, and laptop/1920 with the chat folded. Use it to check the table fits its frame (`QS='?x=y'` appends a query).
 - `node scripts/hero-idle.mjs`: paints per second at rest. Expect 0 with reduced motion; otherwise the slow tick (rim sweep, working pulse) paints about 10/s. It also blurs then refocuses the window: expect 0 and 0 after blur, the idle rates back after focus. The hero and the rail head stop when the tab is hidden, the window loses focus or they scroll off screen (`src/hero/active.ts`).
 - `node scripts/hero-perf.mjs`: median and max draw time per frame per size. Baseline 2026-11-12 (1.25x grid): laptop about 18 ms, inner and phone about 16 ms. Budget 20 ms; medians drift 1 to 2 ms between runs.
+- `OUT=<vault Research dir> node scripts/doc-inbox-check.mjs`: Inbox doc viewer on the fixture review row (Markdown tab, PDF tab) at 1440x900 and 368x812. It launches full Chromium (`channel: chromium`): the headless shell has no PDF viewer and paints a framed PDF blank. Fixture docs are blob URLs because Chrome refuses `data:` PDFs in a frame.
 
 Overlay rules (`src/hero/declutter.ts`, tests beside it):
 - Every text box over the canvas carries `data-prio` (lower places first). `data-fixed` only blocks, `data-hide` may hide, `data-own` ignores its own planet disc, `data-up` lets the card flip above or dock at the bottom.
