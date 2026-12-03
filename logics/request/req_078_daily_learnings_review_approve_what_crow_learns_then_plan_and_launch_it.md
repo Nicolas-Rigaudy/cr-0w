@@ -31,7 +31,7 @@
 - AC1: One store (local/state/learnings/*.jsonl) holds every learning with source, tier (auto or approve), size (small or big), status and a link to its evidence; `crow learn list|show|approve|reject|revert` works on it.
 - AC2: A daily vault note (Learnings/<date>.md in the crow folder) lists auto-applied changes with a revert and approve-tier items with a check box. The owner can work from the note alone.
 - AC3: Retro writes to the store instead of proposals.md. It auto-applies small local lessons, files big changes as approve items, and runs a deeper pass across recent batches for structural changes (skill, workflow or CLAUDE.md redesigns).
-- AC4: A nexus scan files new peer cards, card changes and issue answers since the last read as approve-tier reuse candidates. Posting to nexus still needs the owner's OK each time.
+- AC4: A nexus scan files new peer cards, card changes and issue answers since the last read as approve-tier reuse candidates. CR-0W's card updates, questions to peers and answers to to:cr-0w issues post on their own after the deny-list check (owner decision 2026-12-03) and show as FYI in the daily note.
 - AC5: A daily review step (in /brief and as /learn) walks the open approve items with AskUserQuestion. Approved small items start as crow dispatch runs (max 2, allowed account, deny-by-default whitelist), approved big items become Logics backlog items, and the step ends with a short plan.
 - AC6: Open items in proposals.md are migrated and the file is retired.
 - AC7: Nest and deck show the same feed once the req_028 inbox core exists (separate later item).

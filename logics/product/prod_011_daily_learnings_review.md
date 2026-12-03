@@ -17,7 +17,7 @@ One daily list of what crow learned, auto-applied when small, approved by the ow
 
 # Non-goals
 - Replacing the req_028 inbox
-- Auto-posting anything to nexus, Teams or mail
+- Auto-posting to Teams or mail (nexus posts go out after the deny-list check)
 - Auto-approving work-repo pushes or merges
 
 # Scope and guardrails
