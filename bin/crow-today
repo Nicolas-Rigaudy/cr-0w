@@ -8,7 +8,7 @@
   crow-today snooze ID [--json]  flag the mail due tomorrow 08:00; Today hides it until then
                        --json prints {schema, ok, action, target, message, code}; exit 0 ok, 1 refused, 2 error
   crow-today thread ID [--json]  print the mail's thread, newest first (sender, date, plain body);
-                       --json prints {schema, ok, subject, messages: [{at, from, address, to, cc, body}]}
+                       --json prints {schema, ok, subject, messages: [{at, from, address, to, cc, body, draft}]}; deleted and junk mail left out
   crow-today draft ID [--all] [--file PATH] [--json] < text   save a reply draft via crow-mail-draft (graph,
                        signature from local/mail.yaml, checks run); never sends. Text from PATH or stdin;
                        --json prints the action result (code 1 when a check fails)
@@ -269,8 +269,12 @@ def thread_data(c, mid):
     tok = access(c)
     m = get(tok, "/me/messages/" + mid + "?$select=conversationId,subject")
     q = urllib.parse.urlencode({"$filter": f"conversationId eq '{m['conversationId']}'",
-                                "$select": "from,toRecipients,ccRecipients,receivedDateTime,body,subject", "$top": "50"})
+                                "$select": "from,toRecipients,ccRecipients,receivedDateTime,body,subject,parentFolderId,isDraft",
+                                "$top": "50"})
     msgs = get(tok, "/me/messages?" + q, {"Prefer": 'outlook.body-content-type="text"'})["value"]
+    # A conversation query also returns deleted and junk mail: drop what the owner removed in Outlook.
+    gone = {get(tok, f"/me/mailFolders/{f}?$select=id")["id"] for f in ("deleteditems", "junkemail")}
+    msgs = [x for x in msgs if x.get("parentFolderId") not in gone]
     msgs.sort(key=lambda x: x.get("receivedDateTime", ""), reverse=True)
     addr = lambda rs: ", ".join(r["emailAddress"].get("name") or r["emailAddress"]["address"] for r in rs or [])
     out = []
@@ -278,7 +282,7 @@ def thread_data(c, mid):
         a = (x.get("from") or {}).get("emailAddress") or {}
         out.append({"at": x.get("receivedDateTime", ""), "from": a.get("name", ""), "address": a.get("address", ""),
                     "to": addr(x.get("toRecipients")), "cc": addr(x.get("ccRecipients")),
-                    "body": (x.get("body") or {}).get("content", "").strip()})
+                    "body": (x.get("body") or {}).get("content", "").strip(), "draft": bool(x.get("isDraft"))})
     return {"subject": m.get("subject") or "", "messages": out}
 
 
