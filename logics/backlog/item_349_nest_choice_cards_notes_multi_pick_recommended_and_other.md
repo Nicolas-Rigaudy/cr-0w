@@ -1,10 +1,10 @@
 ## item_349_nest_choice_cards_notes_multi_pick_recommended_and_other - Nest choice cards: notes, multi pick, recommended and other
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 90%
 > Confidence: 80%
-> Progress: 70%
+> Progress: 100%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -36,6 +36,10 @@
 # AC Traceability
 - request-AC2 -> AC2
 - request-AC6 -> AC1
+- AC1: owner picked option A on 2026-12-02 (vault Research/nest-inbox/item349/).
+- AC2: live 2026-12-03, ask 20261203-094202-cd0d81 (6 options, multi) answered from the phone; picks 1,2 with notes "test", "hello" reached crow ask wait. Built in 2cfc530..eb8e7b9, merged 613ab97.
+- AC3: askCards EMPTY state, nothing preselected; tag only, .opt.rec border removed (askCards.test.ts).
+- AC4: audit:scroll clean; Nest 536 tests, core 353 Go tests passed on the merge.
 
 # Decision framing
 - Product framing: Not needed

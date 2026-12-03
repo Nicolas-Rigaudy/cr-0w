@@ -19,7 +19,7 @@ Agreed with the owner on 2026-12-01 (item_325). Milestones are ordered by goal a
 - Goal: every project shows health, milestone and its next ready items from one source.
 - Scope: `req_075_nest_projects_page_portfolio_roadmap_and_start`: `item_325_rebuild_the_cr_0w_roadmap_from_the_open_threads_order` + `item_324_roadmap_docs_are_kept_current_by_crow_while_it_works` → `item_326_portfolio_data_for_every_project_in_one_script_and_core_section` → `item_330_start_a_session_from_any_ready_row_in_one_click` → `item_329_projects_overview_page_build` → `item_222_nest_project_page_and_planet_click_routing` → `item_327_work_projects_take_their_roadmap_from_jira_and_the_team_roadmap_doc` → `item_331_desk_keeps_done_and_failed_apart` (after the MR session).
 - Exit signal: the Nest Projects page reads the core `portfolio` section and ready order equals roadmap order.
-- Progress: 4/9 closed
+- Progress: 5/9 closed
 
 ## 2 - Finish in-flight work (Now)
 - Goal: nothing left In progress.
