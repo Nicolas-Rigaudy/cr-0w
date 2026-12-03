@@ -21,7 +21,7 @@
 - Design boards show side by side with flip and zoom, as crow-compare does today.
 - Docs and reports read in Nest with a comment per paragraph and approve or change.
 - AskUserQuestion stays in the terminal and stays mirrored in Nest (item_193). Owner decision 2026-12-02: either place can answer. crow ask is for asks too rich for the terminal.
-- Owner 2026-12-03: the Inbox is for bigger things, anything worth an artifact (design boards, docs, reports, plans to approve), and big questions that need a long answer. Small questions stay AskUserQuestion in the terminal.
+- Owner 2026-12-03: the Inbox is for bigger things, anything worth an artifact (design boards, docs, reports, plans to approve), and big questions that need a long answer. Small questions stay AskUserQuestion: answerable from the terminal, from Desk in place, and from the Inbox in place (item_358).
 
 # Context
 - Inbox rows today come from missions only (crow-core `mission/inbox.go`, `crow inbox list|show|answer`). An interactive session has no way in.
@@ -61,6 +61,7 @@
 - `item_351_docs_and_reports_in_an_ask_read_and_comment_in_nest`
 - `item_352_sessions_and_skills_send_rich_asks_through_crow_ask`
 - `item_356_images_in_desk_chat_as_thumbnails_with_zoom` (shares the item_350 zoom viewer)
+- `` (first of the chain)
 - Order: 348, then 349, then 350 and 351 (either order), then 352.
 
 # Executions
