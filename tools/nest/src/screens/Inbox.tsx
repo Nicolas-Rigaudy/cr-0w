@@ -450,15 +450,17 @@ const gVerb = (v: InboxVerb) => (v === 'change' ? 'Ask for changes' : verbLabel(
 
 interface Act { key: string; label: string; tone?: 'p' | 'x'; run?: () => void; href?: string }
 // At most two visible actions; the rest go behind ⋯ (design system rule).
-function actionsOf(i: I): { main: Act[]; more: Act[] } {
+export function actionsOf(i: I): { main: Act[]; more: Act[] } {
   const p = i.picked
   if (!p) return { main: [], more: [] }
   if (p.kind === 'mail') return { main: [{ key: 'done', label: 'Done', tone: 'p', run: () => i.flag(p.item, 'done') }, { key: 'snooze', label: 'Snooze', run: () => i.flag(p.item, 'snooze') }], more: [] }
   if (p.kind === 'prompt') return { main: [{ key: 'open', label: 'Open', tone: 'p', href: workHref(p.item) }], more: [] }
   const item = i.a.item
-  if (!item || !i.a.mission) return { main: [], more: [] }
+  if (!item || (!i.a.mission && !isAsk(item))) return { main: [], more: [] }
   const pv = i.opts.choices.length ? pickVerb(item.verbs) : undefined
-  const lead = (c: GateChoice) => `${i.opts.q?.id ?? 'pick'}: ${c.id}${i.design?.label(c.id) ? ` (${c.label})` : ''}`
+  // A crow ask answers with the option number (same as Answer above).
+  const lead = (c: GateChoice) => isAsk(item) ? c.id
+    : `${i.opts.q?.id ?? 'pick'}: ${c.id}${i.design?.label(c.id) ? ` (${c.label})` : ''}`
   const all: Act[] = []
   if (pv && i.chosen) {
     const c = i.chosen
