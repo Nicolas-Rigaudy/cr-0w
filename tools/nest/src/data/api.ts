@@ -123,6 +123,7 @@ export function apiActions(base = '/api', get: Fetch = (i, init) => fetch(i, ini
     dispatch: (r) => post('/dispatch', r),
     stopRun: (run) => post(`/dispatch/${id(run)}/stop`),
     retryRun: (run, account) => post(`/dispatch/${id(run)}/retry`, account ? { account } : undefined),
+    dismissRun: (run) => post(`/dispatch/${id(run)}/dismiss`),
     mail: (mail, verb) => post(`/today/${id(mail)}/${verb}`),
     mailThread: async (mail) => {
       const res = await get(`${base}/today/${id(mail)}/thread`, { cache: 'no-store' })

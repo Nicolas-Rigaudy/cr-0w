@@ -142,6 +142,13 @@ function fixtureActions(data: LiveData, bodies: Map<SectionName, SectionBody>, n
       })
       return reply('run-retry', run, { account, project: f.project, run_id: id, message: `retried ${run} as ${id}` })
     },
+    async dismissRun(run) {
+      const d = dispatch()
+      const f = (d.finished ?? []).find((x) => x.run_id === run)
+      if (!f) throw new ApiError(404, `no finished run "${run}"`)
+      set('dispatch', { ...d, finished: (d.finished ?? []).map((x) => (x === f ? { ...x, dismissed: true } : x)) })
+      return reply('run-dismiss', run, { account: f.account ?? undefined, project: f.project, message: `dismissed ${run}` })
+    },
     async resume(id, account) {
       const rows = (data.sessions as { sessions: Array<{ conversation_id: string; account: string; project: string }> }).sessions
       const r = rows.find((x) => x.conversation_id === id)

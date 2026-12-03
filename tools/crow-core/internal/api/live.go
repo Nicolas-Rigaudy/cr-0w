@@ -108,6 +108,7 @@ func (s *Server) routeLive(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/dispatch", s.dispatchRun)
 	mux.HandleFunc("POST /api/dispatch/{run}/stop", s.stopRun)
 	mux.HandleFunc("POST /api/dispatch/{run}/retry", s.retryRun)
+	mux.HandleFunc("POST /api/dispatch/{run}/dismiss", s.dismissRun)
 	mux.HandleFunc("POST /api/today/{id}/done", s.mail("done"))
 	mux.HandleFunc("POST /api/today/{id}/snooze", s.mail("snooze"))
 	mux.HandleFunc("GET /api/today/{id}/thread", s.mailThread)
@@ -580,6 +581,32 @@ func (s *Server) retryRun(w http.ResponseWriter, r *http.Request) {
 		args = append(args, "--account", b.Account)
 	}
 	s.runAction(w, ev, nil, "crow-runs", args...)
+	go s.Refresh("dispatch") // the reply does not wait: Nest polls the new state
+}
+
+// dismissRun marks a finished run dismissed (crow-runs dismiss): it leaves needs and stays in history.
+func (s *Server) dismissRun(w http.ResponseWriter, r *http.Request) {
+	if !decode(w, r, &struct{}{}, true) {
+		return
+	}
+	run := r.PathValue("run")
+	m, err := s.live("dispatch")
+	if err != nil {
+		liveFail(w, err, http.StatusNotFound)
+		return
+	}
+	var row map[string]any
+	for _, a := range rows(m, "finished") {
+		if run != "" && str(a, "run_id") == run {
+			row = a
+		}
+	}
+	if row == nil {
+		fail(w, http.StatusNotFound, fmt.Sprintf("no finished run %q", run))
+		return
+	}
+	ev := LiveAction{Action: "run_dismiss", Target: run, Account: str(row, "account"), Project: str(row, "project")}
+	s.runAction(w, ev, nil, "crow-runs", "dismiss", run, "--json")
 	go s.Refresh("dispatch") // the reply does not wait: Nest polls the new state
 }
 

@@ -208,6 +208,8 @@ export interface Actions {
   stopRun(runId: string): Promise<LiveReply>
   /** Start a finished run again on its prompt, account and worktree (crow-runs retry). */
   retryRun(runId: string, account?: string): Promise<LiveReply>
+  /** Mark a finished run dismissed: it leaves needs and stays in history (crow-runs dismiss). */
+  dismissRun(runId: string): Promise<LiveReply>
   mail(id: string, verb: 'done' | 'snooze'): Promise<LiveReply>
   /** The mail's thread, newest first (item_224). */
   mailThread(id: string): Promise<MailThread>

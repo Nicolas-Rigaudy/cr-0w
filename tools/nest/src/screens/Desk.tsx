@@ -277,6 +277,11 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
       run: wrap(`Retry ${w.title}`, (account) => act.retryRun(w.source.ref, account)),
     })
   }
+  // A failed run the owner gives up on: out of needs, kept in history.
+  const dismiss = (w: WorkItem) => {
+    wrap(`Dismiss ${w.title}`, () => act.dismissRun(w.source.ref))()
+      .catch((e: Error) => setLog((l) => [...l, { text: e.message, f: true }]))
+  }
   const allow = (a: Agent) => {
     const p = a.prompt!
     setSheet({
@@ -306,6 +311,7 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
     const out: Act[] = []
     const main = rowAct(w)
     if (main) out.push({ ...main, p: true })
+    if (main?.label === 'Retry') out.push({ label: 'Dismiss', run: () => dismiss(w) })
     const a = agentOf(w, agents)
     if (a) {
       if (a.kind === 'session') {

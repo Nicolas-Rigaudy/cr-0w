@@ -195,6 +195,14 @@ func Build(in Input) []contract.WorkItem {
 			Why: "run " + st, Source: contract.WorkSource{Section: "dispatch", Ref: id},
 			Mission: b.linked(str(f, "mission"), id, ""),
 		}
+		// A failed run the owner dismissed, or a later run on the same work ended done: out of needs, kept in history.
+		if it.State != "done" {
+			if d, _ := f["dismissed"].(bool); d {
+				it.State, it.Why = "done", "run "+st+", dismissed"
+			} else if by := str(f, "superseded_by"); by != "" {
+				it.State, it.Why = "done", "run "+st+", superseded by "+by[:min(8, len(by))]
+			}
+		}
 		b.addAt(it, "", str(f, "branch"))
 	}
 

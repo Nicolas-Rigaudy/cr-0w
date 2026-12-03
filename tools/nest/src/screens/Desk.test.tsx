@@ -158,6 +158,19 @@ describe('Desk layout C (item_295)', () => {
   })
 })
 
+describe('Dismiss a failed run', () => {
+  it('offers Dismiss next to Retry on a failed run and posts it', async () => {
+    const src = fixtureSource()
+    const s = await snapshot(src)
+    at(1300, '?unit=run:0ff1ce01')
+    const h = renderToStaticMarkup(<DataContext.Provider value={src}><Desk snap={s} refresh={refresh} /></DataContext.Provider>)
+    expect(h).toMatch(/>Retry<\/button>.*>Dismiss<\/button>/s)
+    const r = await src.actions.dismissRun('0ff1ce01')
+    expect(r.message).toBe('dismissed 0ff1ce01')
+    await expect(src.actions.dismissRun('nope')).rejects.toMatchObject({ status: 404 })
+  })
+})
+
 describe('Needs you MR line (item_312)', () => {
   it('shows one MR line linking to the MRs screen, laptop and phone', async () => {
     const src = fixtureSource()

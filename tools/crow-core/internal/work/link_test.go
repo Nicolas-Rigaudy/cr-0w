@@ -145,6 +145,30 @@ func TestIdleSessionIsDoneNotNeeds(t *testing.T) {
 	}
 }
 
+// A failed run leaves needs once dismissed or superseded by a done run, and stays in the feed.
+func TestDismissedOrSupersededRunIsDone(t *testing.T) {
+	finished := []any{
+		map[string]any{"run_id": "r-fail", "project": "demo", "status": "failed", "ended_at": "2026-11-13T08:00:00Z"},
+		map[string]any{"run_id": "r-dis", "project": "demo", "status": "failed", "ended_at": "2026-11-13T08:00:00Z", "dismissed": true},
+		map[string]any{"run_id": "r-old", "project": "demo", "status": "stuck", "ended_at": "2026-11-13T08:00:00Z",
+			"superseded_by": "aeb8be4720484962"},
+		map[string]any{"run_id": "r-ok", "project": "demo", "status": "done", "ended_at": "2026-11-13T09:00:00Z", "dismissed": true},
+	}
+	in := linkedInput(nil, finished, nil, nil)
+	in.Missions = nil
+	items := byID(Build(in))
+	for id, want := range map[string][2]string{
+		"run:r-fail": {"failed", "run failed"},
+		"run:r-dis":  {"done", "run failed, dismissed"},
+		"run:r-old":  {"done", "run stuck, superseded by aeb8be47"},
+		"run:r-ok":   {"done", "run done"},
+	} {
+		if it, ok := items[id]; !ok || it.State != want[0] || it.Why != want[1] {
+			t.Errorf("%s = %v %s %q, want %s %q", id, ok, it.State, it.Why, want[0], want[1])
+		}
+	}
+}
+
 // Sessions in the repo root never link by cwd; a worktree holding two missions links nothing more.
 func TestWorktreeLinkingNeedsOneMission(t *testing.T) {
 	agents := []any{
