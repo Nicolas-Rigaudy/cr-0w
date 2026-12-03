@@ -10,7 +10,7 @@ import type { InboxVerb, Mission } from '../data/types'
 import { CANCELLABLE, LABEL, missionOfRun } from '../data/state'
 import { Link, navigate, useKeepQuery, useQuery } from '../router'
 import { Sheet, type Confirm } from '../ui/Sheet'
-import { cancelMission, refused, stopMissionRun } from '../ui/missionSheets'
+import { cancelMission, RITUAL_LABEL, refused, sessionRitual, stopMissionRun, type Ritual } from '../ui/missionSheets'
 import { AskDock } from '../ui/AskDock'
 import { promptOf, useMarkAnswered } from '../data/answered'
 import { REJECT, useAnswer, verbLabel } from '../ui/answer'
@@ -164,6 +164,10 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
     title: 'Pause session', lead: `Interrupt the current turn of ${where(a)} (Escape in its window).`, target: tgt(a),
     note: 'The session stays open and waits for you.', ok: 'Pause', run: wrap(`Pause ${nameOf(a)}`, () => act.interrupt(a.pid)),
   })
+  const ritual = (a: Agent, r: Ritual) => setSheet(sessionRitual({
+    ritual: r, name: nameOf(a), where: where(a), target: tgt(a),
+    run: wrap(`/${r} ${nameOf(a)}`, () => act.send(a.pid, `/${r}`)),
+  }))
   const stop = (a: Agent) => {
     const m = a.kind === 'run' && a.run_id ? missionOfRun(snap.missions, a.run_id) : undefined
     if (m) {
@@ -307,6 +311,8 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
       if (a.kind === 'session') {
         out.push({ label: 'Message', run: () => { setTab('overview'); setTell(!tell) } })
         out.push({ label: 'Pause', run: () => pause(a) })
+        out.push({ label: RITUAL_LABEL.wrap, run: () => ritual(a, 'wrap') })
+        out.push({ label: RITUAL_LABEL.clear, x: true, run: () => ritual(a, 'clear') })
       }
       out.push({ label: 'Stop', x: true, run: () => stop(a) })
     }
@@ -699,7 +705,7 @@ function Body({ d, w, a }: { d: D; w: WorkItem; a?: Agent }) {
 
 function Detail({ d, w, phone }: { d: D; w: WorkItem; phone?: boolean }) {
   const a = d.agent
-  // The session chat carries its own reply box, Pause and Stop; the footer keeps the rest.
+  // The session chat carries its own reply box, Pause, Wrap, Clear and Stop; the footer keeps the rest.
   const inChat = d.tab === 'transcript' && a?.kind === 'session'
   const acts = d.actsOf(w).filter((x) => !inChat || !CHAT_ACTS.includes(x.label))
   const pane = d.paneOf(w)
@@ -758,7 +764,7 @@ function DeskLaptop({ d }: { d: D }) {
   )
 }
 
-const CHAT_ACTS = ['Answer', 'Allow', 'Message', 'Pause', 'Stop']
+const CHAT_ACTS = ['Answer', 'Allow', 'Message', 'Pause', 'Wrap', 'Clear', 'Stop']
 
 // ---- phone: pane tabs, one pane, the detail as its own page ----
 const SHORT: Record<PaneId, string> = { needs: 'Needs', moving: 'Moving', queued: 'Queued', done: 'Done' }

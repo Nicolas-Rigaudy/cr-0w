@@ -15,7 +15,7 @@ import { promptOf, useMarkAnswered } from '../data/answered'
 import { DeliveryLine, useDeliveryClock } from '../ui/Delivery'
 import { enterSubmits, rowsOf } from '../ui/keys'
 import { Sheet, type Confirm } from '../ui/Sheet'
-import { refused, stopMissionRun } from '../ui/missionSheets'
+import { RITUAL_LABEL, refused, sessionRitual, stopMissionRun, type Ritual } from '../ui/missionSheets'
 import { missionOfRun } from '../data/state'
 import { Terminal } from '../ui/Terminal'
 import { useDraft } from '../ui/draft'
@@ -23,7 +23,7 @@ import { useDraft } from '../ui/draft'
 // Phone chat of one session, run or mission (item_177, boards chat-cover and
 // chat-cover-ask): every word of the conversation, tool calls folded to one line,
 // what waits on the owner docked above the reply box. With `log`, the same chat is the
-// right pane of Desk inner (board chat-inner): header, Chat|Terminal toggle, Pause and Stop.
+// right pane of Desk inner (board chat-inner): header, Chat|Terminal toggle, Pause, Wrap, Clear and Stop.
 // Terminal is the session's screen, its tmux pane or kitty window (item_240); background runs keep Log.
 
 const Mic = () => (
@@ -210,6 +210,18 @@ export function Chat({ snap, refresh, target, log }: { snap: Snapshot; refresh: 
       note: 'The session stays open and waits for you.', ok: 'Pause', run: async () => { refused(await act.interrupt(agent.pid)); void refresh() },
     })
   }
+  const ritual = (r: Ritual) => {
+    setMenu(false)
+    if (!agent) return
+    setSheet(sessionRitual({
+      ritual: r, name, where: `${agent.project} (${agent.account})`,
+      target: [['session', name], ['account', agent.account], ['pid', String(agent.pid)]],
+      run: async () => { refused(await act.send(agent.pid, `/${r}`)); void refresh() },
+    }))
+  }
+  const rituals = agent?.kind === 'session' && (['wrap', 'clear'] as Ritual[]).map((r) => (
+    <button type="button" key={r} className={`btn${r === 'clear' ? ' x' : ''}`} onClick={() => ritual(r)}>{RITUAL_LABEL[r]}</button>
+  ))
   const stoppable = (mission?.state === 'running') || !!agent
   const dot = waits ? 'c-n' : state === 'working' || state === 'running' ? 'c-w' : 'c-q'
 
@@ -225,6 +237,7 @@ export function Chat({ snap, refresh, target, log }: { snap: Snapshot; refresh: 
             </span>
             <span className="f1" />
             {agent?.kind === 'session' && <button type="button" className="btn" onClick={pause}>Pause</button>}
+            {rituals}
             {stoppable && <button type="button" className="btn x" onClick={stop}>Stop</button>}
           </div>
         </>
@@ -241,6 +254,7 @@ export function Chat({ snap, refresh, target, log }: { snap: Snapshot; refresh: 
           {menu && (
             <div className="bkm" role="group" aria-label="Session actions">
               {agent?.kind === 'session' && <button type="button" className="btn" onClick={pause}>Pause</button>}
+              {rituals}
               {stoppable && <button type="button" className="btn x" onClick={stop}>Stop</button>}
             </div>
           )}

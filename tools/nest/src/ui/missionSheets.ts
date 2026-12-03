@@ -60,3 +60,25 @@ export function cancelMission(o: { mission: Mission; act: MissionActs; refresh: 
     run: async () => { await call(() => act.missionCancel(m.id), refresh); o.done(); refresh() },
   }
 }
+
+// Wrap and Clear on a live session: type /wrap or /clear into its window, like the owner
+// would. Wrap saves progress and open threads; Clear starts a fresh conversation (the chat
+// follows the new session id). Shared by Desk and the session chat.
+export type Ritual = 'wrap' | 'clear'
+export const RITUAL_LABEL: Record<Ritual, string> = { wrap: 'Wrap', clear: 'Clear' }
+export function sessionRitual(o: {
+  ritual: Ritual; name: string; where: string; target: Array<[string, string]>
+  run: () => Promise<void>
+}): Confirm {
+  return o.ritual === 'wrap'
+    ? {
+      title: 'Wrap session', lead: `Type /wrap into ${o.where}: it saves progress, decisions and open threads.`, quote: '/wrap',
+      target: o.target, note: 'Lands in the open window, like typing it yourself. Clear once the wrap is done.', ok: 'Wrap',
+      run: o.run,
+    }
+    : {
+      title: 'Clear session', lead: `Type /clear into ${o.where}: the session starts a fresh conversation.`, quote: '/clear',
+      target: o.target, note: 'Tap again to confirm. Wrap first: the context is dropped. The old conversation can still be resumed.',
+      ok: 'Tap again to clear', danger: true, run: o.run,
+    }
+}
