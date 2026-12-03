@@ -81,3 +81,14 @@
   --focus: #1e5ad6;
   color-scheme: light;
 }
+
+
+/* Shared defaults every theme starts from: state colours (Ops) and the page width. */
+:root { --st-working: #7dc4e4; --st-waiting: #eed49f; --st-idle: #5b6078; --st-stuck: #f5a97f; --st-failed: #ed8796; --st-done: #a6da95; --st-planned: #c6a0f6; --st-now: #ed8796; }
+:root { --page-max: 1600px; }
+@media (min-width: 1700px) { :root { --page-max: none; } }
+
+/* Screen rules moved from theme.css (item_343), in source order. */
+
+/* Surfaces */
+[data-theme='modern'] .kn, [data-theme='modern'] .bign { font-weight: 400; }

@@ -86,17 +86,187 @@
   color-scheme: light;
 }
 
+
+/* Screen rules moved from theme.css (item_343), in source order. */
+
+/* Above the panels, so header popups paint over the rail */
+[data-theme='cyber'] .chip { border-radius: 0; clip-path: var(--clip-btn); }
+
+/* Scope chip */
+[data-theme='cyber'] .scope-chip { border-radius: 0; clip-path: var(--clip-btn); }
+
+/* Laptop */
+[data-theme='cyber'] .lp { text-transform: lowercase; }
+@media (min-width: 1200px) {
+  [data-theme='cyber'] .top { --top-gap: 14px; border-bottom-color: var(--chrome); }
+}
+@media (min-width: 1200px) {
+  [data-theme='cyber'] .top .logo { font: 700 20px var(--font-display); letter-spacing: 0.2em; text-shadow: var(--logo-glow); }
+}
+@media (min-width: 1200px) {
+  [data-theme='cyber'] .pills { font-size: 14px; letter-spacing: 0.08em; }
+}
+@media (min-width: 1200px) {
+  [data-theme='cyber'] .pill { border-radius: 0; clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
+}
+@media (min-width: 1200px) {
+  [data-theme='cyber'] .acct .gb { border-radius: 0; background: var(--line); }
+}
+@media (min-width: 1200px) {
+  [data-theme='cyber'] .accts { color: var(--fg); }
+}
+@media (min-width: 1200px) {
+  [data-theme='cyber'] .clock .long { font: 500 14px var(--font-display); letter-spacing: 0.1em; color: var(--fg); }
+}
+
+/* Below 1680px the header keeps the short clock so three account gauges fit */
+[data-theme='cyber'] .lp .pn { clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px); }
+[data-theme='cyber'] .lp .ph { font-family: 'Oxanium', sans-serif; letter-spacing: 0.16em; border-bottom: 1px solid var(--ph-line); padding-bottom: 4px; }
+[data-theme='cyber'] .lp .ph .k, [data-theme='cyber'] .lp .kc { border-radius: 0; border-color: var(--chrome); color: var(--chrome-text); font-family: var(--font-display); }
+[data-theme='cyber'] .lp .kc { font-size: 10px; }
+[data-theme='cyber'] .lp .ph .st, [data-theme='cyber'] .lp .ph .go { letter-spacing: 0.04em; text-transform: lowercase; }
+[data-theme='cyber'] .lp .row { border-radius: 0; background: var(--row); border-left: 2px solid var(--row-edge); }
+[data-theme='cyber'] .lp .edge-n { border: 1px solid var(--c-n); border-left-width: 3px; }
+[data-theme='cyber'] .lp .edge-f { border: 1px solid var(--c-f); border-left-width: 3px; }
+[data-theme='cyber'] .lp .tag { border-radius: 0; letter-spacing: 0.12em; }
+[data-theme='cyber'] .lp .btn { border-radius: 0; border-color: var(--chrome); background: transparent; letter-spacing: 0.12em; text-transform: uppercase; clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
+[data-theme='cyber'] .lp .btn.pri { background: var(--accent); border-color: var(--accent); }
+[data-theme='cyber'] .lp .tm { font: 700 14px var(--font-display); color: var(--c-w); }
+[data-theme='cyber'] .lp .kpi > div { border-radius: 0; background: var(--row); border-left: 2px solid currentColor; }
+[data-theme='cyber'] .lp .kpi b .z { display: inline; }
+[data-theme='cyber'] .lp .kpi b { font-weight: 700; font-size: 28px; }
+[data-theme='cyber'] .lp .slot { border-radius: 0; border-color: var(--line); color: var(--line); }
+
+/* Compact work rows */
+[data-theme='cyber'] .wchip { border-radius: 0; clip-path: var(--clip-btn); }
+[data-theme='cyber'] .wchip.on { border-color: #4fc3ff; color: #4fc3ff; }
+[data-theme='cyber'] .wrow { border-radius: 0; border-left: 3px solid var(--line); }
+[data-theme='cyber'] .wrow.s-failed { border-left-color: var(--c-f); }
+[data-theme='cyber'] .desk-cv .wrow { border-radius: 0; }
+[data-theme='cyber'] .ktag { border-color: var(--line); }
+
+/* Flip stage */
+[data-theme='cyber'] .ibx .stage .shot, [data-theme='cyber'] .ibx .stage .thumb, [data-theme='cyber'] .ibx .stage .lt, [data-theme='cyber'] .ibx .stage .shot .lt { border-radius: 0; }
+/* The flip hint keeps the Desk heading blue it had when this rule sat in theme.css (item_343). */
+[data-theme='cyber'] .desk .ibx .stage .hint.ph { color: #4fc3ff; }
+[data-theme='cyber'] .ibx .stale, [data-theme='cyber'] .ibx .opt, [data-theme='cyber'] .ibx .irow, [data-theme='cyber'] .ibx .inote { border-radius: 0; }
+[data-theme='cyber'] .ibx .rt { letter-spacing: 0.08em; }
+
+/* cyber register */
+[data-theme='cyber'] .desk { text-transform: none; }
+[data-theme='cyber'] .desk .pn, [data-theme='cyber'] .desk-cv .gcard { border-radius: 0; clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px); }
+[data-theme='cyber'] .desk .ph { font-family: var(--font-head); letter-spacing: 0.16em; color: var(--ph); border-bottom: 1px solid var(--ph-line); padding-bottom: 4px; }
+[data-theme='cyber'] .desk .row, [data-theme='cyber'] .desk-cv .r2, [data-theme='cyber'] .desk-cv .ic { border-radius: 0; }
+[data-theme='cyber'] .desk .row:not(.edge-w):not(.edge-n):not(.on) { border-left: 2px solid var(--row-edge); }
+[data-theme='cyber'] .desk .btn { border-radius: 0; border-color: var(--chrome); background: transparent; letter-spacing: 0.12em; clip-path: var(--clip-btn); }
+[data-theme='cyber'] .desk .btn.p { background: var(--accent); border-color: var(--accent); }
+[data-theme='cyber'] .desk .btn.x { border-color: var(--c-f); }
+[data-theme='cyber'] .desk .ib { border-radius: 0; border-color: var(--chrome); background: transparent; }
+[data-theme='cyber'] .desk .ib.p { background: var(--accent); }
+[data-theme='cyber'] .desk .in, [data-theme='cyber'] .desk .term, [data-theme='cyber'] .desk .msg { border-radius: 0; }
+[data-theme='cyber'] .desk .in { background: var(--well); border-color: var(--chrome); }
+[data-theme='cyber'] .desk .term { background: var(--well); border-color: var(--chrome); }
+[data-theme='cyber'] .desk .msg.me { background: var(--accent-soft); border-color: var(--accent); }
+[data-theme='cyber'] .desk .msg.cr { background: var(--row); border-color: var(--chrome); }
+[data-theme='cyber'] .desk .tl b, [data-theme='cyber'] .desk-cv .gls { color: var(--sub); }
+[data-theme='cyber'] .desk-cv .gt, [data-theme='cyber'] .desk-lp .dt { font-family: var(--font-display); letter-spacing: 0.16em; }
+[data-theme='cyber'] .desk-cv .ring .trk { stroke: var(--chrome); }
+[data-theme='cyber'] .desk-cv .ic { background: var(--row); }
+[data-theme='cyber'] .desk-cv .r2 .chev, [data-theme='cyber'] .desk-cv .uf { color: var(--sub); }
+[data-theme='cyber'] .desk-lp .kp { border-radius: 0; border-left: 2px solid currentColor; }
+[data-theme='cyber'] .desk-lp .kp .kn { font-weight: 700; }
+[data-theme='cyber'] .desk .btn:not(.p):not(.x) { color: var(--chrome-text); }
+[data-theme='cyber'] .desk .ph, [data-theme='cyber'] .desk-lp .ph { color: #4fc3ff; border-bottom-color: #4fc3ff33; }
+[data-theme='cyber'] .desk .ph.c-m > span:first-child { color: var(--accent); }
+[data-theme='cyber'] .desk .ph.c-n > span:first-child { color: var(--c-n); }
+[data-theme='cyber'] .desk .term { font-family: 'Fira Code', ui-monospace, monospace; }
+[data-theme='cyber'] .desk-cv .dhero:not(.n) { border-color: var(--c-w); }
+[data-theme='cyber'] .desk-cv .gbtns .btn.x { border-color: var(--chrome); color: var(--chrome-text); }
+[data-theme='cyber'] .desk-cv .in.ask.big { border-radius: 0; border-color: var(--accent); clip-path: var(--clip-pn); }
+[data-theme='cyber'] .desk-cv .in.big .btn { border-radius: 0; }
+
+/* item_174 */
+[data-theme='cyber'] .desk .pq, [data-theme='cyber'] .desk .pqc { border-radius: 0; }
+
+/* Phone Home */
+[data-theme='cyber'] .home-f1 .f1-side { border-left-color: var(--c-w); }
+
+/* items keep their height; the body scrolls */
+[data-theme='cyber'] :is(.chat-cv, .desk-cv, .dk) .ask-q .oc, [data-theme='cyber'] :is(.chat-cv, .desk-cv, .dk) .ask-q .oth { border-radius: 0; clip-path: var(--clip-btn); }
+
+/* Rail parts, shared with the phone and Fold chat sheet */
+@media all {
+  [data-theme='cyber'] .b-rail { border-left-color: var(--c-w); box-shadow: -6px 0 18px -10px var(--c-w); }
+}
+@media all {
+  [data-theme='cyber'] .b-rail .dia { border-radius: 0; transform: rotate(45deg); width: 8px; height: 8px; }
+}
+@media all {
+  [data-theme='cyber'] .rl-mood, [data-theme='cyber'] .rl-who, [data-theme='cyber'] .rl-vert { font-family: var(--font-display); font-size: 10px; }
+}
+@media all {
+  [data-theme='cyber'] .rl-bub, [data-theme='cyber'] .rl-chip, [data-theme='cyber'] .rl-kbd,
+    [data-theme='cyber'] .rl-meta select, [data-theme='cyber'] .rl-meta .bare { border-radius: 0; }
+}
+@media all {
+  [data-theme='cyber'] .rl-in { border-radius: 0; clip-path: var(--clip-btn); border-color: color-mix(in srgb, var(--c-w) 45%, transparent); }
+}
+@media all {
+  [data-theme='cyber'] .rl-in button { border-radius: 0; clip-path: var(--clip-btn); }
+}
+@media all {
+  [data-theme='cyber'] .rl-line b { color: var(--c-w); }
+}
+@media all {
+  [data-theme='cyber'] .rl-who .dot { border-radius: 0; }
+}
+@media all {
+  [data-theme='cyber'] .hh-need, [data-theme='cyber'] .hh-ico, [data-theme='cyber'] .hh-duo > div, [data-theme='cyber'] .hh-b { border-radius: 0; }
+}
+@media all {
+  [data-theme='cyber'] .hpn { border-radius: 0; clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px); }
+}
+@media all {
+  [data-theme='cyber'] .hpn-h { font-family: 'Oxanium', sans-serif; letter-spacing: 0.16em; }
+}
+@media all {
+  [data-theme='cyber'] .rl-clear { border-radius: 0; }
+}
+@media all {
+  [data-theme='cyber'] .hh-bar, [data-theme='cyber'] .hh-slots i { border-radius: 0; }
+}
+
+/* Home Ask bar */
+[data-theme='cyber'] .home-ask { border-radius: 0; background: var(--well); }
+[data-theme='cyber'] .home-ask .btn { border-radius: 0; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%); }
+[data-theme='cyber'] .bb-frame, [data-theme='cyber'] .bs-head { border-radius: 0; box-shadow: 0 0 10px -3px var(--mood); }
+[data-theme='cyber'] .bb-dot { border-radius: 50%; }
+[data-theme='cyber'] .b-sheet { border-radius: 0; border-top-color: var(--c-w); }
+[data-theme='cyber'] .b-sheet .rl-mood .dia, [data-theme='cyber'] .f1-side .rl-mood .dia, [data-theme='cyber'] .bb-frame .dia, [data-theme='cyber'] .bs-head .dia { border-radius: 0; transform: rotate(45deg); width: 8px; height: 8px; }
+
+/* Phone Now card and four-column totals */
+[data-theme='cyber'] .ops-nl, [data-theme='cyber'] .ops-free { border-radius: 0; }
+
+/* Laptop pages fill the screen */
+[data-theme='cyber'] .ops-menu, [data-theme='cyber'] .ops-menu button, [data-theme='cyber'] .ops-q.ghost { border-radius: 0; }
+
+/* Switch */
+[data-theme='cyber'] .set-sw, [data-theme='cyber'] .set-sw::after { border-radius: 0; }
+
+/* Mail in the Inbox */
+[data-theme='cyber'] .ibx .mmsg, [data-theme='cyber'] .ibx .mav { border-radius: 0; }
+
 /* Projects page (item_329), board B3. Base theme.css draws the neutral chart; this theme's own language here.
-   Scoped .desk.projects so it outranks the cyber .desk rules that load later in theme.css. */
-[data-theme='cyber'] .desk.projects { text-transform: lowercase; } /* beats the cyber .desk reset in theme.css */
-[data-theme='cyber'] .desk.projects :is(.ptag, .ptagb, .btn, .popen, .pchip, .pseg button) { border-radius: 0; clip-path: var(--clip-btn); }
-[data-theme='cyber'] .desk.projects .psh .n::before { content: '//'; }
-[data-theme='cyber'] .desk.projects .popen { background: var(--accent-soft); color: var(--accent); letter-spacing: 0.02em; }
-[data-theme='cyber'] .desk.projects .psrow.next, [data-theme='cyber'] .desk.projects .prow { border-radius: 0; }
-[data-theme='cyber'] .desk.projects .gbar { border-radius: 0; background: repeating-linear-gradient(0deg, color-mix(in srgb, var(--accent) 60%, transparent) 0 1px, transparent 1px 4px); border: 1px solid var(--accent); box-sizing: border-box; }
-[data-theme='cyber'] .desk.projects .gbar.gdone { border-color: color-mix(in srgb, var(--fg) 55%, transparent); background: repeating-linear-gradient(0deg, color-mix(in srgb, var(--fg) 35%, transparent) 0 1px, transparent 1px 4px); }
-[data-theme='cyber'] .desk.projects .grest { border-radius: 0; }
-[data-theme='cyber'] .desk.projects .ptag { text-transform: none; }
-[data-theme='cyber'] .desk.projects .pgh::first-letter { text-transform: lowercase; }
-[data-theme='cyber'] .desk.projects :is(.btn, .popen) { text-transform: lowercase; letter-spacing: 0.02em; }
-[data-theme='cyber'] .desk.projects .grest { background: transparent; border: 1px dashed color-mix(in srgb, var(--fg) 55%, transparent); box-sizing: border-box; }
+   Last in the file so it wins ties with the cyber .desk rules above. */
+[data-theme='cyber'] .projects { text-transform: lowercase; }
+[data-theme='cyber'] .projects :is(.ptag, .ptagb, .btn, .popen, .pchip, .pseg button) { border-radius: 0; clip-path: var(--clip-btn); }
+[data-theme='cyber'] .projects .psh .n::before { content: '//'; }
+[data-theme='cyber'] .projects .popen { background: var(--accent-soft); color: var(--accent); letter-spacing: 0.02em; }
+[data-theme='cyber'] .projects .psrow.next, [data-theme='cyber'] .projects .prow { border-radius: 0; }
+[data-theme='cyber'] .projects .gbar { border-radius: 0; background: repeating-linear-gradient(0deg, color-mix(in srgb, var(--accent) 60%, transparent) 0 1px, transparent 1px 4px); border: 1px solid var(--accent); box-sizing: border-box; }
+[data-theme='cyber'] .projects .gbar.gdone { border-color: color-mix(in srgb, var(--fg) 55%, transparent); background: repeating-linear-gradient(0deg, color-mix(in srgb, var(--fg) 35%, transparent) 0 1px, transparent 1px 4px); }
+[data-theme='cyber'] .projects .grest { border-radius: 0; }
+[data-theme='cyber'] .projects .ptag { text-transform: none; }
+[data-theme='cyber'] .projects .pgh::first-letter { text-transform: lowercase; }
+[data-theme='cyber'] .projects :is(.btn, .popen) { text-transform: lowercase; letter-spacing: 0.02em; }
+[data-theme='cyber'] .projects .grest { background: transparent; border: 1px dashed color-mix(in srgb, var(--fg) 55%, transparent); box-sizing: border-box; }
