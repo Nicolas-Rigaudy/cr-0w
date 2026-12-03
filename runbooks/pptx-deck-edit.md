@@ -50,3 +50,27 @@ For decks exported from a design tool: each slide is one full-bleed background P
 - Tall screenshots are height-limited: grow the slot height first. Widening the slot only helps wide ones.
 - For a very wide screenshot, trim an edge (no key content) so it fills the same height as its neighbours.
 - Check the logo tab on slides whose background already has one baked in: its size can differ from the standard one. Paint it out and place the standard tab.
+
+## New short deck from a big one (keep the design, native slides)
+- Keep the source cover, add each content slide with `prs.slides.add_slide(<Blank layout>)` and drop its placeholders. Delete every other original slide last (`_sldIdLst.remove` + `prs.part.drop_rel`).
+- Build with native shapes on a fixed grid: title, stat tiles, two cards, a photo, a banner or note, the logo tab. Text stays editable.
+- Photos and logos: crop from the extracted slide backgrounds with PIL (rounded mask for photos, white-bbox trim for logos), cache the crops under `bg/crop`.
+- Icons: Lucide SVG → `rsvg-convert` → PNG cache.
+- Run: `.venv/bin/python -I build.py src.pptx out.pptx` (uv venv with python-pptx in the shots folder).
+- QA: validate with `--original`, soffice → PDF, `pdftoppm` pages and a 2x2 grid, zoom the tiles and logos. Re-render the PNGs after every PDF, or the grid shows the old build.
+- Reference build: the latest `build.py` under `local/state/shots/*/` (helpers `box`, `tiles`, `card`, `note`, `photo`, `logo`, `tab`).
+
+### Lessons (bullets, timelines)
+- Bullets: never a literal "•" run with a hanging indent; wrapped lines drift. Set `a:buChar` + `marL`/negative `indent` on each paragraph's `pPr` (see `bullets()` in the reference build).
+- Timelines: copy the source deck's own step style (cards with a number badge on the top edge, plain arrow icons in the gaps). Don't combine a line and an arrow icon: they misalign in renders.
+- Phases that overlap (e.g. extensions during a long contract) go on a shared band behind the steps, not as later arrows.
+- Offer several crops when picking a photo and compare them side by side (crow-compare) before asking.
+- Before building from a "main deck", list every copy (Downloads, vault, SharePoint) with dates and use the newest final; an older export can carry removed photos or contacts.
+- Card styling follows local/prefs/design.md (no accent stripes or side bars), even when the source deck still has them.
+
+## Consistency pass on a whole deck
+- Render every slide (soffice → PDF, `pdftoppm -r 40`, `montage -tile 6x`) and look at each one, then zoom the doubtful ones at 100 dpi. Shape or XML dumps miss icons and cards baked into background pictures.
+- Dump every title box (position, size, `bodyPr` anchor and insets) and every run colour outside the palette. A title with `anchor="t"` or default insets sits off the others.
+- Baked icons in the wrong colour: build an L mask from luminance over the icon region (`0 if v>230 else (249-v)/(249-40)*255`), composite the brand colour through it with PIL and replace the image part blob.
+- Thin grey line on a picture edge: paste a clean column over the first pixels.
+- Back up the installed deck before overwriting it, and re-export any PDF copies.
