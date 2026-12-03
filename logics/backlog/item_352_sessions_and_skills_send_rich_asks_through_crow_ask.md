@@ -20,7 +20,7 @@
 
 # Scope
 - In:
-  - Runbook `runbooks/ask-the-owner.md`: when to use AskUserQuestion (quick, terminal) and when crow ask (images, docs, more than 4 options, owner away from the terminal).
+  - Runbook `runbooks/ask-the-owner.md`: when to use AskUserQuestion (quick, terminal) and when crow ask (anything worth an artifact: images, docs, reports, plans; more than 4 options; owner away from the terminal).
   - Update the skills and runbooks that review visuals or docs (design picks, weekly slides, AFK reports, mgmt-weekly draft review) to post through crow ask when Nest is reachable, terminal fallback otherwise.
   - The artifact still lives in the vault. The ask points at it.
   - Owner prefs and handoff prompts mention crow ask so repo sessions use it too.
