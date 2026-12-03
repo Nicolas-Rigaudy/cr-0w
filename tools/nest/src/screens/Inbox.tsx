@@ -535,7 +535,7 @@ const gVerb = (v: InboxVerb) => (v === 'change' ? 'Ask for changes' : verbLabel(
 // off: shown but not ready yet (Review answer before any pick).
 interface Act { key: string; label: string; tone?: 'p' | 'x'; run?: () => void; href?: string; off?: boolean }
 // At most two visible actions; the rest go behind ⋯ (design system rule).
-function actionsOf(i: I): { main: Act[]; more: Act[] } {
+export function actionsOf(i: I): { main: Act[]; more: Act[] } {
   const p = i.picked
   if (!p) return { main: [], more: [] }
   if (p.kind === 'mail') return { main: [{ key: 'done', label: 'Done', tone: 'p', run: () => i.flag(p.item, 'done') }, { key: 'snooze', label: 'Snooze', run: () => i.flag(p.item, 'snooze') }], more: [] }

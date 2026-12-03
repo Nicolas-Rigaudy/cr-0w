@@ -23,7 +23,7 @@ From the conversation, list:
 ## 3. Save. Project mode
 Apply the first matching option, in this order:
 1. **Repo has its own wrap/handoff convention** (check its CLAUDE.md for "wrap", "handoff", "resume"): follow it. It wins.
-2. **Repo uses logics** (`logics/` dir): for each request/backlog/task touched, record progress with `logics-manager` (e.g. `flow` lifecycle moves, `sync append-note <doc> --section report|decision --text ...`). Create no new docs unless work started that has none; then suggest one instead.
+2. **Repo uses logics** (`logics/` dir): for each request/backlog/task touched, record progress with `logics-manager` (e.g. `flow` lifecycle moves, `sync append-note <doc> --section report|decision --text ...`). Create no new docs unless work started that has none; then suggest one instead. Then run `bin/crow-roadmap sync --repo-root <repo>` for each repo touched (milestone progress, delivered milestones) and commit the roadmap doc with the work if it changed.
 3. **Otherwise**: update the repo's existing progress doc if there is one; else put everything in the hub open threads only.
 
 Commit doc changes following the hub autonomy rules (`$CROW_HOME/CLAUDE.md`):

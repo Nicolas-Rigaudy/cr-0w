@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { feed, type Snapshot } from '../data/feed'
 import { fixtureSource } from '../data/fixtures'
 import { DataContext } from '../data/useData'
-import { Inbox } from './Inbox'
+import type { InboxItem } from '../data/types'
+import { actionsOf, Inbox } from './Inbox'
 
 vi.mock('../ui/theme', async (orig) => ({ ...(await orig<object>()), useTheme: () => 'gundam' }))
 
@@ -77,5 +78,20 @@ describe('Inbox in gundam (item_304, design-system/inbox)', () => {
     expect(row.slice(0, row.indexOf('</div>'))).toContain('>Answer<')
     expect(html).toContain('The answer goes to the asking session')
     expect(html).not.toContain('ask.json')
+  })
+})
+
+describe('gundam actions for a crow ask row (item_348)', () => {
+  it('offers Pick on the chosen option and sends its number, with no mission', () => {
+    const item = { id: 'ask/a1', mission: '', project: 'cr-0w', version: 0, file: '', ask: 'Does it work?', type: 'choice',
+      source: 'ask', verbs: ['answer'], state: 'open', created: '2026-12-03T09:00:00Z' } as unknown as InboxItem
+    const send = vi.fn()
+    const choices = [{ id: '1', label: 'it works' }, { id: '2', label: 'it fails' }]
+    const i = { picked: { key: item.id, kind: 'ask', at: item.created, item }, a: { item, mission: undefined, busy: false, send },
+      opts: { choices }, chosen: choices[0], design: undefined, hide: vi.fn() } as unknown as Parameters<typeof actionsOf>[0]
+    const { main } = actionsOf(i)
+    expect(main[0].label).toBe('Pick A')
+    main[0].run!()
+    expect(send).toHaveBeenCalledWith('answer', '1')
   })
 })

@@ -19,31 +19,37 @@ Agreed with the owner on 2026-12-01 (item_325). Milestones are ordered by goal a
 - Goal: every project shows health, milestone and its next ready items from one source.
 - Scope: `req_075_nest_projects_page_portfolio_roadmap_and_start`: `item_325_rebuild_the_cr_0w_roadmap_from_the_open_threads_order` + `item_324_roadmap_docs_are_kept_current_by_crow_while_it_works` → `item_326_portfolio_data_for_every_project_in_one_script_and_core_section` → `item_330_start_a_session_from_any_ready_row_in_one_click` → `item_329_projects_overview_page_build` → `item_222_nest_project_page_and_planet_click_routing` → `item_327_work_projects_take_their_roadmap_from_jira_and_the_team_roadmap_doc` → `item_331_desk_keeps_done_and_failed_apart` (after the MR session).
 - Exit signal: the Nest Projects page reads the core `portfolio` section and ready order equals roadmap order.
+- Progress: 4/9 closed
 
 ## 2 - Finish in-flight work (Now)
 - Goal: nothing left In progress.
 - Scope: `item_332_nest_chat_and_asks_update_as_fast_as_the_terminal` (AC2/AC3), `req_071_nest_mrs_review_flow_and_visible_session_starts` `item_298_session_start_fails_loudly_and_opens_on_desk` + `item_286_nest_mrs_follow_ups_review_through_crow_review_run_key_hints_rerun_ci`, `item_279_nest_stop_on_a_mission_run_stops_the_mission`, `req_072_nest_gundam_theme_with_system_light_and_dark` `item_310_nest_modern_and_cyber_themes_on_the_design_system`, `item_213_token_optimization_pass_two_cheaper_dispatched_runs_and_hub`, `item_219_design_sessions_survive_compaction`, `item_029_trim_hub_start_context_and_fix_per_model_usage`, `item_246_desk_rework_for_day_to_day_use_with_the_butler_rail`, `item_249_nest_feels_smooth_on_every_screen`, `req_057_nest_on_the_laptop_replaces_the_owner_s_terminals` `item_190_laptop_missions_from_the_approved_missions_board`.
 - Exit signal: `logics-manager status` lists none of these In progress.
+- Progress: 0/14 closed
 
 ## 3 - Butler polish (Next)
 - Goal: the butler chat answers clearly and fails visibly.
 - Scope: `req_069_nest_butler_chat_polish_and_failure_clarity` `item_290_failed_mission_says_why_in_work_feed_and_butler` → `item_278_desk_hides_the_butler_from_its_session_list` → `item_287_butler_chat_renders_replies_like_the_session_chat` + `item_289_butler_says_sir_sparingly` → `item_292_mission_rows_and_ops_badge_open_the_mission`; `req_068_a_full_work_day_from_nest_without_a_terminal` `item_277_nest_drafts_survive_a_remount`, `item_280_core_missions_pick_an_account_by_dispatch_policy`, `item_281_nest_chat_acts_like_a_terminal_session`.
 - Exit signal: `req_069_nest_butler_chat_polish_and_failure_clarity` and `req_068_a_full_work_day_from_nest_without_a_terminal` Done.
+- Progress: 3/10 closed
 
 ## 4 - Desk and Ops (Next)
 - Goal: missions, runs and queues are handled from Desk and Ops.
 - Scope: `req_070_desk_and_ops_handle_missions_runs_and_queues` `item_293_desk_and_ops_sketch_options_from_real_nest_data` → `item_297_core_data_for_ops_capacity_and_the_afk_batch` → `item_296_nest_ops_capacity_lanes_and_afk_batch_tab` / `item_295_nest_desk_rebuild_on_deck_panes`; `item_285_module_switches_on_the_nest_settings_page_through_crow_modules` module switches, `item_294_core_snooze_route_for_threads_and_checks_agenda_snooze_button` snooze route, `item_302_shared_page_shell_and_deck_components_for_every_nest_page` shared page shell.
 - Exit signal: `req_070_desk_and_ops_handle_missions_runs_and_queues` Done; Settings toggles modules.
+- Progress: 1/8 closed
 
 ## 5 - AFK runner (Next)
 - Goal: the AFK queue runs itself.
 - Scope: `req_067_afk_queue_runs_itself` `item_233_afk_quota_scheduler_report_languages_and_summary_schema` → `item_275_core_lands_finished_afk_branches` → `item_276_nest_afk_queue_runner_view`; mission items `item_099_core_publishes_and_holds_every_forge_credential`, `item_101_personal_auto_merge_gate_for_mission_branches`–103, `item_110_stop_guard_for_runs_that_end_without_a_valid_version_file`–113 follow.
 - Exit signal: a queued AFK job starts, runs and reports without the owner.
+- Progress: 0/7 closed
 
 ## 6 - Dots features (Next)
 - Goal: crow reaches the owner and works while idle.
 - Scope: `req_074_dots_inspired_crow_reaches_the_owner_and_works_while_idle` `item_178_phone_push_when_something_needs_the_owner` push → `item_316_reply_from_the_phone_notification` reply, `item_151_autonomy_dial_per_kind_and_mission_under_the_hard_rules` dial → `item_321_crow_drafts_autonomy_rules_from_repeated_approvals`, `item_322_independent_send_checker_before_each_outward_action`, `item_318_runs_post_progress_to_the_inbox_and_show_live_in_nest`, `item_317_idle_read_only_watch_on_open_threads_and_sprint` → `item_319_events_wake_a_read_only_triage_run`, `item_320_follow_up_watch_list_for_things_the_owner_asks_crow_to_keep_an_eye_on`, `item_323_nest_schedule_view_of_timers_and_rituals` (after `item_234_routine_scheduling_with_lock_and_retry`).
 - Exit signal: `req_074_dots_inspired_crow_reaches_the_owner_and_works_while_idle` Done.
+- Progress: 0/12 closed
 
 ## 7 - Later
 - Goal: parked until milestones 1–6 close or the owner pulls one forward.
@@ -56,3 +62,4 @@ Agreed with the owner on 2026-12-01 (item_325). Milestones are ordered by goal a
   - Tower: `req_056_crow_on_the_windows_tower`. Tool watch: `req_045_periodic_tool_update_watch`. Plugins per session: `req_021_load_plugins_and_mcp_per_session_kind`.
   - Release path: `req_006_clean_crow_releases_versioning_test_pipeline_install_and_update_path` (AUR, Homebrew, docs).
 - Exit signal: each request is pulled into a numbered milestone before it starts.
+- Progress: 0/28 closed

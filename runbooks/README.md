@@ -61,3 +61,4 @@ want to trigger it by name.
 - [remote-computer-use-windows](remote-computer-use-windows.md): give a Windows Claude Code session desktop control from the phone (RC + Windows-MCP, no admin)
 - [desktop-apps-hang](desktop-apps-hang.md): GTK apps (Thunar, LibreOffice) open no window: check a wedged gvfsd-metadata before glycin or packages
 - [office-documents](office-documents.md): office brick: DOCX build (`simpledoc.py`), tracked-changes redline (`crow-docx-redline`), mail text (`crow-mailtxt`), PDF render and xlsx form gotchas; needs `uv`
+- [roadmap-upkeep](roadmap-upkeep.md): keep a repo's Logics roadmap current: crow-roadmap place/move/sync/lint and the PostToolUse hook
