@@ -10,45 +10,45 @@
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
 
 # AI Context
-- Summary: (unfilled: replace before this doc is used)
-- Keywords: inbox, answers, session, prompts, place
-- Use when: (unfilled: replace before this doc is used)
-- Skip when: (unfilled: replace before this doc is used)
+- Summary: Session prompts in the Inbox (AskUserQuestion, permission asks) get the same in-place answer as Desk: option buttons, notes, allow and deny, without opening Desk.
+- Keywords: nest, inbox, askuserquestion, prompt, permission, answer, desk
+- Use when: answering a session prompt from the Inbox.
+- Skip when: crow ask rows (already answered in the Inbox reading pane).
 
 # Problem
-- Deliver a bounded backlog slice for inbox answers session prompts in place.
+- Owner 2026-12-03: a small AskUserQuestion can be answered from the terminal, from Desk, or from the Inbox. In the Inbox every waiting item must be answerable; in Desk a small one must not need a page switch.
+- Desk already answers prompts in place (`screens/Desk.tsx` promptView, item_193). The Inbox lists them as `prompt` rows with only an Open button that jumps to Desk (`screens/Inbox.tsx` actions for `p.kind === 'prompt'`).
 
 # Scope
 - In:
-  - one coherent delivery slice from the operator request.
+  - Inbox reading pane and phone sheet render the session's pending prompt with the same component Desk uses (options, multi-pick, notes, other, allow once, deny). Extract it to a shared ui component if it lives in Desk.
+  - The answer goes through the same act calls as Desk and the row leaves at once (item_355 behaviour when it lands).
+  - Open stays as a secondary action.
 - Out:
-  - unrelated sibling slices.
+  - Permission rules, crow ask, Desk layout.
 
 # Acceptance criteria
-- AC1: The backlog slice stays bounded for inbox answers session prompts in place.
-- AC2: The backlog slice is reviewable and promotable into a task.
+- AC1: An AskUserQuestion pending in a session is answered from the Inbox on 368x812 and 1440x900; the session continues and the row leaves.
+- AC2: A permission prompt shows Allow once and Deny in the Inbox and both reach the session.
+- AC3: Desk and Inbox render prompts from one shared component (test on both screens).
 
 # AC Traceability
-- request-AC1 -> This backlog slice. Proof: bounded delivery slice.
-- request-AC2 -> This backlog slice. Proof: promotable backlog item.
-- request-AC3 -> This backlog slice. Proof: delivery chain includes a task-ready backlog item.
+- request-AC -> This backlog slice. Proof: AC1.
 
 # Decision framing
 - Product framing: Not needed
 - Architecture framing: Not needed
 
 # Links
-- Product brief(s): (none yet)
-- Architecture decision(s): (none yet)
-- Request: (to be linked)
-- Primary task(s): (none yet)
+- Request: req_077_sessions_ask_the_owner_through_the_nest_inbox.
+- Related: item_193 (Desk prompt answers), item_223 (Inbox kinds).
 
 # Priority
-- Priority: Medium
-- Rationale: Default until groomed.
+- Priority: High
+- Rationale: Small, and makes the Inbox the one place where everything can be answered.
 
 # Notes
-- Generated locally by logics-manager.
+- Created 2026-12-03. Order: first of the Inbox chain, before item_348.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |

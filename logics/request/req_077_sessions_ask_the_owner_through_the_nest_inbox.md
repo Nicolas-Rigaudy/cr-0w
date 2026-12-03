@@ -61,8 +61,9 @@
 - `item_351_docs_and_reports_in_an_ask_read_and_comment_in_nest`
 - `item_352_sessions_and_skills_send_rich_asks_through_crow_ask`
 - `item_356_images_in_desk_chat_as_thumbnails_with_zoom` (shares the item_350 zoom viewer)
+- `item_358_inbox_answers_session_prompts_in_place` (first of the chain)
 - `` (first of the chain)
-- Order: 348, then 349, then 350 and 351 (either order), then 352.
+- Order (owner 2026-12-03): 358, then 348, then 350 with 356 and 351 (either order), then 352. 349 done.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
