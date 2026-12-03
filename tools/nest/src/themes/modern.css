@@ -49,6 +49,23 @@
   color-scheme: dark;
 }
 
+/* Tag: the state tag every screen draws (.ptag). */
+:root,
+[data-theme='modern'] {
+  --tag-r: 4px; --tag-clip: none; --tag-pad: 2px 7px; --tag-bd: 1px;
+  --tag-font: 700 10.5px var(--font-head); --tag-ls: 0.06em;
+  --tag-ink: var(--bg); --tag-n-fill: var(--c-n); --tag-n-ink: var(--n-ink, var(--bg));
+}
+
+/* Chart: bar language for the gantt and other charts. */
+:root,
+[data-theme='modern'] {
+  --chart-r: 4px;
+  --chart-bar: color-mix(in srgb, var(--accent) 80%, transparent); --chart-bar-line: 0;
+  --chart-done: color-mix(in srgb, var(--sub) 55%, transparent); --chart-done-line: 0;
+  --chart-rest: color-mix(in srgb, var(--accent) 25%, transparent); --chart-rest-line: 0;
+}
+
 /* Light register, from the approved Projects boards (item_328, modern light). */
 [data-theme='modern'][data-mode='light'] {
   --bg: #dce0e8;

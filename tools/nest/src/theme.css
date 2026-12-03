@@ -1845,12 +1845,12 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
 .projects .psaid { color: var(--sub); font: 11px var(--font-head); }
 .projects .psaid.c-f { color: var(--c-f); }
 .projects .n { margin-left: 6px; color: var(--sub); font: 400 11px var(--font-head); letter-spacing: 0.04em; text-transform: none; }
-.projects .ptag { --h: var(--c-q); flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; padding: 2px 7px; border-radius: 4px; background: var(--h); color: var(--bg); border: 1px solid var(--h); font: 700 10.5px var(--font-head); letter-spacing: 0.06em; }
+.projects .ptag { --h: var(--c-q); flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; padding: var(--tag-pad); border-radius: var(--tag-r); clip-path: var(--tag-clip); background: var(--h); color: var(--tag-ink); border: var(--tag-bd) solid var(--h); font: var(--tag-font); letter-spacing: var(--tag-ls); text-transform: var(--tag-case, inherit); }
 .projects .ptag.c-f { --h: var(--c-f); } .projects .ptag.c-n { --h: var(--c-n); } .projects .ptag.c-d { --h: var(--c-d); } .projects .ptag.c-q { --h: var(--c-q); }
-.projects .ptag.c-n { color: var(--n-ink, var(--bg)); }
-.projects .ptag.c-s { background: none; color: var(--dim); border-color: var(--line); font-weight: 400; }
+.projects .ptag.c-n { background: var(--tag-n-fill); color: var(--tag-n-ink); }
+.projects .ptag.c-s { background: none; color: var(--dim); border-color: var(--line); box-shadow: var(--tag-s-ring, none); font-weight: 400; }
 .projects :is(.prow, .psrow) > .ptag { min-width: 58px; box-sizing: border-box; }
-.projects .ptagb { all: unset; cursor: pointer; display: inline-flex; border-radius: 4px; }
+.projects .ptagb { all: unset; cursor: pointer; display: inline-flex; border-radius: var(--tag-r); clip-path: var(--tag-wrap-clip, none); }
 .projects .ptagb:focus-visible, .projects .prow:focus-visible, .projects .mback:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .projects .ppane { background: var(--panel-solid, var(--panel)); border: 1px solid var(--line); border-radius: var(--r-pn); clip-path: var(--clip-pn); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; }
 .projects .pph { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
@@ -1886,9 +1886,9 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
 .projects .grow.done .gtl { color: var(--sub); }
 .projects .gtrack { position: relative; flex: 1; align-self: stretch; }
 .projects .ggrid { position: absolute; top: 0; bottom: 0; border-left: 1px solid color-mix(in srgb, var(--line) 50%, transparent); }
-.projects .gbar, .projects .grest { position: absolute; top: 5px; height: 14px; border-radius: 4px; }
-.projects .gbar { background: color-mix(in srgb, var(--accent) 80%, transparent); }
-.projects .grest { background: color-mix(in srgb, var(--accent) 25%, transparent); }
+.projects .gbar, .projects .grest { position: absolute; top: 5px; height: 14px; border-radius: var(--chart-r); box-sizing: border-box; }
+.projects .gbar { background: var(--chart-bar); border: var(--chart-bar-line); }
+.projects .grest { background: var(--chart-rest); border: var(--chart-rest-line); }
 .projects .gl { position: absolute; top: 3px; margin-left: 6px; white-space: nowrap; color: var(--sub); font-size: 11.5px; }
 .projects .gl.gdim { color: var(--dim); }
 .projects .gl.gleft { margin-left: 0; transform: translateX(calc(-100% - 6px)); }
@@ -1897,7 +1897,7 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
 .projects .gtarget { position: absolute; top: 18px; bottom: 0; border-left: 1px dashed var(--c-n); pointer-events: none; }
 .projects .gtarget span { position: absolute; top: 2px; left: 4px; white-space: nowrap; color: var(--c-n); font-size: 11px; }
 .projects .gtarget.gpast span { left: auto; right: 4px; }
-.projects .gbar.gdone { background: color-mix(in srgb, var(--sub) 55%, transparent); }
+.projects .gbar.gdone { background: var(--chart-done); border: var(--chart-done-line); }
 .projects .pstart ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .projects .psrow { display: flex; align-items: center; gap: 12px; padding: 10px; border-bottom: 1px solid var(--line); font-family: var(--font-head); }
 .projects .psrow.next { background: var(--accent-soft); border-radius: var(--r-row); }

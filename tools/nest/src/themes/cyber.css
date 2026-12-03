@@ -51,6 +51,19 @@
 }
 
 /* Light register, from the approved Projects boards (item_328, cyber-a light). */
+/* Tag: square, clipped, case kept. */
+[data-theme='cyber'] { --tag-r: 0; --tag-clip: var(--clip-btn); --tag-wrap-clip: var(--clip-btn); --tag-case: none; }
+
+/* Chart: hollow scanline bars. */
+[data-theme='cyber'] {
+  --chart-r: 0;
+  --chart-bar: repeating-linear-gradient(0deg, color-mix(in srgb, var(--accent) 60%, transparent) 0 1px, transparent 1px 4px);
+  --chart-bar-line: 1px solid var(--accent);
+  --chart-done: repeating-linear-gradient(0deg, color-mix(in srgb, var(--fg) 35%, transparent) 0 1px, transparent 1px 4px);
+  --chart-done-line: 1px solid color-mix(in srgb, var(--fg) 55%, transparent);
+  --chart-rest: transparent; --chart-rest-line: 1px dashed color-mix(in srgb, var(--fg) 55%, transparent);
+}
+
 [data-theme='cyber'][data-mode='light'] { --bg-image: repeating-linear-gradient(0deg, rgba(0,120,138,.06) 0 1px, transparent 1px 3px), linear-gradient(rgba(0,120,138,.07) 1px, transparent 1px) 0 0 / 100% 24px;
   --bg: #d9e4e9;
   --fg: #0a1a22;
@@ -256,17 +269,12 @@
 /* Mail in the Inbox */
 [data-theme='cyber'] .ibx .mmsg, [data-theme='cyber'] .ibx .mav { border-radius: 0; }
 
-/* Projects page (item_329), board B3. Base theme.css draws the neutral chart; this theme's own language here.
+/* Projects page (item_329), board B3. Tag and chart come from the Tag and Chart tokens above.
    Last in the file so it wins ties with the cyber .desk rules above. */
 [data-theme='cyber'] .projects { text-transform: lowercase; }
-[data-theme='cyber'] .projects :is(.ptag, .ptagb, .btn, .popen, .pchip, .pseg button) { border-radius: 0; clip-path: var(--clip-btn); }
+[data-theme='cyber'] .projects :is(.btn, .popen, .pchip, .pseg button) { border-radius: 0; clip-path: var(--clip-btn); }
 [data-theme='cyber'] .projects .psh .n::before { content: '//'; }
 [data-theme='cyber'] .projects .popen { background: var(--accent-soft); color: var(--accent); letter-spacing: 0.02em; }
 [data-theme='cyber'] .projects .psrow.next, [data-theme='cyber'] .projects .prow { border-radius: 0; }
-[data-theme='cyber'] .projects .gbar { border-radius: 0; background: repeating-linear-gradient(0deg, color-mix(in srgb, var(--accent) 60%, transparent) 0 1px, transparent 1px 4px); border: 1px solid var(--accent); box-sizing: border-box; }
-[data-theme='cyber'] .projects .gbar.gdone { border-color: color-mix(in srgb, var(--fg) 55%, transparent); background: repeating-linear-gradient(0deg, color-mix(in srgb, var(--fg) 35%, transparent) 0 1px, transparent 1px 4px); }
-[data-theme='cyber'] .projects .grest { border-radius: 0; }
-[data-theme='cyber'] .projects .ptag { text-transform: none; }
 [data-theme='cyber'] .projects .pgh::first-letter { text-transform: lowercase; }
 [data-theme='cyber'] .projects :is(.btn, .popen) { text-transform: lowercase; letter-spacing: 0.02em; }
-[data-theme='cyber'] .projects .grest { background: transparent; border: 1px dashed color-mix(in srgb, var(--fg) 55%, transparent); box-sizing: border-box; }

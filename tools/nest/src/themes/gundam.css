@@ -78,6 +78,22 @@
   color-scheme: dark;
 }
 
+/* Tag: borderless clipped plate, number font, yellow needs plate. */
+[data-theme='gundam'] {
+  --tag-r: 0; --tag-clip: var(--clip-btn); --tag-pad: 4px 7px; --tag-bd: 0;
+  --tag-font: 700 12px / 1.2 var(--font-num); --tag-ls: 0.02em;
+  --tag-n-fill: var(--c-n-fill); --tag-n-ink: var(--n-fill-ink); --tag-s-ring: inset 0 0 0 1px var(--line);
+}
+
+/* Chart: hatched bars, hollow done, dashed rest. */
+[data-theme='gundam'] {
+  --chart-r: 3px;
+  --chart-bar: repeating-linear-gradient(135deg, var(--accent) 0 3px, color-mix(in srgb, var(--accent) 45%, transparent) 3px 6px);
+  --chart-done: repeating-linear-gradient(0deg, color-mix(in srgb, var(--fg) 35%, transparent) 0 1px, transparent 1px 4px);
+  --chart-done-line: 1px solid color-mix(in srgb, var(--fg) 55%, transparent);
+  --chart-rest: transparent; --chart-rest-line: 1px dashed color-mix(in srgb, var(--fg) 55%, transparent);
+}
+
 [data-theme='gundam'][data-mode='light'] {
   --bg: #e3e2dd;
   --grid: color-mix(in srgb, #1d3a8f 4.5%, transparent);
@@ -1683,15 +1699,8 @@
 [data-theme='gundam'] .og-m .mg-send { flex-direction: column; align-items: stretch; }
 [data-theme='gundam'] .og-m .mg-send .btn { min-height: 44px; margin-left: 0; }
 
-/* Projects page (item_329), board B3. Base theme.css draws the neutral chart; this theme's own language here. */
-[data-theme='gundam'] .projects .ptag { border: 0; border-radius: 0; clip-path: var(--clip-btn); padding: 4px 7px; color: var(--tag-ink); font: 700 12px / 1.2 var(--font-num); letter-spacing: 0.02em; }
-[data-theme='gundam'] .projects .ptag.c-n { background: var(--c-n-fill); color: var(--n-fill-ink); }
-[data-theme='gundam'] .projects .ptag.c-s { background: none; color: var(--dim); box-shadow: inset 0 0 0 1px var(--line); font-weight: 400; }
+/* Projects page (item_329), board B3. Tag and chart come from the Tag and Chart tokens above. */
 [data-theme='gundam'] .projects .phero em.c-n { text-decoration-color: var(--c-n-fill); }
-[data-theme='gundam'] .projects :is(.gbar, .grest) { border-radius: 3px; }
-[data-theme='gundam'] .projects .gbar { background: repeating-linear-gradient(135deg, var(--accent) 0 3px, color-mix(in srgb, var(--accent) 45%, transparent) 3px 6px); }
-[data-theme='gundam'] .projects .gbar.gdone { background: repeating-linear-gradient(0deg, color-mix(in srgb, var(--fg) 35%, transparent) 0 1px, transparent 1px 4px); border: 1px solid color-mix(in srgb, var(--fg) 55%, transparent); box-sizing: border-box; }
-[data-theme='gundam'] .projects .grest { background: transparent; border: 1px dashed color-mix(in srgb, var(--fg) 55%, transparent); box-sizing: border-box; }
 
 /* doc viewer (item_354): Reports typography */
 [data-theme='gundam'] .docv .doctabs button { font: 600 13px var(--font-head); border-radius: 0; }

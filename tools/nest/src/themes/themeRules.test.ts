@@ -10,3 +10,17 @@ describe('theme.css', () => {
     expect(hits).toEqual([])
   })
 })
+
+// item_343: state tags and chart bars take their look from the --tag-* and --chart-* tokens, never a per-theme selector.
+describe('theme files', () => {
+  it('style the tag and chart bars through tokens only', () => {
+    const hits = ['modern', 'cyber', 'gundam'].flatMap((t) =>
+      readFileSync(new URL(`./${t}.css`, import.meta.url), 'utf8')
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .split('\n')
+        .filter((l) => /\.(ptag|gbar|grest)\b/.test(l))
+        .map((l) => `${t}: ${l}`),
+    )
+    expect(hits).toEqual([])
+  })
+})
