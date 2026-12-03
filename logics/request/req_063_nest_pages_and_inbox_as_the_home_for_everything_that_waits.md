@@ -73,6 +73,8 @@
 - `item_259_nest_home_butler_chat_with_its_own_width_and_fold_hero_fits_its_frame`
 - `item_264_recover_past_owner_waits_from_session_transcripts` (follows item_257)
 - `item_269_run_report_shows_the_diff_stat` (follows item_257)
+- `item_355_nest_actions_close_at_once_and_run_forge_writes_in_the_background`
+- `item_357_ops_timeline_stops_counting_an_overnight_idle_lane_as_active` (follows item_257)
 
 # Execution order
 Done: item_230. bg = background run, live = interactive session with the owner.

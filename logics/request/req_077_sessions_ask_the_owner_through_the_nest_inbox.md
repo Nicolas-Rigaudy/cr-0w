@@ -59,6 +59,7 @@
 - `item_350_design_boards_in_an_ask_side_by_side_flip_and_zoom_in_nest`
 - `item_351_docs_and_reports_in_an_ask_read_and_comment_in_nest`
 - `item_352_sessions_and_skills_send_rich_asks_through_crow_ask`
+- `item_356_images_in_desk_chat_as_thumbnails_with_zoom` (shares the item_350 zoom viewer)
 - Order: 348, then 349, then 350 and 351 (either order), then 352.
 
 # Executions
