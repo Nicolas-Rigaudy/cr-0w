@@ -1692,3 +1692,14 @@
 [data-theme='gundam'] .projects .gbar { background: repeating-linear-gradient(135deg, var(--accent) 0 3px, color-mix(in srgb, var(--accent) 45%, transparent) 3px 6px); }
 [data-theme='gundam'] .projects .gbar.gdone { background: repeating-linear-gradient(0deg, color-mix(in srgb, var(--fg) 35%, transparent) 0 1px, transparent 1px 4px); border: 1px solid color-mix(in srgb, var(--fg) 55%, transparent); box-sizing: border-box; }
 [data-theme='gundam'] .projects .grest { background: transparent; border: 1px dashed color-mix(in srgb, var(--fg) 55%, transparent); box-sizing: border-box; }
+
+/* doc viewer (item_354): Reports typography */
+[data-theme='gundam'] .docv .doctabs button { font: 600 13px var(--font-head); border-radius: 0; }
+[data-theme='gundam'] .docv .docmd { border-radius: 0; }
+[data-theme='gundam'] .docv .md { font: 400 14px / 1.5 var(--font-body); color: var(--fg); }
+[data-theme='gundam'] .docv .md h3 { font: 700 16px var(--font-head); letter-spacing: 0; color: var(--fg); margin: 10px 0 4px; }
+[data-theme='gundam'] .docv .md h4 { font: 700 14px var(--font-head); letter-spacing: 0; text-transform: none; color: var(--fg); }
+[data-theme='gundam'] .docv .md p { color: var(--dim); }
+[data-theme='gundam'] .docv .md :is(code, pre) { font: 400 13px var(--font-num); }
+[data-theme='gundam'] .docv .md table { font-size: 13px; }
+[data-theme='gundam'] .docv .docpdf { border-radius: 0; }

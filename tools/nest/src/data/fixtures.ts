@@ -447,6 +447,57 @@ const BUTLER_SEED: ButlerMsg[] = [
 
 // A drawn stand-in for a mockup image: one hue per option, the file name as caption.
 const HUE: Record<string, number> = { A: 200, B: 150, C: 30 }
+// A review row's doc (item_354): a report with headings, lists, a table and code, and one PDF.
+const FIXTURE_PDF = 'data:application/pdf;base64,JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUl0gL0NvdW50IDEgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCA1OTUgODQyXSAvQ29udGVudHMgNCAwIFIgL1Jlc291cmNlcyA8PCAvRm9udCA8PCAvRjEgNSAwIFIgPj4gPj4gPj4KZW5kb2JqCjQgMCBvYmoKPDwgL0xlbmd0aCAxMTcgPj4Kc3RyZWFtCkJUIC9GMSAyNCBUZiA2MCA3NjAgVGQgKFBpcGVsaW5lIGJhZGdlIHNwZWMpIFRqIC9GMSAxMiBUZiAwIC0zMCBUZCAoRml4dHVyZSBQREYgZm9yIHRoZSBOZXN0IEluYm94IGRvYyB2aWV3ZXIuKSBUaiBFVAplbmRzdHJlYW0KZW5kb2JqCjUgMCBvYmoKPDwgL1R5cGUgL0ZvbnQgL1N1YnR5cGUgL1R5cGUxIC9CYXNlRm9udCAvSGVsdmV0aWNhID4+CmVuZG9iagp4cmVmCjAgNgowMDAwMDAwMDAwIDY1NTM1IGYgCjAwMDAwMDAwMDkgMDAwMDAgbiAKMDAwMDAwMDA1OCAwMDAwMCBuIAowMDAwMDAwMTE1IDAwMDAwIG4gCjAwMDAwMDAyNDEgMDAwMDAgbiAKMDAwMDAwMDQwOSAwMDAwMCBuIAp0cmFpbGVyCjw8IC9TaXplIDYgL1Jvb3QgMSAwIFIgPj4Kc3RhcnR4cmVmCjQ3OQolJUVPRgo='
+// Blob URLs: Chrome refuses data: PDFs in a frame.
+const blobs = new Map<string, string>()
+function blobUrl(key: string, make: () => Blob): string {
+  if (typeof URL.createObjectURL !== 'function') return ''
+  let u = blobs.get(key)
+  if (!u) { u = URL.createObjectURL(make()); blobs.set(key, u) }
+  return u
+}
+export function fixtureDocUrl(item: string, path?: string): string {
+  if (path?.endsWith('.pdf')) return blobUrl('pdf', () => new Blob([Uint8Array.from(atob(FIXTURE_PDF.split(',')[1]), (c) => c.charCodeAt(0))], { type: 'application/pdf' }))
+  return blobUrl(`${item}:${path ?? ''}`, () => new Blob([fixtureDoc(item, path)], { type: 'text/markdown' }))
+}
+export function fixtureDoc(item: string, path?: string): string {
+  return `# Pipeline badge on the MR row
+
+Version 1 of \`${item}\`${path ? `, ${path}` : ''}.
+
+\`\`\`crow
+contract: 1
+verdict: ready
+\`\`\`
+
+## What changed
+
+- The MR row shows the last pipeline as a badge: passed, failed, running.
+- A failed badge links to the failing job.
+- Nothing changes on the phone list.
+
+## States
+
+| State | Colour | Link |
+|---|---|---|
+| passed | green | pipeline |
+| failed | red | failing job |
+| running | amber | pipeline |
+
+## Check
+
+\`\`\`
+npm test -- MrRow
+npm run build
+\`\`\`
+
+### Open question
+
+Should a **cancelled** pipeline show a grey badge or none?
+`
+}
+
 export function fixtureImage(path: string): string {
   const name = (path.split('/').pop() ?? path).replace(/\.[a-z]+$/i, '')
   const letter = /(?:^|[-_])([A-Z])(?:[-_]|$)/.exec(name)?.[1] ?? 'A'
@@ -500,6 +551,8 @@ export function fixtureSource(missions: Mission[] = MISSIONS, inbox: InboxItem[]
       choices: [{ id: 'url', label: 'In the URL. A shared link opens the same filter.' }, { id: 'local', label: 'In local storage. URLs stay short.' }],
     }] : [],
     artifact: (_id, path) => fixtureImage(path),
+    docUrl: (item, path) => fixtureDocUrl(item, path),
+    docText: async (item, path) => fixtureDoc(item, path),
     inbox: async () => rec.inbox,
     agenda: async () => agenda,
     section,

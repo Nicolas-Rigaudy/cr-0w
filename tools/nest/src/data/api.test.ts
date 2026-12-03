@@ -1,6 +1,6 @@
 import API from 'virtual:core-api'
 import { describe, expect, it } from 'vitest'
-import { agendaOf, apiSource, ApiError } from './api'
+import { agendaOf, apiSource, ApiError, docUrl } from './api'
 import { SCRIPT_SECTIONS } from './types'
 import { feed, type Snapshot } from './feed'
 
@@ -190,5 +190,12 @@ describe('feed', () => {
     await r.refresh()
     expect(r.out[0]).toMatchObject({ missions: [], inbox: [], agenda: [], down: true, synced: null })
     expect(r.out[0].sections.usage.stale).toBe(true)
+  })
+})
+
+describe('docUrl (item_354)', () => {
+  it('encodes each id segment and the optional path', () => {
+    expect(docUrl('/api', 'm 1/v2')).toBe('/api/doc/m%201/v2')
+    expect(docUrl('/api', 'ask/a1', 'outbox/a b.pdf')).toBe('/api/doc/ask/a1?path=outbox%2Fa%20b.pdf')
   })
 })

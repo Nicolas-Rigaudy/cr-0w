@@ -6,10 +6,11 @@ import (
 )
 
 // Error kinds of the owner actions (item_147). Clients map them to HTTP codes: ErrNotFound
-// 404, ErrInvalid 400, ErrConflict 409. The message stays the one the CLI prints.
+// 404, ErrInvalid 400, ErrConflict 409, ErrForbidden 403. The message stays the one the CLI prints.
 var (
-	ErrInvalid  = errors.New("invalid request")
-	ErrConflict = errors.New("conflict")
+	ErrInvalid   = errors.New("invalid request")
+	ErrConflict  = errors.New("conflict")
+	ErrForbidden = errors.New("forbidden")
 )
 
 type kindError struct {

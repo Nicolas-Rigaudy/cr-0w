@@ -2262,3 +2262,26 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
 .ibx .mall { display: flex; gap: 6px; align-items: center; }
 @media (max-width: 599px) { .ibx .maddr { display: none; } .ibx .mbody { padding: 12px 14px 14px; font-size: 14.5px; } .ibx .mmsg .mh { padding: 10px 12px; } }
 [data-theme='cyber'] .ibx .mmsg, [data-theme='cyber'] .ibx .mav { border-radius: 0; }
+
+/* doc viewer in the Inbox reader (item_354) */
+.docv { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.docv .doctabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.docv .doctabs button { font: inherit; font-size: 12px; padding: 4px 10px; border: 1px solid var(--line); background: transparent; color: var(--dim); cursor: pointer; border-radius: 4px; }
+.docv .doctabs button.on { color: var(--fg); border-color: var(--accent); }
+.docv .docmd { max-height: min(70vh, 900px); overflow-y: auto; padding: 10px 12px; background: var(--well); border-radius: 4px; }
+.docv .md { font-size: 13px; line-height: 1.55; }
+.docv .md h3 { font: 400 14px var(--font-display); letter-spacing: 0.04em; color: var(--accent); margin: 12px 0 4px; }
+.docv .md h4 { font: 400 12px var(--font-head); letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); margin: 10px 0 2px; }
+.docv .md > :first-child { margin-top: 0; }
+.docv .md ul { margin: 2px 0; padding-left: 18px; }
+.docv .md p { margin: 4px 0; }
+.docv .md code { font-family: var(--font-head); background: var(--bg); padding: 0 4px; border-radius: 3px; }
+.docv .md pre { margin: 4px 0 6px; padding: 8px 10px; background: var(--bg); overflow-x: auto; }
+.docv .md .tw { overflow-x: auto; }
+.docv .md table { border-collapse: collapse; font-size: 12.5px; }
+.docv .md :is(th, td) { padding: 4px 8px; border-bottom: 1px solid var(--line); text-align: left; }
+.docv .md a { color: var(--accent); text-decoration: underline; }
+.docv .docpdf { width: 100%; height: min(70vh, 900px); border: 1px solid var(--line); background: #fff; }
+.docv .docload, .docv .docerr { font-size: 12.5px; color: var(--dim); }
+.docv .docerr { color: var(--c-r, var(--accent)); }
+.docv .docopen { font-size: 12px; color: var(--accent); align-self: flex-start; }

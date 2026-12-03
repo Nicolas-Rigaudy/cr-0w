@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { feed, type Snapshot } from './feed'
 import { fixtureSource } from './fixtures'
-import { answerOf, inboxBadge, inboxTag, toAnswer, type AnswerRow } from './inbox'
+import { answerOf, docsOf, inboxBadge, inboxTag, readingText, toAnswer, type AnswerRow } from './inbox'
 import type { Mail } from './live'
 import { scopeSnapshot } from './scope'
 import type { InboxItem } from './types'
@@ -143,5 +143,22 @@ describe('inboxTag (item_304)', () => {
     expect(inboxTag(ask({ type: 'needs-input' }))).toEqual({ tag: 'ASK', tone: 'n' })
     expect(inboxTag(ask({ type: 'choice', source: 'afk', kind: 'afk' }))).toEqual({ tag: 'PICK', tone: 'n' })
     expect(inboxTag({ key: 'm', kind: 'mail', item: {} } as unknown as AnswerRow)).toEqual({ tag: 'MAIL', tone: 'n' })
+  })
+})
+
+describe('docsOf / readingText (item_354)', () => {
+  const row = (file: string, artifacts: string[]) => ({ id: 'm/v1', file, artifacts } as unknown as InboxItem)
+  it('lists the row file first, then its Markdown and PDF artifacts', () => {
+    expect(docsOf(row('report.v1.md', ['outbox/a.png', 'outbox/spec.pdf', 'outbox/notes.MD']))).toEqual([
+      { path: undefined, name: 'report.v1.md', pdf: false },
+      { path: 'outbox/spec.pdf', name: 'spec.pdf', pdf: true },
+      { path: 'outbox/notes.MD', name: 'notes.MD', pdf: false },
+    ])
+  })
+  it('skips rows with no readable file', () => {
+    expect(docsOf(row('ask.json', ['/x/shot.png']))).toEqual([])
+  })
+  it('drops the crow block and collapses blank runs', () => {
+    expect(readingText('# T\n\n\n\nbody\n```crow\n{"q":1}\n```\nend')).toBe('# T\n\nbody\nend')
   })
 })

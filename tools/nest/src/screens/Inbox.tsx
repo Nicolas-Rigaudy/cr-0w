@@ -1,6 +1,6 @@
 import { createContext, Fragment, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ApiError } from '../data/api'
-import { answerOf, designOf, doneToday, inboxTag, isDesign, isFyi, kindOf, kindWord, KINDS, type AnswerRow, type Design, type InboxKind } from '../data/inbox'
+import { answerOf, designOf, docsOf, doneToday, readingText, type RowDoc, inboxTag, isDesign, isFyi, kindOf, kindWord, KINDS, type AnswerRow, type Design, type InboxKind } from '../data/inbox'
 import type { Mail, MailThread } from '../data/live'
 import { initials, linkParts, parseMail, type MailBlock } from '../ui/mailText'
 import type { GateChoice, GateQuestion, InboxItem, InboxVerb, Mission } from '../data/types'
@@ -8,6 +8,7 @@ import { useSource, type Snapshot } from '../data/useData'
 import type { WorkItem } from '../data/work'
 import { time, title } from '../format'
 import { Link } from '../router'
+import { Markdown } from './Reports'
 import { answerable, isAfk, isAsk, pickLead, REJECT, useAnswer, verbLabel } from '../ui/answer'
 import { cardsOf, ready, reviewRows, summaryOf, toggle, toggleOther, useCards, type CardState } from '../ui/askCards'
 import { Sep } from '../ui/Sep'
@@ -420,6 +421,7 @@ function Body({ i }: { i: I }) {
     <>
       <h3 className="sh">Context</h3>
       <div className="body">{q && q.text !== r.ask ? `${r.ask}\n\n${q.text}` : r.ask}</div>
+      <DocView key={r.id} r={r} />
       {i.cardMode && <Cards i={i} />}
       {!i.cardMode && choices.length > 0 && (
         <>
@@ -436,6 +438,43 @@ function Body({ i }: { i: I }) {
         </>
       )}
     </>
+  )
+}
+
+// ---- docs (item_354): the row's Markdown and PDF files, read in place ----
+function DocView({ r }: { r: InboxItem }) {
+  const src = useSource()
+  const docs = docsOf(r)
+  const [at, setAt] = useState(0)
+  const d: RowDoc | undefined = docs[at]
+  const [text, setText] = useState<{ key: string; md?: string; err?: string }>()
+  const key = d ? `${r.id}:${d.path ?? ''}` : ''
+  useEffect(() => {
+    if (!d || d.pdf || !src.docText) return
+    let live = true
+    src.docText(r.id, d.path).then(md => live && setText({ key, md }), (e: unknown) => live && setText({ key, err: e instanceof Error ? e.message : String(e) }))
+    return () => { live = false }
+  }, [key])
+  if (!d || !src.docUrl) return null
+  const url = src.docUrl(r.id, d.path)
+  const cur = text?.key === key ? text : undefined
+  return (
+    <div className="docv">
+      <h3 className="sh">{docs.length > 1 ? 'Documents' : 'Document'}</h3>
+      {docs.length > 1 && (
+        <div className="doctabs" role="tablist" aria-label="Documents">
+          {docs.map((x, n) => (
+            <button key={x.path ?? ''} type="button" role="tab" aria-selected={n === at} className={n === at ? 'on' : ''} onClick={() => setAt(n)}>{x.name}</button>
+          ))}
+        </div>
+      )}
+      {d.pdf
+        ? <iframe className="docpdf" src={url} title={d.name} />
+        : cur?.err ? <div className="docerr">Could not load {d.name}: {cur.err}</div>
+        : cur?.md !== undefined ? <div className="docmd"><Markdown text={readingText(cur.md)} /></div>
+        : <div className="docload">Loading {d.name}…</div>}
+      <a className="docopen" href={url} target="_blank" rel="noopener">Open {d.name} in a new tab</a>
+    </div>
   )
 }
 

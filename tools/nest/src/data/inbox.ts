@@ -154,3 +154,20 @@ export function inboxTag(r: AnswerRow): { tag: string; tone: TagTone } {
     default: return { tag: 'ASK', tone: 'n' }
   }
 }
+
+// The documents a row asks the owner to read (item_354): its own Markdown or PDF file
+// (path absent), then its Markdown and PDF artifacts. Images stay with the design review.
+export interface RowDoc { path?: string; name: string; pdf: boolean }
+const DOC = /\.(md|markdown|pdf)$/i
+export function docsOf(r: InboxItem): RowDoc[] {
+  const doc = (f: string, path?: string): RowDoc => ({ path, name: f.split('/').pop() ?? f, pdf: /\.pdf$/i.test(f) })
+  return [
+    ...(DOC.test(r.file) ? [doc(r.file)] : []),
+    ...r.artifacts.filter((a) => DOC.test(a) && a !== r.file).map((a) => doc(a, a)),
+  ]
+}
+
+// The reading text of a version file: its crow block is machine data, not prose.
+export function readingText(md: string): string {
+  return md.replace(/^```crow\n[\s\S]*?^```\n?/m, '').replace(/\n{3,}/g, '\n\n')
+}

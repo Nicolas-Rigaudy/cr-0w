@@ -387,3 +387,27 @@ func TestEventCursor(t *testing.T) {
 		t.Fatalf("after the last = %+v", end)
 	}
 }
+
+// TestDoc serves an inbox row's own file and refuses what the row does not list (item_354 AC4).
+func TestDoc(t *testing.T) {
+	s, _ := newServer(t)
+	row := "/api/doc/20261109-build-item-095/v3"
+	ok := do(t, s, call{path: row})
+	if ok.Code != 200 || !strings.HasPrefix(ok.Header().Get("Content-Type"), "text/markdown") {
+		t.Fatalf("row file: %d %v", ok.Code, ok.Header())
+	}
+	if w := do(t, s, call{path: row + "?path=outbox%2Fchecks.log"}); w.Code != 200 {
+		t.Fatalf("listed artifact: %d", w.Code)
+	}
+	for p, want := range map[string]int{
+		row + "?path=events.jsonl":            403,
+		row + "?path=..%2F..%2Fsecret.txt":    403,
+		row + "?path=%2Fetc%2Fpasswd":         403,
+		"/api/doc/20261109-build-nothing/v1":  404,
+		"/api/doc/20261109-build-item-095/v9": 404,
+	} {
+		if w := do(t, s, call{path: p}); w.Code != want {
+			t.Errorf("%s: %d, want %d", p, w.Code, want)
+		}
+	}
+}

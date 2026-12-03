@@ -20,6 +20,10 @@ export interface DataSource {
   decisionQuestion?(decision: string): Promise<GateQuestion | undefined>
   // The URL of one mission artifact, an image to compare in a design review (item_211).
   artifact?(mission: string, path: string): string
+  // The file an inbox row asks the owner to read (item_354): the row's own file when path
+  // is absent, else one of its artifacts. docUrl feeds a PDF frame and "open in a new tab".
+  docUrl?(item: string, path?: string): string
+  docText?(item: string, path?: string): Promise<string>
   inbox(): Promise<InboxItem[]>
   agenda(): Promise<AgendaEvent[]>
   // One script section. An unchanged section returns the same object.

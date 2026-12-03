@@ -34,6 +34,11 @@ export class ApiError extends Error {
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>
 
+// GET /api/doc/<row id>[?path=<artifact>] (item_354).
+export function docUrl(base: string, item: string, path?: string) {
+  return `${base}/doc/${item.split('/').map(encodeURIComponent).join('/')}${path ? `?path=${encodeURIComponent(path)}` : ''}`
+}
+
 async function failure(res: Response): Promise<ApiError> {
   let msg = res.statusText
   // Guard and lookup errors carry {error}; refused live actions carry their event {message}.
@@ -250,6 +255,12 @@ export function apiSource(base = '/api', get: Fetch = (i, init) => fetch(i, init
       return v.question && { ...v.question, text: v.decision?.context || v.question.text }
     },
     artifact: (id, path) => `${base}/missions/${encodeURIComponent(id)}/artifacts/${path.split('/').map(encodeURIComponent).join('/')}`,
+    docUrl: (item, path) => docUrl(base, item, path),
+    async docText(item, path) {
+      const res = await get(docUrl(base, item, path), { cache: 'no-store' })
+      if (!res.ok) throw await failure(res)
+      return res.text()
+    },
     async conversation(target, page) {
       const res = await get(`${base}${conversationPath(target)}${pageQuery(page)}`, { cache: 'no-store' })
       if (!res.ok) throw await failure(res)

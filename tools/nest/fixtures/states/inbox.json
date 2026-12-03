@@ -37,7 +37,8 @@
     ],
     "blocking": false,
     "artifacts": [
-      "outbox/badge.png"
+      "outbox/badge.png",
+      "outbox/badge-spec.pdf"
     ],
     "state": "open",
     "created": "2026-11-09T11:20:00+01:00",

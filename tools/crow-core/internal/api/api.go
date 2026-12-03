@@ -142,6 +142,7 @@ func (s *Server) Handler(trusted bool) http.Handler {
 	mux.HandleFunc("GET /api/runs/{id}", s.runReport)
 	mux.HandleFunc("GET /api/changes", s.changes)
 	mux.HandleFunc("GET /api/missions/{id}/artifacts/{path...}", s.artifact)
+	mux.HandleFunc("GET /api/doc/{id...}", s.doc)
 	mux.HandleFunc("GET /api/events", s.events)
 	s.routeActions(mux)
 	s.routeLive(mux)
@@ -391,6 +392,48 @@ func (s *Server) artifact(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Content-Security-Policy", "sandbox")
+	http.ServeContent(w, r, filepath.Base(full), fi.ModTime(), f)
+}
+
+// doc serves the file an inbox row asks the owner to read (item_354): the row's own file,
+// or ?path= one of its artifacts. Unknown row 404, a path the row does not list or one
+// that leads out of its folder 403. A PDF goes without the sandbox CSP, which would block
+// the browser's viewer in the reading pane.
+func (s *Server) doc(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	full, err := s.o.Env.Doc(r.PathValue("id"), r.URL.Query().Get("path"))
+	s.mu.Unlock()
+	switch {
+	case errors.Is(err, mission.ErrForbidden):
+		fail(w, http.StatusForbidden, err.Error())
+		return
+	case err != nil:
+		fail(w, http.StatusNotFound, "no doc")
+		return
+	}
+	f, err := os.Open(full)
+	if err != nil {
+		fail(w, http.StatusNotFound, "no doc")
+		return
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil {
+		fail(w, http.StatusNotFound, "no doc")
+		return
+	}
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	switch strings.ToLower(filepath.Ext(full)) {
+	case ".pdf":
+		w.Header().Set("Content-Type", "application/pdf")
+		w.Header().Set("Content-Disposition", "inline")
+	case ".md", ".markdown":
+		w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
+		w.Header().Set("Content-Security-Policy", "sandbox")
+	default:
+		w.Header().Set("Content-Security-Policy", "sandbox")
+	}
 	http.ServeContent(w, r, filepath.Base(full), fi.ModTime(), f)
 }
 
