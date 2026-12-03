@@ -127,7 +127,9 @@ export function axis(ls: OpsLane[], today: boolean, nowH: number, scale: Scale =
   if (scale === 'full') return [0, 24]
   let lo = 8, hi = 20
   for (const l of ls) for (const s of l.spans) {
-    lo = Math.min(lo, parisHour(s.start))
+    // A span carried over from the day before starts at 00:00: it draws clipped, never widens.
+    const from = parisHour(s.start)
+    if (from > 0) lo = Math.min(lo, from)
     hi = Math.max(hi, parisHour(s.end) || 24)
   }
   if (today) {

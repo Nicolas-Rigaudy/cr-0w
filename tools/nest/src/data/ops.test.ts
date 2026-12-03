@@ -23,6 +23,8 @@ describe('ops helpers', () => {
     expect(axis([], true, 21.2)).toEqual([8, 22])
     expect(axis([], false, 0)).toEqual([8, 20])
     expect(axis(ls, false, 0, 'full')).toEqual([0, 24])
+    const carried = [lane('b', 'p', 'interactive', 'done', [['waiting', '00:00', '09:50']])]
+    expect(axis(carried, false, 0)).toEqual([8, 20])
   })
 
   it('groups by project, busiest first, live lanes first', () => {
