@@ -1,10 +1,10 @@
 ## item_224_mail_to_answer_and_reply_drafts_in_the_nest_inbox - Mail to answer and reply drafts in the Nest Inbox
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 90
 > Confidence: 85
-> Progress: 90%
+> Progress: 100%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -48,6 +48,7 @@
 # Links
 - Request: req_063_nest_pages_and_inbox_as_the_home_for_everything_that_waits.
 
+- 2026-12-03: reader v2 shipped (9160f6d): sender avatar, folded Outlook history, lists and links. Live Save draft through Nest's API on a real flagged mail: reply saved in Outlook Drafts with signature and quoted thread, nothing sent, test draft deleted after. AC2 proved live.
 # Priority
 - Priority: High
 - Rationale: Mail is the biggest daily answer load and has no flow yet.

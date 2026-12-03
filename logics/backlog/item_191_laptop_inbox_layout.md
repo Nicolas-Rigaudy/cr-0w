@@ -1,10 +1,10 @@
 ## item_191_laptop_inbox_layout - Laptop Inbox layout
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 90%
+> Progress: 100%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -47,6 +47,7 @@
 # Notes
 - Owner pick 2026-11-25: board 223-B laptop (kind rail with counts and the Reports log link, sectioned list, reading pane). Built with item_223 at 1100px and up; 600 to 1100px keeps chips over the list beside the reading pane.
 - Build shots: local/state/afk/shots/afk-inbox-build/inbox-laptop-*.png next to the board 223-B-laptop.png. Waits on the owner's OK on the compare (AC3).
+- 2026-12-03: compare of the build (gundam dark, Research/nest-inbox/build-2026-12-03) vs board 223-B in Research/nest-inbox/compare-191.html. Owner OK: close. AC3 done.
 
 # Priority
 - Priority: Medium
