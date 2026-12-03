@@ -67,6 +67,7 @@ Skip any source that errors and note it in one line at the bottom.
 
 ## 🚀 Release tracks
 - one line per track: name → target, next milestone (or "no roadmap yet"); then one suggested next step for the most recently active personal project
+- for each repo with a roadmap doc, `bin/crow-roadmap lint --repo-root <path>`: show "N Ready items in no milestone" when N > 0 and offer to place them (`crow-roadmap place <ref> --lane ...`)
 
 ## 🧹 Repos
 - what crow-tidy cleaned (one line), then per project only: uncommitted work, unpushed main, branches older than 3 days (offer to merge/delete), worktrees in /tmp
