@@ -44,7 +44,7 @@ Unattended work while the owner is away. The hub session is the orchestrator; ru
 
 ## Return (hub session)
 - Before saying anything about the run, read `local/state/afk/log.md` and check that the report exists. If the orchestrator died, the report is compiled from `reports/*.md` and `git log`, and the owner is told which jobs never finished.
-- Open the page, then build a comparison page for every visual decision (`bin/crow-compare <spec.json>`: options as columns, scenarios as rows, flip viewer with zoom) and open it before asking. Then ask the pending decisions with AskUserQuestion.
+- Open the page, then build a comparison page for every visual decision (`bin/crow-compare <spec.json>`: options as columns, scenarios as rows, flip viewer with zoom) and open it before asking. Then ask the pending decisions: visual ones as `crow ask` boards (runbooks/ask-the-owner.md), the rest with AskUserQuestion.
 - Runs that leave a visual decision list, per option, the exact image paths for each scenario (same framing across options), so the spec can be written without searching.
 
 ## scrub-env for unattended runs (tested 2026-10-27 cdx 0.22, retested 2026-10-29 cdx 0.24.3)

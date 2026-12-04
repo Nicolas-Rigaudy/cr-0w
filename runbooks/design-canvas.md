@@ -35,7 +35,7 @@ Each board keeps the `<script src="./support.js">` line and the `data-dc-script`
 
 ## Showing choices
 
-Draw every visual option as its own board beside the original, add a blue note naming the boards, then ask with AskUserQuestion. Say when the data is invented.
+Draw every visual option as its own board beside the original, add a blue note naming the boards, then export the boards and ask with `crow ask`, one board per option (runbooks/ask-the-owner.md). Say when the data is invented.
 
 ## After decisions
 

@@ -99,4 +99,4 @@ Counts read from the rule above.
 - The stage rail needs one line. Seven short labels fit in 60 columns. Under 60 columns it collapses to the current step and the next key.
 - ANSI 16 colours only, from the terminal theme. Transparent background, no fills, no truecolor. State uses bold, dim and the green, yellow, red slots.
 - Glyphs must exist in the fallback font set. Check with `runbooks/tui-render.md`.
-- Render options as PNG and compare side by side before building (`bin/ansi-shot`, `bin/crow-compare`).
+- Render options as PNG (`bin/ansi-shot`) and ask with `crow ask`, one PNG per option, before building (runbooks/ask-the-owner.md).

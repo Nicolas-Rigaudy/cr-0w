@@ -31,7 +31,7 @@ keeps every decision outside the context and keeps images small.
     labelled, at most 800px wide. One read instead of three.
 - Output goes to `local/state/crops/`.
 - Zoom crops for contrast checks stay small too (`--width 400`).
-- The owner compares full-size options in `bin/crow-compare` pages, not in the chat.
+- The owner compares full-size options as a `crow ask` with one board per option (runbooks/ask-the-owner.md), not in the chat. `bin/crow-compare` pages are the fallback when Nest is down.
 
 ## Renders
 - Render through scripts (`runbooks/nest-screenshots.md`, `runbooks/headless-webgl-render.md`).

@@ -21,4 +21,4 @@ Base flags: `--headless=new --no-sandbox --hide-scrollbars --window-size=W,H --f
 ## Notes
 - Software renderers (SwiftShader, llvmpipe) run a GPU ASCII shader 100x slower: detect them via the unmasked renderer string and fall back to static.
 - Crop reference sheets with `magick in.png -crop WxH+X+Y +repage out.png` (device pixels).
-- Show results with `bin/crow-compare` and open with `bin/crow-open`.
+- Show results as a `crow ask` with the renders attached (runbooks/ask-the-owner.md); `bin/crow-compare` + `bin/crow-open` when Nest is down.

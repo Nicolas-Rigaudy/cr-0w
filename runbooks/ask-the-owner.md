@@ -2,6 +2,23 @@
 
 For artifact-sized questions or choices that need a long answer. Small questions stay in AskUserQuestion.
 
+## Which tool
+- AskUserQuestion: a quick question in the terminal, four options or fewer, nothing to look at.
+- `crow ask`: anything with a file to look at (renders, mockups, slides, reports, plans), a long
+  answer, more than four options, or the owner away from the terminal (Nest on the phone).
+- Nest is up when `systemctl --user is-active --quiet crow-core` succeeds. When it is down, fall back
+  to `bin/crow-compare` + `bin/crow-open`, then AskUserQuestion.
+- Keep the file in the vault (Research or Drafts) and name its path in the question, so the owner can
+  find it again after answering.
+- Repo sessions post with `--project <registry name>`, so the row carries the repo.
+- Post, then run `crow ask wait <id>` in the background and go on with other work.
+
+## Recipes
+- Design pick: one `--option` and one `--attach` image per board, same order (see Visual choices).
+- One slide or render to OK (weekly slide, a single screen): attach the PNG, no `--option`. Nest shows
+  the picture with Approve, Ask for changes and Reject; the general note carries what to change.
+- Report, spec or plan to review: attach the `.md` or `.pdf`, no `--option` (see Doc review).
+
 ## Post and get the answer
 ```bash
 crow ask post --title "Short title" --question "The question" \

@@ -64,7 +64,7 @@ For decks exported from a design tool: each slide is one full-bleed background P
 - Bullets: never a literal "•" run with a hanging indent; wrapped lines drift. Set `a:buChar` + `marL`/negative `indent` on each paragraph's `pPr` (see `bullets()` in the reference build).
 - Timelines: copy the source deck's own step style (cards with a number badge on the top edge, plain arrow icons in the gaps). Don't combine a line and an arrow icon: they misalign in renders.
 - Phases that overlap (e.g. extensions during a long contract) go on a shared band behind the steps, not as later arrows.
-- Offer several crops when picking a photo and compare them side by side (crow-compare) before asking.
+- Offer several crops when picking a photo as a `crow ask`, one crop per option (runbooks/ask-the-owner.md); crow-compare when Nest is down.
 - Before building from a "main deck", list every copy (Downloads, vault, SharePoint) with dates and use the newest final; an older export can carry removed photos or contacts.
 - Card styling follows local/prefs/design.md (no accent stripes or side bars), even when the source deck still has them.
 
