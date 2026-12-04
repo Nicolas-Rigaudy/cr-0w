@@ -1,13 +1,14 @@
 ## item_352_sessions_and_skills_send_rich_asks_through_crow_ask - Sessions and skills send rich asks through crow ask
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
-> Understanding: 90%
-> Confidence: 85%
-> Progress: 0%
+> Status: In progress
+> Understanding: 95%
+> Confidence: 90%
+> Progress: 80%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-04 15:38:06
 
 # AI Context
 - Summary: Move the hub's and skills' review steps onto crow ask.
@@ -50,8 +51,10 @@
 
 # Notes
 - Planned in the hub session 2026-12-02.
+- 2026-12-04 build: `ask-the-owner.md` gained "Which tool" and "Recipes" (f319b2f). Design, AFK, canvas, deck, showcase, TUI and render runbooks, the weekly and mgmt-weekly skills, design prefs and owner prefs now point at crow ask, crow-compare as the fallback when Nest is down. Owner prefs reach handoff sessions (READ_FIRST).
+- A lone image used to show nothing in the Inbox; it now opens as a picture tab with the doc verbs, so a weekly slide review works (3b4c4e2). `doc-inbox-check.mjs` answers a Markdown plan ask and a slide ask on fixtures, laptop and phone, gundam and cyber: all pass.
+- AC1 met. AC2 and AC3 need real runs: the design pick closes with item_373/item_374 declutter boards, the slide review with the next Friday weekly, AC3 with the next handoff that needs a visual pick. Keep at 80% until then.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-
