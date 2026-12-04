@@ -2183,6 +2183,47 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
 .docv .docerr { color: var(--c-r, var(--accent)); }
 .docv .docopen { font-size: 12px; color: var(--accent); align-self: flex-start; }
 
+/* doc comments (item_351, option A): + in the gutter on hover, a numbered mark, the card under its paragraph */
+.docv .dhint { color: var(--sub); font-size: 11px; letter-spacing: 0; text-transform: none; }
+.docv .doctabs .dcnt { margin-left: 6px; padding: 0 5px; background: var(--accent); color: var(--bg); font: 600 10.5px var(--font-head); }
+/* The comment count on Ask for changes: ink on the primary button, accent on a plain one. */
+.dcnt.inb { margin-left: 8px; padding: 0 6px; font: 600 11px var(--font-head); background: var(--accent); color: var(--bg); }
+.p .dcnt.inb, .btn.p .dcnt.inb { background: var(--accent-ink, var(--bg)); color: var(--accent); }
+.docv .docmd.cmt { padding-left: 34px; }
+.docv .dblk { position: relative; margin: 0 0 2px -6px; padding: 1px 6px; }
+.docv .dblk.c:hover, .docv .dblk.c.on { background: var(--hov, color-mix(in srgb, var(--fg) 6%, transparent)); }
+.docv .dblk.has { box-shadow: inset 3px 0 0 var(--accent); }
+.docv .dmark, .docv .dadd { position: absolute; left: -26px; top: 3px; min-width: 20px; height: 20px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font: 700 11px var(--font-head); }
+.docv .dmark { background: var(--accent); color: var(--bg); }
+.docv .dadd { padding: 0 4px; border: 1px solid var(--line); background: var(--bg); color: var(--accent); font-size: 14px; cursor: pointer; opacity: 0; }
+.docv .dadd .dlab { display: none; font: 500 12px var(--font-body); }
+.docv .dblk.c:hover .dadd, .docv .dblk.c.on .dadd, .docv .dadd:focus-visible { opacity: 1; }
+.docv .dblk.has:hover .dmark, .docv .dblk.has.on .dmark { opacity: 0; }
+@media (hover: none) {
+  .docv .docmd.cmt { padding-left: 12px; }
+  .docv .dblk.c.on { padding-bottom: 30px; }
+  .docv .dmark { left: auto; right: -2px; top: -8px; }
+  .docv .dblk.has.on .dmark { opacity: 1; }
+  .docv .dadd { left: auto; right: 6px; top: auto; bottom: 4px; height: 24px; display: none; }
+  .docv .dblk.c.on .dadd { display: flex; }
+  .docv .dadd .dlab { display: inline; }
+}
+.docv .dcm { margin: 4px 0 10px; padding: 8px 10px; background: var(--bg); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; contain: inline-size; }
+.docv .dcm .dq { display: flex; gap: 8px; align-items: center; font: 400 12px var(--font-head); color: var(--sub); min-width: 0; }
+.docv .dcm .dq .f1 { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.docv .dcm .dn { padding: 0 6px; background: var(--accent); color: var(--bg); font-size: 11px; }
+.docv .dcm .dtx { font-size: 13.5px; color: var(--fg); white-space: pre-wrap; overflow-wrap: anywhere; }
+.docv .dcm .dft { display: flex; gap: 10px; align-items: center; font: 400 12px var(--font-head); color: var(--sub); }
+.docv .dcm .f1, .docv .dpadd .f1 { flex: 1; }
+.docv .dcm .lnk { font: inherit; background: none; border: 0; padding: 4px 2px; color: var(--sub); cursor: pointer; }
+.docv .dcm .lnk:hover { color: var(--accent); }
+.docv .dcm.ed { border-color: var(--accent); }
+.docv .dcm.ed textarea { resize: vertical; min-height: 52px; font-size: 13.5px; }
+.docv .dpage { display: flex; flex-direction: column; gap: 0; }
+.docv .dpadd { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.docv .dpl { display: flex; gap: 6px; align-items: center; font: 400 12px var(--font-head); color: var(--sub); }
+.docv .dpn { width: 64px; }
+
 /* Images in chat (item_356): a thumbnail inside the message column, a tap opens the viewer */
 .rimg { display: inline-flex; flex-direction: column; gap: 4px; max-width: 100%; margin: 2px 0 6px; padding: 4px; border: 1px solid var(--line); border-radius: var(--r-row, 6px); background: var(--well, transparent); color: var(--sub); font: 12px var(--font-head); text-align: left; cursor: zoom-in; box-sizing: border-box; }
 .rimg:last-child { margin-bottom: 0; }

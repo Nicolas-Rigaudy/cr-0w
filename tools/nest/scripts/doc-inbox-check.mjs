@@ -1,4 +1,4 @@
-// Headless check of the Inbox doc viewer (item_354): Markdown and PDF on a review row (fixtures).
+// Headless check of the Inbox doc viewer (item_354) and doc comments (item_351) on a review row (fixtures).
 // Usage: SHOTS_PORT=4393 OUT=dir [THEME=gundam:dark] node scripts/doc-inbox-check.mjs
 import { spawn } from 'node:child_process'
 import { chromium } from 'playwright-core'
@@ -24,7 +24,7 @@ try {
     await page.waitForSelector('.docv .docmd', { timeout: 5000 }).catch(() => {})
     check(`${tag}: markdown renders`, await page.locator('.docv .md h3').count() > 0)
     check(`${tag}: table renders`, await page.locator('.docv .md table').count() > 0)
-    check(`${tag}: crow block hidden`, !(await page.locator('.docv .md').innerText()).includes('```crow'))
+    check(`${tag}: crow block hidden`, !(await page.locator('.docv .docmd').innerText()).includes('```crow'))
     check(`${tag}: two tabs`, await page.locator('.docv .doctabs button').count() === 2)
     const verbs = await page.locator('button').allInnerTexts()
     check(`${tag}: approve and change verbs`, verbs.some((t) => /approve/i.test(t)) && verbs.some((t) => /change/i.test(t)))
@@ -37,6 +37,49 @@ try {
     await page.waitForTimeout(800)
     await page.locator('.docv').scrollIntoViewIfNeeded()
     await page.screenshot({ path: `${OUT}/doc-${tag}-pdf.png` })
+
+    // Comments (item_351): two paragraphs, one PDF page, then Ask for changes with a note.
+    // The page and the main scroller (a wide card once pushed main sideways while the page stayed put).
+    const noScroll = () => page.evaluate(() => [document.scrollingElement, document.querySelector('main')].every((e) => !e || e.scrollWidth <= e.clientWidth))
+    await page.locator('.docv .doctabs button', { hasText: 'report.v1.md' }).click()
+    await page.waitForSelector('.docv .dblk.c', { timeout: 5000 }).catch(() => {})
+    check(`${tag}: no sideways scroll`, await noScroll())
+    const comment = async (has, text) => {
+      const b = page.locator('.docv .dblk.c', { hasText: has }).first()
+      await b.click({ position: { x: 40, y: 8 } })
+      await b.locator('.dadd').click()
+      await page.locator('.docv textarea[aria-label="Comment"]').fill(text)
+      return page.locator('.docv .dcm.ed')
+    }
+    let b = await comment('The MR row shows', 'Say which pipeline: the newest of the source branch.')
+    await b.locator('button', { hasText: 'Add comment' }).click()
+    check(`${tag}: first comment card`, await page.locator('.docv .dcm:not(.ed)').count() === 1)
+    b = await comment('Should a', 'Grey, like the forge.')
+    await b.scrollIntoViewIfNeeded()
+    await page.screenshot({ path: `${OUT}/doc-${tag}-comments.png` })
+    await b.locator('button', { hasText: 'Add comment' }).click()
+    check(`${tag}: second comment card`, await page.locator('.docv .dcm:not(.ed)').count() === 2)
+    check(`${tag}: tab count`, /2/.test(await page.locator('.docv .doctabs button.on').innerText()))
+    check(`${tag}: no sideways scroll with comments`, await noScroll())
+    await page.screenshot({ path: `${OUT}/doc-${tag}-cards.png`, fullPage: false })
+    await page.locator('.docv .doctabs button', { hasText: 'badge-spec.pdf' }).click()
+    await page.locator('[aria-label="Page"]').fill('2')
+    await page.locator('[aria-label="Page comment"]').fill('Amber reads as failed.')
+    await page.locator('.dpadd button', { hasText: 'Add comment' }).click()
+    check(`${tag}: page comment card`, await page.locator('.docv .dcm:not(.ed)').count() === 1)
+    await page.locator('.docv').scrollIntoViewIfNeeded()
+    await page.screenshot({ path: `${OUT}/doc-${tag}-page.png` })
+    const send = page.locator('button', { hasText: /^Ask for changes/ }).first()
+    check(`${tag}: change button counts 3`, /3/.test(await send.innerText()), await send.innerText())
+    await page.locator('input[placeholder="General note (optional)"]').fill('Good otherwise.')
+    await send.click()
+    await page.waitForFunction(() => globalThis.nestLastAnswer, null, { timeout: 5000 }).catch(() => {})
+    const a = await page.evaluate(() => globalThis.nestLastAnswer)
+    const t = a?.text ?? ''
+    check(`${tag}: sent as change`, ['change', 'msg'].includes(a?.verb), a?.verb)
+    check(`${tag}: answer text`, t.startsWith('Changes requested.') && t.includes('"The MR row shows') && t.includes('badge-spec.pdf page 2: Amber') && t.includes('Note: Good otherwise.'), JSON.stringify(t).slice(0, 160))
+    await page.waitForTimeout(500)
+    check(`${tag}: row leaves`, await page.locator('button.irow', { hasText: 'MR !231' }).count() === 0)
     await page.close()
   }
 } finally {

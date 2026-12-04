@@ -47,6 +47,8 @@ const LIVE: LiveData = {
 
 // In-memory live actions over the fixture sections: they check targets like core
 // (404 unknown, 409 full slots) and change the section so a refetch shows the result.
+// The last answer sent, for headless checks (doc comments, item_351): fixtures only.
+const last = (a: { item: string; verb: string; text: string }) => { (globalThis as { nestLastAnswer?: unknown }).nestLastAnswer = a }
 type MissionActions = 'missionAnswer' | 'missionStop' | 'missionCancel' | 'inboxHide' | 'askAnswer' | 'decisionAnswer'
 type QueueActions = 'missionMove' | 'missionNext' | 'missionStart'
 
@@ -502,6 +504,26 @@ npm test -- MrRow
 npm run build
 \`\`\`
 
+## Rollout
+
+The badge ships behind no flag. The MR list already polls every 30 seconds, so a pipeline that changes state shows within half a minute without a reload.
+
+Projects without CI show no badge at all. The row keeps its current height, so the list does not jump when the first pipeline lands.
+
+## Risks
+
+A project with many pipelines per MR could show a stale badge when the API pages results. The row reads the newest pipeline of the source branch only, which matches what the forge shows on the MR page.
+
+Rate limits stay the same: the pipeline comes back in the same call as the MR list, no extra request per row.
+
+A long job name such as \`build-and-test-everything-on-every-supported-runtime-target\` must wrap inside the row and never push the page sideways.
+
+## Follow-ups
+
+- A tooltip with the failing stage name.
+- The same badge on the phone list once the row has room.
+- A filter for MRs with a failed pipeline.
+
 ### Open question
 
 Should a **cancelled** pipeline show a grey badge or none?
@@ -619,6 +641,7 @@ function missionActions(rec: { missions: Mission[]; inbox: InboxItem[] }, now: D
       if (!r.verbs.includes(verb)) throw new ApiError(400, `verb "${verb}", want one of ${r.verbs.join(', ')}`)
       row({ ...r, state: 'answered', answered: ts })
       if (!rec.inbox.some((x) => x.mission === mission && x.state === 'open')) put({ ...m, state: 'queued', updated: ts })
+      last({ item: id, verb, text })
       return { item: id, verb, text, state: 'queued' }
     },
     async missionStop(mission: string) {
@@ -643,6 +666,7 @@ function missionActions(rec: { missions: Mission[]; inbox: InboxItem[] }, now: D
       const text = typeof a === 'string' ? a : JSON.stringify(a)
       if (typeof a === 'string' ? !a.trim() : !a.picks.length && !a.other) throw new ApiError(400, 'answer: want the option numbers or the answer text')
       row({ ...r, state: 'answered', answered: ts })
+      last({ item: r.id, verb: 'answer', text })
       return { id: ask, state: 'answered', answer: { text, surface: 'nest' } }
     },
     // An AFK decision row (item_353): "afk:<date>:<project>:<n>", answered with the option number.

@@ -25,6 +25,21 @@ crow ask wait <id> --timeout 1800   # prints the answer JSON once picked
   arrives in the general note as `<letter> <label>: <note>`.
 - Export boards at real size (e.g. 2000px wide): zoom shows the file's own pixels.
 
+## Doc review: attach a Markdown or PDF file
+- Attach the doc (`--attach /abs/report.md` or `.pdf`) and leave out `--option`: the ask opens in doc
+  mode. Several docs show as tabs. HTML docs do not render yet; send Markdown or a PDF.
+- The owner comments on any paragraph (Markdown) or page (PDF), then picks Approve, Ask for changes or
+  Reject. The answer reads:
+  ```
+  Changes requested.
+  1. "<quoted paragraph, 70 chars>": <comment>
+  2. report.md "<quote>": <comment>      # file name only when comments span several docs
+  3. spec.pdf page 2: <comment>
+  Note: <general note>
+  ```
+- Act on each numbered line against its quote; the quote is the paragraph's first 70 plain characters.
+- A mission report row answers with its own gate verbs (ok/msg/abandon) and the same text.
+
 ## Show an image in a chat reply (no ask needed)
 - Put the absolute path of a png/jpg/webp/gif/svg on its own line, bare, in backticks, or as
   `![alt](/abs/path.png)`. Nest shows a thumbnail in the session chat; a tap opens a viewer with

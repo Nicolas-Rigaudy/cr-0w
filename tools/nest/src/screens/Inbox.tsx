@@ -13,6 +13,8 @@ import type { WorkItem } from '../data/work'
 import { time, title } from '../format'
 import { Link } from '../router'
 import { Markdown } from './Reports'
+import { blocksOf, composeAnswer, docVerbs, HEAD, isHeading, ordered, quoteOf, type DocAction, type DocComment } from '../data/docComments'
+import { useDocComments, type DocComments } from '../ui/useDocComments'
 import { answerable, isAfk, isAsk, pickLead, REJECT, useAnswer, verbLabel } from '../ui/answer'
 import { cardsOf, ready, reviewRows, summaryOf, toggle, toggleOther, useCards, type CardState } from '../ui/askCards'
 import { Sep } from '../ui/Sep'
@@ -198,6 +200,16 @@ function useInbox(snap: Snapshot, refresh: () => Promise<void>) {
   const cardMode = !!q && isAsk(q) && !plain && opts.choices.length > 0
   const cards = useCards(cardMode ? q!.id : undefined)
   const answer = cardsOf(cards.v, opts.choices, !!design)
+  // A doc on a row without options reads with paragraph and page comments (item_351, option A):
+  // Approve, Ask for changes or Reject send them numbered, each with its quote.
+  const docs = q && !design && !cardMode && opts.choices.length === 0 ? docsOf(q) : []
+  const docMode = docs.length > 0 && answerable(a.item, a.mission)
+  const cm = useDocComments(docMode ? q!.id : undefined)
+  const docSend = async (k: DocAction) => {
+    const v = a.item && docVerbs(a.item)[k]
+    if (!v) return
+    if (await a.send(v, undefined, composeAnswer(HEAD[k], cm.list, docs.map((d) => d.name), a.text))) cm.reset()
+  }
   const review = () => {
     const r = a.item
     if (!r || !isAsk(r) || !ready(answer)) return
@@ -268,7 +280,7 @@ function useInbox(snap: Snapshot, refresh: () => Promise<void>) {
     answer: (ag: Agent, key: 'allow' | 'deny') => reply(ag, (id) => act.answer(ag.pid, id, key)),
     ask: (ag: Agent, answers: AskAnswer[]) => reply(ag, (id) => act.ask(ag.pid, id, answers)),
   }
-  return { prompt, filter, setFilter, rows, shown, done, fyis, count, sel: picked?.key, setSel, picked, q, a, design, opts, chosen, setChoice, cardMode, cards, answer, review, open, setOpen, step, missions, line, hide, flag, mail, sheet, setSheet }
+  return { prompt, filter, setFilter, rows, shown, done, fyis, count, sel: picked?.key, setSel, picked, q, a, design, opts, chosen, setChoice, cardMode, cards, answer, review, docMode, cm, docSend, open, setOpen, step, missions, line, hide, flag, mail, sheet, setSheet }
 }
 type I = ReturnType<typeof useInbox>
 
@@ -362,6 +374,7 @@ function Route({ i }: { i: I }) {
   const p = i.picked!
   if (p.kind === 'mail') return <div className="route">→ Save draft goes to Outlook Drafts · Done and Snooze change the flag · nothing is sent</div>
   if (p.kind === 'prompt') return <div className="route">{i.prompt.agent ? `→ answer goes to the waiting ${p.item.kind} · Open shows it` : `→ opens the waiting ${p.item.kind}`}</div>
+  if (i.docMode) return <div className="route">→ {DOC_ROUTE}</div>
   if (isAsk(p.item)) return <div className="route">→ answer goes to the asking session · kept for crow ask wait if it closed</div>
   if (isAfk(p.item)) return <div className="route">→ answer goes to the AFK queue · {p.item.file}</div>
   const m = i.missions.find((x) => x.id === p.item.mission)
@@ -395,6 +408,7 @@ function Answer({ i }: { i: I }) {
       </div>
     )
   }
+  if (i.docMode) return <DocAnswer i={i} />
   const pv = i.opts.choices.length ? pickVerb(item.verbs) : undefined
   const lead = (c: GateChoice) => leadOf(i, item, c)
   const letter = (c: GateChoice) => LETTERS[i.opts.choices.indexOf(c)]
@@ -417,6 +431,29 @@ function Answer({ i }: { i: I }) {
             onClick={() => i.a.send(v)} disabled={i.a.busy} aria-busy={i.a.busy}>{!pv && n === 0 && i.a.busy ? 'Sending…' : verbLabel(v)}</button>
         ))}
         {r.state === 'open' && <button type="button" className="btn x hide" onClick={() => i.hide(r)} disabled={i.a.busy}>Hide</button>}
+      </div>
+    </>
+  )
+}
+
+// Doc review (item_351): Approve, Ask for changes with the comment count, Reject. The one with
+// the weight is Approve until a comment exists.
+const changeLabel = (n: number) => n ? <>Ask for changes<b className="dcnt inb num" aria-label={`${n} comment${n > 1 ? 's' : ''}`}>{n}</b></> : 'Ask for changes'
+const DOC_ROUTE = 'Comments go with the quoted paragraph.'
+function DocAnswer({ i }: { i: I }) {
+  const n = i.cm.list.length
+  const v = docVerbs(i.a.item!)
+  const r = i.picked!.item as InboxItem
+  const b = i.a.busy
+  return (
+    <>
+      <input className="inote" placeholder="General note (optional)" aria-label="General note"
+        value={i.a.text} onChange={(e) => i.a.setText(e.target.value)} disabled={b} />
+      <div className="btnrow">
+        {v.approve && <button type="button" className={`btn${n ? '' : ' p'}`} onClick={() => void i.docSend('approve')} disabled={b}>Approve</button>}
+        {v.change && <button type="button" className={`btn${n ? ' p' : ''}`} onClick={() => void i.docSend('change')} disabled={b} aria-busy={b}>{b ? 'Sending…' : changeLabel(n)}</button>}
+        {v.reject && <button type="button" className="btn x" onClick={() => void i.docSend('reject')} disabled={b}>Reject</button>}
+        {r.state === 'open' && <button type="button" className="btn x hide" onClick={() => i.hide(r)} disabled={b}>Hide</button>}
       </div>
     </>
   )
@@ -456,7 +493,7 @@ function Body({ i }: { i: I }) {
     <>
       <h3 className="sh">Context</h3>
       <div className="body">{q && q.text !== r.ask ? `${r.ask}\n\n${q.text}` : r.ask}</div>
-      <DocView key={r.id} r={r} />
+      <DocView key={r.id} r={r} cm={i.docMode ? i.cm : undefined} />
       {i.cardMode && <Cards i={i} />}
       {!i.cardMode && choices.length > 0 && (
         <>
@@ -488,12 +525,18 @@ function PromptBody({ i, why }: { i: I; why?: string }) {
 }
 
 // ---- docs (item_354): the row's Markdown and PDF files, read in place ----
-function DocView({ r }: { r: InboxItem }) {
+// With cm (item_351, option A) a paragraph takes comments: + in the gutter, a numbered mark,
+// the card under its paragraph. A PDF takes page comments under the frame.
+function DocView({ r, cm }: { r: InboxItem; cm?: DocComments }) {
   const src = useSource()
   const docs = docsOf(r)
   const [at, setAt] = useState(0)
   const d: RowDoc | undefined = docs[at]
   const [text, setText] = useState<{ key: string; md?: string; err?: string }>()
+  const [ed, setEd] = useState<{ block?: number; page?: number; id?: number; text: string }>()
+  const [on, setOn] = useState<number>()
+  const [page, setPage] = useState('1')
+  const [ptext, setPtext] = useState('')
   const key = d ? `${r.id}:${d.path ?? ''}` : ''
   useEffect(() => {
     if (!d || d.pdf || !src.docText) return
@@ -504,21 +547,88 @@ function DocView({ r }: { r: InboxItem }) {
   if (!d || !src.docUrl) return null
   const url = src.docUrl(r.id, d.path)
   const cur = text?.key === key ? text : undefined
+  const order = cm ? ordered(cm.list, docs.map((x) => x.name)) : []
+  const mine = order.filter((c) => c.doc === d.name)
+  const num = (c: DocComment) => order.indexOf(c) + 1
+  const editor = (quote: string, save: (t: string) => void) => (
+    <div className="dcm ed">
+      <div className="dq">{quote}</div>
+      <textarea className="inote" autoFocus rows={2} placeholder="Say what to change" aria-label="Comment" value={ed?.text ?? ''}
+        onChange={(e) => setEd((x) => x && { ...x, text: e.target.value })} />
+      <div className="dft"><span className="f1" />
+        <button type="button" className="btn" onClick={() => setEd(undefined)}>Cancel</button>
+        <button type="button" className="btn p" disabled={!ed?.text.trim()} onClick={() => { save(ed?.text ?? ''); setEd(undefined) }}>{ed?.id ? 'Save' : 'Add comment'}</button>
+      </div>
+    </div>
+  )
+  const card = (c: DocComment) => ed?.id === c.id
+    ? <Fragment key={c.id}>{editor(c.page !== undefined ? `page ${c.page}` : `“${c.quote}”`, (t) => cm?.edit(c.id, t))}</Fragment>
+    : (
+      <div className="dcm" key={c.id}>
+        <div className="dq"><b className="dn">{num(c)}</b><span className="f1">{c.page !== undefined ? `page ${c.page}` : `“${c.quote}”`}</span></div>
+        <div className="dtx">{c.text}</div>
+        <div className="dft"><span>you · {c.at}</span><span className="f1" />
+          <button type="button" className="lnk" onClick={() => setEd({ id: c.id, text: c.text })}>Edit</button>
+          <button type="button" className="lnk" onClick={() => cm?.remove(c.id)}>Delete</button>
+        </div>
+      </div>
+    )
+  const md = (body: string) => {
+    if (!cm) return <div className="docmd"><Markdown text={body} /></div>
+    return (
+      <div className="docmd cmt">
+        {blocksOf(body).map((b, n) => {
+          if (isHeading(b)) return <div key={n} className="dblk"><Markdown text={b} /></div>
+          const cs = mine.filter((c) => c.block === n)
+          return (
+            <Fragment key={n}>
+              <div className={`dblk c${cs.length ? ' has' : ''}${on === n ? ' on' : ''}`} onClick={() => setOn(n)}>
+                {cs.length > 0 && <span className="dmark" aria-hidden>{num(cs[0])}</span>}
+                <button type="button" className="dadd" aria-label="Comment on this paragraph"
+                  onClick={(e) => { e.stopPropagation(); setEd({ block: n, text: '' }) }}>+<span className="dlab"> Comment</span></button>
+                <Markdown text={b} />
+              </div>
+              {cs.map(card)}
+              {ed?.block === n && ed.id === undefined && editor(`“${quoteOf(b)}”`, (t) => cm.add({ doc: d.name, block: n, quote: quoteOf(b), text: t }))}
+            </Fragment>
+          )
+        })}
+      </div>
+    )
+  }
+  const addPage = () => {
+    const pg = Math.max(1, Math.floor(Number(page)) || 1)
+    if (!ptext.trim() || !cm) return
+    cm.add({ doc: d.name, page: pg, quote: '', text: ptext })
+    setPtext('')
+  }
   return (
     <div className="docv">
-      <h3 className="sh">{docs.length > 1 ? 'Documents' : 'Document'}</h3>
+      <h3 className="sh">{docs.length > 1 ? 'Documents' : 'Document'}{cm && <span className="dhint"><Sep />comment any {d.pdf ? 'page' : 'paragraph'}</span>}</h3>
       {docs.length > 1 && (
         <div className="doctabs" role="tablist" aria-label="Documents">
-          {docs.map((x, n) => (
-            <button key={x.path ?? ''} type="button" role="tab" aria-selected={n === at} className={n === at ? 'on' : ''} onClick={() => setAt(n)}>{x.name}</button>
-          ))}
+          {docs.map((x, n) => {
+            const k = cm?.list.filter((c) => c.doc === x.name).length ?? 0
+            return <button key={x.path ?? ''} type="button" role="tab" aria-selected={n === at} className={n === at ? 'on' : ''} onClick={() => { setAt(n); setEd(undefined) }}>{x.name}{k > 0 && <b className="dcnt">{k}</b>}</button>
+          })}
         </div>
       )}
       {d.pdf
         ? <iframe className="docpdf" src={url} title={d.name} />
         : cur?.err ? <div className="docerr">Could not load {d.name}: {cur.err}</div>
-        : cur?.md !== undefined ? <div className="docmd"><Markdown text={readingText(cur.md)} /></div>
+        : cur?.md !== undefined ? md(readingText(cur.md))
         : <div className="docload">Loading {d.name}…</div>}
+      {d.pdf && cm && (
+        <div className="dpage">
+          {mine.map(card)}
+          <div className="dpadd">
+            <label className="dpl">Page <input className="inote dpn" type="number" min={1} inputMode="numeric" aria-label="Page" value={page} onChange={(e) => setPage(e.target.value)} /></label>
+            <input className="inote f1" placeholder={`Comment on page ${page || 1}`} aria-label="Page comment" value={ptext}
+              onChange={(e) => setPtext(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') addPage() }} />
+            <button type="button" className="btn" disabled={!ptext.trim()} onClick={addPage}>Add comment</button>
+          </div>
+        </div>
+      )}
       <a className="docopen" href={url} target="_blank" rel="noopener">Open {d.name} in a new tab</a>
     </div>
   )
@@ -778,7 +888,7 @@ const gSub = (r: AnswerRow, l: Line) => (r.kind === 'prompt' ? l.sub.slice(1).ma
 const gVerb = (v: InboxVerb) => (v === 'change' ? 'Ask for changes' : verbLabel(v))
 
 // off: shown but not ready yet (Review answer before any pick).
-interface Act { key: string; label: string; tone?: 'p' | 'x'; run?: () => void; href?: string; off?: boolean }
+interface Act { key: string; label: ReactNode; tone?: 'p' | 'x'; run?: () => void; href?: string; off?: boolean }
 // At most two visible actions; the rest go behind ⋯ (design system rule).
 export function actionsOf(i: I): { main: Act[]; more: Act[] } {
   const p = i.picked
@@ -797,6 +907,14 @@ export function actionsOf(i: I): { main: Act[]; more: Act[] } {
   const hide: Act[] = p.item.state === 'open' ? [{ key: 'hide', label: 'Hide', tone: 'x', run: () => i.hide(p.item) }] : []
   // Mockup A: Hide and Review answer side by side under the cards.
   if (i.cardMode) return { main: [...hide, { key: 'review', label: 'Review answer', tone: 'p', run: i.review, off: !ready(i.answer) }], more: [] }
+  if (i.docMode) {
+    const v = docVerbs(item)
+    const n = i.cm.list.length
+    const main: Act[] = []
+    if (v.approve) main.push({ key: 'approve', label: 'Approve', tone: n ? undefined : 'p', run: () => void i.docSend('approve') })
+    if (v.change) main.push({ key: 'change', label: i.a.busy ? 'Sending…' : changeLabel(n), tone: n ? 'p' : undefined, run: () => void i.docSend('change') })
+    return { main, more: [...(v.reject ? [{ key: 'reject', label: 'Reject', tone: 'x' as const, run: () => void i.docSend('reject') }] : []), ...hide] }
+  }
   const pv = i.opts.choices.length ? pickVerb(item.verbs) : undefined
   const lead = (c: GateChoice) => leadOf(i, item, c)
   const all: Act[] = []
@@ -910,7 +1028,7 @@ function GReader({ i, back }: { i: I; back?: () => void }) {
         {i.a.newer && <div className="stale" role="alert"><b>THE MISSION MOVED ON, NOW V{i.a.mission?.version}</b><span className="sm">Your text is kept.</span></div>}
         {p.kind === 'mail' && <ReplyBox m={i.mail} />}
         {p.kind === 'ask' && i.a.item && !i.cardMode && (
-          <input className="inote" placeholder="Change or note (optional)" aria-label="Change or note"
+          <input className="inote" placeholder={i.docMode ? 'General note (optional)' : 'Change or note (optional)'} aria-label={i.docMode ? 'General note' : 'Change or note'}
             value={i.a.text} onChange={(e) => i.a.setText(e.target.value)} disabled={i.a.busy} />
         )}
         <div className="btnrow">
@@ -927,6 +1045,7 @@ function GRoute({ i }: { i: I }) {
   const p = i.picked!
   if (p.kind === 'mail') return <span className="route">Save draft goes to Outlook Drafts. Nothing is sent.</span>
   if (p.kind === 'prompt') return <span className="route">{i.prompt.agent ? `The answer goes to the waiting ${p.item.kind}. Open shows it.` : `Opens the waiting ${p.item.kind}.`}</span>
+  if (i.docMode) return <span className="route">{DOC_ROUTE}</span>
   if (isAsk(p.item)) return <span className="route">The answer goes to the asking session, kept for crow ask wait if it closed.</span>
   if (isAfk(p.item)) return <span className="route">The answer goes to the AFK queue, {p.item.file}.</span>
   const m = i.missions.find((x) => x.id === p.item.mission)

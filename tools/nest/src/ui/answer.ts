@@ -56,26 +56,29 @@ export function useAnswer(asked: InboxItem | undefined, inbox: InboxItem[], miss
   const newer = moved && !!item && !!asked && item.id !== asked.id
 
   // lead names a picked option ("q1: url"); the note follows it. A crow ask takes the
-  // option number alone, else the owner's words.
-  const send = async (verb: InboxVerb, lead?: string) => {
-    if (!answerable(item, m)) return
+  // option number alone, else the owner's words. full is a composed answer (doc comments,
+  // item_351) sent as the whole text. True once sent.
+  const send = async (verb: InboxVerb, lead?: string, full?: string): Promise<boolean> => {
+    if (!answerable(item, m)) return false
     setBusy(true)
     setError('')
-    const body = lead ? [lead, text.trim()].filter(Boolean).join('. ') : text
+    const body = full ?? (lead ? [lead, text.trim()].filter(Boolean).join('. ') : text)
     try {
       if (isAfk(item)) {
         if (!lead) throw new Error('Pick an option first.')
         await act.decisionAnswer(item.id, lead, text.trim())
-      } else if (isAsk(item)) await act.askAnswer(item.id.slice(ASK.length), askBody(lead, text))
+      } else if (isAsk(item)) await act.askAnswer(item.id.slice(ASK.length), full ?? askBody(lead, text))
       else await act.missionAnswer(m!.id, item.id, verb, body, m!.version)
       setText('')
       await refresh()
+      return true
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) {
         await refresh()
         setMoved(true)
       }
       setError(e instanceof Error ? e.message : String(e))
+      return false
     } finally {
       setBusy(false)
     }

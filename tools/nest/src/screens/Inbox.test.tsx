@@ -97,7 +97,8 @@ describe('Inbox layout B (item_223, item_191)', () => {
     at(707)
     const html = render(<Inbox snap={await snapshot()} refresh={refresh} />)
     expect(html).toContain('class="desk ibx ib-in"')
-    expect(html).toContain('placeholder="Change or note (optional)"')
+    // The first row is a doc review: its composer takes a general note (item_351).
+    expect(html).toContain('placeholder="General note (optional)"')
     expect(html).toContain('>Hide</button>')
   })
 })
