@@ -185,8 +185,10 @@ var butlerReadVerbs = []string{
 	"crow-activity", "crow-forge-read", "crow-state", "crow-ctx", "crow-accounts",
 	"logics-manager",
 	"git log", "git status", "git diff", "git show", "git branch", "git rev-parse", "git ls-files", "git blame",
-	"glab mr view", "glab mr list", "glab mr diff", "glab ci", "glab issue view", "glab issue list",
+	"glab mr view", "glab mr list", "glab mr diff", "glab issue view", "glab issue list",
+	"glab ci trace", "glab ci view", "glab ci get", "glab ci list", "glab ci status",
 	"gh pr view", "gh pr list", "gh pr diff", "gh pr checks", "gh run list", "gh run view", "gh issue view", "gh issue list",
+	"gh workflow list", "gh workflow view",
 	"cd", "ls", "cat", "head", "tail", "wc", "grep", "rg", "find", "date", "jq",
 }
 
@@ -226,10 +228,16 @@ func butlerSettings(home, engine, notes string) map[string]any {
 			allow = append(allow, t+"(/"+root+"/**)")
 		}
 	}
-	// Ask: the owner sees the exact call in Nest and taps Allow or Deny (item_253).
+	// Ask: the owner sees the exact call in Nest and taps Allow or Deny (item_253). Forge
+	// reads behind `env HOME=` and `glab api`/`gh api` GETs are allowed by the guard hook;
+	// an ask rule here would override it, so API writes reach the prompt as unlisted calls.
 	ask := []string{
 		"Bash(git push:*)", "Bash(git rebase:*)", "Bash(git reset:*)",
 		"Bash(glab mr create:*)", "Bash(gh pr create:*)",
+		"Bash(glab mr update:*)", "Bash(glab mr note:*)", "Bash(glab mr approve:*)",
+		"Bash(gh pr comment:*)", "Bash(gh pr review:*)", "Bash(gh pr edit:*)",
+		"Bash(glab ci retry:*)", "Bash(glab ci cancel:*)", "Bash(glab ci run:*)", "Bash(glab ci delete:*)",
+		"Bash(gh run rerun:*)", "Bash(gh run cancel:*)", "Bash(gh workflow run:*)",
 		"mcp__claude_ai_Gmail__send_message", "mcp__claude_ai_Gmail__reply", "mcp__claude_ai_Gmail__forward",
 	}
 	deny := []string{"Bash(git merge:*)", "Bash(glab mr merge:*)", "Bash(gh pr merge:*)"}
@@ -237,7 +245,7 @@ func butlerSettings(home, engine, notes string) map[string]any {
 	return map[string]any{
 		"permissions": map[string]any{"allow": allow, "ask": ask, "deny": deny},
 		"hooks": map[string]any{"PreToolUse": []any{map[string]any{
-			"matcher": "Edit|Write|MultiEdit|NotebookEdit",
+			"matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash",
 			"hooks":   []any{map[string]any{"type": "command", "command": guard, "timeout": 10}},
 		}}},
 	}

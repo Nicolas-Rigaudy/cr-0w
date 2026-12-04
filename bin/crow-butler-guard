@@ -5,9 +5,13 @@ The butler runs as a hub session. It writes only its own notes: the hub's logics
 local/ folders and the vault crow folder. Any other Edit, Write or NotebookEdit is denied
 with the delegate path: a registered repo changes through `crow handoff` or `crow dispatch`.
 
+It also allows forge reads (CI job logs, pipelines, MRs, PRs, `glab api`/`gh api` GET) that its
+settings prefixes cannot express: an `env HOME=<path>` prefix, or an API call that must stay a GET.
+Any other Bash call falls through to the settings and the owner's Allow in Nest.
+
 Wired by crow-core in the butler's --settings layer; reads the hook event on stdin.
 """
-import json, os, sys
+import json, os, re, shlex, sys
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
@@ -53,10 +57,92 @@ def verdict(event, home, reg):
             f"Write there, or delegate the change to a session.")
 
 
+# Forge read subcommands the butler runs without asking, by (tool, group).
+FORGE_READS = {
+    ("glab", "ci"): {"trace", "view", "get", "list", "status"},
+    ("glab", "pipeline"): {"trace", "view", "get", "list", "status"},
+    ("glab", "mr"): {"view", "diff", "list"},
+    ("glab", "issue"): {"view", "list"},
+    ("gh", "run"): {"view", "list"},
+    ("gh", "pr"): {"view", "checks", "diff", "list"},
+    ("gh", "issue"): {"view", "list"},
+    ("gh", "workflow"): {"view", "list"},
+}
+# `glab api` / `gh api` flags a GET may carry. Anything else (-f, -F, --field, --raw-field, --input, -H) is a write.
+API_FLAGS = {"--paginate", "-i", "--include", "--silent", "--slurp", "--verbose"}
+API_VALUE_FLAGS = {"-R", "--repo", "--hostname", "-q", "--jq", "-t", "--template", "--cache"}
+# Env a forge read may set: HOME points glab/gh at the real config under cdx.
+READ_ENV = re.compile(r"^(HOME=/\S*|NO_COLOR=\w*)$")
+SHELL_OPS = set("();<>|&")
+
+
+def _api_get(args):
+    endpoint = None
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a in ("-X", "--method"):
+            if i + 1 >= len(args) or args[i + 1].upper() != "GET":
+                return False
+            i += 2
+            continue
+        if a.startswith("--method=") or (a.startswith("-X") and len(a) > 2):
+            if a.split("=", 1)[-1].removeprefix("-X").upper() != "GET":
+                return False
+        elif a in API_FLAGS:
+            pass
+        elif a in API_VALUE_FLAGS:
+            i += 1
+        elif any(a.startswith(f + "=") for f in API_VALUE_FLAGS if f.startswith("--")):
+            pass
+        elif a.startswith("-") or endpoint is not None:
+            return False
+        else:
+            endpoint = a
+        i += 1
+    return endpoint is not None and endpoint != "graphql"
+
+
+def forge_read(cmd):
+    """True when cmd is one forge read: a CI, MR or PR view, or a `glab api`/`gh api` GET,
+    optionally behind `env HOME=<path>` or `rtk`. No chaining, redirection or substitution."""
+    if not cmd or any(c in cmd for c in "$`\n\r"):
+        return False
+    try:
+        lex = shlex.shlex(cmd, posix=True, punctuation_chars=True)
+        lex.whitespace_split = True
+        words = list(lex)
+    except ValueError:
+        return False
+    if any(w and set(w) <= SHELL_OPS for w in words):
+        return False
+    if words[:1] == ["env"]:
+        words = words[1:]
+        if not words or not READ_ENV.match(words[0]):
+            return False
+    while words and "=" in words[0] and not words[0].startswith("-"):
+        if not READ_ENV.match(words[0]):
+            return False
+        words = words[1:]
+    if words[:1] == ["rtk"]:
+        words = words[1:]
+    if len(words) < 2 or words[0] not in ("glab", "gh"):
+        return False
+    if words[1] == "api":
+        return _api_get(words[2:])
+    return len(words) >= 3 and words[2] in FORGE_READS.get((words[0], words[1]), ())
+
+
 def main():
     try:
         event = json.load(sys.stdin)
     except ValueError:
+        return
+    if event.get("tool_name") == "Bash":
+        if forge_read((event.get("tool_input") or {}).get("command", "")):
+            print(json.dumps({"hookSpecificOutput": {
+                "hookEventName": "PreToolUse", "permissionDecision": "allow",
+                "permissionDecisionReason": "forge read (crow-butler-guard)"}}))
         return
     if event.get("tool_name") not in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
         return

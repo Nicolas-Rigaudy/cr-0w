@@ -47,6 +47,12 @@
 - Each route refreshes the section it checks first. A failed refresh is a stale view: 409, nothing runs. Accounts with policy `never` are 400.
 - Replies: 200 done, 409 refused (script code 1), 502 failed (code 2), 503 no script runner. Every POST needs the `X-Crow: 1` header (curl tests too). Every run appends one line to `local/state/actions.jsonl` with `actor: owner`, `surface: nest`.
 
+## Butler permissions
+- The butler chat runs as a hub session with a `--settings` layer from `butlerSettings` (`tools/crow-core/butler_cmd.go`). `butlerReadVerbs` and `butlerDelegateVerbs` are Bash prefixes it runs freely; the `ask` list and every unlisted call wait on the owner's Allow or Deny in Nest (10 min); `deny` holds the merges.
+- Forge reads a prefix cannot express go through `bin/crow-butler-guard` (PreToolUse on Bash, `forge_read`): `glab ci trace|view|get|list|status`, `glab mr view|diff|list`, `gh run view|list`, `gh pr view|checks|diff|list`, `glab api` and `gh api` GETs, each also behind `env HOME=<path>`, `HOME=<path>` or `rtk`. The guard answers `allow` for those only. Chaining, redirection, `$`, backticks, other env names and API calls with `-X` not GET, `-f`, `-F`, `--field`, `--raw-field`, `--input` or `-H` fall through and ask.
+- Still asked: push, rebase, reset, MR create/update/note/approve, PR create/comment/review/edit, pipeline retry/cancel/run/delete, `gh run rerun|cancel`, `gh workflow run`, API writes, mail sends. Never put `glab api` or `gh api` in the ask list: an ask rule overrides the guard's allow for GETs.
+- Tests: `tests/test_crow_butler_guard.py` (each read and write) and `TestButlerSettingsWriteOnlyItsNotes` in `tools/crow-core`. The guard and the persona apply to a new butler process; the settings and the persona need a core rebuild and restart (step 5 above).
+
 ## Review actions (crow-review-run)
 - One route per subcommand. An MR is `{repo, number}`: the registry remote and MR number of an `mrs` row.
 - `GET /api/reviews?repo=<group/name>&number=<n>`: `crow-mrs show` (files, threads, findings, review run with mode, apply). Answers the script JSON as is.

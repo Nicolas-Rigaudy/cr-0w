@@ -71,15 +71,42 @@ func TestButlerSettingsWriteOnlyItsNotes(t *testing.T) {
 	if strings.Contains(allow, "Bash(git push") || strings.Contains(allow, "send_message") {
 		t.Fatal("allow holds a write verb")
 	}
+	for _, want := range []string{"Bash(glab ci trace:*)", "Bash(glab ci view:*)", "Bash(glab ci get:*)",
+		"Bash(glab ci list:*)", "Bash(gh run view:*)", "Bash(gh pr checks:*)"} {
+		if !strings.Contains(allow, want) {
+			t.Fatalf("allow misses forge read %s", want)
+		}
+	}
+	// A bare `glab ci` prefix would let retry, cancel and run through; API calls go through the guard.
+	for _, gone := range []string{"Bash(glab ci:*)", "Bash(glab api", "Bash(gh api", "Bash(glab mr note",
+		"Bash(glab ci retry", "Bash(gh run rerun"} {
+		if strings.Contains(allow, gone) {
+			t.Fatalf("allow holds %s", gone)
+		}
+	}
 	ask := strings.Join(p["ask"].([]string), "\n")
 	if !strings.Contains(ask, "Bash(git push:*)") || !strings.Contains(ask, "send_message") {
 		t.Fatal("push and mail sends are not asked")
+	}
+	for _, want := range []string{"Bash(glab mr update:*)", "Bash(glab mr note:*)", "Bash(glab mr approve:*)",
+		"Bash(glab ci retry:*)", "Bash(glab ci cancel:*)", "Bash(glab ci run:*)", "Bash(gh run rerun:*)",
+		"Bash(gh run cancel:*)"} {
+		if !strings.Contains(ask, want) {
+			t.Fatalf("ask misses %s", want)
+		}
+	}
+	// An ask rule would override the guard's allow for API GETs.
+	if strings.Contains(ask, "api:") {
+		t.Fatal("ask holds an api rule")
 	}
 	deny := strings.Join(p["deny"].([]string), "\n")
 	if !strings.Contains(deny, "Bash(git merge:*)") || strings.Contains(deny, "git push") {
 		t.Fatal("merge not denied, or push still denied")
 	}
 	hook := s["hooks"].(map[string]any)["PreToolUse"].([]any)[0].(map[string]any)
+	if m := hook["matcher"].(string); !strings.Contains(m, "Bash") || !strings.Contains(m, "Edit") {
+		t.Fatalf("guard matcher %q", m)
+	}
 	if cmd := hook["hooks"].([]any)[0].(map[string]any)["command"].(string); cmd != "CROW_HOME='/hub' '/eng/bin/crow-butler-guard'" {
 		t.Fatalf("guard %q", cmd)
 	}
