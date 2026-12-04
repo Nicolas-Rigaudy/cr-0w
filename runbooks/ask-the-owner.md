@@ -24,6 +24,14 @@ crow ask wait <id> --timeout 1800   # prints the answer JSON once picked
   arrives in the general note as `<letter> <label>: <note>`.
 - Export boards at real size (e.g. 2000px wide): zoom shows the file's own pixels.
 
+## Show an image in a chat reply (no ask needed)
+- Put the absolute path of a png/jpg/webp/gif/svg on its own line, bare, in backticks, or as
+  `![alt](/abs/path.png)`. Nest shows a thumbnail in the session chat; a tap opens a viewer with
+  Fit and 1:1. A path inside a sentence stays text.
+- Core serves only files under the vault crow folder, session scratchpads (`/scratchpad/` under
+  the Claude temp dir) and registered repos and their `.wt/` worktrees, owner only (`GET /api/image`).
+  Anything else shows the path as text. Save renders the owner should see in the vault.
+
 ## Live delivery needs a cdx channel
 - Core sends with `cdx send <account> --pid <CDX_AGENT_PID> --stdin`. The asking session needs a cdx
   channel: `cdx send <account> --pid <pid> --status --json` must report `"mode": "channel"`.

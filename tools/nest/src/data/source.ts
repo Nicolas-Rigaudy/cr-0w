@@ -24,6 +24,8 @@ export interface DataSource {
   // is absent, else one of its artifacts. docUrl feeds a PDF frame and "open in a new tab".
   docUrl?(item: string, path?: string): string
   docText?(item: string, path?: string): Promise<string>
+  // An image a session names in chat, by absolute path (item_356). Absent: paths stay text.
+  imageUrl?(path: string): string
   inbox(): Promise<InboxItem[]>
   agenda(): Promise<AgendaEvent[]>
   // One script section. An unchanged section returns the same object.

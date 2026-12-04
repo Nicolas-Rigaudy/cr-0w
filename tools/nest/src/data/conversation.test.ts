@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { match } from '../router'
-import { blocksOf, conversationPath, pageQuery, partsOf, spansOf, type Entry } from './conversation'
+import { blocksOf, conversationPath, imageOf, pageQuery, partsOf, spansOf, type Entry } from './conversation'
 import { CHAT, fixtureSource } from './fixtures'
 
 const e = (id: string, role: Entry['role'], text = '', tool_name?: string, tool_summary?: string): Entry =>
@@ -9,7 +9,7 @@ const e = (id: string, role: Entry['role'], text = '', tool_name?: string, tool_
 describe('blocksOf', () => {
   it('folds the board chat: two folds with call counts and tool names in first-use order', () => {
     const b = blocksOf(CHAT)
-    expect(b.map((x) => x.kind)).toEqual(['me', 'tools', 'cr', 'me', 'tools', 'cr'])
+    expect(b.map((x) => x.kind)).toEqual(['me', 'tools', 'cr', 'me', 'tools', 'cr', 'cr'])
     const folds = b.filter((x) => x.kind === 'tools')
     expect(folds.map((f) => f.kind === 'tools' && [f.calls, f.tools])).toEqual([[4, ['Read', 'Bash']], [9, ['Bash', 'Read', 'Edit']]])
   })
@@ -22,6 +22,24 @@ describe('blocksOf', () => {
   it('skips empty messages and counts a results-only fold as one call', () => {
     const b = blocksOf([e('1', 'tool', '', 'Bash', 'Result recorded'), e('2', 'assistant', '  ')])
     expect(b).toEqual([{ kind: 'tools', id: '1', calls: 1, tools: ['Bash'], entries: [expect.objectContaining({ id: '1' })] }])
+  })
+})
+
+describe('images in a reply (item_356)', () => {
+  const v = '/home/owner/vault/CR-0W/Research/x.png'
+  it('reads a Markdown image, a bare path and a path in backticks as one image part', () => {
+    expect(partsOf(`![Agenda](${v})`)).toEqual([{ t: 'img', alt: 'Agenda', path: v }])
+    expect(partsOf(v)).toEqual([{ t: 'img', alt: '', path: v }])
+    expect(partsOf('`' + v + '`')).toEqual([{ t: 'img', alt: '', path: v }])
+    expect(partsOf(`![](<${v}>)`)).toEqual([{ t: 'img', alt: '', path: v }])
+  })
+  it('keeps text around the image as paragraphs', () => {
+    expect(partsOf(`Render:\n${v}\nDone`).map((p) => p.t)).toEqual(['p', 'img', 'p'])
+  })
+  it('leaves a non-image path, a relative path, a .. path and inline mentions as text', () => {
+    for (const line of ['/home/owner/vault/notes.md', 'Research/x.png', '/home/owner/../etc/x.png', `see ${v} here`, 'https://x.test/a.png'])
+      expect(imageOf(line), line).toBeNull()
+    expect(partsOf('/home/owner/vault/notes.md')).toEqual([{ t: 'p', text: '/home/owner/vault/notes.md' }])
   })
 })
 

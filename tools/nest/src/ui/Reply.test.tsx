@@ -1,6 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { partialText } from '../data/conversation'
+import { fixtureSource } from '../data/fixtures'
+import { DataContext } from '../data/useData'
 import { Msg } from './ButlerRail'
 import { Reply } from './Reply'
 
@@ -37,5 +39,24 @@ describe('shared Reply (item_287)', () => {
     expect(partialText('**a** and **b')).toBe('**a** and b')
     expect(partialText('**a**\n\n1. ok')).toBe('**a**\n\n1. ok')
     expect(partialText('```\nx **')).toBe('```\nx **')
+  })
+
+  it('shows a vault image as a thumbnail through the owner-only route, a non-image path stays text (item_356)', () => {
+    const v = '/home/owner/vault/CR-0W/Research/a b.png'
+    const md = `Render:\n\n![Agenda](${v})\n\n/home/owner/vault/notes.md`
+    const src = { ...fixtureSource(), imageUrl: (p: string) => `/api/image?path=${encodeURIComponent(p)}` }
+    const html = renderToStaticMarkup(<DataContext.Provider value={src}><Reply text={md} /></DataContext.Provider>)
+    expect(html).toContain('<button type="button" class="rimg"')
+    expect(html).toContain(`src="/api/image?path=${encodeURIComponent(v).replace(/&/g, '&amp;')}"`)
+    expect(html).toContain('alt="Agenda"')
+    expect(html).toContain('<p>/home/owner/vault/notes.md</p>')
+    const bare = renderToStaticMarkup(<DataContext.Provider value={src}><Reply text={v} /></DataContext.Provider>)
+    expect(bare).toContain('class="rimg-n">a b.png</span>')
+  })
+
+  it('falls back to the path as text when no image route exists', () => {
+    const html = renderToStaticMarkup(<Reply text={'/home/owner/x.png'} />)
+    expect(html).toContain('<p class="rimg-gone"><code>/home/owner/x.png</code>')
+    expect(html).not.toContain('<img')
   })
 })

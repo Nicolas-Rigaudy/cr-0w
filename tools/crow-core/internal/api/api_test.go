@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -409,5 +410,35 @@ func TestDoc(t *testing.T) {
 		if w := do(t, s, call{path: p}); w.Code != want {
 			t.Errorf("%s: %d, want %d", p, w.Code, want)
 		}
+	}
+}
+
+// TestImage serves a vault image to the owner, 404s anything outside the image folders and
+// refuses a caller without the owner login (item_356 AC2, AC3).
+func TestImage(t *testing.T) {
+	s, _ := newServer(t)
+	notes := t.TempDir()
+	png := filepath.Join(notes, "Research", "shot.png")
+	writeFile(t, png, []byte("\x89PNG\r\n\x1a\n"))
+	outside := filepath.Join(t.TempDir(), "secret.png")
+	writeFile(t, outside, []byte("x"))
+	link := filepath.Join(notes, "link.png")
+	if err := os.Symlink(outside, link); err != nil {
+		t.Fatal(err)
+	}
+	s.o.Env.NotesDir = notes
+	q := func(p string) string { return "/api/image?path=" + url.QueryEscape(p) }
+
+	ok := do(t, s, call{path: q(png)})
+	if ok.Code != 200 || ok.Header().Get("Content-Type") != "image/png" || ok.Header().Get("X-Content-Type-Options") != "nosniff" {
+		t.Fatalf("vault image: %d %v", ok.Code, ok.Header())
+	}
+	for _, p := range []string{outside, link, filepath.Join(notes, "Research", "..", "..", filepath.Base(filepath.Dir(outside)), "secret.png"), "/etc/passwd", ""} {
+		if w := do(t, s, call{path: q(p)}); w.Code != 404 {
+			t.Errorf("%s: %d, want 404", p, w.Code)
+		}
+	}
+	if w := do(t, s, call{path: q(png), header: map[string]string{IdentityHeader: ""}}); w.Code != http.StatusForbidden {
+		t.Errorf("no owner login: %d, want 403", w.Code)
 	}
 }

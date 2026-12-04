@@ -2188,3 +2188,27 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
 .docv .docload, .docv .docerr { font-size: 12.5px; color: var(--dim); }
 .docv .docerr { color: var(--c-r, var(--accent)); }
 .docv .docopen { font-size: 12px; color: var(--accent); align-self: flex-start; }
+
+/* Images in chat (item_356): a thumbnail inside the message column, a tap opens the viewer */
+.rimg { display: inline-flex; flex-direction: column; gap: 4px; max-width: 100%; margin: 2px 0 6px; padding: 4px; border: 1px solid var(--line); border-radius: var(--r-row, 6px); background: var(--well, transparent); color: var(--sub); font: 12px var(--font-head); text-align: left; cursor: zoom-in; box-sizing: border-box; }
+.rimg:last-child { margin-bottom: 0; }
+.rimg img { display: block; max-width: 100%; max-height: 220px; width: auto; height: auto; object-fit: contain; }
+.rimg:hover, .rimg:focus-visible { border-color: var(--accent); color: var(--fg); }
+.rimg-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.rimg-gone { color: var(--sub); }
+@media (max-width: 699px) { .rimg img { max-height: 160px; } }
+/* The viewer: full screen, fit by default, 1:1 pixels with drag to pan */
+.imgv { position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column; background: var(--bg); color: var(--fg); }
+.imgv-bar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); flex: none; min-width: 0; }
+.imgv-x { min-width: 44px; min-height: 44px; }
+.imgv-n { font: 600 15px var(--font-head); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.imgv-k { font: 12px var(--font-head); color: var(--sub); white-space: nowrap; }
+.imgv-sp { flex: 1; }
+.imgv-seg { display: inline-flex; border: 1px solid var(--line); border-radius: var(--r-row, 6px); overflow: hidden; flex: none; }
+.imgv-seg button { min-width: 52px; min-height: 44px; border: 0; background: none; color: var(--sub); font: 600 13px var(--font-head); cursor: pointer; }
+.imgv-seg button.on { background: var(--accent); color: var(--accent-ink); }
+.imgv-c { flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; padding: 12px; background: var(--well, var(--bg)); }
+.imgv-c img { max-width: 100%; max-height: 100%; object-fit: contain; user-select: none; -webkit-user-drag: none; cursor: zoom-in; }
+.imgv-c.one { display: block; overflow: auto; padding: 0; cursor: grab; }
+.imgv-c.one img { max-width: none; max-height: none; cursor: inherit; }
+@media (max-width: 699px) { .imgv-k { display: none; } }

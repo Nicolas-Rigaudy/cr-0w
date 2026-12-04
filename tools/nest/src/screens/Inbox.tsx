@@ -19,6 +19,7 @@ import { Sep } from '../ui/Sep'
 import { Sheet, type Confirm } from '../ui/Sheet'
 import { useTheme } from '../ui/theme'
 import { useMedia } from '../ui/useMedia'
+import { usePan } from '../ui/usePan'
 import { TAG_ICON } from '../ui/WorkList'
 
 // Inbox (item_223 and item_191, board 223-B approved 2026-11-25): everything that waits on
@@ -691,26 +692,6 @@ function useBoard(i: I, r: InboxItem, d: Design) {
 }
 
 // Zoom shows the image at 1:1 pixels; a mouse drag pans it, touch scrolls (item_350).
-function usePan(zoom: boolean) {
-  const at = useRef<{ x: number; y: number; l: number; t: number } | null>(null)
-  if (!zoom) return {}
-  return {
-    onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
-      if (e.pointerType !== 'mouse') return
-      const el = e.currentTarget
-      at.current = { x: e.clientX, y: e.clientY, l: el.scrollLeft, t: el.scrollTop }
-      el.setPointerCapture?.(e.pointerId)
-    },
-    onPointerMove: (e: React.PointerEvent<HTMLElement>) => {
-      const g = at.current
-      if (!g) return
-      e.currentTarget.scrollLeft = g.l - (e.clientX - g.x)
-      e.currentTarget.scrollTop = g.t - (e.clientY - g.y)
-    },
-    onPointerUp: () => { at.current = null },
-  }
-}
-
 function Stage({ i, r, d }: { i: I; r: InboxItem; d: Design }) {
   const [zoom, setZoom] = useState(false)
   const { scenario, setScenario, on, go, flip, url } = useBoard(i, r, d)

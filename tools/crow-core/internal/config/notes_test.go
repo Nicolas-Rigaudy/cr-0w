@@ -8,7 +8,7 @@ import (
 
 func TestNotePath(t *testing.T) {
 	home := t.TempDir()
-	c := Config{Home: home, Engine: repoRoot,Projects: filepath.Join(home, "local", "projects.yaml")}
+	c := Config{Home: home, Engine: repoRoot, Projects: filepath.Join(home, "local", "projects.yaml")}
 	if got := NotePath(c, "retros"); got != filepath.Join(home, "local", "state", "retros") {
 		t.Errorf("no registry: %s", got)
 	}

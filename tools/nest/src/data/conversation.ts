@@ -62,6 +62,19 @@ export type Part =
   | { t: 'li'; mark: string; text: string }
   | { t: 'code'; text: string }
   | { t: 'table'; head: string[]; align: Align[]; rows: string[][] }
+  | { t: 'img'; alt: string; path: string }
+
+// An image on its own line (item_356): ![alt](/abs/path.png), or a bare absolute image path,
+// in backticks or not. Only absolute paths: core serves local files, never a remote URL.
+const IMG_EXT = /\.(png|jpe?g|webp|gif|svg)$/i
+export function imageOf(line: string): { alt: string; path: string } | null {
+  const l = line.trim()
+  const md = /^!\[([^\]]*)\]\(<?(\/[^)<>]+?)>?\)$/.exec(l)
+  const bare = /^`?(\/[^`]+?)`?$/.exec(l)
+  const path = md?.[2] ?? bare?.[1]
+  if (!path || !IMG_EXT.test(path) || path.split('/').includes('..')) return null
+  return { alt: md?.[1] ?? '', path }
+}
 
 // GFM table cells: outer pipes optional, `\|` stays a literal pipe.
 const isRow = (l: string) => /^\s*\|/.test(l) || /[^\\]\|/.test(l)
@@ -103,6 +116,8 @@ export function partsOf(text: string): Part[] {
         continue
       }
     }
+    const img = imageOf(l)
+    if (img) { flush(); out.push({ t: 'img', ...img }); continue }
     const h = /^#{1,6}\s+(.*)$/.exec(l)
     const li = /^(\s*)([-*•]|\d+[.)])\s+(.*)$/.exec(l)
     if (!l.trim()) flush()

@@ -143,6 +143,7 @@ func (s *Server) Handler(trusted bool) http.Handler {
 	mux.HandleFunc("GET /api/changes", s.changes)
 	mux.HandleFunc("GET /api/missions/{id}/artifacts/{path...}", s.artifact)
 	mux.HandleFunc("GET /api/doc/{id...}", s.doc)
+	mux.HandleFunc("GET /api/image", s.image)
 	mux.HandleFunc("GET /api/events", s.events)
 	s.routeActions(mux)
 	s.routeLive(mux)
@@ -434,6 +435,33 @@ func (s *Server) doc(w http.ResponseWriter, r *http.Request) {
 	default:
 		w.Header().Set("Content-Security-Policy", "sandbox")
 	}
+	http.ServeContent(w, r, filepath.Base(full), fi.ModTime(), f)
+}
+
+// image serves an image a session names in chat (item_356). Every refusal is a 404, so the
+// route does not tell which paths exist outside its folders.
+func (s *Server) image(w http.ResponseWriter, r *http.Request) {
+	full, err := s.o.Env.Image(r.URL.Query().Get("path"))
+	if err != nil {
+		fail(w, http.StatusNotFound, "no image")
+		return
+	}
+	f, err := os.Open(full)
+	if err != nil {
+		fail(w, http.StatusNotFound, "no image")
+		return
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil || !fi.Mode().IsRegular() {
+		fail(w, http.StatusNotFound, "no image")
+		return
+	}
+	w.Header().Set("Content-Type", mission.ImageTypes[strings.ToLower(filepath.Ext(full))])
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	// An SVG opened on its own runs no script and loads nothing.
+	w.Header().Set("Content-Security-Policy", "sandbox; default-src 'none'; style-src 'unsafe-inline'")
 	http.ServeContent(w, r, filepath.Base(full), fi.ModTime(), f)
 }
 

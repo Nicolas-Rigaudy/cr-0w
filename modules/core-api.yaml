@@ -56,6 +56,7 @@ core_routes:
   - GET /api/missions/{id}
   - GET /api/missions/{id}/artifacts/{path...}
   - GET /api/doc/{id...}
+  - GET /api/image
   - GET /api/events
   - GET /api/sessions/{pid}/screen
   - POST /api/sessions/{pid}/keys

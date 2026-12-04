@@ -104,7 +104,9 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 		Store: s, Kinds: kinds, KindDirs: []string{cfg.Overrides, cfg.Kinds},
 		Projects: cfg.Projects, Prefs: cfg.Prefs, Now: time.Now, StopRun: stopRun(cfg.Engine),
 		AsksDir: cfg.Asks, Deliver: mission.CdxSend, AfkDir: afkDir(cfg.Home),
+		ScratchDir: scratchDir(),
 	}
+	env.NotesDir, _ = config.NotesDir(cfg)
 	switch cmd {
 	case "serve", "install", "status", "restart", "url":
 		return coreCmd(cmd, env, cfg, stdout)
@@ -168,6 +170,11 @@ func printJSON(w io.Writer, v any) error {
 }
 
 // afkDir is the AFK state dir under CROW_HOME (item_353); empty without a home.
+// scratchDir is where Claude Code keeps session scratchpads: <tmp>/claude-<uid>.
+func scratchDir() string {
+	return filepath.Join(os.TempDir(), fmt.Sprintf("claude-%d", os.Getuid()))
+}
+
 func afkDir(home string) string {
 	if home == "" {
 		return ""
