@@ -1,10 +1,10 @@
 ## item_350_design_boards_in_an_ask_side_by_side_flip_and_zoom_in_nest - Design boards in an ask: side by side, flip and zoom in Nest
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 95%
-> Confidence: 90%
-> Progress: 0%
+> Confidence: 95%
+> Progress: 100%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -37,6 +37,10 @@
 # AC Traceability
 - request-AC3 -> AC1, AC3
 - request-AC6 -> AC4
+- AC1 -> Proof: 3f146aa; `scripts/ask-boards-check.mjs` opens the fixture ask `ask/20261204-home-hero` at 1440x900 (stage + 4 thumbs) and 368x812 (stage + A-D segment, tap flips), gundam dark and light, 20/20 pass; `Inbox.boards.test.tsx` renders the stage in gundam and catppuccin; shots in vault CR-0W/Research/inbox-boards/build.
+- AC2 -> Proof: 3f146aa; the same walk reads naturalWidth 2000 shown at 2000px after Zoom 1:1, and a mouse drag pans 300px.
+- AC3 -> Proof: 3f146aa; the walk picks B with a note and notes unpicked D, Review answer lists both, Send answers the ask and the row leaves; `askCards.test.ts` checks the unpicked note joins the general note.
+- AC4 -> Proof: the owner confirmed the approved Inbox stage on 2026-12-04 before the build.
 
 # Decision framing
 - Product framing: Not needed
