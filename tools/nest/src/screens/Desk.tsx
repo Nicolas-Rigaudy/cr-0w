@@ -11,7 +11,7 @@ import { CANCELLABLE, LABEL, missionOfRun } from '../data/state'
 import { Link, navigate, useKeepQuery, useQuery } from '../router'
 import { Sheet, type Confirm } from '../ui/Sheet'
 import { cancelMission, RITUAL_LABEL, refused, sessionRitual, stopMissionRun, type Ritual } from '../ui/missionSheets'
-import { AskDock } from '../ui/AskDock'
+import { agentName, PromptAnswer } from '../ui/PromptAnswer'
 import { promptOf, useMarkAnswered } from '../data/answered'
 import { REJECT, useAnswer, verbLabel } from '../ui/answer'
 import { promptView } from '../ui/prompt'
@@ -38,7 +38,7 @@ import { Sep } from '../ui/Sep'
 // then the feed refetches. The butler chat stays folded until asked for.
 const MODELS = ['default', 'sonnet', 'opus', 'haiku']
 const CORE = 'item_297'
-const nameOf = (a: Agent) => (a.kind === 'run' ? a.label || a.run_id || String(a.pid) : a.title || a.project)
+const nameOf = agentName
 // setup (item_240): a headless session stuck on a first-run dialog; its Transcript tab answers it.
 const said = agentSaid
 
@@ -411,27 +411,7 @@ function TellBox({ d, a }: { d: D; a: Agent }) {
 // The permission prompt of a waiting session: the exact command and one button per option.
 // A work push or MR shows only "Open in approvals" (item_175).
 function Ask({ d, a }: { d: D; a: Agent }) {
-  const p = promptOf(a)
-  if (!p) return null
-  const view = promptView(p)
-  if (view === 'questions') {
-    return <AskDock key={p.id} id={p.id} who={nameOf(a)} questions={p.questions!} busy={d.asking}
-      onSend={(x) => d.answerAsk(a, x)} onCancel={() => d.answer(a, 'deny')} />
-  }
-  return (
-    <div className="pq" role="group" aria-label={`Permission asked by ${nameOf(a)}`}>
-      <div className="pqh"><span className="tool c-n">{p.tool}</span>{p.description && <span className="sm f1">{p.description}</span>}</div>
-      <code className="pqc">{p.detail}</code>
-      <div className="btnrow">
-        {view === 'approval'
-          ? <button type="button" className="btn p" disabled title="Approvals arrive with the approvals screen">Open in approvals</button>
-          : p.options.map((o) => (
-            <button type="button" key={o.key} className={`btn${o.key === 'allow' ? ' p' : ' x'}`} onClick={() => d.answer(a, o.key)}>{o.label}</button>
-          ))}
-      </div>
-      {p.work_approval && <div className="sm">Work repo {p.work_approval}: give it on the exact text in approvals.</div>}
-    </div>
-  )
+  return <PromptAnswer a={a} who={nameOf(a)} busy={d.asking} onAnswer={(k) => d.answer(a, k)} onAsk={(x) => d.answerAsk(a, x)} />
 }
 
 function Timeline({ d, a, term }: { d: D; a: Agent; term?: boolean }) {

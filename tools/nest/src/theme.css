@@ -902,6 +902,8 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
 /* cyber register: square corners, clipped panels, chrome borders */
 
 /* item_174: the permission prompt card of a waiting session */
+/* The shared prompt answer (item_358): its .dk wrapper adds no box, so Desk's layout is unchanged. */
+.dk.pa { display: contents; }
 .desk .pq { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--c-n); border-radius: 8px;
   background: color-mix(in srgb, var(--c-n) 8%, transparent); }
 .desk .pqh { display: flex; gap: 8px; align-items: baseline; }

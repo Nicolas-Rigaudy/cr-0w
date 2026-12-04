@@ -1,7 +1,11 @@
 import { createContext, Fragment, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ApiError } from '../data/api'
 import { answerOf, designOf, docsOf, doneToday, readingText, type RowDoc, inboxTag, isDesign, isFyi, kindOf, kindWord, KINDS, type AnswerRow, type Design, type InboxKind } from '../data/inbox'
-import type { Mail, MailThread } from '../data/live'
+import { dispatchOf, type Agent, type AskAnswer, type LiveReply, type Mail, type MailThread } from '../data/live'
+import { promptOf, useMarkAnswered } from '../data/answered'
+import { agentOf } from '../data/deskPanes'
+import { refused } from '../ui/missionSheets'
+import { agentName, PromptAnswer } from '../ui/PromptAnswer'
 import { initials, linkParts, parseMail, type MailBlock } from '../ui/mailText'
 import type { GateChoice, GateQuestion, InboxItem, InboxVerb, Mission } from '../data/types'
 import { useSource, type Snapshot } from '../data/useData'
@@ -156,11 +160,18 @@ function useInbox(snap: Snapshot, refresh: () => Promise<void>) {
   const act = useSource().actions
   const [filter, setFilter] = useState<Filter>('all')
   const [sheet, setSheet] = useState<Confirm | null>(null)
-  const rows = answerOf(snap)
-  // `?item=<inbox id>` opens that row (a link from a notification or a report).
+  // A waiting session's prompt is answered in place (item_358). Its row leaves as soon as
+  // the answer is accepted, before core drops the prompt.
+  const { agents } = dispatchOf(snap.sections.dispatch)
+  const live = (r: AnswerRow | undefined) => (r?.kind === 'prompt' ? agentOf(r.item, agents) : undefined)
+  const mark = useMarkAnswered()
+  // A session row leaves once answered here (marked) or once its session no longer waits.
+  const rows = answerOf(snap).filter((r) => { const ag = live(r); return !ag || ag.state === 'waiting' && (!ag.prompt || !!promptOf(ag)) })
+  // `?item=<inbox id>` opens that row (a link from a notification or a report); a row key
+  // such as `w:session:<pid>` opens a waiting prompt.
   const [linked] = useState(() => {
     const id = new URLSearchParams(globalThis.location?.search ?? '').get('item')
-    return id ? rows.find((r) => r.kind === 'ask' && r.item.id === id)?.key : undefined
+    return id ? rows.find((r) => r.key === id || (r.kind === 'ask' && r.item.id === id))?.key : undefined
   })
   const [open, setOpen] = useState(!!linked)
   const [choice, setChoice] = useState<string | undefined>()
@@ -233,7 +244,28 @@ function useInbox(snap: Snapshot, refresh: () => Promise<void>) {
     run: async () => { await act.mail(m.id, verb); await refresh() },
   })
   const mail = useMail(picked?.kind === 'mail' ? picked.item : undefined)
-  return { filter, setFilter, rows, shown, done, fyis, count, sel: picked?.key, setSel, picked, q, a, design, opts, chosen, setChoice, cardMode, cards, answer, review, open, setOpen, step, missions, line, hide, flag, mail, sheet, setSheet }
+  const pa = live(picked)
+  const agent = pa && promptOf(pa) ? pa : undefined
+  const [asking, setAsking] = useState(false)
+  const [perr, setPerr] = useState('')
+  const reply = (ag: Agent, call: (id: string) => Promise<LiveReply>) => {
+    const pr = promptOf(ag)
+    if (!pr) return
+    setAsking(true)
+    setPerr('')
+    call(pr.id).then(refused).then(() => mark(ag.pid, pr.id))
+      .catch((e: Error) => {
+        if (e instanceof ApiError && e.status === 409) void refresh()
+        setPerr(e.message)
+      })
+      .finally(() => { setAsking(false); void refresh() })
+  }
+  const prompt = {
+    agent, busy: asking, error: perr,
+    answer: (ag: Agent, key: 'allow' | 'deny') => reply(ag, (id) => act.answer(ag.pid, id, key)),
+    ask: (ag: Agent, answers: AskAnswer[]) => reply(ag, (id) => act.ask(ag.pid, id, answers)),
+  }
+  return { prompt, filter, setFilter, rows, shown, done, fyis, count, sel: picked?.key, setSel, picked, q, a, design, opts, chosen, setChoice, cardMode, cards, answer, review, open, setOpen, step, missions, line, hide, flag, mail, sheet, setSheet }
 }
 type I = ReturnType<typeof useInbox>
 
@@ -326,7 +358,7 @@ function Chips({ i }: { i: I }) {
 function Route({ i }: { i: I }) {
   const p = i.picked!
   if (p.kind === 'mail') return <div className="route">→ Save draft goes to Outlook Drafts · Done and Snooze change the flag · nothing is sent</div>
-  if (p.kind === 'prompt') return <div className="route">→ opens the waiting {p.item.kind}</div>
+  if (p.kind === 'prompt') return <div className="route">{i.prompt.agent ? `→ answer goes to the waiting ${p.item.kind} · Open shows it` : `→ opens the waiting ${p.item.kind}`}</div>
   if (isAsk(p.item)) return <div className="route">→ answer goes to the asking session · kept for crow ask wait if it closed</div>
   if (isAfk(p.item)) return <div className="route">→ answer goes to the AFK queue · {p.item.file}</div>
   const m = i.missions.find((x) => x.id === p.item.mission)
@@ -347,7 +379,7 @@ function Answer({ i }: { i: I }) {
       </>
     )
   }
-  if (p.kind === 'prompt') return <div className="btnrow"><Link className="btn p" href={workHref(p.item)}>Open</Link></div>
+  if (p.kind === 'prompt') return <div className="btnrow"><Link className={`btn${i.prompt.agent ? '' : ' p'}`} href={workHref(p.item)}>Open</Link></div>
   const item = i.a.item
   const r = p.item
   if (!answerable(item, i.a.mission)) return null
@@ -413,7 +445,7 @@ function Reader({ i, back }: { i: I; back?: () => void }) {
 function Body({ i }: { i: I }) {
   const p = i.picked!
   if (p.kind === 'mail') return <Thread m={i.mail} />
-  if (p.kind === 'prompt') return <div className="body">{p.item.why ?? 'Waiting on you.'}</div>
+  if (p.kind === 'prompt') return <PromptBody i={i} why={p.item.why} />
   const r = i.a.item ?? p.item
   const { q, choices } = i.opts
   if (i.design) return <><Stage i={i} r={r} d={i.design} /><div className="body">{r.ask}</div></>
@@ -437,6 +469,17 @@ function Body({ i }: { i: I }) {
           </div>
         </>
       )}
+    </>
+  )
+}
+
+function PromptBody({ i, why }: { i: I; why?: string }) {
+  const { agent, busy, error, answer, ask } = i.prompt
+  return (
+    <>
+      <div className="body">{why ?? 'Waiting on you.'}</div>
+      {agent && <PromptAnswer a={agent} who={agentName(agent)} busy={busy} onAnswer={(k) => answer(agent, k)} onAsk={(x) => ask(agent, x)} />}
+      {error && <div className="err" role="alert">{error}</div>}
     </>
   )
 }
@@ -730,7 +773,7 @@ export function actionsOf(i: I): { main: Act[]; more: Act[] } {
       more: [{ key: 'snooze', label: 'Snooze', run: () => i.flag(p.item, 'snooze') }],
     }
   }
-  if (p.kind === 'prompt') return { main: [{ key: 'open', label: 'Open', tone: 'p', href: workHref(p.item) }], more: [] }
+  if (p.kind === 'prompt') return { main: [{ key: 'open', label: 'Open', tone: i.prompt.agent ? undefined : 'p', href: workHref(p.item) }], more: [] }
   const item = i.a.item
   // A crow ask or an AFK decision has no mission: it answers through /api/asks or /api/decisions.
   if (!answerable(item, i.a.mission)) return { main: [], more: [] }
@@ -865,7 +908,7 @@ function GReader({ i, back }: { i: I; back?: () => void }) {
 function GRoute({ i }: { i: I }) {
   const p = i.picked!
   if (p.kind === 'mail') return <span className="route">Save draft goes to Outlook Drafts. Nothing is sent.</span>
-  if (p.kind === 'prompt') return <span className="route">Opens the waiting {p.item.kind}.</span>
+  if (p.kind === 'prompt') return <span className="route">{i.prompt.agent ? `The answer goes to the waiting ${p.item.kind}. Open shows it.` : `Opens the waiting ${p.item.kind}.`}</span>
   if (isAsk(p.item)) return <span className="route">The answer goes to the asking session, kept for crow ask wait if it closed.</span>
   if (isAfk(p.item)) return <span className="route">The answer goes to the AFK queue, {p.item.file}.</span>
   const m = i.missions.find((x) => x.id === p.item.mission)
