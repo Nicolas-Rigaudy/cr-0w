@@ -1,4 +1,5 @@
-// Headless check of the Inbox doc viewer (item_354) and doc comments (item_351) on a review row (fixtures).
+// Headless check of the Inbox doc viewer (item_354), doc comments (item_351) on a review row, and
+// crow asks with a Markdown doc or one image (item_352), on fixtures.
 // Usage: SHOTS_PORT=4393 OUT=dir [THEME=gundam:dark] node scripts/doc-inbox-check.mjs
 import { spawn } from 'node:child_process'
 import { chromium } from 'playwright-core'
@@ -25,7 +26,7 @@ try {
     check(`${tag}: markdown renders`, await page.locator('.docv .md h3').count() > 0)
     check(`${tag}: table renders`, await page.locator('.docv .md table').count() > 0)
     check(`${tag}: crow block hidden`, !(await page.locator('.docv .docmd').innerText()).includes('```crow'))
-    check(`${tag}: two tabs`, await page.locator('.docv .doctabs button').count() === 2)
+    check(`${tag}: three tabs (md, pdf, lone png)`, await page.locator('.docv .doctabs button').count() === 3)
     const verbs = await page.locator('button').allInnerTexts()
     check(`${tag}: approve and change verbs`, verbs.some((t) => /approve/i.test(t)) && verbs.some((t) => /change/i.test(t)))
     await page.locator('.docv').scrollIntoViewIfNeeded()
@@ -80,6 +81,36 @@ try {
     check(`${tag}: answer text`, t.startsWith('Changes requested.') && t.includes('"The MR row shows') && t.includes('badge-spec.pdf page 2: Amber') && t.includes('Note: Good otherwise.'), JSON.stringify(t).slice(0, 160))
     await page.waitForTimeout(500)
     check(`${tag}: row leaves`, await page.locator('button.irow', { hasText: 'MR !231' }).count() === 0)
+
+    // A crow ask with a Markdown attachment and no options (item_352): doc mode, answered with words.
+    const answer = async (row) => {
+      await page.goto(base + '/inbox', { waitUntil: 'networkidle' })  // the phone shows the reader, not the list, after a send
+      await page.locator('button', { hasText: row }).first().click()
+      await page.waitForSelector('.docv', { timeout: 5000 }).catch(() => {})
+    }
+    await answer('Plan for the Projects board')
+    await page.waitForSelector('.docv .dblk.c', { timeout: 5000 }).catch(() => {})
+    check(`${tag}: ask doc renders`, await page.locator('.docv .dblk.c').count() > 3)
+    b = await comment('The MR row shows', 'Name the pipeline.')
+    await b.locator('button', { hasText: 'Add comment' }).click()
+    await page.locator('button', { hasText: /^Ask for changes/ }).first().click()
+    await page.waitForFunction(() => globalThis.nestLastAnswer?.item?.includes('plan-doc'), null, { timeout: 5000 }).catch(() => {})
+    let q = await page.evaluate(() => globalThis.nestLastAnswer)
+    check(`${tag}: ask doc answer`, q?.verb === 'answer' && /^Changes requested\.\n1\. "The MR row shows/.test(q?.text ?? ''), JSON.stringify(q).slice(0, 160))
+    // A lone image (a weekly slide) reads as a picture; the note carries the review.
+    await answer('Weekly slide W49')
+    await page.waitForSelector('.docv .docimg img', { timeout: 5000 }).catch(() => {})
+    const img = page.locator('.docv .docimg img')
+    check(`${tag}: slide image`, await img.count() === 1 && await img.evaluate((e) => e.complete && e.naturalWidth > 0))
+    check(`${tag}: slide fits`, await noScroll() && await img.evaluate((e) => e.getBoundingClientRect().width <= e.closest('.docv').getBoundingClientRect().width + 1))
+    await page.locator('.docv').scrollIntoViewIfNeeded()
+    check(`${tag}: slide route`, (await page.locator('.route').allInnerTexts()).some((t) => t.includes('The note goes with the answer.')))
+    await page.screenshot({ path: `${OUT}/doc-${tag}-slide.png` })
+    await page.locator('input[placeholder="General note (optional)"]').fill('Shorter headline.')
+    await page.locator('button', { hasText: /^Ask for changes/ }).first().click()
+    await page.waitForFunction(() => globalThis.nestLastAnswer?.item?.includes('weekly-slide'), null, { timeout: 5000 }).catch(() => {})
+    q = await page.evaluate(() => globalThis.nestLastAnswer)
+    check(`${tag}: slide answer`, q?.text === 'Changes requested.\nNote: Shorter headline.', JSON.stringify(q).slice(0, 160))
     await page.close()
   }
 } finally {

@@ -153,10 +153,15 @@ describe('docsOf / readingText (item_354)', () => {
       { path: undefined, name: 'report.v1.md', pdf: false },
       { path: 'outbox/spec.pdf', name: 'spec.pdf', pdf: true },
       { path: 'outbox/notes.MD', name: 'notes.MD', pdf: false },
+      { path: 'outbox/a.png', name: 'a.png', pdf: false, img: true },
     ])
   })
+  it('reads a lone image as a picture, leaves two or more to the boards (item_352)', () => {
+    expect(docsOf(row('ask.json', ['/x/shot.png']))).toEqual([{ path: '/x/shot.png', name: 'shot.png', pdf: false, img: true }])
+    expect(docsOf(row('ask.json', ['/x/a.png', '/x/b.png']))).toEqual([])
+  })
   it('skips rows with no readable file', () => {
-    expect(docsOf(row('ask.json', ['/x/shot.png']))).toEqual([])
+    expect(docsOf(row('ask.json', ['/x/notes.txt']))).toEqual([])
   })
   it('drops the crow block and collapses blank runs', () => {
     expect(readingText('# T\n\n\n\nbody\n```crow\n{"q":1}\n```\nend')).toBe('# T\n\nbody\nend')

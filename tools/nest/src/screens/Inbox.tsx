@@ -204,6 +204,7 @@ function useInbox(snap: Snapshot, refresh: () => Promise<void>) {
   // Approve, Ask for changes or Reject send them numbered, each with its quote.
   const docs = q && !design && !cardMode && opts.choices.length === 0 ? docsOf(q) : []
   const docMode = docs.length > 0 && answerable(a.item, a.mission)
+  const docRoute = docs.every((d) => d.img) ? 'The note goes with the answer.' : 'Comments go with the quoted paragraph.'
   const cm = useDocComments(docMode ? q!.id : undefined)
   const docSend = async (k: DocAction) => {
     const v = a.item && docVerbs(a.item)[k]
@@ -280,7 +281,7 @@ function useInbox(snap: Snapshot, refresh: () => Promise<void>) {
     answer: (ag: Agent, key: 'allow' | 'deny') => reply(ag, (id) => act.answer(ag.pid, id, key)),
     ask: (ag: Agent, answers: AskAnswer[]) => reply(ag, (id) => act.ask(ag.pid, id, answers)),
   }
-  return { prompt, filter, setFilter, rows, shown, done, fyis, count, sel: picked?.key, setSel, picked, q, a, design, opts, chosen, setChoice, cardMode, cards, answer, review, docMode, cm, docSend, open, setOpen, step, missions, line, hide, flag, mail, sheet, setSheet }
+  return { prompt, filter, setFilter, rows, shown, done, fyis, count, sel: picked?.key, setSel, picked, q, a, design, opts, chosen, setChoice, cardMode, cards, answer, review, docMode, docRoute, cm, docSend, open, setOpen, step, missions, line, hide, flag, mail, sheet, setSheet }
 }
 type I = ReturnType<typeof useInbox>
 
@@ -374,7 +375,7 @@ function Route({ i }: { i: I }) {
   const p = i.picked!
   if (p.kind === 'mail') return <div className="route">→ Save draft goes to Outlook Drafts · Done and Snooze change the flag · nothing is sent</div>
   if (p.kind === 'prompt') return <div className="route">{i.prompt.agent ? `→ answer goes to the waiting ${p.item.kind} · Open shows it` : `→ opens the waiting ${p.item.kind}`}</div>
-  if (i.docMode) return <div className="route">→ {DOC_ROUTE}</div>
+  if (i.docMode) return <div className="route">→ {i.docRoute}</div>
   if (isAsk(p.item)) return <div className="route">→ answer goes to the asking session · kept for crow ask wait if it closed</div>
   if (isAfk(p.item)) return <div className="route">→ answer goes to the AFK queue · {p.item.file}</div>
   const m = i.missions.find((x) => x.id === p.item.mission)
@@ -439,7 +440,6 @@ function Answer({ i }: { i: I }) {
 // Doc review (item_351): Approve, Ask for changes with the comment count, Reject. The one with
 // the weight is Approve until a comment exists.
 const changeLabel = (n: number) => n ? <>Ask for changes<b className="dcnt inb num" aria-label={`${n} comment${n > 1 ? 's' : ''}`}>{n}</b></> : 'Ask for changes'
-const DOC_ROUTE = 'Comments go with the quoted paragraph.'
 function DocAnswer({ i }: { i: I }) {
   const n = i.cm.list.length
   const v = docVerbs(i.a.item!)
@@ -539,7 +539,7 @@ function DocView({ r, cm }: { r: InboxItem; cm?: DocComments }) {
   const [ptext, setPtext] = useState('')
   const key = d ? `${r.id}:${d.path ?? ''}` : ''
   useEffect(() => {
-    if (!d || d.pdf || !src.docText) return
+    if (!d || d.pdf || d.img || !src.docText) return
     let live = true
     src.docText(r.id, d.path).then(md => live && setText({ key, md }), (e: unknown) => live && setText({ key, err: e instanceof Error ? e.message : String(e) }))
     return () => { live = false }
@@ -604,7 +604,7 @@ function DocView({ r, cm }: { r: InboxItem; cm?: DocComments }) {
   }
   return (
     <div className="docv">
-      <h3 className="sh">{docs.length > 1 ? 'Documents' : 'Document'}{cm && <span className="dhint"><Sep />comment any {d.pdf ? 'page' : 'paragraph'}</span>}</h3>
+      <h3 className="sh">{docs.length > 1 ? 'Documents' : 'Document'}{cm && <span className="dhint"><Sep />{d.img ? 'say what to change in the note' : `comment any ${d.pdf ? 'page' : 'paragraph'}`}</span>}</h3>
       {docs.length > 1 && (
         <div className="doctabs" role="tablist" aria-label="Documents">
           {docs.map((x, n) => {
@@ -613,7 +613,9 @@ function DocView({ r, cm }: { r: InboxItem; cm?: DocComments }) {
           })}
         </div>
       )}
-      {d.pdf
+      {d.img
+        ? <a className="docimg" href={url} target="_blank" rel="noopener"><img src={url} alt={d.name} /></a>
+        : d.pdf
         ? <iframe className="docpdf" src={url} title={d.name} />
         : cur?.err ? <div className="docerr">Could not load {d.name}: {cur.err}</div>
         : cur?.md !== undefined ? md(readingText(cur.md))
@@ -1045,7 +1047,7 @@ function GRoute({ i }: { i: I }) {
   const p = i.picked!
   if (p.kind === 'mail') return <span className="route">Save draft goes to Outlook Drafts. Nothing is sent.</span>
   if (p.kind === 'prompt') return <span className="route">{i.prompt.agent ? `The answer goes to the waiting ${p.item.kind}. Open shows it.` : `Opens the waiting ${p.item.kind}.`}</span>
-  if (i.docMode) return <span className="route">{DOC_ROUTE}</span>
+  if (i.docMode) return <span className="route">{i.docRoute}</span>
   if (isAsk(p.item)) return <span className="route">The answer goes to the asking session, kept for crow ask wait if it closed.</span>
   if (isAfk(p.item)) return <span className="route">The answer goes to the AFK queue, {p.item.file}.</span>
   const m = i.missions.find((x) => x.id === p.item.mission)

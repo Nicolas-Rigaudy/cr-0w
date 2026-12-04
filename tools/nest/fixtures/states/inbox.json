@@ -147,5 +147,43 @@
     "state": "open",
     "created": "2026-11-09T16:20:00+01:00",
     "answered": null
+  },
+  {
+    "id": "ask/20261204-weekly-slide",
+    "mission": "",
+    "kind": "ask",
+    "project": "cr-0w",
+    "type": "needs-input",
+    "source": "ask",
+    "ask": "Weekly slide W49: OK to send? The text is final, the PNG is the render.",
+    "verbs": [
+      "answer"
+    ],
+    "blocking": false,
+    "artifacts": [
+      "/home/owner/.local/state/crow/asks/20261204-weekly-slide/01-weekly-w49.png"
+    ],
+    "state": "open",
+    "created": "2026-11-09T16:25:00+01:00",
+    "answered": null
+  },
+  {
+    "id": "ask/20261204-plan-doc",
+    "mission": "",
+    "kind": "ask",
+    "project": "cr-0w",
+    "type": "needs-input",
+    "source": "ask",
+    "ask": "Plan for the Projects board: anything to change before I build?",
+    "verbs": [
+      "answer"
+    ],
+    "blocking": false,
+    "artifacts": [
+      "/home/owner/.local/state/crow/asks/20261204-plan-doc/01-plan.md"
+    ],
+    "state": "open",
+    "created": "2026-11-09T16:30:00+01:00",
+    "answered": null
   }
 ]

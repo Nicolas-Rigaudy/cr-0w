@@ -176,14 +176,16 @@ export function inboxTag(r: AnswerRow): { tag: string; tone: TagTone } {
 }
 
 // The documents a row asks the owner to read (item_354): its own Markdown or PDF file
-// (path absent), then its Markdown and PDF artifacts. Images stay with the design review.
-export interface RowDoc { path?: string; name: string; pdf: boolean }
+// (path absent), then its Markdown and PDF artifacts. Two or more images go to the design
+// review; a lone image (a slide, a render) reads here as a picture (item_352).
+export interface RowDoc { path?: string; name: string; pdf: boolean; img?: boolean }
 const DOC = /\.(md|markdown|pdf)$/i
 export function docsOf(r: InboxItem): RowDoc[] {
   const doc = (f: string, path?: string): RowDoc => ({ path, name: f.split('/').pop() ?? f, pdf: /\.pdf$/i.test(f) })
   return [
     ...(DOC.test(r.file) ? [doc(r.file)] : []),
     ...r.artifacts.filter((a) => DOC.test(a) && a !== r.file).map((a) => doc(a, a)),
+    ...(images(r).length === 1 ? images(r).map((a) => ({ ...doc(a, a), img: true })) : []),
   ]
 }
 
