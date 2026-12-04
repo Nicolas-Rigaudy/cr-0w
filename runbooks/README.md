@@ -46,6 +46,7 @@ want to trigger it by name.
 - [tui-usage-ux](tui-usage-ux.md): token and cost usage UX research: ledger, runway timeline, account cards
 - [tui-themes-ux](tui-themes-ux.md): TUI theme research: axes a theme can change, four skeleton-level theme specs
 - [open-threads](open-threads.md): the three-section format (me, crow, waiting) of `Open Threads.md`, the done and stale rules, who reads and writes it
+- [ask-the-owner](ask-the-owner.md): `crow ask` posts a question to the Nest Inbox and gets the owner's answer back in the session; cdx channel needed for live delivery
 - [pending-items](pending-items.md): one schema over Open Threads and pending files (`crow-pending`): loss check, overdue follow-ups for brief and Inbox, purge of settled rows
 - [graph-today](graph-today.md): Entra app + device-code login for `bin/crow-today`, the Graph calendar and mail feed of the deck Today box
 - [jira-sprint](jira-sprint.md): `bin/crow-sprint`, open sprint tickets from Jira with an hourly cache, project mapping, how crow-ready swaps them in for work items

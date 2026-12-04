@@ -1,0 +1,32 @@
+# Ask the owner through the Inbox (`crow ask`)
+
+For artifact-sized questions or choices that need a long answer. Small questions stay in AskUserQuestion.
+
+## Post and get the answer
+```bash
+crow ask post --title "Short title" --question "The question" \
+  --option "label::what it changes" --option "label::what it changes" \
+  --recommend 1 [--multi] [--other] [--attach /abs/file ...] --project <project>
+crow ask wait <id> --timeout 1800   # prints the answer JSON once picked
+```
+- The ask shows in `crow inbox list` and the Nest Inbox as a row of kind `ask`.
+- The owner answers in Nest. Core stores the answer on `local/state/asks/<id>/ask.json`, then sends
+  `Answer to ask <id> (<title>): <answer>` to the asking session with no `from` label. The approval
+  guard reads it as the owner's words.
+- Run `crow ask wait` in the background right after posting. It returns the answer even when live
+  delivery failed or the session was closed.
+
+## Live delivery needs a cdx channel
+- Core sends with `cdx send <account> --pid <CDX_AGENT_PID> --stdin`. The asking session needs a cdx
+  channel: `cdx send <account> --pid <pid> --status --json` must report `"mode": "channel"`.
+- `No remote-control launch of <account> with launcher pid <pid>`: the session was started without a
+  channel. The answer is kept on the record (`delivery.state: kept`) and `crow ask wait` reads it.
+- Outside cdx (`CDX_SESSION_NAME`/`CDX_AGENT_PID` unset) no session is recorded; only `wait` works.
+
+## Check one ask
+`crow ask show <id>`, `crow ask list [--all]`, `crow ask cancel <id>`. The `delivery` field of the
+record says `sent` or `kept` with the cdx error.
+
+## Gotcha
+- Channel messages can show up out of order in the session's context. Before treating an answer
+  as unexpected, compare the record's `answered` time with the transcript's `queued_command` time.

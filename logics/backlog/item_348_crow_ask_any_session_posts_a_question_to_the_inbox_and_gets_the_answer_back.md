@@ -1,10 +1,10 @@
 ## item_348_crow_ask_any_session_posts_a_question_to_the_inbox_and_gets_the_answer_back - crow ask: any session posts a question to the Inbox and gets the answer back
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
-> Understanding: 90%
-> Confidence: 85%
-> Progress: 0%
+> Status: Done
+> Understanding: 100%
+> Confidence: 95%
+> Progress: 100%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -42,6 +42,7 @@
 - Product framing: Not needed
 - Architecture framing: Not needed
 - 2026-12-03 live test (ask 20261203-091422-93ec60): Nest Pick stored the answer and crow ask wait returned it (AC3 proven live). Push delivery failed: cdx send exit 1, no remote-control launch for the asking session. AC2 needs a session started with remote control.
+- 2026-12-04 live test (ask 20261204-124915-87aed4, session in cdx channel mode): the owner picked in Nest at 13:54:17, core recorded `delivery: sent`, the answer reached the session as an unlabeled channel message and `crow ask wait` returned it. AC1 (inbox list + Nest), AC2 and AC4 (`crow_approval.channel_label` reads it as the owner) proven live. Validation: `go test ./...` 401 passed, `pytest tests` 1057 passed. Usage and the channel requirement: `runbooks/ask-the-owner.md`.
 
 # Links
 - Request: `req_077_sessions_ask_the_owner_through_the_nest_inbox`
