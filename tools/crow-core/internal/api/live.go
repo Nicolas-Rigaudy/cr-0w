@@ -441,13 +441,9 @@ func (s *Server) newSession(w http.ResponseWriter, r *http.Request) {
 	if b.Account != "" {
 		env = append(env, "CROW_ACCOUNT="+b.Account)
 	}
-	// A named account is the owner's call: open a second session on it even when one is live.
-	// Auto picks a free account and never asks.
-	busy := "fail"
-	if b.Account != "" {
-		busy = "allow"
-	}
-	args := []string{"term", "--on-busy", busy, b.Project}
+	// A live session on an account never blocks a launch: auto picks the account with the
+	// most room, busy or not, and never asks. Only quota and policy refuse.
+	args := []string{"term", "--on-busy", "allow", b.Project}
 	if b.Prompt != "" {
 		args = append(args, b.Prompt)
 	}

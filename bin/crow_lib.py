@@ -356,7 +356,8 @@ def provider_of(account, status=None):
     """Provider of a cdx account (claude when cdx does not say)."""
     if status is None:
         try:
-            r = subprocess.run(["cdx", "status", "--cached", "--json"], check=False, capture_output=True, text=True)
+            r = subprocess.run(["cdx", "status", "--cached", "--json"], check=False, capture_output=True, text=True,
+                               env=cdx_env())
             status = json.loads(r.stdout).get("rows", [])
         except (OSError, ValueError):
             status = []
@@ -645,7 +646,7 @@ def account_state(current=None, cached=False, scope=None):
     current = current or os.environ.get("CDX_SESSION_NAME") or os.environ.get("CROW_SESSION_ACCOUNT") or os.environ.get("CROW_ACCOUNT") or accts.get("default")
     try:
         out = subprocess.run(["cdx", "status", *(["--cached"] if cached else []), "--json"], check=False,
-                             capture_output=True, text=True, timeout=30).stdout
+                             capture_output=True, text=True, timeout=30, env=cdx_env()).stdout
         rows = {r["session_name"]: r for r in json.loads(out).get("rows") or [] if r.get("session_name")}
     except (OSError, ValueError, subprocess.TimeoutExpired):
         rows = {}

@@ -74,6 +74,56 @@ WRITES = [
 ]
 
 
+REAL = "env HOME=/home/owner "
+
+# Launch and look verbs (owner 04/12): no Allow.
+FREE = [
+    "crow handoff cr-0w --task 'fix the guard; then test' --end-state 'tests pass'",
+    f"{REAL}bin/crow handoff cr-0w --account main --task x --end-state y",
+    f"{REAL}CROW_ACCOUNT=main bin/crow handoff cr-0w --task x --end-state y",
+    "CROW_ACCOUNT=spare crow dispatch cr-0w label --prompt-file p.md --json",
+    "bin/crow runs", "crow runs list", "bin/crow runs report 974643fb", "crow runs wait 974643fb",
+    "crow runs stop 974643fb", "crow mission new x", "crow term cr-0w", "crow open cr-0w",
+    "crow work demo", "crow doctor", "bin/crow-activity --since 1d", "bin/crow-ctx", "bin/crow-state path threads",
+    "cdx status --cached --json", f"{REAL}cdx status --cached --json",
+    "grep -rn -i butler tools", "rg -n permission bin", "ls -la local/state", "find . -name '*.go'",
+    "cat CLAUDE.md", "head -5 a", "tail -n 50 a", "wc -l a", "grep -n x a | head -20",
+    "journalctl --user -u crow-core -n 25 --no-pager", "systemctl --user is-active crow-core",
+    "systemctl --user status crow-core --no-pager",
+    "git log --oneline -5", "git -C /src/repo show eefacd7 --stat", "git diff HEAD~1", "git status",
+    "git branch --show-current", "git branch -a", "git branch --list 'feat/*'", "git --no-pager log -1",
+    "cd tools/crow-core && git log -3", "git log 2>&1", "ls x 2>/dev/null",
+]
+
+# Owner's Allow stays: writes, chained writes, risky flags, foreign env.
+GATED = [
+    "git push origin main", "git merge feat", "git branch new-feature", "git branch -D old", "git branch -m a b",
+    "git -c core.pager=sh log", "git diff --output=/hub/x", "git commit -m x", "git checkout main",
+    "find . -name x -delete", "find . -exec rm {} ;", "rg --pre ./x foo", "rg --pre=./x foo",
+    "rm -rf local/state/x", "cat a > b", "grep x a | sh", "ls; git push", "crow runs retry 1",
+    "systemctl --user restart crow-core", "systemctl --user stop crow-core", "systemctl status sshd",
+    "journalctl --vacuum-size=1M --user", "journalctl -u sshd", "cdx main", "cdx rm main",
+    "LD_PRELOAD=/x.so cat a", "CROW_ACCOUNT=../x crow handoff a", "crow handoff $(git push)",
+    "/opt/evil/crow handoff x", "bin/crow-mail send", "aws s3 rm s3://int-bucket --recursive",
+    "terraform apply", "env HOME=/home/owner glab mr create --fill", "curl -X POST https://x",
+]
+
+
+@pytest.mark.parametrize("command", FREE)
+def test_launch_and_read_verbs_run_freely(hub, command):
+    assert decide(hub, command) == "allow"
+
+
+@pytest.mark.parametrize("command", GATED)
+def test_risky_verbs_keep_the_owner_allow(hub, command):
+    assert decide(hub, command) != "allow"
+
+
+@pytest.mark.parametrize("command", ["git branch -D old", "find . -delete", "rg --pre ./x foo"])
+def test_write_flags_on_allowed_prefixes_ask(hub, command):
+    assert decide(hub, command) == "ask"
+
+
 def decide(hub, command):
     out = run(hub, "crow-butler-guard", input=json.dumps({"tool_name": "Bash", "tool_input": {"command": command}}))
     assert out.returncode == 0, out.stderr

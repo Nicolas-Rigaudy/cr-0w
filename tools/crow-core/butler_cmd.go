@@ -109,8 +109,9 @@ func butlerManager(cfg config.Config) (*butler.Manager, error) {
 			return nil, err
 		}
 		args := butlerArgs(claude, profile, model, mcpFile, settingsFile, persona, resume)
-		// glab and gh keep their login in the real home, not the profile.
-		forge := []string{"GLAB_CONFIG_DIR=" + filepath.Join(home, ".config", "glab-cli"), "GH_CONFIG_DIR=" + filepath.Join(home, ".config", "gh")}
+		// glab, gh and cdx keep their config in the real home, not the profile: crow handoff
+		// and cdx status find the accounts without an `env HOME=` prefix.
+		forge := butlerRealHomeEnv(home)
 		args = append(args[:7:7], append(forge, args[7:]...)...)
 		cmd := exec.Command("env", args...)
 		cmd.Dir = cfg.Home
@@ -124,6 +125,15 @@ func butlerManager(cfg config.Config) (*butler.Manager, error) {
 		threads = filepath.Join(notes, "Open Threads.md")
 	}
 	return butler.New(butler.Options{Dir: state, Launch: launch, Pick: butlerPick(cfg.Engine), LoginHint: hint, Gen: butlerGen, Threads: threads}), nil
+}
+
+// butlerRealHomeEnv points the tools the butler's shell runs at their config in the real home.
+func butlerRealHomeEnv(home string) []string {
+	return []string{
+		"GLAB_CONFIG_DIR=" + filepath.Join(home, ".config", "glab-cli"),
+		"GH_CONFIG_DIR=" + filepath.Join(home, ".config", "gh"),
+		"CDX_HOME=" + filepath.Join(home, ".cdx"),
+	}
 }
 
 // butlerLoginCmd signs an account's profile in again with the same environment the butler
@@ -189,12 +199,13 @@ var butlerReadVerbs = []string{
 	"glab ci trace", "glab ci view", "glab ci get", "glab ci list", "glab ci status",
 	"gh pr view", "gh pr list", "gh pr diff", "gh pr checks", "gh run list", "gh run view", "gh issue view", "gh issue list",
 	"gh workflow list", "gh workflow view",
-	"cd", "ls", "cat", "head", "tail", "wc", "grep", "rg", "find", "date", "jq",
+	"cd", "ls", "cat", "head", "tail", "wc", "grep", "rg", "find", "date", "jq", "pwd",
+	"cdx status", "journalctl --user", "systemctl --user status", "systemctl --user is-active",
 }
 
 // butlerDelegateVerbs start work elsewhere: a run, a repo session, a mission.
 var butlerDelegateVerbs = []string{
-	"crow dispatch", "crow handoff", "crow term", "crow mission new", "crow mission cancel", "crow runs stop",
+	"crow dispatch", "crow handoff", "crow term", "crow open", "crow mission", "crow runs stop",
 	"git add", "git commit", // hub commits; crow-hub-guard asks (refused here) for a registered repo
 }
 

@@ -47,7 +47,7 @@ POLICIES = ("use", "ask-first", "never")
 def cdx_launch():
     """Launch settings each account carries in cdx (`cdx set <name> --policy/--priority`), by name."""
     try:
-        r = subprocess.run(["cdx", "configs", "--json"], capture_output=True, text=True, timeout=20)
+        r = subprocess.run(["cdx", "configs", "--json"], capture_output=True, text=True, timeout=20, env=crow_lib.cdx_env())
         return {s["name"]: s.get("launch") or {k: s[k] for k in ("policy", "priority") if k in s}
                 for s in json.loads(r.stdout).get("sessions", [])}
     except (OSError, ValueError, subprocess.TimeoutExpired):
@@ -95,7 +95,7 @@ def find(cfg, name):
 def status_rows():
     """cdx status rows by account name; empty when cdx does not answer."""
     try:
-        r = subprocess.run(["cdx", "status", "--json"], capture_output=True, text=True, timeout=30)
+        r = subprocess.run(["cdx", "status", "--json"], capture_output=True, text=True, timeout=30, env=crow_lib.cdx_env())
         return {x["session_name"]: x for x in json.loads(r.stdout).get("rows") or [] if x.get("session_name")}
     except (OSError, ValueError, subprocess.TimeoutExpired):
         return {}

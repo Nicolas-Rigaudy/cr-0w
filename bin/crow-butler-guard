@@ -133,16 +133,183 @@ def forge_read(cmd):
     return len(words) >= 3 and words[2] in FORGE_READS.get((words[0], words[1]), ())
 
 
+# crow verbs that launch or look (item 04/12): free, any arguments. `runs` is limited below.
+CROW_FREE = {"handoff", "dispatch", "mission", "term", "open", "work", "doctor", "report", "ls", "json",
+             "usage", "activity", "notes", "projects", "modules", "version"}
+CROW_RUNS_FREE = {"list", "report", "wait", "stop", "show"}
+CROW_TOOLS_FREE = {"crow-activity", "crow-ctx", "crow-state", "crow-forge-read", "crow-accounts"}
+READ_CMDS = {"grep", "rg", "ls", "cat", "head", "tail", "wc", "date", "jq", "cd", "pwd"}
+FIND_WRITES = {"-exec", "-execdir", "-ok", "-okdir", "-delete", "-fprint", "-fprint0", "-fprintf", "-fls"}
+RG_EXEC = ("--pre", "--pre-glob")
+JOURNAL_WRITES = ("--rotate", "--vacuum", "--flush", "--sync", "--relinquish-var", "--smart-relinquish-var",
+                  "--setup-keys", "--update-catalog")
+GIT_READS = {"log", "show", "diff", "status", "branch"}
+GIT_BRANCH_FLAGS = {"-a", "--all", "-r", "--remotes", "-v", "-vv", "--verbose", "--show-current", "--list", "-l",
+                    "--no-color", "--color", "--merged", "--no-merged", "--contains", "--no-contains", "--points-at",
+                    "--column", "--no-column", "-i", "--ignore-case"}
+GIT_BRANCH_VALUE = {"--contains", "--no-contains", "--points-at", "--merged", "--no-merged", "--sort", "--format"}
+# Env a free command may set: HOME (real config under cdx), the account crow launches on.
+FREE_ENV = re.compile(r"^(HOME=/\S*|NO_COLOR=\w*|CROW_ACCOUNT=[a-z0-9][a-z0-9_-]{0,31})$")
+# Harmless redirections dropped before parsing.
+QUIET = re.compile(r"\s+2>&1(?=\s|$)|\s+2?>\s*/dev/null(?=\s|$)")
+
+
+def _words(cmd):
+    lex = shlex.shlex(cmd, posix=True, punctuation_chars=True)
+    lex.whitespace_split = True
+    return list(lex)
+
+
+def _segments(words):
+    """Split on |, &&, ||, ; into simple commands; None on any other shell operator."""
+    segs, cur = [], []
+    for w in words:
+        if w in ("|", "&&", "||", ";"):
+            if not cur:
+                return None
+            segs.append(cur)
+            cur = []
+        elif w and set(w) <= SHELL_OPS:
+            return None
+        else:
+            cur.append(w)
+    if not cur:
+        return None
+    return segs + [cur]
+
+
+def _tool(word):
+    """`bin/crow-x`, `./bin/crow-x` or the engine's absolute path name the crow tool crow-x."""
+    base = os.path.basename(word)
+    if base.startswith("crow") and word != base:
+        here = os.path.dirname(os.path.realpath(__file__))
+        if word.startswith(("bin/", "./bin/")) or os.path.dirname(os.path.realpath(word)) == here:
+            return base
+        return None
+    return word
+
+
+def _git_free(args):
+    while args[:1] and args[0] in ("-C", "--no-pager", "-c"):
+        if args[0] == "--no-pager":
+            args = args[1:]
+        elif args[0] == "-c":
+            return False  # -c sets config (core.pager, aliases): may run anything
+        else:
+            args = args[2:]
+    if not args or args[0] not in GIT_READS:
+        return False
+    sub, rest = args[0], args[1:]
+    if any(a.startswith(("--output", "--ext-diff")) for a in rest):
+        return False
+    if sub != "branch":
+        return True
+    listing = any(a in ("--list", "-l") for a in rest)
+    skip = False
+    for a in rest:
+        if skip:
+            skip = False
+        elif a in GIT_BRANCH_VALUE:
+            skip = True
+        elif any(a.startswith(f + "=") for f in GIT_BRANCH_VALUE):
+            pass
+        elif a.startswith("-"):
+            if a not in GIT_BRANCH_FLAGS:
+                return False
+        elif not listing:
+            return False  # `git branch NAME` creates a branch
+    return True
+
+
+def _segment_free(words):
+    if words[:1] == ["env"]:
+        words = words[1:]
+    while words and "=" in words[0] and not words[0].startswith("-"):
+        if not FREE_ENV.match(words[0]):
+            return False
+        words = words[1:]
+    if words[:1] == ["rtk"]:
+        words = words[1:]
+    if not words:
+        return False
+    head, args = _tool(words[0]), words[1:]
+    if head is None:
+        return False
+    if head == "crow":
+        if not args:
+            return False
+        if args[0] == "runs":
+            return len(args) == 1 or args[1] in CROW_RUNS_FREE or args[1].startswith("-")
+        return args[0] in CROW_FREE
+    if head in CROW_TOOLS_FREE:
+        return True
+    if head == "cdx":
+        return args[:1] == ["status"]
+    if head == "find":
+        return not any(a in FIND_WRITES for a in args)
+    if head == "rg":
+        return not any(a.startswith(RG_EXEC) for a in args)
+    if head in READ_CMDS:
+        return True
+    if head == "journalctl":
+        return "--user" in args and not any(a.startswith(JOURNAL_WRITES) for a in args)
+    if head == "systemctl":
+        verbs = [a for a in args if not a.startswith("-")]
+        return "--user" in args and verbs[:1] in (["status"], ["is-active"])
+    if head == "git":
+        return _git_free(args)
+    return False
+
+
+def free_shell(cmd):
+    """True when every piece of cmd is a launch or look verb the butler runs without asking:
+    crow launch/see verbs, cdx status, read-only shell and git verbs, behind the HOME= and
+    CROW_ACCOUNT= prefixes. Pieces may be joined by pipes or &&; no redirection or substitution."""
+    if not cmd or any(c in cmd for c in "$`\n\r"):
+        return False
+    try:
+        segs = _segments(_words(QUIET.sub("", cmd)))
+    except ValueError:
+        return False
+    return bool(segs) and all(_segment_free(s) for s in segs)
+
+
+def bash_decision(cmd):
+    """allow, ask or None (the settings decide). Ask overrides a settings prefix for the write
+    forms of verbs the settings allow (find -delete, git branch -D, rg --pre)."""
+    if forge_read(cmd):
+        return "allow", "forge read (crow-butler-guard)"
+    if free_shell(cmd):
+        return "allow", "launch or read verb (crow-butler-guard)"
+    try:
+        segs = _segments(_words(QUIET.sub("", cmd))) or []
+    except ValueError:
+        segs = []
+    for s in segs:
+        head = os.path.basename(s[0]) if s else ""
+        if head in ("find", "rg", "git") and not _segment_free(s) and (
+                head != "git" or (_git_args_sub(s[1:]) in GIT_READS)):
+            return "ask", f"{head} with a write or exec flag: the owner decides (crow-butler-guard)"
+    return None
+
+
+def _git_args_sub(args):
+    while args[:1] and args[0] in ("-C", "--no-pager", "-c"):
+        args = args[1:] if args[0] == "--no-pager" else args[2:]
+    return args[0] if args else ""
+
+
 def main():
     try:
         event = json.load(sys.stdin)
     except ValueError:
         return
     if event.get("tool_name") == "Bash":
-        if forge_read((event.get("tool_input") or {}).get("command", "")):
+        got = bash_decision((event.get("tool_input") or {}).get("command", ""))
+        if got:
             print(json.dumps({"hookSpecificOutput": {
-                "hookEventName": "PreToolUse", "permissionDecision": "allow",
-                "permissionDecisionReason": "forge read (crow-butler-guard)"}}))
+                "hookEventName": "PreToolUse", "permissionDecision": got[0],
+                "permissionDecisionReason": got[1]}}))
         return
     if event.get("tool_name") not in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
         return

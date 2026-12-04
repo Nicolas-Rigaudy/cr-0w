@@ -58,6 +58,32 @@ func TestButlerRunsAsHubSession(t *testing.T) {
 	}
 }
 
+// The butler's shell finds the cdx accounts without an `env HOME=` prefix (04/12 bug).
+func TestButlerRealHomeEnvPinsCdx(t *testing.T) {
+	env := strings.Join(butlerRealHomeEnv("/home/owner"), " ")
+	for _, want := range []string{"CDX_HOME=/home/owner/.cdx", "GLAB_CONFIG_DIR=/home/owner/.config/glab-cli",
+		"GH_CONFIG_DIR=/home/owner/.config/gh"} {
+		if !strings.Contains(env, want) {
+			t.Fatalf("env misses %s: %s", want, env)
+		}
+	}
+}
+
+func TestButlerSettingsFreeLaunchAndStatusVerbs(t *testing.T) {
+	allow := strings.Join(butlerSettings("/hub", "/eng", "")["permissions"].(map[string]any)["allow"].([]string), "\n")
+	for _, want := range []string{"Bash(crow handoff:*)", "Bash(bin/crow open:*)", "Bash(crow mission:*)",
+		"Bash(cdx status:*)", "Bash(journalctl --user:*)", "Bash(systemctl --user is-active:*)"} {
+		if !strings.Contains(allow, want) {
+			t.Fatalf("allow misses %s", want)
+		}
+	}
+	for _, gone := range []string{"Bash(systemctl --user:*)", "Bash(cdx:*)", "Bash(rm"} {
+		if strings.Contains(allow, gone) {
+			t.Fatalf("allow holds %s", gone)
+		}
+	}
+}
+
 func TestButlerSettingsWriteOnlyItsNotes(t *testing.T) {
 	s := butlerSettings("/hub", "/eng", "/vault/CR-0W")
 	p := s["permissions"].(map[string]any)
