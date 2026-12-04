@@ -1,6 +1,6 @@
 import { createContext, Fragment, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ApiError } from '../data/api'
-import { answerOf, designOf, docsOf, doneToday, readingText, type RowDoc, inboxTag, isDesign, isFyi, kindOf, kindWord, KINDS, type AnswerRow, type Design, type InboxKind } from '../data/inbox'
+import { answerOf, askDesignOf, designOf, docsOf, doneToday, readingText, type RowDoc, inboxTag, isAskBoards, isDesign, isFyi, kindOf, kindWord, KINDS, type AnswerRow, type Design, type InboxKind } from '../data/inbox'
 import { dispatchOf, type Agent, type AskAnswer, type LiveReply, type Mail, type MailThread } from '../data/live'
 import { promptOf, useMarkAnswered } from '../data/answered'
 import { agentOf } from '../data/deskPanes'
@@ -185,16 +185,18 @@ function useInbox(snap: Snapshot, refresh: () => Promise<void>) {
   const a = useAnswer(q, inbox, missions, refresh)
   const qs = useQuestions(q)
   // A design review offers its option letters (item_211); other rows their version questions.
-  const design = q && isDesign(q) ? designOf(q) : undefined
-  const opts: { q?: GateQuestion; choices: GateChoice[] } = design
-    ? { choices: design.letters.map((l) => ({ id: l, label: design.label(l) ?? `Option ${l}` })) }
+  const plain = q && isDesign(q) ? designOf(q) : undefined
+  const opts: { q?: GateQuestion; choices: GateChoice[] } = plain
+    ? { choices: plain.letters.map((l) => ({ id: l, label: plain.label(l) ?? `Option ${l}` })) }
     : q ? optionsOf(qs, q) : { choices: [] }
+  // A crow ask with images shows them on the same stage (item_350), answered with its cards.
+  const design = plain ?? (q && isAsk(q) && isAskBoards(q) ? askDesignOf(q, opts.choices, opts.q?.recommended) : undefined)
   const chosen = opts.choices.find((c) => c.id === choice) ?? opts.choices.find((c) => c.id === (opts.q?.recommended ?? design?.recommend)) ?? opts.choices[0]
   // A crow ask with options answers with cards (item_349, option A): nothing preselected,
   // a note per pick, Other, a general note, then a review sheet.
-  const cardMode = !!q && isAsk(q) && !design && opts.choices.length > 0
+  const cardMode = !!q && isAsk(q) && !plain && opts.choices.length > 0
   const cards = useCards(cardMode ? q!.id : undefined)
-  const answer = cardsOf(cards.v, opts.choices)
+  const answer = cardsOf(cards.v, opts.choices, !!design)
   const review = () => {
     const r = a.item
     if (!r || !isAsk(r) || !ready(answer)) return
@@ -448,7 +450,7 @@ function Body({ i }: { i: I }) {
   if (p.kind === 'prompt') return <PromptBody i={i} why={p.item.why} />
   const r = i.a.item ?? p.item
   const { q, choices } = i.opts
-  if (i.design) return <><Stage i={i} r={r} d={i.design} /><div className="body">{r.ask}</div></>
+  if (i.design) return <><Stage key={r.id} i={i} r={r} d={i.design} /><div className="body">{r.ask}</div>{i.cardMode && <Cards i={i} />}</>
   return (
     <>
       <h3 className="sh">Context</h3>
@@ -669,20 +671,54 @@ function CardSum({ i }: { i: I }) {
 }
 
 // ---- flip stage (item_211, board 211-B): one option at a time, flip through the letters ----
-function Stage({ i, r, d }: { i: I; r: InboxItem; d: Design }) {
+// The shown board (item_350). A design review shows its pick; an ask's boards keep their own
+// view, the pick and the notes live in the ask cards. Images of an ask come from /api/doc.
+function useBoard(i: I, r: InboxItem, d: Design) {
   const src = useSource()
   const [scenario, setScenario] = useState(d.scenarios[0] ?? '')
-  const [zoom, setZoom] = useState(false)
-  const on = i.chosen?.id ?? d.letters[0]
-  const flip = () => i.setChoice(d.letters[(d.letters.indexOf(on) + 1) % d.letters.length])
+  // The recommended board shows first; it is known once the ask's question has loaded.
+  const [view, setView] = useState<string>()
+  const ask = !!d.choice
+  const on = ask ? view ?? d.recommend ?? d.letters[0] : i.chosen?.id ?? d.letters[0]
+  const go = ask ? setView : i.setChoice
+  const flip = () => go(d.letters[(d.letters.indexOf(on) + 1) % d.letters.length])
   const url = (l: string) => {
     const f = d.file(l, scenario)
-    return f ? src.artifact?.(r.mission, f) : undefined
+    return !f ? undefined : r.source === 'ask' ? src.docUrl?.(r.id, f) : src.artifact?.(r.mission, f)
   }
+  const picked = (l: string) => { const c = d.choice?.(l); return !!c && i.cards.v.picked.includes(c) }
+  return { scenario, setScenario, on, go, flip, url, picked }
+}
+
+// Zoom shows the image at 1:1 pixels; a mouse drag pans it, touch scrolls (item_350).
+function usePan(zoom: boolean) {
+  const at = useRef<{ x: number; y: number; l: number; t: number } | null>(null)
+  if (!zoom) return {}
+  return {
+    onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
+      if (e.pointerType !== 'mouse') return
+      const el = e.currentTarget
+      at.current = { x: e.clientX, y: e.clientY, l: el.scrollLeft, t: el.scrollTop }
+      el.setPointerCapture?.(e.pointerId)
+    },
+    onPointerMove: (e: React.PointerEvent<HTMLElement>) => {
+      const g = at.current
+      if (!g) return
+      e.currentTarget.scrollLeft = g.l - (e.clientX - g.x)
+      e.currentTarget.scrollTop = g.t - (e.clientY - g.y)
+    },
+    onPointerUp: () => { at.current = null },
+  }
+}
+
+function Stage({ i, r, d }: { i: I; r: InboxItem; d: Design }) {
+  const [zoom, setZoom] = useState(false)
+  const { scenario, setScenario, on, go, flip, url } = useBoard(i, r, d)
+  const pan = usePan(zoom)
   const img = url(on)
   return (
     <div className={`stage${zoom ? ' zoom' : ''}`}>
-      <button type="button" className="shot" onClick={flip} aria-label={`Option ${on}${scenario ? `, ${scenario}` : ''}. Flip to the next option`}>
+      <button type="button" className="shot" onClick={zoom ? undefined : flip} {...pan} aria-label={`Option ${on}${scenario ? `, ${scenario}` : ''}. Flip to the next option`}>
         {img ? <img src={img} alt="" /> : <span className="sm">No image for this option.</span>}
         <b className="lt">{on}</b>
         <span className="hint lp">Click flips</span>
@@ -697,7 +733,7 @@ function Stage({ i, r, d }: { i: I; r: InboxItem; d: Design }) {
         <button type="button" className="btn zoomb" onClick={() => setZoom((z) => !z)} aria-pressed={zoom}>{zoom ? 'Fit image' : 'Zoom image'}</button>
         <div className="thumbs" role="radiogroup" aria-label="Options">
           {d.letters.map((l) => (
-            <button key={l} type="button" role="radio" aria-checked={l === on} className={`thumb${l === on ? ' on' : ''}`} onClick={() => i.setChoice(l)}>
+            <button key={l} type="button" role="radio" aria-checked={l === on} className={`thumb${l === on ? ' on' : ''}`} onClick={() => go(l)}>
               {url(l) && <img src={url(l)} alt="" />}<b>{l}</b>
             </button>
           ))}
@@ -856,6 +892,7 @@ function GReader({ i, back }: { i: I; back?: () => void }) {
   const m = p.kind === 'ask' ? i.missions.find((x) => x.id === p.item.mission) : undefined
   const asked = l.at ? [`asked ${l.at}`] : []
   const meta: ReactNode[] = p.kind !== 'ask' ? gSub(p, l)
+    : d && isAsk(p.item) && p.item.source === 'ask' ? [...gSub(p, l), ...(back ? [] : [`${d.letters.length} boards`]), ...asked]
     : d ? [m ? title(m) : short(p.item.mission), p.item.project, ...(back ? [] : [`${d.letters.length} options`, `${d.scenarios.length} scenario${d.scenarios.length > 1 ? 's' : ''}`]), ...asked]
       : isAsk(p.item) || isAfk(p.item) ? [...gSub(p, l), ...asked] : [...gSub(p, l), `v${p.item.version}`, p.item.file, ...asked]
   return (
@@ -886,7 +923,7 @@ function GReader({ i, back }: { i: I; back?: () => void }) {
         )}
       </header>
       <div className="meta">{joined(meta)}</div>
-      {d && p.kind === 'ask' ? <GStage i={i} r={i.a.item ?? p.item} d={d} phone={!!back} /> : <Body i={i} />}
+      {d && p.kind === 'ask' ? <GStage key={p.item.id} i={i} r={i.a.item ?? p.item} d={d} phone={!!back} /> : <Body i={i} />}
       <div className="foot">
         {i.a.error && <div className="err" role="alert">{i.a.error}</div>}
         {i.a.newer && <div className="stale" role="alert"><b>THE MISSION MOVED ON, NOW V{i.a.mission?.version}</b><span className="sm">Your text is kept.</span></div>}
@@ -916,18 +953,13 @@ function GRoute({ i }: { i: I }) {
 }
 
 function GStage({ i, r, d, phone }: { i: I; r: InboxItem; d: Design; phone: boolean }) {
-  const src = useSource()
-  const [scenario, setScenario] = useState(d.scenarios[0] ?? '')
   const [zoom, setZoom] = useState(false)
-  const on = i.chosen?.id ?? d.letters[0]
-  const flip = () => i.setChoice(d.letters[(d.letters.indexOf(on) + 1) % d.letters.length])
-  const url = (l: string) => {
-    const f = d.file(l, scenario)
-    return f ? src.artifact?.(r.mission, f) : undefined
-  }
+  const { scenario, setScenario, on, go, flip, url, picked } = useBoard(i, r, d)
+  const pan = usePan(zoom)
   const img = url(on)
   const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : 'Default')
   return (
+    <>
     <div className={`gstage${zoom ? ' zoom' : ''}`}>
       {d.scenarios.length > 1 && (
         <div className="scw">
@@ -939,16 +971,16 @@ function GStage({ i, r, d, phone }: { i: I; r: InboxItem; d: Design; phone: bool
           </div>
         </div>
       )}
-      {!phone && <button type="button" className="btn zoomb" onClick={() => setZoom((z) => !z)} aria-pressed={zoom}>{zoom ? 'Fit' : 'Zoom'}</button>}
-      <button type="button" className="shot" onClick={flip} aria-label={`Option ${on}${scenario ? `, ${scenario}` : ''}. Flip to the next option`}>
+      {(!phone || d.choice) && <button type="button" className="btn zoomb" onClick={() => setZoom((z) => !z)} aria-pressed={zoom}>{zoom ? 'Fit' : 'Zoom 1:1'}</button>}
+      <button type="button" className="shot" onClick={zoom ? undefined : flip} {...pan} aria-label={`Option ${on}${scenario ? `, ${scenario}` : ''}. Flip to the next option`}>
         {img ? <img src={img} alt="" /> : <span className="sm">No image for this option.</span>}
         <b className="lt">{on}</b>
-        <span className="hint num">{phone ? 'tap flips' : 'click flips'}</span>
+        <span className="hint num">{zoom ? '1:1, drag pans' : phone ? 'tap flips' : 'click flips'}</span>
       </button>
       <div className="thumbs" role="radiogroup" aria-label="Options">
         {d.letters.map((l) => (
-          <button key={l} type="button" role="radio" aria-checked={l === on} className={`thumb${l === on ? ' on' : ''}`} onClick={() => i.setChoice(l)}>
-            <span className="th num"><b>{l}</b>{!phone && d.label(l) && <span className="tl">{d.label(l)}</span>}</span>
+          <button key={l} type="button" role="radio" aria-checked={l === on} className={`thumb${l === on ? ' on' : ''}`} onClick={() => go(l)}>
+            <span className="th num"><b>{l}{picked(l) && <span className="pk" aria-label=", picked"> ✓</span>}</b>{!phone && d.label(l) && <span className="tl">{d.label(l)}</span>}</span>
             {!phone && url(l) && <img src={url(l)} alt="" />}
           </button>
         ))}
@@ -957,6 +989,42 @@ function GStage({ i, r, d, phone }: { i: I; r: InboxItem; d: Design; phone: bool
         <b>{on}{d.label(on) ? `, ${d.label(on)}` : ''}</b>{on === d.recommend && <span className="rec">RECOMMENDED</span>}
         {d.note(on) && <span className="sm">{d.note(on)}</span>}
       </div>
+    </div>
+    {i.cardMode && d.choice && <BoardPick i={i} d={d} on={on} />}
+    </>
+  )
+}
+
+// The pick and the note of the shown board, Other and the general note (item_350). The note
+// follows the shown image; a note on a board left unpicked joins the general note.
+function BoardPick({ i, d, on }: { i: I; d: Design; on: string }) {
+  const c = d.choice?.(on)
+  const q = i.opts.q
+  const multi = !!q?.multi
+  const s = i.cards.v
+  const set = i.cards.update
+  const busy = i.a.busy
+  const mine = !!c && s.picked.includes(c)
+  return (
+    <div className="bpick">
+      {c && (
+        <div className="bp1">
+          <button type="button" role={multi ? 'checkbox' : 'radio'} aria-checked={mine} className={`btn${mine ? ' p' : ''}`}
+            onClick={() => set((x) => toggle(x, c, multi))} disabled={busy}>{mine ? `Picked ${on}` : `Pick ${on}`}</button>
+          <input className="inote" placeholder={`Note on ${on} (optional)`} aria-label={`Note on ${on}`} disabled={busy}
+            value={s.notes[c] ?? ''} onChange={(e) => { const t = e.target.value; set((x) => ({ ...x, notes: { ...x.notes, [c]: t } })) }} />
+        </div>
+      )}
+      {q?.other && (
+        <div className="bp1">
+          <button type="button" role={multi ? 'checkbox' : 'radio'} aria-checked={s.other} className={`btn${s.other ? ' p' : ''}`}
+            onClick={() => set((x) => toggleOther(x, multi))} disabled={busy}>None of these</button>
+          {s.other && <input className="inote" placeholder="Your answer" aria-label="Other answer" disabled={busy}
+            value={s.otherText} onChange={(e) => { const t = e.target.value; set((x) => ({ ...x, otherText: t })) }} />}
+        </div>
+      )}
+      <input className="inote" placeholder="General note (optional)" aria-label="General note" disabled={busy}
+        value={s.note} onChange={(e) => { const t = e.target.value; set((x) => ({ ...x, note: t })) }} />
     </div>
   )
 }

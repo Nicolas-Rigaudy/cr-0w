@@ -29,12 +29,18 @@ export function toggleOther(s: CardState, multi: boolean): CardState {
 const clean = (t: string) => t.trim().replace(/\s+/g, ' ')
 
 // cardsOf is the body core takes: picks in option order, choice id "n" is option n.
-export function cardsOf(s: CardState, choices: GateChoice[]): AskCards {
+// loose (item_350, boards): a note on an image left unpicked joins the general note as
+// "A Label: note", so no note on a board is lost.
+export function cardsOf(s: CardState, choices: GateChoice[], loose = false): AskCards {
   const picks = choices.filter((c) => s.picked.includes(c.id)).map((c) => {
     const note = clean(s.notes[c.id] ?? '')
     return note ? { option: Number(c.id), note } : { option: Number(c.id) }
   })
-  return { picks, other: s.other ? clean(s.otherText) : '', note: clean(s.note) }
+  const left = !loose ? [] : choices.flatMap((c, n) => {
+    const t = clean(s.notes[c.id] ?? '')
+    return t && !s.picked.includes(c.id) ? [`${String.fromCharCode(65 + n)} ${c.label}: ${t}`] : []
+  })
+  return { picks, other: s.other ? clean(s.otherText) : '', note: [...left, clean(s.note)].filter(Boolean).join('; ') }
 }
 
 // ready: at least one pick, or Other with its text.

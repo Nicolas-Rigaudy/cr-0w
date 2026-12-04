@@ -1,7 +1,7 @@
 import type { Snapshot } from './feed'
 import { deskTag, type TagTone } from './deskPanes'
 import { mailOf, type Mail } from './live'
-import type { InboxItem } from './types'
+import type { GateChoice, InboxItem } from './types'
 import { workOf, type WorkItem } from './work'
 
 // The Inbox "To answer" list (item_204, owner 2026-11-16 second review): only what the
@@ -71,6 +71,8 @@ export type Design = {
   note: (letter: string) => string | undefined
   recommend?: string
   file: (letter: string, scenario: string) => string | undefined
+  // The ask choice id of a letter (item_350): set on an ask's boards, answered with cards.
+  choice?: (letter: string) => string | undefined
 }
 const LETTER = (n: number) => String.fromCharCode(65 + n)
 export function designOf(r: InboxItem): Design {
@@ -104,6 +106,24 @@ export function designOf(r: InboxItem): Design {
     label: () => undefined,
     note: () => undefined,
     file: (letter, scenario) => (files.find((f) => f.letter === letter && f.scenario === scenario) ?? files.find((f) => f.letter === letter))?.path,
+  }
+}
+
+// A crow ask with two or more images (item_350): image n is option n, shown on the flip
+// stage one at a time. Labels, notes and the recommended option come from the ask.
+export const isAskBoards = (r: InboxItem) => r.source === 'ask' && images(r).length > 1
+export function askDesignOf(r: InboxItem, choices: GateChoice[], recommended?: string): Design {
+  const files = images(r)
+  const at = (l: string) => l.charCodeAt(0) - 65
+  const rec = choices.findIndex((c) => c.id === recommended)
+  return {
+    letters: Array.from({ length: choices.length || files.length }, (_, n) => LETTER(n)),
+    scenarios: [''],
+    label: (l) => choices[at(l)]?.label,
+    note: (l) => choices[at(l)]?.note || undefined,
+    recommend: rec >= 0 ? LETTER(rec) : undefined,
+    file: (l) => files[at(l)],
+    choice: (l) => choices[at(l)]?.id,
   }
 }
 

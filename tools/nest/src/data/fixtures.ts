@@ -465,6 +465,8 @@ function blobUrl(key: string, make: () => Blob): string {
   return u
 }
 export function fixtureDocUrl(item: string, path?: string): string {
+  // An ask's boards are 2000x1250 images, to check the 1:1 zoom (item_350).
+  if (path && /\.(png|jpe?g|webp|svg)$/i.test(path)) return fixtureImage(path, 2000, 1250)
   if (path?.endsWith('.pdf')) return blobUrl('pdf', () => new Blob([Uint8Array.from(atob(FIXTURE_PDF.split(',')[1]), (c) => c.charCodeAt(0))], { type: 'application/pdf' }))
   return blobUrl(`${item}:${path ?? ''}`, () => new Blob([fixtureDoc(item, path)], { type: 'text/markdown' }))
 }
@@ -505,12 +507,13 @@ Should a **cancelled** pipeline show a grey badge or none?
 `
 }
 
-export function fixtureImage(path: string): string {
+export function fixtureImage(path: string, w?: number, hgt?: number): string {
   const name = (path.split('/').pop() ?? path).replace(/\.[a-z]+$/i, '')
   const letter = /(?:^|[-_])([A-Z])(?:[-_]|$)/.exec(name)?.[1] ?? 'A'
   const h = HUE[letter] ?? 280
   const dark = /dark/.test(name)
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400">`
+  const size = w && hgt ? ` width="${w}" height="${hgt}"` : ''
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400"${size}>`
     + `<rect width="640" height="400" fill="hsl(${h} 35% ${dark ? 10 : 22}%)"/>`
     + `<rect x="40" y="40" width="560" height="56" rx="8" fill="hsl(${h} 60% ${dark ? 30 : 45}%)"/>`
     + `<rect x="40" y="120" width="340" height="240" rx="8" fill="hsl(${h} 40% ${dark ? 16 : 30}%)"/>`
@@ -557,6 +560,16 @@ export function fixtureSource(missions: Mission[] = MISSIONS, inbox: InboxItem[]
       id: 'q1', text: 'Keep the filter in the URL?', blocking: true, recommended: 'url',
       choices: [{ id: 'url', label: 'In the URL. A shared link opens the same filter.' }, { id: 'local', label: 'In local storage. URLs stay short.' }],
     }] : [],
+    // The home hero ask offers four boards (item_350).
+    askQuestion: async (ask) => ask === '20261204-home-hero' ? {
+      id: 'q1', text: 'Home hero: which board?', blocking: false, recommended: '2', multi: false, other: true,
+      choices: [
+        { id: '1', label: 'Quiet line', note: 'One muted line under the logo.' },
+        { id: '2', label: 'Top bar', note: 'Full-width bar, hatched.' },
+        { id: '3', label: 'Card', note: 'Card under the hero.' },
+        { id: '4', label: 'Side rail', note: 'Status in a left rail.' },
+      ],
+    } : undefined,
     artifact: (_id, path) => fixtureImage(path),
     docUrl: (item, path) => fixtureDocUrl(item, path),
     docText: async (item, path) => fixtureDoc(item, path),

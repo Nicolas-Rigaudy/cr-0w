@@ -125,5 +125,27 @@
         }
       ]
     }
+  },
+  {
+    "id": "ask/20261204-home-hero",
+    "mission": "",
+    "kind": "ask",
+    "project": "cr-0w",
+    "type": "needs-input",
+    "source": "ask",
+    "ask": "Home hero: which board? Four layouts for the status line under the logo.",
+    "verbs": [
+      "answer"
+    ],
+    "blocking": false,
+    "artifacts": [
+      "/home/owner/.local/state/crow/asks/20261204-home-hero/01-hero-A.png",
+      "/home/owner/.local/state/crow/asks/20261204-home-hero/02-hero-B.png",
+      "/home/owner/.local/state/crow/asks/20261204-home-hero/03-hero-C.png",
+      "/home/owner/.local/state/crow/asks/20261204-home-hero/04-hero-D.png"
+    ],
+    "state": "open",
+    "created": "2026-11-09T16:20:00+01:00",
+    "answered": null
   }
 ]

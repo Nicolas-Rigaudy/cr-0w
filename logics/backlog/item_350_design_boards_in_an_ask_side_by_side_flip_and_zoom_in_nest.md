@@ -1,13 +1,15 @@
 ## item_350_design_boards_in_an_ask_side_by_side_flip_and_zoom_in_nest - Design boards in an ask: side by side, flip and zoom in Nest
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
-> Understanding: 90%
-> Confidence: 85%
+> Status: In progress
+> Understanding: 95%
+> Confidence: 90%
 > Progress: 0%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Owner: crow
+> Indicators reviewed: 2026-12-04 14:15:33
 
 # AI Context
 - Summary: Design boards in an ask: 2 to 6 images side by side with flip and zoom in Nest, replacing crow-compare.
@@ -20,17 +22,17 @@
 
 # Scope
 - In:
-  - Image attachments on an ask render as columns with a flip (A/B) and zoom viewer, ported from crow-compare. Each image is an option card (349).
+  - Image attachments on an ask render on the approved Inbox stage (gundam board inbox-laptop / inbox-phone-detail, built as item_211's flip stage): one image at a time, a thumb column to change the shown image, tap or click flips, an A-D segment on the phone. Each image is an option card (349).
   - Zoom crops for detail, mouse first, scroll on overflow.
   - item_211's design concepts move onto this viewer.
 - Out:
   - Generating images. Editing images.
 
 # Acceptance criteria
-- AC1: An ask with 4 boards shows them side by side on 1440x900 and stacked with flip on 368x812.
+- AC1: An ask with 4 boards shows one board on the stage with a thumb column of all 4 on 1440x900, and one board with flip and a letter segment on 368x812.
 - AC2: Zoom reaches 1:1 pixels on a 2000px board.
 - AC3: The pick and per-image notes reach the asker.
-- AC4: Owner approved the mockup before the build.
+- AC4: Owner approved the mockup before the build (the approved Inbox board; owner confirmed 2026-12-04).
 
 # AC Traceability
 - request-AC3 -> AC1, AC3
@@ -55,4 +57,3 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-

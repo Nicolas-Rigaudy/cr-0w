@@ -712,7 +712,15 @@
 }
 [data-theme='gundam'] .ib-g .gstage .shot img { display: block; max-width: 100%; max-height: calc(100vh - 560px); min-height: 0; }
 [data-theme='gundam'] .ib-g .gstage.zoom .shot { display: block; overflow: auto; max-height: 70vh; cursor: zoom-out; }
-[data-theme='gundam'] .ib-g .gstage.zoom .shot img { max-width: none; max-height: none; width: 200%; }
+[data-theme='gundam'] .ib-g .gstage.zoom .shot { cursor: grab; touch-action: pan-x pan-y; }
+[data-theme='gundam'] .ib-g .gstage.zoom .shot:active { cursor: grabbing; }
+[data-theme='gundam'] .ib-g .gstage.zoom .shot img { max-width: none; max-height: none; width: auto; user-select: none; -webkit-user-drag: none; }
+[data-theme='gundam'] .ib-g .gstage .thumb .th .pk { color: var(--accent); }
+/* Ask boards (item_350): pick and note of the shown board, Other, the general note. */
+[data-theme='gundam'] .ib-g .bpick { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+[data-theme='gundam'] .ib-g .bpick .bp1 { display: flex; align-items: center; gap: 10px; }
+[data-theme='gundam'] .ib-g .bpick .bp1 .btn { flex: none; min-width: 120px; }
+[data-theme='gundam'] .ib-g .bpick .inote { flex: 1; min-width: 0; }
 [data-theme='gundam'] .ib-g .gstage .shot .lt { position: absolute; top: 12px; left: 12px; padding: 4px 10px; background: var(--panel); color: var(--fg); font: 700 14px var(--font-num); }
 [data-theme='gundam'] .ib-g .gstage .shot .hint { position: absolute; top: 14px; right: 16px; font: 400 14px var(--font-num); color: var(--sub); }
 [data-theme='gundam'] .ib-g .gstage .shot:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -767,9 +775,13 @@
 [data-theme='gundam'] .ib-g.ph .rh .rt { font-size: 22px; }
 [data-theme='gundam'] .ib-g.ph .rh .ki { align-self: start; }
 [data-theme='gundam'] .ib-g.ph .rmore .btn { min-width: 44px; min-height: 44px; }
-[data-theme='gundam'] .ib-g.ph .gstage { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'shot' 'thumbs' 'scw' 'cap'; gap: 12px; }
+[data-theme='gundam'] .ib-g.ph .gstage { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'zoom' 'shot' 'thumbs' 'scw' 'cap'; gap: 12px; }
+[data-theme='gundam'] .ib-g.ph .gstage .zoomb { min-height: 44px; }
 [data-theme='gundam'] .ib-g.ph .gstage .shot { min-height: 160px; padding: 36px 12px 12px; }
 [data-theme='gundam'] .ib-g.ph .gstage .shot img { max-height: 28vh; }
+[data-theme='gundam'] .ib-g.ph .gstage.zoom .shot { padding: 36px 0 0; max-height: 60vh; }
+[data-theme='gundam'] .ib-g.ph .gstage.zoom .shot img { max-height: none; }
+[data-theme='gundam'] .ib-g.ph .bpick .btn, [data-theme='gundam'] .ib-g.ph .bpick .inote { min-height: 44px; }
 [data-theme='gundam'] .ib-g.ph .gstage .scw .lb { display: none; }
 [data-theme='gundam'] .ib-g.ph .gstage .seg { flex: 1; }
 [data-theme='gundam'] .ib-g.ph .gstage .seg button { flex: 1; min-height: 28px; }

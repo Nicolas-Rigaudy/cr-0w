@@ -80,3 +80,14 @@ describe('askBody: a typed note is kept when an option is picked', () => {
     expect(askBody(undefined, 'neither')).toBe('neither')
   })
 })
+
+describe('ask boards keep a note on an unpicked board (item_350)', () => {
+  it('joins it to the general note with its letter and label', () => {
+    let s = toggle(EMPTY, '2', false)
+    s = { ...s, notes: { '1': 'too quiet', '2': 'bar thinner' }, note: 'ship this week' }
+    const c = cardsOf(s, choices, true)
+    expect(c.picks).toEqual([{ option: 2, note: 'bar thinner' }])
+    expect(c.note).toBe(`A ${choices[0].label}: too quiet; ship this week`)
+    expect(cardsOf(s, choices).note).toBe('ship this week')
+  })
+})
