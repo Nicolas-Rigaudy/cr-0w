@@ -9,12 +9,14 @@ export function ImageViewer({ src, name, onClose }: { src: string; name: string;
   const [size, setSize] = useState<[number, number] | null>(null)
   const pan = usePan(one)
   useEffect(() => {
+    // Capture on window runs before the page's own Escape handlers (Inbox wide view, reader back):
+    // the viewer takes the key so Esc closes only the viewer.
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape') { e.stopImmediatePropagation(); onClose() }
       else if (e.key === 'z' || e.key === 'Z') setOne((o) => !o)
     }
-    window.addEventListener('keydown', key)
-    return () => window.removeEventListener('keydown', key)
+    window.addEventListener('keydown', key, true)
+    return () => window.removeEventListener('keydown', key, true)
   }, [onClose])
   return createPortal(
     <div className="imgv" role="dialog" aria-modal="true" aria-label={`Image ${name}`}>

@@ -19,7 +19,7 @@ import { Sep } from '../ui/Sep'
 import { Sheet, type Confirm } from '../ui/Sheet'
 import { useTheme } from '../ui/theme'
 import { useMedia } from '../ui/useMedia'
-import { usePan } from '../ui/usePan'
+import { ImageViewer } from '../ui/ImageViewer'
 import { TAG_ICON } from '../ui/WorkList'
 
 // Inbox (item_223 and item_191, board 223-B approved 2026-11-25): everything that waits on
@@ -691,15 +691,15 @@ function useBoard(i: I, r: InboxItem, d: Design) {
   return { scenario, setScenario, on, go, flip, url, picked }
 }
 
-// Zoom shows the image at 1:1 pixels; a mouse drag pans it, touch scrolls (item_350).
+// Zoom opens the board full screen: fit first, 1:1 with a drag to pan (owner, 04/12).
 function Stage({ i, r, d }: { i: I; r: InboxItem; d: Design }) {
   const [zoom, setZoom] = useState(false)
   const { scenario, setScenario, on, go, flip, url } = useBoard(i, r, d)
-  const pan = usePan(zoom)
   const img = url(on)
   return (
-    <div className={`stage${zoom ? ' zoom' : ''}`}>
-      <button type="button" className="shot" onClick={zoom ? undefined : flip} {...pan} aria-label={`Option ${on}${scenario ? `, ${scenario}` : ''}. Flip to the next option`}>
+    <div className="stage">
+      {zoom && img && <ImageViewer src={img} name={`Option ${on}${d.label(on) ? `, ${d.label(on)}` : ''}`} onClose={() => setZoom(false)} />}
+      <button type="button" className="shot" onClick={flip} aria-label={`Option ${on}${scenario ? `, ${scenario}` : ''}. Flip to the next option`}>
         {img ? <img src={img} alt="" /> : <span className="sm">No image for this option.</span>}
         <b className="lt">{on}</b>
         <span className="hint lp">Click flips</span>
@@ -711,7 +711,7 @@ function Stage({ i, r, d }: { i: I; r: InboxItem; d: Design }) {
         </div>
       )}
       <div className="side">
-        <button type="button" className="btn zoomb" onClick={() => setZoom((z) => !z)} aria-pressed={zoom}>{zoom ? 'Fit image' : 'Zoom image'}</button>
+        <button type="button" className="btn zoomb" onClick={() => setZoom(true)} disabled={!img}>Zoom image</button>
         <div className="thumbs" role="radiogroup" aria-label="Options">
           {d.letters.map((l) => (
             <button key={l} type="button" role="radio" aria-checked={l === on} className={`thumb${l === on ? ' on' : ''}`} onClick={() => go(l)}>
@@ -936,12 +936,12 @@ function GRoute({ i }: { i: I }) {
 function GStage({ i, r, d, phone }: { i: I; r: InboxItem; d: Design; phone: boolean }) {
   const [zoom, setZoom] = useState(false)
   const { scenario, setScenario, on, go, flip, url, picked } = useBoard(i, r, d)
-  const pan = usePan(zoom)
   const img = url(on)
   const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : 'Default')
   return (
     <>
-    <div className={`gstage${zoom ? ' zoom' : ''}`}>
+    <div className="gstage">
+      {zoom && img && <ImageViewer src={img} name={`Option ${on}${d.label(on) ? `, ${d.label(on)}` : ''}`} onClose={() => setZoom(false)} />}
       {d.scenarios.length > 1 && (
         <div className="scw">
           <span className="lb num">scenario</span>
@@ -952,11 +952,11 @@ function GStage({ i, r, d, phone }: { i: I; r: InboxItem; d: Design; phone: bool
           </div>
         </div>
       )}
-      {(!phone || d.choice) && <button type="button" className="btn zoomb" onClick={() => setZoom((z) => !z)} aria-pressed={zoom}>{zoom ? 'Fit' : 'Zoom 1:1'}</button>}
-      <button type="button" className="shot" onClick={zoom ? undefined : flip} {...pan} aria-label={`Option ${on}${scenario ? `, ${scenario}` : ''}. Flip to the next option`}>
+      {(!phone || d.choice) && <button type="button" className="btn zoomb" onClick={() => setZoom(true)} disabled={!img}>Zoom</button>}
+      <button type="button" className="shot" onClick={flip} aria-label={`Option ${on}${scenario ? `, ${scenario}` : ''}. Flip to the next option`}>
         {img ? <img src={img} alt="" /> : <span className="sm">No image for this option.</span>}
         <b className="lt">{on}</b>
-        <span className="hint num">{zoom ? '1:1, drag pans' : phone ? 'tap flips' : 'click flips'}</span>
+        <span className="hint num">{phone ? 'tap flips' : 'click flips'}</span>
       </button>
       <div className="thumbs" role="radiogroup" aria-label="Options">
         {d.letters.map((l) => (

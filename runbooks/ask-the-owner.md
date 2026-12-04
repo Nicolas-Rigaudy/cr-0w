@@ -17,9 +17,10 @@ crow ask wait <id> --timeout 1800   # prints the answer JSON once picked
   delivery failed or the session was closed.
 
 ## Visual choices: attach one image per option
+- Every mockup or render pick goes here, never AskUserQuestion. Post, then `crow ask wait` in the background.
 - Two or more image attachments (`--attach` png/jpg/webp/svg, in option order) put the ask on the
   Nest design stage: one board at a time, thumbs (laptop) or an A-D segment (phone), click flips,
-  Zoom 1:1 with drag to pan. Image n is option n: keep `--option` and `--attach` in the same order.
+  Zoom opens it full screen (Fit, 1:1 with drag to pan, Esc closes). Image n is option n: keep `--option` and `--attach` in the same order.
 - The owner picks and notes the shown board under the stage. A note on a board left unpicked
   arrives in the general note as `<letter> <label>: <note>`.
 - Export boards at real size (e.g. 2000px wide): zoom shows the file's own pixels.

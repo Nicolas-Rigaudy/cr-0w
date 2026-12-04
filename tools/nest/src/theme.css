@@ -857,8 +857,6 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
   .ib-wide .irow .ic { width: 22px; height: 22px; }
   .ib-wide .irow .t > span, .ib-wide .irow .tm { display: none; }
   .ib-wide .back { align-self: flex-start; }
-  .ib-wide .stage.zoom .shot { display: block; }
-  .ib-wide .stage.zoom .shot img { max-height: none; }
   .ib-wide .stage { grid-template-columns: 1fr 240px; gap: 12px 16px; }
   .ib-wide .stage .shot { display: grid; place-items: center; }
   .ib-wide .stage .shot img { width: auto; max-width: 100%; max-height: calc(100vh - 420px); }
@@ -882,10 +880,6 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
 .ibx .stage .scen { display: flex; flex-wrap: wrap; gap: 6px; }
 .ibx .stage .cap { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
 .ibx .stage .cap .sm { flex-basis: 100%; }
-.ibx .stage .zoom, .ibx .stage.zoom .shot img { cursor: zoom-out; }
-.ibx .stage.zoom .shot { overflow: auto; max-height: 70vh; }
-.ibx .stage.zoom .shot { cursor: grab; }
-.ibx .stage.zoom .shot img { width: auto; max-width: none; max-height: none; user-select: none; -webkit-user-drag: none; }
 @media (min-width: 1100px) {
   .ibx .stage { display: grid; grid-template-columns: 1fr 120px; align-items: start; }
   .ibx .stage .hint.lp { display: block; }
@@ -2207,7 +2201,7 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
 .imgv-seg { display: inline-flex; border: 1px solid var(--line); border-radius: var(--r-row, 6px); overflow: hidden; flex: none; }
 .imgv-seg button { min-width: 52px; min-height: 44px; border: 0; background: none; color: var(--sub); font: 600 13px var(--font-head); cursor: pointer; }
 .imgv-seg button.on { background: var(--accent); color: var(--accent-ink); }
-.imgv-c { flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; padding: 12px; background: var(--well, var(--bg)); }
+.imgv-c { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; overflow: hidden; padding: 12px; background: var(--well, var(--bg)); }
 .imgv-c img { max-width: 100%; max-height: 100%; object-fit: contain; user-select: none; -webkit-user-drag: none; cursor: zoom-in; }
 .imgv-c.one { display: block; overflow: auto; padding: 0; cursor: grab; }
 .imgv-c.one img { max-width: none; max-height: none; cursor: inherit; }

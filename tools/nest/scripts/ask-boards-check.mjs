@@ -1,5 +1,5 @@
 // Headless check of design boards on a crow ask (item_350): one board at a time on the stage,
-// thumbs (laptop) or the letter segment (phone) change it, a click flips, zoom shows 1:1, a pick
+// thumbs (laptop) or the letter segment (phone) change it, a click flips, zoom opens full screen, a pick
 // and a note go through Review answer and Send, then the row leaves (fixtures).
 // Usage: SHOTS_PORT=4395 OUT=dir [THEME=gundam:dark] node scripts/ask-boards-check.mjs
 import { spawn } from 'node:child_process'
@@ -45,21 +45,27 @@ try {
     check(`${tag}: a thumb changes the board`, /C/.test(await shown(page)), await shown(page))
     await page.locator('.gstage .shot').click()
     check(`${tag}: a click flips`, /D/.test(await shown(page)), await shown(page))
-    // Zoom: 1:1 pixels, a drag pans, a click no longer flips.
+    // Zoom opens the board full screen in fit; 1:1 shows real pixels, a drag pans, Esc closes.
     await page.locator('.gstage .zoomb').click()
-    const img = page.locator('.gstage.zoom .shot img')
-    const [nw, cw] = await img.evaluate((e) => [e.naturalWidth, Math.round(e.getBoundingClientRect().width)]).catch(() => [0, 0])
-    check(`${tag}: zoom shows the board at 1:1`, nw === 2000 && cw === 2000, `${nw} natural, ${cw} shown`)
+    const v = page.locator('.imgv')
+    check(`${tag}: zoom opens the board full screen`, await v.count() === 1 && (await page.locator('.imgv-n').innerText()).includes('Option D'))
+    const fit = await page.locator('.imgv-c img').evaluate((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.bottom)] }).catch(() => [0, 0])
+    check(`${tag}: fit shows the whole board`, fit[0] > 0 && fit[0] <= w && fit[1] <= h, `${fit[0]} wide, bottom ${fit[1]}`)
+    await page.screenshot({ path: `${OUT}/boards-${tag}-zoom-fit-${THEME}${MODE && '-' + MODE}.png` })
+    await page.locator('.imgv-seg button', { hasText: '1:1' }).click()
+    const [nw, cw] = await page.locator('.imgv-c img').evaluate((e) => [e.naturalWidth, Math.round(e.getBoundingClientRect().width)]).catch(() => [0, 0])
+    check(`${tag}: 1:1 shows the board's own pixels`, nw === 2000 && cw === 2000, `${nw} natural, ${cw} shown`)
     if (tag === 'laptop') {
-      const box = await page.locator('.gstage .shot').boundingBox()
+      const box = await page.locator('.imgv-c').boundingBox()
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
       await page.mouse.down(); await page.mouse.move(box.x + box.width / 2 - 300, box.y + box.height / 2 - 100, { steps: 5 }); await page.mouse.up()
-      const sl = await page.locator('.gstage .shot').evaluate((e) => e.scrollLeft)
+      const sl = await page.locator('.imgv-c').evaluate((e) => e.scrollLeft)
       check(`${tag}: a drag pans`, sl > 200, sl)
-      check(`${tag}: zoom keeps the board`, /D/.test(await shown(page)), await shown(page))
     }
     await page.screenshot({ path: `${OUT}/boards-${tag}-zoom-${THEME}${MODE && '-' + MODE}.png` })
-    await page.locator('.gstage .zoomb').click()
+    await page.keyboard.press('Escape')
+    await v.waitFor({ state: 'detached', timeout: 2000 }).catch(() => {})
+    check(`${tag}: Esc closes, the board stays`, await v.count() === 0 && /D/.test(await shown(page)), await shown(page))
     // Pick B with a note, a note on unpicked D, then Review answer and Send.
     await page.locator('.bpick .inote[aria-label="Note on D"]').fill('rail too wide')
     await thumbs.nth(1).click()

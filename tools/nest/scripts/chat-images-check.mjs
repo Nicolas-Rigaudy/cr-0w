@@ -42,6 +42,8 @@ try {
     check(`${tag}: tap opens the viewer`, await v.count() === 1)
     check(`${tag}: viewer names the file`, (await page.locator('.imgv-n').innerText().catch(() => '')).includes('agenda-laptop-dark.png'))
     await page.waitForTimeout(200)
+    const fb = await page.locator('.imgv-c img').evaluate((e) => Math.round(e.getBoundingClientRect().bottom)).catch(() => 9999)
+    check(`${tag}: fit keeps the whole image on screen`, fb <= h, fb)
     await page.screenshot({ path: `${OUT}/chat-${tag}-viewer-${sfx}.png` })
     await page.locator('.imgv-c img').click()
     const one = await page.locator('.imgv-c img').evaluate((e) => [e.naturalWidth, Math.round(e.getBoundingClientRect().width)]).catch(() => [0, 0])
