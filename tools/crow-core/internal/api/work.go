@@ -1,7 +1,10 @@
 package api
 
 import (
+	"bytes"
+	"os"
 	"slices"
+	"strconv"
 	"strings"
 
 	"crow-core/contract"
@@ -56,6 +59,7 @@ func (s *Server) work() (Section, error) {
 	if err != nil {
 		return Section{}, err
 	}
+	in.Asking, in.Parent = s.openAsks(), procParent
 	items := work.Build(in)
 	sec := Section{Section: WorkSection, Data: items, UpdatedAt: updated, Version: hash(items)}
 	if len(stale) > 0 {
@@ -69,6 +73,36 @@ func (s *Server) work() (Section, error) {
 func (s *Server) storeMissions() []contract.Mission {
 	m, _ := s.store.data["missions"].([]contract.Mission)
 	return m
+}
+
+// openAsks maps the launcher pid of each session with an open crow ask to the ask's title.
+func (s *Server) openAsks() map[int]string {
+	asks, err := s.o.Env.ListAsks()
+	if err != nil {
+		return nil
+	}
+	out := map[int]string{}
+	for _, a := range asks {
+		if a.State == "open" && a.Session.Pid > 0 {
+			out[a.Session.Pid] = a.Title
+		}
+	}
+	return out
+}
+
+// procParent reads a process's parent pid from /proc (0 when gone or unreadable).
+func procParent(pid int) int {
+	b, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
+	if err != nil {
+		return 0
+	}
+	// The command name sits in parentheses and may hold spaces: fields start after the last ')'.
+	f := strings.Fields(string(b[bytes.LastIndexByte(b, ')')+1:]))
+	if len(f) < 2 {
+		return 0
+	}
+	n, _ := strconv.Atoi(f[1])
+	return n
 }
 
 func (s *Server) storeInbox() []contract.InboxItem {

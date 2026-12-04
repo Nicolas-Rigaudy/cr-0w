@@ -27,6 +27,10 @@ type Input struct {
 	Missions []contract.Mission
 	Inbox    []contract.InboxItem // open rows are enough
 	Now      time.Time
+	// Asking holds the cdx launcher pid of each session with an open crow ask, to its title.
+	Asking map[int]string
+	// Parent returns a process's parent pid (0 when unknown): it walks a session up to its launcher.
+	Parent func(pid int) int
 }
 
 // DoneFor keeps a done or cancelled mission in the feed this long after its last change.
@@ -126,6 +130,27 @@ func MissionState(m contract.Mission, inbox []contract.InboxItem) string {
 	return "working"
 }
 
+// asking finds the open ask of a session: the ask names the cdx launcher, a few
+// processes above the session's own pid.
+func (in Input) asking(pid string) (string, bool) {
+	p, err := strconv.Atoi(pid)
+	if err != nil || len(in.Asking) == 0 {
+		return "", false
+	}
+	for range 6 {
+		if t, ok := in.Asking[p]; ok {
+			return t, true
+		}
+		if in.Parent == nil {
+			break
+		}
+		if p = in.Parent(p); p <= 1 {
+			break
+		}
+	}
+	return "", false
+}
+
 // asked is the oldest open, non-FYI inbox row of a mission.
 func asked(id string, inbox []contract.InboxItem) *contract.InboxItem {
 	var out *contract.InboxItem
@@ -179,6 +204,12 @@ func Build(in Input) []contract.WorkItem {
 		// A session that finished its turn sits idle at its prompt: done, never needs.
 		if st := str(a, "state"); kind == contract.WorkSession && (st == "idle" || st == "done") {
 			it.State, it.Why = "done", "idle"
+		}
+		// A session that posted a crow ask waits on the owner even when idle at its prompt.
+		if kind == contract.WorkSession && it.State != "needs" {
+			if t, ok := in.asking(str(a, "pid")); ok {
+				it.State, it.Why = "needs", "asks you in the Inbox: "+t
+			}
 		}
 		b.addAt(it, str(a, "cwd"), str(a, "branch"))
 	}
