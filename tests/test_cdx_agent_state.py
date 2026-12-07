@@ -79,7 +79,8 @@ def test_session_state_is_cdx_state(monkeypatch, tmp_path, profiles, state):
     record(profiles, "main", 500, state, reason="permission_prompt" if state == "waiting" else None,
            reset_at="Dec 8 07:00" if state == "limit" else None)
     a = collect(monkeypatch, tmp_path, [fake_proc(tmp_path, 900, 500)])[900]
-    assert (a["state"], a["state_source"]) == (state, "cdx")
+    # A live session's finished turn ("done" from cdx's Stop hook) reads idle.
+    assert (a["state"], a["state_source"]) == ("idle" if state == "done" else state, "cdx")
     assert a["state_reason"] == ("permission_prompt" if state == "waiting" else None)
     assert (a["reset_at"] is not None) == (state == "limit")
 

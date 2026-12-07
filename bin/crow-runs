@@ -1060,6 +1060,9 @@ def collect(since="today", include_unledgered=False):
         # A session at its prompt after a finished turn is idle: cdx's idle_prompt notification is not an ask.
         if kind == "session" and state == "waiting" and not prompt and (cdx or {}).get("reason") == "idle_prompt":
             state = "idle"
+        # cdx's Stop hook marks every finished turn "done"; a live interactive session is only idle at its prompt.
+        if kind == "session" and state == "done":
+            state = "idle"
         # A headless run never asks the owner: cdx's idle Notification hook (fired during a long tool call) is not a wait.
         if kind == "run" and state == "waiting":
             state = "working"

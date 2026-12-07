@@ -71,6 +71,20 @@ def test_session_idle_at_its_prompt_reads_idle(cr, monkeypatch, tmp_path):
     assert cr.collect("7d")["agents"][0]["state"] == "idle"
 
 
+def test_live_session_after_a_finished_turn_reads_idle(cr, monkeypatch, tmp_path):
+    """cdx's Stop hook records "done" at each turn end; the session process is still live, so it is idle."""
+    session = _proc(tmp_path, 7005, ["claude", "--session-id", "s5"])
+    monkeypatch.setattr(cr.crow_lib, "cdx_agent_record", lambda *a: {"state": "done"})
+    monkeypatch.setattr(cr, "agent_procs", lambda proc="/proc": [session])
+    for name, fn in (("ledger", list), ("running_runs", list), ("session_titles", dict)):
+        monkeypatch.setattr(cr, name, fn)
+    monkeypatch.setattr(cr, "finished_rows", lambda since, ttl=8: {})
+    monkeypatch.setattr(cr.crow_term, "tmux_sessions_by_pid", dict)
+    monkeypatch.setattr(cr.crow_term, "tmux_session_for", lambda pid, panes: None)
+    monkeypatch.setattr(cr.crow_lib, "pending_prompt", lambda pid, meta: None)
+    assert cr.collect("7d")["agents"][0]["state"] == "idle"
+
+
 @pytest.mark.parametrize("reason", ["permission (Bash)", "permission_prompt", "agent_needs_input"])
 def test_session_with_an_open_ask_still_waits(cr, monkeypatch, tmp_path, reason):
     session = _proc(tmp_path, 7004, ["claude", "--session-id", "s4"])
