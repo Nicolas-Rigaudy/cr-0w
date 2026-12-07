@@ -791,7 +791,9 @@ def sandbox_allow(kind):
     """The kind's allow rules. Each Bash prefix also appears as `rtk <prefix>`: the RTK hook rewrites commands first."""
     k = RUN_SANDBOX[kind]
     bash = list(dict.fromkeys(p for c in k["bash"] for p in (c, *(f"rtk {a}" for a in _RTK_ALIAS.get(c, [c])))))
-    return list(k["tools"]) + [f"Bash({c}:*)" for c in bash] + [f"mcp__{s}" for s in k["mcp"]]
+    # `:*` matches only at a word boundary, so a prefix ending in "/" (a script folder) needs the glob form.
+    return list(k["tools"]) + [f"Bash({c}*)" if c.endswith("/") else f"Bash({c}:*)" for c in bash] + \
+        [f"mcp__{s}" for s in k["mcp"]]
 
 
 def write_dir_allow(write_dir):

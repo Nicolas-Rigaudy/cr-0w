@@ -27,6 +27,13 @@ def test_bash_rules_get_an_rtk_twin():
     assert not any(a.startswith("mcp__") for a in allow)
 
 
+def test_script_folder_prefixes_use_the_glob_form():
+    # `:*` needs a word boundary after the prefix: `node tools/nest/scripts/:*` never matched a script.
+    allow = crow_lib.sandbox_allow("task")
+    assert "Bash(node tools/nest/scripts/*)" in allow and "Bash(rtk node tools/nest/scripts/*)" in allow
+    assert not any(a.endswith("/:*)") for a in allow)
+
+
 def test_task_may_commit_but_never_push():
     allow = crow_lib.sandbox_allow("task")
     assert "Bash(git commit:*)" in allow and "Edit" in allow

@@ -25,6 +25,7 @@
   - Nest list: filters type (backlog/task), status (Draft, Ready, In progress, Blocked), focus (all, ready to start, blocked, recent) mirroring the viewer's focus set; search by title; sort by rank, updated, progress. Scrolls (no keybinds).
   - Items held by a live agent stay marked "running" rather than hidden.
   - Uses the Nest design system components; mockup shown before the build.
+  - Mockup approved 2026-12-07 (asks 20261207-092140-698b75, -57dfd4): filters in a side panel (B), collapsible; list grouped by roadmap lane (Now, Next, Later, No lane) by default. Boards and render script: vault `Research/nest-projects/item369`, `tools/nest/scripts/projects-items-mockups.mjs`.
 - Out: actions (item_371), detail (item_370), done and archived items.
 
 # Acceptance criteria
