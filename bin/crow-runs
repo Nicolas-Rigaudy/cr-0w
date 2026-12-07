@@ -329,7 +329,9 @@ def inbox(hook=False, peek=False):
         return
     if hook:
         print("UNREPORTED BACKGROUND RUNS. Tell the owner now, before anything else: one line each (what finished, "
-              "state), then read the report (`bin/crow-runs report <id>`) and summarise it. Put decisions in AskUserQuestion.")
+              "state). A review-<N> run is handled by the owner in Nest's MR tab: that line only, no summary, no question. "
+              "For other runs read the report (`bin/crow-runs report <id>`) and summarise it. Ask a run's decisions only "
+              "in a session working on that repo; otherwise record them in open threads.")
     followups = {}
     for x in recs.values():
         for k in ("resumes", "continues"):
