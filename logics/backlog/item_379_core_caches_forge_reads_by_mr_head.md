@@ -1,13 +1,14 @@
 ## item_379_core_caches_forge_reads_by_mr_head - Core caches forge reads by MR head
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 85%
 > Confidence: 75%
-> Progress: 0%
+> Progress: 10%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-07 15:29:55
 
 # AI Context
 - Summary: crow-core caches crow-mrs show (diff, threads) per MR and only re-reads the forge when the MR head or its updated time changes.
@@ -56,3 +57,6 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# Tasks
+- `task_040_core_caches_forge_reads_by_mr_head`
