@@ -38,6 +38,9 @@ const SCREENS = {
   home: '/',
   projects: '/projects', // health groups, road, gantt and start list (item_329)
   'projects-detail': '/projects?p=cr-0w', // the phone project detail (item_329)
+  'project': '/p/cr-0w', // the project page (item_222)
+  'project-group': '/p/circle', // a group page: members and merged needs (item_222)
+  'project-lambda': '/p/lambda', // MRs waiting on the owner (item_222)
   missions: '/missions',
   detail: '/missions/20261109-build-inbox-filters',
   inbox: '/inbox',

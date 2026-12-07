@@ -6,7 +6,7 @@ import {
 } from '../data/portfolio'
 import type { ScopeMode } from '../data/scope'
 import { useSource, type Snapshot } from '../data/useData'
-import { navigate, useKeepQuery, useQuery } from '../router'
+import { navigate, projectHref, useKeepQuery, useQuery } from '../router'
 import { Sheet } from '../ui/Sheet'
 import { useMedia } from '../ui/useMedia'
 import { Lanes, WorkItems } from './ProjectItems'
@@ -23,14 +23,14 @@ const LEGEND: [Health, string][] = [
   ['no date', 'no target date'], ['idle', 'no commit for 14 days'],
 ]
 
-type Said = { text: string; f?: boolean }
+export type Said = { text: string; f?: boolean }
 type P = { snap: Snapshot; refresh: () => Promise<void>; scope: ScopeMode; setScope: (m: ScopeMode) => void }
 
-function Tag({ h }: { h: Health }) {
+export function Tag({ h }: { h: Health }) {
   return <span className={`ptag ${HEALTH[h].c}`}>{HEALTH[h].tag}</span>
 }
 
-function Spark({ c, now }: { c: Card; now: Date }) {
+export function Spark({ c, now }: { c: Card; now: Date }) {
   return (
     <svg className="pspark" viewBox="0 0 80 20" aria-hidden="true">
       <polyline points={sparkPoints(spark(c.work, now))} />
@@ -70,7 +70,7 @@ function List({ cards, pick, onPick, now }: { cards: Card[]; pick: string | null
   )
 }
 
-function Roadmap({ g }: { g: Gantt }) {
+export function Roadmap({ g }: { g: Gantt }) {
   if (!g.rows.length) return <div className="psub">No roadmap or milestone.</div>
   const pct = (v: number) => `${(Math.min(1, Math.max(0, v)) * 100).toFixed(2)}%`
   return (
@@ -128,7 +128,7 @@ function Detail({ c, snap, phone, start, onPin, back }: {
         </button>
         {side && <span className="pchip">{side === 'perso' ? 'personal' : side}</span>}
         <button type="button" className={`btn sm proadb${road ? ' on' : ''}`} aria-expanded={road} onClick={flip}>Roadmap {road ? '▴' : '▾'}</button>
-        <button type="button" className="btn sm popen" onClick={() => navigate(`/projects/${encodeURIComponent(c.name)}`)}>Open project</button>
+        <button type="button" className="btn sm popen" onClick={() => navigate(projectHref(c.name))}>Open project</button>
       </div>
       {road && (
         <section className="proad">
@@ -145,7 +145,7 @@ function Detail({ c, snap, phone, start, onPin, back }: {
 }
 
 // Health pin (item_329): the Confirm sheet has no text field, so the pin has its own.
-function PinSheet({ c, onClose, setSaid, refresh }: { c: Card; onClose: () => void; setSaid: (s: Said) => void; refresh: () => Promise<void> }) {
+export function PinSheet({ c, onClose, setSaid, refresh }: { c: Card; onClose: () => void; setSaid: (s: Said) => void; refresh: () => Promise<void> }) {
   const act = useSource().actions
   const id = useId()
   const [health, setHealth] = useState<Health>(c.health.value)

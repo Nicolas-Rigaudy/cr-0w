@@ -3,6 +3,7 @@
   {
    "name": "lambda",
    "short": "lambda",
+   "system": "circle",
    "scope": "work",
    "nest_scope": "work",
    "kind": "work",
@@ -198,6 +199,7 @@
   {
    "name": "website",
    "short": "web",
+   "system": "circle",
    "scope": "work",
    "nest_scope": "work",
    "kind": "work",
@@ -1060,6 +1062,7 @@
   {
    "name": "mobile",
    "short": "mobile",
+   "system": "circle",
    "scope": "work",
    "nest_scope": "work",
    "kind": "work",

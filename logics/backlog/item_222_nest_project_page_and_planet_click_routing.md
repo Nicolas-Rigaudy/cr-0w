@@ -1,10 +1,10 @@
 ## item_222_nest_project_page_and_planet_click_routing - Nest project page and planet click routing
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
-> Understanding: 85
-> Confidence: 80
-> Progress: 0%
+> Status: Done
+> Understanding: 95
+> Confidence: 90
+> Progress: 100%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -47,6 +47,22 @@
 
 # AC Traceability
 - req_063_nest_pages_and_inbox_as_the_home_for_everything_that_waits-AC -> This backlog slice. Proof: Owner approved the Project page and group page boards before the build.
+
+# Delivery (2026-12-07)
+- `src/data/projectPage.ts`: `planetTarget`, `liveFor`, `mrNeeds`, `pageOf`, `byUrgency`, `readouts`; tests in `projectPage.test.ts`.
+- `src/screens/Project.tsx`: `/p/<name>` project page (board S1 Stacked) and group page; Hero planet, moon and card clicks route through `planetTarget`.
+- AC1: built from the approved S1 Stacked board (item_328).
+- AC2: `planetTarget` tests "opens the one question waiting" and "opens the project page when two wait".
+- AC3: moon hit in `Hero.tsx` opens the member by the same rule; a group planet opens `/p/<group>`; live `/p/circle` lists its 4 members, each with Open or Answer.
+- AC4: every row carries an action (Answer, Review, Open, Start, MR). Live and needs come from `/api/state/work` rows: on 2026-12-07 lambda showed 2 MRs waiting and cr-0w 1 live session and 1 question, as in the feed.
+- AC5: tsc clean, vitest 618 green, scroll audit clean. Compare page: vault `Research/nest-projects/item222/compare.html`.
+- Deviations from the board:
+  - Needs rows link to the Inbox row instead of answering inline.
+  - No sprint data exists, so the MRs-open cell takes the sprint cell.
+  - Jira and team roadmap links left out: the portfolio section carries no URL.
+  - Recent activity is the 30-day commit sparkline.
+  - Desk takes `?new=run|session&project=` to open the form prefilled.
+- Live matching goes through the work feed: dispatch reports the hub session as "crow (hub)", the feed files it under cr-0w.
 
 # Dependencies
 - item_204 work feed (done). Moon hit-testing from item_221 placement.

@@ -40,6 +40,8 @@ export interface Card {
   mrs?: { open: number; mine: number; review: number; failed: number }
   blocked?: number
   last_activity?: string
+  // System group key (item_222): members of one planet share it.
+  system?: string
 }
 
 const DAY = 24 * 3600 * 1000

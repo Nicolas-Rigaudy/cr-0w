@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { deskOpening, keptUrl, placeOf, savePlace, match, navigate, setReloadOnRoute } from './router'
+import { deskOpening, projectHref, keptUrl, placeOf, savePlace, match, navigate, setReloadOnRoute } from './router'
 
 afterEach(() => {
   setReloadOnRoute(false)
@@ -62,5 +62,15 @@ describe('placeOf', () => {
     savePlace('/mrs', '?mr=251&tab=review', store)
     expect(placeOf('/mrs', store)).toBe('/mrs?mr=251&tab=review')
     expect(placeOf('/desk', store)).toBe('/desk')
+  })
+})
+
+describe('project pages (item_222)', () => {
+  it('matches /p/<name> and the old /projects/<name>', () => {
+    expect(match('/p/acme-api')).toEqual({ tab: 'project', name: 'acme-api' })
+    expect(match('/projects/cr-0w')).toEqual({ tab: 'project', name: 'cr-0w' })
+    expect(match('/p/a%20b')).toEqual({ tab: 'project', name: 'a b' })
+    expect(projectHref('a b')).toBe('/p/a%20b')
+    expect(match('/projects')).toEqual({ tab: 'projects' })
   })
 })

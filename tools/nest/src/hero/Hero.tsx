@@ -3,7 +3,12 @@ import type { UiState } from '../data/state'
 import { lastRun, openInbox } from '../data/state'
 import type { InboxItem, Mission, SectionBody, SectionName } from '../data/types'
 import { ago, title } from '../format'
-import { navigate } from '../router'
+import { toAnswer } from '../data/inbox'
+import { dispatchOf } from '../data/live'
+import { portfolioOf } from '../data/portfolio'
+import { namesOfCard, planetTarget } from '../data/projectPage'
+import { workOf } from '../data/work'
+import { navigate, projectHref } from '../router'
 import { Glyph } from '../ui/Glyph'
 import { useMedia } from '../ui/useMedia'
 import { heroLiveOf, heroModel, type HeroAgent, type HeroProject } from './model'
@@ -81,7 +86,7 @@ const namesOf = (p?: HeroProject) => (p?.members ? p.members.map((q) => q.name) 
 
 // Detail card for the focused planet: open missions, what waits on you, last run.
 // Small heroes (phone, inner panel) get a compact card: one ask, two missions.
-function Card({ project, names, missions, inbox, agents, now, at, w }: { project: string; names: string[]; missions: Mission[]; inbox: InboxItem[]; agents: HeroAgent[]; now: Date; at: PlanetLabel; w: number }) {
+function Card({ project, go, names, missions, inbox, agents, now, at, w }: { project: string; go: string; names: string[]; missions: Mission[]; inbox: InboxItem[]; agents: HeroAgent[]; now: Date; at: PlanetLabel; w: number }) {
   const nA = w < 760 ? 1 : 2, nM = w < 760 ? 2 : 4
   const ms = missions.filter((m) => names.includes(m.project) && m.state !== 'done' && m.state !== 'cancelled')
   const asks = openInbox(inbox).filter((r) => names.includes(r.project) && r.type !== 'fyi')
@@ -94,7 +99,7 @@ function Card({ project, names, missions, inbox, agents, now, at, w }: { project
     const ask = asks[0], top = ms[0], ag = agents[0]
     const detail = ask ? `Your move · ${ask.ask}` : top ? `${ms.length} open · ${title(top)}` : ag ? `${agentWord(ag)} · ${ag.title}` : lastTxt
     return (
-      <button type="button" className="hero-card strip" data-prio={1} data-fixed onClick={() => navigate(missionsHref(names[0]))} aria-label={`Open ${names[0]} missions`}>
+      <button type="button" className="hero-card strip" data-prio={1} data-fixed onClick={() => navigate(go)} aria-label={`Open ${project}`}>
         <span className="hc-h"><Glyph state={at.state} /> {project.toUpperCase()}
           {detail && <span className={`hc-t hc-n${ask ? ' c-n' : ''}`}>{detail}</span>}
           <span className="hc-go">open →</span></span>
@@ -102,7 +107,7 @@ function Card({ project, names, missions, inbox, agents, now, at, w }: { project
     )
   }
   return (
-    <button type="button" className="hero-card" data-prio={1} data-up={2 * at.rad + 28} style={{ left, top: at.cy + at.rad + 14, '--cx': `${at.cx}px`, '--cy': `${at.cy}px`, '--r': `${at.rad}px` } as CSSProperties} onClick={() => navigate(missionsHref(names[0]))} aria-label={`Open ${names[0]} missions`}>
+    <button type="button" className="hero-card" data-prio={1} data-up={2 * at.rad + 28} style={{ left, top: at.cy + at.rad + 14, '--cx': `${at.cx}px`, '--cy': `${at.cy}px`, '--r': `${at.rad}px` } as CSSProperties} onClick={() => navigate(go)} aria-label={`Open ${project}`}>
       <span className="hc-h"><Glyph state={at.state} /> {project.toUpperCase()}<span className="hc-go">open →</span></span>
       {asks.slice(0, nA).map((r) => <span key={r.id} className="hc-r c-n"><span className="hc-t">Your move · {r.ask}</span></span>)}
       {agents.slice(0, nM).map((a) => <span key={a.pid} className={`hc-r${a.state === 'needs' ? ' c-n' : ''}`}><Glyph state={a.state} /> <span className="hc-t">{agentWord(a)} · {a.title}</span></span>)}
@@ -127,6 +132,17 @@ const look = () => `${document.documentElement.dataset.theme}:${document.documen
 // sections: the live script sections (projects, dispatch, sessions) the planets read besides missions.
 export function Hero({ missions, inbox, now, say, sections }: { missions: Mission[]; inbox: InboxItem[]; now: Date; say?: string; sections?: Partial<Record<SectionName, SectionBody>> }) {
   const liveIn = useMemo(() => heroLiveOf(sections), [sections])
+  // Planet click routing (item_222): one thing waiting opens it, else the project page.
+  const route = useMemo(() => {
+    const cards = portfolioOf(sections?.portfolio)
+    const work = workOf(sections?.work)
+    const rows = toAnswer(inbox, work, [], now)
+    const agents = dispatchOf(sections?.dispatch).agents
+    return (name: string) => {
+      const c = cards.find((x) => x.name === name || x.short === name)
+      return planetTarget(c?.name ?? name, c ? namesOfCard(c) : [name], rows, agents, work)
+    }
+  }, [sections, inbox, now])
   const m = useMemo(() => heroModel(missions, inbox, liveIn, now), [missions, inbox, liveIn, now])
   const reduced = useMedia('(prefers-reduced-motion: reduce)')
   const box = useRef<HTMLDivElement>(null)
@@ -392,8 +408,10 @@ export function Hero({ missions, inbox, now, say, sections }: { missions: Missio
     // The head looks at the hovered planet (want()); on leave it turns back to the longest wait.
     kick(); headKick()
   }
+  // A system planet opens its group page; a project planet goes by the planet rule.
+  const targetOf = (name: string) => (m.projects.find((p) => p.name === name)?.members ? projectHref(name) : route(name))
   const select = (name: string) => {
-    if (focus === name) { navigate(missionsHref(namesOf(m.projects.find((p) => p.name === name))[0] ?? name)); return }
+    if (focus === name) { navigate(targetOf(name)); return }
     setFocus(name); setHover(name); bring(name)
     // Acknowledge: nod and present toward the planet; a ripple runs from its footprint.
     if (!reduced) { st.current.ripple = { name, k: 0 }; hd.current.input = performance.now(); hd.current.ctl.present(performance.now()); headKick() }
@@ -446,6 +464,9 @@ export function Hero({ missions, inbox, now, say, sections }: { missions: Missio
       return
     }
     const { x, y } = local(e)
+    // A member moon of a system planet opens that member by the planet rule (item_222).
+    const moon = s.out?.moons.find((o) => o.member && Math.hypot(x - o.x, y - o.y) < o.r + 4)
+    if (moon) { navigate(route(moon.id.slice(2))); return }
     const p = hit(s.out, x, y)
     if (p) select(p.name)
     else if (onHead(s.out, x, y)) navigate('/desk')
@@ -460,7 +481,7 @@ export function Hero({ missions, inbox, now, say, sections }: { missions: Missio
       e.preventDefault()
       const n = stepTo(ps, st.current.spin.spin, focus, e.key === 'ArrowRight' ? 1 : -1)
       if (n) { setFocus(n); setHover(n); bring(n) }
-    } else if (e.key === 'Enter' && focus) { e.preventDefault(); navigate(missionsHref(namesOf(m.projects.find((p) => p.name === focus))[0] ?? focus)) }
+    } else if (e.key === 'Enter' && focus) { e.preventDefault(); navigate(targetOf(focus)) }
     else if (e.key === 'Escape' && focus) { e.preventDefault(); clear() }
   }
 
@@ -507,13 +528,13 @@ export function Hero({ missions, inbox, now, say, sections }: { missions: Missio
           </div>
         )
       })}
-      {fp && size && <Card project={fp.name} names={namesOf(m.projects.find((p) => p.name === fp.name))} missions={missions} inbox={inbox} agents={m.projects.find((p) => p.name === fp.name)?.agents ?? []} now={now} at={fp} w={size.w} />}
+      {fp && size && <Card project={fp.name} go={targetOf(fp.name)} names={namesOf(m.projects.find((p) => p.name === fp.name))} missions={missions} inbox={inbox} agents={m.projects.find((p) => p.name === fp.name)?.agents ?? []} now={now} at={fp} w={size.w} />}
       </div>
       <div className="hero-say" data-prio={0} data-fixed aria-hidden="true"><b>CR-0W ›</b> {say ?? m.line}<i className="hero-cur" /></div>
       {/* Screen readers and keyboard users get the planets as a plain list. */}
       <ul className="vh">
         {m.projects.map((p) => (
-          <li key={p.name}><a href={missionsHref(namesOf(p)[0])} onClick={(e) => { e.preventDefault(); navigate(missionsHref(namesOf(p)[0])) }}>
+          <li key={p.name}><a href={targetOf(p.name)} onClick={(e) => { e.preventDefault(); navigate(targetOf(p.name)) }}>
             {p.name}: {p.state === 'needs' ? 'needs you' : p.state}, {p.open} open
           </a></li>
         ))}

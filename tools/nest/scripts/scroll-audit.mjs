@@ -16,7 +16,7 @@ const themes = (process.argv.find((a) => a.startsWith('--themes='))?.slice(9).sp
 const SCREENS = {
   home: '/', missions: '/missions', detail: '/missions/20261109-build-inbox-filters', inbox: '/inbox',
   review: '/inbox?item=20261109-fix-push-token-refresh/v1', desk: '/desk', mrs: '/mrs', agenda: '/agenda',
-  'mrs-review': '/mrs?mr=242', 'agenda-detail': '/agenda?meet=next', ops: '/ops', 'ops-lane': '/ops?run=w-shop', reports: '/reports', 'reports-detail': '/reports?id=afk%3A2026-11-09', 'reports-retro': '/reports?kind=retro', settings: '/settings?pane=look', usage: '/usage/acct1',
+  'mrs-review': '/mrs?mr=242', 'agenda-detail': '/agenda?meet=next', ops: '/ops', 'ops-lane': '/ops?run=w-shop', reports: '/reports', 'reports-detail': '/reports?id=afk%3A2026-11-09', 'reports-retro': '/reports?kind=retro', settings: '/settings?pane=look', usage: '/usage/acct1', project: '/p/cr-0w', 'project-group': '/p/circle',
 }
 const SIZES = { phone: [368, 812], inner: [707, 691], laptop: [1440, 900] }
 const PORT = Number(process.env.SHOTS_PORT) || 4318

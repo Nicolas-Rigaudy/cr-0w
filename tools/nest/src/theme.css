@@ -1987,6 +1987,52 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
   .projects.p-lp .pitems { overflow-y: auto; }
 }
 
+/* Project page (item_222): /p/<name>, one project or a group of members. Tokens only. */
+.projects.pj .pjhead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.projects.pj .pjhead .pdn { font-size: 22px; }
+.projects.pj .pjact { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+.projects.pj .pjact .btn.sm, .projects.pj .pjrow .btn.sm { min-height: 28px; padding: 0 12px; font: 600 12px var(--font-head); display: inline-flex; align-items: center; text-decoration: none; }
+.projects.pj .btn:not(.p) { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); border-color: transparent; }
+.projects.pj .pjtop { display: flex; align-items: center; gap: 8px; }
+.projects.pj .pjtop .pjact { margin-left: auto; }
+.projects.pj a.mback { text-decoration: none; }
+.projects.pj .pjread { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); background: var(--well); border: 1px solid var(--line); border-radius: var(--r-row); }
+.projects.pj .pjcell { padding: 10px 14px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.projects.pj .pjcell + .pjcell { border-left: 1px solid var(--line); }
+.projects.pj .pjl { font: 600 10.5px var(--font-head); letter-spacing: 0.12em; text-transform: uppercase; color: var(--sub); }
+.projects.pj .pjv { display: flex; align-items: baseline; gap: 6px; min-width: 0; font: 700 22px var(--font-head); color: var(--fg); }
+.projects.pj .pjv .pspark { align-self: center; }
+.projects.pj .pjs { color: var(--sub); font: 400 12.5px var(--font-head); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.projects.pj .pjgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.projects.pj .pjp .psh { margin: 0; }
+.projects.pj .pjrows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.projects.pj .pjrow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 7px 10px; background: var(--row); border-radius: var(--r-row); font-family: var(--font-head); border-bottom: 0; }
+.projects.pj .pjrow > .ptag { min-width: 58px; box-sizing: border-box; white-space: nowrap; }
+.projects.pj .pjrow.psrow { grid-template-columns: 18px auto minmax(0, 1fr) auto; }
+.projects.pj .pjrow.next { background: var(--accent-soft); }
+.projects.pj .pjrow > :last-child { justify-self: end; }
+.projects.pj .pjmem { grid-template-columns: auto minmax(0, 1fr) auto 84px; }
+.projects.pj.p-ph .pjmem { grid-template-columns: auto minmax(0, 1fr) auto; }
+.projects.pj .pjmem .pnm a, .projects.pj a.pnm { color: var(--fg); text-decoration: none; }
+.projects.pj .pjmem .pnm a:hover, .projects.pj a.pnm:hover { text-decoration: underline; }
+.projects.pj .pjneed .psub { white-space: normal; }
+.projects.pj .pjroad { gap: 6px; }
+.projects.pj .empty { color: var(--sub); font: 12px var(--font-head); padding: 4px 2px; }
+.projects.pj.p-ph { gap: 12px; }
+.projects.pj.p-ph .pjread { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.projects.pj.p-ph .pjcell { padding: 8px 10px; }
+.projects.pj.p-ph .pjcell:nth-child(4) { border-left: 0; }
+.projects.pj.p-ph .pjcell:nth-child(n+4) { border-top: 1px solid var(--line); }
+.projects.pj.p-ph .pjv { font-size: 18px; flex-wrap: wrap; }
+.projects.pj.p-ph .pjhead .pdn { font-size: 20px; }
+.projects.pj.p-ph .pjrow { padding: 8px; gap: 8px; min-height: 44px; }
+.projects.pj.p-ph .pjrow .pnm { white-space: normal; overflow-wrap: anywhere; }
+.projects.pj.p-ph .pjrow .btn.sm { min-height: 34px; }
+@media (min-width: 1100px) {
+  .projects.pj.p-lp { height: auto; overflow-y: auto; gap: 14px; }
+  .projects.pj.p-lp .pjhead .pdn { font-size: 26px; }
+}
+
 /* Settings (item_284, board D): panes in a window on laptop, a pane list on phone. Tokens only. */
 .set-sl { font: 600 11px var(--font-head); letter-spacing: 0.14em; text-transform: uppercase; color: var(--sub); margin: 20px 0 8px; }
 .set-card { display: flex; flex-direction: column; background: var(--row); border: 1px solid var(--line); border-radius: var(--r-card); clip-path: var(--clip-pn); }

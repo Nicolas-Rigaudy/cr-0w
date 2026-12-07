@@ -100,10 +100,14 @@ export type Route =
   | { tab: 'settings' }
   // The Usage page (item_227), opened on one account from its header gauge.
   | { tab: 'usage'; account?: string }
+  // One project or one system group (item_222): /p/<name>.
+  | { tab: 'project'; name: string }
   | { tab: 'missing' }
 
 export const usagePath = (account?: string) => (account ? `/usage/${encodeURIComponent(account)}` : '/usage')
 // The Desk, opening the session started in tmux session `tmux` once it shows up.
+// The page of a project or a system group (item_222).
+export const projectHref = (name: string) => `/p/${encodeURIComponent(name)}`
 export const deskOpening = (tmux: string) => `/desk?tmux=${encodeURIComponent(tmux)}`
 
 export function match(path: string, brickPages: readonly string[] = BRICK_PAGE_KEYS): Route {
@@ -116,6 +120,8 @@ export function match(path: string, brickPages: readonly string[] = BRICK_PAGE_K
   if (c) return { tab: 'chat', target: c[1] ? { pid: Number(c[1]) } : { mission: decodeURIComponent(c[2]) } }
   const u = /^\/usage(?:\/([^/]+))?$/.exec(p)
   if (u) return u[1] ? { tab: 'usage', account: decodeURIComponent(u[1]) } : { tab: 'usage' }
+  const pj = /^\/(?:p|projects)\/([^/]+)$/.exec(p)
+  if (pj) return { tab: 'project', name: decodeURIComponent(pj[1]) }
   const key = p.slice(1)
   if (['projects', 'desk', 'ops', 'inbox', 'mrs', 'agenda', 'reports'].includes(key)) return { tab: key as 'desk' }
   if (key === 'settings') return { tab: 'settings' }

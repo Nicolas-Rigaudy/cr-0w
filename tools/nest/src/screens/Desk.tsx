@@ -96,11 +96,13 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
   const [focusSet, setFocus] = useState<Focus | null>(() => PANE_IDS.find((id) => id === q.get('pane')) ?? null)
   useKeepQuery({ pid: page ? sel : null, unit: uid, tab, pane: focusSet === 'detail' ? null : focusSet })
   const [text, setText] = useDraft(`desk.tell.${sel ?? ''}`)
-  const [form, setForm] = useState<Form>(null)
+  // ?new=run|session&project=<name> opens that form for the project (project page, item_222).
+  const asked = q.get('new') === 'run' || q.get('new') === 'session' ? (q.get('new') as Form) : null
+  const [form, setForm] = useState<Form>(asked)
   const [mode, setMode] = useState<Mode>('now')
   const [task, setTask] = useDraft('desk.task')
-  const [run, setRun] = useState({ project: '', label: '', model: 'default', account: '', prompt: '' })
-  const [start, setStart] = useState({ project: '', account: '', prompt: '' })
+  const [run, setRun] = useState({ project: asked === 'run' ? q.get('project') ?? '' : '', label: '', model: 'default', account: '', prompt: '' })
+  const [start, setStart] = useState({ project: asked === 'session' ? q.get('project') ?? '' : '', account: '', prompt: '' })
   const [folded, setFolded] = useState(true)
   // tmux session of a session just started here: its detail opens once a poll shows it (item_188).
   const [opening, setOpening] = useState<string | null>(null)
