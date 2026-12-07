@@ -1,5 +1,4 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { ApiError } from '../data/api'
 import { deliveryOf, pendingOf, type Delivery, type Pending } from '../data/delivery'
 import { useConversation } from '../data/useConversation'
 import { DeliveryLine, useDeliveryClock } from '../ui/Delivery'
@@ -10,7 +9,7 @@ import type { InboxVerb, Mission } from '../data/types'
 import { CANCELLABLE, LABEL, missionOfRun } from '../data/state'
 import { Link, navigate, useKeepQuery, useQuery } from '../router'
 import { Sheet, type Confirm } from '../ui/Sheet'
-import { cancelMission, RITUAL_LABEL, refused, sessionRitual, stopMissionRun, type Ritual } from '../ui/missionSheets'
+import { cancelMission, RITUAL_LABEL, sessionRitual, stopMissionRun, type Ritual } from '../ui/missionSheets'
 import { agentName, PromptAnswer } from '../ui/PromptAnswer'
 import { promptOf, useMarkAnswered } from '../data/answered'
 import { REJECT, useAnswer, verbLabel } from '../ui/answer'
@@ -30,7 +29,8 @@ import {
   PANE_IDS, PANE_TITLE, agentOf, agentUnit, deskTag, itemRef, mrSummaryOf, paneGroups, panesOf, paneUnits, summaryOf, unitOfAgent,
   type PaneId, type Panes,
 } from '../data/deskPanes'
-import { useDraft } from '../ui/draft'
+import { readDraft, useDraft, writeDraft } from '../ui/draft'
+import { useAction } from '../data/useAction'
 import { Sep } from '../ui/Sep'
 
 // Desk layout C (item_295): four deck panes (needs you, moving, queued, done) and a tabbed
@@ -60,7 +60,7 @@ function linesOf(a: Agent, now: Date): Line[] {
 }
 
 // A Tell it message carries its pending send and delivery state.
-interface Msg { me?: boolean; text: string; f?: boolean; p?: Pending; state?: Delivery }
+interface Msg { me?: boolean; text: string; f?: boolean; p?: Pending; state?: Delivery; k?: number }
 type Form = 'run' | 'session' | null
 export type Tab = 'overview' | 'transcript' | 'timeline' | 'files'
 const TABS: [Tab, string][] = [['overview', 'Overview'], ['transcript', 'Transcript'], ['timeline', 'Timeline'], ['files', 'Files']]
@@ -68,7 +68,8 @@ type Mode = 'now' | 'background' | 'afk'
 const MODES: [Mode, string][] = [['now', 'Now'], ['background', 'Background'], ['afk', 'AFK batch']]
 type Focus = PaneId | 'detail'
 // One action of the detail: its label and its look.
-interface Act { label: string; run: () => void; p?: boolean; x?: boolean }
+// `busy` is its pending label while its call runs (item_377).
+interface Act { label: string; run: () => void; p?: boolean; x?: boolean; busy?: string }
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').split('-').slice(0, 4).join('-')
 
@@ -83,6 +84,7 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
 
   const [sheet, setSheet] = useState<Confirm | null>(null)
   const [log, setLog] = useState<Msg[]>([])
+  const seq = useRef(0)
   // Home links open a unit directly: /desk?pid=N (&tell=1 opens the reply box, &tab=transcript a tab).
   // Otherwise the last pick of this device (item_210): Desk remounts on every tab change.
   const [sel, setSel] = useState<number | null>(() => Number(q.get('pid')) || readPick())
@@ -120,55 +122,74 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
   const focus: Focus = focusSet ?? (unit && paneOf(unit)) ?? 'needs'
   setPicked('desk', unit && `${unit.kind} ${unit.title} in ${unit.project} (pane ${paneOf(unit) ?? 'none'}, state ${unit.state})`)
 
-  // Success closes the sheet and answers in the chat; a refusal stays in the sheet
-  // (thrown) and refetches when the view was stale (409).
+  // A confirm closes its sheet at the click (item_377): the "me" line shows at once, the call
+  // runs behind under its pending id and the button that opened it reads pending. The reply
+  // lands in the chat; a refusal shows there and inline under the detail actions of its unit.
   const mark = useMarkAnswered()
-  const wrap = (said: string, call: (account?: string) => Promise<LiveReply>, done?: () => void) => async (account?: string) => {
-    try {
-      const r = refused(await call(account))
-      setLog((l) => [...l, { me: true, text: said }, { text: r.message || `${r.action} ${r.target}`, f: !r.ok }])
-      done?.()
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 409) void refresh()
-      throw e
+  const ua = useAction<null>(null, refresh)
+  const [said, setSaid] = useState<{ text: string; at: string } | null>(null)
+  const wrap = (id: string, me: string, call: (account?: string) => Promise<LiveReply>, done?: () => void) => async (account?: string) => {
+    const at = unit?.id
+    setLog((l) => [...l, { me: true, text: me }])
+    if (at && said?.at === at) setSaid(null)
+    const ok = await ua.run(id, async () => {
+      const r = await call(account)
+      if (r.ok) setLog((l) => [...l, { text: r.message || `${r.action} ${r.target}` }])
+      return r
+    }, { done })
+    if (!ok) {
+      const text = ua.error(id)
+      setLog((l) => [...l, { text, f: true }])
+      if (at) setSaid({ text, at })
     }
-    void refresh()
   }
+  // Busy label of an action id while its call runs, '' otherwise.
+  const busyOf = (id: string, label: string) => (ua.pending(id) ? label : '')
   const where = (a: Agent) => `${a.project} (${a.account})`
   const tgt = (a: Agent): Array<[string, string]> => [['session', nameOf(a)], ['account', a.account], ['pid', String(a.pid)]]
 
   // A message typed into a session shows "sending…" in the chat until its transcript
   // carries the turn (item_208). The tail read before the send is the baseline.
-  const tellIt = async (a: Agent, t: string) => {
-    const before = await src.conversation({ pid: a.pid }, { tail: 50 }).then((r) => r.entries, () => [])
-    try {
-      await act.send(a.pid, t)
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 409) void refresh()
-      throw e
-    }
-    const p = pendingOf(a.pid, t, before, Date.now())
-    setLog((l) => [...l.filter((m) => m.p?.pid !== a.pid || m.p.text !== t || m.state !== 'failed'), { me: true, text: `Tell ${nameOf(a)}: ${t}`, p, state: 'sending' }])
-    void refresh()
+  // The line shows at the click; the send runs behind and the line turns "not delivered"
+  // with Retry on a refusal, the draft back in the box.
+  const tellIt = (a: Agent, t: string) => {
+    const id = `send:${a.pid}`
+    if (ua.pending(id)) return
+    const at = unit?.id
+    const k = ++seq.current
+    setLog((l) => [...l.filter((m) => m.p?.pid !== a.pid || m.p.text !== t || m.state !== 'failed'), { me: true, text: `Tell ${nameOf(a)}: ${t}`, k }])
+    const put = (m: Partial<Msg>) => setLog((l) => l.map((x) => (x.k === k ? { ...x, ...m } : x)))
+    void ua.run(id, async () => {
+      const before = await src.conversation({ pid: a.pid }, { tail: 50 }).then((r) => r.entries, () => [])
+      const r = await act.send(a.pid, t)
+      if (r.ok) put({ p: pendingOf(a.pid, t, before, Date.now()), state: 'sending' })
+      return r
+    }).then((ok) => {
+      if (ok) return
+      put({ p: pendingOf(a.pid, t, [], Date.now()), state: 'failed' })
+      const key = `desk.tell.${a.pid}`
+      if (!readDraft(key)) { if (sel === a.pid) setText(t); else writeDraft(key, t) }
+      if (at) setSaid({ text: ua.error(id), at })
+    })
   }
   const settle = (p: Pending, state: Delivery) => setLog((l) => l.map((m) => (m.p === p ? { ...m, state } : m)))
   const retell = (p: Pending) => {
     const a = agents.find((x) => x.pid === p.pid)
     if (!a) return setLog((l) => [...l, { text: 'That session is gone.', f: true }])
-    tellIt(a, p.text).catch((e: Error) => setLog((l) => [...l, { text: e.message, f: true }]))
+    tellIt(a, p.text)
   }
   const send = (a: Agent) => setSheet({
     title: 'Send to session', lead: `Type this answer into ${where(a)} and press enter:`, quote: text, target: tgt(a),
     note: 'Lands in the open window, like typing it yourself.', ok: 'Send',
-    run: async () => { await tellIt(a, text); setText(''); setTell(false) },
+    run: async () => { tellIt(a, text); setText(''); setTell(false) },
   })
   const pause = (a: Agent) => setSheet({
     title: 'Pause session', lead: `Interrupt the current turn of ${where(a)} (Escape in its window).`, target: tgt(a),
-    note: 'The session stays open and waits for you.', ok: 'Pause', run: wrap(`Pause ${nameOf(a)}`, () => act.interrupt(a.pid)),
+    note: 'The session stays open and waits for you.', ok: 'Pause', run: wrap(`pause:${a.pid}`, `Pause ${nameOf(a)}`, () => act.interrupt(a.pid)),
   })
   const ritual = (a: Agent, r: Ritual) => setSheet(sessionRitual({
     ritual: r, name: nameOf(a), where: where(a), target: tgt(a),
-    run: wrap(`/${r} ${nameOf(a)}`, () => act.send(a.pid, `/${r}`)),
+    run: wrap(`${r}:${a.pid}`, `/${r} ${nameOf(a)}`, () => act.send(a.pid, `/${r}`)),
   }))
   const stop = (a: Agent) => {
     const m = a.kind === 'run' && a.run_id ? missionOfRun(snap.missions, a.run_id) : undefined
@@ -190,31 +211,31 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
     ? {
       title: 'Stop run', lead: `Stop the run ${nameOf(a)} of ${a.project}.`, target: [['run', a.run_id], ['project', a.project], ['account', a.account]],
       note: 'Tap again to confirm. Its commits stay on the run branch.', ok: 'Tap again to stop', danger: true,
-      run: wrap(`Stop ${nameOf(a)}`, () => act.stopRun(a.run_id!), () => setSel(null)),
+      run: wrap(`stop:${a.pid}`, `Stop ${nameOf(a)}`, () => act.stopRun(a.run_id!), () => setSel(null)),
     }
     : {
       title: 'Stop session', lead: `End the claude session of ${a.project} (SIGTERM).`, target: tgt(a),
       note: 'Tap again to confirm. The window closes; the conversation can be resumed.', ok: 'Tap again to stop', danger: true,
-      run: wrap(`Stop ${nameOf(a)}`, () => act.stop(a.pid), () => setSel(null)),
+      run: wrap(`stop:${a.pid}`, `Stop ${nameOf(a)}`, () => act.stop(a.pid), () => setSel(null)),
     })
   // Done on an idle session (item_376): close it; the core keeps it in Done for a day.
   const finish = (a: Agent) => setSheet({
     title: 'Done', lead: `Close ${where(a)} and file it in Done.`, target: tgt(a),
     note: 'The window closes; the conversation can be resumed.', ok: 'Close and file done',
-    run: wrap(`Done ${nameOf(a)}`, () => act.stop(a.pid), () => setSel(null)),
+    run: wrap(`stop:${a.pid}`, `Done ${nameOf(a)}`, () => act.stop(a.pid), () => setSel(null)),
   })
   const dispatch = () => setSheet({
     title: 'Start a run', lead: 'Opens a new run on a free allowed account. Nothing is pushed.', quote: run.prompt,
     target: [['project', run.project], ['label', run.label], ['model', run.model], ['account', run.account || 'auto'], ['slots', `${slots.busy} of ${slots.max} busy`]],
     note: 'The prompt above is sent as written.', ok: 'Start run',
-    run: wrap(`/dispatch ${run.project} ${run.label}`, () => act.dispatch({ project: run.project, label: run.label, prompt: run.prompt, model: run.model === 'default' ? undefined : run.model, account: run.account || undefined }),
+    run: wrap('dispatch', `/dispatch ${run.project} ${run.label}`, () => act.dispatch({ project: run.project, label: run.label, prompt: run.prompt, model: run.model === 'default' ? undefined : run.model, account: run.account || undefined }),
       () => { setRun({ project: '', label: '', model: 'default', account: '', prompt: '' }); setForm(null) }),
   })
   const open = () => setSheet({
     title: 'New session', lead: `Starts a claude session on ${start.project} inside Nest, no desktop terminal. Its detail opens once it shows up.`, quote: start.prompt || undefined,
     target: [['project', start.project], ['account', start.account || 'auto']],
     note: (start.account ? 'Opens a second session if that account already has one.' : 'Auto picks a free account; fails when none is.') + ' Its Transcript tab shows the session screen.', ok: 'Start session',
-    run: wrap(`/session ${start.project}`, async () => {
+    run: wrap('open', `/session ${start.project}`, async () => {
       const r = await act.start({ project: start.project, account: start.account || undefined, prompt: start.prompt || undefined })
       if (r.tmux) setOpening(r.tmux)
       return r
@@ -224,7 +245,7 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
     title: 'Resume session', lead: `Reopens the conversation of ${r.project} inside Nest, no desktop terminal. Its detail opens once it shows up.`,
     target: [['project', r.project], ['account', r.account], ['id', r.conversation_id.slice(0, 8)]],
     note: 'Same conversation, on its own account unless you pick another.', ok: 'Resume', pick: { from: r.account },
-    run: wrap(`Resume ${r.project}`, async (account) => {
+    run: wrap(`resume:${r.conversation_id}`, `Resume ${r.project}`, async (account) => {
       const res = await act.resume(r.conversation_id, account || r.account)
       if (res.tmux) setOpening(res.tmux)
       return res
@@ -263,40 +284,33 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
   const answer = (a: Agent, key: 'allow' | 'deny') => {
     const p = a.prompt
     if (!p) return
-    wrap(`${key === 'allow' ? 'Allow once' : 'Deny'} ${nameOf(a)}: ${p.tool} ${p.detail}`, () => act.answer(a.pid, p.id, key), () => mark(a.pid, p.id))()
-      .catch((e: Error) => setLog((l) => [...l, { text: e.message, f: true }]))
+    void wrap(`answer:${a.pid}`, `${key === 'allow' ? 'Allow once' : 'Deny'} ${nameOf(a)}: ${p.tool} ${p.detail}`, () => act.answer(a.pid, p.id, key), () => mark(a.pid, p.id))()
   }
   // An AskUserQuestion answer sends every step at once (item_193).
-  const [asking, setAsking] = useState(false)
   const answerAsk = (a: Agent, answers: AskAnswer[]) => {
     const p = a.prompt
     if (!p) return
-    setAsking(true)
-    wrap(`Answer ${nameOf(a)}`, () => act.ask(a.pid, p.id, answers), () => mark(a.pid, p.id))()
-      .catch((e: Error) => setLog((l) => [...l, { text: e.message, f: true }]))
-      .finally(() => setAsking(false))
+    void wrap(`answer:${a.pid}`, `Answer ${nameOf(a)}`, () => act.ask(a.pid, p.id, answers), () => mark(a.pid, p.id))()
   }
+  const asking = !!agent && ua.pending(`answer:${agent.pid}`)
   const retry = (w: WorkItem) => {
     const f = finished.find((x) => x.run_id === w.source.ref)
     setSheet({
       title: 'Retry run', lead: `Start ${w.title} of ${w.project} again on the same prompt.`,
       target: [['run', w.source.ref], ['project', w.project], ['account', f?.account || 'same'], ['slots', `${slots.busy} of ${slots.max} busy`]],
       note: 'A new run with its own worktree. Nothing is pushed.', ok: 'Retry', pick: { from: f?.account || undefined },
-      run: wrap(`Retry ${w.title}`, (account) => act.retryRun(w.source.ref, account)),
+      run: wrap(`retry:${w.source.ref}`, `Retry ${w.title}`, (account) => act.retryRun(w.source.ref, account)),
     })
   }
   // A failed run the owner gives up on: out of needs, kept in history.
-  const dismiss = (w: WorkItem) => {
-    wrap(`Dismiss ${w.title}`, () => act.dismissRun(w.source.ref))()
-      .catch((e: Error) => setLog((l) => [...l, { text: e.message, f: true }]))
-  }
+  const dismiss = (w: WorkItem) => { void wrap(`dismiss:${w.source.ref}`, `Dismiss ${w.title}`, () => act.dismissRun(w.source.ref))() }
   const allow = (a: Agent) => {
     const p = a.prompt!
     setSheet({
       title: 'Allow once', lead: `${nameOf(a)} asks to run ${p.tool}${p.description ? `: ${p.description}` : ''}.`, quote: p.detail,
       target: [['session', nameOf(a)], ['project', a.project], ['account', a.account]],
       note: 'Same as Allow once in its window.', ok: 'Allow once',
-      run: wrap(`Allow once ${nameOf(a)}: ${p.tool} ${p.detail}`, () => act.answer(a.pid, p.id, 'allow'), () => mark(a.pid, p.id)),
+      run: wrap(`answer:${a.pid}`, `Allow once ${nameOf(a)}: ${p.tool} ${p.detail}`, () => act.answer(a.pid, p.id, 'allow'), () => mark(a.pid, p.id)),
     })
   }
   // The main action of a unit (item_246): Retry a failed run, open an MR, allow or answer a session.
@@ -322,21 +336,24 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
   const actsOf = (w: WorkItem): Act[] => {
     const out: Act[] = []
     const main = rowAct(w)
-    if (main) out.push({ ...main, p: true })
-    if (main?.label === 'Retry') out.push({ label: 'Dismiss', run: () => dismiss(w) })
     const a = agentOf(w, agents)
+    const mainBusy = !main ? '' : main.label === 'Retry' ? busyOf(`retry:${w.source.ref}`, 'Retrying…')
+      : main.label === 'Done' && a ? busyOf(`stop:${a.pid}`, 'Closing…')
+        : main.label === 'Allow' && a ? busyOf(`answer:${a.pid}`, 'Allowing…') : ''
+    if (main) out.push({ ...main, p: true, busy: mainBusy })
+    if (main?.label === 'Retry') out.push({ label: 'Dismiss', run: () => dismiss(w), busy: busyOf(`dismiss:${w.source.ref}`, 'Dismissing…') })
     if (a) {
       if (a.kind === 'session') {
-        out.push({ label: 'Message', run: () => { setTab('overview'); setTell(!tell) } })
-        out.push({ label: 'Pause', run: () => pause(a) })
-        out.push({ label: RITUAL_LABEL.wrap, run: () => ritual(a, 'wrap') })
-        out.push({ label: RITUAL_LABEL.clear, x: true, run: () => ritual(a, 'clear') })
+        out.push({ label: 'Message', run: () => { setTab('overview'); setTell(!tell) }, busy: busyOf(`send:${a.pid}`, 'Sending…') })
+        out.push({ label: 'Pause', run: () => pause(a), busy: busyOf(`pause:${a.pid}`, 'Pausing…') })
+        out.push({ label: RITUAL_LABEL.wrap, run: () => ritual(a, 'wrap'), busy: busyOf(`wrap:${a.pid}`, 'Wrapping…') })
+        out.push({ label: RITUAL_LABEL.clear, x: true, run: () => ritual(a, 'clear'), busy: busyOf(`clear:${a.pid}`, 'Clearing…') })
       }
-      out.push({ label: 'Stop', x: true, run: () => stop(a) })
+      out.push({ label: 'Stop', x: true, run: () => stop(a), busy: busyOf(`stop:${a.pid}`, 'Stopping…') })
     }
     if (w.kind === 'parked') {
       const r = resumable.find((x) => x.conversation_id === w.source.ref)
-      if (r) out.push({ label: 'Resume', p: !main, run: () => resume(r) })
+      if (r) out.push({ label: 'Resume', p: !main, run: () => resume(r), busy: busyOf(`resume:${r.conversation_id}`, 'Resuming…') })
     }
     const m = missionOf(w)
     if (m) {
@@ -402,7 +419,7 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
     snap, refresh, slots, agents, finished, resumable, projects, accounts,
     sheet, setSheet, log, tell, setTell, text, setText, 
     form, setForm, run, setRun, start, setStart, mode, setMode, task, setTask, launch, dispatch, open,
-    send, settle, retell, answer, answerAsk, asking,
+    send, settle, retell, answer, answerAsk, asking, said, busyOf,
     work, panes, unit, agent, focus, setFocus, paneTab: (focusSet === 'detail' ? null : focusSet) ?? 'needs' as PaneId, folded, setFolded, tab: tab ?? (agent && agent.state !== 'setup' ? 'transcript' : 'overview') as Tab, setTab, page, setPage,
     choose, actsOf, missionOf, paneOf,
   }
@@ -447,6 +464,11 @@ function Timeline({ d, a, term }: { d: D; a: Agent; term?: boolean }) {
   )
 }
 
+// A form submit that reads its pending label while the call it confirmed runs (item_377).
+function Submit({ busy, off, children }: { busy: string; off: boolean; children: string }) {
+  return <button type="submit" className="btn p" disabled={off || !!busy} aria-busy={busy ? true : undefined}>{busy || children}</button>
+}
+
 function Forms({ d }: { d: D }) {
   if (d.form === 'run') {
     const r = d.run
@@ -462,7 +484,7 @@ function Forms({ d }: { d: D }) {
         </select></label>
         <AccountField value={r.account} accounts={d.accounts} set={(account) => d.setRun({ ...r, account })} />
         <label>Prompt<textarea className="field" value={r.prompt} onChange={(e) => d.setRun({ ...r, prompt: e.target.value })} /></label>
-        <button type="submit" className="btn p" disabled={!r.project || !r.label.trim() || !r.prompt.trim()}>Review run</button>
+        <Submit busy={d.busyOf('dispatch', 'Starting…')} off={!r.project || !r.label.trim() || !r.prompt.trim()}>Review run</Submit>
       </form>
     )
   }
@@ -476,7 +498,7 @@ function Forms({ d }: { d: D }) {
         </select></label>
         <AccountField value={s.account} accounts={d.accounts} set={(account) => d.setStart({ ...s, account })} />
         <label>First prompt<input className="field" value={s.prompt} onChange={(e) => d.setStart({ ...s, prompt: e.target.value })} placeholder="optional" /></label>
-        <button type="submit" className="btn p" disabled={!s.project}>Review session</button>
+        <Submit busy={d.busyOf('open', 'Starting…')} off={!s.project}>Review session</Submit>
       </form>
     )
   }
@@ -728,13 +750,15 @@ function Detail({ d, w, phone }: { d: D; w: WorkItem; phone?: boolean }) {
         <div className="macts">
           <div className="btnrow">
             {acts.map((x) => (
-              <button type="button" key={x.label} className={`btn sm${x.p ? ' p' : ''}${x.x ? ' x' : ''}`} onClick={x.run}>
-                {x.label}
+              <button type="button" key={x.label} className={`btn sm${x.p ? ' p' : ''}${x.x ? ' x' : ''}`} onClick={x.run}
+                disabled={!!x.busy} aria-busy={x.busy ? true : undefined}>
+                {x.busy || x.label}
               </button>
             ))}
           </div>
         </div>
       )}
+      {d.said?.at === w.id && <div className="dsaid c-f" role="status">{d.said.text}</div>}
     </div>
   )
   if (phone) return inner

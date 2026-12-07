@@ -105,6 +105,21 @@ try {
   await page.locator('.sheet button', { hasText: /^(Pause|Resume)$/ }).click()
   check('ops: routine Pause', await page.evaluate(() => window.__t))
   await page.close()
+  // Desk: Pause on a working session, then Done on an idle one, from the detail actions.
+  const desk = async (pid, name, button, ok, say, busy) => {
+    page = await open(`/desk?pid=${pid}&tab=overview`)
+    await page.locator('.macts button', { hasText: button }).first().click()
+    await page.waitForSelector('.sheet', { timeout: 3000 })
+    await arm(page, say, { sel: '[role=status]', shown: true })
+    await page.locator('.sheet button', { hasText: ok }).click()
+    check(name, await page.evaluate(() => window.__t))
+    const n = await page.locator('.macts button[disabled][aria-busy=true]', { hasText: busy }).count()
+    console.log(`${n ? 'PASS' : 'FAIL'} ${name} pending label "${busy}"`)
+    if (!n) failed.push(`${name} pending`)
+    await page.close()
+  }
+  await desk(4242, 'desk: Pause', 'Pause', 'Pause', 'Pause ', 'Pausing…')
+  await desk(7272, 'desk: Done', 'Done', 'Close and file done', 'Done ', 'Closing…')
 } finally {
   await browser.close()
   try { process.kill(-server.pid) } catch {}

@@ -2134,6 +2134,9 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
 .theme-mode { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 6px 2px; border-top: 1px solid var(--line); font: 600 12px var(--font-head); color: var(--fg); }
 .dk .lreply { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font: 12px var(--font-head); padding: 2px 4px; min-width: 0; }
 .dk .lreply > .sub { min-width: 0; overflow-wrap: anywhere; }
+/* A refused detail action, under the buttons that sent it (item_377). */
+.dk .dsaid { margin: 4px 0 0; font: 12px var(--font-head); overflow-wrap: anywhere; }
+.dk .dsaid.c-f { color: var(--c-f); }
 
 /* MR Review tab (item_301), shared base; gundam.css draws the board look. */
 .mr-work { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
