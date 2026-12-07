@@ -109,7 +109,9 @@ function FilterSheet({ ctl, shown, onClose }: { ctl: Ctl; shown: number; onClose
   return typeof document === 'undefined' ? body : createPortal(body, document.body)
 }
 
-function Row({ i, n, c, now, phone, start }: { i: Item; n: number; c: Card; now: Date; phone: boolean; start: (p: string, r: string) => void }) {
+type Busy = (p: string, r: string) => boolean
+function Row({ i, n, c, now, phone, start, busy }: { i: Item; n: number; c: Card; now: Date; phone: boolean; start: (p: string, r: string) => void; busy?: Busy }) {
+  const wait = !!busy?.(c.name, i.ref)
   const [st, sc] = statusTag(i.status)
   const meta = [shortRef(i.ref), requestTitle(c, i.request), i.lane && `lane ${i.lane}`, i.updated && `updated ${ago(i.updated, now)}`].filter(Boolean).join(' · ')
   // Running: open its session. In progress with no session: continue it (same start flow).
@@ -118,8 +120,8 @@ function Row({ i, n, c, now, phone, start }: { i: Item; n: number; c: Card; now:
       ? <a className="btn sm" href={`/desk?pid=${i.pid}`} aria-label={`Open the session on ${shortRef(i.ref)}`}>Open</a>
       : <span className="ptag c-w prun">RUNNING</span>
     : i.status === 'Ready' || i.status === 'In progress'
-      ? <button type="button" className="btn p sm" onClick={() => start(c.name, i.ref)}
-        aria-label={`${i.status === 'Ready' ? 'Start' : 'Continue'} ${shortRef(i.ref)} ${i.title}`}>{i.status === 'Ready' ? 'Start' : 'Continue'}</button>
+      ? <button type="button" className="btn p sm" onClick={() => start(c.name, i.ref)} disabled={wait} aria-busy={wait || undefined}
+        aria-label={`${i.status === 'Ready' ? 'Start' : 'Continue'} ${shortRef(i.ref)} ${i.title}`}>{wait ? 'Starting…' : i.status === 'Ready' ? 'Start' : 'Continue'}</button>
       : <span />
   const body = (
     <span className="pbody">
@@ -174,7 +176,7 @@ export function Lanes({ c }: { c: Card }) {
   )
 }
 
-export function WorkItems({ c, snap, phone, start }: { c: Card; snap: Snapshot; phone: boolean; start: (p: string, r: string) => void }) {
+export function WorkItems({ c, snap, phone, start, busy }: { c: Card; snap: Snapshot; phone: boolean; start: (p: string, r: string) => void; busy?: Busy }) {
   const [f, set] = useFilters()
   const [q, setQ] = useDraft(`projects.q.${c.name}`)
   const [folded, setFolded] = useState(() => read(SK) === '1')
@@ -198,7 +200,7 @@ export function WorkItems({ c, snap, phone, start }: { c: Card; snap: Snapshot; 
       {groups.map((g) => (
         <section key={g.key} className="pig" aria-label={g.label || 'Items'}>
           {g.label && <h4 className="pgh2">{g.label}<span className="n">{g.items.length}</span>{g.note && <span className="prq">{g.note}</span>}</h4>}
-          <ol>{g.items.map((i) => <Row key={i.ref} i={i} n={++at} c={c} now={snap.now} phone={phone} start={start} />)}</ol>
+          <ol>{g.items.map((i) => <Row key={i.ref} i={i} n={++at} c={c} now={snap.now} phone={phone} start={start} busy={busy} />)}</ol>
         </section>
       ))}
     </div>

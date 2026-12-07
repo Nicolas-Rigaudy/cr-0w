@@ -5,6 +5,7 @@ import { branchPrompt, countsOf, hitsOf, mrsOf, patternsFor, onlyProject, thread
 import { MODE_SAY, modeOf, type Step } from '../data/review'
 import { useSource, type Snapshot } from '../data/useData'
 import { useAction } from '../data/useAction'
+import { fastConfirm } from '../ui/fastConfirm'
 import { ago, time } from '../format'
 import { deskOpening, navigate, useKeepQuery, useQuery } from '../router'
 import { Sheet, type Confirm } from '../ui/Sheet'
@@ -86,16 +87,7 @@ export function useMrActions(refresh: () => Promise<void>, started: (m: Mr) => v
   // The confirms refresh themselves; the action layer only tracks pending and refusals.
   const ua = useAction(null, () => {})
   const c = confirmsOf(act, refresh, setSaid, undefined, started)
-  // The sheet closes at the click with a line saying what started; the call runs behind and
-  // a refusal replaces the line with its reason.
-  const fast = (id: string, cf: Confirm, say: string): Confirm => ({
-    ...cf,
-    run: async (account) => {
-      setSaid({ text: say })
-      void ua.run(id, () => cf.run(account)).then((ok) => { if (!ok) setSaid({ text: ua.error(id), f: true }) })
-    },
-  })
-  const open = (id: string, cf: () => Confirm, say: string) => { if (!ua.pending(id)) setSheet(fast(id, cf(), say)) }
+  const open = (id: string, cf: () => Confirm, say: string) => { if (!ua.pending(id)) setSheet(fastConfirm(ua, id, cf(), say, setSaid)) }
   return {
     sheet, setSheet, said, pending: ua.pending,
     review: (m: Mr) => open(mrActId('review', m), () => c.review(m), `Starting the ${modeOf(m)} review of ${m.ref}…`),

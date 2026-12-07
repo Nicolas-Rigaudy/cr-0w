@@ -12,6 +12,8 @@ import { useSource } from '../data/useData'
 import type { Mission } from '../data/types'
 import { deskOpening, Link, navigate, projectHref } from '../router'
 import { Sheet, type Confirm } from '../ui/Sheet'
+import { useAction } from '../data/useAction'
+import { fastConfirm } from '../ui/fastConfirm'
 import { Spark, Tag, type Said } from './Projects'
 
 // The Now block of a project on the Projects board (item_222, option B): what needs the
@@ -118,7 +120,7 @@ function Missions({ ms, now }: { ms: Mission[]; now: Date }) {
   )
 }
 
-function Flight({ c, agents, now, session }: { c: Card; agents: Agent[]; now: Date; session: () => void }) {
+function Flight({ c, agents, now, session, busy }: { c: Card; agents: Agent[]; now: Date; session: () => void; busy: boolean }) {
   const f = c.in_flight ?? []
   if (!f.length) return <div className="psub">Nothing in flight.</div>
   const act = (x: InFlight) => {
@@ -126,7 +128,7 @@ function Flight({ c, agents, now, session }: { c: Card; agents: Agent[]; now: Da
     if (a) return <Link className="btn sm" href={`/desk?pid=${a.pid}`}>Open</Link>
     if (x.mr) return <Link className="btn sm" href={`/mrs?project=${encodeURIComponent(c.short || c.name)}&mr=${encodeURIComponent(x.mr.ref)}`}>MR</Link>
     if (x.session?.conversation_id) return <Link className="btn sm" href="/desk">Resume</Link>
-    return <button type="button" className="btn sm" onClick={session}>Session</button>
+    return <button type="button" className="btn sm" onClick={session} disabled={busy} aria-busy={busy || undefined}>{busy ? 'Opening…' : 'Session'}</button>
   }
   return (
     <ol className="pjrows">
@@ -147,7 +149,9 @@ function Flight({ c, agents, now, session }: { c: Card; agents: Agent[]; now: Da
 export function useActions(refresh: () => Promise<void>, setSaid: (s: Said) => void) {
   const act = useSource().actions
   const [sheet, setSheet] = useState<Confirm | null>(null)
-  const repo = (project: string) => setSheet({
+  const ua = useAction(null, () => {})
+  const repo = (project: string) => { if (!ua.pending(repoId(project))) setSheet(fastConfirm(ua, repoId(project), repoConfirm(project), `Opening a session in ${project}…`, setSaid)) }
+  const repoConfirm = (project: string): Confirm => ({
     title: `Session in ${project}`, lead: 'Opens a session in the repo of this project.', target: [['Project', project]],
     note: 'Nothing runs until you write in the session.', ok: 'Open session', pick: {},
     run: async (account) => {
@@ -162,16 +166,17 @@ export function useActions(refresh: () => Promise<void>, setSaid: (s: Said) => v
       void refresh()
     },
   })
-  return { sheet, setSheet, repo }
+  return { sheet, setSheet, repo, busy: (project: string) => ua.pending(repoId(project)) }
 }
+const repoId = (project: string) => `repo:${project}`
 
-export function Actions({ name, repo, phone }: { name: string; repo: () => void; phone: boolean }) {
+export function Actions({ name, repo, busy, phone }: { name: string; repo: () => void; busy: boolean; phone: boolean }) {
   const q = `project=${encodeURIComponent(name)}`
   return (
     <span className="pjact">
       {!phone && <Link className="btn sm" href={`/desk?new=session&${q}`}>New session</Link>}
       {!phone && <Link className="btn sm" href={`/desk?new=run&${q}`}>Dispatch</Link>}
-      <button type="button" className="btn p sm" onClick={repo}>Repo session</button>
+      <button type="button" className="btn p sm" onClick={repo} disabled={busy} aria-busy={busy || undefined}>{busy ? 'Opening…' : 'Repo session'}</button>
     </span>
   )
 }
@@ -191,7 +196,7 @@ export function Now({ c, snap, refresh, phone }: { c: Card; snap: Snapshot; refr
   const missions = snap.missions.filter((m) => names.includes(m.project) && !ENDED.has(m.state))
   const [chip, setChip] = useState<Chip | null>(null)
   const [said, setSaid] = useState<Said | null>(null)
-  const { sheet, setSheet, repo } = useActions(refresh, setSaid)
+  const { sheet, setSheet, repo, busy } = useActions(refresh, setSaid)
   const needN = rows.length + mrN.length
   const flight = c.in_flight ?? []
   const chips: [Chip, string, number][] = [['flight', 'In flight', flight.length], ['mrs', 'MRs', mrs.length], ['missions', 'Missions', missions.length]]
@@ -211,7 +216,7 @@ export function Now({ c, snap, refresh, phone }: { c: Card; snap: Snapshot; refr
           </button>
         ))}
       </div>
-      {chip === 'flight' && <Flight c={c} agents={agents} now={now} session={() => repo(c.name)} />}
+      {chip === 'flight' && <Flight c={c} agents={agents} now={now} session={() => repo(c.name)} busy={busy(c.name)} />}
       {chip === 'mrs' && <Mrs mrs={mrs} page={c.name} />}
       {chip === 'missions' && <Missions ms={missions} now={now} />}
       {sheet && <Sheet c={sheet} onClose={() => setSheet(null)} />}

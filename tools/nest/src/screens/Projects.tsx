@@ -113,11 +113,11 @@ export function Roadmap({ g }: { g: Gantt }) {
   )
 }
 
-function Detail({ c, snap, refresh, phone, start, onPin, back }: {
-  c: Card; snap: Snapshot; refresh: () => Promise<void>; phone: boolean; start: (p: string, r: string) => void; onPin: () => void; back?: () => void
+function Detail({ c, snap, refresh, phone, start, starting, onPin, back }: {
+  c: Card; snap: Snapshot; refresh: () => Promise<void>; phone: boolean; start: (p: string, r: string) => void; starting: (p: string, r: string) => boolean; onPin: () => void; back?: () => void
 }) {
   const [said, setSaid] = useState<Said | null>(null)
-  const { sheet, setSheet, repo } = useActions(refresh, setSaid)
+  const { sheet, setSheet, repo, busy } = useActions(refresh, setSaid)
   const h = hero(c, snap.now)
   const side = c.nest_scope || c.scope
   const [road, setRoad] = useState(() => { try { return localStorage.getItem(ROAD) === '1' } catch { return false } })
@@ -132,7 +132,7 @@ function Detail({ c, snap, refresh, phone, start, onPin, back }: {
         </button>
         {side && <span className="pchip">{side === 'perso' ? 'personal' : side}</span>}
         <button type="button" className={`btn sm proadb${road ? ' on' : ''}`} aria-expanded={road} onClick={flip}>Roadmap {road ? '▴' : '▾'}</button>
-        <Actions name={c.name} repo={() => repo(c.name)} phone={phone} />
+        <Actions name={c.name} repo={() => repo(c.name)} busy={busy(c.name)} phone={phone} />
       </div>
       {said && <div className={`psaid${said.f ? ' c-f' : ''}`} role="status">{said.text}</div>}
       {sheet && <Sheet c={sheet} onClose={() => setSheet(null)} />}
@@ -146,7 +146,7 @@ function Detail({ c, snap, refresh, phone, start, onPin, back }: {
       )}
       {!phone && <Lanes c={c} />}
       <Now key={c.name} c={c} snap={snap} refresh={refresh} phone={phone} />
-      <WorkItems key={c.name} c={c} snap={snap} phone={phone} start={start} />
+      <WorkItems key={c.name} c={c} snap={snap} phone={phone} start={start} busy={starting} />
     </section>
   )
 }
@@ -228,7 +228,7 @@ export function Projects({ snap, refresh, scope, setScope }: P) {
   const picked = group ? undefined : order.find((c) => c.name === pick) ?? (laptop ? order[0] : undefined)
   const [shown, setShown] = useState(!!q.get('p'))
   useKeepQuery({ p: pick })
-  const { sheet, setSheet, said: startSaid, start } = useStartItem(refresh)
+  const { sheet, setSheet, said: startSaid, start, busy: starting } = useStartItem(refresh)
   const [pin, setPin] = useState<Card | null>(null)
   const [pinSaid, setPinSaid] = useState<Said | null>(null)
   const said = pinSaid ?? startSaid
@@ -255,7 +255,7 @@ export function Projects({ snap, refresh, scope, setScope }: P) {
         {shown && group
           ? <GroupDetail name={group.name} cards={group.cards} snap={snap} phone back={() => { setShown(false); setPick(null) }} />
           : shown && picked
-          ? <Detail c={picked} snap={snap} refresh={refresh} phone start={start} onPin={() => setPin(picked)} back={() => { setShown(false); setPick(null) }} />
+          ? <Detail c={picked} snap={snap} refresh={refresh} phone start={start} starting={starting} onPin={() => setPin(picked)} back={() => { setShown(false); setPick(null) }} />
           : <>{head}<Seg scope={scope} setScope={setScope} />{stale}{saidLine}{empty}<List cards={cards} pick={pick} onPick={choose} now={snap.now} /></>}
         {shown && saidLine}
         {sheets}
@@ -276,7 +276,7 @@ export function Projects({ snap, refresh, scope, setScope }: P) {
         <div className="ppane pright">
           {group
             ? <GroupDetail name={group.name} cards={group.cards} snap={snap} phone={false} />
-            : picked ? <Detail c={picked} snap={snap} refresh={refresh} phone={false} start={start} onPin={() => setPin(picked)} /> : <div className="empty">Pick a project.</div>}
+            : picked ? <Detail c={picked} snap={snap} refresh={refresh} phone={false} start={start} starting={starting} onPin={() => setPin(picked)} /> : <div className="empty">Pick a project.</div>}
         </div>
       </div>
       <div className="plegend">

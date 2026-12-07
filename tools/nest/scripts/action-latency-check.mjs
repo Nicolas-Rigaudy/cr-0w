@@ -75,6 +75,20 @@ try {
   page = await open('/mrs?mr=239')
   await sheet(page, 'mrs: branch Open MR', 'Open MR', 'Open session', 'Opening a session for', 'Opening…')
   await page.close()
+  // Projects: a repo session, then a backlog item Start (its prompt loads first).
+  page = await open('/projects')
+  await sheet(page, 'projects: Repo session', 'Repo session', 'Open session', 'Opening a session in', 'Opening…')
+  await page.close()
+  page = await open('/projects')
+  const item = page.locator('button[aria-label^="Start "], button[aria-label^="Continue "]').first()
+  await arm(page, 'Starting…', { sel: 'button[aria-busy=true]', shown: true })
+  await item.click()
+  check('projects: item Start pending', await page.evaluate(() => window.__t))
+  await page.waitForSelector('.sheet', { timeout: 5000 })
+  await arm(page, 'Starting ', { sel: '[role=status]', shown: true })
+  await page.locator('.sheet button', { hasText: 'Start session' }).click()
+  check('projects: item Start session', await page.evaluate(() => window.__t))
+  await page.close()
 } finally {
   await browser.close()
   try { process.kill(-server.pid) } catch {}

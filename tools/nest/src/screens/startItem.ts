@@ -4,6 +4,8 @@ import type { Actions, ItemPrompt } from '../data/live'
 import { useSource } from '../data/useData'
 import { deskOpening, navigate } from '../router'
 import type { Confirm } from '../ui/Sheet'
+import { useAction } from '../data/useAction'
+import { fastConfirm } from '../ui/fastConfirm'
 
 // Start a session from a ready backlog item (item_330). One sheet for every surface that
 // lists items (Projects, a project page, the Desk): it shows the exact prompt core sends,
@@ -38,16 +40,20 @@ export function itemConfirm(act: Actions, p: ItemPrompt, refresh: () => Promise<
 }
 
 // The sheet waits on the prompt from core, so it shows what will be sent and nothing else.
+// The item's button reads pending from the click (item_377): while the prompt loads, then
+// while the start runs behind the closed sheet.
 export function useStartItem(refresh: () => Promise<void>) {
   const act = useSource().actions
   const [sheet, setSheet] = useState<Confirm | null>(null)
   const [said, setSaid] = useState<Said | null>(null)
-  const start = async (project: string, ref: string) => {
-    try {
-      setSheet(itemConfirm(act, await act.itemPrompt(project, ref), refresh, setSaid))
-    } catch (e) {
-      setSaid({ text: e instanceof Error ? e.message : String(e), f: true })
-    }
+  const ua = useAction(null, () => {})
+  const start = (project: string, ref: string) => {
+    const id = itemId(project, ref)
+    void ua.run(id, async () => {
+      const p = await act.itemPrompt(project, ref)
+      setSheet(fastConfirm(ua, id, itemConfirm(act, p, refresh, setSaid), `Starting ${p.short}…`, setSaid))
+    }).then((ok) => { if (!ok) setSaid({ text: ua.error(id), f: true }) })
   }
-  return { sheet, setSheet, said, start }
+  return { sheet, setSheet, said, start, busy: (project: string, ref: string) => ua.pending(itemId(project, ref)) }
 }
+const itemId = (project: string, ref: string) => `start:${project}:${ref}`
