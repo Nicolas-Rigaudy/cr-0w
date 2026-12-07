@@ -3,34 +3,26 @@ import { ApiError } from '../data/api'
 import { answerOf, inboxTag, type AnswerRow } from '../data/inbox'
 import { agentSaid, dispatchOf, type Agent } from '../data/live'
 import { mrsOf, type Mr } from '../data/mrs'
-import { ganttOf, HEALTH, hero, portfolioOf, subline, type Card, type InFlight } from '../data/portfolio'
-import { ago, itemsOf, requestTitle } from '../data/projectItems'
-import { byUrgency, liveFor, mrNeeds, namesOfCard, pageOf, planetTarget, readouts, waitingFor, type MrNeed } from '../data/projectPage'
+import { subline, type Card, type InFlight } from '../data/portfolio'
+import { ago } from '../data/projectItems'
+import { byUrgency, liveFor, mrNeeds, namesOfCard, planetTarget, waitingFor, type MrNeed } from '../data/projectPage'
 import { workOf } from '../data/work'
-import { shortRef } from '../data/ready'
 import type { Snapshot } from '../data/useData'
 import { useSource } from '../data/useData'
 import type { Mission } from '../data/types'
 import { deskOpening, Link, navigate, projectHref } from '../router'
 import { Sheet, type Confirm } from '../ui/Sheet'
-import { useMedia } from '../ui/useMedia'
-import { Lanes } from './ProjectItems'
-import { PinSheet, Roadmap, Spark, Tag, type Said } from './Projects'
-import { useStartItem } from './startItem'
+import { Spark, Tag, type Said } from './Projects'
 
-// Project page (item_222, board S1): one project's needs, live work, road and ready items,
-// or a system group's members by urgency. One component for every theme.
-const LAPTOP = '(min-width: 1100px)'
+// The Now block of a project on the Projects board (item_222, option B): what needs the
+// owner and live work side by side, then chips that open in flight, MRs and missions.
+// A system group shows its members by urgency instead. One component for every theme.
 const TONE: Record<string, string> = { f: 'c-f', n: 'c-n', w: 'c-w', q: 'c-q', d: 'c-d' }
 const ENDED = new Set(['done', 'failed', 'cancelled'])
 
-type P = { snap: Snapshot; refresh: () => Promise<void>; name: string }
-
-const Back = () => <Link className="mback" href="/projects">‹ Projects</Link>
-
 function Pane({ title, n, children, className = '' }: { title: string; n?: number; children: ReactNode; className?: string }) {
   return (
-    <section className={`ppane pjp ${className}`} aria-label={title}>
+    <section className={`pjp ${className}`} aria-label={title}>
       <h2 className="psh">{title}{n !== undefined && <span className="n">{n}</span>}</h2>
       {children}
     </section>
@@ -126,29 +118,6 @@ function Missions({ ms, now }: { ms: Mission[]; now: Date }) {
   )
 }
 
-function Start({ c, agents, start }: { c: Card; agents: Agent[]; start: (p: string, r: string) => void }) {
-  const running = new Set(itemsOf(c, agents).filter((i) => i.running).map((i) => i.ref))
-  const ready = c.ready ?? []
-  if (!ready.length) return <div className="psub">Nothing ready.</div>
-  return (
-    <ol className="pjrows pstart">
-      {ready.map((r, i) => (
-        <li key={r.ref} className={`pjrow psrow${i === 0 ? ' next' : ''}`}>
-          <span className="pi">{i + 1}</span>
-          {i === 0 && <span className="ptag c-d">NEXT</span>}
-          <span className="pbody">
-            <span className="pnm" title={r.title}>{r.title}</span>
-            <span className="psub">{[shortRef(r.ref), requestTitle(c, r.request), r.progress && `${r.progress}% done`].filter(Boolean).join(' · ')}</span>
-          </span>
-          {running.has(r.ref)
-            ? <span className="ptag c-w">RUNNING</span>
-            : <button type="button" className={`btn sm${i === 0 ? ' p' : ''}`} onClick={() => start(c.name, r.ref)} aria-label={`Start ${shortRef(r.ref)} ${r.title}`}>Start</button>}
-        </li>
-      ))}
-    </ol>
-  )
-}
-
 function Flight({ c, agents, now, session }: { c: Card; agents: Agent[]; now: Date; session: () => void }) {
   const f = c.in_flight ?? []
   if (!f.length) return <div className="psub">Nothing in flight.</div>
@@ -175,7 +144,7 @@ function Flight({ c, agents, now, session }: { c: Card; agents: Agent[]; now: Da
   )
 }
 
-function useActions(refresh: () => Promise<void>, setSaid: (s: Said) => void) {
+export function useActions(refresh: () => Promise<void>, setSaid: (s: Said) => void) {
   const act = useSource().actions
   const [sheet, setSheet] = useState<Confirm | null>(null)
   const repo = (project: string) => setSheet({
@@ -196,7 +165,7 @@ function useActions(refresh: () => Promise<void>, setSaid: (s: Said) => void) {
   return { sheet, setSheet, repo }
 }
 
-function Actions({ name, repo, phone }: { name: string; repo: () => void; phone: boolean }) {
+export function Actions({ name, repo, phone }: { name: string; repo: () => void; phone: boolean }) {
   const q = `project=${encodeURIComponent(name)}`
   return (
     <span className="pjact">
@@ -207,7 +176,9 @@ function Actions({ name, repo, phone }: { name: string; repo: () => void; phone:
   )
 }
 
-function ProjectPage({ c, snap, refresh, phone }: { c: Card; snap: Snapshot; refresh: () => Promise<void>; phone: boolean }) {
+type Chip = 'flight' | 'mrs' | 'missions'
+
+export function Now({ c, snap, refresh, phone }: { c: Card; snap: Snapshot; refresh: () => Promise<void>; phone: boolean }) {
   const now = snap.now
   const names = namesOfCard(c)
   const rows = waitingFor(answerOf(snap), names)
@@ -218,73 +189,37 @@ function ProjectPage({ c, snap, refresh, phone }: { c: Card; snap: Snapshot; ref
   const all = mrsOf(snap.sections.mrs, now)
   const mrs = [...all.review, ...all.mine].filter((m) => names.includes(m.project) || names.includes(m.name))
   const missions = snap.missions.filter((m) => names.includes(m.project) && !ENDED.has(m.state))
-  const { sheet: startSheet, setSheet: setStartSheet, said: startSaid, start } = useStartItem(refresh)
+  const [chip, setChip] = useState<Chip | null>(null)
   const [said, setSaid] = useState<Said | null>(null)
-  const [pin, setPin] = useState(false)
   const { sheet, setSheet, repo } = useActions(refresh, setSaid)
-  const h = hero(c, now)
-  const side = c.nest_scope || c.scope
-  const shown = said ?? startSaid
-  const open = () => repo(c.name)
-  const head = (
-    <div className="pjhead">
-      {!phone && <Back />}
-      <h1 className="pdn">{c.name}</h1>
-      <button type="button" className="ptagb" onClick={() => setPin(true)} aria-label={`Health ${HEALTH[c.health.value].tag}, pin`} title="Pin health">
-        <Tag h={c.health.value} />
-      </button>
-      {side && <span className="pchip">{side === 'perso' ? 'personal' : side}</span>}
-      {!phone && <Actions name={c.name} repo={open} phone={phone} />}
-    </div>
-  )
-  const heroP = <><p className="phero">{h.name}: <em className={HEALTH[c.health.value].c}>{h.em}</em>{h.tail && ` ${h.tail}`}</p><p className="pwhy">{h.why}</p></>
-  const reads = (
-    <div className="pjread">
-      {readouts(c, now).map((r) => (
-        <div key={r.label} className="pjcell">
-          <span className="pjl">{r.label}</span>
-          <span className="pjv num">{r.value}{r.sub && <span className="pjs">{r.sub}</span>}{r.label === 'commits' && <Spark c={c} now={now} />}</span>
-        </div>
-      ))}
-    </div>
-  )
   const needN = rows.length + mrN.length
-  const needs = needN > 0 && <Pane title="What needs you" n={needN} className="pjneed"><Needs rows={rows} mrs={mrN} /></Pane>
-  const liveP = live.length > 0 && <Pane title="Live" n={live.length}><Live agents={live} now={now} /></Pane>
-  const road = <Pane title="Where it is going" className="pjroad"><Roadmap g={ganttOf(c, now)} /></Pane>
-  const startP = <Pane title="What you can start" n={c.ready?.length ?? 0}><Start c={c} agents={agents} start={start} /></Pane>
-  const flight = <Pane title="In flight" n={c.in_flight?.length ?? 0}><Flight c={c} agents={agents} now={now} session={open} /></Pane>
-  const mrP = <Pane title="MRs" n={mrs.length}><Mrs mrs={mrs} page={c.name} /></Pane>
-  const misP = <Pane title="Missions" n={missions.length}><Missions ms={missions} now={now} /></Pane>
-  const saidLine = shown && <div className={`psaid${shown.f ? ' c-f' : ''}`} role="status">{shown.text}</div>
-  const sheets = <>
-    {startSheet && <Sheet c={startSheet} onClose={() => setStartSheet(null)} />}
-    {sheet && <Sheet c={sheet} onClose={() => setSheet(null)} />}
-    {pin && <PinSheet c={c} onClose={() => setPin(false)} setSaid={setSaid} refresh={refresh} />}
-  </>
-  if (phone) {
-    return (
-      <div className="desk projects pj p-ph">
-        <div className="pjtop"><Back /><Actions name={c.name} repo={open} phone /></div>
-        {head}{heroP}{saidLine}{needs}{liveP}{startP}{road}{flight}{mrP}{misP}
-        {sheets}
-      </div>
-    )
-  }
+  const flight = c.in_flight ?? []
+  const chips: [Chip, string, number][] = [['flight', 'In flight', flight.length], ['mrs', 'MRs', mrs.length], ['missions', 'Missions', missions.length]]
   return (
-    <div className="desk projects pj p-lp">
-      {head}{heroP}{saidLine}{reads}
-      {(needs || liveP) && <div className="pjgrid">{needs}{liveP}</div>}
-      {road}
-      <div className="pjgrid">{startP}{flight}</div>
-      <div className="pjgrid">{mrP}{misP}</div>
-      <Pane title="Lanes"><Lanes c={c} /></Pane>
-      {sheets}
-    </div>
+    <>
+      {said && <div className={`psaid${said.f ? ' c-f' : ''}`} role="status">{said.text}</div>}
+      {(needN > 0 || live.length > 0) && (
+        <div className={`pjnow${phone ? '' : ' pjgrid'}`}>
+          {needN > 0 && <Pane title="What needs you" n={needN} className="pjneed"><Needs rows={rows} mrs={mrN} /></Pane>}
+          {live.length > 0 && <Pane title="Live" n={live.length}><Live agents={live} now={now} /></Pane>}
+        </div>
+      )}
+      <div className="pjchips" role="group" aria-label="More">
+        {chips.map(([k, l, n]) => (
+          <button key={k} type="button" className={`btn sm${chip === k ? ' on' : ''}`} aria-expanded={chip === k} onClick={() => setChip(chip === k ? null : k)}>
+            {l} {n} {chip === k ? '▴' : '▾'}
+          </button>
+        ))}
+      </div>
+      {chip === 'flight' && <Flight c={c} agents={agents} now={now} session={() => repo(c.name)} />}
+      {chip === 'mrs' && <Mrs mrs={mrs} page={c.name} />}
+      {chip === 'missions' && <Missions ms={missions} now={now} />}
+      {sheet && <Sheet c={sheet} onClose={() => setSheet(null)} />}
+    </>
   )
 }
 
-function GroupPage({ name, cards, snap, phone }: { name: string; cards: Card[]; snap: Snapshot; phone: boolean }) {
+export function GroupDetail({ name, cards, snap, phone, back }: { name: string; cards: Card[]; snap: Snapshot; phone: boolean; back?: () => void }) {
   const rows = answerOf(snap)
   const agents = dispatchOf(snap.sections.dispatch).agents
   const work = workOf(snap.sections.work)
@@ -292,8 +227,9 @@ function GroupPage({ name, cards, snap, phone }: { name: string; cards: Card[]; 
   const needs = waitingFor(rows, all)
   const mrN = mrNeeds(work, all)
   return (
-    <div className={`desk projects pj pjg ${phone ? 'p-ph' : 'p-lp'}`}>
-      <div className="pjhead"><Back /><h1 className="pdn">{name}</h1><span className="pchip">{cards.length} projects</span></div>
+    <section className="pdet pjg" aria-label={name}>
+      {back && <button type="button" className="mback" onClick={back}>◀ Projects</button>}
+      <div className="pdh"><h2 className="pdn">{name}</h2><span className="pchip">{cards.length} projects</span></div>
       {needs.length + mrN.length > 0 && <Pane title="What needs you" n={needs.length + mrN.length} className="pjneed"><Needs rows={needs} mrs={mrN} project /></Pane>}
       <Pane title="Projects" n={cards.length}>
         <ol className="pjrows">
@@ -316,20 +252,6 @@ function GroupPage({ name, cards, snap, phone }: { name: string; cards: Card[]; 
           })}
         </ol>
       </Pane>
-    </div>
-  )
-}
-
-export function Project({ snap, refresh, name }: P) {
-  const phone = !useMedia(LAPTOP)
-  const sec = snap.sections.portfolio
-  const page = pageOf(name, portfolioOf(sec))
-  if (page.kind === 'project') return <ProjectPage key={name} c={page.card} snap={snap} refresh={refresh} phone={phone} />
-  if (page.kind === 'group') return <GroupPage key={name} name={name} cards={page.cards} snap={snap} phone={phone} />
-  return (
-    <div className="desk projects pj">
-      <div className="pjhead"><Back /><h1 className="pdn">{name}</h1></div>
-      <div className="empty">{sec?.off ? 'The portfolio section is off.' : sec ? `No project or group named ${name}.` : 'Loading projects…'}</div>
-    </div>
+    </section>
   )
 }

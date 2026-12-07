@@ -43,7 +43,7 @@ export function planetTarget(page: string, names: readonly string[], rows: Answe
 
 export const namesOfCard = (c: Card) => (c.short && c.short !== c.name ? [c.name, c.short] : [c.name])
 
-// What /p/<name> shows: one project, a system group, or nothing.
+// What /projects?p=<name> shows: one project, a system group, or nothing.
 export type Page = { kind: 'project'; card: Card } | { kind: 'group'; name: string; cards: Card[] } | { kind: 'none' }
 
 export function pageOf(name: string, cards: Card[]): Page {

@@ -64,6 +64,13 @@
   - Desk takes `?new=run|session&project=` to open the form prefilled.
 - Live matching goes through the work feed: dispatch reports the hub session as "crow (hub)", the feed files it under cr-0w.
 
+# Fold into the Projects board (2026-12-07, owner pick: option B Now block)
+- The project page lives in the Projects board at `/projects?p=<name>`; `/p/<name>` and `/projects/<name>` redirect there and keep their query.
+- `src/screens/ProjectNow.tsx` replaces `Project.tsx`: What needs you and Live side by side above Work items, chips In flight / MRs / Missions that expand in place, group page via `GroupDetail`.
+- Header actions New session, Dispatch and Repo session replace Open project.
+- Planet clicks and `/projects?p=circle` land in the board. Readouts, gantt and the Start list were dropped: the board already shows them.
+- Earlier `/p/` mentions above describe the first delivery.
+
 # Dependencies
 - item_204 work feed (done). Moon hit-testing from item_221 placement.
 - item_307 in-flight data for the In flight section.

@@ -14,7 +14,6 @@ export function screenTab(route: Route): TabKey {
   if (route.tab === 'missing' || route.tab === 'usage') return 'home'
   if (route.tab === 'settings') return SETTINGS
   if (route.tab === 'chat') return 'desk'
-  if (route.tab === 'project') return 'projects'
   if (route.tab === 'brick') return route.key
   return route.tab
 }

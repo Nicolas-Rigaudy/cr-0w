@@ -6,10 +6,12 @@ import {
 } from '../data/portfolio'
 import type { ScopeMode } from '../data/scope'
 import { useSource, type Snapshot } from '../data/useData'
-import { navigate, projectHref, useKeepQuery, useQuery } from '../router'
+import { useKeepQuery, useQuery } from '../router'
 import { Sheet } from '../ui/Sheet'
 import { useMedia } from '../ui/useMedia'
 import { Lanes, WorkItems } from './ProjectItems'
+import { Actions, GroupDetail, Now, useActions } from './ProjectNow'
+import { pageOf } from '../data/projectPage'
 import { useStartItem } from './startItem'
 
 // Projects page (item_329, board B3): every project grouped by health, worst first, and
@@ -111,9 +113,11 @@ export function Roadmap({ g }: { g: Gantt }) {
   )
 }
 
-function Detail({ c, snap, phone, start, onPin, back }: {
-  c: Card; snap: Snapshot; phone: boolean; start: (p: string, r: string) => void; onPin: () => void; back?: () => void
+function Detail({ c, snap, refresh, phone, start, onPin, back }: {
+  c: Card; snap: Snapshot; refresh: () => Promise<void>; phone: boolean; start: (p: string, r: string) => void; onPin: () => void; back?: () => void
 }) {
+  const [said, setSaid] = useState<Said | null>(null)
+  const { sheet, setSheet, repo } = useActions(refresh, setSaid)
   const h = hero(c, snap.now)
   const side = c.nest_scope || c.scope
   const [road, setRoad] = useState(() => { try { return localStorage.getItem(ROAD) === '1' } catch { return false } })
@@ -128,8 +132,10 @@ function Detail({ c, snap, phone, start, onPin, back }: {
         </button>
         {side && <span className="pchip">{side === 'perso' ? 'personal' : side}</span>}
         <button type="button" className={`btn sm proadb${road ? ' on' : ''}`} aria-expanded={road} onClick={flip}>Roadmap {road ? '▴' : '▾'}</button>
-        <button type="button" className="btn sm popen" onClick={() => navigate(projectHref(c.name))}>Open project</button>
+        <Actions name={c.name} repo={() => repo(c.name)} phone={phone} />
       </div>
+      {said && <div className={`psaid${said.f ? ' c-f' : ''}`} role="status">{said.text}</div>}
+      {sheet && <Sheet c={sheet} onClose={() => setSheet(null)} />}
       {road && (
         <section className="proad">
           <p className="phero">{h.name}: <em className={HEALTH[c.health.value].c}>{h.em}</em>{h.tail && ` ${h.tail}`}</p>
@@ -139,6 +145,7 @@ function Detail({ c, snap, phone, start, onPin, back }: {
         </section>
       )}
       {!phone && <Lanes c={c} />}
+      <Now key={c.name} c={c} snap={snap} refresh={refresh} phone={phone} />
       <WorkItems key={c.name} c={c} snap={snap} phone={phone} start={start} />
     </section>
   )
@@ -213,7 +220,12 @@ export function Projects({ snap, refresh, scope, setScope }: P) {
   const cards = portfolioOf(sec)
   const order = groups(cards).flatMap((g) => g.cards)
   const [pick, setPick] = useState<string | null>(q.get('p'))
-  const picked = order.find((c) => c.name === pick) ?? (laptop ? order[0] : undefined)
+  // A link to /projects?p=<name> while the board is open (a group member, a planet) moves the pick.
+  const asked = q.get('p')
+  useEffect(() => { if (asked) { setPick(asked); setShown(true) } }, [asked])
+  const page = pick ? pageOf(pick, cards) : null
+  const group = page?.kind === 'group' ? page : null
+  const picked = group ? undefined : order.find((c) => c.name === pick) ?? (laptop ? order[0] : undefined)
   const [shown, setShown] = useState(!!q.get('p'))
   useKeepQuery({ p: pick })
   const { sheet, setSheet, said: startSaid, start } = useStartItem(refresh)
@@ -240,8 +252,10 @@ export function Projects({ snap, refresh, scope, setScope }: P) {
   if (!laptop) {
     return (
       <div className="desk projects p-ph">
-        {shown && picked
-          ? <Detail c={picked} snap={snap} phone start={start} onPin={() => setPin(picked)} back={() => { setShown(false); setPick(null) }} />
+        {shown && group
+          ? <GroupDetail name={group.name} cards={group.cards} snap={snap} phone back={() => { setShown(false); setPick(null) }} />
+          : shown && picked
+          ? <Detail c={picked} snap={snap} refresh={refresh} phone start={start} onPin={() => setPin(picked)} back={() => { setShown(false); setPick(null) }} />
           : <>{head}<Seg scope={scope} setScope={setScope} />{stale}{saidLine}{empty}<List cards={cards} pick={pick} onPick={choose} now={snap.now} /></>}
         {shown && saidLine}
         {sheets}
@@ -260,7 +274,9 @@ export function Projects({ snap, refresh, scope, setScope }: P) {
           <List cards={cards} pick={picked?.name ?? null} onPick={choose} now={snap.now} />
         </section>
         <div className="ppane pright">
-          {picked ? <Detail c={picked} snap={snap} phone={false} start={start} onPin={() => setPin(picked)} /> : <div className="empty">Pick a project.</div>}
+          {group
+            ? <GroupDetail name={group.name} cards={group.cards} snap={snap} phone={false} />
+            : picked ? <Detail c={picked} snap={snap} refresh={refresh} phone={false} start={start} onPin={() => setPin(picked)} /> : <div className="empty">Pick a project.</div>}
         </div>
       </div>
       <div className="plegend">

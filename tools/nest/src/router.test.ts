@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { deskOpening, projectHref, keptUrl, placeOf, savePlace, match, navigate, setReloadOnRoute } from './router'
+import { deskOpening, projectHref, redirect, keptUrl, placeOf, savePlace, match, navigate, setReloadOnRoute } from './router'
 
 afterEach(() => {
   setReloadOnRoute(false)
@@ -65,12 +65,13 @@ describe('placeOf', () => {
   })
 })
 
-describe('project pages (item_222)', () => {
-  it('matches /p/<name> and the old /projects/<name>', () => {
-    expect(match('/p/acme-api')).toEqual({ tab: 'project', name: 'acme-api' })
-    expect(match('/projects/cr-0w')).toEqual({ tab: 'project', name: 'cr-0w' })
-    expect(match('/p/a%20b')).toEqual({ tab: 'project', name: 'a b' })
-    expect(projectHref('a b')).toBe('/p/a%20b')
+describe('project pages fold into the board (item_222)', () => {
+  it('sends /p/<name> and the old /projects/<name> to the board', () => {
+    expect(match('/p/acme-api')).toEqual({ tab: 'projects' })
+    expect(match('/projects/cr-0w')).toEqual({ tab: 'projects' })
+    expect(redirect('/p/acme-api')).toBe('/projects?p=acme-api')
+    expect(redirect('/projects/a%20b/')).toBe('/projects?p=a%20b')
+    expect(projectHref('a b')).toBe('/projects?p=a%20b')
     expect(match('/projects')).toEqual({ tab: 'projects' })
   })
 })

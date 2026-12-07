@@ -10,7 +10,6 @@ import { Inbox } from './screens/Inbox'
 import { Mrs } from './screens/Mrs'
 import { Agenda } from './screens/Agenda'
 import { Projects } from './screens/Projects'
-import { Project } from './screens/Project'
 import { Reports } from './screens/Reports'
 import { Chat } from './screens/Chat'
 import { Desk } from './screens/Desk'
@@ -52,7 +51,6 @@ export function App() {
     else if (route.tab === 'mrs') body = <Mrs snap={snap} refresh={refresh} />
     else if (route.tab === 'agenda') body = <Agenda snap={snap} refresh={refresh} />
     else if (route.tab === 'projects') body = <Projects snap={snap} refresh={refresh} scope={scope} setScope={setScope} />
-    else if (route.tab === 'project') body = <Project snap={raw} refresh={refresh} name={route.name} />
     else if (route.tab === 'reports') body = <Reports snap={snap} refresh={refresh} />
     else if (route.tab === 'desk') body = <Desk snap={snap} refresh={refresh} />
     else if (route.tab === 'chat') body = <Chat snap={raw} refresh={refresh} target={route.target} />
@@ -65,7 +63,7 @@ export function App() {
     // Brick TSX sections (item_267) go after the page's own panels, before the generic ones.
     if (route.tab === 'home' || route.tab === 'desk') body = <BrickModuleSections snap={snap} page={route.tab}>{body}</BrickModuleSections>
     // Generic brick sections go after the page's own panels (item_237).
-    if (route.tab !== 'chat' && route.tab !== 'missing' && route.tab !== 'brick' && route.tab !== 'settings' && route.tab !== 'project') body = listSections(snap.modules ?? null, route.tab).length ? <div className="with-bricks">{body}<BrickSections snap={snap} page={route.tab} /></div> : body
+    if (route.tab !== 'chat' && route.tab !== 'missing' && route.tab !== 'brick' && route.tab !== 'settings') body = listSections(snap.modules ?? null, route.tab).length ? <div className="with-bricks">{body}<BrickSections snap={snap} page={route.tab} /></div> : body
   }
   // Butler rail on every laptop screen (item_176).
   // Home has its own rail (item_259): keyed apart so its fold and width never leak to other pages.

@@ -18,15 +18,15 @@ describe('planetTarget', () => {
     expect(planetTarget('acme-api', lam, [q('ask/1', 'api'), mail], [])).toBe('/inbox?item=q%3Aask%2F1')
   })
   it('opens the project page when two wait (AC2)', () => {
-    expect(planetTarget('acme-api', lam, [q('a', 'api'), q('b', 'acme-api')], [])).toBe('/p/acme-api')
+    expect(planetTarget('acme-api', lam, [q('a', 'api'), q('b', 'acme-api')], [])).toBe('/projects?p=acme-api')
   })
   it('opens the one live session on the Desk when nothing waits', () => {
     expect(planetTarget('cr-0w', ['cr-0w'], [], [agent(42, 'cr-0w'), agent(7, 'other')])).toBe('/desk?pid=42')
     expect(planetTarget('cr-0w', ['cr-0w'], [], [agent(42, 'cr-0w'), agent(43, 'cr-0w', 'done')])).toBe('/desk?pid=42')
   })
   it('opens the page with two live sessions, or with nothing at all', () => {
-    expect(planetTarget('cr-0w', ['cr-0w'], [], [agent(1, 'cr-0w'), agent(2, 'cr-0w')])).toBe('/p/cr-0w')
-    expect(planetTarget('cr-0w', ['cr-0w'], [], [])).toBe('/p/cr-0w')
+    expect(planetTarget('cr-0w', ['cr-0w'], [], [agent(1, 'cr-0w'), agent(2, 'cr-0w')])).toBe('/projects?p=cr-0w')
+    expect(planetTarget('cr-0w', ['cr-0w'], [], [])).toBe('/projects?p=cr-0w')
   })
   it('a waiting question wins over a live session', () => {
     expect(planetTarget('cr-0w', ['cr-0w'], [q('x', 'cr-0w')], [agent(1, 'cr-0w')])).toBe('/inbox?item=q%3Ax')
@@ -34,7 +34,7 @@ describe('planetTarget', () => {
   it('a group planet routes a member by the same rule (AC3)', () => {
     const rows = [q('a', 'acme-web')]
     expect(planetTarget('acme-web', ['acme-web'], rows, [])).toBe('/inbox?item=q%3Aa')
-    expect(planetTarget('acme-mobile', ['acme-mobile'], rows, [])).toBe('/p/acme-mobile')
+    expect(planetTarget('acme-mobile', ['acme-mobile'], rows, [])).toBe('/projects?p=acme-mobile')
   })
 })
 

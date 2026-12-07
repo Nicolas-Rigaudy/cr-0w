@@ -21,13 +21,19 @@ export function navigate(to: string) {
 }
 
 // Old Missions links (/missions, /missions/<id>) land on Ops (item_190), the query kept.
+// A project page (/p/<name>, the older /projects/<name>) is the Projects board with it selected.
 export function redirect(path: string): string | null {
-  return /^\/missions(\/[^/]+)?\/?$/.test(path) ? '/ops' : null
+  if (/^\/missions(\/[^/]+)?\/?$/.test(path)) return '/ops'
+  const pj = /^\/(?:p|projects)\/([^/]+)\/?$/.exec(path)
+  return pj ? projectHref(decodeURIComponent(pj[1])) : null
 }
 
 const fixUrl = () => {
   const to = redirect(location.pathname)
-  if (to) history.replaceState(null, '', to + location.search)
+  if (!to) return
+  const u = new URL(to, location.origin)
+  new URLSearchParams(location.search).forEach((v, k) => { if (!u.searchParams.has(k)) u.searchParams.set(k, v) })
+  history.replaceState(null, '', u.pathname + u.search)
 }
 
 export function Router({ children }: { children: React.ReactNode }) {
@@ -100,28 +106,24 @@ export type Route =
   | { tab: 'settings' }
   // The Usage page (item_227), opened on one account from its header gauge.
   | { tab: 'usage'; account?: string }
-  // One project or one system group (item_222): /p/<name>.
-  | { tab: 'project'; name: string }
   | { tab: 'missing' }
 
 export const usagePath = (account?: string) => (account ? `/usage/${encodeURIComponent(account)}` : '/usage')
+// A project or a system group (item_222): the Projects board with it selected.
+export const projectHref = (name: string) => `/projects?p=${encodeURIComponent(name)}`
 // The Desk, opening the session started in tmux session `tmux` once it shows up.
-// The page of a project or a system group (item_222).
-export const projectHref = (name: string) => `/p/${encodeURIComponent(name)}`
 export const deskOpening = (tmux: string) => `/desk?tmux=${encodeURIComponent(tmux)}`
 
 export function match(path: string, brickPages: readonly string[] = BRICK_PAGE_KEYS): Route {
   const p = path.replace(/\/+$/, '') || '/'
   if (p === '/') return { tab: 'home' }
   const old = redirect(p)
-  if (old) return match(old, brickPages)
+  if (old) return match(old.split('?')[0], brickPages)
   // The chat of a live session or run (/desk/<pid>) or of a mission's last run (/desk/m/<id>).
   const c = /^\/desk\/(?:(\d+)|m\/([^/]+))$/.exec(p)
   if (c) return { tab: 'chat', target: c[1] ? { pid: Number(c[1]) } : { mission: decodeURIComponent(c[2]) } }
   const u = /^\/usage(?:\/([^/]+))?$/.exec(p)
   if (u) return u[1] ? { tab: 'usage', account: decodeURIComponent(u[1]) } : { tab: 'usage' }
-  const pj = /^\/(?:p|projects)\/([^/]+)$/.exec(p)
-  if (pj) return { tab: 'project', name: decodeURIComponent(pj[1]) }
   const key = p.slice(1)
   if (['projects', 'desk', 'ops', 'inbox', 'mrs', 'agenda', 'reports'].includes(key)) return { tab: key as 'desk' }
   if (key === 'settings') return { tab: 'settings' }
