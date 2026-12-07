@@ -1,13 +1,14 @@
 ## item_377_nest_buttons_answer_at_once_with_a_pending_state - Nest buttons answer at once with a pending state
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 85%
 > Confidence: 75%
-> Progress: 0%
+> Progress: 10%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-07 15:26:18
 
 # AI Context
 - Summary: One shared action hook for Nest buttons: the page changes on click, the button shows pending and locks, a refusal reverts and says why.
@@ -60,3 +61,6 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# Tasks
+- `task_040_nest_buttons_answer_at_once_with_a_pending_state`
