@@ -72,5 +72,6 @@ Agreed with the owner on 2026-12-01 (item_325). Milestones are ordered by goal a
   - `req_079_daily_automation_prepared_rituals_nest_buttons_push_watchers_evening_card`: Daily automation: prepared rituals, Nest buttons, push watchers, evening card
   - `req_073_nest_shows_what_needs_doing_per_project_unfinished_work_included`: Nest shows what needs doing per project, unfinished work included
   - `req_081_lower_crow_background_cpu`: Lower crow background CPU on the laptop
+  - `req_082_inbox_visual_pick_ux_refactor`: Inbox visual picks: zoom, compare and pick in one place
 - Exit signal: each request is pulled into a numbered milestone before it starts.
 - Progress: 0/32 closed
