@@ -1,6 +1,6 @@
 import { apiButler } from './butler'
 import { conversationPath, pageQuery, type ConversationPage } from './conversation'
-import type { Actions, ItemPrompt, LiveReply, MailThread, Screen } from './live'
+import type { Actions, CancelReply, ItemPrompt, LiveReply, MailThread, Screen } from './live'
 import type { Modules } from './modules'
 import type { Review, ReviewAction, ReviewCommit } from './review'
 import type { Changes, Ops, RunReport } from './ops'
@@ -134,7 +134,7 @@ export function apiActions(base = '/api', get: Fetch = (i, init) => fetch(i, ini
     missionAnswer: (mission, item, verb, text, version) =>
       post<unknown>(`/missions/${id(mission)}/answer`, { item, verb, ...(text.trim() ? { text } : {}), version }),
     missionStop: (mission) => post<unknown>(`/missions/${id(mission)}/stop`),
-    missionCancel: (mission, reason) => post<unknown>(`/missions/${id(mission)}/cancel`, reason ? { reason } : undefined),
+    missionCancel: (mission, reason) => post<CancelReply>(`/missions/${id(mission)}/cancel`, reason ? { reason } : undefined),
     missionMove: (mission, to) => post<unknown>(`/missions/${id(mission)}/move`, typeof to === 'number' ? { to } : { dir: to }),
     missionNext: (mission) => post<unknown>(`/missions/${id(mission)}/next`),
     missionStart: (mission) => post<unknown>(`/missions/${id(mission)}/start`),

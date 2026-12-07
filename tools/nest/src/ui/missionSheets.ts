@@ -1,5 +1,5 @@
 import { ApiError } from '../data/api'
-import type { LiveReply } from '../data/live'
+import type { CancelReply, LiveReply } from '../data/live'
 import type { Mission } from '../data/types'
 import { title } from '../format'
 import type { Confirm } from './Sheet'
@@ -8,7 +8,7 @@ import type { Confirm } from './Sheet'
 
 type MissionActs = {
   missionStop(mission: string): Promise<unknown>
-  missionCancel(mission: string, reason?: string): Promise<unknown>
+  missionCancel(mission: string, reason?: string): Promise<CancelReply>
 }
 
 const short = (id: string) => id.replace(/^\d{8}-/, '')
@@ -21,13 +21,21 @@ export function refused(r: LiveReply): LiveReply {
 
 // Runs one mission call; a 409 refetches first since the view was stale. The error goes
 // back to the sheet.
-async function call(f: () => Promise<unknown>, refresh: () => void) {
+async function call<T>(f: () => Promise<T>, refresh: () => void): Promise<T> {
   try {
-    await f()
+    return await f()
   } catch (e) {
     if (e instanceof ApiError && e.status === 409) refresh()
     throw e
   }
+}
+
+// Cancels a mission. A failed run kill comes back as the sheet's warning: the mission is
+// cancelled, the run may still be alive.
+async function cancel(act: MissionActs, id: string, refresh: () => void): Promise<string | undefined> {
+  const r = await call(() => act.missionCancel(id), refresh)
+  const w = r?.warnings ?? []
+  return w.length ? `Mission cancelled. Its run may still be alive: ${w.join('; ')}. Stop it with crow-runs stop.` : undefined
 }
 
 // Stop on a run of a mission: the main action cancels the mission (its run stops and the
@@ -42,7 +50,7 @@ export function stopMissionRun(o: {
     target: [['mission', short(m.id)], ['run', o.run], ['project', m.project]],
     note: 'Same as crow mission cancel, logged with surface nest. Its commits stay on the run branch. Restart run stops this run only; the mission starts a new one at the next tick.',
     ok: 'Stop and cancel the mission', danger: true,
-    run: async () => { await call(() => act.missionCancel(m.id), refresh); o.done('cancelled'); refresh() },
+    run: async () => { const w = await cancel(act, m.id, refresh); o.done('cancelled'); refresh(); return w },
     alt: { label: 'Restart run', run: async () => { await call(() => act.missionStop(m.id), refresh); o.done('restarted'); refresh() } },
   }
 }
@@ -57,7 +65,7 @@ export function cancelMission(o: { mission: Mission; act: MissionActs; refresh: 
     target: [['mission', short(m.id)], ['project', m.project], ['state', m.state]],
     note: `Same as crow mission cancel. Logged with surface nest.${running ? ' Its commits stay on the run branch.' : ''}`,
     ok: 'Cancel mission', danger: true,
-    run: async () => { await call(() => act.missionCancel(m.id), refresh); o.done(); refresh() },
+    run: async () => { const w = await cancel(act, m.id, refresh); o.done(); refresh(); return w },
   }
 }
 

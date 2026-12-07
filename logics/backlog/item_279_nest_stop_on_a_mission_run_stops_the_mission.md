@@ -2,9 +2,9 @@
 > From version: 1.0.0
 > Schema version: 1.0
 > Status: In progress
-> Understanding: 90%
-> Confidence: 85%
-> Progress: 80%
+> Understanding: 95%
+> Confidence: 90%
+> Progress: 90%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -49,11 +49,20 @@
 - 2026-11-25 (8b05af6, 0472767): Stop on a mission run (Desk and session chat) opens one sheet: "Stop and cancel the mission" calls `POST /missions/{id}/cancel`; "Restart run" calls the existing `/stop` (kills the run, the tick resumes it). Cancel sheet words a running mission. A reply with `ok: false` now throws and stays in the sheet. Go test: cancel on a running mission stops its run and later cancel/stop get 409.
 - 2026-11-25 (b1cff25): session chat picked the first mission that listed the run (an old one in fixtures); it now prefers the running mission (`missionOfRun`). stop-probe reaches the mission run sheet on laptop, inner and phone, both themes; all checks pass. Landed on main.
 - Owner 2026-11-25: a failed run kill during cancel returns its warning and the sheet shows it (mission cancelled, run still alive). Stop is enough on a running mission row; no separate Cancel button.
-- Left: return the kill warning from `POST /missions/{id}/cancel` and show it in the sheet; live repro from Nest on a real running mission (AC1, AC2).
+- 2026-12-03 (3de4c26, ed8952e): `POST /api/missions/{id}/cancel` replies with the mission plus `warnings` (one per live run the kill failed on; key absent on a clean kill). The mission is cancelled either way. Nest: "Stop and cancel the mission" and "Cancel mission" resolve with the warning; the sheet stays open on it (alert line, Close only). Go test `TestCancelReturnsKillWarning`; vitest "a failed run kill on cancel". go test 402, tsc clean, vitest 563 pass.
+- Proven by tests: AC3 (refused or failed action shows in place, kill warning included) and AC4. AC1 and AC2 have code and tests (cancel stops the run and refuses a second cancel or stop; `reqlog.go` logs every write request with its status) but no live proof yet.
+- Left: live repro from Nest on a real running mission after the hub deploys core and Nest (AC1, AC2). Mark Done only once it passes.
+- Live repro (hub, after deploy):
+  1. Dispatch a cheap mission and wait until `crow mission list` shows it running.
+  2. In Nest, Desk: tap Stop on its running row, then "Stop and cancel the mission". The sheet closes (or shows the kill warning with Close).
+  3. AC1: `crow mission show <id>` says cancelled and its run has ended; `crow-runs list` no longer shows the run alive. After the next tick, `crow mission show <id>` is still cancelled with no new run.
+  4. AC2: `journalctl --user -u crow-core.service --since -10min | grep "api POST /api/missions/<id>/cancel 200"` prints one line.
+  5. Repeat steps 1 to 4 from the session chat menu (Stop on the mission run).
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-03T16:42:24.833675+00:00 | cdx | d34f103a40d7449596ab6d84adcd677a | item_279 cancel kill warning | running |  |  |
 | 2026-11-25T10:27:57.900812+00:00 | cdx | 470beddb074d46aaba6bf86687d56146 | nest stop build item_279 | running |  |  |
 | 2026-11-25T09:51:21.811074+00:00 | cdx | b94fd623d5f44fa69c8e2263c7a86d83 | item_279 nest stop | succeeded |  |  |
 

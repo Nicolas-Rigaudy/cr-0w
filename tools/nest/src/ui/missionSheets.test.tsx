@@ -61,6 +61,41 @@ describe('Stop on a mission run (item_279)', () => {
   })
 })
 
+describe('a failed run kill on cancel (item_279)', () => {
+  const warned = (src: ReturnType<typeof fixtureSource>) => ({
+    ...src.actions,
+    missionCancel: async (id: string) => ({ ...(await src.actions.missionCancel(id)), warnings: ['run r1: kill: no such process'] }),
+  })
+
+  it('Stop resolves with the warning; the mission still counts as cancelled', async () => {
+    const { src, m } = await setup()
+    const done = vi.fn()
+    const c = stopMissionRun({ mission: m, run: 'r1', name: 'S1', act: warned(src), refresh: () => {}, done })
+    const w = await c.run()
+    expect(w).toContain('Mission cancelled. Its run may still be alive: run r1: kill: no such process.')
+    expect(done).toHaveBeenCalledWith('cancelled')
+  })
+
+  it('Cancel resolves with the warning too; a clean cancel resolves with nothing', async () => {
+    const { src, m } = await setup()
+    const c = cancelMission({ mission: m, act: warned(src), refresh: () => {}, done: () => {} })
+    expect(await c.run()).toContain('kill: no such process')
+    const fresh = await setup()
+    const clean = cancelMission({ mission: fresh.m, act: fresh.src.actions, refresh: () => {}, done: () => {} })
+    expect(await clean.run()).toBeUndefined()
+  })
+
+  it('the sheet shows the warning with Close only', async () => {
+    const { src, m } = await setup()
+    const c = stopMissionRun({ mission: m, run: 'r1', name: 'S1', act: src.actions, refresh: () => {}, done: () => {} })
+    const html = renderToStaticMarkup(<Sheet c={c} onClose={() => {}} warned="Mission cancelled. Its run may still be alive." />)
+    expect(html).toContain('role="alert">Mission cancelled. Its run may still be alive.</div>')
+    expect(html).toContain('>Close</button>')
+    expect(html).not.toContain('>Restart run</button>')
+    expect(html).not.toContain('>Stop and cancel the mission</button>')
+  })
+})
+
 describe('failed actions show in place (item_279)', () => {
   it('a refused reply throws its message', () => {
     const r = { ok: false, message: 'run r1 is gone', action: 'stop', target: 'r1' } as LiveReply

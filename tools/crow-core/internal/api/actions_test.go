@@ -2,6 +2,8 @@ package api
 
 import (
 	"bytes"
+	"encoding/json"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -187,6 +189,29 @@ func TestCancelRunningStopsItsRun(t *testing.T) {
 		if w := do(t, s, post("/api/missions/"+testfix.Running+p, "")); w.Code != 409 {
 			t.Errorf("%s after cancel: %d %s", p, w.Code, w.Body)
 		}
+	}
+}
+
+// item_279: a failed run kill still cancels the mission and the reply carries the warning.
+func TestCancelReturnsKillWarning(t *testing.T) {
+	s, _, _ := actionServer(t)
+	s.o.Env.StopRun = func(run string) error { return errors.New("kill: no such process") }
+	w := do(t, s, post("/api/missions/"+testfix.Running+"/cancel", ""))
+	if w.Code != 200 {
+		t.Fatalf("cancel: %d %s", w.Code, w.Body)
+	}
+	var rep CancelReply
+	if err := json.Unmarshal(w.Body.Bytes(), &rep); err != nil {
+		t.Fatal(err)
+	}
+	want := "run " + testfix.LiveRun + ": kill: no such process"
+	if rep.ID != testfix.Running || rep.State != "cancelled" || !slices.Equal(rep.Warnings, []string{want}) {
+		t.Errorf("reply = %s %s %q, want cancelled with %q", rep.ID, rep.State, rep.Warnings, want)
+	}
+	// A clean kill sends no warnings key.
+	s, _, _ = actionServer(t)
+	if w := do(t, s, post("/api/missions/"+testfix.Running+"/cancel", "")); strings.Contains(w.Body.String(), "warnings") {
+		t.Errorf("clean cancel has warnings: %s", w.Body)
 	}
 }
 

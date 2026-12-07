@@ -19,33 +19,41 @@ export interface Confirm {
   // item_313: an action that starts work offers an account pick. run gets the picked
   // account (undefined = auto); from is the preset (the run's or session's own account).
   pick?: { from?: string }
-  run: (account?: string) => Promise<void>
+  // A run that resolves with text did its action with a warning (item_279: mission
+  // cancelled, run kill failed): the sheet stays open on it with Close only.
+  run: (account?: string) => Promise<void | string>
   // A second action shown before the main one (item_279: Restart run next to Stop).
-  alt?: { label: string; run: () => Promise<void> }
+  alt?: { label: string; run: () => Promise<void | string> }
 }
 
-export function Sheet({ c, onClose }: { c: Confirm; onClose: () => void }) {
+export function Sheet({ c, onClose, warned = '' }: { c: Confirm; onClose: () => void; warned?: string }) {
   const id = useId()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [warning, setWarning] = useState(warned)
   const first = useRef<HTMLButtonElement>(null)
   const sel = useRef<HTMLSelectElement>(null)
   const opts = pickOf(useAppSnapshot())
   const [account, setAccount] = useState(c.pick?.from ?? '')
   const chosen = opts.find((o) => o.name === account)
   // A batch opens its next confirm in this same sheet: start it fresh, not stuck on "Working…".
-  useEffect(() => { setBusy(false); setError('') }, [c])
+  useEffect(() => { setBusy(false); setError(''); setWarning(warned) }, [c, warned])
   useEffect(() => {
     first.current?.focus()
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !busy) onClose() }
     addEventListener('keydown', key)
     return () => removeEventListener('keydown', key)
   }, [busy, onClose])
-  const go = (run: (account?: string) => Promise<void>) => async () => {
+  const go = (run: (account?: string) => Promise<void | string>) => async () => {
     setBusy(true)
     setError('')
     try {
-      await run(c.pick ? account || undefined : undefined)
+      const w = await run(c.pick ? account || undefined : undefined)
+      if (typeof w === 'string' && w) {
+        setWarning(w)
+        setBusy(false)
+        return
+      }
       onClose()
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -77,12 +85,17 @@ export function Sheet({ c, onClose }: { c: Confirm; onClose: () => void }) {
         {chosen?.live && <div className="sub">{chosen.name} has a live session: this opens a second one.</div>}
         <div className="sub">{c.note}</div>
         {error && <div className="err" role="alert">{error}</div>}
+        {warning && <div className="err" role="alert">{warning}</div>}
         <div className="btns">
-          <button ref={first} type="button" className="btn" onClick={onClose} disabled={busy}>Cancel</button>
-          {c.alt && <button type="button" className="btn" onClick={go(c.alt.run)} disabled={busy}>{c.alt.label}</button>}
-          <button type="button" className={`btn ${c.danger ? 'xx' : 'p'}`} onClick={go(c.run)} disabled={busy} aria-busy={busy}>
-            {busy ? 'Working…' : c.ok}
-          </button>
+          {warning
+            ? <button ref={first} type="button" className="btn p" onClick={onClose}>Close</button>
+            : <>
+              <button ref={first} type="button" className="btn" onClick={onClose} disabled={busy}>Cancel</button>
+              {c.alt && <button type="button" className="btn" onClick={go(c.alt.run)} disabled={busy}>{c.alt.label}</button>}
+              <button type="button" className={`btn ${c.danger ? 'xx' : 'p'}`} onClick={go(c.run)} disabled={busy} aria-busy={busy}>
+                {busy ? 'Working…' : c.ok}
+              </button>
+            </>}
         </div>
       </div>
     </>
