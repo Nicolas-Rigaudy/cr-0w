@@ -5,6 +5,9 @@
   crow-mrs show REPO REF     {files: [{path, add, del, diff}], threads: [{id, author, at, path, line, body, resolved,
                              resolved_by, resolved_at, replies: [{author, at, body}]}], history: [{at, who, kind, text,
                              commits?}], findings: [...]}
+  crow-mrs show REPO REF --forge   files, threads and history only (the forge calls)
+  crow-mrs show REPO REF --local   findings, review, apply, findings_file and end (the owner's review end event or
+                             null), no forge call. crow-core caches --forge per MR head and merges --local on each open.
 
 A reviewer row carries reviewed {as, at} while the head is the one the owner ended a review on, and rereview
 {as, at, head} once the author pushed after it. history lists what happened on the MR, oldest first: pushes,
@@ -191,7 +194,7 @@ def gitlab_rows(projs, call=api):
         r = row(p, "gitlab", mr["iid"], title=mr["title"], author=mr["author"]["username"], role=role,
                 draft=bool(mr.get("draft")), pipeline=pipeline_state((detail.get("head_pipeline") or {}).get("status")),
                 updated=mr["updated_at"], created=mr["created_at"], branch=mr["source_branch"], target=mr["target_branch"],
-                url=mr["web_url"], threads_open=0, threads_resolved=0)
+                url=mr["web_url"], head=mr.get("sha") or "", threads_open=0, threads_resolved=0)
         th = gitlab_threads(call(["glab", "api", f"{base}/discussions?per_page=100"]))
         r["threads_open"] = sum(not t["resolved"] for t in th)
         r["threads_resolved"] = sum(t["resolved"] for t in th)
@@ -306,7 +309,7 @@ def github_rows(projs, call=api):
         r = row(p, "github", number, title=pr["title"], author=author, role=role, draft=bool(pr.get("isDraft")),
                 pipeline=github_pipeline(view.get("statusCheckRollup")), updated=pr["updatedAt"], created=pr["createdAt"],
                 branch=view.get("headRefName", ""), target=view.get("baseRefName", ""), url=pr["url"],
-                threads_open=0, threads_resolved=0)
+                head=view.get("headRefOid") or "", threads_open=0, threads_resolved=0)
         th = github_threads_call(repo, number, call)
         r["threads_open"] = sum(not t["resolved"] for t in th)
         r["threads_resolved"] = sum(t["resolved"] for t in th)
@@ -446,19 +449,37 @@ def sync_review(repo, number):
         return None
 
 
-def show(projs, repo, number, gl=gitlab_show, gh=github_show):
+def forge_show(projs, repo, number, gl=gitlab_show, gh=github_show):
+    """The forge part of show: files, threads and history as the forge has them."""
     p = next((p for p in projs if p["remote"] == repo), None)
     if not p:
         raise SystemExit(f"crow-mrs: {repo} is not a registered remote")
-    out = (gl if p["forge"] == "gitlab" else gh)(repo, number)
+    return (gl if p["forge"] == "gitlab" else gh)(repo, number)
+
+
+def local_show(repo, number):
+    """The local part of show: findings, review and apply runs, findings file and the owner's review end event."""
     found, run, applied, mode = findings(repo, number)
     fin = review_end(repo, number)
+    end = None
     if fin:
-        ev = {"at": fin["at"], "who": "you", "kind": "end", "head": (fin.get("head") or "")[:8],
-              "text": "approved" if fin.get("as") == "approved" else "ended your review: wait on the author"}
-        out["history"] = sorted([*(out.get("history") or []), ev], key=lambda e: e["at"])
-    return {**out, "findings": found, "review": {**run, "mode": mode} if run else run, "apply": applied,
-            "findings_file": findings_file(repo, number) if found else ""}
+        end = {"at": fin["at"], "who": "you", "kind": "end", "head": (fin.get("head") or "")[:8],
+               "text": "approved" if fin.get("as") == "approved" else "ended your review: wait on the author"}
+    return {"findings": found, "review": {**run, "mode": mode} if run else run, "apply": applied,
+            "findings_file": findings_file(repo, number) if found else "", "end": end}
+
+
+def merge(forge, local):
+    """The forge and local parts as one show reply. crow-core merges the same way (api/review_cache.go)."""
+    out, local = dict(forge), dict(local)
+    end = local.pop("end", None)
+    if end:
+        out["history"] = sorted([*(out.get("history") or []), end], key=lambda e: e["at"])
+    return {**out, **local}
+
+
+def show(projs, repo, number, gl=gitlab_show, gh=github_show):
+    return merge(forge_show(projs, repo, number, gl, gh), local_show(repo, number))
 
 
 CACHE_TTL = 60  # the deck polls MRs every 60 s
@@ -496,6 +517,10 @@ def main(argv):
         sys.stdout.write(cached_list("-f" in argv[1:]))
     elif argv[:1] == ["show"] and len(argv) == 3:
         json.dump({"schema": crow_lib.SCRIPT_SCHEMA, **show(projects(), argv[1], argv[2].lstrip("!#"))}, sys.stdout)
+    elif argv[:1] == ["show"] and len(argv) == 4 and argv[3] == "--forge":
+        json.dump({"schema": crow_lib.SCRIPT_SCHEMA, **forge_show(projects(), argv[1], argv[2].lstrip("!#"))}, sys.stdout)
+    elif argv[:1] == ["show"] and len(argv) == 4 and argv[3] == "--local":
+        json.dump({"schema": crow_lib.SCRIPT_SCHEMA, **local_show(argv[1], argv[2].lstrip("!#"))}, sys.stdout)
     else:
         sys.exit(__doc__)
 

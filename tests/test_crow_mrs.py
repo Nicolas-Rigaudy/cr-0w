@@ -162,3 +162,33 @@ def test_reviewed_holds_while_the_head_is_the_one_reviewed(tmp_path, monkeypatch
     assert mod.reviewed("grp/demo-service", 6, "abc") == {"reviewed": {"as": "approved", "at": "2026-12-01T10:00:00Z"}}
     assert mod.reviewed("grp/demo-service", 6, "new") == {"rereview": {"as": "approved", "at": "2026-12-01T10:00:00Z", "head": "abc"}}
     assert mod.reviewed("grp/demo-service", 7, "abc") == {}
+
+
+def test_show_is_the_forge_part_merged_with_the_local_part(tmp_path, monkeypatch):
+    import json
+    mod = load()
+    monkeypatch.setattr(mod.crow_lib, "machine_dir", lambda home: tmp_path)
+    (tmp_path / "reviews").mkdir()
+    (tmp_path / "reviews" / "grp_demo-service-5.json").write_text(json.dumps(
+        {"findings": [{"id": "f1"}], "run": {"state": "done"}, "mode": "peer",
+         "finished": {"as": "waiting", "at": "2026-10-29T10:30:00Z", "head": "abcdef0123"}}))
+    forge = {"files": [], "threads": [], "history": [{"at": "2026-10-29T10:00:00Z", "kind": "push"},
+                                                    {"at": "2026-10-29T11:00:00Z", "kind": "comment"}]}
+    local = mod.local_show("grp/demo-service", "5")
+    assert local["end"] == {"at": "2026-10-29T10:30:00Z", "who": "you", "kind": "end", "head": "abcdef01",
+                            "text": "ended your review: wait on the author"}
+    out = mod.merge(forge, local)
+    assert [e["kind"] for e in out["history"]] == ["push", "end", "comment"]
+    assert "end" not in out and out["findings"] == [{"id": "f1"}] and out["review"]["mode"] == "peer"
+    assert mod.show(PROJS, "grp/demo-service", "5", gl=lambda r, n: forge) == out
+    assert mod.local_show("grp/demo-service", "6")["end"] is None
+
+
+def test_rows_carry_the_head_sha():
+    def call(cmd):
+        out = gitlab_call(cmd)
+        if cmd[2].startswith("merge_requests?"):
+            return [{**mr, "sha": "c0ffee"} for mr in out]
+        return out
+    assert {r["head"] for r in load().gitlab_rows(PROJS, call=call)} == {"c0ffee"}
+    assert {r["head"] for r in load().github_rows(PROJS, call=github_call)} == {""}
