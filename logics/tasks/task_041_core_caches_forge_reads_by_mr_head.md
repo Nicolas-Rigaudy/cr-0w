@@ -1,4 +1,4 @@
-## task_040_core_caches_forge_reads_by_mr_head - Core caches forge reads by MR head
+## task_041_core_caches_forge_reads_by_mr_head - Core caches forge reads by MR head
 > From version: 1.0.0
 > Schema version: 1.0
 > Status: Done
@@ -32,8 +32,8 @@
 - AC3: Go tests for hit, miss on head change, invalidate on act.
 
 # Plan
-- [ ] Use `python3 -m logics_manager flow progress task task_040_core_caches_forge_reads_by_mr_head.md --progress <n>%` during multi-wave work.
-- [ ] Run `python3 -m logics_manager flow finish task task_040_core_caches_forge_reads_by_mr_head.md` after implementation.
+- [ ] Use `python3 -m logics_manager flow progress task task_041_core_caches_forge_reads_by_mr_head.md --progress <n>%` during multi-wave work.
+- [ ] Run `python3 -m logics_manager flow finish task task_041_core_caches_forge_reads_by_mr_head.md` after implementation.
 
 # Validation
 - (no validation recorded yet)
