@@ -8,6 +8,7 @@
 > Complexity: Low
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-07 10:14:08
 
 # AI Context
 - Summary: The core tick started plan mission nest-desk-bugs on an account outside the dispatch policy. Mission account choice must follow the same policy as crow dispatch.
@@ -41,3 +42,7 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# AC Traceability
+- request-AC1 -> This backlog slice. Proof deferred to slice closeout.
+- request-AC2 -> This backlog slice. Proof deferred to slice closeout.

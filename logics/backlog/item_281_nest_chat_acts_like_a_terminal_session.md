@@ -8,6 +8,7 @@
 > Complexity: High
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-07 10:14:08
 
 # AI Context
 - Summary: The butler chat runs on Sonnet with only a few core MCP tools and a short persona. It cannot read files, run crow scripts or see what the hub session sees, so the owner goes back to the terminal. Bring the chat close to a hub session within the hub rules.
@@ -43,3 +44,7 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# AC Traceability
+- request-AC1 -> This backlog slice. Proof deferred to slice closeout.
+- request-AC2 -> This backlog slice. Proof deferred to slice closeout.

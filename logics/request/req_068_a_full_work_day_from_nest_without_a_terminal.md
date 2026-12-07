@@ -7,6 +7,7 @@
 > Complexity: High
 > Theme: General
 > Reminder: Update status/understanding/confidence and linked backlog/task references when you edit this doc.
+> Indicators reviewed: 2026-12-07 10:14:24
 
 # AI Context
 - Summary: The owner tried a day with Nest only (2026-11-25) and went back to the terminal after 30 minutes. The butler chat relaunched a stale request, could not cancel it, and Stop in Nest did nothing. This request covers what Nest needs so a work day runs without a terminal.

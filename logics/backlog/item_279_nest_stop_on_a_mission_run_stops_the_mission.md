@@ -1,14 +1,14 @@
 ## item_279_nest_stop_on_a_mission_run_stops_the_mission - Nest Stop on a mission run stops the mission
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 95%
 > Confidence: 90%
-> Progress: 90%
+> Progress: 100%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
-> Indicators reviewed: 2026-11-25 11:02:00
+> Indicators reviewed: 2026-12-07 10:14:25
 
 # AI Context
 - Summary: Stop in Nest on a mission run did nothing (2026-11-25, no event logged), and mission Stop only kills the run before the tick resumes it. Make Stop end the mission and find why the press never reached core.
@@ -38,8 +38,9 @@
 - AC4: Tests for the sheet and the handler; tsc, vitest and go test pass.
 
 # Links
-- Request: `req_068_a_full_work_day_from_nest_without_a_terminal`.
+- Request: `req_068_a_full_work_day_from_nest_without_a_terminal`
 
+- Primary task(s): `task_027_nest_stop_on_a_mission_run_stops_the_mission`
 # Priority
 - Priority: High
 - Rationale: an unstoppable run costs budget and sends the owner back to the terminal.
@@ -51,8 +52,9 @@
 - Owner 2026-11-25: a failed run kill during cancel returns its warning and the sheet shows it (mission cancelled, run still alive). Stop is enough on a running mission row; no separate Cancel button.
 - 2026-12-03 (3de4c26, ed8952e): `POST /api/missions/{id}/cancel` replies with the mission plus `warnings` (one per live run the kill failed on; key absent on a clean kill). The mission is cancelled either way. Nest: "Stop and cancel the mission" and "Cancel mission" resolve with the warning; the sheet stays open on it (alert line, Close only). Go test `TestCancelReturnsKillWarning`; vitest "a failed run kill on cancel". go test 402, tsc clean, vitest 563 pass.
 - Proven by tests: AC3 (refused or failed action shows in place, kill warning included) and AC4. AC1 and AC2 have code and tests (cancel stops the run and refuses a second cancel or stop; `reqlog.go` logs every write request with its status) but no live proof yet.
-- Left: live repro from Nest on a real running mission after the hub deploys core and Nest (AC1, AC2). Mark Done only once it passes.
+- Live proof 2026-12-07 (merged to main, core restarted, Nest built): test mission 20261207-research-stoptest, Desk run row Stop then "Stop and cancel the mission" in live Nest. AC1: mission cancelled, run 63e56b20 ended, still cancelled with 1 run after the next tick. AC2: core log `api POST /api/missions/20261207-research-stoptest/cancel 200 254ms`.
 - Live repro (hub, after deploy):
+- Task `task_027_nest_stop_on_a_mission_run_stops_the_mission` was finished via `logics-manager flow finish task` on 2026-12-07.
   1. Dispatch a cheap mission and wait until `crow mission list` shows it running.
   2. In Nest, Desk: tap Stop on its running row, then "Stop and cancel the mission". The sheet closes (or shows the kill warning with Close).
   3. AC1: `crow mission show <id>` says cancelled and its run has ended; `crow-runs list` no longer shows the run alive. After the next tick, `crow mission show <id>` is still cancelled with no new run.
@@ -68,3 +70,7 @@
 
 # Tasks
 - `task_027_nest_stop_on_a_mission_run_stops_the_mission`
+
+# AC Traceability
+- request-AC1 -> This backlog slice. Proof: covers the stop part of the no-terminal day (Stop from Nest, no crow-runs stop needed), live check 2026-12-07; the full day stays open on req_068.
+- request-AC2 -> This backlog slice. Proof: live Nest Desk Stop on mission 20261207-research-stoptest on 2026-12-07; mission cancelled, run ended, stayed cancelled after the next tick, core logged cancel 200.

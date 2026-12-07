@@ -26,7 +26,7 @@ Agreed with the owner on 2026-12-01 (item_325). Milestones are ordered by goal a
 - Goal: nothing left In progress.
 - Scope: `item_332_nest_chat_and_asks_update_as_fast_as_the_terminal` (AC2/AC3), `req_071_nest_mrs_review_flow_and_visible_session_starts` `item_298_session_start_fails_loudly_and_opens_on_desk` + `item_286_nest_mrs_follow_ups_review_through_crow_review_run_key_hints_rerun_ci`, `item_279_nest_stop_on_a_mission_run_stops_the_mission`, `req_072_nest_gundam_theme_with_system_light_and_dark` `item_310_nest_modern_and_cyber_themes_on_the_design_system`, `item_213_token_optimization_pass_two_cheaper_dispatched_runs_and_hub`, `item_219_design_sessions_survive_compaction`, `item_029_trim_hub_start_context_and_fix_per_model_usage`, `item_246_desk_rework_for_day_to_day_use_with_the_butler_rail`, `item_249_nest_feels_smooth_on_every_screen`, `req_057_nest_on_the_laptop_replaces_the_owner_s_terminals` `item_190_laptop_missions_from_the_approved_missions_board`.
 - Exit signal: `logics-manager status` lists none of these In progress.
-- Progress: 0/14 closed
+- Progress: 1/14 closed
 
 ## 3 - Butler polish (Next)
 - Goal: the butler chat answers clearly and fails visibly.
@@ -73,4 +73,4 @@ Agreed with the owner on 2026-12-01 (item_325). Milestones are ordered by goal a
   - `req_073_nest_shows_what_needs_doing_per_project_unfinished_work_included`: Nest shows what needs doing per project, unfinished work included
   - `req_081_lower_crow_background_cpu`: Lower crow background CPU on the laptop
 - Exit signal: each request is pulled into a numbered milestone before it starts.
-- Progress: 0/31 closed
+- Progress: 0/32 closed

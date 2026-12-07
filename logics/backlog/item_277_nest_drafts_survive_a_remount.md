@@ -8,6 +8,7 @@
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-07 10:14:08
 
 # AI Context
 - Summary: Text typed in the butler chat, the session chat or the Desk boxes is lost when the component remounts (window crosses 1200px, Home and back, tab change). Keep drafts per box in sessionStorage.
@@ -53,3 +54,7 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# AC Traceability
+- request-AC1 -> This backlog slice. Proof deferred to slice closeout.
+- request-AC2 -> This backlog slice. Proof deferred to slice closeout.

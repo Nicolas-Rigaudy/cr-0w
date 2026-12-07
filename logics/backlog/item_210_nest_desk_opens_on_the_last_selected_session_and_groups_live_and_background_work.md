@@ -8,7 +8,7 @@
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
-> Indicators reviewed: 2026-11-25 10:46:33
+> Indicators reviewed: 2026-12-07 10:14:08
 
 # AI Context
 - Summary: Returning to Desk jumps to the first background run. Desk forgets the pick on every tab change and its default puts runs first. Remember the last pick per device; else open the top interactive session; never default to a background run.
@@ -56,3 +56,7 @@
 
 # Tasks
 - `task_028_nest_desk_opens_on_the_last_selected_session_and_groups_live_and_background_work`
+
+# AC Traceability
+- request-AC1 -> This backlog slice. Proof deferred to slice closeout.
+- request-AC2 -> This backlog slice. Proof deferred to slice closeout.

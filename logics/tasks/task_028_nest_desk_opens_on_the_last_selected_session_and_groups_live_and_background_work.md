@@ -9,7 +9,7 @@
 > Theme: Implementation delivery
 > Reminder: Update status/understanding/confidence/progress and linked request/backlog references when you edit this doc.
 > Owner: crow
-> Indicators reviewed: 2026-11-25 10:46:33
+> Indicators reviewed: 2026-12-07 10:14:08
 
 # AI Context
 - Summary: (unfilled: replace before this doc is used)
@@ -61,3 +61,7 @@
 - vitest 279 tests pass, tsc clean.
 - `SHOTS_PORT=4391 node tools/nest/scripts/desk-pick-check.mjs`: cleared storage picks a session (not a run), Ops and back keeps the pick, reload on a run keeps the run. 5/5 PASS.
 - Desk shots: vault CR-0W/Research/nest-desk/pick-2026-11-25/.
+
+# AC Traceability
+- request-AC1 -> This task. Proof deferred to slice closeout.
+- request-AC2 -> This task. Proof deferred to slice closeout.
