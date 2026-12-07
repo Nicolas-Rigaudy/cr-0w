@@ -1,13 +1,14 @@
 ## item_379_core_caches_forge_reads_by_mr_head - Core caches forge reads by MR head
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
-> Understanding: 85%
-> Confidence: 75%
-> Progress: 0%
+> Status: In progress
+> Understanding: 95%
+> Confidence: 90%
+> Progress: 80%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-07 15:29:55
 
 # AI Context
 - Summary: crow-core caches crow-mrs show (diff, threads) per MR and only re-reads the forge when the MR head or its updated time changes.
@@ -52,7 +53,17 @@
 
 # Notes
 - Planned 2026-12-07 from the owner's feedback on Nest speed.
+- Built 2026-12-07 on branch core-mr-cache (d94c227, 4c1aba1):
+  - `crow-mrs show REPO N --forge` reads files, threads and history; `--local` reads findings, runs and the review end event with no forge call. Plain `show` is unchanged.
+  - MR rows carry `head` (GitLab `sha`, GitHub `headRefOid`), already in the list replies.
+  - core keys the forge part on head and updated from the mrs section, merges `--local` on every open, drops the entry after `/api/reviews/act` and ignores a forge read that started before the drop. An MR missing from the list is never cached.
+  - Pushes and comments by others show once the mrs section refreshes (60 s script cache, 120 s core TTL).
+- Validation: `go vet ./...`, `go test ./...` (415 passed), `pytest tests/test_crow_mrs.py tests/test_script_contract.py tests/test_folder_projects.py` (64 passed).
+- Open time: before 2.9 s (crow-mrs show, measured 2026-12-07). After: to measure through the tailnet URL once core is deployed (the run had no curl or script permission). Expected on a hit: one `--local` call, about 0.1 to 0.2 s.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# Tasks
+- `task_040_core_caches_forge_reads_by_mr_head`

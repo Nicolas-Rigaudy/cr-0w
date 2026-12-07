@@ -120,18 +120,32 @@ func TestReviewErrorPassthrough(t *testing.T) {
 	}
 }
 
-// show and actions answer the script's JSON as is; an error is its text with a non-2xx status.
+// show merges the forge and local parts; actions and commit answer the script's JSON as is;
+// an error is its text with a non-2xx status.
 func TestReviewReadsPassJSON(t *testing.T) {
-	doc := `{"schema":1,"findings":[{"id":"f1","state":"pending"}],"review":{"state":"done","mode":"peer"},"apply":null}`
+	forge := `{"schema":1,"files":[],"threads":[],"history":[{"at":"2026-12-01T09:00:00Z","kind":"push"},{"at":"2026-12-01T11:00:00Z","kind":"comment"}]}`
+	local := `{"schema":1,"findings":[{"id":"f1","state":"pending"}],"review":{"state":"done","mode":"peer"},"apply":null,"findings_file":"",
+		"end":{"at":"2026-12-01T10:00:00Z","who":"you","kind":"end"}}`
 	s, calls, log := liveServer(t, func(c scriptCall) ([]byte, error) {
+		if c.Name == "crow-mrs" && c.Args[len(c.Args)-1] == "--forge" {
+			return []byte(forge), nil
+		}
 		if c.Name == "crow-mrs" {
-			return []byte(doc), nil
+			return []byte(local), nil
 		}
 		return []byte(`[{"id":"post-f1","hash":"0a1b2c3d4e5f"}]`), nil
 	})
 	w := do(t, s, call{path: "/api/reviews?repo=grp/demo&number=12"})
-	if w.Code != 200 || w.Body.String() != doc {
-		t.Errorf("show: status %d %s", w.Code, w.Body)
+	var got map[string]any
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &got) != nil {
+		t.Fatalf("show: status %d %s", w.Code, w.Body)
+	}
+	kinds := []string{}
+	for _, e := range got["history"].([]any) {
+		kinds = append(kinds, e.(map[string]any)["kind"].(string))
+	}
+	if _, has := got["end"]; has || !reflect.DeepEqual(kinds, []string{"push", "end", "comment"}) || len(got["findings"].([]any)) != 1 {
+		t.Errorf("show merged %s", w.Body)
 	}
 	w = do(t, s, post("/api/reviews/actions", `{"repo":"grp/demo","number":12}`))
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"hash":"0a1b2c3d4e5f"`) {
@@ -141,10 +155,10 @@ func TestReviewReadsPassJSON(t *testing.T) {
 	if w.Code != 200 {
 		t.Errorf("commit: status %d %s", w.Code, w.Body)
 	}
-	want := [][]string{{"show", "grp/demo", "12"}, {"actions", "grp/demo", "12"}, {"commit", "grp/demo", "12"}}
-	if len(*calls) != 3 || !reflect.DeepEqual((*calls)[0].Args, want[0]) || !reflect.DeepEqual((*calls)[1].Args, want[1]) ||
-		!reflect.DeepEqual((*calls)[2].Args, want[2]) {
-		t.Errorf("calls %+v", *calls)
+	want := [][]string{{"show", "grp/demo", "12", "--forge"}, {"show", "grp/demo", "12", "--local"},
+		{"actions", "grp/demo", "12"}, {"commit", "grp/demo", "12"}}
+	if got := callArgs(*calls); !reflect.DeepEqual(got, want) {
+		t.Errorf("calls %+v", got)
 	}
 	if evs := logLines(t, log); len(evs) != 0 {
 		t.Errorf("reads logged %+v", evs)
