@@ -1,10 +1,10 @@
 ## item_379_core_caches_forge_reads_by_mr_head - Core caches forge reads by MR head
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 95%
 > Confidence: 90%
-> Progress: 80%
+> Progress: 100%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -60,6 +60,7 @@
   - Pushes and comments by others show once the mrs section refreshes (60 s script cache, 120 s core TTL).
 - Validation: `go vet ./...`, `go test ./...` (415 passed), `pytest tests/test_crow_mrs.py tests/test_script_contract.py tests/test_folder_projects.py` (64 passed).
 - Open time: before 2.9 s (crow-mrs show, measured 2026-12-07). After: to measure through the tailnet URL once core is deployed (the run had no curl or script permission). Expected on a hit: one `--local` call, about 0.1 to 0.2 s.
+- Task `task_041_core_caches_forge_reads_by_mr_head` was finished via `logics-manager flow finish task` on 2026-12-07.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |

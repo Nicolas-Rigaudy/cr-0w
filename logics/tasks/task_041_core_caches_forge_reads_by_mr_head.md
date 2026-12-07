@@ -1,10 +1,10 @@
 ## task_040_core_caches_forge_reads_by_mr_head - Core caches forge reads by MR head
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 80%
+> Progress: 100%
 > Complexity: Medium
 > Theme: Implementation delivery
 > Reminder: Update status/understanding/confidence/progress and linked request/backlog references when you edit this doc.
@@ -18,10 +18,10 @@
 - Skip when: (unfilled: replace before this doc is used)
 
 # Definition of Done (DoD)
-- [ ] The backlog scope is implemented.
-- [ ] Acceptance criteria are covered.
-- [ ] Validation passes.
-- [ ] Meaningful waves followed ADR 009: affected docs updated and the repo left commit-ready without automatic commits.
+- [x] The backlog scope is implemented.
+- [x] Acceptance criteria are covered.
+- [x] Validation passes.
+- [x] Meaningful waves followed ADR 009: affected docs updated and the repo left commit-ready without automatic commits.
 
 # Backlog
 - `item_379_core_caches_forge_reads_by_mr_head`
@@ -37,9 +37,14 @@
 
 # Validation
 - (no validation recorded yet)
+- Finish workflow executed on 2026-12-07.
+- Linked backlog/request close verification passed.
 
 # Report
-- Not started.
+- 2026-12-07 merged (0deffcb) and deployed. Review !257 through the tailnet URL: first open 10.2 s cold after restart, one 3.2 s miss while the MR list refreshed, then 0.10-0.18 s over 8 repeat opens (before 2.9 s). Target under 200 ms met.
+- Finished on 2026-12-07.
+- Linked backlog item(s): `item_379_core_caches_forge_reads_by_mr_head`
+- Related request(s): `req_083_nest_answers_every_action_at_once`
 
 # Links
 - Request: `req_083_nest_answers_every_action_at_once`
