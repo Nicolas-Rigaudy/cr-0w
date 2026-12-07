@@ -40,10 +40,13 @@ Owner feedback 2026-12-07, after picking the item_222 fold layout (ask 20261207-
 - One "Choose X" per option card; the note field stays; the chosen card shows "Picked" with Undo for a few seconds, then sends.
 - Answered view: decision banner (picked letter, label, time, note), boards stay viewable, no Pick buttons.
 
+# Decision
+- 2026-12-07, ask 20261207-141009-c7a85e: option A, zoom shows one board at a time with letter tabs and arrows. Owner note: no Choose or Pick button, the selection is the pick. Boards: vault `Research/nest-inbox/req082/`.
+
 # Acceptance criteria
 - AC1: Clicking a board image zooms it; nothing flips on click.
 - AC2: From the zoom view the owner can switch to any other option and its scenario, and choose it, without closing the view.
-- AC3: Choosing an option is one action (no separate select then Pick); a short undo window replaces the confirm step.
+- AC3: Selecting an option is the pick (no Choose or Pick button); a short undo window replaces the confirm step.
 - AC4: An answered ask shows the decision and no pick controls; reopening it never offers Pick again.
 - AC5: Two-option asks show both boards at once on the laptop.
 - AC6: Mouse only works end to end; overflow scrolls; phone keeps a usable read-only view.
@@ -70,7 +73,7 @@ Owner feedback 2026-12-07, after picking the item_222 fold layout (ask 20261207-
 - `tools/nest/src/ui/ImageViewer.tsx`
 
 # Backlog
-- none
+- `item_381_inbox_board_asks_zoom_one_at_a_time_selecting_is_the_pick`
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
