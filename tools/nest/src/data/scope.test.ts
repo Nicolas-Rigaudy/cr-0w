@@ -235,9 +235,9 @@ describe('scoped snapshot', () => {
     expect(w.sections.accounts).toBe(s.sections.accounts)
     const live = heroLiveOf(w.sections)
     expect(live.registry.map((p) => p.name)).toEqual(['cr-0w', 'lambda', 'infra'])
-    expect(live.agents.map((a) => a.pid)).toEqual([4242, 5252, 7171])
+    expect(live.agents.map((a) => a.pid)).toEqual([4242, 5252, 7272, 7171])
     expect(live.parked.map((r) => r.project)).toEqual(['infra'])
-    expect(heroLiveOf(s.sections).agents.length).toBe(5)
+    expect(heroLiveOf(s.sections).agents.length).toBe(6)
   })
 
   it('shows Today mail as work mail: under work tagged, under perso none, under all both', async () => {

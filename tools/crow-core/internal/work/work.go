@@ -201,9 +201,10 @@ func Build(in Input) []contract.WorkItem {
 				it.WaitS = secs(int64(s))
 			}
 		}
-		// A session that finished its turn sits idle at its prompt: done, never needs.
+		// A session that finished its turn sits idle at its prompt: idle, never needs, and
+		// done only once it closes and leaves the feed (item_373).
 		if st := str(a, "state"); kind == contract.WorkSession && (st == "idle" || st == "done") {
-			it.State, it.Why = "done", "idle"
+			it.State, it.Why = "idle", "idle at its prompt"
 		}
 		// A session that posted a crow ask waits on the owner even when idle at its prompt.
 		if kind == contract.WorkSession && it.State != "needs" {
@@ -396,7 +397,7 @@ func (b *builder) mission(m contract.Mission) contract.WorkItem {
 }
 
 // linkedMission maps a linked mission: its state is the most urgent state of the work
-// linked to it (failed > needs > working > sleeping > queued), done once all of it is
+// linked to it (failed > needs > working > sleeping > queued > idle), done once all of it is
 // done. A failure counts only while no newer work exists: after it, the state rolls up
 // from the newer work alone. An open inbox ask still makes it needs. With no work in
 // sight it is done since its last linked work ended, so it leaves the feed DoneFor later.

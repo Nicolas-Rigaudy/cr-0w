@@ -23,7 +23,7 @@ import { budgetWatch, tablePref } from './budget'
 // while the hero is off screen, the tab is hidden or the window has lost focus.
 
 type RGB = [number, number, number]
-const VARS: Record<UiState, string> = { needs: '--c-n', working: '--c-w', failed: '--c-f', sleeping: '--c-s', queued: '--c-q', done: '--c-d' }
+const VARS: Record<UiState, string> = { needs: '--c-n', working: '--c-w', failed: '--c-f', sleeping: '--c-s', queued: '--c-q', idle: '--c-i', done: '--c-d' }
 const PULSE_MS = 2400
 const PULSE_FRAME_MS = 100
 // With the live head the table no longer draws head glyphs, so its idle tick can run at 15 fps.
@@ -58,7 +58,7 @@ function readPalette(el: Element): Palette {
     return m ? [+m[0], +m[1], +m[2]] : fb
   }
   const state = {} as Record<UiState, RGB>
-  const FB: Record<UiState, RGB> = { needs: [255, 184, 0], working: [46, 242, 255], failed: [255, 46, 99], sleeping: [111, 134, 184], queued: [138, 160, 200], done: [95, 120, 168] }
+  const FB: Record<UiState, RGB> = { needs: [255, 184, 0], working: [46, 242, 255], failed: [255, 46, 99], sleeping: [111, 134, 184], queued: [138, 160, 200], idle: [120, 136, 168], done: [95, 120, 168] }
   for (const k of Object.keys(VARS) as UiState[]) state[k] = rgb(VARS[k], FB[k])
   return { ring: rgb('--c-w', [79, 195, 255]), dim: rgb('--dim', [95, 120, 168]), fg: rgb('--fg', [216, 230, 255]), accent: rgb('--accent', [192, 92, 255]), quiet: rgb('--c-quiet', [168, 140, 255]), state }
 }

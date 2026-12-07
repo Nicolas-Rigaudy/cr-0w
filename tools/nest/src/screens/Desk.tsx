@@ -518,12 +518,12 @@ function Launcher({ d }: { d: D }) {
 
 function Summary({ p }: { p: Panes }) {
   const s = summaryOf(p)
-  return <span className="sum"><span className={s.needs ? 'c-n' : undefined}><span className="n">{s.needs}</span> need you</span><Sep /><span className="n">{s.moving}</span> moving<Sep /><span className="n">{s.queued}</span> queued</span>
+  return <span className="sum"><span className={s.needs ? 'c-n' : undefined}><span className="n">{s.needs}</span> need you</span><Sep /><span className="n">{s.moving}</span> moving<Sep /><span className="n">{s.idle}</span> idle<Sep /><span className="n">{s.queued}</span> queued</span>
 }
 
 // ---- panes ----
 const EMPTY: Record<PaneId, string> = {
-  needs: 'Nothing waits on you.', moving: 'Nothing runs.', queued: 'Nothing queued.', done: 'Nothing finished yet.',
+  needs: 'Nothing waits on you.', moving: 'Nothing runs.', idle: 'No session at its prompt.', queued: 'Nothing queued.', done: 'Nothing finished yet.',
 }
 
 // Kind icon of a unit; data-tag carries its text tag for themes that show tags (gundam).
@@ -726,7 +726,7 @@ function Detail({ d, w, phone }: { d: D; w: WorkItem; phone?: boolean }) {
     </div>
   )
   if (phone) return inner
-  return <Deck n={5} title={w.title} cls="p-detail" on={d.focus === 'detail'} aside={<span>{w.project} · {KIND_LABEL[w.kind].toLowerCase()}</span>}>{inner}</Deck>
+  return <Deck n={PANE_IDS.length + 1} title={w.title} cls="p-detail" on={d.focus === 'detail'} aside={<span>{w.project} · {KIND_LABEL[w.kind].toLowerCase()}</span>}>{inner}</Deck>
 }
 
 
@@ -743,7 +743,7 @@ function DeskLaptop({ d }: { d: D }) {
         <div className="mpanes">{PANE_IDS.map((id) => <Pane key={id} d={d} id={id} />)}</div>
         {d.unit
           ? <Detail d={d} w={d.unit} />
-          : <Deck n={5} title="Detail" cls="p-detail"><div className="empty dim">Nothing on the desk. Launch a task above.</div></Deck>}
+          : <Deck n={PANE_IDS.length + 1} title="Detail" cls="p-detail"><div className="empty dim">Nothing on the desk. Launch a task above.</div></Deck>}
       </div>
       <LastReply d={d} />
     </div>
@@ -753,7 +753,7 @@ function DeskLaptop({ d }: { d: D }) {
 const CHAT_ACTS = ['Answer', 'Allow', 'Message', 'Pause', 'Wrap', 'Clear', 'Stop']
 
 // ---- phone: pane tabs, one pane, the detail as its own page ----
-const SHORT: Record<PaneId, string> = { needs: 'Needs', moving: 'Moving', queued: 'Queued', done: 'Done' }
+const SHORT: Record<PaneId, string> = { needs: 'Needs', moving: 'Moving', idle: 'Idle', queued: 'Queued', done: 'Done' }
 function DeskPhone({ d }: { d: D }) {
   if (d.page && d.unit) return <div className="desk dk m-ph"><Detail d={d} w={d.unit} phone /></div>
   // The phone opens on Needs you, or the pane picked by hand; never the pane of the remembered pick.

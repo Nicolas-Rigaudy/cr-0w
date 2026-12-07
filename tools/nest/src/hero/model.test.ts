@@ -4,7 +4,7 @@ import { heroLiveOf, heroModel, moodOf, planetOf, projectOfAgent } from './model
 import type { Agent } from '../data/live'
 import type { Mission } from '../data/types'
 
-const zero = { working: 0, needs: 0, failed: 0, sleeping: 0, queued: 0, done: 0 }
+const zero = { working: 0, needs: 0, failed: 0, sleeping: 0, queued: 0, idle: 0, done: 0 }
 
 describe('hero model', () => {
   it('orders the mood fail > ask > run > idle', () => {

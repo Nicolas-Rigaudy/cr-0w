@@ -1,9 +1,10 @@
 import type { InboxItem, Mission } from './types'
 
-// UI state language (item_138). Seven contract states fold into six UI states.
-export type UiState = 'working' | 'needs' | 'failed' | 'sleeping' | 'queued' | 'done'
+// UI state language (item_138). Seven contract states fold into six UI states; idle is a live
+// session at its prompt after a finished turn, done only once it closes (item_373).
+export type UiState = 'working' | 'needs' | 'failed' | 'sleeping' | 'queued' | 'idle' | 'done'
 
-export const UI_STATES: UiState[] = ['needs', 'working', 'failed', 'sleeping', 'queued', 'done']
+export const UI_STATES: UiState[] = ['needs', 'working', 'failed', 'sleeping', 'queued', 'idle', 'done']
 
 export const LABEL: Record<UiState, string> = {
   working: 'working',
@@ -11,6 +12,7 @@ export const LABEL: Record<UiState, string> = {
   failed: 'failed',
   sleeping: 'sleeping',
   queued: 'queued',
+  idle: 'idle',
   done: 'done',
 }
 
@@ -33,7 +35,7 @@ export function uiState(m: Mission, inbox: InboxItem[] = []): UiState {
 }
 
 export function countByState(missions: Mission[], inbox: InboxItem[]) {
-  const counts: Record<UiState, number> = { working: 0, needs: 0, failed: 0, sleeping: 0, queued: 0, done: 0 }
+  const counts: Record<UiState, number> = { working: 0, needs: 0, failed: 0, sleeping: 0, queued: 0, idle: 0, done: 0 }
   for (const m of missions) counts[uiState(m, inbox)]++
   return counts
 }

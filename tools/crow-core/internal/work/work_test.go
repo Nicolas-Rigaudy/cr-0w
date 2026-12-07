@@ -180,7 +180,7 @@ func TestProjectOfCwd(t *testing.T) {
 	}
 }
 
-// An idle session with an open crow ask waits on the owner: needs, not done. The ask names the
+// An idle session with an open crow ask waits on the owner: needs, not idle. The ask names the
 // cdx launcher, two processes above the session's pid.
 func TestAskingSessionNeeds(t *testing.T) {
 	agent := func(pid int, state string) map[string]any {
@@ -200,7 +200,7 @@ func TestAskingSessionNeeds(t *testing.T) {
 	if a := got["session:500"]; a.State != "needs" || a.Why != "asks you in the Inbox: Doc comments" {
 		t.Errorf("asking session: %s %q", a.State, a.Why)
 	}
-	if b := got["session:600"]; b.State != "done" {
+	if b := got["session:600"]; b.State != "idle" {
 		t.Errorf("idle session without an ask: %s", b.State)
 	}
 }

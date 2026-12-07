@@ -14,10 +14,11 @@ const mission = (id: string, state: Mission['state']) => ({ id, project: 'p', go
 const fin = (run_id: string, status: string): FinishedRun => ({ run_id, project: 'p', label: run_id, status })
 
 describe('desk panes (item_295)', () => {
-  it('sorts the feed into the four panes, failures with what needs you', () => {
-    const p = panesOf([w('session:1', 'needs'), w('run:a', 'failed'), w('run:b', 'working'), w('parked:c', 'sleeping'), w('mission:q', 'queued'), w('mission:m', 'done')], [], [])
+  it('sorts the feed into the five panes, failures with what needs you', () => {
+    const p = panesOf([w('session:1', 'needs'), w('run:a', 'failed'), w('run:b', 'working'), w('parked:c', 'sleeping'), w('session:2', 'idle'), w('mission:q', 'queued'), w('mission:m', 'done')], [], [])
     expect(p.needs.map((x) => x.id)).toEqual(['session:1', 'run:a'])
     expect(p.moving.map((x) => x.id)).toEqual(['run:b', 'parked:c'])
+    expect(p.idle.map((x) => x.id)).toEqual(['session:2'])
     expect(p.queued.map((x) => x.id)).toEqual(['mission:q'])
     expect(p.done.map((x) => x.id)).toEqual(['mission:m'])
   })
@@ -37,10 +38,13 @@ describe('desk panes (item_295)', () => {
   })
 
   it('falls back to the live agents without the feed', () => {
-    const p = panesOf(null, [agent(1, 'session', 'waiting'), agent(2, 'session', 'setup'), agent(3, 'run', 'working', { run_id: 'r3' })], [])
+    const p = panesOf(null, [agent(1, 'session', 'waiting'), agent(2, 'session', 'setup'), agent(3, 'run', 'working', { run_id: 'r3' }),
+      agent(4, 'session', 'waiting', { state_reason: 'idle_prompt' })], [])
     expect(p.needs.map((x) => x.id)).toEqual(['session:1', 'session:2'])
     expect(p.needs[1].why).toBe('waits on setup')
     expect(p.moving.map((x) => x.id)).toEqual(['run:r3'])
+    expect(p.idle.map((x) => x.id)).toEqual(['session:4'])
+    expect(p.done).toEqual([])
   })
 
   it('keeps every project in the panes', () => {
@@ -79,6 +83,7 @@ describe('desk row tags (item_304)', () => {
     expect(t('session:1', 'working').tag).toBe('LIVE')
     expect(t('run:a', 'working').tag).toBe('RUN')
     expect(t('parked:c', 'sleeping')).toEqual({ tag: 'HOLD', tone: 'q' })
+    expect(t('session:2', 'idle')).toEqual({ tag: 'IDLE', tone: 'i' })
     expect(t('mission:m', 'done')).toEqual({ tag: 'DONE', tone: 'd' })
   })
 })

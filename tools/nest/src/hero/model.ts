@@ -9,7 +9,7 @@ import { workCounts, workOf, type WorkItem } from '../data/work'
 
 export type Mood = 'idle' | 'ask' | 'fail' | 'run'
 
-const RANK: Record<UiState, number> = { needs: 0, failed: 1, working: 2, sleeping: 3, queued: 4, done: 5 }
+const RANK: Record<UiState, number> = { needs: 0, failed: 1, working: 2, sleeping: 3, queued: 4, idle: 5, done: 6 }
 
 export interface HeroMission { id: string; title: string; state: UiState; started?: string }
 // A live interactive session or dispatch run on the project.
@@ -54,7 +54,7 @@ export const heroLiveOf = (s: Partial<Record<SectionName, SectionBody>> | undefi
   : NO_LIVE
 
 // Planet state order (item_199): failed > needs > working > sleeping > queued > done.
-const PRANK: Record<UiState, number> = { failed: 0, needs: 1, working: 2, sleeping: 3, queued: 4, done: 5 }
+const PRANK: Record<UiState, number> = { failed: 0, needs: 1, working: 2, sleeping: 3, queued: 4, idle: 5, done: 6 }
 
 // Project of a cwd: the longest registry path holding it, its `<repo>.wt/` worktrees included.
 export function projectOfCwd(cwd: string | null | undefined, registry: RegProject[]): string | undefined {

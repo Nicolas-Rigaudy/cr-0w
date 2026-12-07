@@ -43,6 +43,7 @@
   --c-b: #3aa8ff;
   --c-q: #7fa3b3;
   --c-s: #7fa3b3;
+  --c-i: var(--c-quiet);
   --focus: #2ef2ff;
   --font-display: 'Orbitron', sans-serif;
   --font-head: 'Oxanium', sans-serif;
@@ -95,6 +96,7 @@
   --c-b: #1e5ad6;
   --c-q: #57717d;
   --c-s: #57717d;
+  --c-i: var(--c-quiet);
   --focus: #00788a;
   color-scheme: light;
 }

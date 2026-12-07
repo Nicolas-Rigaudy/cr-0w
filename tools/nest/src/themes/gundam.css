@@ -57,6 +57,7 @@
   --c-b: #8fb4ff;
   --c-q: #8a8991;
   --c-s: #5d5c64;
+  --c-i: var(--c-quiet);
   --c-t: #b99cf2;
   --c-o: #e8a06a;
   --tag-ink: #121214;
@@ -146,6 +147,7 @@
   --c-b: #1d3a8f;
   --c-q: #63646c;
   --c-s: #7a7b83;
+  --c-i: var(--c-quiet);
   --c-t: #5b3fa6;
   --c-o: #b4520f;
   --tag-ink: #f6f5f1;
@@ -463,8 +465,9 @@
 [data-theme='gundam'] .dk .deck .dt > span:first-child::after { margin-left: 10px; font: 400 12px var(--font-num); color: var(--sub); }
 [data-theme='gundam'] .dk .p-needs .dt > span:first-child::after { content: 'P-01'; }
 [data-theme='gundam'] .dk .p-moving .dt > span:first-child::after { content: 'P-02'; }
-[data-theme='gundam'] .dk .p-queued .dt > span:first-child::after { content: 'P-03'; }
-[data-theme='gundam'] .dk .p-done .dt > span:first-child::after { content: 'P-04'; }
+[data-theme='gundam'] .dk .p-idle .dt > span:first-child::after { content: 'P-03'; }
+[data-theme='gundam'] .dk .p-queued .dt > span:first-child::after { content: 'P-04'; }
+[data-theme='gundam'] .dk .p-done .dt > span:first-child::after { content: 'P-05'; }
 [data-theme='gundam'] .dk .deck .dt .num { font: 400 13px var(--font-num); color: var(--fg); }
 [data-theme='gundam'] .dk .p-detail > .dt { display: none; }
 [data-theme='gundam'] .dk .mpanes { gap: 16px; padding-top: 0; }
@@ -497,6 +500,7 @@
 [data-theme='gundam'] .dk .ki[data-tone='n'] { background: var(--c-n); }
 [data-theme='gundam'] .dk .ki[data-tone='t'] { background: var(--c-t); }
 [data-theme='gundam'] .dk .ki[data-tone='w'] { background: var(--c-w); }
+[data-theme='gundam'] .dk .ki[data-tone='i'] { background: var(--c-i); }
 [data-theme='gundam'] .dk .ki[data-tone='d'] { background: var(--c-d); }
 
 /* Detail: header (title 24, tag, object controls on the right), facts, tabs, content. */
@@ -556,7 +560,7 @@
 
 /* Phone: full-width pane segments, rows in one plate, detail page with ‹ Desk and a 44px action bar. */
 [data-theme='gundam'] .dk.m-ph .mhead h1 { font-size: 28px; }
-[data-theme='gundam'] .dk.m-ph .ptabs { display: grid; grid-template-columns: repeat(4, 1fr); }
+[data-theme='gundam'] .dk.m-ph .ptabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
 [data-theme='gundam'] .dk.m-ph .ptabs .seg { text-align: center; padding: 8px 4px; min-height: 28px; }
 [data-theme='gundam'] .dk.m-ph .deck { margin-top: 0; padding: 8px 12px 4px; }
 [data-theme='gundam'] .dk.m-ph .mrow { min-height: 56px; grid-template-columns: 48px minmax(0, 1fr) auto; }

@@ -12,9 +12,11 @@ describe('fixture adapter', () => {
     expect(await src.mission('20261109-fix-push-token-refresh')).toBeDefined()
   })
 
-  it('covers every UI state', async () => {
+  // idle is a session state from the work feed (item_373): no mission maps to it.
+  it('covers every mission UI state', async () => {
     const src = fixtureSource()
-    const counts = countByState(await src.missions(), await src.inbox())
+    const { idle, ...counts } = countByState(await src.missions(), await src.inbox())
+    expect(idle).toBe(0)
     for (const n of Object.values(counts)) expect(n).toBeGreaterThan(0)
   })
 })

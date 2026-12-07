@@ -38,8 +38,9 @@ const (
 
 var WorkKinds = []string{WorkSession, WorkRun, WorkParked, WorkMR, WorkMission}
 
-// Work states, most urgent first (the Nest planet order of item_199).
-var WorkStates = []string{"failed", "needs", "working", "sleeping", "queued", "done"}
+// Work states, most urgent first (the Nest planet order of item_199). idle is a live
+// session at its prompt after a finished turn: not done until the session closes (item_373).
+var WorkStates = []string{"failed", "needs", "working", "sleeping", "queued", "idle", "done"}
 
 // WorkRank orders states for sorting: lower is more urgent.
 func WorkRank(state string) int {

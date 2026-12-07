@@ -124,8 +124,9 @@ func TestWaitingRunStaysWorking(t *testing.T) {
 	}
 }
 
-// A session idle at its prompt after a finished turn is done, never needs; an open ask still is.
-func TestIdleSessionIsDoneNotNeeds(t *testing.T) {
+// A session idle at its prompt after a finished turn is idle, never needs nor done; an open ask
+// still needs (item_373).
+func TestIdleSessionIsIdleNotDone(t *testing.T) {
 	agents := []any{
 		map[string]any{"kind": "session", "pid": 601.0, "session_id": "s601", "cwd": "/p/demo", "state": "idle"},
 		map[string]any{"kind": "session", "pid": 602.0, "session_id": "s602", "cwd": "/p/demo", "state": "done"},
@@ -136,8 +137,8 @@ func TestIdleSessionIsDoneNotNeeds(t *testing.T) {
 	in.Missions = nil
 	items := byID(Build(in))
 	for _, id := range []string{"session:601", "session:602"} {
-		if it := items[id]; it.State != "done" || it.Why != "idle" {
-			t.Errorf("%s = %s %q, want done idle", id, it.State, it.Why)
+		if it := items[id]; it.State != "idle" || it.Why != "idle at its prompt" {
+			t.Errorf("%s = %s %q, want idle", id, it.State, it.Why)
 		}
 	}
 	if it := items["session:603"]; it.State != "needs" || it.Why != "asks AskUserQuestion" {
@@ -216,6 +217,7 @@ func TestLinkedMissionStateRollsUp(t *testing.T) {
 	}{
 		{"no work", nil, nil, nil, nil, "done", "no live work", "2026-11-13T09:00:00Z"},
 		{"working session", []any{session("working")}, nil, nil, nil, "working", "session", "2026-11-13T11:00:00Z"},
+		{"idle session", []any{session("idle")}, nil, nil, nil, "idle", "session: idle at its prompt", "2026-11-13T11:00:00Z"},
 		{"waiting session wins", []any{session("waiting")}, []any{run("r1", "done", "2026-11-13T08:00:00Z")}, nil, nil,
 			"needs", "session: waiting on you", "2026-11-13T11:00:00Z"},
 		{"failure newer than all work wins", []any{session("waiting")}, []any{run("r1", "failed", "2026-11-13T11:30:00Z")}, nil, nil,

@@ -1,10 +1,10 @@
 ## item_373_idle_sessions_get_their_own_desk_group_done_only_when_the_session_closes - Idle sessions get their own Desk group, Done only when the session closes
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 100%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -38,11 +38,11 @@
 - AC5: Go and Nest tests pass; the desk check screenshots are reviewed zoomed in.
 
 # AC Traceability
-- AC1 -> this item. Proof: pending build.
-- AC2 -> this item. Proof: pending build.
-- AC3 -> this item. Proof: pending build.
-- AC4 -> this item. Proof: pending build.
-- AC5 -> this item. Proof: pending build.
+- AC1 -> work.go maps a session idle/done at its prompt to `idle`; deskPanes.ts puts it in the Idle pane. Proof: TestIdleSessionIsIdleNotDone, rollup case "idle session", deskPanes.test.ts (feed and agent fallback), desk-idle-check "Done does not".
+- AC2 -> unchanged ask path. Proof: TestAskingSessionNeeds (asking session stays needs, the other one is idle).
+- AC3 -> a closed session leaves the feed as before; runs, MRs and missions keep their done mapping. Proof: Go rollup cases, deskPanes.test.ts done pane.
+- AC4 -> Idle pane on laptop and an Idle tab on phone (5 tabs), colours `--c-i` in cyber, gundam and modern. Proof: scripts/desk-idle-check.mjs, all passed in 3 themes x dark/light x laptop/phone.
+- AC5 -> Go tests, vitest 604/604, tsc clean; screenshots reviewed zoomed in (Idle pane and phone tabs, every theme and mode).
 
 # Decision framing
 - Product framing: Not needed
@@ -64,4 +64,5 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-07T10:41:25.124022+00:00 | crow-hub | 2026-12-07-idle-pane | Idle Desk pane | succeeded |  | Go work state idle, Nest Idle pane, desk-idle-check |
 

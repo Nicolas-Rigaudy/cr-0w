@@ -30,11 +30,11 @@ describe('work feed (item_204)', () => {
   })
 
   it('counts match the feed', async () => {
-    expect(workCounts(contract.data)).toEqual({ failed: 0, needs: 0, working: 1, sleeping: 0, queued: 1, done: 2 })
+    expect(workCounts(contract.data)).toEqual({ failed: 0, needs: 0, working: 1, sleeping: 0, queued: 1, idle: 0, done: 2 })
     const s = await snapshot()
     const w = workOf(s.sections.work)!
     const c = workCounts(w)
-    expect(c).toEqual({ failed: 2, needs: 5, working: 3, sleeping: 2, queued: 1, done: 1 })
+    expect(c).toEqual({ failed: 2, needs: 5, working: 3, sleeping: 2, queued: 1, idle: 1, done: 1 })
     // Header chips, the inbox badge and the hero read the same counts.
     expect(homeCounts(s)).toEqual({ needs: c.needs, working: c.working, failed: c.failed })
     const hero = heroModel(s.missions, s.inbox, heroLiveOf(s.sections), s.now)

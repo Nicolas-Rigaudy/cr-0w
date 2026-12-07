@@ -27,7 +27,7 @@ export interface WorkItem {
 
 export const KIND_LABEL: Record<WorkKind, string> = { session: 'Session', run: 'Run', parked: 'Parked', mr: 'MR', mission: 'Mission' }
 
-const STATES: UiState[] = ['failed', 'needs', 'working', 'sleeping', 'queued', 'done']
+const STATES: UiState[] = ['failed', 'needs', 'working', 'sleeping', 'queued', 'idle', 'done']
 const isItem = (v: unknown): v is WorkItem => {
   const w = v as WorkItem
   return !!w && typeof w.id === 'string' && WORK_KINDS.includes(w.kind) && STATES.includes(w.state) && !!w.source
@@ -39,7 +39,7 @@ export function workOf(b: SectionBody | undefined): WorkItem[] | null {
 }
 
 export function workCounts(items: WorkItem[]): Record<UiState, number> {
-  const c: Record<UiState, number> = { failed: 0, needs: 0, working: 0, sleeping: 0, queued: 0, done: 0 }
+  const c: Record<UiState, number> = { failed: 0, needs: 0, working: 0, sleeping: 0, queued: 0, idle: 0, done: 0 }
   for (const w of items) c[w.state]++
   return c
 }
@@ -76,7 +76,7 @@ export function workWhen(w: WorkItem, now: Date): string {
 // of their own; the core rolls their real state up in the work feed. Missions take that state,
 // and a linked mission the feed no longer lists is done. Without a feed they are left as is.
 export const isLinked = (m: Mission) => m.kind === 'build' && m.state === 'running' && m.runs.length === 0
-const AS_MISSION: Record<UiState, MissionState> = { done: 'done', failed: 'failed', needs: 'waiting', working: 'running', sleeping: 'queued', queued: 'queued' }
+const AS_MISSION: Record<UiState, MissionState> = { done: 'done', failed: 'failed', needs: 'waiting', working: 'running', sleeping: 'queued', queued: 'queued', idle: 'running' }
 export function withLinkedStates(missions: Mission[], work: WorkItem[] | null): Mission[] {
   if (!work || !missions.some(isLinked)) return missions
   const st = new Map(work.filter((w) => w.kind === 'mission').map((w) => [w.source.ref, w.state]))
