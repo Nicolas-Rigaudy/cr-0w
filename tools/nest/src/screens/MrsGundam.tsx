@@ -8,7 +8,7 @@ import { Sep } from '../ui/Sep'
 import { Sheet } from '../ui/Sheet'
 import { LAPTOP, useMedia } from '../ui/useMedia'
 import type { Snapshot } from '../data/useData'
-import { reviewBtn, useMrs, type A, type M, type Pane, type Tab } from './Mrs'
+import { BranchBtn, reviewBtn, STARTING, useMrs, type A, type M, type Pane, type Tab } from './Mrs'
 import { stageOf, verdictOf } from '../data/review'
 import { ReviewTab } from './MrsReview'
 import { Since, when } from './MrStatus'
@@ -44,7 +44,7 @@ function BranchRow({ b, a }: { b: MrBranch; a: A }) {
     <div className="mg-row br">
       <T tag="BRCH" tone="x" />
       <span className="og-rt"><b>{b.branch}</b><span>{b.name || b.project}, {b.ahead} ahead, no MR</span></span>
-      <button type="button" className="btn og-go" onClick={() => a.branch(b)}>Open MR</button>
+      <BranchBtn b={b} a={a} cls="btn og-go" />
     </div>
   )
 }
@@ -246,7 +246,7 @@ function Band({ m, r, phone }: { m: M; r: Mr; phone: boolean }) {
       <div className={`mg-turn${t.you ? ' you' : ''}`} role="status">
         <T tag={t.you ? 'YOU' : 'THEM'} tone={t.you ? 't' : 'q'} />
         <p>{t.say}{t.sub && <small>{t.sub}</small>}</p>
-        {t.btns.length > 0 && <span className="btns">{t.btns.map(([label, f, p]) => <button key={label} type="button" className={`btn${p ? ' og-p' : ''}`} onClick={f}>{label}</button>)}</span>}
+        {t.btns.length > 0 && <span className="btns">{t.btns.map(([label, f, p]) => <button key={label} type="button" className={`btn${p ? ' og-p' : ''}`} onClick={f} disabled={label === STARTING} aria-busy={label === STARTING || undefined}>{label}</button>)}</span>}
       </div>
       <dl className="mg-fx">{facts(m, r, phone).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
     </div>

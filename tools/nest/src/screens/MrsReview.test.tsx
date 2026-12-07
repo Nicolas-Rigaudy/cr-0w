@@ -127,7 +127,7 @@ describe('MR Review tab (item_301)', () => {
   it('turns the overview button into the way back to a running or finished review', async () => {
     const r = await review()
     const seen: string[] = []
-    const m = (rv: Review) => ({ picked: mr, rv: staticRv(rv), setTab: (t: string) => seen.push(t), a: { review: () => seen.push('start') } }) as unknown as M
+    const m = (rv: Review) => ({ picked: mr, rv: staticRv(rv), setTab: (t: string) => seen.push(t), a: { review: () => seen.push('start'), pending: () => false } }) as unknown as M
     const [none, start] = reviewBtn(m(EMPTY_REVIEW), mr)
     expect(none).toBe('Review')
     start()

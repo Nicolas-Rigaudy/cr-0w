@@ -4,6 +4,7 @@ import type { Actions, LiveReply } from '../data/live'
 import { branchPrompt, countsOf, hitsOf, mrsOf, patternsFor, onlyProject, threadsPrompt, type Mr, type MrBranch, type MrJob, type MrsData } from '../data/mrs'
 import { MODE_SAY, modeOf, type Step } from '../data/review'
 import { useSource, type Snapshot } from '../data/useData'
+import { useAction } from '../data/useAction'
 import { ago, time } from '../format'
 import { deskOpening, navigate, useKeepQuery, useQuery } from '../router'
 import { Sheet, type Confirm } from '../ui/Sheet'
@@ -74,17 +75,33 @@ export function confirmsOf(act: Actions, refresh: () => Promise<void>, setSaid: 
   }
 }
 
+// Pending ids of the row actions (item_377).
+export const mrActId = (kind: 'review' | 'threads' | 'session', m: Mr) => `${kind}:${keyOf(m)}`
+export const branchActId = (b: MrBranch) => `branch:${b.project}:${b.branch}`
+
 export function useMrActions(refresh: () => Promise<void>, started: (m: Mr) => void = () => {}) {
   const act = useSource().actions
   const [sheet, setSheet] = useState<Confirm | null>(null)
   const [said, setSaid] = useState<Said | null>(null)
+  // The confirms refresh themselves; the action layer only tracks pending and refusals.
+  const ua = useAction(null, () => {})
   const c = confirmsOf(act, refresh, setSaid, undefined, started)
+  // The sheet closes at the click with a line saying what started; the call runs behind and
+  // a refusal replaces the line with its reason.
+  const fast = (id: string, cf: Confirm, say: string): Confirm => ({
+    ...cf,
+    run: async (account) => {
+      setSaid({ text: say })
+      void ua.run(id, () => cf.run(account)).then((ok) => { if (!ok) setSaid({ text: ua.error(id), f: true }) })
+    },
+  })
+  const open = (id: string, cf: () => Confirm, say: string) => { if (!ua.pending(id)) setSheet(fast(id, cf(), say)) }
   return {
-    sheet, setSheet, said,
-    review: (m: Mr) => setSheet(c.review(m)),
-    threads: (m: Mr) => setSheet(c.threads(m)),
-    session: (m: Mr) => setSheet(c.session(m)),
-    branch: (b: MrBranch) => setSheet(c.branch(b)),
+    sheet, setSheet, said, pending: ua.pending,
+    review: (m: Mr) => open(mrActId('review', m), () => c.review(m), `Starting the ${modeOf(m)} review of ${m.ref}…`),
+    threads: (m: Mr) => open(mrActId('threads', m), () => c.threads(m), `Opening a threads session on ${m.ref}…`),
+    session: (m: Mr) => open(mrActId('session', m), () => c.session(m), `Opening a session in ${m.name}…`),
+    branch: (b: MrBranch) => open(branchActId(b), () => c.branch(b), `Opening a session for ${b.branch}…`),
   }
 }
 export type A = ReturnType<typeof useMrActions>
@@ -200,12 +217,17 @@ function Row({ m, r, pane, phone }: { m: M; r: Mr; pane: Pane; phone?: boolean }
   )
 }
 
+export function BranchBtn({ b, a, cls }: { b: MrBranch; a: A; cls: string }) {
+  const p = a.pending(branchActId(b))
+  return <button type="button" className={cls} onClick={() => a.branch(b)} disabled={p} aria-busy={p || undefined}>{p ? 'Opening…' : 'Open MR'}</button>
+}
+
 function BranchRow({ b, a }: { b: MrBranch; a: A }) {
   return (
     <div className="mrow br">
       <span className="ref">⑂</span>
       <span className="ti"><b>{b.branch}</b><span className="sub">{b.name || b.project} · {b.ahead} ahead · no MR</span></span>
-      <span className="st"><button type="button" className="btn sm" onClick={() => a.branch(b)}>Open MR</button></span>
+      <span className="st"><BranchBtn b={b} a={a} cls="btn sm" /></span>
     </div>
   )
 }
@@ -213,10 +235,14 @@ function BranchRow({ b, a }: { b: MrBranch; a: A }) {
 // The button that starts a review run, named after its mode (item_301).
 export const REVIEW_BTN: Record<ReturnType<typeof modeOf>, string> = { peer: 'Review', threads: 'Answer threads', self: 'Self-review' }
 
+// The review button's label while its start is pending.
+export const STARTING = 'Starting…'
+
 // The overview's first button: a run in progress or done opens its tab; none yet starts one.
 export function reviewBtn(m: M, r: Mr): [string, () => void] {
   const rv = m.rv.r
   const toTab = () => m.setTab('review')
+  if (m.a.pending(mrActId('review', r))) return [STARTING, () => {}]
   if (m.picked !== r || !rv.review) return [REVIEW_BTN[modeOf(r)], () => m.a.review(r)]
   if (rv.review.state === 'running') return ['Review running ›', toTab]
   if (rv.review.state === 'failed') return [REVIEW_BTN[modeOf(r)], () => m.a.review(r)]
@@ -229,11 +255,13 @@ function Actions({ r, m, phone }: { r: Mr; m: M; phone?: boolean }) {
   const a = m.a
   const merged = !!r.merged_at
   const [say, go] = reviewBtn(m, r)
+  const rp = a.pending(mrActId('review', r))
+  const sp = a.pending(mrActId('session', r))
   return (
     <div className="macts">
       <div className="btnrow">
-        {!merged && <button type="button" className="btn p" onClick={go}>{say}</button>}
-        <button type="button" className="btn" onClick={() => a.session(r)}>{phone ? 'Session' : 'Repo session'}</button>
+        {!merged && <button type="button" className="btn p" onClick={go} disabled={rp} aria-busy={rp || undefined}>{say}</button>}
+        <button type="button" className="btn" onClick={() => a.session(r)} disabled={sp} aria-busy={sp || undefined}>{sp ? 'Opening…' : phone ? 'Session' : 'Repo session'}</button>
         <a className="btn" href={r.url} target="_blank" rel="noreferrer">{phone ? 'Forge ↗' : 'Open on forge ↗'}</a>
       </div>
       {!merged && !phone && <div className="note">Nothing posts before you confirm each action.</div>}

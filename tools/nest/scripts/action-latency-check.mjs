@@ -16,17 +16,33 @@ for (let i = 0; i < 100; i++) { try { await fetch(base); break } catch { await n
 const failed = []
 const check = (name, ms) => { const pass = ms >= 0 && ms <= 100; console.log(`${pass ? 'PASS' : 'FAIL'} ${name}: ${ms < 0 ? 'no change in 5 s' : `${ms.toFixed(0)} ms`}`); if (!pass) failed.push(name) }
 
-// Arms an in-page timer: starts at the click, stops when no row title holds `title`.
-const arm = (page, title) => page.evaluate((title) => {
+// Arms an in-page timer: starts at the click, stops when no row title holds `title`, or with
+// `{ shown }` once an element matching `sel` holds that text.
+const arm = (page, title, { sel = 'span.t b', shown = false } = {}) => page.evaluate(([title, sel, shown]) => {
   window.__t = new Promise((res) => {
     let t0 = 0
     document.addEventListener('click', () => { t0 = performance.now() }, { capture: true, once: true })
-    const gone = () => ![...document.querySelectorAll('span.t b')].some((e) => e.textContent.includes(title))
-    const obs = new MutationObserver(() => { if (t0 && gone()) { obs.disconnect(); res(performance.now() - t0) } })
+    const has = () => [...document.querySelectorAll(sel)].some((e) => e.textContent.includes(title))
+    const done = () => shown ? has() : !has()
+    const obs = new MutationObserver(() => { if (t0 && done()) { obs.disconnect(); res(performance.now() - t0) } })
     obs.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true })
     setTimeout(() => res(-1), 5000)
   })
-}, title)
+}, [title, sel, shown])
+// Opens a confirm sheet with `button`, then times its `ok` button until `say` shows in a status line.
+const sheet = async (page, name, button, ok, say, busy) => {
+  await page.locator('button', { hasText: button }).first().click()
+  await page.waitForSelector('.sheet', { timeout: 3000 })
+  await arm(page, say, { sel: '[role=status]', shown: true })
+  await page.locator('.sheet button', { hasText: ok }).click()
+  check(name, await page.evaluate(() => window.__t))
+  // AC2: while the call runs, the button that opened the sheet reads pending and is locked.
+  if (busy) {
+    const n = await page.locator('button[disabled][aria-busy=true]', { hasText: busy }).count()
+    console.log(`${n ? 'PASS' : 'FAIL'} ${name} pending label "${busy}"`)
+    if (!n) failed.push(`${name} pending`)
+  }
+}
 
 const browser = await chromium.launch()
 try {
@@ -51,6 +67,13 @@ try {
   await arm(page, 'home screen')
   await page.locator('.dk.pa button', { hasText: 'Allow once' }).click()
   check('inbox: permission Allow once', await page.evaluate(() => window.__t))
+  await page.close()
+  // MRs: start a threads review, then an MR session on a branch.
+  page = await open('/mrs?mr=239')
+  await sheet(page, 'mrs: Answer threads', 'Answer threads', 'Start review', 'Starting the threads review', 'Starting…')
+  await page.close()
+  page = await open('/mrs?mr=239')
+  await sheet(page, 'mrs: branch Open MR', 'Open MR', 'Open session', 'Opening a session for', 'Opening…')
   await page.close()
 } finally {
   await browser.close()
