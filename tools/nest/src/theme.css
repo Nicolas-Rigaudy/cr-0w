@@ -1360,6 +1360,8 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
 .ops-qa { display: flex; gap: 6px; justify-content: flex-end; }
 .ops-q.paused .ops-qt, .ops-q.paused .ops-qi { color: var(--sub); }
 .ops-qhelp { margin: -2px 0 2px; font-size: 11px; }
+.ops-said { margin: 2px 0; font-size: 11px; }
+.ops-said.c-f { color: var(--c-f); }
 .ops-afk textarea.field { min-height: 46vh; font: 12px / 1.5 var(--font-body); white-space: pre-wrap; }
 @media (min-width: 600px) { .ops-afk { width: min(720px, 92vw); } }
 .ops-qt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

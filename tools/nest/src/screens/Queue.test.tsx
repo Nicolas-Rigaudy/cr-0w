@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { fixtureSource } from '../data/fixtures'
 import type { Dispatch } from '../data/live'
-import { Queue } from './Ops'
+import { moveMission, Queue } from './Ops'
 
 const NOW = new Date('2026-11-09T14:00:00Z')
 const ids = async (src = fixtureSource()) => (await src.ops('day=2026-11-09')).queue.filter((q) => q.kind === 'mission').map((q) => q.id)
@@ -45,7 +45,7 @@ describe('Ops queue order (item_272)', () => {
     const src = fixtureSource()
     const queue = (await src.ops('day=2026-11-09')).queue
     const html = renderToStaticMarkup(<Queue queue={queue} qsum="3 missions · 1 routine" now={NOW} slots={{ busy: 3, max: 2 }} src={src}
-      reload={async () => {}} onCancel={nop} onRoutine={nop} onEdit={nop} onSkip={nop} />)
+      act={nop} busyAs={() => ''} said={null} onCancel={nop} onRoutine={nop} onEdit={nop} onSkip={nop} />)
     expect(html.match(/class="ops-grip"/g)).toHaveLength(3)
     expect(html.match(/RUN ▾/g)).toHaveLength(3)
     expect(html).toContain('Drag ⠿ or use ▲ ▼ to reorder.')
@@ -53,5 +53,26 @@ describe('Ops queue order (item_272)', () => {
     expect(html).toMatch(/aria-label="Move Refresh the docs index up" disabled=""/)
     expect(html).toMatch(/aria-label="Move Optional tool bricks down" disabled=""/)
     expect(html).not.toMatch(/aria-label="Move Mail, team and vault bricks (up|down)" disabled/)
+  })
+
+  it('a pending row reads its verb and locks the order; a refusal shows in the status line (item_377)', async () => {
+    const src = fixtureSource()
+    const queue = (await src.ops('day=2026-11-09')).queue
+    const html = renderToStaticMarkup(<Queue queue={queue} qsum="" now={NOW} slots={{ busy: 1, max: 2 }} src={src}
+      act={nop} busyAs={(id) => (id === `mission:${B}` ? 'Starting…' : '')} said={{ text: 'no free slot', f: true, at: 'queue' }}
+      onCancel={nop} onRoutine={nop} onEdit={nop} onSkip={nop} />)
+    expect(html).toContain('aria-busy="true">STARTING…</button>')
+    expect(html).toMatch(/aria-label="Move Mail, team and vault bricks up" disabled=""/)
+    expect(html).toContain('<div class="ops-said c-f" role="status">no free slot</div>')
+  })
+
+  it('the move patch reorders missions and keeps other rows in place', async () => {
+    const queue = (await fixtureSource().ops('day=2026-11-09')).queue
+    const order = (v: typeof queue) => v.map((q) => q.id)
+    expect(order(moveMission(queue, C, 'up')).slice(0, 3)).toEqual([A, C, B])
+    expect(order(moveMission(queue, B, 1)).slice(0, 3)).toEqual([B, A, C])
+    expect(moveMission(queue, A, 'up')).toBe(queue)
+    expect(moveMission(queue, C, 9)).toBe(queue)
+    expect(moveMission(queue, A, 'down').map((q) => q.kind)).toEqual(queue.map((q) => q.kind))
   })
 })

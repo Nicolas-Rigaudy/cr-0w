@@ -11,7 +11,9 @@ import { Link, navigate } from '../router'
 import { Sep } from '../ui/Sep'
 import { Sheet, type Confirm } from '../ui/Sheet'
 import { LAPTOP, useMedia } from '../ui/useMedia'
-import { AfkSheet, Queue, Week, agentOf, age, dayLabel, pct, useOps, type Dispatch } from './Ops'
+import { AfkSheet, Queue, Said, Week, agentOf, age, dayLabel, pct, useOps, type Dispatch } from './Ops'
+
+const stopId = (l: OpsLane) => `stop:${l.id}`
 
 type Tab = 'now' | 'queue' | 'lanes' | 'totals'
 
@@ -59,7 +61,7 @@ function useReport(l: OpsLane | undefined, src: ReturnType<typeof useOps>['src']
 export function OpsG({ snap, refresh }: { snap: Snapshot; refresh?: () => Promise<void> }) {
   const o = useOps(snap, refresh)
   const { src, now, today, project, mode, setMode, day, setDay, by, setBy, view, data, error, open, setOpen, sheet, setSheet,
-    query, lanes, totals, dispatch, s, queue, step, cancel, edit, setEdit, routine, skip, scale, setScale, reload } = o
+    query, lanes, totals, dispatch, s, queue, step, cancel, edit, setEdit, routine, skip, scale, setScale, act, busyAs, said } = o
   const laptop = useMedia(LAPTOP)
   const current = mode === 'day' ? day === today : isoWeek(day) === isoWeek(today)
   const [tab, setTab] = useState<Tab | null>(null)
@@ -95,8 +97,12 @@ export function OpsG({ snap, refresh }: { snap: Snapshot; refresh?: () => Promis
       note: session ? `POST /sessions/${a!.pid}/stop` : `crow runs stop ${rid!.slice(0, 8)}`,
       ok: 'Stop',
       danger: true,
-      run: async () => { await (session ? src.actions.stop(a!.pid) : src.actions.stopRun(rid!)); await reload() },
+      run: async () => act(stopId(l), 'lane', 'Stopping…', `Stopping ${l.title}…`, () => (session ? src.actions.stop(a!.pid) : src.actions.stopRun(rid!))),
     } satisfies Confirm)
+  }
+  const stopBtn = (l: OpsLane, st: () => void) => {
+    const b = busyAs(stopId(l))
+    return <button type="button" className="btn og-x" onClick={st} disabled={!!b} aria-busy={!!b || undefined}>{b || 'Stop'}</button>
   }
   const path = (l: OpsLane) => l.cwd ?? rep?.worktree ?? ''
   const more = (l: OpsLane): Array<[string, () => void]> => [
@@ -132,13 +138,14 @@ export function OpsG({ snap, refresh }: { snap: Snapshot; refresh?: () => Promis
           <Tag l={l} />
           <span className="og-acts">
             {a && <Link href={`/desk/${a.pid}`} className="btn og-go">Open in Desk</Link>}
-            {st && <button type="button" className="btn og-x" onClick={st}>Stop</button>}
+            {st && stopBtn(l, st)}
             <span className="og-mw">
               <button type="button" className="btn og-more" aria-label={`More on ${l.title}`} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>⋯</button>
               {menu && <div className="og-menu" role="menu">{more(l).map(([t, f]) => <button key={t} type="button" role="menuitem" onClick={f}>{t}</button>)}</div>}
             </span>
           </span>
         </div>
+        <Said said={said} at="lane" />
         {well && <div className="og-well">{well}</div>}
         <dl className="og-fx">{facts(l, false).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
         {runId(l) && <><h3 className="og-h3">Run report{rep ? <span className="pc">{rep.status}</span> : null}</h3>{report(l)}</>}
@@ -166,6 +173,7 @@ export function OpsG({ snap, refresh }: { snap: Snapshot; refresh?: () => Promis
             </span>
           </div>
           <div className="og-sub">{sub}</div>
+          <Said said={said} at="lane" />
           {well && <div className="og-well">{well}</div>}
           <section className="og-pn" aria-label="Facts">
             <dl className="og-kv">{facts(l, true).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
@@ -179,7 +187,7 @@ export function OpsG({ snap, refresh }: { snap: Snapshot; refresh?: () => Promis
           <div className="pbar">
             {a ? <Link href={`/desk/${a.pid}`} className="btn og-p">Open in Desk</Link>
               : path(l) ? <button type="button" className="btn og-p" onClick={() => { void navigator.clipboard?.writeText(path(l)) }}>Copy path</button> : null}
-            {st && <button type="button" className="btn og-x" onClick={st}>Stop</button>}
+            {st && stopBtn(l, st)}
           </div>
         </div>
         {sheet && <Sheet c={sheet} onClose={() => setSheet(null)} />}
@@ -241,7 +249,7 @@ export function OpsG({ snap, refresh }: { snap: Snapshot; refresh?: () => Promis
   )
 
   const queuePlate = (
-    <Queue g queue={queue} qsum="" now={now} slots={dispatch.slots} src={src} reload={reload}
+    <Queue g queue={queue} qsum="" now={now} slots={dispatch.slots} src={src} act={act} busyAs={busyAs} said={said}
       onCancel={cancel} onRoutine={routine} onEdit={setEdit} onSkip={skip} />
   )
 

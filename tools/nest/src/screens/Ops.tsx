@@ -4,6 +4,7 @@ import {
   axis, clock, groups, hours, isLive, isoWeek, oneline, parisDay, parisHour, runId, shiftDay, shortPath, stats, usd,
   type Changes, type DiffStat, type Ops as OpsData, type Scale, type OpsLane, type OpsQueued, type RunReport,
 } from '../data/ops'
+import { useAction, type ActionSpec } from '../data/useAction'
 import { useSource, type Snapshot } from '../data/useData'
 import { Link, navigate, useKeepQuery, useQuery } from '../router'
 import { Sheet, type Confirm } from '../ui/Sheet'
@@ -84,10 +85,27 @@ export function useOps(snap: Snapshot, refresh?: () => Promise<void>) {
   const totals = useMemo(() => (data?.totals ?? []).filter((t) => t.by === by && (!project || by === 'kind' || t.name === project)), [data, by, project])
   const dispatch = dispatchOf(snap.sections.dispatch)
   const s = stats(lanes.filter((l) => mode === 'week' || l.day === day))
-  const queue = data?.queue ?? []
+  const reload = async () => { await load(); await refresh?.() }
+  // Queue and lane actions answer at the click (item_377): the row changes or its button reads
+  // pending, the call runs behind, a refusal shows in a status line where the action came from.
+  const ua = useAction<OpsQueued[]>(data?.queue ?? NONE, reload)
+  const queue = ua.view
+  const [said, setSaid] = useState<OpsSaid | null>(null)
+  const [doing, setDoing] = useState<Record<string, string>>({})
+  const act: OpsAct = (id, at, busy, say, call, spec) => {
+    if (ua.pending(id)) return
+    setSaid({ text: say, at })
+    setDoing((d) => ({ ...d, [id]: busy }))
+    void ua.run(id, call, spec).then((ok) => {
+      setDoing(({ [id]: _, ...d }) => d)
+      setSaid((s) => (!ok ? { text: ua.error(id), f: true, at } : s?.text === say ? null : s))
+    })
+  }
+  const busyAs = (id: string) => (ua.pending(id) ? doing[id] ?? 'Working…' : '')
   const step = mode === 'day' ? 1 : 7
   const label = mode === 'day' ? (day === today ? `Today · ${dayLabel(day)}` : dayLabel(day)) : `Week ${isoWeek(day).slice(6)} · ${dayLabel(data?.days[0] ?? day)}`
 
+  const gone = (q: OpsQueued) => ({ patch: (v: OpsQueued[]) => v.filter((x) => !same(x, q)), until: (v: OpsQueued[]) => !v.some((x) => same(x, q)) })
   const cancel = (q: OpsQueued) => setSheet({
     title: 'Cancel this mission?',
     lead: 'It leaves the queue and never runs.',
@@ -95,7 +113,7 @@ export function useOps(snap: Snapshot, refresh?: () => Promise<void>) {
     note: 'crow mission cancel',
     ok: 'Cancel mission',
     danger: true,
-    run: async () => { await src.actions.missionCancel(q.id); await load() },
+    run: async () => act(qid(q), 'queue', 'Cancelling…', `Cancelling ${q.title}…`, () => src.actions.missionCancel(q.id), gone(q)),
   })
 
   const [edit, setEdit] = useState<OpsQueued | null>(null)
@@ -107,7 +125,14 @@ export function useOps(snap: Snapshot, refresh?: () => Promise<void>) {
     note: `crow-routine ${verb} ${q.id}`,
     ok: verb === 'run' ? 'Run now' : verb === 'pause' ? 'Pause' : 'Resume',
     ...(verb === 'run' ? { pick: {} } : {}),
-    run: async (account?: string) => { await src.actions.routine(q.id, verb, account); await load() },
+    run: async (account?: string) => {
+      const paused = verb === 'pause'
+      act(qid(q), 'queue', ROUTINE_BUSY[verb], `${ROUTINE_BUSY[verb].slice(0, -1)} ${q.title}…`, () => src.actions.routine(q.id, verb, account),
+        verb === 'run' ? undefined : {
+          patch: (v) => v.map((x) => (same(x, q) ? { ...x, paused } : x)),
+          until: (v) => v.find((x) => same(x, q))?.paused === paused,
+        })
+    },
   })
   const skip = (q: OpsQueued) => setSheet({
     title: 'Drop this AFK job?',
@@ -116,15 +141,38 @@ export function useOps(snap: Snapshot, refresh?: () => Promise<void>) {
     note: 'local/state/afk',
     ok: 'Drop job',
     danger: true,
-    run: async () => { await src.actions.afkSkip(q.id); await load() },
+    run: async () => act(qid(q), 'queue', 'Dropping…', `Dropping ${q.title}…`, () => src.actions.afkSkip(q.id), gone(q)),
   })
 
   const [scale, setScale] = useState<Scale>('work')
-  const reload = async () => { await load(); await refresh?.() }
   return {
     src, now, today, project, mode, setMode, day, setDay, by, setBy, view, data, error, open, setOpen, sheet, setSheet,
     query, load, reload, lanes, totals, dispatch, s, queue, step, label, cancel, edit, setEdit, routine, skip, scale, setScale,
+    act, busyAs, said,
   }
+}
+
+const NONE: OpsQueued[] = []
+export type OpsSaid = { text: string; f?: boolean; at: 'queue' | 'lane' }
+export type OpsAct = (id: string, at: OpsSaid['at'], busy: string, say: string, call: () => Promise<unknown>, spec?: ActionSpec<OpsQueued[]>) => void
+const ROUTINE_BUSY = { run: 'Starting…', pause: 'Pausing…', resume: 'Resuming…' } as const
+const same = (a: OpsQueued, b: OpsQueued) => a.kind === b.kind && a.id === b.id
+// One pending id per queue row: a row takes one action at a time.
+export const qid = (q: OpsQueued) => `${q.kind}:${q.id}`
+export function Said({ said, at }: { said: OpsSaid | null; at: OpsSaid['at'] }) {
+  return said?.at === at ? <div className={`ops-said${said.f ? ' c-f' : ' sub'}`} role="status">{said.text}</div> : null
+}
+
+// Missions in their new order, other rows where they were (the click patch of a move).
+export function moveMission(v: OpsQueued[], id: string, to: number | 'up' | 'down'): OpsQueued[] {
+  const ms = v.filter((q) => q.kind === 'mission')
+  const i = ms.findIndex((m) => m.id === id)
+  const j = to === 'up' ? i - 1 : to === 'down' ? i + 1 : to - 1
+  if (i < 0 || j < 0 || j >= ms.length || j === i) return v
+  const r = [...ms]
+  r.splice(j, 0, ...r.splice(i, 1))
+  let k = 0
+  return v.map((q) => (q.kind === 'mission' ? r[k++] : q))
 }
 
 export function Ops(p: { snap: Snapshot; refresh?: () => Promise<void> }) {
@@ -134,7 +182,7 @@ export function Ops(p: { snap: Snapshot; refresh?: () => Promise<void> }) {
 function OpsCyber({ snap, refresh }: { snap: Snapshot; refresh?: () => Promise<void> }) {
   const {
     src, now, today, project, mode, setMode, day, setDay, by, setBy, view, data, error, open, setOpen, sheet, setSheet,
-    query, load, lanes, totals, dispatch, s, queue, step, label, cancel, edit, setEdit, routine, skip, scale, setScale,
+    query, lanes, totals, dispatch, s, queue, step, label, cancel, edit, setEdit, routine, skip, scale, setScale, act, busyAs, said,
   } = useOps(snap, refresh)
   const kinds = (k: OpsQueued['kind']) => queue.filter((q) => q.kind === k).length
   const qsum = ([['mission', 'missions'], ['routine', 'routines'], ['afk', 'afk']] as const)
@@ -177,8 +225,7 @@ function OpsCyber({ snap, refresh }: { snap: Snapshot; refresh?: () => Promise<v
   )
 
   const queuePanel = (
-    <Queue queue={queue} qsum={qsum} now={now} slots={dispatch.slots} src={src}
-      reload={async () => { await load(); await refresh?.() }}
+    <Queue queue={queue} qsum={qsum} now={now} slots={dispatch.slots} src={src} act={act} busyAs={busyAs} said={said}
       onCancel={cancel} onRoutine={routine} onEdit={setEdit} onSkip={skip} />
   )
 
@@ -296,8 +343,9 @@ const ordinal = (n: number) => ORD[n - 1] ?? `${n}th`
 
 // The queue (item_190, order item_272): missions start by position when a slot frees.
 // Missions reorder with ⠿ drag (long press on touch), ▲ ▼, or RUN ▾ (next in line, start now).
-export function Queue({ queue, qsum, now, slots, src, reload, onCancel, onRoutine, onEdit, onSkip, g = false }: {
-  queue: OpsQueued[]; qsum: string; now: Date; slots: { busy: number; max: number }; src: Src; reload: () => Promise<void>
+export function Queue({ queue, qsum, now, slots, src, act: run, busyAs, said, onCancel, onRoutine, onEdit, onSkip, g = false }: {
+  queue: OpsQueued[]; qsum: string; now: Date; slots: { busy: number; max: number }; src: Src
+  act: OpsAct; busyAs: (id: string) => string; said: OpsSaid | null
   onCancel: (q: OpsQueued) => void; onRoutine: (q: OpsQueued, verb: 'run' | 'pause' | 'resume') => void
   onEdit: (q: OpsQueued) => void; onSkip: (q: OpsQueued) => void
   // Gundam (item_304, design-system/ops): Run now and ⋯ per row, a slot gauge, one plate header.
@@ -305,26 +353,24 @@ export function Queue({ queue, qsum, now, slots, src, reload, onCancel, onRoutin
 }) {
   const [menu, setMenu] = useState<string | null>(null)
   const [drag, setDrag] = useState<Drag | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [err, setErr] = useState('')
   const rows = useRef(new Map<string, HTMLDivElement>())
   const box = useRef<HTMLDivElement>(null)
   const missions = queue.filter((q) => q.kind === 'mission')
+  // A live move or start holds the order: no other reorder until it lands.
+  const busy = missions.some((m) => busyAs(qid(m)))
   const over = slots.max > 0 && slots.busy > slots.max
   const full = slots.max > 0 && slots.busy >= slots.max
 
-  const act = async (f: () => Promise<unknown>) => {
+  type Verb = 'up' | 'down' | 'next' | 'start' | number
+  const act = (id: string, verb: Verb) => {
     setMenu(null)
-    setBusy(true)
-    setErr('')
-    try {
-      await f()
-      await reload()
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : String(e))
-    } finally {
-      setBusy(false)
-    }
+    const m = missions.find((x) => x.id === id)
+    if (!m) return
+    const [label, say, call] = verb === 'start' ? ['Starting…', `Starting ${m.title}…`, () => src.actions.missionStart(id)]
+      : verb === 'next' ? ['Moving…', `Moving ${m.title} to next in line…`, () => src.actions.missionNext(id)]
+        : ['Moving…', `Moving ${m.title}…`, () => src.actions.missionMove(id, verb)]
+    const to = verb === 'next' ? 1 : verb === 'start' ? null : verb
+    run(qid(m), 'queue', label, say, call, to === null ? undefined : { patch: (v) => moveMission(v, id, to) })
   }
 
   useEffect(() => {
@@ -379,7 +425,7 @@ export function Queue({ queue, qsum, now, slots, src, reload, onCancel, onRoutin
     if (!drag) return
     const { id, to } = drag
     setDrag(null)
-    if (to !== missions.findIndex((m) => m.id === id) + 1) void act(() => src.actions.missionMove(id, to))
+    if (to !== missions.findIndex((m) => m.id === id) + 1) act(id, to)
   }
 
   // The drop line sits before the mission at place `to` among the others, or after the last one.
@@ -393,10 +439,10 @@ export function Queue({ queue, qsum, now, slots, src, reload, onCancel, onRoutin
   // Gundam row: grip, position or glyph, title over a plain sub, meta; Run now and ⋯ on hover or focus.
   const more = (q: OpsQueued, n: number, last: boolean): Array<[string, () => void, boolean?]> =>
     q.kind === 'mission' ? [
-      ['Next in line', () => act(() => src.actions.missionNext(q.id))],
-      [full ? 'Start now, over cap' : 'Start now', () => act(() => src.actions.missionStart(q.id))],
-      ['Move up', () => act(() => src.actions.missionMove(q.id, 'up')), n === 1],
-      ['Move down', () => act(() => src.actions.missionMove(q.id, 'down')), last],
+      ['Next in line', () => act(q.id, 'next')],
+      [full ? 'Start now, over cap' : 'Start now', () => act(q.id, 'start')],
+      ['Move up', () => act(q.id, 'up'), n === 1],
+      ['Move down', () => act(q.id, 'down'), last],
       ['Cancel mission', () => { setMenu(null); onCancel(q) }],
     ] : q.kind === 'routine' ? [
       ['Run now', () => { setMenu(null); onRoutine(q, 'run') }],
@@ -412,6 +458,7 @@ export function Queue({ queue, qsum, now, slots, src, reload, onCancel, onRoutin
       : ['afk job', q.project, 'next afk go'].filter(Boolean).join(', ')
     const meta = mission ? (q.over_cap ? 'over cap' : 'queued') : q.kind === 'routine' ? (q.next && !q.paused ? clock(q.next) : 'paused') : 'afk'
     const mk = `more:${q.id}`
+    const b = ghost ? '' : busyAs(qid(q))
     return (
       <div key={`${q.kind}-${q.id}${ghost ? '-ghost' : ''}`} ref={ghost || !mission ? undefined : (el) => { if (el) rows.current.set(q.id, el); else rows.current.delete(q.id) }}
         className={`ops-q og-q k-${q.kind}${q.paused ? ' paused' : ''}${ghost ? ' ghost' : ''}${drag?.id === q.id && !ghost ? ' lifted' : ''}${menu === q.id || menu === mk ? ' menu' : ''}`}
@@ -425,15 +472,16 @@ export function Queue({ queue, qsum, now, slots, src, reload, onCancel, onRoutin
         <span className="og-qa">
           {mission && (
             <span className="ops-runw">
-              <button type="button" className="btn og-go ops-run" aria-haspopup="menu" aria-expanded={menu === q.id} disabled={busy}
-                onClick={() => setMenu(menu === q.id ? null : q.id)}>Run now</button>
+              <button type="button" className="btn og-go ops-run" aria-haspopup="menu" aria-expanded={menu === q.id} disabled={busy} aria-busy={!!b || undefined}
+                onClick={() => setMenu(menu === q.id ? null : q.id)}>{b || 'Run now'}</button>
               {menu === q.id && !ghost && <RunMenu slots={slots} full={full}
-                onNext={() => act(() => src.actions.missionNext(q.id))} onStart={() => act(() => src.actions.missionStart(q.id))} />}
+                onNext={() => act(q.id, 'next')} onStart={() => act(q.id, 'start')} />}
             </span>
           )}
           <span className="ops-runw">
-            <button type="button" className="btn og-more ops-run" aria-label={`More on ${q.title}`} aria-haspopup="menu" aria-expanded={menu === mk} disabled={busy}
-              onClick={() => setMenu(menu === mk ? null : mk)}>⋯</button>
+            <button type="button" className="btn og-more ops-run" aria-label={`More on ${q.title}`} aria-haspopup="menu" aria-expanded={menu === mk}
+              disabled={!!b || (mission && busy)} aria-busy={(!mission && !!b) || undefined}
+              onClick={() => setMenu(menu === mk ? null : mk)}>{!mission && b ? b : '⋯'}</button>
             {menu === mk && !ghost && (
               <div className="ops-menu og-menu" role="menu">
                 {more(q, n, last).map(([t, f, off]) => <button key={t} type="button" role="menuitem" disabled={off} onClick={f}>{t}</button>)}
@@ -450,6 +498,11 @@ export function Queue({ queue, qsum, now, slots, src, reload, onCancel, onRoutin
     const mission = q.kind === 'mission'
     const last = mission && n === missions.length
     if (g) return gRow(q, n, ghost, Boolean(last))
+    const b = ghost ? '' : busyAs(qid(q))
+    const routineBtn = (verb: 'run' | 'pause' | 'resume', text: string) => (
+      <button type="button" className="btn sm" disabled={!!b} aria-busy={b === ROUTINE_BUSY[verb] || undefined}
+        onClick={() => onRoutine(q, verb)}>{b === ROUTINE_BUSY[verb] ? b.toUpperCase() : text}</button>
+    )
     return (
       <div key={`${q.kind}-${q.id}${ghost ? '-ghost' : ''}`} ref={ghost || !mission ? undefined : (el) => { if (el) rows.current.set(q.id, el); else rows.current.delete(q.id) }}
         className={`ops-q k-${q.kind}${q.paused ? ' paused' : ''}${ghost ? ' ghost' : ''}${drag?.id === q.id && !ghost ? ' lifted' : ''}`}
@@ -464,23 +517,23 @@ export function Queue({ queue, qsum, now, slots, src, reload, onCancel, onRoutin
         </span>
         <span className="ops-qa">
           {mission && <>
-            <button type="button" className="btn sm" aria-label={`Move ${q.title} up`} disabled={busy || n === 1} onClick={() => act(() => src.actions.missionMove(q.id, 'up'))}>▲</button>
-            <button type="button" className="btn sm" aria-label={`Move ${q.title} down`} disabled={busy || last} onClick={() => act(() => src.actions.missionMove(q.id, 'down'))}>▼</button>
+            <button type="button" className="btn sm" aria-label={`Move ${q.title} up`} disabled={busy || n === 1} onClick={() => act(q.id, 'up')}>▲</button>
+            <button type="button" className="btn sm" aria-label={`Move ${q.title} down`} disabled={busy || last} onClick={() => act(q.id, 'down')}>▼</button>
             <span className="ops-runw">
-              <button type="button" className="btn sm p ops-run" aria-haspopup="menu" aria-expanded={menu === q.id} disabled={busy}
-                onClick={() => setMenu(menu === q.id ? null : q.id)}>RUN ▾</button>
+              <button type="button" className="btn sm p ops-run" aria-haspopup="menu" aria-expanded={menu === q.id} disabled={busy} aria-busy={!!b || undefined}
+                onClick={() => setMenu(menu === q.id ? null : q.id)}>{b ? b.toUpperCase() : 'RUN ▾'}</button>
               {menu === q.id && !ghost && <RunMenu slots={slots} full={full}
-                onNext={() => act(() => src.actions.missionNext(q.id))} onStart={() => act(() => src.actions.missionStart(q.id))} />}
+                onNext={() => act(q.id, 'next')} onStart={() => act(q.id, 'start')} />}
             </span>
             <button type="button" className="btn sm" aria-label={`Cancel ${q.title}`} disabled={busy} onClick={() => onCancel(q)}>✕</button>
           </>}
           {q.kind === 'routine' && <>
-            <button type="button" className="btn sm" onClick={() => onRoutine(q, q.paused ? 'resume' : 'pause')}>{q.paused ? 'RESUME' : 'PAUSE'}</button>
-            <button type="button" className="btn sm" onClick={() => onRoutine(q, 'run')}>RUN NOW</button>
+            {q.paused ? routineBtn('resume', 'RESUME') : routineBtn('pause', 'PAUSE')}
+            {routineBtn('run', 'RUN NOW')}
           </>}
           {q.kind === 'afk' && <>
-            <button type="button" className="btn sm" onClick={() => onEdit(q)}>EDIT</button>
-            <button type="button" className="btn sm" aria-label={`Skip ${q.title}`} onClick={() => onSkip(q)}>✕</button>
+            <button type="button" className="btn sm" disabled={!!b} onClick={() => onEdit(q)}>EDIT</button>
+            <button type="button" className="btn sm" aria-label={`Skip ${q.title}`} disabled={!!b} onClick={() => onSkip(q)}>✕</button>
           </>}
         </span>
       </div>
@@ -508,7 +561,7 @@ export function Queue({ queue, qsum, now, slots, src, reload, onCancel, onRoutin
         {queue.length === 0 && <div className="sub">Nothing waits to run.</div>}
         {missions.length > 0 && <div className="sub ops-qhelp">Missions start by position when a slot frees. Drag ⠿ or use ▲ ▼ to reorder.</div>}
       </>}
-      {err && <div className="err" role="alert">{err}</div>}
+      <Said said={said} at="queue" />
       <div className={`ops-ql${drag ? ' dragging' : ''}`} ref={box}>
         {queue.map((q) => (
           <Fragment key={`${q.kind}-${q.id}`}>

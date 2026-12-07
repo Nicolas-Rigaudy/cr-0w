@@ -89,6 +89,22 @@ try {
   await page.locator('.sheet button', { hasText: 'Start session' }).click()
   check('projects: item Start session', await page.evaluate(() => window.__t))
   await page.close()
+  // Ops: a mission Start now from its Run now menu, then a routine Pause through its sheet.
+  page = await open('/ops')
+  await page.locator('.og-q.k-mission button.og-go', { hasText: 'Run now' }).first().click()
+  await arm(page, 'Starting ', { sel: '[role=status]', shown: true })
+  await page.locator('.ops-menu button[role=menuitem]', { hasText: 'Start now' }).first().click()
+  check('ops: mission Start now', await page.evaluate(() => window.__t))
+  const n = await page.locator('.og-q.k-mission button[disabled][aria-busy=true]', { hasText: 'Starting…' }).count()
+  console.log(`${n ? 'PASS' : 'FAIL'} ops: mission Start now pending label "Starting…"`)
+  if (!n) failed.push('ops: mission Start now pending')
+  await page.locator('.og-q.k-routine button.og-more').first().click()
+  await page.locator('.og-menu button[role=menuitem]', { hasText: /^(Pause|Resume)$/ }).first().click()
+  await page.waitForSelector('.sheet', { timeout: 3000 })
+  await arm(page, 'ing ', { sel: '[role=status]', shown: true })
+  await page.locator('.sheet button', { hasText: /^(Pause|Resume)$/ }).click()
+  check('ops: routine Pause', await page.evaluate(() => window.__t))
+  await page.close()
 } finally {
   await browser.close()
   try { process.kill(-server.pid) } catch {}
