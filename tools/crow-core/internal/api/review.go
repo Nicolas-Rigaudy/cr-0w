@@ -84,6 +84,7 @@ func (ref ReviewRef) args(cmd string) []string {
 }
 
 // reviewShow answers crow-mrs show: files, threads, findings, review run, apply and mode.
+// The forge part comes from the cache while the MR head is unchanged (review_cache.go).
 func (s *Server) reviewShow(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	n, err := strconv.Atoi(strings.TrimLeft(q.Get("number"), "!#"))
@@ -95,7 +96,31 @@ func (s *Server) reviewShow(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, msg)
 		return
 	}
-	s.reviewJSON(w, "crow-mrs", ref.args("show")...)
+	if s.o.Script == nil {
+		fail(w, http.StatusServiceUnavailable, "no script runner (CROW_ENGINE unset)")
+		return
+	}
+	target, key := ref.target(), s.mrKey(ref)
+	forge, gen, hit := s.forge.get(target, key)
+	if !hit {
+		var err error
+		if forge, err = s.scriptObject("crow-mrs", append(ref.args("show"), "--forge")...); err != nil {
+			fail(w, scriptStatus(err), err.Error())
+			return
+		}
+		s.forge.put(target, key, gen, forge)
+	}
+	local, err := s.scriptObject("crow-mrs", append(ref.args("show"), "--local")...)
+	if err != nil {
+		fail(w, scriptStatus(err), err.Error())
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusOK)
+	enc := json.NewEncoder(w)
+	enc.SetEscapeHTML(false)
+	_ = enc.Encode(mergeShow(forge, local))
 }
 
 func (s *Server) reviewStart(w http.ResponseWriter, r *http.Request) {
@@ -131,7 +156,7 @@ func (s *Server) reviewStart(w http.ResponseWriter, r *http.Request) {
 		args = append(args, "--account", b.Account)
 	}
 	ev := LiveAction{Action: "review_start", Target: b.target(), Text: b.Mode, Account: b.Account}
-	s.reviewRun(w, ev, args...)
+	s.reviewRun(w, ev, nil, args...)
 }
 
 func (s *Server) reviewDecide(w http.ResponseWriter, r *http.Request) {
@@ -160,7 +185,7 @@ func (s *Server) reviewDecide(w http.ResponseWriter, r *http.Request) {
 	if b.Note != "" {
 		ev.Text += ": " + b.Note
 	}
-	s.reviewRun(w, ev, args...)
+	s.reviewRun(w, ev, nil, args...)
 }
 
 func (s *Server) reviewApply(w http.ResponseWriter, r *http.Request) {
@@ -172,7 +197,7 @@ func (s *Server) reviewApply(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, msg)
 		return
 	}
-	s.reviewRun(w, LiveAction{Action: "review_apply", Target: b.target()}, b.args("apply")...)
+	s.reviewRun(w, LiveAction{Action: "review_apply", Target: b.target()}, nil, b.args("apply")...)
 }
 
 // reviewActions lists the pending push and post actions, each with its text, command and hash.
@@ -220,7 +245,9 @@ func (s *Server) reviewAct(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	args := append(b.args("act"), b.ID, "--hash", b.Hash)
-	s.reviewRun(w, LiveAction{Action: "review_act", Target: b.target() + " " + b.ID, Text: b.Hash}, args...)
+	// An act may post a comment, reply, resolve or push: the next open reads the forge again.
+	drop := func() { s.forge.drop(b.target()) }
+	s.reviewRun(w, LiveAction{Action: "review_act", Target: b.target() + " " + b.ID, Text: b.Hash}, drop, args...)
 }
 
 func (ref ReviewRef) target() string {
@@ -259,13 +286,17 @@ func (s *Server) reviewJSON(w http.ResponseWriter, name string, args ...string) 
 
 // reviewRun runs a write subcommand, logs it to the action log and answers the log line:
 // 200 with the script's last line, 409 when it refused (exit 1), 502 when it failed.
-func (s *Server) reviewRun(w http.ResponseWriter, ev LiveAction, args ...string) {
+// after runs once the script returned, whatever its result, before the reply.
+func (s *Server) reviewRun(w http.ResponseWriter, ev LiveAction, after func(), args ...string) {
 	ev.TS, ev.Actor, ev.Surface = s.o.Now().UTC().Format(time.RFC3339), "owner", Surface
 	if s.o.Script == nil {
 		fail(w, http.StatusServiceUnavailable, "no script runner (CROW_ENGINE unset)")
 		return
 	}
 	out, err := s.o.Script(nil, ReviewScript, args...)
+	if after != nil {
+		after()
+	}
 	status := http.StatusOK
 	if err == nil {
 		ev.OK, ev.Message = true, strings.TrimSpace(string(tailLine(out)))

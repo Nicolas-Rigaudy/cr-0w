@@ -82,6 +82,7 @@ type Server struct {
 	build   builder         // Nest rebuilds (build.go)
 	watch   watcher         // butler notices (butler_watch.go)
 	closed  *closedSessions // sessions that left the scan, done for a day (closed.go)
+	forge   forgeCache      // forge part of the review screen per MR (review_cache.go)
 }
 
 // SetKick sets what start now calls to run a tick at once. Set it before serving.
