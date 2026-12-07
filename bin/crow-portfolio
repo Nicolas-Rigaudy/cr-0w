@@ -4,7 +4,8 @@
   crow-portfolio json [--now ISO]
       the crow-registry payload plus, per project: health {value, reason, pinned_until}, milestone {name, done, of,
       target, exit, lane}, lanes {now, next, later: [{ref, title, items}]}, ready [{ref, title, request, path,
-      progress}], mrs {open, mine, review, failed}, last_activity, blocked; and a top strip {health: {value: n},
+      progress}], items [{ref, kind, title, status, progress, request, lane, updated, path, rank}], mrs {open, mine,
+      review, failed}, last_activity, blocked; and a top strip {health: {value: n},
       in_flight, ready, blocked, nearest: {project, date} | null}.
   crow-portfolio pin <project> <health> --reason TEXT [--now ISO]
   crow-portfolio unpin <project>
@@ -18,6 +19,8 @@ items it cites directly or through a cited request (an item is done once it is c
 "(Now)", "(Next)" or "(Later)" in its heading (or a heading ending in the lane word, "7 - Later"); without one the current milestone is now and the rest next.
 ready lists every Ready backlog item, ranked by first mention in the roadmap, then by the position of its request in
 the roadmap and its place in the request's "# Execution order" / "# Backlog", then newest first.
+items lists every open backlog item and task (item_369): Ready backlog items first in the ready order, then Ready
+tasks, then backlog items and tasks of the other statuses together in the same ranking. A task ranks and gets its lane through the request its doc links.
 mrs counts come from the crow-mrs cache only (no forge call). Read only, except pin/unpin.
 """
 import argparse
@@ -39,7 +42,9 @@ HOME = crow_lib.data_home()
 HEALTH = ["late", "at risk", "on time", "no date", "idle"]
 PIN_DAYS = 7
 IDLE_DAYS = 14
-REF = re.compile(r"\b((?:item|req)_\d{3})[a-z0-9_]*")
+REF = re.compile(r"\b((?:item|req|task)_\d{3})[a-z0-9_]*")
+LINK_REQ = re.compile(r"^- Request:\s*`?(req_\d{3})", re.M)
+CLOSED = {"Done", "Archived", "Obsolete", "Withdrawn", "Superseded"}
 
 
 def module(name):
@@ -132,13 +137,23 @@ def request_items(path):
     return out
 
 
+def doc_request(path):
+    """Short request id from a doc's "- Request:" link line, or ""."""
+    try:
+        m = LINK_REQ.search(Path(path).read_text())
+    except OSError:
+        return ""
+    return m.group(1) if m else ""
+
+
 def corpus(root, lister):
-    """Open backlog and request entries of a repo, plus every item doc on disk (short id -> path)."""
+    """Open backlog, request and task entries of a repo, plus every item and request doc on disk (short id -> path)."""
     items = lister(root, "backlog")
     reqs = lister(root, "request")
+    tasks = lister(root, "task")
     on_disk = {short(p.stem): str(p) for p in Path(root, "logics", "backlog").glob("item_*.md")}
     req_disk = {short(p.stem): str(p) for p in Path(root, "logics", "request").glob("req_*.md")}
-    return items, reqs, on_disk, req_disk
+    return items, reqs, on_disk, req_disk, tasks
 
 
 def listing(root, kind):
@@ -177,7 +192,7 @@ def health(now, p, ready_n, miles):
 
 
 def card(now, p, entries, mrs, pins):
-    items, reqs, on_disk, req_disk = entries
+    items, reqs, on_disk, req_disk, tasks = entries
     open_items = {short(e["ref"]): e for e in items}
     titles = {short(e["ref"]): e.get("title") or e["ref"] for e in reqs}
     req_of, req_order = {}, {}
@@ -195,9 +210,9 @@ def card(now, p, entries, mrs, pins):
         for k, r in enumerate(m["refs"]):
             first.setdefault(r, (mi, k))
 
-    def rank(e):
+    def rank(e, rid=None):
         sid = short(e["ref"])
-        rid = req_of.get(sid, "")
+        rid = req_of.get(sid, "") if rid is None else rid
         if sid in first:
             pos = (0, *first[sid], 0)
         elif rid in first:
@@ -207,19 +222,38 @@ def card(now, p, entries, mrs, pins):
             pos = (1, 0, 0, 0)
         return pos, -e.get("mtime", 0)
 
-    ready = []
-    for e in items:
-        if e.get("status") != "Ready":
-            continue
-        path = os.path.join(p["path"], e.get("path", ""))
+    for e in [*items, *tasks]:
         try:
-            e["mtime"] = os.path.getmtime(path)
+            e["mtime"] = os.path.getmtime(os.path.join(p["path"], e.get("path", "")))
         except OSError:
             e["mtime"] = 0
-        ready.append(e)
-    ready.sort(key=rank)
+    ready = sorted((e for e in items if e.get("status") == "Ready"), key=rank)
     ready_rows = [{"ref": e["ref"], "title": e.get("title") or e["ref"], "request": req_of.get(short(e["ref"]), ""),
                    "path": os.path.join(p["path"], e.get("path", "")), "progress": e.get("progress") or ""} for e in ready]
+
+    # every open backlog item and task: Ready first in the ready ranking, then the rest in roadmap order
+    launchable = []
+    for kind, src in (("backlog", items), ("task", tasks)):
+        for e in src:
+            if e.get("status") in CLOSED:
+                continue
+            path = os.path.join(p["path"], e.get("path", ""))
+            rid = req_of.get(short(e["ref"])) or doc_request(path)
+            launchable.append((e, kind, rid, path))
+    # backlog items rank as in ready[]; tasks rank by the request their doc links
+    ready_first = lambda x: (0, x[1] == "task") if x[0].get("status") == "Ready" else (1, False)  # noqa: E731
+    launchable.sort(key=lambda x: (*ready_first(x),
+                                   *rank(x[0], None if x[1] == "backlog" else x[2])))
+
+    def lane(sid, rid):
+        hit = first.get(sid) or first.get(rid)
+        return miles[hit[0]]["lane"] if hit else ""
+
+    item_rows = [{"ref": e["ref"], "kind": kind, "title": e.get("title") or e["ref"], "status": e.get("status") or "",
+                  "progress": e.get("progress") or "", "request": rid, "lane": lane(short(e["ref"]), rid),
+                  "updated": dt.datetime.fromtimestamp(e["mtime"], now.tzinfo).isoformat(timespec="seconds") if e["mtime"] else "",
+                  "path": path, "rank": n + 1}
+                 for n, (e, kind, rid, path) in enumerate(launchable)]
 
     def cited_items(m):
         out = []
@@ -261,7 +295,7 @@ def card(now, p, entries, mrs, pins):
     acts = [x.get("active_at") or "" for x in p.get("in_flight") or []]
     work = sorted(d for d, n in (p.get("work") or {}).items() if n)
     last = max([a[:10] for a in acts if a] + work[-1:], default="")
-    return {**p, "health": h, "milestone": milestone, "lanes": lanes, "ready": ready_rows,
+    return {**p, "health": h, "milestone": milestone, "lanes": lanes, "ready": ready_rows, "items": item_rows,
             "blocked": sum(e.get("status") == "Blocked" for e in items),
             "mrs": {"open": len(mine), "mine": sum(r.get("role") != "REVIEWER" for r in mine),
                     "review": sum(r.get("role") == "REVIEWER" for r in mine),
@@ -295,11 +329,11 @@ def build(now, reg=None, lister=listing, mrs=None):
     def one(p):
         root = p.get("path") or ""
         if not os.path.isdir(os.path.join(root, "logics", "backlog")):
-            return p, ([], [], {}, {}), None
+            return p, ([], [], {}, {}, []), None
         try:
             return p, corpus(root, lister), None
         except Exception as e:  # noqa: BLE001 - one broken repo must not hide the others
-            return p, ([], [], {}, {}), str(e)
+            return p, ([], [], {}, {}, []), str(e)
     with ThreadPoolExecutor(max_workers=6) as pool:
         done = list(pool.map(one, active))
     cards, skipped = [], {}
