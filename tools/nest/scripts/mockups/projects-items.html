@@ -1,0 +1,171 @@
+<!doctype html><meta charset="utf-8"><title>Nest Projects board, item list (item_369)</title>
+<!-- Projects board with every open Logics item and viewer filters (item_369 mockup step).
+     ?v=A|B|C filter placement, g=flat|status|lane grouping, f=laptop|phone, open=1 shows the B sheet / C panel open.
+     Data: window.PORTFOLIO, injected by projects-items-mockups.mjs from `bin/crow-portfolio json`. Gundam dark tokens. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=B612+Mono&family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap">
+<style>
+*{box-sizing:border-box}
+:root{--bg:#0d0d0f;--grid:color-mix(in srgb,#ecebe6 3.5%,transparent);--fg:#ecebe6;--dim:#b4b3ba;--sub:#9d9ca4;--panel:#17171a;--line:#2e2e34;--line2:#3c3c44;
+ --row:#202024;--btn:#202024;--well:#121214;--acc:#b99cf2;--acc-ink:#17121f;--acc-soft:#2a2336;--hdr:#141416;
+ --w:#8fb4ff;--n:#f2c230;--f:#ff6470;--d:#86d3a0;--q:#8a8991;--s:#5d5c64;--o:#e8a06a;--tag-ink:#121214;
+ --clip-pn:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px);
+ --clip-btn:polygon(0 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%);
+ --num:'B612 Mono',ui-monospace,monospace;--head:'Barlow Condensed','Arial Narrow',sans-serif}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.4 Barlow,system-ui,sans-serif}
+.frame{display:flex;flex-direction:column;overflow:hidden;position:relative;
+ background:linear-gradient(var(--grid) 1px,transparent 1px) 0 0/24px 24px,linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/24px 24px,var(--bg)}
+.lap{width:1440px;height:900px}.ph{width:390px;height:844px}
+.hdr{flex:0 0 auto;height:52px;display:flex;align-items:center;gap:18px;padding:0 20px;background:var(--hdr);border-bottom:1px solid var(--line);font:600 15px var(--head);letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.hdr .logo{color:var(--fg);font:700 20px var(--head);letter-spacing:.14em}.hdr .on{color:var(--acc-ink);background:var(--acc);padding:4px 10px;clip-path:var(--clip-btn)}
+.ph .hdr{height:46px;padding:0 14px;gap:12px}
+.main{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;padding:14px 20px}
+.ph .main{padding:10px 12px;gap:10px}
+.phead{display:flex;align-items:center;gap:16px}.phead h1{margin:0;font:700 26px var(--head);letter-spacing:.04em}
+.strip{color:var(--dim);font-size:13px}
+.seg{display:inline-flex;border:1px solid var(--line2);clip-path:var(--clip-btn)}
+.seg b{font:500 13px Barlow;padding:5px 11px;color:var(--dim);border-right:1px solid var(--line2);white-space:nowrap}.seg b:last-child{border-right:0}
+.seg b.on{background:var(--acc);color:var(--acc-ink);font-weight:600}
+.seg.sm b{padding:4px 9px;font-size:12.5px}
+.grid{flex:1;min-height:0;display:grid;grid-template-columns:360px minmax(0,1fr);gap:16px}
+.pane{background:var(--panel);border:1px solid var(--line);clip-path:var(--clip-pn);min-height:0;display:flex;flex-direction:column;padding:14px 16px;gap:10px}
+.pph{display:flex;justify-content:space-between;align-items:baseline}
+.cap{font:600 14px var(--head);letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}.cap .n{margin-left:8px;color:var(--sub);font:12px var(--num)}
+.scroll{overflow:auto;min-height:0;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
+.tag{display:inline-block;font:700 11.5px/1.2 var(--num);padding:3px 6px;clip-path:var(--clip-btn);color:var(--tag-ink);white-space:nowrap}
+.t-f{background:var(--f)}.t-n{background:var(--n)}.t-d{background:var(--d)}.t-q{background:var(--q)}.t-s{background:transparent;color:var(--dim);box-shadow:inset 0 0 0 1px var(--line2)}
+.t-w{background:var(--w)}.t-a{background:var(--acc)}.t-o{background:var(--o)}
+.t-ol{background:transparent;color:var(--dim);box-shadow:inset 0 0 0 1px var(--line2);font-weight:400}
+.pgh{font:600 13px var(--head);letter-spacing:.1em;text-transform:uppercase;color:var(--sub);margin:8px 0 4px}.pgh .n{margin-left:6px;font:12px var(--num)}
+.prow{display:flex;align-items:center;gap:10px;padding:8px 10px;background:var(--row);margin-bottom:4px}
+.prow.on{background:var(--acc-soft);box-shadow:inset 0 0 0 1px var(--acc)}
+.pnm{font-weight:600}.psub{color:var(--dim);font-size:12.5px}
+.det{gap:12px}
+.dh{display:flex;align-items:center;gap:12px}.dh h2{margin:0;font:700 24px var(--head);letter-spacing:.03em}
+.chip{font-size:12px;color:var(--dim);border:1px solid var(--line2);padding:1px 8px}
+.btn{display:inline-flex;align-items:center;gap:6px;background:var(--btn);border:1px solid var(--line2);color:var(--fg);font:500 13px Barlow;padding:5px 12px;clip-path:var(--clip-btn);white-space:nowrap}
+.btn.p{background:var(--acc);color:var(--acc-ink);border-color:var(--acc);font-weight:600}.btn.sm{padding:3px 10px;font-size:12.5px}
+.btn .cnt{font:700 11px var(--num);background:var(--acc);color:var(--acc-ink);padding:1px 5px}
+.lanes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.lane{background:var(--well);border:1px solid var(--line);padding:7px 10px;font-size:12.5px;color:var(--dim)}
+.lane .cap{font-size:12.5px;margin-bottom:3px}.lane div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.fl{font:600 12.5px var(--head);letter-spacing:.1em;text-transform:uppercase;color:var(--sub)}
+.search{display:flex;align-items:center;gap:6px;background:var(--well);border:1px solid var(--line2);padding:5px 10px;color:var(--sub);font-size:13px;min-width:220px}
+.chk{font:500 12.5px Barlow;padding:3px 9px;border:1px solid var(--line2);color:var(--dim)}.chk.on{border-color:var(--acc);color:var(--fg);background:var(--acc-soft)}
+.chk .n{font:11px var(--num);color:var(--sub);margin-left:5px}
+.list{display:flex;flex-direction:column;gap:3px}
+.irow{display:grid;grid-template-columns:30px 48px 92px minmax(0,1fr) 96px 62px;align-items:center;gap:10px;padding:7px 10px;background:var(--row)}
+.irow .rk{font:12px var(--num);color:var(--sub);text-align:right}
+.irow .ttl{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.irow .meta{grid-column:4/5;color:var(--dim);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.irow .body{min-width:0;display:flex;flex-direction:column}
+.bar{height:5px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line2);position:relative}
+.bar i{position:absolute;inset:0 auto 0 0;background:repeating-linear-gradient(135deg,var(--acc) 0 3px,color-mix(in srgb,var(--acc) 45%,transparent) 3px 6px)}
+.pc{font:11.5px var(--num);color:var(--dim);display:flex;flex-direction:column;gap:3px}
+.ghead{display:flex;align-items:center;gap:8px;margin:10px 0 3px;font:600 13.5px var(--head);letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+.ghead .n{font:12px var(--num);color:var(--sub)}.ghead .rq{font:400 12.5px Barlow;letter-spacing:0;text-transform:none;color:var(--sub)}
+.ghead:first-child{margin-top:0}
+.body2{flex:1;min-height:0;display:flex;gap:14px}
+.side{width:220px;flex:0 0 auto;display:flex;flex-direction:column;gap:12px;background:var(--well);border:1px solid var(--line);padding:12px}
+.side .opts{display:flex;flex-direction:column;gap:3px}
+.side .o{display:flex;justify-content:space-between;padding:4px 8px;color:var(--dim);font-size:13px;border:1px solid transparent}
+.side .o.on{color:var(--fg);background:var(--acc-soft);border-color:var(--acc)}.side .o .n{font:11.5px var(--num);color:var(--sub)}
+.pop{position:absolute;z-index:3;background:var(--panel);border:1px solid var(--line2);box-shadow:0 18px 40px rgba(0,0,0,.6);padding:14px;display:flex;flex-direction:column;gap:12px}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.55);z-index:2}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:3;background:var(--panel);border-top:1px solid var(--line2);padding:10px 14px 16px;display:flex;flex-direction:column;gap:12px}
+.grab{width:44px;height:4px;background:var(--line2);margin:0 auto}
+.row2{display:flex;flex-wrap:wrap;gap:6px}
+.hscroll{display:flex;gap:6px;overflow-x:auto;white-space:nowrap;scrollbar-width:none;padding-bottom:2px}
+.ph .irow{grid-template-columns:24px 1fr 44px;gap:8px;padding:7px 8px}
+.ph .irow .tg{display:flex;gap:4px;align-items:center}
+.ph .back{color:var(--acc);font-size:13px}
+.legend{display:flex;gap:16px;color:var(--dim);font-size:12.5px;align-items:center}.legend span{display:inline-flex;gap:6px;align-items:center}
+.empty{color:var(--sub);font-size:13px;padding:6px 10px}
+.note{position:absolute;right:20px;bottom:10px;font:11.5px var(--num);color:var(--sub)}
+</style>
+<body><div id="root"></div>
+<script>
+const P = new URLSearchParams(location.search)
+const V = P.get('v') || 'A', G = P.get('g') || 'flat', F = P.get('f') || 'laptop', OPEN = P.get('open') === '1'
+const D = window.PORTFOLIO || { projects: [] }
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+const short = (r) => (String(r || '').match(/^(item|task|req)_\d+/) || [r])[0]
+const HEALTH = { late: ['LATE', 't-f', 'late'], 'at risk': ['RISK', 't-n', 'at risk'], 'on time': ['TRACK', 't-d', 'on time'], 'no date': ['OPEN', 't-q', 'open, no target'], idle: ['IDLE', 't-s', 'idle'] }
+const ST = { Ready: ['READY', 't-d'], 'In progress': ['IN PROG', 't-w'], Draft: ['DRAFT', 't-ol'], Blocked: ['BLOCKED', 't-f'], Proposed: ['PROPOSED', 't-ol'] }
+const STATUSES = ['In progress', 'Ready', 'Draft', 'Blocked']
+const hv = (c) => (c.health && (c.health.value || c.health)) || 'no date'
+const pct = (p) => { const n = parseInt(String(p ?? '0'), 10); return isNaN(n) ? 0 : Math.max(0, Math.min(100, n)) }
+const ago = (d) => { if (!d) return ''; const t = (Date.now() - new Date(d).getTime()) / 864e5; return t < 1 ? 'today' : t < 2 ? 'yesterday' : `${Math.floor(t)}d ago` }
+
+const cards = D.projects || []
+const pick = cards.find((c) => c.name === (D.pick || 'cr-0w')) || cards[0] || { name: '?', items: [] }
+const items = (pick.items || []).filter((i) => STATUSES.includes(i.status))
+const reqTitle = (r) => { for (const l of ['now', 'next', 'later']) for (const x of (pick.lanes?.[l] || [])) if (x.ref === short(r)) return x.title; return '' }
+const counts = Object.fromEntries(STATUSES.map((s) => [s, items.filter((i) => i.status === s).length]))
+const kinds = { backlog: items.filter((i) => i.kind === 'backlog').length, task: items.filter((i) => i.kind === 'task').length }
+const readyN = items.filter((i) => i.status === 'Ready').length, blockedN = counts.Blocked
+const recentN = items.filter((i) => i.updated && Date.now() - new Date(i.updated).getTime() < 7 * 864e5).length
+const ranked = [...items].sort((a, b) => (a.rank ?? 1e9) - (b.rank ?? 1e9))
+
+function tagSt(s) { const [t, c] = ST[s] || [s.toUpperCase(), 't-ol']; return `<span class="tag ${c}">${t}</span>` }
+function kindTag(k) { return `<span class="tag t-ol">${k === 'task' ? 'TASK' : 'ITEM'}</span>` }
+function meta(i) {
+  return [short(i.ref), i.request ? (reqTitle(i.request) || short(i.request)) : '', i.lane ? `lane ${i.lane}` : '', i.updated ? `updated ${ago(i.updated)}` : ''].filter(Boolean).map(esc).join(' · ')
+}
+function row(i, n) {
+  const p = pct(i.progress), start = i.status === 'Ready' ? `<span class="btn p sm">Start</span>` : `<span></span>`
+  if (F === 'phone') return `<div class="irow"><span class="rk">${n}</span><span class="body"><span class="tg">${tagSt(i.status)}${i.kind === 'task' ? kindTag('task') : ''}<span class="pc" style="flex-direction:row;gap:6px">${p}%</span></span><span class="ttl">${esc(i.title)}</span><span class="meta">${meta(i)}</span></span>${i.status === 'Ready' ? '<span class="btn p sm">Start</span>' : '<span></span>'}</div>`
+  return `<div class="irow"><span class="rk">${n}</span>${kindTag(i.kind)}${tagSt(i.status)}<span class="body"><span class="ttl">${esc(i.title)}</span><span class="meta">${meta(i)}</span></span><span class="pc"><span class="bar"><i style="width:${p}%"></i></span>${p}% done</span>${start}</div>`
+}
+function grouped() {
+  if (G === 'flat') return `<div class="list">${ranked.map((i, k) => row(i, k + 1)).join('')}</div>`
+  let groups
+  if (G === 'status') groups = STATUSES.map((s) => [s, ranked.filter((i) => i.status === s), ''])
+  else {
+    const L = { now: 'Now', next: 'Next', later: 'Later' }
+    groups = [...Object.keys(L).map((l) => [L[l], ranked.filter((i) => i.lane === l), (pick.lanes?.[l] || []).map((r) => r.title).slice(0, 2).join(', ')]),
+      ['No lane', ranked.filter((i) => !i.lane || !L[i.lane]), 'request not on the roadmap']]
+  }
+  let n = 0
+  return groups.filter((g) => g[1].length).map(([h, rs, rq]) => `<div class="ghead">${esc(h)}<span class="n">${rs.length}</span>${rq ? `<span class="rq">${esc(rq)}</span>` : ''}</div><div class="list">${rs.map((i) => row(i, ++n)).join('')}</div>`).join('')
+}
+const segT = `<span class="seg sm"><b class="on">All <span>${items.length}</span></b><b>Backlog ${kinds.backlog}</b><b>Task ${kinds.task}</b></span>`
+const segF = `<span class="seg sm"><b class="on">All</b><b>Ready to start ${readyN}</b><b>Blocked ${blockedN}</b><b>Recent ${recentN}</b></span>`
+const segS = `<span class="seg sm"><b class="on">Rank</b><b>Updated</b><b>Progress</b></span>`
+const chipsSt = STATUSES.map((s) => `<span class="chk on">${s}<span class="n">${counts[s]}</span></span>`).join('')
+const search = (w) => `<span class="search" style="${w ? `min-width:${w}` : ''}">⌕ Search titles</span>`
+const lanesBox = () => `<div class="lanes">${['now', 'next', 'later'].map((l) => `<div class="lane"><div class="cap">${l}</div>${(pick.lanes?.[l] || []).slice(0, 2).map((r) => `<div>${esc(r.title)} <span style="color:var(--sub)">· ${r.items} open</span></div>`).join('') || '<div>none</div>'}</div>`).join('')}</div>`
+const listHead = `<div class="pph"><span class="cap">Work items<span class="n">${items.length} open · ${readyN} ready</span></span><span class="psub">Default: ready ranking first</span></div>`
+
+function laptop() {
+  const left = `<section class="pane"><div class="pph"><span class="cap">Projects<span class="n">${cards.length}</span></span><span class="psub">Worst health first</span></div><div class="scroll">${
+    Object.keys(HEALTH).map((h) => { const cs = cards.filter((c) => hv(c) === h); return cs.length ? `<div class="pgh">${HEALTH[h][2]}<span class="n">${cs.length}</span></div>` + cs.map((c) => `<div class="prow${c === pick ? ' on' : ''}"><span class="tag ${HEALTH[h][1]}">${HEALTH[h][0]}</span><span style="display:flex;flex-direction:column;min-width:0"><span class="pnm">${esc(c.name)}</span><span class="psub">${(c.items || []).filter((i) => STATUSES.includes(i.status)).length} open items, ${(c.items || []).filter((i) => i.status === 'Ready').length} ready</span></span></div>`).join('') : '' }).join('')}</div></section>`
+  let filt = '', body = `<div class="scroll" style="flex:1">${grouped()}</div>`, extra = ''
+  if (V === 'A') filt = `<div class="fbar">${search('260px')}<span class="fl">Sort</span>${segS}</div><div class="fbar"><span class="fl">Type</span>${segT}<span class="fl">Focus</span>${segF}</div><div class="fbar"><span class="fl">Status</span>${chipsSt}</div>`
+  if (V === 'B') {
+    const opt = (l, n, on) => `<span class="o${on ? ' on' : ''}">${l}<span class="n">${n ?? ''}</span></span>`
+    body = `<div class="body2"><aside class="side scroll">${search('0')}<div><div class="fl">Focus</div><div class="opts">${opt('All', items.length, 1)}${opt('Ready to start', readyN)}${opt('Blocked', blockedN)}${opt('Recent', recentN)}</div></div><div><div class="fl">Type</div><div class="opts">${opt('All', items.length, 1)}${opt('Backlog', kinds.backlog)}${opt('Task', kinds.task)}</div></div><div><div class="fl">Status</div><div class="opts">${STATUSES.map((s) => opt('☑ ' + s, counts[s], 1)).join('')}</div></div><div><div class="fl">Sort</div><div class="opts">${opt('Rank', '', 1)}${opt('Updated')}${opt('Progress')}</div></div></aside><div class="scroll" style="flex:1">${grouped()}</div></div>`
+  }
+  if (V === 'C') {
+    filt = `<div class="fbar">${search('320px')}<span class="btn">Filters${OPEN ? ' <span class="cnt">2</span>' : ''} ▾</span><span class="psub">${OPEN ? 'Ready to start · Backlog' : 'Showing all open items, by rank'}</span></div>`
+    if (OPEN) extra = `<div class="pop" style="left:700px;top:330px;width:560px"><div class="fbar"><span class="fl">Focus</span><span class="seg sm"><b>All</b><b class="on">Ready to start ${readyN}</b><b>Blocked ${blockedN}</b><b>Recent ${recentN}</b></span></div><div class="fbar"><span class="fl">Type</span><span class="seg sm"><b>All</b><b class="on">Backlog ${kinds.backlog}</b><b>Task ${kinds.task}</b></span></div><div class="fbar"><span class="fl">Status</span>${chipsSt}</div><div class="fbar"><span class="fl">Sort</span>${segS}</div><div class="fbar" style="justify-content:flex-end"><span class="btn sm">Reset</span><span class="btn p sm">Done</span></div></div>`
+  }
+  const right = `<section class="pane det"><div class="dh"><h2>${esc(pick.name)}</h2><span class="tag ${HEALTH[hv(pick)][1]}">${HEALTH[hv(pick)][0]}</span><span class="chip">${esc(pick.nest_scope || pick.scope || '')}</span><span style="flex:1"></span><span class="btn sm">Open project</span></div>${lanesBox()}${listHead}${filt}${body}</section>`
+  return `<div class="frame lap"><div class="hdr"><span class="logo">CR-0W</span><span>Desk</span><span>Inbox</span><span class="on">Projects</span><span>MRs</span><span>Agenda</span><span>Ops</span></div><div class="main"><div class="phead"><h1>Projects</h1><span class="seg"><b class="on">All</b><b>Work</b><b>Personal</b></span><span class="strip">${esc(typeof D.strip === 'string' ? D.strip : Object.entries(D.strip?.health || {}).filter(([, n]) => n).map(([k, n]) => `${n} ${k === 'no date' ? 'open' : k}`).join(', '))}</span></div><div class="grid">${left}${right}</div></div>${extra}</div>`
+}
+
+function phone() {
+  let filt = '', extra = ''
+  if (V === 'A') filt = `${search('0')}<div class="hscroll">${segF}${segT}${segS}</div><div class="hscroll">${chipsSt}</div>`
+  if (V === 'B') {
+    filt = `<div class="fbar">${search('0').replace('min-width:0', 'flex:1')}<span class="btn">Filters</span></div><div class="psub">All open items, by rank</div>`
+    if (OPEN) extra = `<div class="scrim"></div><div class="sheet"><div class="grab"></div><div class="cap">Filters</div><div class="fl">Focus</div><div class="row2">${['All', `Ready to start ${readyN}`, `Blocked ${blockedN}`, `Recent ${recentN}`].map((l, k) => `<span class="chk${k === 0 ? ' on' : ''}">${l}</span>`).join('')}</div><div class="fl">Type</div><div class="row2">${[`All ${items.length}`, `Backlog ${kinds.backlog}`, `Task ${kinds.task}`].map((l, k) => `<span class="chk${k === 0 ? ' on' : ''}">${l}</span>`).join('')}</div><div class="fl">Status</div><div class="row2">${chipsSt}</div><div class="fl">Sort</div><div class="row2"><span class="chk on">Rank</span><span class="chk">Updated</span><span class="chk">Progress</span></div><div class="fbar" style="justify-content:space-between"><span class="btn">Reset</span><span class="btn p">Show ${items.length} items</span></div></div>`
+  }
+  if (V === 'C') {
+    filt = `<div class="fbar">${search('0').replace('min-width:0', 'flex:1')}<span class="btn">Filters${OPEN ? ' <span class="cnt">2</span>' : ''} ▾</span></div>`
+    if (OPEN) filt += `<div class="pane" style="clip-path:none;padding:10px;gap:8px;flex:0 0 auto"><div class="fl">Focus</div><div class="hscroll"><span class="chk">All</span><span class="chk on">Ready to start ${readyN}</span><span class="chk">Blocked ${blockedN}</span><span class="chk">Recent ${recentN}</span></div><div class="fl">Type</div><div class="hscroll"><span class="chk">All</span><span class="chk on">Backlog ${kinds.backlog}</span><span class="chk">Task ${kinds.task}</span></div><div class="fl">Status · Sort</div><div class="hscroll">${chipsSt}<span class="chk on">Rank</span><span class="chk">Updated</span><span class="chk">Progress</span></div></div>`
+  }
+  return `<div class="frame ph"><div class="hdr"><span class="logo">CR-0W</span><span class="on">Projects</span></div><div class="main"><span class="back">◀ Projects</span><div class="dh"><h2>${esc(pick.name)}</h2><span class="tag ${HEALTH[hv(pick)][1]}">${HEALTH[hv(pick)][0]}</span></div>${listHead.replace('<span class="psub">Default: ready ranking first</span>', '')}${filt}<div class="scroll" style="flex:1">${grouped()}</div></div>${extra}</div>`
+}
+document.getElementById('root').innerHTML = F === 'phone' ? phone() : laptop()
+</script>
