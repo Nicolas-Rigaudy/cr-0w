@@ -18,7 +18,16 @@ import './theme.css'
 const live = import.meta.env.PROD || import.meta.env.VITE_NEST_SOURCE === 'api'
 // ?bricks shows the fixtures with demo bricks: mail, forge and team off, a user list section.
 const demo = !live && new URLSearchParams(location.search).has('bricks')
-const source = live ? apiSource() : demo ? fixtureSource(undefined, undefined, undefined, undefined, undefined, DEMO_BRICKS) : fixtureSource()
+const picked = live ? apiSource() : demo ? fixtureSource(undefined, undefined, undefined, undefined, undefined, DEMO_BRICKS) : fixtureSource()
+// ?lag=<ms> delays every fixture action, to check that buttons answer at the click (item_377).
+const lag = live ? 0 : Number(new URLSearchParams(location.search).get('lag')) || 0
+const slow = <A extends object>(a: A): A => new Proxy(a, {
+  get: (t, k) => {
+    const f = Reflect.get(t, k)
+    return typeof f === 'function' ? (...args: unknown[]) => new Promise((r) => setTimeout(r, lag)).then(() => f.apply(t, args)) : f
+  },
+})
+const source = lag ? { ...picked, actions: slow(picked.actions) } : picked
 
 // Trace boot on the first Home load of a session; ?boot=1 replays it.
 startBoot()

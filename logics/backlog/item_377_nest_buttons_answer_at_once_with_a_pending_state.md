@@ -2,9 +2,9 @@
 > From version: 1.0.0
 > Schema version: 1.0
 > Status: In progress
-> Understanding: 85%
-> Confidence: 75%
-> Progress: 10%
+> Understanding: 90%
+> Confidence: 85%
+> Progress: 35%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -57,6 +57,18 @@
 
 # Notes
 - Planned 2026-12-07 from the owner's feedback on Nest speed.
+- Hook: `tools/nest/src/data/useAction.ts` (patch at click, pending id ignores clicks, refusal reverts with the message, poll keeps the patch, `until` holds it up to 15 s).
+- Every action can refuse cleanly: calls return `LiveReply.ok` or throw `ApiError` (409 refetches).
+- Audit of buttons calling `actions.*` (2026-12-07):
+  - Inbox: mail Done/Snooze, prompt answer/ask, Hide, card review `askAnswer`, reader send (`missionAnswer`, `askAnswer`, `decisionAnswer`). Done, except board asks (item_381).
+  - Desk: `send`, `interrupt`, ritual `send`, `stopRun`/`stop`, `dispatch`, `start`, `resume`, `retryRun`, `dismissRun`, prompt `answer`/`ask`, mission cancel/stop sheets, mission verb send. To do.
+  - Ops: `missionCancel`, `routine`, `afkSkip`, `missionMove`, `missionNext`, `missionStart`, `afkSave`; OpsGundam `stop`/`stopRun`. To do.
+  - MRs: `reviewStart`, `start` (threads, open, branch), `review`. MrsReview already follows the pattern. To do.
+  - Projects: ProjectNow `start`. To do.
+  - Other: Chat (`send`, `missionAnswer`, `answer`, `ask`, `stop`), Agenda `start`, Reports `routine`, BrickSections `module`, RailHead `stop`. To do.
+- Latency walk (`node scripts/action-latency-check.mjs`, fixtures with `?lag=1000`, port 5199), click to row gone:
+  - Inbox session question Send: 22 ms.
+  - Inbox permission Allow once: 23 ms.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
