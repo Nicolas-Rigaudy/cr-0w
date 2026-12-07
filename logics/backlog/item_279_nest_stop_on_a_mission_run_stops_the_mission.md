@@ -64,7 +64,7 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-03T16:42:24.833675+00:00 | cdx | d34f103a40d7449596ab6d84adcd677a | item_279 cancel kill warning | running |  |  |
+| 2026-12-03T16:42:24.833675+00:00 | cdx | d34f103a40d7449596ab6d84adcd677a | item_279 cancel kill warning | succeeded |  |  |
 | 2026-11-25T10:27:57.900812+00:00 | cdx | 470beddb074d46aaba6bf86687d56146 | nest stop build item_279 | running |  |  |
 | 2026-11-25T09:51:21.811074+00:00 | cdx | b94fd623d5f44fa69c8e2263c7a86d83 | item_279 nest stop | succeeded |  |  |
 

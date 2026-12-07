@@ -48,7 +48,7 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-03T16:42:19.113067+00:00 | cdx | a6ed6e86b0364b4d989af982b15aae57 | item_369 board lists every item | running |  |  |
+| 2026-12-03T16:42:19.113067+00:00 | cdx | a6ed6e86b0364b4d989af982b15aae57 | item_369 board lists every item | succeeded |  |  |
 
 
 # Tasks
