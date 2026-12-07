@@ -195,6 +195,12 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
       note: 'Tap again to confirm. The window closes; the conversation can be resumed.', ok: 'Tap again to stop', danger: true,
       run: wrap(`Stop ${nameOf(a)}`, () => act.stop(a.pid), () => setSel(null)),
     })
+  // Done on an idle session (item_376): close it; the core keeps it in Done for a day.
+  const finish = (a: Agent) => setSheet({
+    title: 'Done', lead: `Close ${where(a)} and file it in Done.`, target: tgt(a),
+    note: 'The window closes; the conversation can be resumed.', ok: 'Close and file done',
+    run: wrap(`Done ${nameOf(a)}`, () => act.stop(a.pid), () => setSel(null)),
+  })
   const dispatch = () => setSheet({
     title: 'Start a run', lead: 'Opens a new run on a free allowed account. Nothing is pushed.', quote: run.prompt,
     target: [['project', run.project], ['label', run.label], ['model', run.model], ['account', run.account || 'auto'], ['slots', `${slots.busy} of ${slots.max} busy`]],
@@ -303,6 +309,10 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
       return { label: 'Answer', run: () => pick(a, !ap) }
     }
     if (w.kind === 'mission' && w.state === 'needs') return { label: 'Answer', run: () => setTab('overview') }
+    if (w.kind === 'session' && w.state === 'idle') {
+      const a = agents.find((x) => String(x.pid) === w.source.ref)
+      if (a) return { label: 'Done', run: () => finish(a) }
+    }
     return undefined
   }
   const missionOf = (w: WorkItem) => snap.missions.find((m) => m.id === (w.kind === 'mission' ? w.source.ref : w.mission))

@@ -79,8 +79,9 @@ type Server struct {
 	opsLog *ops.Log
 	// tickNow runs a tick now (start now); nil when serve runs no tick.
 	tickNow func()
-	build   builder // Nest rebuilds (build.go)
-	watch   watcher // butler notices (butler_watch.go)
+	build   builder         // Nest rebuilds (build.go)
+	watch   watcher         // butler notices (butler_watch.go)
+	closed  *closedSessions // sessions that left the scan, done for a day (closed.go)
 }
 
 // SetKick sets what start now calls to run a tick at once. Set it before serving.
@@ -111,7 +112,7 @@ func New(o Options) *Server {
 	if o.Owner == nil {
 		o.Owner = func() string { return "" }
 	}
-	s := &Server{o: o, ext: map[string]*ext{}, order: slices.Clone(StoreSections)}
+	s := &Server{o: o, ext: map[string]*ext{}, order: slices.Clone(StoreSections), closed: newClosedSessions(o.StateDir)}
 	for _, src := range o.Sources {
 		if src.TTL <= 0 {
 			src.TTL = 30 * time.Second

@@ -117,6 +117,11 @@ describe('Desk layout C (item_295)', () => {
     expect(h).toContain('Stop')
   })
 
+  it('offers Done first on an idle session (item_376)', async () => {
+    const h = await html(1300, '?pid=7272')
+    expect(h).toMatch(/class="btn sm p"[^>]*>Done</)
+  })
+
   it('offers Now and Background, with AFK batch disabled until the core route', async () => {
     const h = await html()
     expect(h).toMatch(/aria-pressed="true"[^>]*>Now</)

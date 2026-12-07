@@ -36,6 +36,9 @@ type Input struct {
 // DoneFor keeps a done or cancelled mission in the feed this long after its last change.
 const DoneFor = 24 * time.Hour
 
+// IdleDone files a session idle at its prompt this long as done (item_376): it stays open.
+const IdleDone = 4 * time.Hour
+
 // Project is one registry row.
 type Project struct{ Name, Short, Path string }
 
@@ -205,6 +208,14 @@ func Build(in Input) []contract.WorkItem {
 		// done only once it closes and leaves the feed (item_373).
 		if st := str(a, "state"); kind == contract.WorkSession && (st == "idle" || st == "done") {
 			it.State, it.Why = "idle", "idle at its prompt"
+			// A session that ran /wrap, or sat idle 4h, is filed done while it stays open (item_376).
+			idle, _ := a["last_activity_s"].(float64)
+			switch {
+			case strings.HasPrefix(str(a, "last_prompt"), "/wrap"):
+				it.State, it.Why = "done", "wrapped, still open"
+			case time.Duration(idle)*time.Second >= IdleDone:
+				it.State, it.Why = "done", "idle 4h+, still open"
+			}
 		}
 		// A session that posted a crow ask waits on the owner even when idle at its prompt.
 		if kind == contract.WorkSession && it.State != "needs" {

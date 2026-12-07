@@ -146,6 +146,29 @@ func TestIdleSessionIsIdleNotDone(t *testing.T) {
 	}
 }
 
+// An idle session that ran /wrap, or sat idle 4h, is filed done while it stays open (item_376).
+func TestWrappedOrLongIdleSessionIsDone(t *testing.T) {
+	agents := []any{
+		map[string]any{"kind": "session", "pid": 701.0, "cwd": "/p/demo", "state": "idle", "last_prompt": "/wrap", "last_activity_s": 30.0},
+		map[string]any{"kind": "session", "pid": 702.0, "cwd": "/p/demo", "state": "idle", "last_prompt": "go on", "last_activity_s": 4 * 3600.0},
+		map[string]any{"kind": "session", "pid": 703.0, "cwd": "/p/demo", "state": "idle", "last_prompt": "go on", "last_activity_s": 4*3600.0 - 1},
+		map[string]any{"kind": "session", "pid": 704.0, "cwd": "/p/demo", "state": "working", "last_prompt": "/wrap", "last_activity_s": 0.0},
+	}
+	in := linkedInput(agents, nil, nil, nil)
+	in.Missions = nil
+	items := byID(Build(in))
+	for id, want := range map[string][2]string{
+		"session:701": {"done", "wrapped, still open"},
+		"session:702": {"done", "idle 4h+, still open"},
+		"session:703": {"idle", "idle at its prompt"},
+		"session:704": {"working", ""},
+	} {
+		if it := items[id]; it.State != want[0] || it.Why != want[1] {
+			t.Errorf("%s = %s %q, want %s %q", id, it.State, it.Why, want[0], want[1])
+		}
+	}
+}
+
 // A failed run leaves needs once dismissed or superseded by a done run, and stays in the feed.
 func TestDismissedOrSupersededRunIsDone(t *testing.T) {
 	finished := []any{
