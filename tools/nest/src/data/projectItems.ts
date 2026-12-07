@@ -9,6 +9,8 @@ export type Kind = 'backlog' | 'task'
 export interface Item {
   ref: string; kind: Kind; title: string; status: string; progress: number
   request?: string; lane?: string; updated?: string; rank: number; running: boolean
+  /** Pid of the live session that holds the item, for its Open link. */
+  pid?: number
 }
 
 export type Focus = 'all' | 'ready' | 'blocked' | 'recent'
@@ -44,7 +46,12 @@ export function itemsOf(c: Card, agents: Agent[] = []): Item[] {
   const raw: Raw[] = Array.isArray((c as { items?: unknown }).items)
     ? (c as { items: Raw[] }).items
     : (c.ready ?? []).map((r, n) => ({ ...r, kind: 'backlog', status: 'Ready', rank: n + 1 }))
-  const live = liveText(agents.filter((a) => !a.project || a.project === c.name || a.project === c.short))
+  const mine = agents.filter((a) => !a.project || a.project === c.name || a.project === c.short)
+  const live = liveText(mine)
+  const holder = (short: string) => {
+    const re = new RegExp(`\\b${short}\\b`, 'i')
+    return mine.find((a) => re.test(`${a.label ?? ''} ${a.title ?? ''} ${a.last_prompt ?? ''}`))?.pid
+  }
   return raw
     .filter((r) => r && typeof r.ref === 'string' && typeof r.title === 'string')
     .map((r, n) => ({
@@ -52,6 +59,7 @@ export function itemsOf(c: Card, agents: Agent[] = []): Item[] {
       progress: pct(r.progress), request: r.request || undefined, lane: r.lane || undefined, updated: r.updated || undefined,
       rank: typeof r.rank === 'number' ? r.rank : 100000 + n,
       running: !!live && new RegExp(`\\b${shortRef(r.ref!)}\\b`, 'i').test(live),
+      pid: live ? holder(shortRef(r.ref!)) : undefined,
     }))
 }
 

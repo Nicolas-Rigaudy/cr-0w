@@ -14,12 +14,13 @@ type Said = { text: string; f?: boolean }
 
 export function itemConfirm(act: Actions, p: ItemPrompt, refresh: () => Promise<void>, setSaid: (s: Said) => void,
   open = (tmux: string) => navigate(deskOpening(tmux))): Confirm {
+  const resume = p.status === 'In progress'
   return {
-    title: `Start ${p.short}`,
-    lead: 'Opens a session that builds this item.',
+    title: `${resume ? 'Continue' : 'Start'} ${p.short}`,
+    lead: resume ? 'Opens a new session that picks this item up where it stopped.' : 'Opens a session that builds this item.',
     quote: p.prompt,
     target: [['Item', `${p.short} ${p.title}`], ['Project', p.project], ['Status', p.status || 'unknown']],
-    note: 'The item moves to In progress once the session runs.',
+    note: resume ? 'The item stays In progress.' : 'The item moves to In progress once the session runs.',
     ok: 'Start session',
     pick: {},
     run: async (account?: string) => {

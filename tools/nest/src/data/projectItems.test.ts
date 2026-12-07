@@ -21,12 +21,14 @@ const f = (o: Partial<Filters> = {}): Filters => ({ ...DEFAULTS, ...o })
 describe('itemsOf', () => {
   it('reads items[] and marks items a live agent of the project holds as running', () => {
     const items = itemsOf(card(raw), [
-      { project: 'cr-0w', label: 'Build item_2 (X)' } as never,
+      { project: 'cr-0w', label: 'Build item_2 (X)', pid: 42 } as never,
       { project: 'lambda', label: 'Build item_1' } as never,
     ])
     expect(items).toHaveLength(6)
     expect(items.find((i) => i.ref === 'item_2_b')?.running).toBe(true)
     expect(items.find((i) => i.ref === 'item_1_a')?.running).toBe(false)
+    expect(items.find((i) => i.ref === 'item_2_b')?.pid).toBe(42)
+    expect(items.find((i) => i.ref === 'item_1_a')?.pid).toBeUndefined()
     expect(items[2]).toMatchObject({ kind: 'task', progress: 60, lane: 'now' })
   })
   it('falls back to ready[] on an older core', () => {

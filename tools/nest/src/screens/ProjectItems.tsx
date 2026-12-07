@@ -112,10 +112,14 @@ function FilterSheet({ ctl, shown, onClose }: { ctl: Ctl; shown: number; onClose
 function Row({ i, n, c, now, phone, start }: { i: Item; n: number; c: Card; now: Date; phone: boolean; start: (p: string, r: string) => void }) {
   const [st, sc] = statusTag(i.status)
   const meta = [shortRef(i.ref), requestTitle(c, i.request), i.lane && `lane ${i.lane}`, i.updated && `updated ${ago(i.updated, now)}`].filter(Boolean).join(' · ')
+  // Running: open its session. In progress with no session: continue it (same start flow).
   const act = i.running
-    ? <span className="ptag c-w prun">RUNNING</span>
-    : i.status === 'Ready'
-      ? <button type="button" className="btn p sm" onClick={() => start(c.name, i.ref)} aria-label={`Start ${shortRef(i.ref)} ${i.title}`}>Start</button>
+    ? i.pid
+      ? <a className="btn sm" href={`/desk?pid=${i.pid}`} aria-label={`Open the session on ${shortRef(i.ref)}`}>Open</a>
+      : <span className="ptag c-w prun">RUNNING</span>
+    : i.status === 'Ready' || i.status === 'In progress'
+      ? <button type="button" className="btn p sm" onClick={() => start(c.name, i.ref)}
+        aria-label={`${i.status === 'Ready' ? 'Start' : 'Continue'} ${shortRef(i.ref)} ${i.title}`}>{i.status === 'Ready' ? 'Start' : 'Continue'}</button>
       : <span />
   const body = (
     <span className="pbody">
