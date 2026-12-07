@@ -1,0 +1,144 @@
+<!doctype html><meta charset="utf-8"><title>Nest Inbox visual pick flow (req_082)</title>
+<!-- Inbox board-ask pick flow mockups (req_082 AC7).
+     ?v=A|B  A = lightbox with letter tabs, B = split compare view.
+     ?s=stage|zoom|picked|answered|phone   frame to show.
+     ?a=<url>&b=<url>  option board images (real item_222 boards by default). Gundam dark tokens. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=B612+Mono&family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap">
+<style>
+*{box-sizing:border-box}
+:root{--bg:#0d0d0f;--grid:color-mix(in srgb,#ecebe6 3.5%,transparent);--fg:#ecebe6;--dim:#b4b3ba;--sub:#9d9ca4;--panel:#17171a;--line:#2e2e34;--line2:#3c3c44;
+ --row:#202024;--btn:#202024;--well:#121214;--acc:#b99cf2;--acc-ink:#17121f;--acc-soft:#2a2336;--hdr:#141416;
+ --n:#f2c230;--f:#ff6470;--d:#86d3a0;--tag-ink:#121214;
+ --clip-pn:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px);
+ --clip-btn:polygon(0 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%);
+ --num:'B612 Mono',ui-monospace,monospace;--head:'Barlow Condensed','Arial Narrow',sans-serif}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.4 Barlow,system-ui,sans-serif}
+.frame{display:flex;flex-direction:column;overflow:hidden;position:relative;width:1440px;height:900px;
+ background:linear-gradient(var(--grid) 1px,transparent 1px) 0 0/24px 24px,linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/24px 24px,var(--bg)}
+.frame.ph{width:390px;height:844px}
+.hdr{flex:0 0 auto;height:52px;display:flex;align-items:center;gap:18px;padding:0 20px;background:var(--hdr);border-bottom:1px solid var(--line);font:600 15px var(--head);letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.hdr .logo{color:var(--fg);font:700 20px var(--head);letter-spacing:.14em}.hdr .on{color:var(--acc-ink);background:var(--acc);padding:4px 10px;clip-path:var(--clip-btn)}
+.ph .hdr{height:46px;padding:0 14px;gap:12px;font-size:13px}
+.main{flex:1;min-height:0;display:grid;grid-template-columns:330px minmax(0,1fr);gap:16px;padding:14px 20px}
+.pane{background:var(--panel);border:1px solid var(--line);clip-path:var(--clip-pn);min-height:0;display:flex;flex-direction:column;padding:14px 16px;gap:10px}
+.cap{font:600 14px var(--head);letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}.cap .n{margin-left:8px;color:var(--sub);font:12px var(--num)}
+.row{display:flex;flex-direction:column;gap:2px;padding:8px 10px;background:var(--row)}
+.row.on{background:var(--acc-soft);box-shadow:inset 0 0 0 1px var(--acc)}
+.row b{font-weight:600}.row>span{color:var(--dim);font-size:12.5px}
+.tag{display:inline-block;font:700 11px/1.2 var(--num);padding:3px 6px;clip-path:var(--clip-btn);color:var(--tag-ink);white-space:nowrap}
+.t-n{background:var(--n)}.t-d{background:var(--d)}.t-a{background:var(--acc)}
+.dh{display:flex;align-items:center;gap:12px}.dh h2{margin:0;font:700 24px var(--head);letter-spacing:.03em}
+.q{color:var(--dim);font-size:14.5px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--btn);border:1px solid var(--line2);color:var(--fg);font:500 13.5px Barlow;padding:6px 14px;clip-path:var(--clip-btn);white-space:nowrap}
+.btn.p{background:var(--acc);color:var(--acc-ink);border-color:var(--acc);font-weight:600}
+.btn.lg{padding:9px 18px;font-size:15px}
+.btn.ghost{background:transparent}
+.note{background:var(--well);border:1px solid var(--line2);padding:7px 10px;color:var(--sub);font-size:13px}
+/* stage */
+.stage{min-height:0;display:grid;gap:14px;align-items:start}
+.stage.two{grid-template-columns:1fr 1fr}
+.card{display:flex;flex-direction:column;gap:8px;min-height:0;background:var(--well);border:1px solid var(--line);padding:10px}
+.card.rec{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 55%,transparent)}
+.card.pick{box-shadow:inset 0 0 0 2px var(--acc);background:var(--acc-soft)}
+.card.dim{opacity:.42}
+.ch{display:flex;align-items:center;gap:8px}.ch .L{font:700 18px var(--head);color:var(--acc)}.ch .lbl{font-weight:600}
+.ch .rc{margin-left:auto;font:11px var(--num);color:var(--acc)}
+.img{position:relative;width:100%;aspect-ratio:16/10;flex:0 0 auto;background:#000 center/contain no-repeat;border:1px solid var(--line);cursor:zoom-in}
+.img .z{position:absolute;right:8px;bottom:8px;font:11px var(--num);color:var(--fg);background:rgba(0,0,0,.65);padding:3px 7px}
+.desc{color:var(--dim);font-size:12.5px;line-height:1.35}
+.cf{display:flex;gap:8px;align-items:center}
+.cf .btn.p{flex:1}
+.cursor{position:absolute;width:22px;height:22px;pointer-events:none;z-index:9}
+.cursor::before{content:'';position:absolute;inset:0;background:#fff;clip-path:polygon(0 0,0 80%,25% 60%,45% 100%,58% 94%,38% 55%,70% 55%);filter:drop-shadow(0 0 2px #000)}
+.callout{position:absolute;z-index:10;background:var(--n);color:var(--tag-ink);font:600 12.5px Barlow;padding:4px 9px;clip-path:var(--clip-btn);max-width:270px}
+/* overlay */
+.ov{position:absolute;inset:0;background:#08080a;display:flex;flex-direction:column;z-index:5}
+.ovh{height:54px;display:flex;align-items:center;gap:14px;padding:0 18px;border-bottom:1px solid var(--line)}
+.ovh .t{font:600 16px var(--head);letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
+.tabs{display:inline-flex;border:1px solid var(--line2);clip-path:var(--clip-btn)}
+.tabs b{font:600 14px Barlow;padding:6px 14px;color:var(--dim);border-right:1px solid var(--line2)}.tabs b:last-child{border-right:0}
+.tabs b.on{background:var(--acc);color:var(--acc-ink)}
+.tabs.sm b{font-size:12.5px;padding:4px 10px}
+.sp{flex:1}
+.ovb{flex:1;min-height:0;position:relative;display:flex;gap:12px;padding:14px 18px}
+.big{flex:1;min-width:0;background:#000 center/contain no-repeat;border:1px solid var(--line);position:relative}
+.arr{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:74px;display:flex;align-items:center;justify-content:center;background:rgba(23,23,26,.85);border:1px solid var(--line2);font:600 26px Barlow;color:var(--fg)}
+.arr.l{left:30px}.arr.r{right:30px}
+.ovf{height:66px;display:flex;align-items:center;gap:12px;padding:0 18px;border-top:1px solid var(--line);background:var(--hdr)}
+.ovf .lbl{font:700 18px var(--head);letter-spacing:.03em}.ovf .lbl i{font-style:normal;color:var(--acc);margin-right:8px}
+.ovf .d{color:var(--dim);font-size:13px;max-width:560px}
+.half{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.half .big{flex:1}
+.half .hf{display:flex;align-items:center;gap:10px}
+.sync{font:11px var(--num);color:var(--sub);border:1px solid var(--line2);padding:3px 8px}
+.toast{display:flex;align-items:center;gap:12px;background:var(--acc-soft);border:1px solid var(--acc);padding:8px 12px}
+.toast .bar{flex:1;height:4px;background:var(--well);position:relative}.toast .bar i{position:absolute;inset:0 38% 0 0;background:var(--acc)}
+.dec{display:flex;align-items:center;gap:16px;background:color-mix(in srgb,var(--d) 12%,var(--panel));border:1px solid color-mix(in srgb,var(--d) 50%,transparent);padding:10px 14px}
+.dec .L{font:700 30px var(--head);color:var(--d)}
+.dec .w{display:flex;flex-direction:column;gap:2px}.dec .w b{font:700 18px var(--head)}.dec .w span{color:var(--dim);font-size:12.5px}
+.badge{font:700 11px var(--num);color:var(--tag-ink);background:var(--d);padding:2px 6px;clip-path:var(--clip-btn)}
+</style>
+<body>
+<div id="root"></div>
+<script>
+const P=new URLSearchParams(location.search)
+const V=P.get('v')||'A', S=P.get('s')||'stage'
+const IMG={A:P.get('a'),B:P.get('b')}
+const OPT=[
+ {k:'A',lbl:'Tabs',d:'Work items, Needs you, Live, In flight and MRs as tabs. One list at a time, Needs you opens first when something waits.'},
+ {k:'B',lbl:'Now block',d:'Needs you and Live side by side above Work items, In flight / MRs / Missions as chips. Everything stays visible.',rec:1}]
+const bg=k=>`background-image:url('${IMG[k]}')`
+const hdr=`<div class="hdr"><span class="logo">NEST</span><span>Desk</span><span class="on">Inbox</span><span>Projects</span><span>MRs</span><span>Ops</span></div>`
+const list=(ans)=>`<div class="pane"><div class="cap">Inbox<span class="n">4</span></div>
+ <div class="row on"><div style="display:flex;gap:8px;align-items:center"><span class="tag ${ans?'t-d':'t-n'}">${ans?'ANSWERED':'ASK'}</span><b>Project panel: tabs or Now block</b></div><span>cr-0w · 2 boards · 13:14</span></div>
+ <div class="row"><div style="display:flex;gap:8px;align-items:center"><span class="tag t-a">REVIEW</span><b>Weekly slide W49</b></div><span>cr-0w · 1 slide · 12:02</span></div>
+ <div class="row"><div style="display:flex;gap:8px;align-items:center"><span class="tag t-n">ASK</span><b>Inbox header: keep the count chip?</b></div><span>cr-0w · text · 11:40</span></div>
+ <div class="row"><div style="display:flex;gap:8px;align-items:center"><span class="tag t-a">DOC</span><b>Responsiveness plan (req_083)</b></div><span>cr-0w · 1 doc · 10:55</span></div></div>`
+const head=(ans)=>`<div class="dh"><h2>Project panel: tabs or Now block</h2><span class="sub" style="color:var(--sub);font:12px var(--num)">cr-0w · rk1 · 13:14</span></div>
+ <div class="q">The project page folds into the Projects board. Which layout for the right panel?</div>`
+const card=(o,mode)=>`<div class="card ${o.rec?'rec':''} ${mode==='pick'?'pick':''} ${mode==='dim'?'dim':''}">
+ <div class="ch"><span class="L">${o.k}</span><span class="lbl">${o.lbl}</span>${mode==='pick'?'<span class="badge" style="margin-left:auto;background:var(--acc)">PICKED</span>':mode==='chosen'?'<span class="badge" style="margin-left:auto">CHOSEN</span>':o.rec?'<span class="rc">RECOMMENDED</span>':''}</div>
+ <div class="img" style="${bg(o.k)}"><span class="z">Click to zoom</span></div>
+ <div class="desc">${o.d}</div>
+ ${mode==='ro'||mode==='chosen'||mode==='dim'?'':mode==='pick'?'':`<div class="cf"><button class="btn p">Choose ${o.k}</button></div>`}</div>`
+const notes=`<div class="note">Note (optional), sent with the choice</div>`
+
+function stage(extra=''){return `<div class="frame">${hdr}<div class="main">${list()}<div class="pane">${head()}
+ <div class="stage two">${OPT.map(o=>card(o)).join('')}</div>${notes}</div></div>${extra}</div>`}
+
+function zoomA(){return `<div class="ov"><div class="ovh"><span class="t">Project panel: tabs or Now block</span>
+ <span class="tabs"><b>A Tabs</b><b class="on">B Now block</b></span><span class="sp"></span>
+ <span class="tabs sm"><b class="on">Fit</b><b>1:1</b></span><button class="btn ghost">Close ✕</button></div>
+ <div class="ovb"><div class="big" style="${bg('B')}"></div><div class="arr l">‹</div><div class="arr r">›</div></div>
+ <div class="ovf"><span class="lbl"><i>B</i>Now block</span><span class="d">${OPT[1].d}</span><span class="sp"></span>
+ <span style="color:var(--sub);font:12px var(--num)">2 / 2</span><button class="btn p lg">Choose B</button></div></div>`}
+
+function zoomB(){return `<div class="ov"><div class="ovh"><span class="t">Compare · Project panel</span><span class="sync">zoom and scroll linked</span><span class="sp"></span>
+ <span class="tabs sm"><b class="on">Fit</b><b>1:1</b></span><button class="btn ghost">Close ✕</button></div>
+ <div class="ovb">${OPT.map(o=>`<div class="half"><div class="hf"><span style="font:700 20px var(--head);color:var(--acc)">${o.k}</span><b style="font:700 17px var(--head)">${o.lbl}</b>${o.rec?'<span style="font:11px var(--num);color:var(--acc)">RECOMMENDED</span>':''}<span class="sp"></span><button class="btn p">Choose ${o.k}</button></div><div class="big" style="${bg(o.k)}"></div></div>`).join('')}</div>
+ <div class="ovf"><span class="d">Click one side to see it alone · click again to come back to the pair</span><span class="sp"></span><span class="tabs sm"><b class="on">Side by side</b><b>A</b><b>B</b></span></div></div>`}
+
+function picked(){return `<div class="frame">${hdr}<div class="main">${list()}<div class="pane">${head()}
+ <div class="toast"><b>Picked B · Now block</b><span style="color:var(--dim);font-size:12.5px">sends in 3 s</span><div class="bar"><i></i></div><button class="btn">Undo</button><button class="btn p">Send now</button></div>
+ <div class="stage two">${card(OPT[0],'dim')}${card(OPT[1],'pick')}</div><div class="note" style="color:var(--fg)">Keep the chips row on one line on the laptop.</div></div></div></div>`}
+
+function answered(){return `<div class="frame">${hdr}<div class="main">${list(1)}<div class="pane">${head()}
+ <div class="dec"><span class="L">B</span><div class="w"><b>Now block</b><span>Answered 13:21 from Nest · sent to the asking session</span></div><span class="sp"></span>
+ <div style="color:var(--dim);font-size:13px;max-width:420px">Note: Keep the chips row on one line on the laptop.</div>
+ <button class="btn ghost">Change answer</button></div>
+ <div class="stage two">${card(OPT[0],'dim')}${card(OPT[1],'chosen')}</div>
+ <div style="color:var(--sub);font-size:12px">Boards stay open to zoom. "Change answer" shows only while the asking session still waits.</div></div></div></div>`}
+
+function phone(){return `<div class="frame ph"><div class="hdr"><span class="logo">NEST</span><span class="on">Inbox</span><span>Desk</span></div>
+ <div style="flex:1;min-height:0;overflow:auto;padding:10px 12px;display:flex;flex-direction:column;gap:10px">
+ <div style="font:700 20px var(--head)">Project panel: tabs or Now block</div><div class="q" style="font-size:13.5px">The project page folds into the Projects board. Which layout for the right panel?</div>
+ <span class="tabs sm" style="align-self:flex-start"><b>A Tabs</b><b class="on">B Now block</b></span>
+ <div class="img" style="${bg('B')};height:200px;flex:0 0 auto"><span class="z">Tap to zoom</span></div>
+ <div class="desc">${OPT[1].d}</div>
+ <div class="note" style="font-size:12.5px">Visual picks happen on the laptop. Open this ask there to choose.</div>
+ </div></div>`}
+
+const ov=V==='A'?zoomA():zoomB()
+const html={stage:stage(), zoom:stage(ov), picked:picked(), answered:answered(), phone:phone()}[S]
+document.getElementById('root').innerHTML=html
+</script>
