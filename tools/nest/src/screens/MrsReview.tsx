@@ -1,7 +1,8 @@
 // The Review tab of an MR (item_301, gundam board layout A). The rail shows the MR, where it is and
 // crow's verdict; the work side shows the owner's next move and the current step: the summary, one
-// finding at a time beside its code, the fixes to apply, then the batch to send. Decisions save at
-// once. Every post goes out alone, behind a confirm sheet that quotes its exact text.
+// finding at a time beside its code, the fixes to apply, then the batch to send. A decision shows at
+// once and saves behind it, in order. The batch goes out after one confirm sheet that quotes every
+// text, in the background: the page stays usable and shows its progress.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError } from '../data/api'
 import type { Actions } from '../data/live'
@@ -41,6 +42,8 @@ export interface RV {
   push: () => void
   apply: () => void
   send: (thenApprove?: boolean) => void
+  // The batch going out in the background, null when idle.
+  sending: { done: number; total: number } | null
   finish: (a: ReviewAction) => void
   said: string
   sheet: Confirm | null
@@ -48,6 +51,9 @@ export interface RV {
   phoneWork: boolean
   setPhoneWork: (v: boolean) => void
 }
+
+// The state a decision writes (crow-review-run decide).
+const STATE_OF: Record<Decision, Finding['state']> = { accept: 'accepted', refuse: 'refused', edit: 'edited', chat: 'chat', pending: 'pending' }
 
 // The first finding still open, else the first one.
 const firstOpen = (r: Review) => Math.max(0, r.findings.findIndex((f) => !decided(f)))
@@ -65,11 +71,17 @@ export function useReview(act: Actions, mr: Mr | null, on: boolean, tick = 0, op
   const [said, setSaid] = useState('')
   const [sheet, setSheet] = useState<Confirm | null>(null)
   const [phoneWork, setPhoneWork] = useState(false)
-  // The sends still to confirm, and whether the open sheet ran (go on) or was cancelled (stop).
+  const [sending, setSending] = useState<RV['sending']>(null)
+  // The latest review, patched at once by a decision (fast clicks see each other), and the
+  // decisions still saving, in order.
+  const rNow = useRef(r)
+  rNow.current = r
+  const saves = useRef<Promise<void>>(Promise.resolve())
+  const saving = useRef(0)
+  // Only the latest actions fetch lands: an older one may predate a decision.
+  const actSeq = useRef(0)
   // The URL step belongs to the first MR the tab shows (StrictMode reruns effects: no consume-once).
   const urlFor = useRef<string | null>(null)
-  const queue = useRef<ReviewAction[]>([])
-  const ran = useRef(false)
   const ref = mr ? { repo: mr.repo, number: mr.number } : null
   const key = mr ? `${mr.repo}!${mr.number}` : ''
 
@@ -110,13 +122,14 @@ export function useReview(act: Actions, mr: Mr | null, on: boolean, tick = 0, op
   const shown = step ?? stageOf(r).step
   const fetchActions = useCallback(async () => {
     if (!ref) return []
+    const n = ++actSeq.current
     const list = await act.reviewActions(ref)
-    setActions(list)
+    if (n === actSeq.current) setActions(list)
     return list
   }, [act, key]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (on && r.review?.state === 'done') fetchActions().catch((e) => setSaid(e instanceof Error ? e.message : String(e)))
-  }, [on, r, fetchActions])
+  }, [on, r.review?.state, r.review?.finished, r.apply?.state, fetchActions]) // eslint-disable-line react-hooks/exhaustive-deps
   // The commit shows once the fixes are applied; its push is its own button, apart from the batch.
   const applied = needsApply(r.review?.mode) && r.apply?.state === 'done' && !!r.apply.commit
   const fetchCommit = useCallback(async () => {
@@ -130,96 +143,100 @@ export function useReview(act: Actions, mr: Mr | null, on: boolean, tick = 0, op
     else setCommit(null)
   }, [on, applied, r.apply?.commit, r.apply?.pushed?.commit, fetchCommit]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const decide = async (f: Finding, d: Decision, note?: string) => {
-    if (!ref) return
-    try {
-      const rep = await act.reviewDecide(ref, f.id, d, note)
-      setSaid(rep.ok ? '' : rep.message)
-      setEdit(null)
-      const got = await act.review(ref)
-      setR(got)
-      // Move on to the next open finding after this one; stay on Undo.
-      if (d !== 'pending') {
-        const i = got.findings.findIndex((x) => x.id === f.id)
-        const next = got.findings.findIndex((x, j) => j > i && !decided(x))
-        const any = got.findings.findIndex((x) => !decided(x))
-        if (next >= 0) setAt(next)
-        else if (any >= 0) setAt(any)
+  // The card changes at once and the page moves on; the save runs behind, one at a time. A
+  // refused save puts the finding back and says why. No reload: a decision changes nothing else.
+  const decide = (f: Finding, d: Decision, note?: string): Promise<void> => {
+    if (!ref) return Promise.resolve()
+    const was = rNow.current.findings.find((x) => x.id === f.id)
+    const fs = rNow.current.findings.map((x) => (x.id === f.id ? { ...x, state: STATE_OF[d], note: (note ?? '').trim() } : x))
+    const next = { ...rNow.current, findings: fs }
+    rNow.current = next
+    setR(next)
+    setEdit(null)
+    setSaid('')
+    if (d !== 'pending') {
+      const i = fs.findIndex((x) => x.id === f.id)
+      const after = fs.findIndex((x, j) => j > i && !decided(x))
+      const any = fs.findIndex((x) => !decided(x))
+      if (after >= 0) setAt(after)
+      else if (any >= 0) setAt(any)
+    }
+    saving.current += 1
+    saves.current = saves.current.then(async () => {
+      try {
+        const rep = await act.reviewDecide(ref, f.id, d, note)
+        if (!rep.ok) throw new Error(rep.message)
+      } catch (e) {
+        if (was) setR((cur) => ({ ...cur, findings: cur.findings.map((x) => (x.id === f.id ? was : x)) }))
+        setSaid(e instanceof Error ? e.message : String(e))
+      } finally {
+        saving.current -= 1
+        if (!saving.current) await fetchActions().catch(() => [])
       }
-    } catch (e) {
-      setSaid(e instanceof Error ? e.message : String(e))
-    }
+    })
+    return saves.current
   }
 
-  const sendOne = (a: ReviewAction): Confirm => {
-    const f = r.findings.find((x) => x.id === findingOf(a))
-    const where = f?.path ? `${f.path}${f.line ? `:${f.line}` : ''}` : ''
-    const left = queue.current.length
-    return {
-      title: a.title, lead: `Posts this on ${mr?.ref ?? 'the MR'}.${left ? ` ${left} more after this one.` : ''}`,
-      quote: a.text,
-      target: [['MR', mr ? `${mr.ref} ${mr.title}` : ''], ...(f ? [['Finding', `${label(f)}${where ? `, ${where}` : ''}`] as [string, string]] : []),
-        ...a.warnings.map((w) => ['Warning', w] as [string, string])],
-      note: 'This exact text goes to the forge. Cancel stops the batch.', ok: 'Post',
-      run: async () => {
-        if (!ref) return
-        try {
-          const rep = await act.reviewAct(ref, a.id, a.hash)
-          setSaid(rep.message)
-          if (!rep.ok) throw new Error(rep.message)
-          ran.current = true
-        } catch (e) {
-          // The text changed under the sheet: reload so the next try shows the current text.
-          if (e instanceof ApiError && e.status === 409) { queue.current = []; void load(); void fetchActions() }
-          throw e
-        }
-      },
+  // Posts the batch in order, in the background. A refusal stops it and says why; the rest
+  // stays in the batch. Then the review reloads once, and the approve sheet opens if asked.
+  const postAll = async (list: ReviewAction[], thenApprove: boolean) => {
+    if (!ref) return
+    setSending({ done: 0, total: list.length })
+    let ok = true
+    for (const [i, a] of list.entries()) {
+      try {
+        const rep = await act.reviewAct(ref, a.id, a.hash)
+        if (!rep.ok) throw new Error(rep.message)
+        setSending({ done: i + 1, total: list.length })
+      } catch (e) {
+        ok = false
+        const msg = e instanceof Error ? e.message : String(e)
+        setSaid(`${a.title}: ${e instanceof ApiError && e.status === 409 ? 'its text changed, check it and send again' : msg}. ${i} of ${list.length} sent.`)
+        break
+      }
     }
+    if (ok) setSaid(`${list.length} sent.`)
+    setSending(null)
+    void load()
+    if (applied) void fetchCommit().catch(() => {})
+    const now = await fetchActions().catch(() => [] as ReviewAction[])
+    const a = ok && thenApprove ? now.find((x) => x.kind === 'approve') : undefined
+    if (a) finishRef.current(a)
   }
 
-  // Approve too: once the last comment of the batch posts, the approve sheet opens.
-  const approveAfter = useRef(false)
+  // One sheet quotes every text of the batch; Post closes it and the batch goes out behind.
   const send = (thenApprove = false) => {
-    approveAfter.current = thenApprove
+    if (sending) return
     void (async () => {
       try {
+        await saves.current
         const list = (await fetchActions()).filter((a) => !ends(a))
         if (!list.length) { setSaid('Nothing to send.'); return }
-        queue.current = list.slice(1)
-        ran.current = false
-        setSheet(sendOne(list[0]))
+        const where = (a: ReviewAction) => {
+          const f = rNow.current.findings.find((x) => x.id === findingOf(a))
+          return f ? `${label(f)}${f.path ? `, ${f.path}${f.line ? `:${f.line}` : ''}` : ''}` : a.title
+        }
+        const n = list.length
+        setSheet({
+          title: `Send ${n} to ${mr?.ref ?? 'the MR'}`,
+          lead: `Posts ${n === 1 ? 'this text' : `these ${n} texts`} on ${mr?.ref ?? 'the MR'}, in order.${thenApprove ? ' Then the approve sheet opens.' : ''}`,
+          quote: list.map((a) => `[${where(a)}]\n${a.text}`).join('\n\n'),
+          target: [['MR', mr ? `${mr.ref} ${mr.title}` : ''], ...list.flatMap((a) => a.warnings.map((w) => ['Warning', w] as [string, string]))],
+          note: 'These exact texts go to the forge. The page stays usable while they send.', ok: `Send ${n}`,
+          run: async () => { void postAll(list, thenApprove) },
+        })
       } catch (e) {
         setSaid(e instanceof Error ? e.message : String(e))
       }
     })()
   }
 
-  const closeSheet = () => {
-    const went = ran.current
-    const next = went ? queue.current.shift() : undefined
-    ran.current = false
-    if (!next) {
-      const approve = went && approveAfter.current
-      approveAfter.current = false
-      queue.current = []
-      setSheet(null)
-      void load()
-      if (applied) void fetchCommit().catch(() => {})
-      void fetchActions().then((list) => {
-        const a = approve ? list.find((x) => x.kind === 'approve') : undefined
-        if (a) finishRef.current(a)
-      }).catch(() => {})
-      return
-    }
-    setSheet(sendOne(next))
-  }
+  const closeSheet = () => setSheet(null)
 
   // Approve or wait: one sheet, then the review reloads with its end recorded.
   const finishRef = useRef<(a: ReviewAction) => void>(() => {})
   const finish = (a: ReviewAction) => {
     if (!ref || !mr) return
-    queue.current = []
-    ran.current = false
     const v = verdictOf(r)
     setSheet({
       title: a.kind === 'approve' ? `Approve ${mr.ref}` : `Wait on ${mr.author || 'the author'}`,
@@ -245,8 +262,6 @@ export function useReview(act: Actions, mr: Mr | null, on: boolean, tick = 0, op
   const fixes = r.findings.filter((f) => (f.state === 'accepted' || f.state === 'edited') && f.fix && !f.apply)
   const apply = () => {
     if (!ref || !mr) return
-    ran.current = false
-    queue.current = []
     setSheet({
       title: `Apply ${fixes.length} fix${fixes.length === 1 ? '' : 'es'} on ${mr.ref}`,
       lead: 'crow commits the accepted fixes in the review worktree.',
@@ -264,8 +279,6 @@ export function useReview(act: Actions, mr: Mr | null, on: boolean, tick = 0, op
   const push = () => {
     const a = commit?.push
     if (!ref || !mr || !a) return
-    ran.current = false
-    queue.current = []
     setSheet({
       title: a.title, lead: `Pushes the review commit to ${mr.branch || 'the MR branch'}. The pipeline runs once.`,
       quote: a.cmd.join(' '),
@@ -287,7 +300,7 @@ export function useReview(act: Actions, mr: Mr | null, on: boolean, tick = 0, op
 
   return {
     r, loaded, error, step: shown, asked: step, setStep: (s) => { setStepRaw(s); setEdit(null); if (s === 'findings') setAt((i) => (r.findings[i] ? i : firstOpen(r))) },
-    at: r.findings[at] ? at : 0, setAt: (i) => { setAt(i); setEdit(null) }, edit, setEdit, decide, actions, commit, push, apply, send, finish, said, sheet, closeSheet,
+    at: r.findings[at] ? at : 0, setAt: (i) => { setAt(i); setEdit(null) }, edit, setEdit, decide, actions, commit, push, apply, send, sending, finish, said, sheet, closeSheet,
     phoneWork, setPhoneWork,
   }
 }
@@ -296,7 +309,7 @@ export function staticRv(r: Review, over: Partial<RV> = {}): RV {
   const noop = () => {}
   return {
     r, loaded: true, error: '', step: stageOf(r).step, asked: null, setStep: noop, at: firstOpen(r), setAt: noop, edit: null, setEdit: noop,
-    decide: async () => {}, actions: null, commit: null, push: noop, apply: noop, send: noop, finish: noop, said: '', sheet: null, closeSheet: noop, phoneWork: false, setPhoneWork: noop, ...over,
+    decide: async () => {}, actions: null, commit: null, push: noop, apply: noop, send: noop, sending: null, finish: noop, said: '', sheet: null, closeSheet: noop, phoneWork: false, setPhoneWork: noop, ...over,
   }
 }
 
@@ -490,10 +503,10 @@ function Send({ rv, mr }: { rv: RV; mr: Mr }) {
       </div>
       <div className="mr-wa">
         <button type="button" className="btn" onClick={() => rv.setStep(needsApply(r.review?.mode) ? 'apply' : 'findings')}>‹ {needsApply(r.review?.mode) ? 'Apply' : 'Findings'}</button>
-        <span className="mr-note">{end.length ? 'Approve, or wait for the author to push.' : 'You confirm the exact text once more before it posts.'}</span>
+        <span className="mr-note">{end.length ? 'Approve, or wait for the author to push.' : 'You confirm every text once, then the batch sends.'}</span>
         {end.length ? end.map((a) => <button key={a.id} type="button" className={`btn${a.kind === 'approve' && verdictOf(r).say === 'approve' ? ' p' : a.kind === 'wait' && verdictOf(r).say === 'changes' ? ' p' : ''}`} onClick={() => rv.finish(a)}>{a.kind === 'approve' ? 'Approve' : 'Wait on author'}</button>)
           : list && !list.length ? <button type="button" className="btn p" onClick={() => rv.setStep('summary')}>Done ›</button>
-          : <button type="button" className="btn p" disabled={!list} onClick={() => rv.send()}>Send {list?.length ?? ''}</button>}
+          : <button type="button" className="btn p" disabled={!list || !!rv.sending} onClick={() => rv.send()}>{rv.sending ? `Sending ${rv.sending.done + 1} of ${rv.sending.total}` : `Send ${list?.length ?? ''}`}</button>}
       </div>
     </section>
   )
@@ -676,8 +689,8 @@ export function ReviewTab({ rv, mr, start, phone }: { rv: RV; mr: Mr; start: () 
           : nSend > 0 ? <>
             {canApprove && <label className="chk"><input type="checkbox" checked={approveToo} onChange={(e) => setApproveToo(e.target.checked)} />Approve too</label>}
             <span className="mr-note">{status}</span>
-            <button type="button" className="btn p" disabled={!batch} onClick={() => rv.send(approveToo && canApprove)}>
-              {`Send ${plural(nSend, peer ? ['comment', 'comments'] : ['thread action', 'thread actions'])}`}</button>
+            <button type="button" className="btn p" disabled={!batch || !!rv.sending} onClick={() => rv.send(approveToo && canApprove)}>
+              {rv.sending ? `Sending ${rv.sending.done + 1} of ${rv.sending.total}` : `Send ${plural(nSend, peer ? ['comment', 'comments'] : ['thread action', 'thread actions'])}`}</button>
           </> : left > 0 ? <span className="mr-note">{status}. Keep or drop each finding first.</span>
             : end.length && !done ? <>
               <span className="mr-note">{mr.rereview ? 'The author pushed since your review.' : fin ? `Waiting on the author since ${fin.at.slice(0, 10)}.` : sent ? 'Every comment is sent.' : 'Nothing to send.'} {block.length ? 'Wait for the author to fix the blocking ones.' : 'Approve, or wait on the author.'}</span>
