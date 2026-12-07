@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { ApiError } from '../data/api'
+import type { Snapshot } from '../data/feed'
 import type { AskCards, InboxItem, InboxVerb, Mission } from '../data/types'
+import type { UseAction } from '../data/useAction'
 import { useSource } from '../data/useData'
-import { useDraft } from './draft'
+import { useDraft, writeDraft } from './draft'
 
 // Answering an inbox row inline (item_168). A 409 refetches; when the mission moved on,
 // the newer question takes its place and the note stays.
@@ -40,7 +42,12 @@ export function askBody(lead: string | undefined, text: string): string | AskCar
   return note ? { picks: [{ option: Number(lead) }], other: '', note } : lead
 }
 
-export function useAnswer(asked: InboxItem | undefined, inbox: InboxItem[], missions: Mission[], refresh: () => Promise<void>) {
+// The pending id of an answer: its row leaves the list while it is pending (item_377).
+export const answerId = (id: string) => `item:${id}`
+
+// With `fast` the row leaves at the click and the call runs behind; a refusal brings it back
+// with the message and the draft kept.
+export function useAnswer(asked: InboxItem | undefined, inbox: InboxItem[], missions: Mission[], refresh: () => Promise<void>, fast?: UseAction<Snapshot>) {
   const act = useSource().actions
   const [text, setText] = useDraft(`answer.${asked?.id ?? ''}`)
   const [busy, setBusy] = useState(false)
@@ -60,15 +67,34 @@ export function useAnswer(asked: InboxItem | undefined, inbox: InboxItem[], miss
   // item_351) sent as the whole text. True once sent.
   const send = async (verb: InboxVerb, lead?: string, full?: string): Promise<boolean> => {
     if (!answerable(item, m)) return false
-    setBusy(true)
-    setError('')
     const body = full ?? (lead ? [lead, text.trim()].filter(Boolean).join('. ') : text)
-    try {
+    const call = async () => {
       if (isAfk(item)) {
         if (!lead) throw new Error('Pick an option first.')
-        await act.decisionAnswer(item.id, lead, text.trim())
-      } else if (isAsk(item)) await act.askAnswer(item.id.slice(ASK.length), full ?? askBody(lead, text))
-      else await act.missionAnswer(m!.id, item.id, verb, body, m!.version)
+        return act.decisionAnswer(item.id, lead, text.trim())
+      }
+      if (isAsk(item)) return act.askAnswer(item.id.slice(ASK.length), full ?? askBody(lead, text))
+      return act.missionAnswer(m!.id, item.id, verb, body, m!.version)
+    }
+    if (fast) {
+      setError('')
+      const id = answerId(item.id)
+      return fast.run(id, async () => {
+        try {
+          return await call()
+        } catch (e) {
+          if (e instanceof ApiError && e.status === 409) setMoved(true)
+          throw e
+        }
+      }, {
+        until: (s) => !s.inbox.some((r) => r.id === item.id && r.state === 'open'),
+        done: () => writeDraft(`answer.${item.id}`, ''),
+      })
+    }
+    setBusy(true)
+    setError('')
+    try {
+      await call()
       setText('')
       await refresh()
       return true
@@ -83,5 +109,6 @@ export function useAnswer(asked: InboxItem | undefined, inbox: InboxItem[], miss
       setBusy(false)
     }
   }
-  return { item, mission: m, text, setText, busy, error, newer, send }
+  const pending = !!fast && !!item && fast.pending(answerId(item.id))
+  return { item, mission: m, text, setText, busy: busy || pending, error: error || (fast && item ? fast.error(answerId(item.id)) : ''), newer, send }
 }

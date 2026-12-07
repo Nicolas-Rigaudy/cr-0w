@@ -4,7 +4,6 @@ import { answerOf, askDesignOf, designOf, docsOf, doneToday, readingText, type R
 import { dispatchOf, type Agent, type AskAnswer, type LiveReply, type Mail, type MailThread } from '../data/live'
 import { promptOf, useMarkAnswered } from '../data/answered'
 import { agentOf } from '../data/deskPanes'
-import { refused } from '../ui/missionSheets'
 import { agentName, PromptAnswer } from '../ui/PromptAnswer'
 import { initials, linkParts, parseMail, type MailBlock } from '../ui/mailText'
 import type { GateChoice, GateQuestion, InboxItem, InboxVerb, Mission } from '../data/types'
@@ -15,7 +14,8 @@ import { Link } from '../router'
 import { Markdown } from './Reports'
 import { blocksOf, composeAnswer, docVerbs, HEAD, isHeading, ordered, quoteOf, type DocAction, type DocComment } from '../data/docComments'
 import { useDocComments, type DocComments } from '../ui/useDocComments'
-import { answerable, isAfk, isAsk, pickLead, REJECT, useAnswer, verbLabel } from '../ui/answer'
+import { answerable, answerId, isAfk, isAsk, pickLead, REJECT, useAnswer, verbLabel } from '../ui/answer'
+import { useAction } from '../data/useAction'
 import { cardsOf, ready, reviewRows, summaryOf, toggle, toggleOther, useCards, type CardState } from '../ui/askCards'
 import { Sep } from '../ui/Sep'
 import { Sheet, type Confirm } from '../ui/Sheet'
@@ -158,7 +158,10 @@ function useMail(m: Mail | undefined) {
 }
 export type MailState = ReturnType<typeof useMail>
 
-function useInbox(snap: Snapshot, refresh: () => Promise<void>) {
+function useInbox(raw: Snapshot, refresh: () => Promise<void>) {
+  // Every action patches the page at the click (item_377): its row leaves while pending.
+  const ua = useAction(raw, refresh)
+  const snap = ua.view
   const { inbox, missions } = snap
   const act = useSource().actions
   const [filter, setFilter] = useState<Filter>('all')
@@ -169,7 +172,8 @@ function useInbox(snap: Snapshot, refresh: () => Promise<void>) {
   const live = (r: AnswerRow | undefined) => (r?.kind === 'prompt' ? agentOf(r.item, agents) : undefined)
   const mark = useMarkAnswered()
   // A session row leaves once answered here (marked) or once its session no longer waits.
-  const rows = answerOf(snap).filter((r) => { const ag = live(r); return !ag || ag.state === 'waiting' && (!ag.prompt || !!promptOf(ag)) })
+  const gone = (r: AnswerRow) => r.kind === 'ask' ? ua.pending(answerId(r.item.id)) : r.kind === 'mail' ? ua.pending(mailId(r.item.id)) : r.kind === 'prompt' && !!live(r) && ua.pending(promptId(live(r)!.pid))
+  const rows = answerOf(snap).filter((r) => { if (gone(r)) return false; const ag = live(r); return !ag || ag.state === 'waiting' && (!ag.prompt || !!promptOf(ag)) })
   // `?item=<inbox id>` opens that row (a link from a notification or a report); a row key
   // such as `w:session:<pid>` opens a waiting prompt.
   const [linked] = useState(() => {
@@ -185,7 +189,6 @@ function useInbox(snap: Snapshot, refresh: () => Promise<void>) {
   const [sel, setSelRaw] = useState<string | undefined>(linked ?? shown[0]?.key)
   const picked = shown.find((r) => r.key === sel) ?? shown[0]
   const q = picked?.kind === 'ask' ? picked.item : undefined
-  const a = useAnswer(q, inbox, missions, refresh)
   const qs = useQuestions(q)
   // A design review offers its option letters (item_211); other rows their version questions.
   const plain = q && isDesign(q) ? designOf(q) : undefined
@@ -194,6 +197,8 @@ function useInbox(snap: Snapshot, refresh: () => Promise<void>) {
     : q ? optionsOf(qs, q) : { choices: [] }
   // A crow ask with images shows them on the same stage (item_350), answered with its cards.
   const design = plain ?? (q && isAsk(q) && isAskBoards(q) ? askDesignOf(q, opts.choices, opts.q?.recommended) : undefined)
+  // Board asks keep the plain send: item_381 rebuilds their stage.
+  const a = useAnswer(q, inbox, missions, refresh, design ? undefined : ua)
   const chosen = opts.choices.find((c) => c.id === choice) ?? opts.choices.find((c) => c.id === (opts.q?.recommended ?? design?.recommend)) ?? opts.choices[0]
   // A crow ask with options answers with cards (item_349, option A): nothing preselected,
   // a note per pick, Other, a general note, then a review sheet.
@@ -220,8 +225,13 @@ function useInbox(snap: Snapshot, refresh: () => Promise<void>) {
       target: reviewRows(c, opts.choices),
       note: 'Goes to the asking session, kept for crow ask wait if it closed. Logged with surface nest.', ok: 'Send answer',
       run: async () => {
+        const call = () => act.askAnswer(r.id.slice(r.id.indexOf('/') + 1), c)
+        if (!design) {
+          void ua.run(answerId(r.id), call, { until: closed(r.id), done: cards.reset })
+          return
+        }
         try {
-          await act.askAnswer(r.id.slice(r.id.indexOf('/') + 1), c)
+          await call()
         } catch (e) {
           if (e instanceof ApiError && e.status === 409) void refresh()
           throw e
@@ -243,47 +253,39 @@ function useInbox(snap: Snapshot, refresh: () => Promise<void>) {
     title: 'Hide this item?', lead: 'It leaves the inbox without a reply.',
     target: [['item', short(r.id)], ['project', r.project]],
     note: 'Same as crow inbox hide. Logged with surface nest.', ok: 'Hide',
-    run: async () => {
-      try {
-        await act.inboxHide(r.id)
-      } catch (e) {
-        if (e instanceof ApiError && e.status === 409) void refresh()
-        throw e
-      }
-      await refresh()
-    },
+    run: async () => { void ua.run(answerId(r.id), () => act.inboxHide(r.id), { until: closed(r.id) }) },
   })
   // Same sheet the Desk had for flagged mail: it changes the Outlook flag only.
   const flag = (m: Mail, verb: 'done' | 'snooze') => setSheet({
     title: verb === 'done' ? 'Mark done' : 'Snooze', lead: verb === 'done' ? 'Marks the Outlook flag as complete.' : 'Moves the Outlook flag to tomorrow.',
     target: [['mail', m.subject]], note: 'Changes the Outlook flag only; nothing is sent.', ok: verb === 'done' ? 'Done' : 'Snooze',
-    run: async () => { await act.mail(m.id, verb); await refresh() },
+    run: async () => { void ua.run(mailId(m.id), () => act.mail(m.id, verb), { until: (s) => !answerOf(s).some((x) => x.kind === 'mail' && x.item.id === m.id) }) },
   })
   const mail = useMail(picked?.kind === 'mail' ? picked.item : undefined)
   const pa = live(picked)
   const agent = pa && promptOf(pa) ? pa : undefined
-  const [asking, setAsking] = useState(false)
-  const [perr, setPerr] = useState('')
   const reply = (ag: Agent, call: (id: string) => Promise<LiveReply>) => {
     const pr = promptOf(ag)
     if (!pr) return
-    setAsking(true)
-    setPerr('')
-    call(pr.id).then(refused).then(() => mark(ag.pid, pr.id))
-      .catch((e: Error) => {
-        if (e instanceof ApiError && e.status === 409) void refresh()
-        setPerr(e.message)
-      })
-      .finally(() => { setAsking(false); void refresh() })
+    void ua.run(promptId(ag.pid), () => call(pr.id), {
+      until: (s) => { const x = dispatchOf(s.sections.dispatch).agents.find((y) => y.pid === ag.pid); return !x || promptOf(x)?.id !== pr.id },
+      done: () => mark(ag.pid, pr.id),
+    })
   }
   const prompt = {
-    agent, busy: asking, error: perr,
+    agent, busy: !!agent && ua.pending(promptId(agent.pid)), error: agent ? ua.error(promptId(agent.pid)) : '',
     answer: (ag: Agent, key: 'allow' | 'deny') => reply(ag, (id) => act.answer(ag.pid, id, key)),
     ask: (ag: Agent, answers: AskAnswer[]) => reply(ag, (id) => act.ask(ag.pid, id, answers)),
   }
-  return { prompt, filter, setFilter, rows, shown, done, fyis, count, sel: picked?.key, setSel, picked, q, a, design, opts, chosen, setChoice, cardMode, cards, answer, review, docMode, docRoute, cm, docSend, open, setOpen, step, missions, line, hide, flag, mail, sheet, setSheet }
+  const said = picked?.kind === 'mail' ? ua.error(mailId(picked.item.id)) : ''
+  return { said, prompt, filter, setFilter, rows, shown, done, fyis, count, sel: picked?.key, setSel, picked, q, a, design, opts, chosen, setChoice, cardMode, cards, answer, review, docMode, docRoute, cm, docSend, open, setOpen, step, missions, line, hide, flag, mail, sheet, setSheet }
 }
 type I = ReturnType<typeof useInbox>
+
+const mailId = (id: string) => `mail:${id}`
+const promptId = (pid: number) => `prompt:${pid}`
+// The row is answered or hidden in the server data.
+const closed = (id: string) => (s: Snapshot) => !s.inbox.some((r) => r.id === id && r.state === 'open')
 
 // ---- list ----
 function Row({ i, r }: { i: I; r: AnswerRow }) {
@@ -474,6 +476,7 @@ function Reader({ i, back }: { i: I; back?: () => void }) {
       <Body i={i} />
       <div className="foot">
         {i.a.error && <div className="err" role="alert">{i.a.error}</div>}
+        {i.said && <div className="err" role="alert">{i.said}</div>}
         {i.a.newer && <div className="stale" role="alert"><b>THE MISSION MOVED ON · NOW V{i.a.mission?.version}</b><span className="sm">Your text is kept.</span></div>}
         <Answer i={i} />
         <Route i={i} />
@@ -1027,6 +1030,7 @@ function GReader({ i, back }: { i: I; back?: () => void }) {
       {d && p.kind === 'ask' ? <GStage key={p.item.id} i={i} r={i.a.item ?? p.item} d={d} phone={!!back} /> : <Body i={i} />}
       <div className="foot">
         {i.a.error && <div className="err" role="alert">{i.a.error}</div>}
+        {i.said && <div className="err" role="alert">{i.said}</div>}
         {i.a.newer && <div className="stale" role="alert"><b>THE MISSION MOVED ON, NOW V{i.a.mission?.version}</b><span className="sm">Your text is kept.</span></div>}
         {p.kind === 'mail' && <ReplyBox m={i.mail} />}
         {p.kind === 'ask' && i.a.item && !i.cardMode && (
