@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ganttOf, groups, hero, mileName, portfolioOf, spark, sparkPoints, startRows, strip, subline, type Card } from './portfolio'
+import { ganttOf, groups, hero, mileName, portfolioOf, spark, sparkPoints, strip, subline, type Card } from './portfolio'
 
 const NOW = new Date('2026-11-09T16:10:00+01:00')
 const card = (o: Partial<Card> & { name: string }): Card => ({ health: { value: 'no date', reason: 'no target date' }, ...o })
@@ -83,17 +83,5 @@ describe('ganttOf', () => {
     expect(g.rows).toHaveLength(1)
     expect(g.rows[0].x2).toBe(1)
     expect(g.target).toBeUndefined()
-  })
-})
-
-describe('startRows', () => {
-  it('drops running items, tags the first NEXT and names the request', () => {
-    const c = card({
-      name: 'crow',
-      lanes: { now: [{ ref: 'req_075', title: 'Projects page', items: 3 }] },
-      ready: [{ ref: 'item_324_x', title: 'X', request: 'req_075' }, { ref: 'item_330_y', title: 'Y', request: 'req_075' }, { ref: 'item_9_z', title: 'Z', request: 'req_001' }],
-    })
-    const rows = startRows(c, [{ label: 'Build item_324 (X)' } as never])
-    expect(rows.map((r) => [r.short, r.tag, r.sub])).toEqual([['item_330', 'NEXT', 'Projects page'], ['item_9', 'READY', 'req_001']])
   })
 })

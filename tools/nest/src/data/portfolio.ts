@@ -1,5 +1,3 @@
-import type { Agent } from './live'
-import { shortRef } from './ready'
 import type { SectionBody } from './types'
 
 // Projects page (item_329): the core `portfolio` section (crow-portfolio) as cards grouped
@@ -38,6 +36,7 @@ export interface Card {
   milestone?: Milestone | null
   lanes?: { now?: LaneReq[]; next?: LaneReq[]; later?: LaneReq[] }
   ready?: ReadyRef[]
+  items?: unknown[]
   mrs?: { open: number; mine: number; review: number; failed: number }
   blocked?: number
   last_activity?: string
@@ -170,20 +169,4 @@ export function ganttOf(c: Card, now: Date): Gantt {
     ...(target ? { target: x(target), targetLabel: shortDate(targetOf(c)) } : {}),
     rows, ticks,
   }
-}
-
-// Start list: ready items not already running, the first NEXT, the rest READY.
-export interface StartRow { ref: string; short: string; title: string; sub: string; tag: 'NEXT' | 'READY' }
-export const START_MAX = 8
-
-export function startRows(c: Card, agents: Agent[]): StartRow[] {
-  const live = agents.map((a) => `${a.label ?? ''} ${a.title ?? ''} ${a.last_prompt ?? ''}`).join(' ').toLowerCase()
-  const reqs = [...(c.lanes?.now ?? []), ...(c.lanes?.next ?? []), ...(c.lanes?.later ?? [])]
-  return (c.ready ?? [])
-    .filter((i) => !new RegExp(`\\b${shortRef(i.ref)}\\b`, 'i').test(live))
-    .map((i, n) => ({
-      ref: i.ref, short: shortRef(i.ref), title: i.title,
-      sub: reqs.find((r) => r.ref === shortRef(i.request ?? ''))?.title ?? i.request ?? '',
-      tag: n === 0 ? 'NEXT' : 'READY',
-    }))
 }

@@ -1,10 +1,10 @@
 ## item_369_projects_board_lists_every_launchable_logics_item_with_viewer_filters - Projects board lists every launchable Logics item with viewer filters
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 85%
 > Confidence: 80%
-> Progress: 35%
+> Progress: 100%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -54,3 +54,6 @@
 
 # Tasks
 - `task_039_projects_board_lists_every_launchable_logics_item_with_viewer_filters`
+
+# Notes
+- Task `task_039_projects_board_lists_every_launchable_logics_item_with_viewer_filters` was finished via `logics-manager flow finish task` on 2026-12-07.

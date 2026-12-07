@@ -1905,6 +1905,55 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
 .projects .mback { all: unset; cursor: pointer; color: var(--sub); font: 11px var(--font-head); letter-spacing: 0.06em; min-height: 32px; display: flex; align-items: center; }
 .projects .empty { white-space: normal; }
 .ppin .seg { flex-wrap: wrap; }
+/* Work items (item_369, board B): lanes strip, filter side panel or sheet, the grouped item list. */
+.projects .ptag.c-w { --h: var(--c-w); }
+.projects .ptag.c-o { background: none; color: var(--sub); border-color: var(--line); box-shadow: var(--tag-s-ring, none); }
+.projects .pfl { font: 600 11px var(--font-head); letter-spacing: 0.12em; text-transform: uppercase; color: var(--sub); }
+.projects .proadb.on { color: var(--accent); }
+.projects .proad { display: flex; flex-direction: column; gap: 6px; }
+.projects .planes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.projects .plane { background: var(--well); border: 1px solid var(--line); border-radius: var(--r-row); padding: 7px 10px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.projects .pwork { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; }
+.projects .pwh { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.projects .pwh .psh { margin: 4px 0 0; }
+.projects .pwh .pord { margin-left: auto; }
+.projects .pfbtn .cnt { margin-left: 6px; padding: 0 5px; background: var(--accent); color: var(--bg); font: 700 10.5px var(--font-head); border-radius: 3px; }
+.projects .pwbody { display: flex; gap: 12px; min-height: 0; flex: 1; }
+.projects .pside { flex: 0 0 200px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; background: var(--well); border: 1px solid var(--line); border-radius: var(--r-row); padding: 10px; overflow-y: auto; min-height: 0; }
+.projects .pfh { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.projects .psearch { display: flex; gap: 6px; min-width: 0; }
+.projects .psearch .field { flex: 1; min-height: 32px; font-size: 12.5px; }
+.projects .pfg { display: flex; flex-direction: column; gap: 2px; }
+.projects .pfg .pfl { margin-bottom: 3px; }
+.projects .pfo { all: unset; box-sizing: border-box; cursor: pointer; display: flex; justify-content: space-between; gap: 8px; padding: 4px 8px; border-radius: var(--r-row); color: var(--dim); font: 12.5px var(--font-head); }
+.projects .pfo:hover { background: var(--row); color: var(--fg); }
+.projects .pfo.on { background: var(--accent-soft); color: var(--fg); }
+.projects .pfo .n, .projects .pfc .n { margin-left: 0; }
+.projects .pfo:focus-visible, .pfsheet .pfc:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.projects .pitems { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 4px; }
+.projects .pig ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.projects .pgh2 { display: flex; align-items: baseline; gap: 4px; margin: 10px 0 4px; font: 600 12.5px var(--font-head); letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); }
+.projects .pig:first-child .pgh2 { margin-top: 0; }
+.projects .pirow .ptag { white-space: nowrap; }
+.projects .prq { margin-left: 10px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sub); font: 400 12px var(--font-head); letter-spacing: 0; text-transform: none; }
+.projects .pirow { display: grid; grid-template-columns: 28px 52px 84px minmax(0, 1fr) 96px 62px; align-items: center; gap: 10px; padding: 7px 10px; background: var(--row); border-radius: var(--r-row); font-family: var(--font-head); }
+.projects .pirow > .ptag { min-width: 0; box-sizing: border-box; }
+.projects .pirow .pi { width: auto; text-align: right; font-size: 11.5px; }
+.projects .pirow .pnm { font-weight: 600; font-size: 12.5px; }
+.projects .pirow .btn.sm { min-height: 28px; padding: 0 12px; font: 600 12px var(--font-head); justify-self: end; }
+.projects .pirow .prun { justify-self: end; min-width: 0; }
+.projects .pprog { display: flex; flex-direction: column; gap: 3px; }
+.projects .pbar { position: relative; height: 5px; background: var(--well); box-shadow: inset 0 0 0 1px var(--line); border-radius: 2px; overflow: hidden; }
+.projects .pbar i { position: absolute; inset: 0 auto 0 0; background: var(--chart-bar); }
+.projects .ppc { color: var(--sub); font: 11px var(--font-head); white-space: nowrap; }
+.pfsheet .pfg { display: flex; flex-direction: column; gap: 4px; }
+.pfsheet .pfl { font: 600 11px var(--font-head); letter-spacing: 0.12em; text-transform: uppercase; color: var(--sub); }
+.pfsheet .pchips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pfsheet .pfc { background: none; border: 1px solid var(--line); border-radius: var(--r-btn); color: var(--dim); font: 500 12.5px var(--font-head); padding: 0 10px; min-height: 34px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.pfsheet .pfc.on { background: var(--accent-soft); color: var(--fg); }
+.pfsheet .pfc .n { color: var(--sub); font-size: 11px; }
+.pfsheet .btns { display: flex; gap: 8px; justify-content: flex-end; }
+.pfsheet .btns .btn.p { flex: 1; }
 /* Phone (board B3 phone): full-width seg, the grouped list, the detail as its own page. */
 .projects.p-ph { padding: 12px 10px 16px; }
 .projects.p-ph .phead h1 { font-size: 22px; }
@@ -1916,12 +1965,24 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
 .projects.p-ph .phero { font-size: 17px; }
 .projects.p-ph .pgantt { --gt: 40%; }
 .projects.p-ph .popen { margin-left: 0; }
+.projects.p-ph .pfbar { display: flex; gap: 8px; }
+.projects.p-ph .pfbar .psearch { flex: 1; }
+.projects.p-ph .pfbar .field { min-height: 36px; }
+.projects.p-ph .pfbtn { min-height: 36px; }
+.projects.p-ph .pirow { grid-template-columns: 22px minmax(0, 1fr) auto; gap: 8px; padding: 8px; }
+.projects.p-ph .pimain { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.projects.p-ph .pitags { display: flex; align-items: center; gap: 6px; }
+.projects.p-ph .pitags .ptag { min-width: 0; }
+.projects.p-ph .pirow .pnm { white-space: normal; overflow-wrap: anywhere; }
 @media (min-width: 1100px) {
   .projects.p-lp { padding: 16px 20px; flex: 1; height: 100%; min-height: 0; max-width: var(--page-max); margin: 0 auto; width: 100%; box-sizing: border-box; }
   .projects.p-lp .phead h1 { font-size: 26px; }
-  .projects.p-lp .pgrid { display: grid; grid-template-columns: 0.75fr 1fr; grid-template-rows: minmax(0, 1fr); gap: 14px; flex: 1; min-height: 0; }
+  .projects.p-lp .pgrid { display: grid; grid-template-columns: minmax(300px, 0.5fr) 1.5fr; grid-template-rows: minmax(0, 1fr); gap: 14px; flex: 1; min-height: 0; }
   .projects.p-lp .pleft .plist { overflow-y: auto; }
   .projects.p-lp .pright { overflow-y: auto; padding: 14px 16px; }
+  .projects.p-lp .pright .pdet { flex: 1; min-height: 0; }
+  .projects.p-lp .pright .pwork { flex: 1 0 420px; }
+  .projects.p-lp .pitems { overflow-y: auto; }
 }
 
 /* Settings (item_284, board D): panes in a window on laptop, a pane list on phone. Tokens only. */

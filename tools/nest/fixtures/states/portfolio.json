@@ -528,7 +528,185 @@
     "failed": 0
    },
    "blocked": 0,
-   "last_activity": "2026-11-09"
+   "last_activity": "2026-11-09",
+   "items": [
+    {
+     "ref": "item_324_health_pin_sheet_on_the_overview",
+     "kind": "backlog",
+     "title": "Health pin sheet on the overview",
+     "status": "Ready",
+     "progress": "0%",
+     "request": "req_075",
+     "lane": "now",
+     "updated": "2026-11-26T10:00:00+01:00",
+     "rank": 1
+    },
+    {
+     "ref": "item_325_gantt_keeps_sparse_dates_honest",
+     "kind": "backlog",
+     "title": "Gantt keeps sparse dates honest",
+     "status": "Ready",
+     "progress": "0%",
+     "request": "req_075",
+     "lane": "now",
+     "updated": "2026-11-30T10:00:00+01:00",
+     "rank": 2
+    },
+    {
+     "ref": "item_326_start_list_skips_running_items",
+     "kind": "backlog",
+     "title": "Start list skips running items",
+     "status": "Ready",
+     "progress": "0%",
+     "request": "req_069",
+     "lane": "next",
+     "updated": "2026-10-12T10:00:00+01:00",
+     "rank": 3
+    },
+    {
+     "ref": "item_327_phone_reader_for_one_project",
+     "kind": "backlog",
+     "title": "Phone reader for one project",
+     "status": "Ready",
+     "progress": "0%",
+     "request": "req_075",
+     "lane": "now",
+     "updated": "2026-11-20T10:00:00+01:00",
+     "rank": 4
+    },
+    {
+     "ref": "item_328_roadmap_lanes_follow_the_milestone",
+     "kind": "backlog",
+     "title": "Roadmap lanes follow the milestone",
+     "status": "Ready",
+     "progress": "0%",
+     "request": "req_075",
+     "lane": "now",
+     "updated": "2026-11-02T10:00:00+01:00",
+     "rank": 5
+    },
+    {
+     "ref": "item_329_weekly_digest_links_each_project",
+     "kind": "backlog",
+     "title": "Weekly digest links each project",
+     "status": "Ready",
+     "progress": "0%",
+     "request": "req_069",
+     "lane": "next",
+     "updated": "2026-10-28T10:00:00+01:00",
+     "rank": 6
+    },
+    {
+     "ref": "item_330_pinned_health_expires_after_a_week",
+     "kind": "backlog",
+     "title": "Pinned health expires after a week",
+     "status": "Ready",
+     "progress": "0%",
+     "request": "req_075",
+     "lane": "now",
+     "updated": "2026-11-15T10:00:00+01:00",
+     "rank": 7
+    },
+    {
+     "ref": "item_331_sparkline_uses_the_work_log",
+     "kind": "backlog",
+     "title": "Sparkline uses the work log",
+     "status": "Ready",
+     "progress": "0%",
+     "request": "req_075",
+     "lane": "now",
+     "updated": "2026-11-29T10:00:00+01:00",
+     "rank": 8
+    },
+    {
+     "ref": "item_332_archive_idle_projects_after_a_month",
+     "kind": "backlog",
+     "title": "Archive idle projects after a month",
+     "status": "Ready",
+     "progress": "0%",
+     "request": "req_069",
+     "lane": "next",
+     "updated": "2026-09-30T10:00:00+01:00",
+     "rank": 9
+    },
+    {
+     "ref": "item_333_export_the_road_as_a_slide",
+     "kind": "backlog",
+     "title": "Export the road as a slide",
+     "status": "Ready",
+     "progress": "0%",
+     "request": "req_075",
+     "lane": "now",
+     "updated": "2026-11-05T10:00:00+01:00",
+     "rank": 10
+    },
+    {
+     "ref": "item_334_work_items_list_with_filters",
+     "kind": "backlog",
+     "title": "Work items list with filters",
+     "status": "In progress",
+     "progress": "35%",
+     "request": "req_075",
+     "lane": "now",
+     "updated": "2026-12-01T10:00:00+01:00",
+     "rank": 11
+    },
+    {
+     "ref": "task_039_projects_board_lists_every_launchable_item",
+     "kind": "task",
+     "title": "Projects board lists every launchable item",
+     "status": "In progress",
+     "progress": "35%",
+     "request": "req_075",
+     "lane": "now",
+     "updated": "2026-12-01T10:00:00+01:00",
+     "rank": 12
+    },
+    {
+     "ref": "item_335_butler_reply_streams_word_by_word",
+     "kind": "backlog",
+     "title": "Butler reply streams word by word",
+     "status": "In progress",
+     "progress": "60%",
+     "request": "req_069",
+     "lane": "next",
+     "updated": "2026-11-28T10:00:00+01:00",
+     "rank": 13
+    },
+    {
+     "ref": "item_336_vault_capture_from_the_phone",
+     "kind": "backlog",
+     "title": "Vault capture from the phone",
+     "status": "Draft",
+     "progress": "0%",
+     "request": "req_060",
+     "lane": "",
+     "updated": "2026-11-12T10:00:00+01:00",
+     "rank": 14
+    },
+    {
+     "ref": "item_337_offline_queue_for_asks",
+     "kind": "backlog",
+     "title": "Offline queue for asks",
+     "status": "Draft",
+     "progress": "0%",
+     "request": "",
+     "lane": "",
+     "updated": "",
+     "rank": 15
+    },
+    {
+     "ref": "item_338_core_api_auth_rotation",
+     "kind": "backlog",
+     "title": "Core API auth rotation",
+     "status": "Blocked",
+     "progress": "10%",
+     "request": "req_069",
+     "lane": "next",
+     "updated": "2026-11-18T10:00:00+01:00",
+     "rank": 16
+    }
+   ]
   },
   {
    "name": "nest",

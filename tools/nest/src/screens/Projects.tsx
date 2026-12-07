@@ -1,8 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { dispatchOf } from '../data/live'
 import {
-  ganttOf, groups, HEALTH, HEALTHS, hero, portfolioOf, readyCount, spark, sparkPoints, START_MAX, startRows, strip, subline,
+  ganttOf, groups, HEALTH, HEALTHS, hero, portfolioOf, spark, sparkPoints, strip, subline,
   type Card, type Gantt, type Health,
 } from '../data/portfolio'
 import type { ScopeMode } from '../data/scope'
@@ -10,12 +9,14 @@ import { useSource, type Snapshot } from '../data/useData'
 import { navigate, useKeepQuery, useQuery } from '../router'
 import { Sheet } from '../ui/Sheet'
 import { useMedia } from '../ui/useMedia'
+import { Lanes, WorkItems } from './ProjectItems'
 import { useStartItem } from './startItem'
 
 // Projects page (item_329, board B3): every project grouped by health, worst first, and
-// the selected one's hero, roadmap and start list. One component for every theme: the
+// the selected one's lanes and work items (item_369, board B); hero and roadmap fold away. One component for every theme: the
 // themes differ by tokens only.
 const LAPTOP = '(min-width: 1100px)'
+const ROAD = 'nest.projects.road'
 const SCOPES: [ScopeMode, string][] = [['all', 'All'], ['work', 'Work'], ['perso', 'Personal']]
 const LEGEND: [Health, string][] = [
   ['late', 'past target'], ['at risk', 'done trails time spent'], ['on time', 'on time'],
@@ -110,41 +111,13 @@ function Roadmap({ g }: { g: Gantt }) {
   )
 }
 
-function Start({ c, snap, start }: { c: Card; snap: Snapshot; start: (project: string, ref: string) => void }) {
-  const rows = startRows(c, dispatchOf(snap.sections.dispatch).agents).slice(0, START_MAX)
-  return (
-    <section className="pstart">
-      <h3 className="psh">What you can start<span className="n">{readyCount(c)} ready</span></h3>
-      {rows.length === 0 && <div className="psub">Nothing ready to start.</div>}
-      <ol>
-        {rows.map((r, i) => (
-          <li key={r.ref} className={`psrow${r.tag === 'NEXT' ? ' next' : ''}`}>
-            <span className="pi">{i + 1}</span>
-            <span className={`ptag ${r.tag === 'NEXT' ? 'c-n' : 'c-q'}`}>{r.tag}</span>
-            <span className="pbody">
-              <span className="pnm">{r.title}</span>
-              {r.sub && <span className="psub">{r.sub}</span>}
-            </span>
-            <button type="button" className="btn p sm" onClick={() => start(c.name, r.ref)} aria-label={`Start ${r.short} ${r.title}`}>Start</button>
-          </li>
-        ))}
-      </ol>
-    </section>
-  )
-}
-
 function Detail({ c, snap, phone, start, onPin, back }: {
   c: Card; snap: Snapshot; phone: boolean; start: (p: string, r: string) => void; onPin: () => void; back?: () => void
 }) {
   const h = hero(c, snap.now)
   const side = c.nest_scope || c.scope
-  const road = (
-    <section className="proad">
-      <h3 className="psh">Roadmap<span className="n">now line {snap.now.getDate()}/{String(snap.now.getMonth() + 1).padStart(2, '0')}</span></h3>
-      <Roadmap g={ganttOf(c, snap.now)} />
-    </section>
-  )
-  const st = <Start c={c} snap={snap} start={start} />
+  const [road, setRoad] = useState(() => { try { return localStorage.getItem(ROAD) === '1' } catch { return false } })
+  const flip = () => { try { localStorage.setItem(ROAD, road ? '0' : '1') } catch { /* storage off */ } setRoad(!road) }
   return (
     <section className="pdet" aria-label={c.name}>
       {back && <button type="button" className="mback" onClick={back}>◀ Projects</button>}
@@ -154,11 +127,19 @@ function Detail({ c, snap, phone, start, onPin, back }: {
           <Tag h={c.health.value} />
         </button>
         {side && <span className="pchip">{side === 'perso' ? 'personal' : side}</span>}
+        <button type="button" className={`btn sm proadb${road ? ' on' : ''}`} aria-expanded={road} onClick={flip}>Roadmap {road ? '▴' : '▾'}</button>
         <button type="button" className="btn sm popen" onClick={() => navigate(`/projects/${encodeURIComponent(c.name)}`)}>Open project</button>
       </div>
-      <p className="phero">{h.name}: <em className={HEALTH[c.health.value].c}>{h.em}</em>{h.tail && ` ${h.tail}`}</p>
-      <p className="pwhy">{h.why}</p>
-      {phone ? <>{st}{road}</> : <>{road}{st}</>}
+      {road && (
+        <section className="proad">
+          <p className="phero">{h.name}: <em className={HEALTH[c.health.value].c}>{h.em}</em>{h.tail && ` ${h.tail}`}</p>
+          <p className="pwhy">{h.why}</p>
+          <h3 className="psh">Roadmap<span className="n">now line {snap.now.getDate()}/{String(snap.now.getMonth() + 1).padStart(2, '0')}</span></h3>
+          <Roadmap g={ganttOf(c, snap.now)} />
+        </section>
+      )}
+      {!phone && <Lanes c={c} />}
+      <WorkItems key={c.name} c={c} snap={snap} phone={phone} start={start} />
     </section>
   )
 }

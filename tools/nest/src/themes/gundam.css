@@ -1718,3 +1718,4 @@
 [data-theme='gundam'] .docv .md :is(code, pre) { font: 400 13px var(--font-num); }
 [data-theme='gundam'] .docv .md table { font-size: 13px; }
 [data-theme='gundam'] .docv .docpdf { border-radius: 0; }
+[data-theme='gundam'] :is(.projects, .pfsheet) :is(.pfl, .pgh2) { text-transform: uppercase !important; letter-spacing: 0.1em !important; }
