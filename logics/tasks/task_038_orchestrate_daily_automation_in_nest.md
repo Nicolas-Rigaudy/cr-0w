@@ -8,6 +8,7 @@
 > Complexity: Medium
 > Theme: Implementation delivery
 > Reminder: Update status/understanding/confidence/progress and linked request/backlog references when you edit this doc.
+> Indicators reviewed: 2026-12-08 13:06:15
 
 # AI Context
 - Summary: (unfilled: replace before this doc is used)
@@ -19,12 +20,13 @@
 - Orchestrate the scaffolded request chain and keep sibling implementation slices linked.
 
 # Plan
-- [ ] 1. item_234 first (scheduling base)
+- [ ] 1. item_234 first (scheduling base), with item_384 receipts
 - [ ] 2. Prepared rituals, then the brief card
-- [ ] 3. Push watchers on item_178 and item_317
+- [ ] 3. Push watchers on item_178 and item_317; credential watch item_386
 - [ ] 4. Quick buttons
 - [ ] 5. Evening card with req_078
-- [ ] 6. Fold in Jarvis's answer on nexus #3 when it lands
+- [x] 6. Fold in Jarvis's answer on nexus #3 (2026-12-08: items 384-387, research note in vault Research/)
+- [ ] 7. Personal repos with CI move to agent PRs with auto-merge (item_387, Draft until the owner OKs the repo split)
 - [ ] ADR 009 checkpoint: update affected Logics docs during each meaningful wave and leave the repo commit-ready.
 - [ ] Keep commit creation under operator control; do not force one commit per micro-step.
 - [ ] GATE: do not close until lint, audit, and scaffold validation pass.
@@ -35,6 +37,9 @@
 - `item_366_nest_quick_buttons_for_routines_ready_items_and_rescue`
 - `item_367_push_watchers_for_runs_mrs_quota_and_threads`
 - `item_368_evening_eod_card_in_nest`
+- `item_384_run_receipts_and_silence_alerts`
+- `item_386_daily_credential_watch_for_accounts_and_tokens`
+- `item_387_personal_repos_with_ci_agent_prs_merge_on_green`
 
 # Definition of Done (DoD)
 - [ ] Generated request, product, backlog, and task docs are present.
@@ -66,4 +71,3 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-

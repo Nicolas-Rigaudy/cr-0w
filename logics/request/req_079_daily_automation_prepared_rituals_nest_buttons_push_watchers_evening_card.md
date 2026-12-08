@@ -7,6 +7,7 @@
 > Complexity: High
 > Theme: automation
 > Reminder: Update status/understanding/confidence and linked backlog/task references when you edit this doc.
+> Indicators reviewed: 2026-12-08 13:06:15
 
 # AI Context
 - Summary: (unfilled: replace before this doc is used)
@@ -26,7 +27,8 @@
 - Nest Reports already has a brief slot; brief, daily and eod save no output yet.
 - crow-routine run|pause|resume drives timers and can back the buttons.
 - Hard rules stay: posting to Confluence, Teams, mail, work push and merge need the owner's OK. Prepared rituals stop at a draft.
-- Jarvis's automation list is asked on nexus issue #3; fold in what fits when it is answered.
+- Jarvis answered on nexus #3 (2026-12-08). Gaps folded in: run receipts with silence alerts (item_384), a supervisor sweep (item_385), a credential watch (item_386), agent PRs with auto-merge on personal repos with CI (item_387). Research: vault CR-0W/Research/Automation research - Jarvis vs crow.md.
+- Owner decisions 2026-12-08: personal repos may auto-merge on green CI; sweep every 30 minutes in work hours.
 - Owner decisions 2026-12-03: plan all four groups (prepared rituals, quick buttons, push watchers, evening card).
 
 # Acceptance criteria
@@ -66,4 +68,3 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-

@@ -8,7 +8,7 @@
 > Complexity: Medium
 > Theme: Implementation delivery
 > Reminder: Update status/understanding/confidence/progress and linked request/backlog references when you edit this doc.
-> Indicators reviewed: 2026-12-02 11:48:33
+> Indicators reviewed: 2026-12-08 13:06:15
 
 # AI Context
 - Summary: (unfilled: replace before this doc is used)
@@ -29,6 +29,7 @@
 - [ ] 7. 7. Hub restarts itself through cdx automatic handoff.
 - [ ] 8. Hub picks inline work, a supervised repo session or a background run (item_344, needs 4).
 - [ ] 9. Hub unblocks its child sessions and relays only owner decisions (item_345, needs 5, 6).
+- [ ] 5b. Supervisor sweep every 30 min in work hours feeds the hub (item_385, needs item_384 and 5).
 - [ ] 10. Several hub chats and Butler share one supervisor (item_346, needs 5, 9).
 - [ ] 8. Each step runs in a fresh session from its backlog doc.
 - [ ] ADR 009 checkpoint: update affected Logics docs during each meaningful wave and leave the repo commit-ready.
@@ -47,6 +48,7 @@
 - `item_344_hub_picks_inline_work_a_supervised_repo_session_or_a_background_run`
 - `item_345_hub_unblocks_its_child_sessions_and_relays_only_owner_decisions`
 - `item_346_several_hub_chats_and_butler_share_one_supervisor`
+- `item_385_supervisor_sweep_every_30_minutes_in_work_hours`
 
 # Definition of Done (DoD)
 - [ ] Generated request, product, backlog, and task docs are present.

@@ -8,6 +8,7 @@
 > Complexity: Medium
 > Theme: automation
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-08 13:06:14
 
 # AI Context
 - Summary: (unfilled: replace before this doc is used)
@@ -23,6 +24,7 @@
   - first open of the day shows the brief card on top (top 3, reviews waiting, runs, threads due) with links
   - prepared drafts open for edit and approve; approve goes through the existing approval flow
   - mock first, one screen at a time, Nest design system
+  - the card opens with "since you were away", built from run receipts (item_384)
 - Out:
   - new data sources beyond what brief already reads
 
@@ -51,4 +53,3 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-

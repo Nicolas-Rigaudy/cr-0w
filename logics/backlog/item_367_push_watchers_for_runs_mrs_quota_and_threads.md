@@ -8,6 +8,7 @@
 > Complexity: Medium
 > Theme: automation
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-08 13:06:14
 
 # AI Context
 - Summary: (unfilled: replace before this doc is used)
@@ -26,6 +27,7 @@
   - quota 85% on the active account
   - morning push for due or stale threads
   - dedupe and quiet hours
+  - own MRs/PRs approved and green but not merged (work: waiting on the owner; personal: auto-merge stalled)
 - Out:
   - acting on the alert without the owner
 
@@ -52,4 +54,3 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-
