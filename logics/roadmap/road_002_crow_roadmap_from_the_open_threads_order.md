@@ -75,5 +75,6 @@ Agreed with the owner on 2026-12-01 (item_325). Milestones are ordered by goal a
   - `req_081_lower_crow_background_cpu`: Lower crow background CPU on the laptop
   - `req_082_inbox_visual_pick_ux_refactor`: Inbox visual picks: zoom, compare and pick in one place
   - `req_001_crow_account_switching_and_session_resume`: crow account switching and session resume
+  - `req_084_confluence_local_index`: Local searchable Confluence index kept up to date
 - Exit signal: each request is pulled into a numbered milestone before it starts.
 - Progress: 1/33 closed
