@@ -8,6 +8,7 @@
 > Complexity: low
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-08 16:50:52
 
 # AI Context
 - Summary: Nest desk shows the owner's MRs whose head pipeline failed under Needs you; a failed head pipeline must win and show as failed.
@@ -55,4 +56,4 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-08 | hub | 160fe33 | Red-pipeline MR as its own failed row | done | | Server already ranked failed first; the desk folded it into the need-you line. Live check on the tailnet desk: !263 shows PIPE. |
+| 2026-12-08T12:00:00+00:00 | hub | 160fe33 | Red-pipeline MR as its own failed row | succeeded | | Server already ranked failed first; the desk folded it into the need-you line. Live check on the tailnet desk: !263 shows PIPE. |

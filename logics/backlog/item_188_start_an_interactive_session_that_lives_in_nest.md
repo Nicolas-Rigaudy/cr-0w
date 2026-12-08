@@ -8,6 +8,7 @@
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-08 16:50:51
 
 # AI Context
 - Summary: POST /api/sessions runs `crow term` with CROW_TERMINAL=headless: a detached tmux session (own systemd scope under the core service). crow-runs sets `tmux` on the agent row; Desk opens the new session's chat when it shows up; the chat Terminal button calls POST /api/sessions/{pid}/attach (`crow-focus --attach`, kitty running `tmux attach`).
@@ -52,5 +53,4 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-11-18 | hub session | - | Headless start, attach, Desk open | Done | - | Live on lazytf/rk1: no window, row with tmux, send got "pong", stop closed the tmux session. First start in a project can show the external CLAUDE.md imports dialog; it blocks the row until answered (attach). Attach not tested live. |
-
+| 2026-11-18T12:00:00+00:00 | hub session | manual-1 | Headless start, attach, Desk open | succeeded |  | Live on lazytf/rk1: no window, row with tmux, send got "pong", stop closed the tmux session. First start in a project can show the external CLAUDE.md imports dialog; it blocks the row until answered (attach). Attach not tested live. |

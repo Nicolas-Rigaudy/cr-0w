@@ -8,6 +8,7 @@
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-08 16:50:51
 
 # AI Context
 - Summary: Board options for the Review tab of the Nest MR detail (findings, decisions, apply, post).
@@ -56,7 +57,7 @@
 | --- | --- | --- | --- | --- | --- | --- |
 
 
-## Round 3 decision (2026-11-27)
+# Round 3 decision (2026-11-27)
 - Layout A: status rail on the left with the vertical track, the work on the right.
 - Verdict scoring: meters look (score1), each area keeps its finding links (F1, F2...).
 - Approve stays an option on the send step, off by default.

@@ -8,6 +8,7 @@
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-08 16:50:51
 
 # AI Context
 - Summary: Follow-ups of item_188 asked by the owner 2026-11-18. Resume from Nest runs headless; sessions stuck before a session id show as "setup"; the Desk chat pane's Log tab becomes a live Terminal tab on the session's tmux screen with keys sent through.
@@ -56,5 +57,5 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-11-18 | hub session | - | Terminal tab, headless resume, setup state | Done | - | Live check on lazytf: start, screen, keys (pong), resize, resume headless, stop. Pytest 684, Go 221, vitest 211. |
-| 2026-11-18 | hub session | - | Terminal tab on kitty sessions | Done | - | crow-screen falls back to the kitty window; live check: keys into a throwaway kitty window, screen of a kitty session through core. |
+| 2026-11-18T12:00:00+00:00 | hub session | manual-1 | Terminal tab, headless resume, setup state | succeeded |  | Live check on lazytf: start, screen, keys (pong), resize, resume headless, stop. Pytest 684, Go 221, vitest 211. |
+| 2026-11-18T12:00:00+00:00 | hub session | manual-2 | Terminal tab on kitty sessions | succeeded |  | crow-screen falls back to the kitty window; live check: keys into a throwaway kitty window, screen of a kitty session through core. |

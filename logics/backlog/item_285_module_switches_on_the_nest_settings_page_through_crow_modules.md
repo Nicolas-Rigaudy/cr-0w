@@ -8,6 +8,7 @@
 > Complexity: Medium
 > Theme: Operator workflow and runtime integration
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-08 16:50:51
 
 # AI Context
 - Summary: Second slice of the Settings page: turn bricks on or off through `crow modules`, show `requires` blocks, relink skills.
@@ -62,6 +63,6 @@ Turning a brick on or off needs a terminal (`crow modules`). From a phone or lap
 | --- | --- | --- | --- | --- | --- | --- |
 
 
-## Carried from item_284 review (2026-11-25)
+# Carried from item_284 review (2026-11-25)
 - Add the sidebar search box of board D.
 - Cyber theme preview bar: green as on board D, not pink.

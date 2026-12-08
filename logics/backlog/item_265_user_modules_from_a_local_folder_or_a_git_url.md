@@ -8,6 +8,7 @@
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-08 16:50:51
 
 # AI Context
 - Summary: A user adds a brick of their own. It lives in `CROW_HOME/modules/<name>/` with the same manifest as engine bricks, or comes from a git url that `crow modules add` clones, pins and records in a lock file.
@@ -57,5 +58,5 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-11-23 | crow (hub) | - | Slice 1: local user bricks | Done | - | Python and Go loaders read `<CROW_HOME>/modules/<name>/module.yaml` (`local/modules` in a checkout); skills linked, `crow <cmd>` runs brick scripts, engine name clash refused, `requires` keeps a user brick off; shared fixture `user_bricks`, `tests/test_user_modules.py`, `docs/writing-a-brick.md`. AC1, AC3, AC5 met. Slice 2 left: `crow modules add/update/remove`, `modules.lock`, doctor lock check (AC2, AC4). |
-| 2026-11-23 | crow (hub) | - | Slice 2: user bricks from git | Done | - | `crow modules add <url> [--ref] [--name]` clones, checks the manifest, pins to the newest tag or the ref in `modules.lock`, turns the brick on and links skills; `update` moves the pin and rolls back a broken manifest; `remove` drops clone, lock entry and crow.yaml key (comments kept). `crow doctor` fails on a missing clone, a HEAD off the lock or local changes. AC2, AC4 met. |
+| 2026-11-23T12:00:00+00:00 | crow (hub) | manual-1 | Slice 1: local user bricks | succeeded |  | Python and Go loaders read `<CROW_HOME>/modules/<name>/module.yaml` (`local/modules` in a checkout); skills linked, `crow <cmd>` runs brick scripts, engine name clash refused, `requires` keeps a user brick off; shared fixture `user_bricks`, `tests/test_user_modules.py`, `docs/writing-a-brick.md`. AC1, AC3, AC5 met. Slice 2 left: `crow modules add/update/remove`, `modules.lock`, doctor lock check (AC2, AC4). |
+| 2026-11-23T12:00:00+00:00 | crow (hub) | manual-2 | Slice 2: user bricks from git | succeeded |  | `crow modules add <url> [--ref] [--name]` clones, checks the manifest, pins to the newest tag or the ref in `modules.lock`, turns the brick on and links skills; `update` moves the pin and rolls back a broken manifest; `remove` drops clone, lock entry and crow.yaml key (comments kept). `crow doctor` fails on a missing clone, a HEAD off the lock or local changes. AC2, AC4 met. |
