@@ -30,6 +30,7 @@ def test_dedup_buckets_and_start_context(hub):
     assert r["by_skill"]["interactive"]["turns"] == 3
     assert r["start_context"] == {"sessions": 1, "median": 30_010, "min": 30_010, "max": 30_010}
     assert set(r["by_model"]) == {"opus-5-5", "haiku-5-5"}
+    assert r["per_turn"] == r["context_tokens"] // 3  # weekly KPI: context read per turn
 
 
 def test_day_series_and_account_split(hub):

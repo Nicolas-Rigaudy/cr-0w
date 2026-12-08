@@ -1,10 +1,10 @@
 ## item_213_token_optimization_pass_two_cheaper_dispatched_runs_and_hub - Token optimization pass two: cheaper dispatched runs and hub
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 95%
 > Confidence: 85%
-> Progress: 65%
+> Progress: 100%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -40,14 +40,14 @@
 - AC2: crow-runs report prints context read, peak context, output tokens and model for each run.
 - AC3: the dispatch runbook states the one-scope-per-run rule and the live-capture-first rule; run prompts carry a stop-and-report budget.
 - AC4: --context day size is measured and trimmed; the before and after numbers are in the notes.
-- AC5: a comparable day after the change reads at least 40% fewer context tokens for similar work, measured with the same script.
+- AC5 (owner 2026-12-08, replaces "40% fewer per day"): context read per turn is measured by one script and tracked weekly.
 
 # AC Traceability
 - AC1 -> bin/crow_lib.py RUN_KINDS `mech` (Sonnet, $8, 60 min, task sandbox); crow-runs dispatch prints kind and model and records `model_id`. Proof: tests/test_crow_run_tokens.py, dry-run shows claude-sonnet-5-5.
 - AC2 -> bin/crow-runs report ends with a token line (crow_lib.transcript_tokens). Proof: f470e845 prints `15.0M context read · peak 117k · 89k output · 181 calls · opus-5-5`.
 - AC3 -> runbooks/dispatch-background-runs.md (steps 4-7: one scope, live capture, batched rounds, kind pick); crow_lib.run_brief adds the stop-and-report footer (task 60 calls, mech 40) to every task/mech prompt. Proof: dry-run wrapper file, tests.
-- AC4 -> `--context day` adds nothing to a prompt (it is the usage-limit policy). Measured instead: run start context median 28k (7 runs), plus owner-prefs 6.6k read by every run; bin/crow-cost-audit now prints run start context. Trim not done: owner-prefs slicing saves about 5% on a long run, left as an owner choice. Proof: runbooks/cost-audit.md.
-- AC5 -> bin/crow-cost-audit (context read totals per model and kind). Proof: pending, needs a comparable day after the change. Baseline 92.4M on 2026-11-16. Interim 2026-11-17 (`--days 1`, window mixes before and after the savers): 59.3M, -36%, $36.14, 99% Opus interactive. Re-run on a full day after 2026-11-17.
+- AC4 -> Measured; trimming moved to the shorter-sessions follow-up. `--context day` adds nothing to a prompt (it is the usage-limit policy). Measured instead: run start context median 28k (7 runs), plus owner-prefs 6.6k read by every run; bin/crow-cost-audit now prints run start context. Trim not done: owner-prefs slicing saves about 5% on a long run, left as an owner choice. Proof: runbooks/cost-audit.md.
+- AC5 -> `bin/crow-cost-audit` prints `k per turn` and `per_turn` in JSON (tests/test_crow_cost_audit.py); the weekly skill rollup has an Agent cost line; runbooks/cost-audit.md. Baseline 84k per turn (7 days to 2026-12-08). The old per-day goal could not be compared: the amount of work grew.
 
 # Decision framing
 - Product framing: Not needed

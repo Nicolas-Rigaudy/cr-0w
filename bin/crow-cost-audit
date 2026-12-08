@@ -203,9 +203,14 @@ def read_samples(path):
     return out
 
 
+def per_turn(r):
+    """Average context read per turn: the weekly cost KPI (item_213 AC5)."""
+    return r["context_tokens"] // r["turns"] if r["turns"] else 0
+
+
 def text(r):
     lines = [f"window {r['days']}d since {r['since']}, {r['turns']} turns, ${r['cost_usd']}, "
-             f"{r['context_tokens'] / 1e6:.1f}M context read, dedup {r['dedup_key']}"]
+             f"{r['context_tokens'] / 1e6:.1f}M context read, {per_turn(r) // 1000}k per turn, dedup {r['dedup_key']}"]
     for title in ("by_model", "buckets", "by_project", "by_skill"):
         lines.append(f"{title}:")
         lines += [f"  {k:<28} ${v['cost_usd']:>9.2f} {v['share_pct']:>5}% {v['turns']:>7} turns "
@@ -227,6 +232,7 @@ def main():
     ap.add_argument("--hub", default=os.environ.get("CROW_HOME"), help="hub path for the start-context figure")
     a = ap.parse_args()
     r = audit(a.days, a.hub)
+    r["per_turn"] = per_turn(r)
     print(json.dumps(r, indent=2) if a.json else text(r))
 
 

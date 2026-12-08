@@ -71,3 +71,4 @@
 - `item_027_free_account_choice_for_crow_open_term_and_handoff`
 - `item_028_budget_failover_and_kind_on_headless_runs`
 - `item_029_trim_hub_start_context_and_fix_per_model_usage`
+- `item_394_shorter_agent_sessions_to_cut_tokens_per_reply`

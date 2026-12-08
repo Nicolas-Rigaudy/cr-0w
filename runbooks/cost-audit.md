@@ -13,7 +13,7 @@ Measure where hub tokens and money go, and re-measure after a change with the sa
 - The parts sum to the session cost. They use the same price table as the totals.
 
 ## Script
-- `bin/crow-cost-audit --days N [--json] [--hub PATH]` runs the method below: dedup, context buckets by model, per project, per skill class, and the first-turn context of interactive hub sessions (`start_context`). Use it for the baseline and the re-measure (same `--days`).
+- `bin/crow-cost-audit --days N [--json] [--hub PATH]` runs the method below: dedup, context buckets by model, per project, per skill class, and the first-turn context of interactive hub sessions (`start_context`). Use it for the baseline and the re-measure (same `--days`). The tracked figure is context read per turn (`per_turn`, `k per turn` in the first line): it stays comparable when the amount of work changes. The Friday rollup records it weekly (baseline 84k, 2026-12-08).
 - `bin/crow-usage` `by_model` gives each model its own turns (a multi-model session no longer lands on its first model); `tests/test_crow_usage_by_model.py` recounts a transcript.
 
 ## Method
