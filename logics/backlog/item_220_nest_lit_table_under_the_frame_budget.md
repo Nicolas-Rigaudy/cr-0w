@@ -107,7 +107,8 @@
 - AC1: not met. On battery: 1440x900 is about 20 ms (budget 10), 707x691 about 17-18 ms (budget 16). Scaled by the default-table ratio (7.5 / 12.6), a plugged-in run would land near 11.8-12.8 ms at 1440x900 (miss) and 10.3-11 ms at 707x691 (pass). The scaled figures are estimates.
 - Next probe: check that the static layer cache hits on the `perf` rest path (`t`, `sweep` and `pulse` change every frame there). Re-time plugged in.
 
-# Outcome (2026-12-08: landed on main)
+# Outcome (2026-12-08: rebased on main, ready to land)
+- Branch `item-220`, rebased on main, fast-forwards cleanly. Not merged yet: the run's allowlist refused `git fetch . item-220:main`. Left: fast-forward main, push, then close this item.
 - Rebased onto main (WebGL table item_270 default, 2D lit table as fallback, `budget.ts` plain-table switch). All three cuts still apply to the 2D lit path; none dropped. The camera depends on size only, so the static-layer keys still cover every input. The bench script keeps main's `bench`, `fallback` and `TABLEGL` modes and gains `rehash` and drag/rest `perf`.
 - AC2: hashes identical to main at 1440x900, 707x691, 368x812: default `hash` (`7a9599e31364`, `b7c6215576a6`, `d08021e405bc` first frames), lit `hash a` on the WebGL path (`2138c5b87553`, `301abf0d8d13`, `8293ecd1bc02`), lit `hash a` and `rehash a` on the 2D path with `TABLEGL=off` (`057d41b84c4c`, `4af19b186d2e`, `8352d7096fb1`).
 - AC4: tsc clean, vitest 82 files / 656 tests green.
