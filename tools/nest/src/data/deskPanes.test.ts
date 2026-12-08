@@ -94,19 +94,26 @@ describe('needs you MR line (item_312)', () => {
 
   it('sums the MRs by what they wait on, each ref linking to its tab', () => {
     expect(mrSummaryOf(items)).toEqual({
-      n: 4,
+      n: 3,
       groups: [
         { say: 'review', links: [{ ref: '!245', href: '/mrs?mr=245&tab=review' }, { ref: '!253', href: '/mrs?mr=253&tab=review' }] },
         { say: 'threads', links: [{ ref: '!251', href: '/mrs?mr=251&tab=threads' }] },
-        { say: 'pipeline', links: [{ ref: '#9', href: '/mrs?mr=9&tab=overview' }] },
       ],
     })
     expect(mrSummaryOf([w('session:1', 'needs')])).toBeNull()
   })
 
-  it('keeps the needs count but leaves MRs out of the rows and j / k', () => {
+  it('keeps the needs count but leaves waiting MRs out of the rows and j / k', () => {
     const p = panesOf(items, [], [])
     expect(summaryOf(p).needs).toBe(5)
-    expect(flatOf(p, false).map((x) => x.id)).toEqual(['session:1'])
+    expect(flatOf(p, false).map((x) => x.id)).toEqual(['session:1', 'mr:#9'])
+  })
+
+  it('shows a red pipeline as its own failed row, never in the need-you line, even with open threads (item_382)', () => {
+    const red = mr('!263', 'failed', 'red pipeline')
+    const p = panesOf([red, mr('!251', 'needs', '3 open threads')], [], [])
+    expect(flatOf(p, false).map((x) => x.id)).toEqual(['mr:!263'])
+    expect(deskTag(red)).toEqual({ tag: 'PIPE', tone: 'f' })
+    expect(mrSummaryOf(p.needs)?.groups.flatMap((g) => g.links.map((l) => l.ref))).toEqual(['!251'])
   })
 })

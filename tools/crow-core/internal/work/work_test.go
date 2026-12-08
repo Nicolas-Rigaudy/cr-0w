@@ -118,7 +118,7 @@ func TestItems(t *testing.T) {
 		{"mr:https://forge/lambda/233", "platform-api", "queued", "approved", "", -1},
 		// the author pushed after the owner's review: back to the owner, said so
 		{"mr:https://forge/lambda/234", "platform-api", "needs", "author pushed since your review", "", 1800},
-		// own MR with a red pipeline, linked to its mission by branch
+		// own MR with a red pipeline and open threads: failed wins (item_382), linked to its mission by branch
 		{"mr:https://forge/lambda/231", "platform-api", "failed", "red pipeline", "20261113-build-x", -1},
 		// own MR waiting on review
 		{"mr:https://forge/cr-0w/5", "cr-0w", "queued", "waiting on review", "", -1},

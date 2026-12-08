@@ -59,17 +59,19 @@ export function paneGroups(items: WorkItem[]): WorkGroup[] {
   }))
 }
 
-// Units a pane lists as rows: Needs you folds its MRs into one summary line (item_312).
-export const paneUnits = (id: PaneId, items: WorkItem[]) => (id === 'needs' ? items.filter((w) => w.kind !== 'mr') : items)
+// Units a pane lists as rows: Needs you folds the MRs that wait on the owner into one summary
+// line (item_312). A red pipeline stays its own failed row (item_382).
+const folded = (w: WorkItem) => w.kind === 'mr' && w.state !== 'failed'
+export const paneUnits = (id: PaneId, items: WorkItem[]) => (id === 'needs' ? items.filter((w) => !folded(w)) : items)
 
 // The MR summary line of Needs you: each ref opens the MRs screen on the tab that acts on it.
 export interface MrLink { ref: string; href: string }
 export interface MrSummary { n: number; groups: Array<{ say: string; links: MrLink[] }> }
-const MR_TAB = { review: 'review', threads: 'threads', pipeline: 'overview' } as const
+const MR_TAB = { review: 'review', threads: 'threads' } as const
 export function mrSummaryOf(items: WorkItem[]): MrSummary | null {
-  const mrs = items.filter((w) => w.kind === 'mr')
+  const mrs = items.filter(folded)
   if (!mrs.length) return null
-  const kind = (w: WorkItem): keyof typeof MR_TAB => (w.state === 'failed' ? 'pipeline' : /thread/.test(w.why ?? '') ? 'threads' : 'review')
+  const kind = (w: WorkItem): keyof typeof MR_TAB => (/thread/.test(w.why ?? '') ? 'threads' : 'review')
   const link = (w: WorkItem, k: keyof typeof MR_TAB): MrLink => {
     const ref = w.title.split(' ')[0] || w.title
     return { ref, href: `/mrs?mr=${encodeURIComponent(ref.replace(/^[!#]/, ''))}&tab=${MR_TAB[k]}` }
