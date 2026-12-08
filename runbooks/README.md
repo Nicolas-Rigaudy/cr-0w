@@ -52,6 +52,7 @@ want to trigger it by name.
 - [graph-today](graph-today.md): Entra app + device-code login for `bin/crow-today`, the Graph calendar and mail feed of the deck Today box
 - [jira-sprint](jira-sprint.md): `bin/crow-sprint`, open sprint tickets from Jira with an hourly cache, project mapping, how crow-ready swaps them in for work items
 - [confluence-mirror](confluence-mirror.md): `bin/crow-confluence`, local mirror of the configured Confluence spaces (sync by page version, offline search, daily timer, stale row in the brief)
+- [confluence-images](confluence-images.md): page with images, MCP for text, REST v1 for attachments and the ac:image body; info banners and page moves to an archive folder
 - [pptx-deck-edit](pptx-deck-edit.md): edit an image-heavy pptx deck: texts via python-pptx, icons redrawn in the background PNGs, before/after renders
 - [mail-drafts](mail-drafts.md): `bin/crow-mail-draft`, one reply draft per input file through graph, classic Outlook COM or the connector, with post-write checks; never sends
 - [releases](releases.md): VERSION, per-release changelogs, the aggregate and the version-bump gate, `crow release propose`
