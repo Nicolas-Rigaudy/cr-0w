@@ -74,3 +74,9 @@
 
 # Audit 2026-12-08
 - Progress set to 65%. Built: c4c62a4 (mech kind Sonnet, call_cap footer, run token line in crow-runs:685); runbooks/dispatch-background-runs.md rules 4-7; dabc1a8 interim measure. Left: AC4 (--context day trim before/after) and AC5 (40% fewer tokens) not met
+
+# Measure 2026-12-08
+- `bin/crow-cost-audit --days 1` (since 2026-12-07 15:27): 2497 turns, 209.0M context read, $122.64, Opus 96.7%. Per turn: 84k.
+- `--days 7`: 10760 turns, 906.0M, $522.62, Opus 98.8%. Per turn: 84k.
+- Baseline 2026-11-16: 92.4M (turn count not recorded). The day volume is not comparable: work grew, so AC5 (40% fewer per day) cannot be proven or refuted.
+- Run start context median 31k (51 runs), hub start median 44k (38 sessions). 93% of Opus spend is turns at 50-150k context: long sessions, not start size, drive the cost.
