@@ -100,7 +100,7 @@ describe('Desk layout C (item_295)', () => {
 
   it('shows four panes with their counts in the titles and no count tiles', async () => {
     const h = await html()
-    for (const t of ['Needs you', 'Moving', 'Queued', 'Done · failed', 'Detail']) expect(h).toContain(t)
+    for (const t of ['Needs you', 'Moving', 'Queued', 'Done', 'Detail']) expect(h).toContain(t)
     expect(h).toMatch(/Needs you<\/span><span class="num">\d+</)
     expect(h).toMatch(/\d+ · folded ▸/)
     expect(h).not.toContain('done today')

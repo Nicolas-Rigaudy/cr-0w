@@ -563,7 +563,7 @@ const EMPTY: Record<PaneId, string> = {
 // Kind icon of a unit; data-tag carries its text tag for themes that show tags (gundam).
 function Ki({ w, size }: { w: WorkItem; size?: number }) {
   const t = deskTag(w)
-  return <span className={`ki ${stateClass(w.state)}`} data-tag={t.tag} data-tone={t.tone}><KindIcon kind={w.kind} size={size} /></span>
+  return <span className={`ki ${t.tone === 'f' ? stateClass('failed') : stateClass(w.state)}`} data-tag={t.tag} data-tone={t.tone}><KindIcon kind={w.kind} size={size} /></span>
 }
 
 function Unit({ d, w, child }: { d: D; w: WorkItem; child?: boolean }) {

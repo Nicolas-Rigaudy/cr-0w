@@ -5,11 +5,12 @@ import type { WorkGroup, WorkItem } from './work'
 // Desk layout C (item_295): five deck panes over the work feed.
 // Needs you holds what waits on the owner, failures included. Moving holds what runs or
 // sleeps on a usage limit. Idle holds live sessions at their prompt (item_373). Queued holds
-// jobs that wait for a slot. Done is history: closed sessions, ended runs and missions.
+// jobs that wait for a slot. Done is history: closed sessions, ended runs and missions; a failure
+// the owner dismissed stays there with a red DISM tag (live failures sit in Needs you).
 // An MR that waits on others (review, author, approved, draft) is not a job: it stays on the MRs screen.
 export type PaneId = 'needs' | 'moving' | 'idle' | 'queued' | 'done'
 export const PANE_IDS: PaneId[] = ['needs', 'moving', 'idle', 'queued', 'done']
-export const PANE_TITLE: Record<PaneId, string> = { needs: 'Needs you', moving: 'Moving', idle: 'Idle', queued: 'Queued', done: 'Done · failed' }
+export const PANE_TITLE: Record<PaneId, string> = { needs: 'Needs you', moving: 'Moving', idle: 'Idle', queued: 'Queued', done: 'Done' }
 export type Panes = Record<PaneId, WorkItem[]>
 
 const PANE_OF: Record<WorkItem['state'], PaneId> = { needs: 'needs', failed: 'needs', working: 'moving', sleeping: 'moving', queued: 'queued', idle: 'idle', done: 'done' }
@@ -34,7 +35,7 @@ export const agentUnit = (a: Agent): WorkItem => {
   }
 }
 
-// A finished run the feed no longer lists: history for the Done · failed pane.
+// A finished run the feed no longer lists: history for the Done pane.
 const finishedUnit = (f: FinishedRun): WorkItem => ({
   id: `run:${f.run_id}`, kind: 'run', project: f.project, title: f.label || f.run_id, state: f.status === 'done' ? 'done' : 'failed',
   since: f.ended_at ?? undefined, why: f.status === 'done' ? undefined : f.status, source: { section: 'dispatch', ref: f.run_id },
@@ -118,6 +119,6 @@ export function deskTag(w: WorkItem): { tag: string; tone: TagTone } {
     case 'sleeping': return { tag: 'HOLD', tone: 'q' }
     case 'queued': return { tag: 'NEXT', tone: 'q' }
     case 'idle': return { tag: 'IDLE', tone: 'i' }
-    default: return { tag: 'DONE', tone: 'd' }
+    default: return /dismissed/.test(w.why ?? '') ? { tag: 'DISM', tone: 'f' } : { tag: 'DONE', tone: 'd' }
   }
 }

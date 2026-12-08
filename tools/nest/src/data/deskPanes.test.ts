@@ -85,6 +85,8 @@ describe('desk row tags (item_304)', () => {
     expect(t('parked:c', 'sleeping')).toEqual({ tag: 'HOLD', tone: 'q' })
     expect(t('session:2', 'idle')).toEqual({ tag: 'IDLE', tone: 'i' })
     expect(t('mission:m', 'done')).toEqual({ tag: 'DONE', tone: 'd' })
+    expect(deskTag(w('run:x', 'done', { why: 'run failed, dismissed' }))).toEqual({ tag: 'DISM', tone: 'f' })
+    expect(deskTag(w('run:y', 'done', { why: 'run failed, superseded by abc' }))).toEqual({ tag: 'DONE', tone: 'd' })
   })
 })
 
