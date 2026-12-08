@@ -1,10 +1,10 @@
 ## item_403_drones_effect_redo - Drones effect redo
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
-> Understanding: 90%
-> Confidence: 85%
-> Progress: 0%
+> Status: In progress
+> Understanding: 95%
+> Confidence: 90%
+> Progress: 60%
 > Complexity: Medium
 > Theme: nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -51,8 +51,17 @@
 # Notes
 - Dependencies: None.
 - Execution order: 402, 401, 403 (parallel), 404, 405, 406.
+- Branch: `motion-drones` (not on main yet).
+- 2026-12-09: the A7 row is replaced by three Lab rows. Each works in cyber, gundam and modern, with calm mode.
+  - A7a Squad roster: count, tool-call lamps per agent, OK/FAULT stamp.
+  - A7b Sortie lanes: time out as a bar, a tick per tool call, return to the bay.
+  - A7c Contact radar: range = time out, blink per call, return to the centre.
+- The signals come from `subagents_active` and the `subagents/*.jsonl` transcripts. No progress % is needed.
+- Research and shots are in the vault: `Research/nest-motion/Drones redo.md`, `drones-redo/`.
+- Left: the AC2 Inbox ask for the owner's pick.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-08T23:28:24.859548+00:00 | cdx | 0416646eb76843428fa162da7f125341 | Drones effect redo | running |  |  |
 

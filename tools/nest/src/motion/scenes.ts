@@ -370,32 +370,253 @@ export const build: Draw = (g, w, h, t, s) => {
   scanlines(g, w, h, s, t)
 }
 
-// Subagents: drones leave the agent, work at their targets, come back.
-export const agents: Draw = (g, w, h, t, s) => {
-  const mx = 34, my = h / 2, T = [[w - 40, h * 0.22], [w - 60, h * 0.52], [w - 36, h * 0.82]]
-  for (const [tx, ty] of T) { g.strokeStyle = rgba(s.line, 1); g.setLineDash(s.th === 'modern' ? [] : [3, 3]); g.beginPath(); g.moveTo(mx, my); g.lineTo(tx, ty); g.stroke(); g.setLineDash([]) }
-  for (const [tx, ty] of T) frame(g, tx - 12, ty - 8, 24, 16, s, s.dim)
-  // Mother.
-  g.fillStyle = rgba(s.work, 0.25); g.beginPath(); g.arc(mx, my, 14, 0, 7); g.fill()
-  g.strokeStyle = rgba(s.work, 1); g.lineWidth = 1.5; g.beginPath()
-  if (s.th === 'gundam') { for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; g.lineTo(mx + 14 * Math.cos(a), my + 14 * Math.sin(a)) } g.closePath() } else g.arc(mx, my, 14, 0, 7)
-  g.stroke()
-  T.forEach(([tx, ty], i) => {
-    const p = fract(t / 5 + i * 0.21)
-    let x = mx, y = my
-    if (p < 0.25) { const k = ease(p / 0.25); x = mx + (tx - mx) * k; y = my + (ty - my) * k }
-    else if (p < 0.78) { const a = t * 5 + i; x = tx + Math.cos(a) * 15; y = ty + Math.sin(a) * 9 }
-    else { const k = ease((p - 0.78) / 0.22); x = tx + (mx - tx) * k; y = ty + (my - ty) * k }
-    if (p > 0.25 && p < 0.78) {
-      g.strokeStyle = rgba(s.accent, 0.9); g.lineWidth = 1.5; g.beginPath(); g.arc(tx, ty, 5, t * 6, t * 6 + 4); g.stroke()
+// ---- Subagents (A7a-c): one shared sortie, four subagents go out, work and come back ----
+// Signals: how many are out, tool calls per subagent (and how recent), time out, which one is
+// back and whether it came back ok or failed. The calm frame lands mid-sortie: one back, three out.
+
+interface Sub { code: string; task: string; a: number; b: number; fail: boolean; calls: number[] }
+const sortie = (code: string, task: string, a: number, b: number, n: number, seed: number, fail = false): Sub =>
+  ({ code, task, a, b, fail, calls: [...Array(n)].map((_, j) => hash(seed + j * 7.31)).sort((x, y) => x - y) })
+const SUBS: Sub[] = [
+  sortie('SA-01', 'scan', 0.02, 0.42, 9, 3),
+  sortie('SA-02', 'docs', 0.06, 0.84, 14, 11),
+  sortie('SA-03', 'tests', 0.1, 0.64, 6, 23, true),
+  sortie('SA-04', 'review', 0.15, 0.9, 11, 37),
+]
+const CYCLE = 14, SIM = 240, FLY = 0.035, BINS = 8, BIN = 0.012
+
+interface SubNow { sub: Sub; i: number; on: boolean; home: boolean; launch: number; ret: number; n: number; ping: number; el: number; recent: boolean[]; callsAt: number[] }
+
+function subsAt(t: number) {
+  const p = fract(t / CYCLE + 0.36)
+  const list = SUBS.map((sub, i): SubNow => {
+    const work = sub.b - sub.a - FLY, at = sub.calls.map((c) => sub.a + FLY + c * work)
+    const pp = Math.min(p, sub.b), done = at.filter((c) => c <= pp)
+    const since = done.length && p < sub.b ? (pp - done[done.length - 1]) * CYCLE : 99
+    const recent = [...Array(BINS)].map((_, k) => { const hi = pp - (BINS - 1 - k) * BIN; return done.some((c) => c > hi - BIN && c <= hi) })
+    return {
+      sub, i, on: p >= sub.a, home: p >= sub.b, launch: seg(p, sub.a, sub.a + FLY), ret: seg(p, sub.b, sub.b + FLY),
+      n: done.length, ping: Math.exp(-since * 2.5), el: Math.max(0, pp - sub.a) * SIM, recent, callsAt: done,
     }
-    g.fillStyle = rgba(s.accent, 1); g.beginPath()
-    if (s.th === 'modern') g.arc(x, y, 3, 0, 7)
-    else { g.moveTo(x, y - 4); g.lineTo(x + 4, y); g.lineTo(x, y + 4); g.lineTo(x - 4, y) }
-    g.fill()
   })
-  const out = T.filter((_, i) => { const p = fract(t / 5 + i * 0.21); return p > 0.05 && p < 0.95 }).length
-  text(g, `×${out}`, mx - 7, my + 4, s, s.fg, 10)
+  return { p, fade: 1 - seg(p, 0.95, 1), list, out: list.filter((x) => x.on && !x.home).length, back: list.filter((x) => x.home).length }
+}
+
+const clock = (e: number) => `${Math.floor(e / 60)}:${String(Math.floor(e % 60)).padStart(2, '0')}`
+const tone = (x: SubNow, s: Style) => (x.home ? (x.sub.fail ? s.fail : s.done) : x.on ? s.work : s.line)
+// Travel curve per theme: gundam is a servo, the others ease.
+const go = (s: Style, k: number) => (s.th === 'gundam' ? servo(k) : ease(k))
+
+// A status lamp of fixed size: square (gundam), glowing diamond (cyber), dot (modern). Only its light changes.
+function lamp(g: CanvasRenderingContext2D, x: number, y: number, r: number, s: Style, c: RGB, a: number) {
+  g.save()
+  g.fillStyle = rgba(c, a)
+  if (s.th === 'cyber') { g.shadowColor = rgba(c, a); g.shadowBlur = 6 * a; g.beginPath(); g.moveTo(x, y - r - 1); g.lineTo(x + r + 1, y); g.lineTo(x, y + r + 1); g.lineTo(x - r - 1, y); g.fill() }
+  else if (s.th === 'gundam') { g.fillRect(x - r, y - r, 2 * r, 2 * r); g.strokeStyle = rgba(s.line, 1); g.lineWidth = 1; g.strokeRect(x - r - 1.5, y - r - 1.5, 2 * r + 3, 2 * r + 3) }
+  else { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill() }
+  g.restore()
+}
+
+// The return mark: gundam stamps a part-code plate that slides in along x, cyber decodes OK/ERR
+// with a short chromatic split, modern draws a check or a cross.
+function returnMark(g: CanvasRenderingContext2D, x: number, y: number, w: number, s: Style, ok: boolean, k: number) {
+  const c = ok ? s.done : s.fail
+  g.save()
+  if (s.th === 'gundam') {
+    const label = ok ? 'CLEARED' : 'FAULT', pw = Math.min(w, 52), dx = (1 - servo(k)) * 18
+    g.beginPath(); g.rect(x, y - 10, w, 14); g.clip()
+    g.fillStyle = rgba(c, 0.9); g.fillRect(x + dx, y - 9, pw, 12)
+    g.font = `700 8px ${s.num}`; g.fillStyle = rgba(s.bg, 1); g.fillText(label, x + dx + 4, y)
+  } else if (s.th === 'cyber') {
+    const label = ok ? 'OK' : 'ERR', glitch = k < 1 ? (1 - k) * 3 : 0
+    g.font = `700 11px ${s.num}`
+    if (glitch) { g.fillStyle = rgba(s.fail, 0.6); g.fillText(label, x - glitch, y); g.fillStyle = rgba(s.work, 0.6); g.fillText(label, x + glitch, y) }
+    g.shadowColor = rgba(c, 1); g.shadowBlur = 6; g.fillStyle = rgba(c, k); g.fillText(label, x, y)
+  } else {
+    g.strokeStyle = rgba(c, 1); g.lineWidth = 2; g.lineCap = 'round'; g.beginPath()
+    if (ok) { const p1 = seg(k, 0, 0.4), p2 = seg(k, 0.4, 1); g.moveTo(x, y - 4); g.lineTo(x + 4 * p1, y - 4 + 4 * p1); if (p2) g.lineTo(x + 4 + 7 * p2, y - 7 * p2) }
+    else { const p1 = seg(k, 0, 0.5), p2 = seg(k, 0.5, 1); g.moveTo(x, y - 7); g.lineTo(x + 7 * p1, y - 7 + 7 * p1); if (p2) { g.moveTo(x + 7, y - 7); g.lineTo(x + 7 - 7 * p2, y - 7 + 7 * p2) } }
+    g.stroke()
+  }
+  g.restore()
+}
+
+// A7a Squad roster (RTS unit panel): one fixed slot per subagent. The slot is drawn when it
+// launches, its lamp flashes on each tool call, a row of lamps shows the last few seconds of
+// activity, and a stamp marks who is back and how it went. The big number is the count out.
+export const squad: Draw = (g, w, h, t, s) => {
+  const { list, out, back, fade } = subsAt(t)
+  g.globalAlpha = fade
+  const cw = 46
+  g.font = `600 30px ${s.num}`; g.fillStyle = rgba(out ? s.work : s.dim, 1); g.fillText(String(out), 12, 42)
+  text(g, 'out', 13, 54, s, s.dim, 9)
+  if (back) { g.font = `600 16px ${s.num}`; g.fillStyle = rgba(s.done, 1); g.fillText(String(back), 12, 82); text(g, 'back', 13, 94, s, s.dim, 9) }
+  const x0 = 12 + cw, gap = 6, y = 8, sh = h - 16, sw = (w - x0 - 10 - gap * 3) / 4
+  list.forEach((x) => {
+    const sx = x0 + x.i * (sw + gap), k = x.launch, c = tone(x, s)
+    // Empty bay before launch.
+    g.save()
+    g.strokeStyle = rgba(s.line, 1); g.lineWidth = 1; g.setLineDash([3, 3])
+    if (s.th === 'modern') { rr(g, sx + 0.5, y + 0.5, sw - 1, sh - 1, 8); g.stroke() } else g.strokeRect(sx + 0.5, y + 0.5, sw - 1, sh - 1)
+    g.restore()
+    if (k <= 0) { text(g, x.sub.code, sx + 6, y + 13, s, s.dim, 8, 0.7); return }
+    // Slot drawn in.
+    g.save()
+    if (s.th === 'gundam') {
+      // Construction lines: width first, then height, then the plate.
+      const kx = ease(seg(k, 0, 0.45)), ky = ease(seg(k, 0.45, 0.85))
+      g.strokeStyle = rgba(c, 1); g.lineWidth = 1; g.beginPath()
+      g.moveTo(sx, y + 0.5); g.lineTo(sx + sw * kx, y + 0.5); g.moveTo(sx + sw, y + sh - 0.5); g.lineTo(sx + sw - sw * kx, y + sh - 0.5)
+      g.moveTo(sx + 0.5, y + sh); g.lineTo(sx + 0.5, y + sh - sh * ky); g.moveTo(sx + sw - 0.5, y); g.lineTo(sx + sw - 0.5, y + sh * ky)
+      g.stroke()
+      g.globalAlpha *= seg(k, 0.85, 1)
+    } else if (s.th === 'cyber') {
+      g.beginPath(); g.rect(sx - 4, y - 4, sw + 8, (sh + 8) * k); g.clip()
+      if (k < 1) { g.fillStyle = rgba(s.work, 0.9); g.fillRect(sx, y + sh * k - 1, sw, 2) }
+    } else {
+      g.globalAlpha *= k; g.translate(0, (1 - k) * 6)
+    }
+    frame(g, sx, y, sw, sh, s, c)
+    text(g, x.sub.code, sx + 6, y + 13, s, s.dim, 8)
+    text(g, x.sub.task, sx + 6, y + 26, s, s.fg, 10)
+    lamp(g, sx + sw - 9, y + 9, 3, s, c, x.home ? 1 : 0.35 + 0.65 * x.ping)
+    // Recent activity: fixed lamps, newest on the right.
+    const ly = y + 36, lw = (sw - 12 - (BINS - 1) * 2) / BINS
+    x.recent.forEach((on, b) => {
+      g.fillStyle = rgba(on ? (x.home ? c : s.accent) : s.line, on ? (x.home ? 0.55 : 0.95) : 0.8)
+      if (s.th === 'modern') { rr(g, sx + 6 + b * (lw + 2), ly, lw, 6, 2); g.fill() } else g.fillRect(sx + 6 + b * (lw + 2), ly, lw, 6)
+    })
+    g.font = `600 16px ${s.num}`; g.fillStyle = rgba(s.fg, x.home ? 0.6 : 1); g.fillText(String(x.n), sx + 6, ly + 24)
+    text(g, 'calls', sx + 8 + g.measureText(String(x.n)).width, ly + 24, s, s.dim, 8)
+    if (x.home) returnMark(g, sx + 6, y + sh - 8, sw - 12, s, !x.sub.fail, x.ret)
+    else text(g, clock(x.el), sx + 6, y + sh - 7, s, s.work, 9)
+    g.restore()
+  })
+  g.globalAlpha = 1
+  scanlines(g, w, h, s, t)
+}
+
+// A7b Sortie lanes (torpedo tracks): a bay rack on the left, one lane per subagent with a time
+// axis. A subagent leaves its bay and rides its lane as time passes, dropping a tick at every
+// tool call. On return it flies back along the lane and its bay lamp lights ok or failed.
+export const lanes: Draw = (g, w, h, t, s) => {
+  const { list, fade } = subsAt(t)
+  g.globalAlpha = fade
+  const bx = 10, bw = 40, top = 8, axis = 16, lh = (h - top - axis) / 4, r0 = bx + bw + 10, r1 = w - 14
+  const span = 0.8 * SIM, xAt = (e: number) => r0 + (r1 - r0) * clamp(e / span, 0, 1)
+  // Time axis.
+  g.strokeStyle = rgba(s.line, 1); g.lineWidth = 1; g.beginPath(); g.moveTo(r0, h - axis + 2); g.lineTo(r1, h - axis + 2); g.stroke()
+  for (let m = 0; m * 60 <= span; m++) {
+    const ax = xAt(m * 60)
+    g.beginPath(); g.moveTo(ax, h - axis + 2); g.lineTo(ax, h - axis + 5); g.stroke()
+    text(g, m ? `${m}m` : '0', ax - 3, h - 3, s, s.dim, 8)
+  }
+  // Bay rack.
+  if (s.th === 'gundam') { g.fillStyle = rgba(s.panel, 0.9); g.fillRect(bx, top, bw, lh * 4); g.strokeStyle = rgba(s.line, 1); g.strokeRect(bx + 0.5, top + 0.5, bw - 1, lh * 4 - 1) }
+  else frame(g, bx, top, bw, lh * 4, s, s.dim)
+  list.forEach((x) => {
+    const ly = top + x.i * lh + lh / 2, c = tone(x, s)
+    text(g, x.sub.code.slice(3), bx + 5, ly + 3, s, s.dim, 8)
+    // Rail.
+    g.strokeStyle = rgba(s.line, 1); g.lineWidth = 1; g.setLineDash(s.th === 'modern' ? [] : [2, 3])
+    g.beginPath(); g.moveTo(r0, ly); g.lineTo(r1, ly); g.stroke(); g.setLineDash([])
+    // Bay lamp: lit while parked, dark while out, ok/fail once back.
+    lamp(g, bx + bw - 9, ly, 3, s, x.home ? c : x.on ? s.line : s.dim, x.home ? seg(x.ret, 0.7, 1) : 1)
+    if (!x.on) return
+    // Time out as a bar, tool calls as ticks.
+    const xe = xAt(x.el)
+    if (s.th === 'gundam') {
+      // Fixed cells light along the lane; the bar never grows.
+      for (let cx = r0; cx + 5 <= r1; cx += 7) { g.fillStyle = rgba(cx + 5 <= xe ? c : s.line, cx + 5 <= xe ? (x.home ? 0.45 : 0.3) : 0.35); g.fillRect(cx, ly - 3, 5, 6) }
+    } else { g.fillStyle = rgba(c, x.home ? 0.35 : 0.18); g.fillRect(r0, ly - 3, xe - r0, 6) }
+    x.callsAt.forEach((cp, j) => {
+      const tx = xAt((cp - x.sub.a) * SIM), fresh = j === x.n - 1 && !x.home ? x.ping : 0
+      g.fillStyle = rgba(fresh > 0.2 ? s.fg : x.home ? c : s.accent, 0.5 + 0.5 * Math.max(fresh, x.home ? 0 : 0.6))
+      g.fillRect(tx - 0.5, ly - 6, 1.5, 12)
+    })
+    // Task and time out on one line above the head of the bar.
+    const tx0 = Math.min(xe + 8, r1 - 62)
+    text(g, x.sub.task, tx0, ly - 5, s, x.home ? s.dim : s.fg, 9)
+    g.font = `9px ${s.num}`
+    text(g, clock(x.el), tx0 + g.measureText(x.sub.task).width + 5, ly - 5, s, x.home && x.ret >= 1 ? tone(x, s) : s.work, 8)
+    // The subagent itself: out at the head of its bar, flying back along x on return.
+    let dx = r0 + (xe - r0) * go(s, x.launch)
+    if (x.home) dx = xe + (bx + bw / 2 - xe) * go(s, x.ret)
+    if (x.home && x.ret >= 1) return
+    const flying = (x.launch > 0 && x.launch < 1) || (x.home && x.ret < 1)
+    if (s.th === 'cyber' && flying) for (let k = 1; k <= 3; k++) lamp(g, dx + (x.home ? 1 : -1) * k * 7, ly, 3, s, s.work, 0.5 - k * 0.14)
+    if (s.th === 'gundam') {
+      g.fillStyle = rgba(c, 1); g.beginPath(); g.moveTo(dx - 5, ly - 5); g.lineTo(dx + 3, ly - 5); g.lineTo(dx + 7, ly); g.lineTo(dx + 3, ly + 5); g.lineTo(dx - 5, ly + 5); g.closePath(); g.fill()
+      g.fillStyle = rgba(s.bg, 1); g.fillRect(dx - 3, ly - 1, 4, 2)
+    } else lamp(g, dx, ly, 4, s, c, 1)
+  })
+  g.globalAlpha = 1
+  scanlines(g, w, h, s, t)
+}
+
+// A7c Contact radar: the agent at the centre, each subagent a blip in its own sector. A blip
+// drifts outward the longer it is out, lights when the sweep passes and when it calls a tool,
+// and travels back to the centre on return. The contact list on the right names each one.
+export const radar: Draw = (g, w, h, t, s) => {
+  const { list, out, fade } = subsAt(t)
+  g.globalAlpha = fade
+  const R = h / 2 - 8, cx = R + 12, cy = h / 2, sweep = (t * (s.th === 'modern' ? 0.8 : 1.6)) % (Math.PI * 2)
+  // Scope.
+  g.strokeStyle = rgba(s.line, 1); g.lineWidth = 1
+  for (const k of [1 / 3, 2 / 3, 1]) { g.beginPath(); g.arc(cx, cy, R * k, 0, 7); g.stroke() }
+  g.beginPath(); g.moveTo(cx - R, cy); g.lineTo(cx + R, cy); g.moveTo(cx, cy - R); g.lineTo(cx, cy + R); g.stroke()
+  if (s.th === 'gundam') {
+    g.strokeStyle = rgba(s.dim, 1)
+    for (let i = 0; i < 36; i++) { const a = (i / 36) * Math.PI * 2, l = i % 3 ? 3 : 6; g.beginPath(); g.moveTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); g.lineTo(cx + Math.cos(a) * (R - l), cy + Math.sin(a) * (R - l)); g.stroke() }
+  }
+  // Sweep: phosphor wedge (cyber), a hard arm (gundam), a soft fan (modern).
+  g.save()
+  const trail = s.th === 'gundam' ? 0.35 : 1.1
+  for (let k = 0; k < 12; k++) {
+    const a0 = sweep - trail * (k + 1) / 12, a1 = sweep - trail * k / 12
+    g.fillStyle = rgba(s.work, (s.th === 'cyber' ? 0.22 : s.th === 'gundam' ? 0.12 : 0.08) * (1 - k / 12))
+    g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, R, a0, a1); g.closePath(); g.fill()
+  }
+  g.strokeStyle = rgba(s.work, s.th === 'modern' ? 0.45 : 0.9); g.lineWidth = s.th === 'gundam' ? 2 : 1
+  if (s.th === 'cyber') { g.shadowColor = rgba(s.work, 1); g.shadowBlur = 6 }
+  g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(sweep) * R, cy + Math.sin(sweep) * R); g.stroke()
+  g.restore()
+  // Blips.
+  const SECT = [-2.3, -0.75, 0.75, 2.3]
+  list.forEach((x) => {
+    if (!x.on || (x.home && x.ret >= 1)) return
+    const a = SECT[x.i], rr0 = R * (0.3 + 0.62 * clamp(x.el / (0.8 * SIM), 0, 1))
+    const rad = x.home ? rr0 * (1 - go(s, x.ret)) : rr0 * go(s, x.launch)
+    const bx = cx + Math.cos(a) * rad, by = cy + Math.sin(a) * rad
+    const since = ((sweep - a) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2)
+    const lit = Math.max(Math.exp(-since * 1.1), x.ping, x.home ? 1 : 0)
+    lamp(g, bx, by, 3, s, tone(x, s), 0.35 + 0.65 * lit)
+    if (x.ping > 0.15 && !x.home) {
+      // Tool call: a bracket blinks around the blip (fixed size, only its light changes).
+      g.strokeStyle = rgba(s.accent, x.ping); g.lineWidth = 1
+      if (s.th === 'modern') { g.beginPath(); g.arc(bx, by, 7, 0, 7); g.stroke() } else g.strokeRect(bx - 7, by - 7, 14, 14)
+    }
+  })
+  // The agent at the centre and the count out.
+  g.fillStyle = rgba(s.panel, 0.95); g.beginPath(); g.arc(cx, cy, 11, 0, 7); g.fill()
+  g.strokeStyle = rgba(s.work, 1); g.lineWidth = 1.5; g.beginPath()
+  if (s.th === 'gundam') { for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; g.lineTo(cx + 11 * Math.cos(a), cy + 11 * Math.sin(a)) } g.closePath() } else g.arc(cx, cy, 11, 0, 7)
+  g.stroke()
+  g.font = `600 12px ${s.num}`; g.fillStyle = rgba(s.fg, 1); const ow = g.measureText(String(out)).width; g.fillText(String(out), cx - ow / 2, cy + 4)
+  // Contact list.
+  const lx = cx + R + 18, rh = (h - 16) / 4
+  list.forEach((x) => {
+    const ry = 8 + x.i * rh + rh / 2 + 3, c = tone(x, s)
+    lamp(g, lx + 3, ry - 3, 3, s, c, x.on ? 1 : 0.6)
+    text(g, x.sub.code, lx + 12, ry, s, x.on ? s.fg : s.dim, 9)
+    if (!x.on) return
+    text(g, x.sub.task, lx + 50, ry, s, s.dim, 9)
+    if (lx + 170 > w) return
+    if (x.home) returnMark(g, lx + 96, ry + 1, Math.min(56, w - lx - 100), s, !x.sub.fail, x.ret)
+    else { text(g, clock(x.el), lx + 96, ry, s, s.work, 9); text(g, `${x.n} calls`, lx + 128, ry, s, s.dim, 8) }
+  })
+  g.globalAlpha = 1
+  scanlines(g, w, h, s, t)
 }
 
 // Thinking: a wave of sparks crosses a small network.
