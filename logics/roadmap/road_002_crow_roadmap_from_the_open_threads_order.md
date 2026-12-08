@@ -69,8 +69,9 @@ Landing rule (from the audit): work is done when it is on main, not when a branc
 ## 0.16 - Nest, Desk and Ops leftovers (Later)
 - Goal: finish the in-flight Nest work that the agent milestones do not cover.
 - Scope: projects board and queue (`req_075_nest_projects_page_portfolio_roadmap_and_start`, `req_080_manage_the_work_queue_from_the_nest_projects_board`), MRs flow (`req_071_nest_mrs_review_flow_and_visible_session_starts`), butler polish (`req_069_nest_butler_chat_polish_and_failure_clarity`, `req_068_a_full_work_day_from_nest_without_a_terminal`), Desk and Ops (`req_070_desk_and_ops_handle_missions_runs_and_queues`), theme (`req_072_nest_gundam_theme_with_system_light_and_dark`), daily automation (`req_079_daily_automation_prepared_rituals_nest_buttons_push_watchers_evening_card`), `req_083_nest_answers_every_action_at_once`, `req_084_confluence_local_index`, `req_073_nest_shows_what_needs_doing_per_project_unfinished_work_included`, `req_057_nest_on_the_laptop_replaces_the_owner_s_terminals`, and the Nest bundle budget (`item_185`). Started here: `task_020_orchestrate_nest_going_live_on_the_core_api` 75%, `task_023_orchestrate_nest_laptop_parity` 70%, `task_019_orchestrate_the_nest_home_design_pass` 65%, `task_038_orchestrate_daily_automation_in_nest` 35%, `item_118`, `item_286`, `item_292`, `item_064`, `item_179`, `item_180`, `item_366`, `item_323`, `item_086`, `item_099`; also `item_302_shared_page_shell_and_deck_components_for_every_nest_page` and `item_294_core_snooze_route_for_threads_and_checks_agenda_snooze_button`.
+  - `req_019_release_leverage_cdx_0_25_logics_2_24`: Use what cdx 0.25 and logics-manager 2.24 added
 - Exit signal: these requests Done or pulled into a numbered milestone.
-- Progress: 3/29 closed
+- Progress: 4/30 closed
 
 ## Later
 - Goal: parked until 0.9–0.16 close or the owner pulls one forward. Design kit, release path and tower parked here by the owner on 2026-12-08.
