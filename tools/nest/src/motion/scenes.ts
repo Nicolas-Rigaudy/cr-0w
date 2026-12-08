@@ -646,6 +646,145 @@ export const think: Draw = (g, w, h, t, s) => {
 // ---- Activity pulses ----
 
 // Heart-monitor line. `pace` = beats a second, 0 = flat (stalled).
+// Crew: the agents as simple drones and what passes between them. CR-0W (the supervisor) sits
+// at base; it dispatches a run drone to a project, gets a message back, flies up to ask you,
+// carries your answer back to the run, and the run drone comes home with its result.
+// A second drone keeps working at its own dock, to show that runs go on in parallel.
+type P = { x: number; y: number }
+const CREW_LEN = 13
+
+function travel(a: P, b: P, k: number, s: Style): P {
+  if (s.th === 'gundam') {
+    const kx = servo(seg(k, 0, 0.5)), ky = servo(seg(k, 0.5, 1))
+    return { x: a.x + (b.x - a.x) * kx, y: a.y + (b.y - a.y) * ky }
+  }
+  const e = ease(k)
+  // Modern and cyber fly a curve: a little lift halfway.
+  const lift = Math.sin(e * Math.PI) * (s.th === 'modern' ? 10 : 6)
+  return { x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e - lift }
+}
+
+function drone(g: CanvasRenderingContext2D, p: P, r: number, t: number, s: Style, c: RGB, label: string, chief = false) {
+  g.save()
+  g.translate(p.x, p.y)
+  const spin = t * 30
+  if (s.th === 'gundam') {
+    // Top-down quad rotor in line art: square hull, four rotor discs with a turning blade.
+    g.strokeStyle = rgba(c, 1); g.lineWidth = 1
+    for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const rx = dx * r, ry = dy * r
+      g.beginPath(); g.moveTo(dx * r * 0.4, dy * r * 0.4); g.lineTo(rx, ry); g.stroke()
+      g.beginPath(); g.arc(rx, ry, r * 0.45, 0, Math.PI * 2); g.strokeStyle = rgba(s.line, 1); g.stroke()
+      g.strokeStyle = rgba(c, 1); g.beginPath(); g.moveTo(rx - Math.cos(spin) * r * 0.42, ry - Math.sin(spin) * r * 0.42); g.lineTo(rx + Math.cos(spin) * r * 0.42, ry + Math.sin(spin) * r * 0.42); g.stroke()
+    }
+    g.fillStyle = rgba(s.panel, 1); g.fillRect(-r * 0.5, -r * 0.5, r, r)
+    g.lineWidth = chief ? 2 : 1.2; g.strokeRect(-r * 0.5, -r * 0.5, r, r)
+    if (chief) { g.fillStyle = rgba(c, 1); g.fillRect(-2, -2, 4, 4) }
+    g.font = `600 8px ${s.num}`; g.fillStyle = rgba(c, 1)
+    g.fillText(label, -r * 1.6 - 4 - g.measureText(label).width, 3)
+  } else if (s.th === 'cyber') {
+    // A glowing delta with a thruster flicker.
+    g.shadowColor = rgba(c, 1); g.shadowBlur = 8
+    g.strokeStyle = rgba(c, 1); g.fillStyle = rgba(c, 0.15); g.lineWidth = 1.3
+    g.beginPath(); g.moveTo(0, -r); g.lineTo(r * 0.9, r * 0.7); g.lineTo(0, r * 0.3); g.lineTo(-r * 0.9, r * 0.7); g.closePath(); g.fill(); g.stroke()
+    g.fillStyle = rgba(c, 0.5 + 0.5 * hash(Math.floor(t * 20))); g.fillRect(-1.5, r * 0.4, 3, 3 + 3 * hash(Math.floor(t * 20) + 3))
+    if (chief) { g.beginPath(); g.arc(0, 0, r * 1.5, t * 2, t * 2 + 1.5); g.stroke(); g.beginPath(); g.arc(0, 0, r * 1.5, t * 2 + Math.PI, t * 2 + Math.PI + 1.5); g.stroke() }
+    g.shadowBlur = 0
+    g.font = `8px ${s.num}`; g.fillStyle = rgba(c, 1)
+    g.fillText(label, -r * (chief ? 1.6 : 1.1) - 4 - g.measureText(label).width, 3)
+  } else {
+    // A rounded pod with two soft rotors.
+    g.fillStyle = rgba(c, 0.25)
+    for (const dx of [-1, 1]) { g.beginPath(); g.ellipse(dx * r * 0.9, -r * 0.55, r * 0.55 * Math.abs(Math.cos(spin * 0.5)) + 1, r * 0.14, 0, 0, Math.PI * 2); g.fill() }
+    const gr = g.createRadialGradient(-r * 0.3, -r * 0.3, 1, 0, 0, r)
+    gr.addColorStop(0, rgba(mixc(c, [255, 255, 255], 0.4), 1)); gr.addColorStop(1, rgba(c, 1))
+    g.fillStyle = gr; rr(g, -r * 0.8, -r * 0.45, r * 1.6, r * 0.95, r * 0.45); g.fill()
+    if (chief) { g.strokeStyle = rgba(c, 0.5); g.lineWidth = 1.5; g.beginPath(); g.arc(0, 0, r * 1.45, 0, Math.PI * 2); g.stroke() }
+    g.font = `9px ${s.num}`; g.fillStyle = rgba(s.fg, 0.85)
+    g.fillText(label, -r * (chief ? 1.5 : 1.45) - 4 - g.measureText(label).width, 3)
+  }
+  g.restore()
+}
+
+// A message in flight between two drones.
+function packet(g: CanvasRenderingContext2D, a: P, b: P, k: number, s: Style, c: RGB) {
+  if (k <= 0 || k >= 1) return
+  g.save()
+  if (s.th === 'gundam') {
+    // Construction line first, then the packet runs it on a servo.
+    g.strokeStyle = rgba(s.line, 1); g.setLineDash([2, 3]); g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, a.y); g.lineTo(b.x, b.y); g.stroke(); g.setLineDash([])
+    const p = travel(a, b, seg(k, 0.15, 1), s)
+    g.fillStyle = rgba(c, 1); g.fillRect(p.x - 3, p.y - 3, 6, 6)
+  } else if (s.th === 'cyber') {
+    for (let i = 0; i < 6; i++) {
+      const p = travel(a, b, clamp(k - i * 0.03, 0, 1), s)
+      g.fillStyle = rgba(c, 1 - i / 6); g.shadowColor = rgba(c, 1); g.shadowBlur = i ? 0 : 8
+      g.fillRect(p.x - 2, p.y - 2, 4, 4)
+    }
+  } else {
+    const p = travel(a, b, k, s)
+    g.fillStyle = rgba(c, 1); g.beginPath(); g.arc(p.x, p.y, 3, 0, Math.PI * 2); g.fill()
+  }
+  g.restore()
+}
+
+function dock(g: CanvasRenderingContext2D, p: P, s: Style, c: RGB, label: string) {
+  // A landing pad under the hovering drone, its project name below.
+  const w = 60, h = 14, y = p.y + 16
+  frame(g, p.x - w / 2, y, w, h, s, c)
+  text(g, s.th === 'gundam' ? label.toUpperCase() : label, p.x - w / 2 + 2, y + h + 11, s, s.dim, 8)
+}
+
+export const crew: Draw = (g, w, h, t, s) => {
+  const T = t % CREW_LEN
+  const base: P = { x: w * 0.16, y: h * 0.6 }, you: P = { x: w * 0.44, y: 22 }
+  const nest: P = { x: w * 0.78, y: h * 0.3 }, lambda: P = { x: w * 0.78, y: h * 0.72 }
+  const hangar: P = { x: w * 0.27, y: h * 0.72 }
+  const bob = (i: number) => (s.th === 'gundam' ? 0 : Math.sin(t * 3 + i) * 1.5)
+  // The owner slot.
+  g.save()
+  if (s.th === 'modern') { rr(g, you.x - 22, you.y - 11, 44, 22, 11); g.strokeStyle = rgba(s.need, 0.4); g.stroke() }
+  else { g.strokeStyle = rgba(s.need, 0.6); g.setLineDash(s.th === 'gundam' ? [3, 2] : []); g.strokeRect(you.x - 22, you.y - 11, 44, 22); g.setLineDash([]) }
+  g.restore()
+  text(g, s.th === 'gundam' ? 'YOU' : 'you', you.x - 8, you.y + 4, s, s.need, 9)
+  dock(g, nest, s, s.work, 'nest'); dock(g, lambda, s, s.quiet, 'lambda')
+
+  // Run drone path.
+  let run: P = hangar, chief: P = base
+  if (T < 2) run = travel(hangar, { x: nest.x, y: nest.y - 6 }, seg(T, 0.4, 2), s)
+  else if (T < 10.5) run = { x: nest.x, y: nest.y - 6 }
+  else run = travel({ x: nest.x, y: nest.y - 6 }, hangar, seg(T, 10.5, 12.3), s)
+  if (T >= 5.8 && T < 9) chief = travel(base, { x: you.x, y: you.y + 40 }, seg(T, 5.8, 6.8), s)
+  if (T >= 8 && T < 9.6) chief = travel({ x: you.x, y: you.y + 40 }, base, seg(T, 8.2, 9.4), s)
+  if (T >= 6.8 && T < 8.2) chief = { x: you.x, y: you.y + 40 }
+
+  // Dispatch beam at launch.
+  if (T < 0.6) { g.strokeStyle = rgba(s.accent, 0.8 * (1 - T / 0.6)); g.beginPath(); g.arc(base.x, base.y, 14 + T * 30, 0, Math.PI * 2); g.stroke() }
+  // Messages.
+  packet(g, run, chief, seg(T, 4, 5.6), s, s.work)                 // nest → crow
+  packet(g, you, chief, seg(T, 7.4, 8.1), s, s.need)               // you → crow
+  packet(g, chief, run, seg(T, 9.4, 10.4), s, s.accent)            // crow → nest
+  // Ask beacon over the owner slot.
+  if (T >= 6.8 && T < 7.6) {
+    const k = fract((T - 6.8) / 0.4)
+    g.strokeStyle = rgba(s.need, 1 - k); g.lineWidth = 1.5
+    if (s.th === 'gundam') g.strokeRect(you.x - 24 - k * 6, you.y - 13 - k * 6, 48 + k * 12, 26 + k * 12)
+    else { g.beginPath(); g.arc(you.x, you.y, 16 + k * 14, 0, Math.PI * 2); g.stroke() }
+  }
+  // Work at the docks: tool blinks.
+  const blink = (p: P, i: number, c: RGB) => { if (hash(Math.floor(t * 4) + i) > 0.55) { g.fillStyle = rgba(c, 1); g.fillRect(p.x + 20, p.y + 21, 4, 4) } }
+  if (T >= 2 && T < 10.5) blink(nest, 1, s.work)
+  blink(lambda, 7, s.quiet)
+  const done = T >= 12.3
+  drone(g, { x: lambda.x, y: lambda.y - 6 + bob(2) }, 9, t, s, s.quiet, s.th === 'gundam' ? 'RN-02' : 'run 2')
+  drone(g, { x: run.x, y: run.y + bob(1) }, 9, t, s, done ? s.done : s.work, s.th === 'gundam' ? 'RN-01' : 'run 1')
+  drone(g, { x: chief.x, y: chief.y + bob(0) }, 12, t, s, s.accent, 'CR-0W', true)
+
+  // Caption: what is happening, in words.
+  const cap = T < 2 ? 'crow dispatches run 1 → nest' : T < 4 ? 'run 1 works on nest' : T < 5.8 ? 'run 1 → crow: needs a decision' : T < 7.4 ? 'crow asks you' : T < 8.2 ? 'you answered' : T < 10.5 ? 'crow → run 1: go on' : T < 12.3 ? 'run 1 returns' : 'run 1 done · ok'
+  text(g, s.th === 'gundam' ? cap.toUpperCase() : cap, 10, h - 8, s, s.dim, 8)
+}
+
 // Vital line: one beat per tool call, a readout of calls a minute on the right.
 // Cyber is a phosphor monitor (a sweep writes over the fading trace), gundam a chart recorder
 // (fixed pen, paper on a millimetre grid scrolls left, sharp pen strokes), modern a smooth line

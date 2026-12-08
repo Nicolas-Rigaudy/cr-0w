@@ -36,6 +36,7 @@ const GROUPS: Array<{ key: string; title: string; note: string; fx: Fx[] }> = [
       { id: 'A7a', name: 'Squad roster', signal: 'subagents: count out, recent tool calls each, who is back (ok / failed)', where: 'Desk card, rail', wide: true, render: (s) => <Scene draw={S.squad} still={s} h={130} /> },
       { id: 'A7b', name: 'Sortie lanes', signal: 'subagents: time out, every tool call, return and outcome', where: 'Desk card', wide: true, render: (s) => <Scene draw={S.lanes} still={s} h={130} /> },
       { id: 'A7c', name: 'Contact radar', signal: 'subagents: count out, time out (range), tool call blink, return to centre', where: 'Desk card, rail', wide: true, render: (s) => <Scene draw={S.radar} still={s} h={130} /> },
+      { id: 'A7d', name: 'Crew', signal: 'agents as drones: dispatch, messages, asks to you, results; runs in parallel', where: 'Desk header, Home', wide: true, render: (s) => <Scene draw={S.crew} still={s} h={210} /> },
       { id: 'A8', name: 'Spark wave', signal: 'thinking (no tool for a while)', where: 'Desk card, rail', wide: true, render: (s) => <Scene draw={S.think} still={s} /> },
     ],
   },
