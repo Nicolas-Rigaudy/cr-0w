@@ -45,6 +45,7 @@ const GROUPS: Array<{ key: string; title: string; note: string; fx: Fx[] }> = [
     fx: [
       { id: 'P1', name: 'Project planet', signal: 'one project: spin = activity, ring = live run, moons = sessions', where: 'Desk header, project pages', wide: true, render: (s) => <Scene draw={S.planet} still={s} h={140} /> },
       { id: 'P2', name: 'Planet strip', signal: 'all projects; the one waiting on you glows', where: 'top of Desk and Inbox', wide: true, render: (s) => <Scene draw={S.strip} still={s} h={90} /> },
+      { id: 'P2b', name: 'Planet strip · ASCII', signal: 'same strip in the ASCII planets, on every theme, to compare', where: 'top of Desk and Inbox', wide: true, render: (s) => <Scene draw={S.stripAscii} still={s} h={90} /> },
       { id: 'P3', name: 'Ambient field', signal: 'particles = working agents, amber = an ask', where: 'page background, header', wide: true, render: (s) => <Scene draw={S.field} still={s} h={90} /> },
     ],
   },
