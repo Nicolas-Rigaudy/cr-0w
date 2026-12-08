@@ -28,13 +28,13 @@ Landing rule (from the audit): work is done when it is on main, not when a branc
   - `item_310_nest_modern_and_cyber_themes_on_the_design_system` (75%): AC3 light modes, Modern light touch-up and Cyber light pass, owner OK.
   - `item_249_nest_feels_smooth_on_every_screen` (40%): AC3 poll-unchanged render test and head idle motion.
 - Exit signal: `logics-manager status` lists none of these In progress; `crow doctor` shows no `unlanded` branch.
-- Progress: 5/13 closed
+- Progress: 6/13 closed
 
 ## 0.10 - Talk to agents easily (Now)
 - Goal: answering an agent takes one glance and one tap, from the laptop or the phone.
 - Scope: `item_378_core_pushes_changes_to_nest_instead_of_polling` → `item_332_nest_chat_and_asks_update_as_fast_as_the_terminal` (30%, AC2/AC3 need the push) → `item_352_sessions_and_skills_send_rich_asks_through_crow_ask` (80%, real runs) → `item_347_nest_shows_which_agent_asked_for_a_permission_prompt` (25%) → `item_340_desk_chat_input_pinned_bottom` (verify) → `item_178_phone_push_when_something_needs_the_owner` → `item_316_reply_from_the_phone_notification`; then `item_223_nest_inbox_home_for_everything_that_waits_on_the_owner` remainder → `item_393_ask_viewer_rethink_compare_and_navigate_options_like_an_artifact_viewer` → `item_383_mr_rows_say_why_they_need_you_and_name_the_failed_job`.
 - Exit signal: an ask from any session reaches the owner within seconds and the answer returns from Nest or the phone.
-- Progress: 0/10 closed
+- Progress: 1/10 closed
 
 ## 0.11 - Runs you can trust (Next)
 - Goal: a background run says what it does, never stalls silently and never loses work.
