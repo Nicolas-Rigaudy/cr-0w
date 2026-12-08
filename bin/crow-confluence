@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+"""crow-confluence: local mirror of the configured Confluence spaces, searchable offline.
+
+  crow-confluence sync [--full]                          fetch new and changed pages, drop deleted ones
+  crow-confluence search <query> [--space KEY] [--since YYYY-MM-DD] [--limit N] [--json]
+  crow-confluence status [--json]                        last sync, pages per space, error
+  crow-confluence install-timer                          daily sync through crow-routine add
+
+Config in local/confluence.yaml (see docs/confluence.example.yaml). Without it: says how to configure, exit 0.
+Mirror in local/state/confluence/ (index.json, pages/<id>.txt, sync.json).
+"""
+import argparse
+import json
+import os
+import subprocess
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import crow_confluence  # noqa: E402
+
+HINT = ("not configured: copy docs/confluence.example.yaml to local/confluence.yaml, fill site, cloud_id, "
+        "user and spaces, then store the token with `crow secret set crow-confluence` (runbooks/service-tokens.md)")
+
+
+def cmd_sync(a):
+    out = crow_confluence.sync(full=a.full)
+    if not out["configured"]:
+        print(HINT)
+        return 0
+    if out.get("error"):
+        print(f"sync failed, previous mirror kept: {out['error']}", file=sys.stderr)
+        return 1
+    print(f"synced: {out['fetched']} fetched, {out['kept']} unchanged, {out['dropped']} dropped")
+    return 0
+
+
+def cmd_search(a):
+    if not crow_confluence.configured(crow_confluence.conf()):
+        print(HINT)
+        return 0
+    hits = crow_confluence.search(" ".join(a.query), space=a.space, since=a.since, limit=a.limit)
+    if a.json:
+        print(json.dumps(hits, ensure_ascii=False))
+        return 0
+    for h in hits:
+        path = " / ".join(h.get("path") or [])
+        print(f"{h['id']}  [{h['space']}] {h['title']}")
+        print(f"    {path + ' | ' if path else ''}{(h.get('last_modified') or '')[:10]}  {h.get('url', '')}")
+        if h.get("snippet"):
+            print(f"    {h['snippet']}")
+    if not hits:
+        print("no match")
+    return 0
+
+
+def cmd_status(a):
+    s = crow_confluence.status()
+    if a.json:
+        print(json.dumps(s))
+        return 0
+    if not s["configured"]:
+        print(HINT)
+        return 0
+    print(f"last sync: {s['last_ok'] or 'never'}" + (f" ({s['age_days']}d ago)" if s["age_days"] is not None else ""))
+    for space, n in sorted(s["pages"].items()):
+        print(f"  {space}: {n} pages")
+    if s["error"]:
+        print(f"error: {s['error']}")
+    return 1 if s["error"] else 0
+
+
+def cmd_install_timer(_a):
+    """Daily sync through crow-routine add: lock, retry, one receipt per run."""
+    here = os.path.realpath(__file__)
+    return subprocess.run([os.path.join(os.path.dirname(here), "crow-routine"), "add", "confluence",
+                           "--at", "07:30", "--jitter", "15m", "--retry", "30m,60m", "--grace", "2h",
+                           "--desc", "daily Confluence mirror sync", "--", here, "sync"], check=False).returncode
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="crow-confluence")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("sync").add_argument("--full", action="store_true", help="refetch every page body")
+    s = sub.add_parser("search")
+    s.add_argument("query", nargs="+")
+    s.add_argument("--space")
+    s.add_argument("--since", help="last modified on or after this date (YYYY-MM-DD)")
+    s.add_argument("--limit", type=int, default=20)
+    s.add_argument("--json", action="store_true")
+    sub.add_parser("status").add_argument("--json", action="store_true")
+    sub.add_parser("install-timer")
+    a = ap.parse_args()
+    return {"sync": cmd_sync, "search": cmd_search, "status": cmd_status, "install-timer": cmd_install_timer}[a.cmd](a)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

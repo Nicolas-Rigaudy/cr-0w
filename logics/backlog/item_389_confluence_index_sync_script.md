@@ -1,13 +1,14 @@
 ## item_389_confluence_index_sync_script - Confluence index sync and search script
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 10%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-08 14:24:27
 
 # AI Context
 - Summary: bin/crow-confluence (sync, search, status) mirroring configured Confluence spaces into local/state/confluence/, with a daily timer.
@@ -63,3 +64,6 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# Tasks
+- `task_042_confluence_index_sync_and_search_script`

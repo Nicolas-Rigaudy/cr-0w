@@ -1,0 +1,7 @@
+# Confluence mirror (bin/crow-confluence). Copy to local/confluence.yaml.
+# Token: a scoped Atlassian API token (runbooks/service-tokens.md), stored with `crow secret set crow-confluence`.
+site: https://your-site.atlassian.net   # page URLs in the index
+cloud_id: ""                            # https://<site>/_edge/tenant_info
+user: you@example.com                   # token owner, Basic auth user and keyring user
+spaces: []                              # space keys to mirror, e.g. [DOCS, TEAM]
+keyring: crow-confluence                # keyring service holding the token
