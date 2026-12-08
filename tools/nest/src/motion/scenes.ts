@@ -646,23 +646,69 @@ export const think: Draw = (g, w, h, t, s) => {
 // ---- Activity pulses ----
 
 // Heart-monitor line. `pace` = beats a second, 0 = flat (stalled).
+// Vital line: one beat per tool call, a readout of calls a minute on the right.
+// Cyber is a phosphor monitor (a sweep writes over the fading trace), gundam a chart recorder
+// (fixed pen, paper on a millimetre grid scrolls left, sharp pen strokes), modern a smooth line
+// with a soft fill. Flat when the agent makes no calls.
 export const ecg = (pace: number): Draw => (g, w, h, t, s) => {
-  const mid = h / 2, c = pace ? s.work : s.quiet
-  g.strokeStyle = rgba(c, 1); g.lineWidth = s.th === 'gundam' ? 2 : 1.5
-  if (s.th === 'cyber') { g.shadowColor = rgba(c, 1); g.shadowBlur = 6 }
-  g.beginPath()
-  for (let x = 0; x <= w; x += 1) {
-    let y = mid
-    if (pace) {
-      const ph = fract(x / (w / (pace * 2.2)) - t * pace)
-      if (ph > 0.6 && ph < 0.66) y = mid - (h * 0.38) * Math.sin(((ph - 0.6) / 0.06) * Math.PI)
-      else if (ph > 0.66 && ph < 0.7) y = mid + (h * 0.18) * Math.sin(((ph - 0.66) / 0.04) * Math.PI)
-    }
-    x ? g.lineTo(x, y) : g.moveTo(x, y)
+  const mid = h * 0.55, c = pace ? s.work : s.quiet, span = 4, rw = 36, pw = w - rw
+  const beat = (k: number) => (k + 0.35 * hash(k)) / pace
+  const shape = (d: number) => {
+    if (d < 0 || d > 0.2) return 0
+    if (s.th === 'gundam') return d < 0.05 ? d / 0.05 : d < 0.1 ? 1 - ((d - 0.05) / 0.05) * 1.4 : d < 0.14 ? -0.4 + ((d - 0.1) / 0.04) * 0.4 : 0
+    if (s.th === 'modern') return Math.exp(-(((d - 0.1) / 0.045) ** 2))
+    return d < 0.06 ? Math.sin((d / 0.06) * Math.PI) : d < 0.1 ? -0.45 * Math.sin(((d - 0.06) / 0.04) * Math.PI) : 0
   }
-  g.stroke(); g.shadowBlur = 0
-  const head = fract(t * 0.25) * w
-  if (pace) { g.fillStyle = rgba(s.bg, 0.8); g.fillRect(head, 0, 14, h) }
+  const y = (tt: number) => {
+    if (!pace) return mid
+    const k = Math.floor(tt * pace)
+    let v = 0
+    for (let j = k - 1; j <= k + 1; j++) v += shape(tt - beat(j))
+    return mid - v * h * 0.4
+  }
+  g.save()
+  if (s.th === 'gundam') {
+    g.strokeStyle = rgba(s.line, 0.45); g.lineWidth = 1
+    const off = ((t / span) * pw) % 6
+    for (let x = pw - off; x > 0; x -= 6) { g.beginPath(); g.moveTo(Math.round(x) + 0.5, 0); g.lineTo(Math.round(x) + 0.5, h); g.stroke() }
+    for (let yy = 3; yy < h; yy += 6) { g.beginPath(); g.moveTo(0, yy + 0.5); g.lineTo(pw, yy + 0.5); g.stroke() }
+  }
+  const tx = (x: number) => s.th === 'cyber' ? t - ((fract(t / span) * pw - x + pw) % pw) / pw * span : t - (1 - x / pw) * span
+  if (s.th === 'cyber') {
+    const head = fract(t / span) * pw
+    for (let x = 1; x <= pw; x++) {
+      const age = ((head - x + pw) % pw) / pw
+      g.strokeStyle = rgba(c, 1 - age * 0.85); g.lineWidth = 1.5
+      g.shadowColor = rgba(c, 1); g.shadowBlur = age < 0.1 ? 8 : 0
+      g.beginPath(); g.moveTo(x - 1, y(tx(x - 1))); g.lineTo(x, y(tx(x))); g.stroke()
+    }
+    g.shadowBlur = 0
+    g.fillStyle = rgba(s.bg, 1); g.fillRect(head + 1, 0, 8, h)
+    g.fillStyle = rgba(c, 1); g.beginPath(); g.arc(head, y(t), 2, 0, Math.PI * 2); g.fill()
+  } else {
+    g.beginPath()
+    for (let x = 0; x <= pw; x++) x ? g.lineTo(x, y(tx(x))) : g.moveTo(x, y(tx(x)))
+    if (s.th === 'modern') {
+      g.strokeStyle = rgba(c, 0.9); g.lineWidth = 1.6; g.lineJoin = 'round'; g.stroke()
+      g.lineTo(pw, h); g.lineTo(0, h); g.closePath()
+      const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, rgba(c, 0.25)); gr.addColorStop(1, rgba(c, 0))
+      g.fillStyle = gr; g.fill()
+      g.fillStyle = rgba(c, 1); g.beginPath(); g.arc(pw, y(t), 2.5, 0, Math.PI * 2); g.fill()
+    } else {
+      g.strokeStyle = rgba(c, 1); g.lineWidth = 1.5; g.lineJoin = 'miter'
+      if (!pace) g.setLineDash([4, 3])
+      g.stroke(); g.setLineDash([])
+      g.fillStyle = rgba(s.panel, 1); g.fillRect(pw - 3, y(t) - 3, 6, 6)
+      g.strokeStyle = rgba(c, 1); g.lineWidth = 1; g.strokeRect(pw - 2.5, y(t) - 2.5, 5, 5)
+    }
+  }
+  const rate = Math.round(pace * 10)
+  const label = s.th === 'gundam' ? (pace ? `${String(rate).padStart(2, '0')}/M` : 'IDLE') : pace ? `${rate}/m` : 'idle'
+  g.font = `${s.th === 'gundam' ? '600 ' : ''}9px ${s.num}`
+  const lw = g.measureText(label).width
+  if (s.th === 'cyber' && pace) { g.shadowColor = rgba(c, 1); g.shadowBlur = 6 }
+  g.fillStyle = rgba(pace ? c : s.dim, 1); g.fillText(label, w - lw - 4, mid + 3)
+  g.restore()
 }
 
 // ---- Presence: planets and fields ----
@@ -703,17 +749,143 @@ export const planet: Draw = (g, w, h, t, s) => {
   text(g, 'cr-0w · 2 sessions · run live', 6, h - 4, s, s.dim, 8)
 }
 
-// Projects strip: every project a planet sized by today's activity; the one waiting on you glows.
+// Projects strip: every project a planet sized by today's activity; the one waiting on you is marked.
+// Cyber keeps the ASCII renderer with a glow; gundam draws a drafting plate; modern draws flat lit spheres.
+const STRIP = [
+  { name: 'cr-0w', r: 1, act: 5, spin: 0.6, run: true },
+  { name: 'nest', r: 0.8, act: 4, spin: 0.3, moon: true },
+  { name: 'lambda', r: 0.58, act: 1, spin: 0.05 },
+  { name: 'dotfiles', r: 0.7, act: 2, spin: 0.2 },
+  { name: 'nexus', r: 0.84, act: 3, spin: 0.4, ask: true },
+]
+
 export const strip: Draw = (g, w, h, t, s) => {
+  if (s.th === 'cyber') return stripCyber(g, w, h, t, s)
+  const n = STRIP.length, slot = w / n, cy = h * 0.42, R = Math.min(h * 0.27, slot * 0.3)
+  const tones = [s.work, s.done, s.quiet, s.accent, s.need]
+  STRIP.forEach((p, i) => {
+    const cx = slot * (i + 0.5), r = R * p.r, tone = p.ask ? s.need : tones[i]
+    if (s.th === 'gundam') plateBody(g, cx, cy, r, t, s, tone, p, i)
+    else flatBody(g, cx, cy, r, t, s, tone, p)
+    const label = s.th === 'gundam' ? p.name.toUpperCase() : p.name
+    if (s.th === 'gundam' && !p.ask) { g.font = `7px ${s.num}`; text(g, `PJ-0${i + 1}`, Math.min(cx + r * 0.75, cx + slot / 2 - g.measureText(`PJ-0${i + 1}`).width - 3), cy - r - 1, s, s.dim, 7) }
+    g.font = s.th === 'gundam' ? `600 7px ${s.num}` : `9px ${s.num}`
+    const lw = g.measureText(label).width
+    g.fillStyle = rgba(p.ask ? s.need : s.dim, 1)
+    g.fillText(label, cx - lw / 2, h - 5)
+  })
+}
+
+// Gundam: an orthographic drafting plate. Every disc has a fixed size; spin is a meridian line
+// sweeping across, activity is five fixed cells that light, a run is a dashed orbit, and the
+// project waiting on you gets lock brackets that servo in on a fixed cycle.
+function plateBody(g: CanvasRenderingContext2D, cx: number, cy: number, r: number, t: number, s: Style, tone: RGB, p: typeof STRIP[number], i: number) {
+  g.save()
+  g.strokeStyle = rgba(s.line, 0.7); g.lineWidth = 1; g.setLineDash([2, 3])
+  g.beginPath(); g.moveTo(cx - r - 6, cy); g.lineTo(cx + r + 6, cy); g.moveTo(cx, cy - r - 6); g.lineTo(cx, cy + r + 6); g.stroke()
+  g.setLineDash([])
+  g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2)
+  g.fillStyle = rgba(s.panel, 1); g.fill()
+  g.save(); g.clip()
+  g.strokeStyle = rgba(tone, 0.35)
+  for (let k = -r * 2; k < r * 2; k += 3) { g.beginPath(); g.moveTo(cx + k, cy + r); g.lineTo(cx + k + r * 2, cy - r); g.stroke() }
+  g.fillStyle = rgba(s.panel, 1)
+  g.beginPath(); g.arc(cx - r * 0.35, cy - r * 0.35, r * 1.05, 0, Math.PI * 2); g.fill()
+  const m = Math.sin(t * p.spin * 2 + i)
+  g.strokeStyle = rgba(tone, 0.8)
+  g.beginPath(); g.ellipse(cx, cy, Math.abs(m) * r + 0.1, r, 0, 0, Math.PI * 2); g.stroke()
+  g.restore()
+  g.strokeStyle = rgba(tone, 1); g.lineWidth = 1.5
+  g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke()
+  if (p.run) {
+    g.lineWidth = 1; g.setLineDash([3, 2]); g.lineDashOffset = -t * 12
+    g.beginPath(); g.ellipse(cx, cy, r * 1.55, r * 0.4, -0.25, 0, Math.PI * 2); g.stroke(); g.setLineDash([])
+  }
+  if (p.moon) {
+    const a = t * 0.9, mx = cx + Math.cos(a) * r * 1.5, my = cy + Math.sin(a) * r * 0.35
+    g.fillStyle = rgba(s.panel, 1); g.fillRect(mx - 2.5, my - 2.5, 5, 5)
+    g.strokeStyle = rgba(s.work, 1); g.strokeRect(mx - 2.5, my - 2.5, 5, 5)
+  }
+  const cw = 5, gap = 2, x0 = cx - (5 * cw + 4 * gap) / 2, y0 = cy + r + 8
+  for (let k = 0; k < 5; k++) {
+    g.strokeStyle = rgba(s.line, 1); g.strokeRect(x0 + k * (cw + gap) + 0.5, y0 + 0.5, cw - 1, 3)
+    if (k < p.act) { g.fillStyle = rgba(tone, 1); g.fillRect(x0 + k * (cw + gap) + 1, y0 + 1, cw - 2, 2) }
+  }
+  if (p.ask) {
+    const k = servo(seg(fract(t / 2.4), 0, 0.3)), d = r + 4 + (1 - k) * 10, c = 5
+    g.strokeStyle = rgba(s.need, 1); g.lineWidth = 2
+    for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const x = cx + sx * d, y = cy + sy * d
+      g.beginPath(); g.moveTo(x, y - sy * c); g.lineTo(x, y); g.lineTo(x - sx * c, y); g.stroke()
+    }
+  }
+  g.restore()
+}
+
+// Modern: flat spheres lit from the top left, a thin ring for a run, a soft halo that breathes
+// around the project waiting on you.
+function flatBody(g: CanvasRenderingContext2D, cx: number, cy: number, r: number, t: number, s: Style, tone: RGB, p: typeof STRIP[number]) {
+  g.save()
+  const bob = Math.sin(t * 0.8 + cx) * 1.2
+  cy += bob
+  if (p.ask) {
+    const k = fract(t / 2.2)
+    g.strokeStyle = rgba(s.need, 0.45 * (1 - k)); g.lineWidth = 2
+    g.beginPath(); g.arc(cx, cy, r + 3 + k * 10, 0, Math.PI * 2); g.stroke()
+  }
+  if (p.run) {
+    g.strokeStyle = rgba(tone, 0.35); g.lineWidth = 1.2
+    g.beginPath(); g.ellipse(cx, cy, r * 1.6, r * 0.42, -0.2, Math.PI, Math.PI * 2); g.stroke()
+  }
+  const gr = g.createRadialGradient(cx - r * 0.4, cy - r * 0.45, r * 0.1, cx, cy, r)
+  gr.addColorStop(0, rgba(mixc(tone, [255, 255, 255], 0.45), 1))
+  gr.addColorStop(1, rgba(mixc(tone, s.bg, 0.35), 1))
+  g.shadowColor = rgba(s.bg, 0.6); g.shadowBlur = 6; g.shadowOffsetY = 2
+  g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fillStyle = gr; g.fill()
+  g.shadowColor = 'transparent'
+  g.save(); g.clip()
+  const bx = ((t * p.spin * 14) % (r * 2.4)) - r * 1.2
+  g.fillStyle = rgba([255, 255, 255], 0.12); g.fillRect(cx + bx - r * 0.15, cy - r, r * 0.3, r * 2)
+  g.restore()
+  if (p.run) {
+    g.strokeStyle = rgba(tone, 0.6); g.lineWidth = 1.2
+    g.beginPath(); g.ellipse(cx, cy, r * 1.6, r * 0.42, -0.2, 0, Math.PI); g.stroke()
+    const a = t * 1.6, dx = cx + Math.cos(a) * r * 1.6, dy = cy + Math.sin(a) * r * 0.42
+    g.fillStyle = rgba(tone, 1); g.beginPath(); g.arc(dx, dy, 2, 0, Math.PI * 2); g.fill()
+  }
+  if (p.moon) {
+    const a = t * 0.9, mx = cx + Math.cos(a) * r * 1.5, my = cy + Math.sin(a) * r * 0.35
+    g.fillStyle = rgba(s.work, 1); g.beginPath(); g.arc(mx, my, 2.5, 0, Math.PI * 2); g.fill()
+  }
+  g.restore()
+}
+
+// Cyber: the Home hero's ASCII renderer, with glow, scanlines and a lock reticle on the ask.
+function stripCyber(g: CanvasRenderingContext2D, w: number, h: number, t: number, s: Style) {
   const kinds = ['bands', 'terrain', 'rock', 'ice', 'terrain'] as const
   const cols = [s.work, s.done, s.quiet, s.accent, s.need]
   const bodies: Body[] = kinds.map((k, i) => ({
-    c: V(-3.6 + i * 1.8, 0, 0), r: [0.62, 0.5, 0.36, 0.44, 0.52][i], col: cols[i], planet: k, tilt: 0.3, spin: t * [0.6, 0.3, 0.05, 0.2, 0.4][i],
+    c: V(-3.6 + i * 1.8, 0, 0), r: [0.62, 0.5, 0.36, 0.44, 0.52][i], col: cols[i], planet: k, tilt: 0.3, spin: t * STRIP[i].spin,
     ring: i === 0 ? { phase: t * 2 } : undefined,
     glow: i === 4 ? 0.35 + 0.35 * Math.sin(t * 3) : 0,
     moons: i === 1 ? [{ c: V(-1.8 + Math.cos(t) * 0.8, 0.1, Math.sin(t) * 0.8), r: 0.1, col: s.work }] : [],
   }))
-  drawPlanets(g, w, h, s, bodies, 7.5, Math.min(((w / 2 - 24) * 7.5) / 4.2, h * 4.2))
+  g.save(); g.shadowBlur = 5; g.shadowColor = rgba(s.work, 0.7)
+  drawPlanets(g, w, h - 10, s, bodies, 7.5, Math.min(((w / 2 - 24) * 7.5) / 4.2, h * 4.2))
+  g.restore()
+  const slot = w / 5, cols5 = Math.floor(w / 4) * 4, rows5 = Math.floor((h - 10) / 7) * 7
+  const fov = Math.min(((w / 2 - 24) * 7.5) / 4.2, h * 4.2)
+  const cam = camera(V(0, 0.25, -7.5), V(0, 0, 0), fov, cols5 / 2, rows5 / 2), c = cam.proj(V(3.6, 0, 0)), e = cam.proj(V(3.6, 0.52, 0))
+  const cx = c.x, cy = c.y, d = Math.abs(c.y - e.y) + 5 + 1.5 * Math.sin(t * 6)
+  g.strokeStyle = rgba(s.need, 0.9); g.lineWidth = 1; g.shadowColor = rgba(s.need, 0.9); g.shadowBlur = 6
+  g.beginPath(); g.arc(cx, cy, d, t * 2, t * 2 + 1.2); g.moveTo(cx + Math.cos(t * 2 + Math.PI) * d, cy + Math.sin(t * 2 + Math.PI) * d); g.arc(cx, cy, d, t * 2 + Math.PI, t * 2 + Math.PI + 1.2); g.stroke()
+  g.shadowBlur = 0
+  STRIP.forEach((p, i) => {
+    const label = p.ask ? `> ${p.name}_` : p.name
+    g.font = `8px ${s.num}`; const lw = g.measureText(label).width
+    g.fillStyle = rgba(p.ask ? s.need : s.dim, 1); g.fillText(label, slot * (i + 0.5) - lw / 2, h - 3)
+  })
+  scanlines(g, w, h, s, t)
 }
 
 // Ambient field: particles = working agents, their speed = activity, an amber one = an ask.

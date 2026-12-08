@@ -47,12 +47,33 @@ export function Pulse({ pace, still }: { pace: Pace; still: boolean }) {
 
 // ---- C · waiting on you ----
 
+// A session row that waits for you. The beacon says "waiting"; the age and three fixed urgency
+// cells say for how long. Past one minute and three minutes the beacon beats faster and the
+// next cell lights. Nothing in the row changes size.
+const WAIT_LEN = 9
+
 export function Beacon({ still }: { still: boolean }) {
+  const [t, setT] = useState(still ? 5 : 0)
+  useEffect(() => {
+    if (still) { setT(5); return }
+    const t0 = performance.now()
+    const id = setInterval(() => setT(((performance.now() - t0) / 1000) % WAIT_LEN), 250)
+    return () => clearInterval(id)
+  }, [still])
+  // The lab compresses time: one second of the loop is forty seconds of waiting.
+  const wait = Math.floor(t * 40)
+  const level = wait < 60 ? 0 : wait < 180 ? 1 : 2
+  const age = `${Math.floor(wait / 60)}m ${String(wait % 60).padStart(2, '0')}s`
   return (
-    <span className={`mx-beacon${still ? ' mx-still' : ''}`}>
-      <i className="mx-b-core" /><i className="mx-b-ring" /><i className="mx-b-ring mx-b-r2" />
-      <i className="mx-b-br mx-tl" /><i className="mx-b-br mx-tr" /><i className="mx-b-br mx-bl" /><i className="mx-b-br mx-br" />
-    </span>
+    <div className={`mx-wait mx-u${level}${still ? ' mx-still' : ''}`}>
+      <span className="mx-beacon">
+        <i className="mx-b-core" /><i className="mx-b-ring" /><i className="mx-b-ring mx-b-r2" />
+        <i className="mx-b-br mx-tl" /><i className="mx-b-br mx-tr" /><i className="mx-b-br mx-bl" /><i className="mx-b-br mx-br" />
+      </span>
+      <span className="mx-w-body"><b>nexus</b> asks · merge MR !41?</span>
+      <span className="mx-w-age">{age}</span>
+      <span className="mx-w-cells">{[0, 1, 2].map((i) => <i key={i} className={i <= level ? 'mx-on' : ''} />)}</span>
+    </div>
   )
 }
 

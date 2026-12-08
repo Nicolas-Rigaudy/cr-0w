@@ -28,6 +28,18 @@
 .mx-br { bottom: 0; right: 0; border-bottom-width: 2px !important; border-right-width: 2px !important; --dx: 6px; --dy: 6px; }
 @keyframes mx-lock { 0% { transform: translate(var(--dx), var(--dy)); opacity: .3; } 45%, 80% { transform: none; opacity: 1; } 88% { opacity: .2; } 96% { opacity: 1; } }
 
+.mx-wait { display: grid; grid-template-columns: 34px 1fr auto auto; align-items: center; gap: 10px; padding: 4px 10px 4px 4px; font-size: 12px; min-width: 300px; border: 1px solid var(--line); }
+.mx-w-body { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mx-w-age { font-family: var(--font-num, monospace); font-variant-numeric: tabular-nums; width: 7ch; white-space: nowrap; text-align: right; color: var(--c-n-fill, var(--c-n)); }
+.mx-w-cells { display: flex; gap: 3px; }
+.mx-w-cells i { width: 6px; height: 10px; border: 1px solid var(--line); }
+.mx-w-cells i.mx-on { background: var(--c-n-fill, var(--c-n)); border-color: var(--c-n-fill, var(--c-n)); }
+.mx-wait.mx-u1 .mx-beacon i { animation-duration: 1s !important; }
+.mx-wait.mx-u2 .mx-beacon i { animation-duration: .55s !important; }
+.mx-wait.mx-u1 .mx-b-r2 { animation-delay: .5s !important; }
+.mx-wait.mx-u2 .mx-b-r2 { animation-delay: .27s !important; }
+.mx-wait.mx-u2 .mx-w-age { font-weight: 700; }
+
 .mx-ask { position: relative; padding: 2px; border-radius: 8px; overflow: hidden; }
 .mx-ask-in { position: relative; background: var(--panel-solid); padding: 10px 12px; border-radius: 6px; font-size: 13px; }
 @keyframes mx-askglow { 50% { box-shadow: 0 0 18px color-mix(in srgb, var(--c-n-fill, var(--c-n)) 45%, transparent); } }
@@ -177,6 +189,11 @@
 /* Theme variants. @scope stops at a nested [data-theme], so a cyber preview inside a gundam page
    gets only cyber rules. :scope keeps the theme rules above the base ones. */
 @scope ([data-theme='cyber']) to ([data-theme]:not([data-theme='cyber'])) {
+  :scope .mx-wait { border-color: color-mix(in srgb, var(--c-n-fill, var(--c-n)) 40%, transparent); clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
+  :scope .mx-w-age { text-shadow: 0 0 6px var(--c-n-fill, var(--c-n)); }
+  :scope .mx-w-cells i { transform: skewX(-20deg); }
+  :scope .mx-w-cells i.mx-on { box-shadow: 0 0 6px var(--c-n-fill, var(--c-n)); }
+  :scope .mx-wait.mx-u2 { animation: mx-flick 1.6s steps(1) infinite; }
   :scope .mx-pulse i { border-radius: 1px; width: 4px; height: 12px; box-shadow: 0 0 6px var(--c-w); animation: mx-eq .5s ease-in-out infinite alternate; }
   :scope .mx-pulse i:nth-child(2) { animation-delay: -.2s; }
   :scope .mx-pulse i:nth-child(3) { animation-delay: -.35s; }
@@ -215,6 +232,11 @@
   :scope .mx-ticker { border-radius: 0; }
 }
 @scope ([data-theme='gundam']) to ([data-theme]:not([data-theme='gundam'])) {
+  :scope .mx-wait { border-radius: 0; border-left: 3px solid var(--c-n-fill, var(--c-n)); font-size: 11px; }
+  :scope .mx-w-age::before { content: 'WAIT '; color: var(--dim); font-weight: 400; }
+  :scope .mx-w-age { width: 12ch; }
+  :scope .mx-w-cells i { width: 8px; height: 8px; transition: background .35s cubic-bezier(.55, 0, .12, 1.22); }
+  :scope .mx-wait.mx-u2 { background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--c-n-fill, var(--c-n)) 12%, transparent) 0 4px, transparent 4px 8px); }
   :scope .mx-pulse i { width: 6px; height: 12px; border-radius: 0; animation: mx-lamp .9s cubic-bezier(.2, .9, .3, 1) infinite; }
   :scope .mx-pulse i:nth-child(2) { animation-delay: .3s; }
   :scope .mx-pulse i:nth-child(3) { animation-delay: .6s; }
@@ -263,6 +285,9 @@
   :scope .mx-lost .mx-s-tag::before { content: 'SIGNAL LOST · '; color: var(--c-f); }
   }
 @scope ([data-theme='modern']) to ([data-theme]:not([data-theme='modern'])) {
+  :scope .mx-wait { border-radius: 10px; border-color: transparent; background: color-mix(in srgb, var(--c-n-fill, var(--c-n)) 8%, transparent); transition: background .6s ease; }
+  :scope .mx-wait.mx-u2 { background: color-mix(in srgb, var(--c-n-fill, var(--c-n)) 16%, transparent); }
+  :scope .mx-w-cells i { border-radius: 50%; width: 7px; height: 7px; transition: background .5s ease; }
   :scope .mx-pulse i:not(:first-child) { display: none; }
   :scope .mx-pulse i:first-child { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c-w) 45%, transparent); animation: mx-breathe 1.1s ease-in-out infinite; }
   :scope .mx-pulse.mx-quiet i:first-child { animation-duration: 3.2s; }
