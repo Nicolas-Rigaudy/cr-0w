@@ -147,7 +147,23 @@ def rule_tasks(snap, cfg):
     return out
 
 
-RULES = [rule_sprint, rule_one_on_one, rule_mail, rule_rituals, rule_tasks]
+def rule_confluence(snap, cfg):
+    """Confluence mirror whose last sync failed, never ran, or is older than its stale age."""
+    s = snap.get("confluence")
+    if not s or not s.get("stale"):
+        return []
+    if s.get("error"):
+        why = "last sync failed: " + s["error"][:120]
+    elif s.get("age_days") is None:
+        why = "never synced"
+    else:
+        why = f"last sync {int(s['age_days'])}d ago"
+    today = snap["today"].isoformat()
+    return [{"id": f"confluence:{today}", "check": "confluence", "what": "Confluence mirror", "why": why,
+             "action": "run bin/crow-confluence sync", "due": today}]
+
+
+RULES = [rule_sprint, rule_one_on_one, rule_mail, rule_rituals, rule_tasks, rule_confluence]
 
 
 def evaluate(snap, cfg, state=None):
@@ -283,7 +299,15 @@ def snapshot(cfg, home, vault, now):
         "mail": (tj or {}).get("important") if events is not None else None,
         "rituals": rituals_of(cfg, home, vault, now),
         "tasks": tasks_of(vault, cfg.get("tasks")),
+        "confluence": confluence_of(home, now),
     }
+
+
+def confluence_of(home, now):
+    """crow-confluence status when the mirror is configured, else None (rule skipped)."""
+    import crow_confluence
+    s = crow_confluence.status(home, now.timestamp())
+    return s if s.get("configured") else None
 
 
 def skipped(snap):

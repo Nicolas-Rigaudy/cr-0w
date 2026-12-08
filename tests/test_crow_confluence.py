@@ -183,6 +183,29 @@ def test_search_title_first_then_text_with_filters(tmp_path):
     assert crow_confluence.search("nothing-here", home) == []
 
 
+def test_checks_row_when_sync_failed_or_old(tmp_path):
+    import datetime as dt
+
+    import crow_checks
+    home = _home(tmp_path)
+    t0 = dt.datetime(2026, 12, 8, 9, 0)
+    snap = {"today": t0.date(), "confluence": crow_checks.confluence_of(home, t0)}
+    assert crow_checks.rule_confluence(snap, {})[0]["why"] == "never synced"
+    _sync(home, Fake(PAGES, BODIES), now=t0.timestamp())
+    snap["confluence"] = crow_checks.confluence_of(home, t0 + dt.timedelta(days=1))
+    assert crow_checks.rule_confluence(snap, {}) == []
+    snap["confluence"] = crow_checks.confluence_of(home, t0 + dt.timedelta(days=3))
+    assert crow_checks.rule_confluence(snap, {})[0]["why"] == "last sync 3d ago"
+    crow_confluence.sync(home, now=t0.timestamp() + 60, lookup=lambda s, u: "", opener=None)
+    snap["confluence"] = crow_checks.confluence_of(home, t0)
+    row = crow_checks.rule_confluence(snap, {})[0]
+    assert row["why"].startswith("last sync failed: no token") and row["action"] == "run bin/crow-confluence sync"
+    bare = tmp_path / "bare"
+    bare.mkdir()
+    assert crow_checks.confluence_of(_home(bare, None), t0) is None
+    assert crow_checks.rule_confluence({"today": t0.date()}, {}) == []
+
+
 def test_cli_hint_search_and_status(hub):
     from conftest import run
     home = str(hub[0])
