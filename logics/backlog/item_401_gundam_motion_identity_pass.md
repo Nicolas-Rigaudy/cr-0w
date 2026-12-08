@@ -1,10 +1,10 @@
 ## item_401_gundam_motion_identity_pass - Gundam motion identity pass across the picked effects
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 60%
 > Complexity: Medium
 > Theme: nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -51,6 +51,7 @@
 - Rationale: Default until groomed.
 
 # Notes
+- 2026-12-09 overnight: gundam language applied to every reworked effect (servo, x then y, construction lines, fixed cells and lamps, part codes). CSS audit: lock brackets on the servo, dead fill rule removed, steps() only for alarm blinks. Canvas scenes not yet audited one by one.
 - Dependencies: After item_402 for the effects it reworks (same files).
 - Execution order: 402, 401, 403 (parallel), 404, 405, 406.
 

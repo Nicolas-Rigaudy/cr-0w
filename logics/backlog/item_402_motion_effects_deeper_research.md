@@ -1,10 +1,10 @@
 ## item_402_motion_effects_deeper_research - Deeper research for the weaker motion effects
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 80%
 > Complexity: Medium
 > Theme: nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -50,6 +50,7 @@
 - Rationale: Default until groomed.
 
 # Notes
+- 2026-12-09 overnight: reworked D1, H1, H2, G1/G2, C1, B2, P2, A6, W7; new F2 packet trace scene. Notes in vault `Research/nest-motion/Overnight rework.md`. Owner review pending (ask 20261208-234605-c00c33). Not yet reworked: A8 spark wave, E3 reset ring, F1 new row.
 - Dependencies: None. Run before item_401 on the same effects.
 - Execution order: 402, 401, 403 (parallel), 404, 405, 406.
 
