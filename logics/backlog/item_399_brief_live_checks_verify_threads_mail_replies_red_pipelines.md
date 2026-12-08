@@ -23,6 +23,7 @@
   - Fix the ritual sandbox so `crow-mrs json` and `crow-log` run (allowed-tools in the brief skill, no pipes).
   - Per thread: check linked MR state, Logics status, mail reply (Graph search by person) and flag 'looks done' or 'still waiting since N days'.
   - Section 'New since yesterday': replies to mails the owner sent and is waiting on, red pipelines on default branches and open MRs.
+  - Jira tickets in Pending Release with post-deploy steps (e.g. CD-569 prod steps, Antonin read-only on prod): remind them when a new prod tag ships.
 - Out:
   - Auto-closing threads (item_400 owns thread hygiene).
 
