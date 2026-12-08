@@ -78,3 +78,4 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+- 2026-12-08: once the owner OKs the last screen, delete worktree cr-0w.wt/inbox-board-pick (old item_381 branch; that work is on main as cd1c1e6).
