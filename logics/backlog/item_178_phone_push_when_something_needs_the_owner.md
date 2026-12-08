@@ -24,6 +24,7 @@
   - Core sends on: new inbox item (ask, approval), session permission prompt (item_174), mission done or failed. Payload under 4096 bytes: kind, title, item id, no work text.
   - Service worker shows it and opens Nest on the item. Action buttons only for safe answers (open, snooze); never approve from the notification.
   - Quiet hours and a per-kind mute in Nest settings.
+  - ntfy as a second channel (owner 2026-12-08): same events and payload rules, topic and server in local config, one sender for both so quiet hours and mutes apply to each.
 - Out:
   - Native app. SMS or mail fallback.
 
