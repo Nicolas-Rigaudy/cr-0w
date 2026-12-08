@@ -1,10 +1,10 @@
 ## item_395_ask_viewer_build_report_and_questions_tabs_free_zoom_popup_arrow_keys - Ask viewer build: Report and Questions tabs, free zoom pop-up, arrow keys
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
-> Understanding: 90%
-> Confidence: 85%
-> Progress: 0%
+> Status: Done
+> Understanding: 100%
+> Confidence: 95%
+> Progress: 100%
 > Complexity: High
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -65,6 +65,15 @@
 - Approved source: vault `CR-0W/Research/nest-inbox/req082/item393/boards/393-A.png` and `design-notes.md` (Decided). Mockup markup in `item393/src/m393-mockups.mjs` (variant A) is a reference, not code to paste.
 - Read `local/prefs/design.md` first. Build one screen at a time and show it against the board before the next (Questions laptop first).
 - Current code: `tools/nest/src/screens/Inbox.tsx`, `InboxBoards.css`, `src/ui/boardPick.ts`, the zoom view (`.bz`, `imgv-*`).
+
+# Outcome
+- Built in fa76ce9 on main, pushed, `npm run build` done, tailnet serves the new bundle.
+- AC1-AC6 met. tsc, vitest 656/656, audit:scroll and ask-boards-check (laptop and phone) pass.
+- Five screens approved by the owner against 393-A (Questions, pop-up, Report, approval, phone). Shots in vault `item395/compare/`.
+- Owner changes: the pop-up opens on the page, the button reads Approve.
+- Plain doc approvals open in the viewer (Report and Files tabs, Request changes and Approve). An approval with a question and choices keeps the options view.
+- Phone picks stay laptop-only. The phone shows no disabled Approve.
+- Live check: the live inbox has no open ask with images, so the pop-up was verified on the same bundle with fixtures.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |

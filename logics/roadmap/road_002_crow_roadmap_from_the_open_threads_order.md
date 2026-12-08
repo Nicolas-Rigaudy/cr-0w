@@ -34,7 +34,7 @@ Landing rule (from the audit): work is done when it is on main, not when a branc
 - Goal: answering an agent takes one glance and one tap, from the laptop or the phone.
 - Scope: `item_378_core_pushes_changes_to_nest_instead_of_polling` → `item_332_nest_chat_and_asks_update_as_fast_as_the_terminal` (30%, AC2/AC3 need the push) → `item_352_sessions_and_skills_send_rich_asks_through_crow_ask` (80%, real runs) → `item_347_nest_shows_which_agent_asked_for_a_permission_prompt` (25%) → `item_340_desk_chat_input_pinned_bottom` (verify) → `item_178_phone_push_when_something_needs_the_owner` → `item_316_reply_from_the_phone_notification`; then `item_223_nest_inbox_home_for_everything_that_waits_on_the_owner` remainder → `item_393_ask_viewer_rethink_compare_and_navigate_options_like_an_artifact_viewer` → `item_395_ask_viewer_build_report_and_questions_tabs_free_zoom_popup_arrow_keys` → `item_383_mr_rows_say_why_they_need_you_and_name_the_failed_job`.
 - Exit signal: an ask from any session reaches the owner within seconds and the answer returns from Nest or the phone.
-- Progress: 1/11 closed
+- Progress: 2/11 closed
 
 ## 0.11 - Runs you can trust (Next)
 - Goal: a background run says what it does, never stalls silently and never loses work.
