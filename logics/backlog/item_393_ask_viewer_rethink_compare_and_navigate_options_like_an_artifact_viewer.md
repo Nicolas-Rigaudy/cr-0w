@@ -1,10 +1,10 @@
 ## item_393_ask_viewer_rethink_compare_and_navigate_options_like_an_artifact_viewer - Ask viewer rethink: compare and navigate options like an artifact viewer
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 100%
 > Complexity: High
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -50,6 +50,7 @@
 - Architecture decision(s): (none yet)
 - Request: `req_082_inbox_visual_pick_ux_refactor`
 - Primary task(s): (none yet)
+- Follow-up build: item_395_ask_viewer_build_report_and_questions_tabs_free_zoom_popup_arrow_keys
 - Related: item_374 (header pick A folded in), item_392 (pick workflow), item_381 (current flow).
 
 # Priority
@@ -59,6 +60,9 @@
 # Notes
 - Read `local/prefs/design.md` first: chat folded in all shots, mockups in the theme the owner uses, nothing sends on its own.
 - Mockup scripts must fold the chat (`tools/nest/scripts/shots.mjs` does by default).
+
+# Outcome
+- 2026-12-08: three variants posted as ask 20261208-153550-7b4204 (boards in vault item393/boards). Owner picked A, Viewer tabs, without a Compare tab, with free wheel zoom in the pop-up, arrow keys and no pick pill. Build goes to item_395.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |

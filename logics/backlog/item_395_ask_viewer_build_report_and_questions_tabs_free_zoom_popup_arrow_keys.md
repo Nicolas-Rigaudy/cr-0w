@@ -1,0 +1,71 @@
+## item_395_ask_viewer_build_report_and_questions_tabs_free_zoom_popup_arrow_keys - Ask viewer build: Report and Questions tabs, free zoom pop-up, arrow keys
+> From version: 1.0.0
+> Schema version: 1.0
+> Status: Ready
+> Understanding: 90%
+> Confidence: 85%
+> Progress: 0%
+> Complexity: High
+> Theme: General
+> Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+
+# AI Context
+- Summary: Build the picked ask viewer layout (item_393 pick A, Viewer tabs) in Nest, shared by Inbox and Reports: Report and Questions tabs, one option big with a filmstrip, the big zoom pop-up with free wheel zoom, arrow keys to switch options.
+- Keywords: inbox, reports, ask viewer, tabs, filmstrip, zoom pop-up, free zoom, arrow keys, gundam dark
+- Use when: building the ask and report reading screen after the item_393 pick.
+- Skip when: changing the pick send behaviour (item_392) or doc review comments (item_351).
+
+# Problem
+- Owner picked layout A on 2026-12-08 (ask 20261208-153550-7b4204) with changes: "clicking on the image should zoom in and open it in a big pop up like it does now. compare i don't think we need a dedicated tab. also kb arrows to switch between them fast. once in full screen pop up zoom shouldn't be fit or 1:1, should be scrollable zoom so i can go as low or high as i want".
+
+# Scope
+- In:
+  - Viewer shell shared by Inbox and Reports; Inbox adds the answer bar (item_392 workflow: select a card, comment per option, general note, Approve and send).
+  - Tabs: Report (the attached doc) and Questions (shown only when the ask has options). No Compare tab.
+  - Questions: question chips when an ask has several, one option big on the stage, a filmstrip of the options under it, prev/next.
+  - A click on the stage image opens the big zoom pop-up as today.
+  - Pop-up zoom is free: mouse wheel and pinch zoom to any level around the cursor, drag to pan, a reset control. The Fit / 1:1 toggle goes.
+  - Left/Right arrow keys switch options in the viewer and in the pop-up; Esc closes the pop-up. Owner-approved exception to the no-keybind rule; every action keeps its mouse control.
+  - No "A picked" pill or button: the highlighted card, filmstrip thumb and tab carry the pick (owner 2026-12-08).
+  - Header from item_374 pick A (title and ⋯; project, time and pager on a quiet second line, no ASK tag).
+  - Reports page uses the same shell without the answer bar.
+  - Phone: same tabs, stage and filmstrip stacked; picks stay laptop-only as today.
+- Out:
+  - Side-by-side compare (dropped by the owner).
+  - Doc review comments (item_351) beyond sharing the answer bar.
+
+# Acceptance criteria
+- AC1: An ask with boards opens on Questions with one option big, a filmstrip and the answer bar; selecting, comments per option and Approve and send behave as in item_392.
+- AC2: An ask with an attached report shows a Report tab; a report in Reports uses the same shell with no answer bar.
+- AC3: A click on the stage image opens the pop-up; wheel zoom goes from well below fit to well above 1:1, drag pans, a reset returns to fit; no Fit / 1:1 buttons.
+- AC4: Left/Right switch options in viewer and pop-up, ignored while typing in a comment field; Esc closes the pop-up.
+- AC5: `npm run build`, audit:scroll and `node scripts/ask-boards-check.mjs` pass; shots on laptop and phone in Gundam dark with the chat folded, compared against `item393/boards/393-A.png` before saying done.
+- AC6: Done means live: commit, push main, build, tailnet URL verified.
+
+# AC Traceability
+- Owner pick 2026-12-08, ask 20261208-153550-7b4204 (A plus notes) -> AC1-AC4.
+- Nest done rule and design prefs -> AC5-AC6.
+
+# Decision framing
+- Product framing: Not needed (decided in item_393)
+- Architecture framing: Not needed
+
+# Links
+- Product brief(s): (none yet)
+- Architecture decision(s): (none yet)
+- Request: `req_082_inbox_visual_pick_ux_refactor`
+- Primary task(s): (none yet)
+- Related: item_393 (design and pick), item_392 (pick workflow), item_374 (header), item_351 (doc review).
+
+# Priority
+- Priority: High
+- Rationale: Every design pick and approval goes through this screen.
+
+# Notes
+- Approved source: vault `CR-0W/Research/nest-inbox/req082/item393/boards/393-A.png` and `design-notes.md` (Decided). Mockup markup in `item393/src/m393-mockups.mjs` (variant A) is a reference, not code to paste.
+- Read `local/prefs/design.md` first. Build one screen at a time and show it against the board before the next (Questions laptop first).
+- Current code: `tools/nest/src/screens/Inbox.tsx`, `InboxBoards.css`, `src/ui/boardPick.ts`, the zoom view (`.bz`, `imgv-*`).
+
+# Executions
+| When | Runner | Run id | Title | State | PR | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
