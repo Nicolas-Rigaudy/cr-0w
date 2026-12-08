@@ -544,7 +544,6 @@ function Launcher({ d }: { d: D }) {
         </div>
         <button type="submit" className="btn p sm">Launch</button>
       </form>
-      <div className="lnote dim">AFK batch arrives with the core AFK batch route ({CORE}).</div>
       <Forms d={d} />
     </div>
   )
@@ -770,18 +769,16 @@ function Detail({ d, w, phone }: { d: D; w: WorkItem; phone?: boolean }) {
 function DeskLaptop({ d }: { d: D }) {
   return (
     <div className="desk dk m-lp">
-      <div className="mhead">
-        <h1>Desk</h1>
-        <Summary p={d.panes} />
-      </div>
+      {/* No title bar: the nav pill names the page and each pane carries its count. */}
+      <h1 className="sr-only">Desk</h1>
       <Launcher d={d} />
+      <LastReply d={d} />
       <div className="mgrid">
         <div className="mpanes">{PANE_IDS.map((id) => <Pane key={id} d={d} id={id} />)}</div>
         {d.unit
           ? <Detail d={d} w={d.unit} />
           : <Deck n={PANE_IDS.length + 1} title="Detail" cls="p-detail"><div className="empty dim">Nothing on the desk. Launch a task above.</div></Deck>}
       </div>
-      <LastReply d={d} />
     </div>
   )
 }

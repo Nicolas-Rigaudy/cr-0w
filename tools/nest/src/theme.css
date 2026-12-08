@@ -2421,3 +2421,6 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
   .bf-side { grid-column: 2; grid-row: 1 / span 4; border-left: 1px solid var(--line); margin: 0; padding: 12px 20px 16px; }
   .bf-side > .bf-sec:first-child { border-top: 0; padding-top: 0; }
 }
+
+/* Desk laptop has no title bar: the launcher sits at the top edge and the grid runs to the bottom. */
+@media (min-width: 1100px) { .dk.m-lp { padding-top: 12px; padding-bottom: 12px; } }
