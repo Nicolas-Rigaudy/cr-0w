@@ -7,6 +7,7 @@
 
 scope (work or personal) picks the identity and the accounts. nest_scope (work, personal or both) files the project
 under the Nest scope filter; both shows it under work and perso. It defaults to scope when absent or unknown.
+status: external hides a project (someone else's repo, e.g. a fork) from this list, the doctor checks, tidy and the brief.
 layout (repo or folder, adr_002) is the projects.yaml key, else repo when the path holds .git, else folder. A folder
 project has no git state; its work counts files changed per day (mtime, the subdir only when set).
 kind (work, tool, world or notes) and planet (bands, terrain, rock or ice, an override) pick the Nest planet type;
@@ -169,6 +170,8 @@ def load():
     out = []
     ids = reg.get("identities") or {}
     for p in reg.get("projects") or []:
+        if p.get("status") == "external":  # someone else's repo (a fork): no lists, no checks
+            continue
         aliases = p.get("aliases") or []
         folder = crow_lib.project_layout(p) == "folder"
         out.append({

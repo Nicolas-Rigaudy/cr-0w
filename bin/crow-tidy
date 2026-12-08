@@ -185,7 +185,7 @@ def main():
     projects = yaml.safe_load(REGISTRY.read_text()).get("projects", [])
     seen, out = set(), []
     for p in projects:
-        if p["name"] in args.skip or p.get("tidy") == "skip" or p["path"] in seen:
+        if p["name"] in args.skip or p.get("tidy") == "skip" or p.get("status") == "external" or p["path"] in seen:
             continue
         if crow_lib.project_layout(p) == "folder":
             continue  # no git to tidy (adr_002)

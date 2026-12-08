@@ -24,7 +24,8 @@ def test_registry_json_lists_projects_with_git_state(hub, tmp_path):
     (home / "local" / "projects.yaml").write_text(
         f"identities: {{work: me@example.org}}\nprojects:\n"
         f"  - {{name: long-repo-name, aliases: [short], scope: work, path: {repo}, forge: gitlab, system: grp}}\n"
-        f"  - {{name: other, scope: personal, path: {tmp_path}/missing, nest: false}}\n")
+        f"  - {{name: other, scope: personal, path: {tmp_path}/missing, nest: false}}\n"
+        f"  - {{name: a-fork, scope: personal, path: {tmp_path}/fork, status: external}}\n")  # not the owner's: hidden
     out = run(hub, "crow-registry", "json")
     assert out.returncode == 0, out.stderr
     reg = json.loads(out.stdout)

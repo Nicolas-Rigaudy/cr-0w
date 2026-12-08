@@ -304,7 +304,7 @@ def fleet(parent, limit=5):
     if not isinstance(data, dict) or "moves" not in data:
         return data
     known = {Path(str(p["path"])).name for p in registry().get("projects") or []
-             if p.get("path") and p.get("status") != "dormant"}
+             if p.get("path") and p.get("status") not in ("dormant", "external")}
     moves = [m for m in data["moves"] if m.get("repository") in known][:limit]
     lines = [f"{i}. {m['repository']}: {m.get('verb', '')} {m['ref']} [{m.get('status', '')}] {m.get('title', '')}"
              for i, m in enumerate(moves, 1)]
