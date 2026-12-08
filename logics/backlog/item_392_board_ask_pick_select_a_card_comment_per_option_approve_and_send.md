@@ -1,10 +1,10 @@
 ## item_392_board_ask_pick_select_a_card_comment_per_option_approve_and_send - Board ask pick: select a card, comment per option, approve and send
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 100%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -44,6 +44,7 @@
 # Decision framing
 - Product framing: Not needed
 - Architecture framing: Not needed
+- Landed in c218ec1, deployed (index-C0Q6pAz0.js). vitest 656/656, tsc, audit:scroll, ask-boards-check all pass. First live ask: the item_393 mockups.
 
 # Links
 - Product brief(s): (none yet)
@@ -62,4 +63,3 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-

@@ -28,7 +28,7 @@ Landing rule (from the audit): work is done when it is on main, not when a branc
   - `item_310_nest_modern_and_cyber_themes_on_the_design_system` (75%): AC3 light modes, Modern light touch-up and Cyber light pass, owner OK.
   - `item_249_nest_feels_smooth_on_every_screen` (40%): AC3 poll-unchanged render test and head idle motion.
 - Exit signal: `logics-manager status` lists none of these In progress; `crow doctor` shows no `unlanded` branch.
-- Progress: 3/13 closed
+- Progress: 4/13 closed
 
 ## 0.10 - Talk to agents easily (Now)
 - Goal: answering an agent takes one glance and one tap, from the laptop or the phone.
