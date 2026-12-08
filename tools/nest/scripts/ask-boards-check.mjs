@@ -83,6 +83,8 @@ try {
     await page.waitForTimeout(300)
     const t2 = await page.locator('.bdone').innerText().catch(() => '')
     check(`${tag}: an answered ask shows the answered view`, t2.includes('B, Labelled') && t2.includes('Keep the counts'), t2.replace(/\s+/g, ' '))
+    const fits = await page.locator('.bdone').evaluate((e) => [...e.querySelectorAll('*')].every((c) => c.getBoundingClientRect().right <= e.getBoundingClientRect().right + 1)).catch(() => false)
+    check(`${tag}: the decision stays inside its banner`, fits)
     await page.screenshot({ path: `${OUT}/b381-${tag}-answered-link-${sfx}.png`, fullPage: true })
     await page.close()
   }

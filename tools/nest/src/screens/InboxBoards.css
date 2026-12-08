@@ -39,7 +39,7 @@ button.bhead:disabled { cursor: default; }
 .bdone .bl { font-size: 18px; padding: 4px 10px; background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .bdt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .bdt b { font: 600 15px var(--font-head); }
-.bdt .sm { white-space: normal; overflow-wrap: anywhere; }
+.bstage .bdt .sm { white-space: normal; overflow-wrap: anywhere; }
 .bq { font-size: 13px; color: var(--fg); overflow-wrap: anywhere; }
 
 .bfoot { display: flex; flex-direction: column; gap: 8px; }
