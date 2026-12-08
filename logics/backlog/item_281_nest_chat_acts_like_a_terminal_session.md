@@ -1,7 +1,7 @@
 ## item_281_nest_chat_acts_like_a_terminal_session - Nest chat acts like a terminal session
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Obsolete
 > Understanding: 85%
 > Confidence: 70%
 > Progress: 0%
@@ -48,3 +48,6 @@
 # AC Traceability
 - request-AC1 -> This backlog slice. Proof deferred to slice closeout.
 - request-AC2 -> This backlog slice. Proof deferred to slice closeout.
+
+# Notes
+- Withdrawn as Obsolete on 2026-12-08: Butler already runs as a hub session (item_252); owner dropped the switch 2026-12-08

@@ -1,7 +1,7 @@
 ## item_317_idle_read_only_watch_on_open_threads_and_sprint - Idle read-only watch on open threads and sprint
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Obsolete
 > Understanding: 90%
 > Confidence: 85%
 > Progress: 0%
@@ -44,6 +44,7 @@
 - Request: req_074_dots_inspired_crow_reaches_the_owner_and_works_while_idle
 - Primary task(s): (none yet)
 - Depends on: item_151_autonomy_dial_per_kind_and_mission_under_the_hard_rules
+- Superseded by: `logics/backlog/item_367_push_watchers_for_runs_mrs_quota_and_threads.md`
 
 # Priority
 - Priority: Low
@@ -55,4 +56,3 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-

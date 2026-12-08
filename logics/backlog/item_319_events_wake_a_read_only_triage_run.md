@@ -1,7 +1,7 @@
 ## item_319_events_wake_a_read_only_triage_run - Events wake a read-only triage run
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Obsolete
 > Understanding: 90%
 > Confidence: 85%
 > Progress: 0%
@@ -44,6 +44,7 @@
 - Request: req_074_dots_inspired_crow_reaches_the_owner_and_works_while_idle
 - Primary task(s): (none yet)
 - - Depends on: item_317_idle_read_only_watch_on_open_threads_and_sprint (shares the run kind)
+- Superseded by: `logics/backlog/item_385_supervisor_sweep_every_30_minutes_in_work_hours.md`
 
 # Priority
 - Priority: Medium
@@ -55,4 +56,3 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-
