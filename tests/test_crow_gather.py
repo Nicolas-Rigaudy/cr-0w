@@ -155,3 +155,19 @@ def test_all_optional_bricks_off_still_gather(hub):
         assert not {"mail", "team", "vault"} & set(data["modules"])
         assert "checks" not in data and "notes" not in data and "vault_tasks" not in data
     assert gather(hub, "brief", env=env)["open_threads"]["Me"][0] == "0d [backend] fix the seed"
+
+
+def test_fleet_keeps_only_registered_repos(monkeypatch):
+    import importlib.machinery
+    import importlib.util
+    from conftest import BIN
+    loader = importlib.machinery.SourceFileLoader("crow_gather", str(BIN / "crow-gather"))
+    mod = importlib.util.module_from_spec(importlib.util.spec_from_loader("crow_gather", loader))
+    loader.exec_module(mod)
+    moves = [{"repository": r, "verb": "finish", "ref": f"task_00{i}", "status": "Ready", "title": "t"}
+             for i, r in enumerate(["stray", "app", "old", "app"])]
+    monkeypatch.setattr(mod, "run", lambda *a, **k: {"moves": moves})
+    monkeypatch.setattr(mod, "registry", lambda: {"projects": [
+        {"name": "app", "path": "/x/app"}, {"name": "old", "path": "/x/old", "status": "dormant"}]})
+    out = mod.fleet("/x", limit=1)
+    assert out.splitlines()[1:] == ["1. app: finish task_001 [Ready] t"]

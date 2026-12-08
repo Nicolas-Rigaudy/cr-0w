@@ -1045,7 +1045,7 @@ def collect(since="today", include_unledgered=False):
     done = finished(since)
     recs = ledger()
     cutoff = datetime.now().astimezone().date() if since == "today" else None
-    agents, claimed = [], set()
+    agents, claimed, butler = [], set(), []
     titles = session_titles()
     panes = crow_term.tmux_sessions_by_pid()
     boot = boot_time()
@@ -1055,6 +1055,7 @@ def collect(since="today", include_unledgered=False):
     for p in procs:
         # The butler chat lives in its own Nest chat: never a run or a session in the work feed.
         if is_hosted_chat(p["argv"]):
+            butler.append(p["pid"])
             continue
         # cdx helpers (`claude agents --json --all`, `claude --help`, `claude stop`) are not sessions.
         if p["provider"] == "claude" and is_cli_call(p["argv"]):
@@ -1195,7 +1196,8 @@ def collect(since="today", include_unledgered=False):
         a["multi_project"] = bool(split)
         a["projects"] = split["projects"] if split else []
     return {"usage_by_project": pu["today"], "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-            "slots": {"busy": busy, "max": MAX_PARALLEL}, "agents": agents, "finished": past}
+            "slots": {"busy": busy, "max": MAX_PARALLEL}, "agents": agents, "finished": past,
+            "butler": {"live": bool(butler), "pids": butler}}
 
 
 # ---------- commands ----------
@@ -1493,7 +1495,8 @@ def render(data, color=True, width=None):
     sess = [a for a in data["agents"] if a["kind"] == "session"]
     sl = data["slots"]
     out.append(f"{c['b']}CR-0W agents{c['0']}  {c['dim']}{datetime.now():%H:%M:%S}{c['0']}   "
-               f"background slots {sl['busy']}/{sl['max']}   sessions {len(sess)}")
+               f"background slots {sl['busy']}/{sl['max']}   sessions {len(sess)}"
+               + ("   butler live" if (data.get("butler") or {}).get("live") else ""))
 
     def agent_lines(a, title):
         # cdx can report states this table does not know (e.g. done): show them dim, never crash.

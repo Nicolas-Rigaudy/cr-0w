@@ -13,6 +13,14 @@
   "finished"
  ],
  "properties": {
+  "butler": {
+   "type": "object",
+   "description": "the crow-core butler chat (stream-json input): never an agent row, only this flag (item_278)",
+   "required": [
+    "live",
+    "pids"
+   ]
+  },
   "usage_by_project": {
    "type": "array",
    "items": {

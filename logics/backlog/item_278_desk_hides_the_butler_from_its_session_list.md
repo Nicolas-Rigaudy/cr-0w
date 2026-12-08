@@ -1,10 +1,10 @@
 ## item_278_desk_hides_the_butler_from_its_session_list - Desk hides the butler from its session list
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 80%
 > Confidence: 75%
-> Progress: 70%
+> Progress: 100%
 > Complexity: Low
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -55,3 +55,8 @@
 
 # Audit 2026-12-08
 - Progress set to 70%. Built: 820a0fd (2026-12-03): crow-runs skips hosted butler chat (is_hosted_chat) so it is no run or session in the feed. Left: No explicit kind: butler tag; AC2 labelled-butler line in crow runs and tests unproven
+
+# Closeout 2026-12-08
+- AC1: Desk reads `crow runs json` agents; the butler (stream-json chat) is never an agent row since 820a0fd, so Desk lists no butler at any size.
+- AC2: `crow runs` shows "butler live" once in its header; the JSON carries `butler: {live, pids}` (runs.schema.json).
+- AC3: tests/test_crow_runs_pid_reuse.py::test_hub_butler_stays_out_of_the_work_feed covers the drop and the label; no TS change.

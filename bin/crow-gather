@@ -297,6 +297,20 @@ def gather(jobs):
         return {k: f.result() for k, f in futures.items()}
 
 
+def fleet(parent, limit=5):
+    """Logics next moves of the registered repos only: an unregistered folder under the parent never shows (item_142)."""
+    data = run(["logics-manager", "fleet", "brief", "--root", parent, "--no-reviews", "--limit", "50",
+                "--format", "json"], as_json=True)
+    if not isinstance(data, dict) or "moves" not in data:
+        return data
+    known = {Path(str(p["path"])).name for p in registry().get("projects") or []
+             if p.get("path") and p.get("status") != "dormant"}
+    moves = [m for m in data["moves"] if m.get("repository") in known][:limit]
+    lines = [f"{i}. {m['repository']}: {m.get('verb', '')} {m['ref']} [{m.get('status', '')}] {m.get('title', '')}"
+             for i, m in enumerate(moves, 1)]
+    return "\n".join([f"Logics fleet brief: top {len(moves)} moves in registered repos"] + lines)
+
+
 def brief(state, vault, apply=True):
     today_md = read(state / "today.md", 3000)
     dated = bool(today_md and TODAY.isoformat() in today_md.splitlines()[0])
@@ -307,8 +321,7 @@ def brief(state, vault, apply=True):
         "notes": lambda: run([str(BIN / "crow-notes"), "--since", "3d"], as_json=True),
         "releases": lambda: run([str(BIN / "crow-releases")], 2500),
         "tidy": lambda: run([str(BIN / "crow-tidy"), *(["--apply"] if apply else []), "--brief"], 3000, 300),
-        "fleet": lambda: run(["logics-manager", "fleet", "brief", "--root", parent,
-                              "--no-reviews", "--limit", "5"], 1500),
+        "fleet": lambda: fleet(parent),
         "long_sessions": lambda: run([str(BIN / "crow-ctx"), "--brief"], 1000),
         "accounts": lambda: run(["cdx", "status", "--small", "--cached"], 1200),
         "usage_split": lambda: run([str(BIN / "crow-usage"), "--split"], 300),

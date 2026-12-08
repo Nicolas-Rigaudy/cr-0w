@@ -66,3 +66,6 @@
 - AC1 and AC3 pass (Nest tests, crow-check contract). AC2 waits for Paul's run of `docs/install-bricks.md` on WSL.
 - Reload is polling: core re-reads crow.yaml within a second, Nest polls `/api/modules`. No SSE.
 - Agenda stays visible with mail off: it is a core page.
+
+# Note 2026-12-08
+- Owner: the WSL install test is for the Windows tower and comes later. Parked in road_002 Later with req_056_crow_on_the_windows_tower; no action until the tower work starts.

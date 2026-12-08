@@ -1,10 +1,10 @@
 ## item_142_logics_fleet_in_the_brief - Logics fleet view in the brief across registered repos
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 80
 > Confidence: 75
-> Progress: 70%
+> Progress: 100%
 > Complexity: Small
 > Theme: Hub upkeep
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -56,3 +56,7 @@
 
 # Audit 2026-12-08
 - Progress set to 70%. Built: bin/crow-gather:310 runs logics-manager fleet brief --no-reviews --limit 5; skills/brief/SKILL.md:21,41 uses fleet key (d35fb6d). Left: AC1 met; --root is the parent dir, not filtered by local/projects.yaml so AC2 (unregistered repo dropped) not guaranteed
+
+# Closeout 2026-12-08
+- AC1: `crow-gather` fleet() makes one `logics-manager fleet brief --format json` call; each move line names its repo.
+- AC2: moves are kept only for repos in local/projects.yaml (not dormant); tests/test_crow_gather.py::test_fleet_keeps_only_registered_repos.

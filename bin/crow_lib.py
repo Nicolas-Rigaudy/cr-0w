@@ -914,7 +914,8 @@ def run_brief(kind, text):
     cap = RUN_KINDS.get(kind, {}).get("call_cap")
     cap = int(os.environ.get(f"CROW_{kind.upper()}_CALL_CAP") or 0) or cap  # AFK nights raise it
     footer = RUN_FOOTER.format(cap=cap) if cap else "\n\n---\n"
-    return text.rstrip() + footer + LANDING_RULE + "\n" + crow_approval.RULE + "\n"
+    landing = "" if kind in ("review", "retro") else LANDING_RULE + "\n"  # read-only kinds land nothing
+    return text.rstrip() + footer + landing + crow_approval.RULE + "\n"
 
 
 def transcript_tokens(path):

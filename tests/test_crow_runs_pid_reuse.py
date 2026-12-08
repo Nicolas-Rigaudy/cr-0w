@@ -103,6 +103,8 @@ def test_hub_butler_stays_out_of_the_work_feed(cr, monkeypatch, tmp_path):
     data = _collect(cr, monkeypatch, tmp_path, [butler, run], [_rec(str(tmp_path), started)])
     assert [(a["pid"], a["kind"], a["run_id"][:8]) for a in data["agents"]] == [(7002, "run", "f7c1c40d")]
     assert "6190" not in cr.render(data, color=False)
+    assert data["butler"] == {"live": True, "pids": [6190]}
+    assert cr.render(data, color=False)[0].endswith("butler live")  # one line, labelled butler (item_278 AC2)
 
 
 def test_kill_run_skips_a_reused_cdx_pid(cr, monkeypatch):
