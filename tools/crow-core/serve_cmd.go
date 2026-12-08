@@ -59,6 +59,7 @@ func serve(env mission.Env, cfg config.Config, stdout io.Writer) error {
 		Script:    scriptRunner(cfg.Engine),
 		ActionLog: filepath.Join(stateDir, api.ActionLogName),
 		StateDir:  stateDir,
+		Rituals:   config.NotePath(cfg, "rituals"),
 		Logf:      log.Printf,
 		NestBuild: []string{filepath.Join(cfg.Engine, "bin", "crow"), "nest", "build"},
 	})

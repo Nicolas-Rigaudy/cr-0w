@@ -1,3 +1,4 @@
+import { apiBrief } from './brief'
 import { apiButler } from './butler'
 import { conversationPath, pageQuery, type ConversationPage } from './conversation'
 import type { Actions, CancelReply, ItemPrompt, LiveReply, MailThread, Screen } from './live'
@@ -300,6 +301,7 @@ export function apiSource(base = '/api', get: Fetch = (i, init) => fetch(i, init
     actions: apiActions(base, get),
     now: () => new Date(),
     butler: apiButler(base, get),
+    brief: apiBrief(base, get),
     settings: apiSettings(base, get),
     poll: 5000,
   }

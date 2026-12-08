@@ -10,6 +10,7 @@ import { RailHead } from '../hero/RailHead'
 import { Link, navigate } from '../router'
 import { enterSubmits, rowsOf } from './keys'
 import { HomeHud } from './HomeHud'
+import { BriefPin } from './Brief'
 import { Reply } from './Reply'
 import { HOME_W, HOME_W_KEY, RAIL_W, RAIL_W_KEY, useRailWidth } from './railWidth'
 import { stickBottom } from './stickBottom'
@@ -187,6 +188,7 @@ export function ButlerChat({ snap, fold, close, framed = false }: { snap: Snapsh
   const empty = !b.messages.length && !b.busy
   const body = (
     <>
+      <BriefPin />
       <ol className="rl-log" ref={log} aria-live="polite">
         {b.messages.map((x) => <Msg key={x.seq} m={x} />)}
         {b.asks.map((a) => <AskRow key={a.id} a={a} answer={b.answer} />)}

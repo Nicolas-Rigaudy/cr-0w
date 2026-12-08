@@ -1723,3 +1723,9 @@
 [data-theme='gundam'] .docv .md table { font-size: 13px; }
 [data-theme='gundam'] .docv .docpdf { border-radius: 0; }
 [data-theme='gundam'] :is(.projects, .pfsheet) :is(.pfl, .pgh2) { text-transform: uppercase !important; letter-spacing: 0.1em !important; }
+
+/* Brief sheet (item_365): the overlay is a plate, chamfered, its 1px shell drawn by the background. */
+@media (min-width: 600px) {
+  [data-theme='gundam'] .bf-sheet { isolation: isolate; border-color: transparent; background: var(--line-2); clip-path: var(--clip-pl); }
+  [data-theme='gundam'] .bf-sheet::before { content: ''; position: absolute; inset: 1px; z-index: -1; background: var(--panel-solid); clip-path: var(--clip-pl); }
+}

@@ -53,6 +53,7 @@ type Options struct {
 	Script    Script                   // runs the bin/ scripts of the live actions (live.go); nil refuses them
 	ActionLog string                   // core action log the live actions append to
 	StateDir  string                   // machine state dir (local/state): AFK jobs for ops; empty skips them
+	Rituals   string                   // saved ritual outputs (bin/crow-ritual, item_364); empty serves none
 	Butler    *butler.Manager          // butler chat (item_176); nil disables it
 	Modules   func() (*Modules, error) // brick switches (item_237); nil gates nothing
 	Home      string                   // CROW_HOME, passed to brick action scripts
@@ -159,6 +160,7 @@ func (s *Server) Handler(trusted bool) http.Handler {
 	s.routePortfolio(mux)
 	s.routeSettings(mux)
 	s.routeUsage(mux)
+	s.routeBrief(mux)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "no route")
 	})

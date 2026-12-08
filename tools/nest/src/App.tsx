@@ -21,6 +21,7 @@ import { Shell } from './ui/Shell'
 import { ButlerRail } from './ui/ButlerRail'
 import { ButlerBadge, ButlerSheet } from './ui/ButlerSheet'
 import { ButlerProvider } from './data/useButler'
+import { BriefProvider, BriefSheet } from './ui/Brief'
 import { LAPTOP, useMedia } from './ui/useMedia'
 import { screenTab, shownRoute } from './ui/tabs'
 import { BrickSections } from './ui/BrickSections'
@@ -75,10 +76,14 @@ export function App() {
   const badge = !laptop && snap && !(home && inner) ? <ButlerBadge snap={snap} /> : null
   return (
     <ButlerProvider>
-      <SnapContext.Provider value={raw}>
-        <Shell active={active} snap={snap} scope={scope} setScope={setScope} rail={rail} badge={badge}>{body}</Shell>
-        {!laptop && snap && <ButlerSheet snap={snap} />}
-      </SnapContext.Provider>
+      <BriefProvider>
+        <SnapContext.Provider value={raw}>
+          <Shell active={active} snap={snap} scope={scope} setScope={setScope} rail={rail} badge={badge}>{body}</Shell>
+          {!laptop && snap && <ButlerSheet snap={snap} />}
+          {/* Brief card (item_365): over Home on arrival. */}
+          {home && snap && <BriefSheet snap={snap} />}
+        </SnapContext.Provider>
+      </BriefProvider>
     </ButlerProvider>
   )
 }

@@ -2336,3 +2336,86 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
 .imgv-c.one { display: block; overflow: auto; padding: 0; cursor: grab; }
 .imgv-c.one img { max-width: none; max-height: none; cursor: inherit; }
 @media (max-width: 699px) { .imgv-k { display: none; } }
+
+/* Brief sheet (item_365, placement C): over Home on arrival; the droid says what ran while away.
+   Built from the gundam design system (plate header C-02, rows C-02, tags C-01, readouts C-03,
+   message C-06, sheet C-08, track C-10); other themes map through the same tokens. */
+.bf-sheet { --mono: var(--font-num, ui-monospace, monospace); padding: 8px 0 0; gap: 0; overflow: hidden; height: 86dvh; max-height: 86dvh; }
+.bf-sheet:focus { outline: none; }
+.bf-ph { display: flex; align-items: baseline; gap: 10px; padding: 4px 16px 10px; flex: none; border-bottom: 1px solid var(--line); }
+.bf-ph h2 { margin: 0; font: 700 20px / 1.2 var(--font-head); color: var(--fg); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bf-code { flex: none; font: 12px var(--mono); color: var(--sub); }
+.bf-r { flex: none; margin-left: auto; font: 13px var(--font-body); color: var(--sub); }
+.bf-r b { font: 400 13px var(--mono); color: var(--dim); }
+.bf-body { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 12px; }
+.bf-msg { display: flex; gap: 12px; align-items: center; min-width: 0; }
+.bf-msg .bs-head { flex: none; }
+.bf-say { margin: 0; font: 400 15px / 1.45 var(--font-body); color: var(--fg); min-width: 0; }
+.bf-say b { font: 700 15px var(--font-head); color: var(--accent); margin-right: 4px; }
+.bf-sec { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding-top: 12px; border-top: 1px solid var(--line); }
+.bf-sh { display: flex; align-items: center; gap: 8px; font: 600 15px var(--font-head); color: var(--dim); }
+.bf-n { font: 400 12px var(--mono); color: var(--sub); }
+.bf-tm { font: 12px var(--mono); color: var(--sub); white-space: nowrap; }
+.bf-sh .bf-tm { margin-left: auto; }
+.bf-tag { flex: none; display: inline-block; box-sizing: border-box; min-width: 44px; padding: 3px 6px; text-align: center;
+  font: 700 12px / 1.2 var(--mono); color: var(--tag-ink, var(--bg)); background: var(--c-q); border-radius: var(--r-btn); clip-path: var(--clip-btn, none); }
+.bf-tag.t-d { background: var(--c-d); } .bf-tag.t-f { background: var(--c-f); } .bf-tag.t-n { background: var(--c-n); } .bf-tag.t-o { background: var(--c-o, var(--c-n)); }
+.bf-rows { list-style: none; margin: 0; padding: 0; }
+.bf-row { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 1px 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.bf-row:first-child { border-top: 0; padding-top: 2px; }
+.bf-row .bf-tag { width: 52px; }
+.bf-tt { display: flex; flex-direction: column; min-width: 0; }
+.bf-tt b { font: 600 15px var(--font-body); color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bf-tt span { font: 13px var(--font-body); color: var(--sub); overflow-wrap: anywhere; }
+.bf-row.r-failed .bf-tt span { color: var(--c-f); }
+.bf-md { font: 14px / 1.5 var(--font-body); color: var(--fg); }
+.bf-md p { margin: 0 0 4px; white-space: pre-wrap; }
+.bf-md p.h { margin: 12px 0 4px; font: 600 15px var(--font-head); color: var(--fg); }
+.bf-md p.h:first-child { margin-top: 0; }
+.bf-md .li { display: flex; gap: 0.6em; margin: 0 0 3px; }
+.bf-md .li + :not(.li) { margin-top: 8px; }
+.bf-md b { font-weight: 600; }
+.bf-md code { font: 12px var(--mono); background: var(--row); padding: 0 3px; }
+.bf-well { background: var(--row); padding: 10px 12px; border-radius: var(--r-row); clip-path: var(--clip-btn, none); }
+.bf-edit { box-sizing: border-box; width: 100%; resize: vertical; background: var(--well); border: 1px solid var(--line-2, var(--line)); color: var(--fg); font: 14px / 1.5 var(--font-body); padding: 10px 12px; }
+.bf-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.bf-btns .btn { min-height: 40px; }
+.bf-foot { flex: none; padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+.bf-note { margin: 0; color: var(--dim); font-size: 13px; }
+/* Track: a dashed lane per job, outlined hatched blocks, mono hour axis, the now line. */
+.bf-lanes { position: relative; display: flex; flex-direction: column; gap: 4px; }
+.bf-lane, .bf-axis { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 12px; align-items: center; }
+.bf-lj { font: 13px var(--font-body); color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bf-lt { position: relative; height: 22px;
+  background: repeating-linear-gradient(90deg, var(--line-2, var(--line)) 0 4px, transparent 4px 8px) 0 50% / 100% 1px no-repeat; }
+.bf-blk { position: absolute; top: 3px; bottom: 3px; box-sizing: border-box; color: var(--c-d); border: 1.5px solid currentColor;
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, currentColor 55%, transparent) 0 2px, transparent 2px 5px), var(--panel-solid); }
+.bf-blk.t-f { color: var(--c-f); } .bf-blk.t-q { color: var(--c-q); } .bf-blk.t-o { color: var(--c-o, var(--c-n)); }
+.bf-lane .bf-lt::after { content: ''; position: absolute; right: 0; top: -2px; bottom: -2px; width: 2px; background: var(--ret, var(--accent)); }
+.bf-axis .bf-lt { height: 16px; background: none; }
+.bf-axis .bf-lt span { position: absolute; top: 0; transform: translateX(-50%); font: 12px var(--mono); color: var(--sub); white-space: nowrap; }
+.bf-axis .bf-lt .bf-now { left: auto; right: 0; transform: none; color: var(--ret, var(--accent)); font-weight: 700; }
+@media (max-width: 599px) { .bf-lane, .bf-axis { grid-template-columns: 84px minmax(0, 1fr); gap: 8px; } }
+@media (min-width: 600px) {
+  .bf-sheet { left: 50%; right: auto; top: 5dvh; bottom: auto; transform: translateX(-50%); width: min(680px, 92vw); height: auto; max-height: 90dvh;
+    border: 1px solid var(--line); border-radius: var(--r-card); padding-top: 14px; }
+  .bf-sheet .grab { display: none; }
+}
+/* Chat pin: above the chat log until Done for today. */
+.bf-pin { margin: 8px 12px 4px; display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: var(--panel-solid); border: 1px solid var(--line-2, var(--line)); border-radius: var(--r-btn); font: 13px var(--font-body); flex: none; }
+.bf-pin-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; overflow: hidden; color: var(--fg); text-align: left; }
+.bf-pin-open .bf-tag { min-width: 0; }
+.bf-pin-open span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bf-pin-x { padding: 0 6px; color: var(--dim); font-size: 18px; line-height: 1; }
+.bf-pin-x:hover { color: var(--fg); }
+
+/* Dossier layout (owner pick): from 900px, receipts and the daily draft left, the night track and the brief right. */
+.bf-side { display: flex; flex-direction: column; gap: 12px; }
+@media (min-width: 900px) {
+  .bf-sheet { width: min(1040px, 92vw); }
+  .bf-body { display: grid; grid-template-columns: 400px minmax(0, 1fr); gap: 12px 0; align-content: start; padding: 0; }
+  .bf-body > * { grid-column: 1; margin: 0 16px; }
+  .bf-msg { margin-top: 12px; }
+  .bf-side { grid-column: 2; grid-row: 1 / span 4; border-left: 1px solid var(--line); margin: 0; padding: 12px 20px 16px; }
+  .bf-side > .bf-sec:first-child { border-top: 0; padding-top: 0; }
+}

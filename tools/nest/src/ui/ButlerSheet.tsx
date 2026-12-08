@@ -6,7 +6,7 @@ import { RailHead } from '../hero/RailHead'
 import { ButlerChat, railLabel } from './ButlerRail'
 
 const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1)
-const useHero = (snap: Snapshot) => useMemo(() => heroModel(snap.missions, snap.inbox, heroLiveOf(snap.sections), snap.now), [snap])
+export const useHero = (snap: Snapshot) => useMemo(() => heroModel(snap.missions, snap.inbox, heroLiveOf(snap.sections), snap.now), [snap])
 
 // Phone and Fold header badge (item_176, board phone-badge-sheet): the mini droid in a frame
 // coloured by mood, before the wordmark, with a dot when something failed or asks. Opens the chat.

@@ -1,3 +1,4 @@
+import type { BriefApi } from './brief'
 import type { ButlerApi } from './butler'
 import type { ChatTarget, ConversationPage, PageAsk } from './conversation'
 import type { Actions } from './live'
@@ -49,6 +50,8 @@ export interface DataSource {
   now(): Date
   // Butler chat (item_176). Absent: no rail, no sheet.
   butler?: ButlerApi
+  // Brief card on Home (item_365). Absent: no sheet, no pin.
+  brief?: BriefApi
   // Nest settings and the rebuild after a save (item_284). Absent: the Settings page says so.
   settings?: SettingsApi
   // Refresh period in ms while the page is visible. Absent: load once.

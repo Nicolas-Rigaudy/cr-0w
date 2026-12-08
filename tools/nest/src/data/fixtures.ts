@@ -13,6 +13,7 @@ import stateJobs from '../../fixtures/states/jobs.json'
 import stateReviews from '../../fixtures/states/reviews.json'
 import statePortfolio from '../../fixtures/states/portfolio.json'
 import { ApiError } from './api'
+import { fixtureBrief } from './brief'
 import { fixtureButler, type ButlerMsg } from './butler'
 import type { ChatTarget, ConversationPage, Entry, PageAsk } from './conversation'
 import type { Actions, Dispatch, LiveReply } from './live'
@@ -609,6 +610,7 @@ export function fixtureSource(missions: Mission[] = MISSIONS, inbox: InboxItem[]
     actions,
     now: () => now,
     butler: fixtureButler(now, BUTLER_SEED),
+    brief: fixtureBrief(now),
     settings: fixtureSettings(now, FIXTURE_KNOWN, { theme: keptTheme() }),
     ...(bricks && {
       modules: async () => bricks.modules,
