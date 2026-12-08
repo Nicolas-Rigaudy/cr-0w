@@ -133,7 +133,7 @@
 .mx-o-mark b { display: none; font: 700 11px var(--font-head); letter-spacing: .12em; }
 @keyframes mx-draw { from { stroke-dashoffset: 30; } to { stroke-dashoffset: 0; } }
 @keyframes mx-shake { 25% { transform: translateX(-4px); } 50% { transform: translateX(4px); } 75% { transform: translateX(-2px); } }
-@keyframes mx-stampin { from { transform: rotate(-6deg) scale(2.4); opacity: 0; } }
+@keyframes mx-plate { 0% { clip-path: inset(0 100% calc(100% - 2px) 0); } 50% { clip-path: inset(0 0 calc(100% - 2px) 0); } 100% { clip-path: inset(-4px); } }
 @keyframes mx-sweep { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 
 /* ---- H · freshness ---- */
@@ -267,7 +267,7 @@
   :scope .mx-a-row { border-radius: 0; border-left: 3px solid var(--line); }
   :scope .mx-a-code { display: inline; }
   :scope .mx-new { border-left-color: var(--c-n-fill, var(--c-n)); animation: mx-hatch .5s cubic-bezier(.55, 0, .12, 1.22); }
-  :scope .mx-new .mx-a-code { color: var(--c-n-fill, var(--c-n)); animation: mx-stampin .35s cubic-bezier(.3, 1.6, .5, 1) .35s both; display: inline-block; }
+  :scope .mx-new .mx-a-code { color: var(--c-n-fill, var(--c-n)); animation: mx-plate .5s cubic-bezier(.55, 0, .12, 1.22) .35s both; display: inline-block; }
   :scope .mx-out, :scope .mx-o-st { border-radius: 0; }
   :scope .mx-o-st i { border-radius: 0; }
   :scope .mx-o-st.mx-run { border-style: solid; outline: 1px solid var(--c-w); outline-offset: 2px; }
@@ -275,7 +275,8 @@
   :scope .mx-hb-strip i { border-radius: 0; }
   :scope .mx-hb-head { border-radius: 0; border-color: var(--c-w); transition-timing-function: cubic-bezier(.55, 0, .12, 1.22); }
   :scope .mx-o-mark svg { display: none; }
-  :scope .mx-o-mark b { display: inline; padding: 2px 6px; border: 2px solid currentColor; transform: rotate(-6deg); animation: mx-stampin .35s cubic-bezier(.3, 1.6, .5, 1) .3s both; }
+  /* A drafted plate, not a rubber stamp: the frame draws along x, then drops along y, on the servo. */
+  :scope .mx-o-mark b { display: inline-block; padding: 2px 8px; border: 1px solid currentColor; outline: 1px solid currentColor; outline-offset: 2px; letter-spacing: .12em; animation: mx-plate .6s cubic-bezier(.55, 0, .12, 1.22) .3s both; }
   :scope .mx-o-st.mx-fail { background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--c-f) 25%, transparent) 0 4px, transparent 4px 8px); }
   :scope .mx-stale { border-radius: 0; }
   :scope .mx-lost.mx-stale { border-style: dashed; }
