@@ -2,7 +2,7 @@
 // shows in the three themes side by side (or the current one). The owner picks by id; picked
 // effects then land on the screens one at a time.
 import { useState, type ReactNode } from 'react'
-import { AskFrame, Arrival, Beacon, Context, Drain, Heartbeat, Meter, Outcome, Packet, Pulse, Scene, Stale, Ticker } from '../motion/Effects'
+import { AskFrame, Arrival, Beacon, Context, Drain, Heartbeat, Meter, Outcome, Pulse, Scene, Stale, Ticker } from '../motion/Effects'
 import * as S from '../motion/scenes'
 import type { ThemeName } from '../motion/loop'
 import { Workspace } from '../motion/workspace'
@@ -79,7 +79,7 @@ const GROUPS: Array<{ key: string; title: string; note: string; fx: Fx[] }> = [
     key: 'F', title: 'Arrivals', note: 'Something new landed, and from where.',
     fx: [
       { id: 'F1', name: 'New row', signal: 'new Inbox item, MR, mail', where: 'Inbox, MRs, Agenda', render: (s) => <Arrival still={s} /> },
-      { id: 'F2', name: 'Packet trace', signal: 'source of the new item', where: 'Inbox header', render: (s) => <Packet still={s} /> },
+      { id: 'F2', name: 'Packet trace', signal: 'source of the new item', where: 'Inbox header', render: (s) => <Scene draw={S.route} still={s} h={120} /> },
     ],
   },
   {

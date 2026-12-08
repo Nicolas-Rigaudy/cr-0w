@@ -740,3 +740,90 @@ export const field: Draw = (g, w, h, t, s) => {
     }
   }
 }
+
+// ---- F · arrivals ----
+
+const ROUTE_SRC = [
+  { code: 'RUN', item: 'run done · nest' },
+  { code: 'MAIL', item: 'mail · weekly digest' },
+  { code: 'MR', item: 'mr !41 · review' },
+  { code: 'ASK', item: 'ask · pick a theme' },
+]
+
+// Where a new item came from: a packet leaves its source, runs the bus into the Inbox, and the
+// Inbox rows slide down one slot to take it. Gundam plots each leg (x, then y, then x) on a servo
+// after a construction line; cyber runs a glowing packet with a trail; modern eases one dot.
+export const route: Draw = (g, w, h, t, s) => {
+  const P = 1.8, cyc = Math.floor(t / P), p = fract(t / P)
+  const pick = (c: number) => (((c * 3 + Math.floor(c / 4) * 2) % 4) + 4) % 4
+  const tones = [s.work, s.accent, s.done, s.need]
+  const nx = 12, nw = 46, nh = 16, gap = (h - 16 - ROUTE_SRC.length * nh) / (ROUTE_SRC.length - 1)
+  const ny = (i: number) => 8 + i * (nh + gap)
+  const bx = w * 0.42, ix = w - 150, iw = 138, rh = 18, iy = 22
+  const src = pick(cyc), sy = ny(src) + nh / 2, ty = (ny(1) + ny(2)) / 2 + nh / 2
+  ROUTE_SRC.forEach((r, i) => {
+    const live = i === src && p < 0.3
+    frame(g, nx, ny(i), nw, nh, s, live ? tones[i] : s.line, '', 1)
+    text(g, r.code, nx + 6, ny(i) + 11, s, live ? s.fg : s.dim, 8)
+    g.fillStyle = rgba(tones[i], live ? 1 : 0.25)
+    if (s.th === 'modern') { g.beginPath(); g.arc(nx + nw - 7, ny(i) + nh / 2, 2.5, 0, 7); g.fill() } else g.fillRect(nx + nw - 9, ny(i) + nh / 2 - 2, 4, 4)
+    // Idle traces to the bus.
+    g.fillStyle = rgba(s.line, 0.8); g.fillRect(nx + nw, ny(i) + nh / 2, bx - nx - nw, 1)
+  })
+  g.fillStyle = rgba(s.line, 0.8); g.fillRect(bx, ny(0) + nh / 2, 1, ny(ROUTE_SRC.length - 1) - ny(0)); g.fillRect(bx, ty, ix - bx, 1)
+  // The packet's route: three legs.
+  const L = [[nx + nw, sy, bx, sy], [bx, sy, bx, ty], [bx, ty, ix, ty]]
+  const lens = L.map(([a, b, c, d]) => Math.abs(c - a) + Math.abs(d - b)), tot = lens.reduce((x, y) => x + y, 0)
+  const at = (q: number) => {
+    let d = clamp(q, 0, 1) * tot
+    for (let k = 0; k < 3; k++) {
+      if (d <= lens[k] || k === 2) { const f = lens[k] ? Math.min(1, d / lens[k]) : 1, [a, b, c, e] = L[k]; return [a + (c - a) * f, b + (e - b) * f] }
+      d -= lens[k]
+    }
+    return [ix, ty]
+  }
+  const tone = tones[src], travel = seg(p, 0.08, 0.62)
+  if (s.th === 'gundam') {
+    // Construction line first, then each leg on its own servo.
+    const con = seg(p, 0, 0.12)
+    g.save(); g.setLineDash([3, 3]); g.strokeStyle = rgba(tone, 0.7 * (1 - seg(p, 0.7, 0.9))); g.beginPath()
+    g.moveTo(L[0][0], sy); g.lineTo(L[0][0] + (bx - L[0][0]) * con, sy)
+    if (con >= 1) { g.lineTo(bx, ty); g.lineTo(ix, ty) }
+    g.stroke(); g.restore()
+    const legT = [seg(p, 0.12, 0.3), seg(p, 0.3, 0.46), seg(p, 0.46, 0.62)].map(servo)
+    let [x, y] = [L[0][0], sy]
+    L.forEach(([a, b, c, d], k) => { if (legT[k] > 0) { x = a + (c - a) * legT[k]; y = b + (d - b) * legT[k] } })
+    if (p < 0.66) { g.strokeStyle = rgba(tone, 1); g.lineWidth = 1; g.strokeRect(x - 4, y - 4, 8, 8); g.fillStyle = rgba(tone, 1); g.fillRect(x - 2, y - 2, 4, 4) }
+  } else if (s.th === 'cyber') {
+    g.shadowColor = rgba(tone, 1); g.shadowBlur = 8
+    for (let k = 0; k < 12; k++) {
+      const q = travel - k * 0.025
+      if (q < 0 || p > 0.68) break
+      const [x, y] = at(q)
+      g.fillStyle = rgba(tone, 0.9 * (1 - k / 12)); g.fillRect(x - 2, y - 2, 4, 4)
+    }
+    g.shadowBlur = 0
+  } else if (p < 0.66) {
+    const [x, y] = at(ease(travel))
+    g.fillStyle = rgba(tone, 0.25); g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill()
+    g.fillStyle = rgba(tone, 1); g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill()
+  }
+  // Inbox: fixed rows; on arrival they slide down one slot and the new row lands on top.
+  frame(g, ix, iy - 14, iw, rh * 4 + 20, s, s.line, '', 1)
+  const count = 7 + cyc + (p > 0.62 ? 1 : 0)
+  text(g, s.th === 'gundam' ? 'IN-BOX' : 'inbox', ix + 6, iy - 3, s, s.dim, 8)
+  text(g, String(count), ix + iw - 22, iy - 3, s, p > 0.62 && p < 0.85 ? tone : s.fg, 9)
+  const k = p < 0.62 ? 0 : s.th === 'gundam' ? servo(seg(p, 0.62, 0.8)) : ease(seg(p, 0.62, 0.8))
+  g.save(); g.beginPath(); g.rect(ix + 1, iy + 2, iw - 2, rh * 4); g.clip()
+  for (let r = -1; r < 4; r++) {
+    const c = cyc - 1 - r, y = iy + 4 + (r + k) * rh
+    if (r === -1 && p < 0.62) continue
+    const id = r === -1 ? src : pick(c), fresh = r === -1
+    g.fillStyle = rgba(fresh ? tones[id] : s.fg, fresh ? 0.12 * (1 - seg(p, 0.85, 1)) + 0.04 : 0.04)
+    g.fillRect(ix + 4, y, iw - 8, rh - 3)
+    g.fillStyle = rgba(tones[id], fresh ? 1 : 0.5); g.fillRect(ix + 4, y, 2, rh - 3)
+    text(g, ROUTE_SRC[id].item, ix + 10, y + 11, s, fresh ? s.fg : s.dim, 8)
+  }
+  g.restore()
+  scanlines(g, w, h, s, t)
+}

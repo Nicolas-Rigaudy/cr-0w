@@ -219,23 +219,35 @@ export function Arrival({ still }: { still: boolean }) {
   )
 }
 
-// A packet runs from the source to the list: where the new thing came from.
-export function Packet({ still }: { still: boolean }) {
-  return (
-    <div className={`mx-packet${still ? ' mx-still' : ''}`}>
-      <span className="mx-p-node">run</span><i className="mx-p-wire"><b /></i><span className="mx-p-node">inbox</span>
-    </div>
-  )
-}
-
 // ---- G · outcomes ----
 
+// A run that resolves: its stages light in order, then the verdict lands. On a fault the failing
+// stage flags red, the rest are skipped, and the reason line names where it broke. Every stage
+// is a fixed cell; nothing resizes.
+const STAGES = ['lint', 'test', 'build', 'deploy']
+const STAGE_MS = 380
+
 export function Outcome({ kind, still }: { kind: 'ok' | 'fail'; still: boolean }) {
-  const n = useCycle(3400, still)
+  const n = useCycle(4200, still)
+  const failAt = kind === 'fail' ? 1 : -1
+  const end = failAt >= 0 ? failAt + 1 : STAGES.length
+  const [k, setK] = useState(still ? end : 0)
+  useEffect(() => {
+    if (still) { setK(end); return }
+    setK(0)
+    const id = setInterval(() => setK((x) => (x >= end ? x : x + 1)), STAGE_MS)
+    return () => clearInterval(id)
+  }, [n, still, end])
+  const done = k >= end
+  const state = (i: number) => (i === failAt && done ? 'fail' : failAt >= 0 && i > failAt && done ? 'skip' : i < k ? 'ok' : i === k && !done ? 'run' : 'wait')
   return (
-    <div key={n} className={`mx-out mx-${kind}${still ? ' mx-still' : ''}`}>
-      <span className="mx-o-row">{kind === 'ok' ? 'nest build · 41 tests' : 'pipeline · lint'}</span>
-      <span className="mx-o-mark">{kind === 'ok' ? <><svg viewBox="0 0 20 20"><path d="M4 10.5l4 4 8-9" /></svg><b>CLEARED</b></> : <><svg viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15" /></svg><b>FAULT</b></>}</span>
+    <div className={`mx-out mx-${kind}${done ? ' mx-done' : ''}${still ? ' mx-still' : ''}`}>
+      <span className="mx-o-row">{kind === 'ok' ? 'nest · main @ 8f2c1' : 'nest · mr !41 @ c03e9'}</span>
+      <span className="mx-o-mark">{done && (kind === 'ok' ? <><svg viewBox="0 0 20 20"><path d="M4 10.5l4 4 8-9" /></svg><b>CLEARED</b></> : <><svg viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15" /></svg><b>FAULT</b></>)}</span>
+      <span className="mx-o-stages">
+        {STAGES.map((st, i) => <span key={st} className={`mx-o-st mx-${state(i)}`}><i />{st}</span>)}
+      </span>
+      <span className="mx-o-why">{done ? (kind === 'ok' ? '41 tests · 1m 12s' : 'test · cache.spec:42 · 2 failed') : `${STAGES[Math.min(k, STAGES.length - 1)]}…`}</span>
     </div>
   )
 }
@@ -270,8 +282,25 @@ export function Stale({ still }: { still: boolean }) {
   )
 }
 
-// Each poll that lands gives a small tick: the page is alive.
+// Each poll that lands lights the next lamp of a fixed strip; the sweep wraps like a scope.
+// A missed poll leaves its lamp red. The age since the last good poll sits beside it.
+const HB_LAMPS = 16
+
 export function Heartbeat({ still }: { still: boolean }) {
-  const n = useCycle(3000, still)
-  return <span className={`mx-hb${still ? ' mx-still' : ''}`}><i key={n} />live</span>
+  const n = useCycle(900, still)
+  const head = n % HB_LAMPS
+  const missed = (i: number) => (n - ((head - i + HB_LAMPS) % HB_LAMPS)) % 11 === 7
+  const lastOk = missed(head) ? 1 : 0
+  return (
+    <span className={`mx-hb${still ? ' mx-still' : ''}`}>
+      <span className="mx-hb-strip">
+        {Array.from({ length: HB_LAMPS }, (_, i) => {
+          const age = (head - i + HB_LAMPS) % HB_LAMPS
+          return <i key={i} className={missed(i) ? 'mx-miss' : ''} style={{ opacity: n === 0 && i > 0 ? 0.15 : Math.max(0.15, 1 - age / 10) }} />
+        })}
+        <b className="mx-hb-head" style={{ transform: `translateX(${head * 9}px)` }} />
+      </span>
+      <span className="mx-hb-txt">{lastOk ? 'missed · retry' : 'live · 0.9s'}</span>
+    </span>
+  )
 }

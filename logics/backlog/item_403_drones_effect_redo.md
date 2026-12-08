@@ -63,5 +63,5 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-08T23:28:24.859548+00:00 | cdx | 0416646eb76843428fa162da7f125341 | Drones effect redo | running |  |  |
+| 2026-12-08T23:36:13.212366+00:00 | cdx | 0416646eb76843428fa162da7f125341 | Drones effect redo | succeeded |  |  |
 
