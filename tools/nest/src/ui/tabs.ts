@@ -11,7 +11,7 @@ export const SETTINGS = 'settings'
 
 // The screen a route belongs to: a chat sits under Desk, Usage and an unknown page under Home.
 export function screenTab(route: Route): TabKey {
-  if (route.tab === 'missing' || route.tab === 'usage') return 'home'
+  if (route.tab === 'missing' || route.tab === 'usage' || route.tab === 'lab') return 'home'
   if (route.tab === 'settings') return SETTINGS
   if (route.tab === 'chat') return 'desk'
   if (route.tab === 'brick') return route.key

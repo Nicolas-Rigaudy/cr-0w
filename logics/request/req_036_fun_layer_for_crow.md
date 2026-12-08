@@ -56,3 +56,4 @@
 - Important to the owner. Start with a research pass before any build.
 - Ask Ultron on nexus first: he has many animations and ambient pieces to learn from.
 - Question posted 2026-12-08: https://github.com/nexus-crew/nexus/issues/6 (animations, effects, run views, card styling).
+- 2026-12-08: Ultron answered #6; motion R&D pass 1 started. Concept (signal → motion map, one motion language per theme) in vault Research/nest-motion/Motion concept.md, sent for review as Inbox ask 20261208-165907-810573.

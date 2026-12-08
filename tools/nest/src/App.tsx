@@ -1,3 +1,4 @@
+import { Lab } from './screens/Lab'
 import { useEffect, useMemo } from 'react'
 import { scopeSnapshot } from './data/scope'
 import { SnapContext, useFeed } from './data/useData'
@@ -57,6 +58,7 @@ export function App() {
     else if (route.tab === 'chat') body = <Chat snap={raw} refresh={refresh} target={route.target} />
     else if (route.tab === 'settings') body = <Settings laptop={laptop} refresh={refresh} />
     else if (route.tab === 'usage') body = <Usage account={route.account} />
+    else if (route.tab === 'lab') body = <Lab />
     else if (route.tab === 'brick') {
       const Page = brickPages.find((p) => p.key === route.key)!.mod.default
       body = <Page snap={snap} />
@@ -64,13 +66,13 @@ export function App() {
     // Brick TSX sections (item_267) go after the page's own panels, before the generic ones.
     if (route.tab === 'home' || route.tab === 'desk') body = <BrickModuleSections snap={snap} page={route.tab}>{body}</BrickModuleSections>
     // Generic brick sections go after the page's own panels (item_237).
-    if (route.tab !== 'chat' && route.tab !== 'missing' && route.tab !== 'brick' && route.tab !== 'settings') body = listSections(snap.modules ?? null, route.tab).length ? <div className="with-bricks">{body}<BrickSections snap={snap} page={route.tab} /></div> : body
+    if (route.tab !== 'chat' && route.tab !== 'missing' && route.tab !== 'brick' && route.tab !== 'settings' && route.tab !== 'lab') body = listSections(snap.modules ?? null, route.tab).length ? <div className="with-bricks">{body}<BrickSections snap={snap} page={route.tab} /></div> : body
   }
   // Butler rail on every laptop screen (item_176).
   // Home has its own rail (item_259): keyed apart so its fold and width never leak to other pages.
   const home = route.tab === 'home'
   // Settings keeps the whole width (item_284): no rail there.
-  const rail = laptop && snap && route.tab !== 'settings' ?<ButlerRail key={home ? 'home' : 'page'} snap={snap} home={home} /> : null
+  const rail = laptop && snap && route.tab !== 'settings' && route.tab !== 'lab' ?<ButlerRail key={home ? 'home' : 'page'} snap={snap} home={home} /> : null
   // Phone and Fold: a header badge and a chat sheet instead of the rail.
   // Fold inner Home shows the chat in its side (item_259): no badge there.
   const badge = !laptop && snap && !(home && inner) ? <ButlerBadge snap={snap} /> : null
