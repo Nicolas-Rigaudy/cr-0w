@@ -81,6 +81,10 @@ const DOMAINS = ['docs.rs', 'github.com', 'mdn', 'stackoverflow', 'arxiv.org', '
 
 // Web search: a query types out, then holo screens open one after another, scroll a source and
 // close. Small drones hold each screen's corners.
+// Gundam motion is a servo, never a step: fast travel, a hair past the mark, hard settle.
+const servo = (x: number) => (x >= 1 ? 1 : 1 - Math.exp(-6 * x) * Math.cos(5 * x))
+const snap = (x: number) => x * x * x
+
 export const web: Draw = (g, w, h, t, s) => {
   const q = 'cache invalidation on route change'
   const n = Math.floor(t * 16) % (q.length + 24)
@@ -90,8 +94,8 @@ export const web: Draw = (g, w, h, t, s) => {
   const N = 3, gap = 10, pw = (w - 2 * bar - gap * (N - 1)) / N, y0 = top + 26, ph = h - y0 - 10
   for (let i = 0; i < N; i++) {
     const cyc = t / 3.6 + i * 0.33, p = fract(cyc), k = Math.floor(cyc)
-    const open = s.th === 'gundam' ? Math.min(1, Math.floor(seg(p, 0, 0.15) * 4) / 4) : ease(seg(p, 0, 0.15)) * (1 - ease(seg(p, 0.86, 1)))
-    const shut = s.th === 'gundam' ? 1 - Math.floor(seg(p, 0.86, 1) * 4) / 4 : 1
+    const open = s.th === 'gundam' ? servo(seg(p, 0, 0.15)) : ease(seg(p, 0, 0.15)) * (1 - ease(seg(p, 0.86, 1)))
+    const shut = s.th === 'gundam' ? 1 - snap(seg(p, 0.86, 1)) : 1
     const o = open * shut
     if (o <= 0.01) continue
     const x = bar + i * (pw + gap), hh = ph * o, yy = y0 + (ph - hh) / 2
@@ -249,7 +253,7 @@ export const build: Draw = (g, w, h, t, s) => {
     const c = i % C, r = R - 1 - Math.floor(i / C)
     const k = clamp(done - i, 0, 1)
     if (k <= 0) continue
-    const drop = s.th === 'gundam' ? (k < 1 ? 1 - Math.floor(k * 3) / 3 : 0) : 1 - ease(k)
+    const drop = s.th === 'gundam' ? 1 - servo(k) : 1 - ease(k)
     const x = 20 + c * bw + (r % 2 ? bw / 2 : 0) * 0, y = 12 + r * bh - drop * 30
     g.globalAlpha = Math.min(1, k * 2)
     if (s.th === 'cyber') { g.strokeStyle = rgba(s.work, 0.9); g.shadowColor = rgba(s.work, 0.8); g.shadowBlur = 5; g.strokeRect(x + 1.5, y + 1.5, bw - 3, bh - 3); g.shadowBlur = 0; g.fillStyle = rgba(s.work, 0.18); g.fillRect(x + 1.5, y + 1.5, bw - 3, bh - 3) }

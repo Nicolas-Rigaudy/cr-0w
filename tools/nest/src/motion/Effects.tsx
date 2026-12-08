@@ -82,9 +82,10 @@ export function Ticker({ values, still, every = 2600, suffix = '' }: { values: n
         setShown(to.split('').map((c, i) => (i < fixed ? c : GLYPHS[Math.floor(Math.random() * GLYPHS.length)])).join(''))
         if (k < 14) id = window.setTimeout(step, 40); else setShown(to)
       } else if (th === 'gundam') {
-        const x = Math.round(prev + ((v - prev) * k) / 4)
-        setShown(String(x))
-        if (k < 4) id = window.setTimeout(step, 110)
+        // Servo count: fast travel, a hair past the target, hard settle.
+        const x = k / 16, e = k >= 16 ? 1 : 1 - Math.exp(-6 * x) * Math.cos(5 * x)
+        setShown(String(Math.round(prev + (v - prev) * e)))
+        if (k < 16) id = window.setTimeout(step, 20)
       } else {
         const e = 1 - Math.pow(1 - k / 24, 3)
         setShown(String(Math.round(prev + (v - prev) * e)))
@@ -105,6 +106,20 @@ export function Ticker({ values, still, every = 2600, suffix = '' }: { values: n
 
 // ---- E · meters ----
 
+// Gundam gauges are a row of fixed cells that light up one after another: a filled box never
+// changes size. Other themes hide the row and use the continuous fill.
+function Cells({ v, prev, n = 20 }: { v: number; prev: number; n?: number }) {
+  const on = Math.round(v * n), was = Math.round(prev * n)
+  return (
+    <span className="mx-cells">
+      {Array.from({ length: n }, (_, i) => {
+        const d = on >= was ? i - was : was - 1 - i
+        return <i key={i} className={i < on ? 'on' : ''} style={{ transitionDelay: `${Math.max(0, d) * 35}ms` }} />
+      })}
+    </span>
+  )
+}
+
 // Quota meter: segments, ticks at 75/85/95, the fill drifts to show it live.
 export function Meter({ seq, still, label }: { seq: number[]; still: boolean; label?: string }) {
   const n = useCycle(2200, still)
@@ -115,6 +130,7 @@ export function Meter({ seq, still, label }: { seq: number[]; still: boolean; la
       <div className="mx-m-track">
         <div className="mx-m-ghost" />
         <div key={n} className="mx-m-fill" />
+        <Cells v={v / 100} prev={prev / 100} />
         {[75, 85, 95].map((x) => <i key={x} className="mx-m-tick" style={{ left: `${x}%` }} />)}
       </div>
       {label !== undefined && <span className="mx-m-label">{label} {v}%</span>}
@@ -125,10 +141,11 @@ export function Meter({ seq, still, label }: { seq: number[]; still: boolean; la
 // Context bar to 150k (auto-compact) with the 120k split mark.
 export function Context({ seq, still }: { seq: number[]; still: boolean }) {
   const n = useCycle(1800, still)
-  const v = seq[n % seq.length]
+  const v = seq[n % seq.length], prev = seq[(n + seq.length - 1) % seq.length]
   return (
     <div className={`mx-ctx${v >= 120 ? ' mx-over' : ''}${still ? ' mx-still' : ''}`} style={{ ['--v' as string]: v / 150 }}>
       <div className="mx-c-fill" />
+      <Cells v={v / 150} prev={prev / 150} n={30} />
       <i className="mx-c-mark" />
       <span className="mx-c-num">{v}k</span>
     </div>

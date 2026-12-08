@@ -5,12 +5,25 @@ import { useState, type ReactNode } from 'react'
 import { AskFrame, Arrival, Beacon, Context, Drain, Heartbeat, Meter, Outcome, Packet, Pulse, Scene, Stale, Ticker } from '../motion/Effects'
 import * as S from '../motion/scenes'
 import type { ThemeName } from '../motion/loop'
+import { Workspace } from '../motion/workspace'
 
 interface Fx { id: string; name: string; signal: string; where: string; wide?: boolean; render: (still: boolean) => ReactNode }
 
 const ECG_FAST = S.ecg(1.4), ECG_SLOW = S.ecg(0.4), ECG_FLAT = S.ecg(0)
 
 const GROUPS: Array<{ key: string; title: string; note: string; fx: Fx[] }> = [
+  {
+    key: 'W', title: 'Workspace', note: 'Whole-screen motion. The theme background stays; cards, rails and lists are drawn, moved and morphed on top of it, so the screen evolves instead of swapping.',
+    fx: [
+      { id: 'W1', name: 'Page draw-in', signal: 'a screen opens', where: 'every screen', wide: true, render: (s) => <Workspace mode="draw" still={s} /> },
+      { id: 'W2', name: 'Page change', signal: 'tab switch: shared pieces morph, the rest leaves or is drawn', where: 'tab bar, every screen', wide: true, render: (s) => <Workspace mode="change" still={s} /> },
+      { id: 'W3', name: 'Target lock', signal: 'find the card that needs you', where: 'Desk, Inbox, on open and on a new ask', wide: true, render: (s) => <Workspace mode="lock" still={s} /> },
+      { id: 'W4', name: 'Card opens', signal: 'card to its detail and back', where: 'Desk card, Inbox item, MR', wide: true, render: (s) => <Workspace mode="expand" still={s} /> },
+      { id: 'W5', name: 'Reorder', signal: 'priority changed, a row moves up', where: 'Inbox, MRs, Desk rail', wide: true, render: (s) => <Workspace mode="reorder" still={s} /> },
+      { id: 'W6', name: 'File away', signal: 'item done, goes to the done tray', where: 'Inbox, Desk, Ops', wide: true, render: (s) => <Workspace mode="file" still={s} /> },
+      { id: 'W7', name: 'Living background', signal: 'the grid reacts to work and to the ask', where: 'page background', wide: true, render: (s) => <Workspace mode="living" still={s} /> },
+    ],
+  },
   {
     key: 'A', title: 'What the agent is doing', note: 'A scene per kind of work, from last_action. Shown on a Desk session card and in the rail.',
     fx: [
