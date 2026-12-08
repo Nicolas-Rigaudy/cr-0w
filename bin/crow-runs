@@ -812,6 +812,23 @@ def is_headless(argv):
     return "--print" in argv or "-p" in argv or "exec" in argv[1:2]
 
 
+CLI_CALLS = {"agents", "stop", "mcp", "config", "doctor", "update", "install", "auth", "plugin", "setup-token",
+             "migrate-installer", "--help", "-h", "--version", "-v"}
+
+
+def is_cli_call(argv):
+    """A one-shot claude CLI command (`claude agents --json`, `claude --help`), not a session or a run."""
+    return len(argv) > 1 and argv[1] in CLI_CALLS
+
+
+HELPER_MAX_AGE_S = 10
+
+
+def is_young_helper(started, now, tpath, title):
+    """A claude process under 10 s old with no transcript and no title: a helper call, not a session yet."""
+    return now - started < HELPER_MAX_AGE_S and not (tpath and tpath.exists()) and not title
+
+
 def arg(argv, flag):
     return argv[argv.index(flag) + 1] if flag in argv and argv.index(flag) + 1 < len(argv) else None
 
@@ -1039,6 +1056,9 @@ def collect(since="today", include_unledgered=False):
         # The butler chat lives in its own Nest chat: never a run or a session in the work feed.
         if is_hosted_chat(p["argv"]):
             continue
+        # cdx helpers (`claude agents --json --all`, `claude --help`, `claude stop`) are not sessions.
+        if p["provider"] == "claude" and is_cli_call(p["argv"]):
+            continue
         # Claude keeps <home>/.claude/sessions/<pid>.json current (session id changes on /clear).
         meta = {}
         try:
@@ -1056,6 +1076,9 @@ def collect(since="today", include_unledgered=False):
             continue
         account = p["account"] or (re.search(r"/profiles/([^/]+)/", p["home"]) or [None, "default"])[1]
         tpath = transcript_path(p["home"], p["cwd"], sid) if sid and p["provider"] == "claude" else None
+        if (kind == "session" and not setup and p["provider"] == "claude"
+                and is_young_helper(p["started"], now, tpath, (titles.get(sid) or {}).get("title"))):
+            continue
         mtime = tpath.stat().st_mtime if tpath and tpath.exists() else p["started"]
         t = read_transcript(tpath) if tpath else {}
         idle = now - mtime
