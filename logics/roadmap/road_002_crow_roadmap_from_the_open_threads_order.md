@@ -57,7 +57,7 @@ Agreed with the owner on 2026-12-01 (item_325). Milestones are ordered by goal a
 - Goal: crow reaches the owner and works while idle.
 - Scope: `req_074_dots_inspired_crow_reaches_the_owner_and_works_while_idle` `item_178_phone_push_when_something_needs_the_owner` push → `item_316_reply_from_the_phone_notification` reply, `item_151_autonomy_dial_per_kind_and_mission_under_the_hard_rules` dial → `item_321_crow_drafts_autonomy_rules_from_repeated_approvals`, `item_322_independent_send_checker_before_each_outward_action`, `item_318_runs_post_progress_to_the_inbox_and_show_live_in_nest`, `item_317_idle_read_only_watch_on_open_threads_and_sprint` → `item_319_events_wake_a_read_only_triage_run`, `item_320_follow_up_watch_list_for_things_the_owner_asks_crow_to_keep_an_eye_on`, `item_323_nest_schedule_view_of_timers_and_rituals` (after `item_234_routine_scheduling_with_lock_and_retry`).
 - Exit signal: `req_074_dots_inspired_crow_reaches_the_owner_and_works_while_idle` Done.
-- Progress: 0/12 closed
+- Progress: 1/12 closed
 
 ## 8 - Later
 - Goal: parked until milestones 1–7 close or the owner pulls one forward.
