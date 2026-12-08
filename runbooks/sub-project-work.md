@@ -19,6 +19,9 @@ crow handoff <project> --task "<what>" --end-state "<what the owner's OK unlocks
 - Opens a kitty window on `crow open <project>` with the note as first prompt (see `open-project-session.md`).
 - The note is saved in `<state>/handoffs/<date>-<project>.md`; log it with `bin/crow-log`.
 - End state examples: "after my OK: commit, push, post replies, resolve threads"; "commit and push to a branch when tests pass, then stop".
+- Work already on a branch: the note lists every unmerged branch whose name or commits name the task's Logics ids
+  (`--logics`, or ids in `--task`) and tells the session to continue there. Done means landed: personal repos merge
+  to main before closing the doc, work repos keep it open until the MR merges.
 - Context: facts the hub already gathered (ticket text, MR number, decisions). Leave out steps the repo's skills already hold.
 - Background instead of a window: `crow dispatch` with the same note as prompt file.
 - Account: open, term and handoff pick a free allowed account with quota left (`crow-accounts pick`) and print

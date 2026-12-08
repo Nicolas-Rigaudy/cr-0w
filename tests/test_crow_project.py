@@ -221,3 +221,19 @@ def test_handoff_to_the_hub_itself_opens_a_fresh_hub_session(hub, repos):
             "--end-state", "A reply draft; nothing sent.")
     assert r.returncode == 0, r.stderr
     assert any((home / "local/state/handoffs").glob("*-hub.md"))
+
+
+def test_handoff_points_at_the_branch_that_already_holds_the_work(hub, repos, tmp_path):
+    _, _, side = repos
+    g = lambda *a: subprocess.run(["git", "-C", str(side), *a], check=True, capture_output=True)  # noqa: E731
+    g("init", "-q", "-b", "main"); g("config", "user.email", "t@x"); g("config", "user.name", "t")
+    g("add", "-A"); g("commit", "-q", "-m", "first")
+    g("checkout", "-q", "-b", "item-220")
+    (side / "x.txt").write_text("x"); g("add", "x.txt"); g("commit", "-q", "-m", "chg[TS]: item_220 cache")
+    g("checkout", "-q", "main")
+    r = run(hub, "crow-project", "handoff", "side", "--task", "Build item_220", "--end-state", "e")
+    assert r.returncode == 0
+    assert "never rebuild it from main" in r.stdout and "branch `item-220`" in r.stdout
+    assert "merge the branch into main" in r.stdout
+    other = run(hub, "crow-project", "handoff", "side", "--task", "Build item_221", "--end-state", "e")
+    assert "never rebuild" not in other.stdout

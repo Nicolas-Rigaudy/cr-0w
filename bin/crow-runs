@@ -1358,6 +1358,12 @@ def dispatch(a):
             dispatch_fail(a, "write_dir_missing", f"--write-dir {a.write_dir} is not a folder")
         if a.permission == "review":
             a.permission = None  # plan mode refuses every edit; the review allowlist keeps the project read only
+    if a.logics and not a.force and not a.continue_run and a.kind != "review":
+        found = [f for f in crow_lib.unlanded(p["path"], a.logics)
+                 if os.path.realpath(f["worktree"] or "/") != cwd] if os.path.isdir(os.path.join(p["path"], ".git")) else []
+        if found:  # the work exists on a branch that is not on main: a run from main would build it a second time
+            dispatch_fail(a, "unlanded_work", "this work already has commits that are not on main; run it in that "
+                          "worktree (--cwd) or land the branch first, --force to override\n" + crow_lib.unlanded_note(found, a.logics))
     runs = running_runs()
     # A review run cannot write in its cwd (plan mode, or the review allowlist on Claude), so it may share it.
     read_only = a.permission == "review" or (a.kind == "review" and provider == "claude")

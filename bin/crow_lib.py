@@ -902,6 +902,11 @@ RUN_FOOTER = ("\n\n---\nRun budget: one scope per run (one bug or one acceptance
               "prefixes only: absolute paths, `cd ... &&`, `git -C`, `npm --prefix` and `VAR=x cmd` are refused.\n")
 
 
+LANDING_RULE = ("Done means landed on main. Work on a branch that is not merged stays In progress: never close or "
+                "finish its Logics doc there; write the branch name in the doc and report it, so the hub lands it "
+                "instead of building it again.")
+
+
 def run_brief(kind, text):
     """The prompt a run gets: the brief, the kind's stop-and-report footer (kinds with a call_cap)
     and the agent-message rule (every kind, item_333)."""
@@ -909,7 +914,7 @@ def run_brief(kind, text):
     cap = RUN_KINDS.get(kind, {}).get("call_cap")
     cap = int(os.environ.get(f"CROW_{kind.upper()}_CALL_CAP") or 0) or cap  # AFK nights raise it
     footer = RUN_FOOTER.format(cap=cap) if cap else "\n\n---\n"
-    return text.rstrip() + footer + crow_approval.RULE + "\n"
+    return text.rstrip() + footer + LANDING_RULE + "\n" + crow_approval.RULE + "\n"
 
 
 def transcript_tokens(path):
@@ -1669,3 +1674,56 @@ def link_profile_skills(claude_dir, home=None, engine=None):
     eng = os.path.join(engine, "skills")
     want = {s: src for s, src in skill_sources("skills", home, engine).items() if os.path.isdir(src)}
     return _sync_links(os.path.join(claude_dir, "skills"), want, [eng, user_modules_dir(home, engine)])
+
+
+LOGICS_REF = re.compile(r"(?<![A-Za-z0-9])(req|item|task|prod|adr|road)[_-](\d+)(?![0-9])")
+
+
+def _ref_pattern(ref):
+    m = LOGICS_REF.fullmatch(ref.strip())
+    if m:  # item_220 also matches the branch name item-220
+        return re.compile(rf"(?<![A-Za-z0-9]){m.group(1)}[_-]0*{int(m.group(2))}(?![0-9])")
+    return re.compile(rf"(?<![A-Za-z0-9]){re.escape(ref.strip())}(?![A-Za-z0-9])", re.I)
+
+
+def unlanded(repo, ref=""):
+    """Local branches holding commits that are not on the default branch (a cherry-picked copy counts as landed).
+    Each entry: branch, worktree (or ""), commits [(sha, subject)], refs (Logics ids the commits or branch name).
+    With ref, only branches whose name or unlanded commit messages name it. Work done there is not done until
+    it lands: a second session on the same item would build it again."""
+    def g(*args):
+        r = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, timeout=15)
+        return r.stdout if r.returncode == 0 else ""
+    base = g("symbolic-ref", "--short", "refs/remotes/origin/HEAD").strip()
+    base = base or next((b for b in ("main", "master") if g("rev-parse", "--verify", "-q", b).strip()), "")
+    if not base:
+        return []
+    trees, cur = {}, None
+    for line in g("worktree", "list", "--porcelain").splitlines():
+        if line.startswith("worktree "):
+            cur = line[9:]
+        elif line.startswith("branch refs/heads/"):
+            trees[line[18:]] = cur
+    want = _ref_pattern(ref) if ref else None
+    out = []
+    for br in g("for-each-ref", "--format=%(refname:short)", "refs/heads").split():
+        if br == base or base.endswith("/" + br):
+            continue
+        log = g("log", "--cherry-pick", "--right-only", "--no-merges", "--format=%h%x00%s%x00%b%x1e", f"{base}...{br}")
+        commits, text = [], br
+        for rec in filter(str.strip, log.split("\x1e")):
+            sha, subj, body = (rec.strip("\n").split("\x00") + ["", ""])[:3]
+            commits.append((sha, subj))
+            text += "\n" + subj + "\n" + body
+        if not commits or (want and not want.search(text)):
+            continue
+        refs = sorted({f"{k}_{int(n):03d}" for k, n in LOGICS_REF.findall(text)})
+        out.append({"branch": br, "worktree": trees.get(br, ""), "commits": commits, "refs": refs})
+    return out
+
+
+def unlanded_note(found, ref):
+    """One line per branch for a hand-off note or a refusal."""
+    return "\n".join(f"- {ref}: {len(f['commits'])} commits on branch `{f['branch']}` not on main"
+                     f"{' (worktree ' + f['worktree'] + ')' if f['worktree'] else ''}, last: {f['commits'][0][1]}"
+                     for f in found)

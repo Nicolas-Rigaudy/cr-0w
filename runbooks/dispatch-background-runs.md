@@ -7,14 +7,18 @@ Use when the user wants work done in project repos without opening a session the
 2. For each repo: `git config user.email` must match the scope identity in the registry,
    and `git status --short` must be checked. Uncommitted owner files get named in the prompt
    as "do not stage, commit, revert or stash".
-3. Pick the work from open threads or the repo's Logics backlog (`logics/backlog/item_*`).
-4. **One scope per run.** One bug or one acceptance-criteria group per run. Six bugs in one run read 15M tokens
+3. **Land before you dispatch.** `crow dispatch --logics <ref>` refuses when a branch already holds unlanded
+   commits for that ref (`crow_lib.unlanded`): run it in that worktree (`--cwd`) or merge the branch first.
+   `crow doctor` lists every such branch (check `unlanded`). A Logics doc closed on an unmerged branch made the hub
+   build item_220 and the inbox board pick twice (2026-12-08).
+4. Pick the work from open threads or the repo's Logics backlog (`logics/backlog/item_*`).
+5. **One scope per run.** One bug or one acceptance-criteria group per run. Six bugs in one run read 15M tokens
    (2026-11-16): each call re-reads everything the run has seen so far.
-5. **Capture the failure live first.** For a bug, the hub reproduces it and puts the failing state in the prompt:
+6. **Capture the failure live first.** For a bug, the hub reproduces it and puts the failing state in the prompt:
    log lines, API output, a zoom crop. A run that starts from evidence does not hunt.
-6. **Batch review rounds.** Collect every decision on the previous result in one AskUserQuestion round, then
+7. **Batch review rounds.** Collect every decision on the previous result in one AskUserQuestion round, then
    dispatch once. Each new round is a fresh run that re-reads the same context.
-7. **Pick the kind (it picks the model).** `mech` (Sonnet, $8, 60 min) for mechanical edits: cleanup, delete,
+8. **Pick the kind (it picks the model).** `mech` (Sonnet, $8, 60 min) for mechanical edits: cleanup, delete,
    rename, wiring, a flag, recordings. `task` (Opus, $25) for design and debugging. `review` for read-only review.
    `--model` overrides one run. The dispatch line prints the kind and model.
 

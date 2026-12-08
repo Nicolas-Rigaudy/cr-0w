@@ -211,6 +211,25 @@ def stale_worktrees(reg, mod):
     return check("worktrees", "ok", "no merged worktrees left behind")
 
 
+def unlanded_work(reg):
+    """Commits on a branch, not on main: the doc may say done while main says not started (double builds)."""
+    sys.path.insert(0, HERE)
+    import crow_lib
+    found = []
+    for p in reg["projects"]:
+        if p.get("layout") == "folder" or not p.get("path") or not os.path.isdir(os.path.join(p["path"], ".git")):
+            continue
+        for f in crow_lib.unlanded(p["path"]):
+            agent_tree = f["worktree"].startswith(p["path"].rstrip("/") + ".wt/")
+            if not f["refs"] and (p.get("scope") == "work" or not agent_tree):
+                continue  # work repos land by (squash) MR; flag Logics work and personal agent worktrees
+            refs = f" ({', '.join(f['refs'])})" if f["refs"] else ""
+            found.append(f"{p['name']}: {f['branch']}, {len(f['commits'])} commits not on main{refs}")
+    if found:
+        return check("unlanded", "warn", f"{len(found)} branches hold work that is not on main: land or drop it", found)
+    return check("unlanded", "ok", "every branch is landed on main")
+
+
 def data_repo():
     sys.path.insert(0, HERE)
     import crow_lib
@@ -277,7 +296,7 @@ def main(argv):
     reg = mod.load()
     acc = accounts_json()
     checks = [identity(reg), layouts(), accounts(acc), quota((acc or {}).get("default")), profiles(acc),
-              stale_worktrees(reg, mod), data_repo(), modules()]
+              stale_worktrees(reg, mod), unlanded_work(reg), data_repo(), modules()]
     ok = all(c["level"] != "fail" for c in checks)
     if argv:
         json.dump({"ok": ok, "checks": checks}, sys.stdout)

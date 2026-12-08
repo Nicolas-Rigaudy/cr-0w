@@ -186,6 +186,17 @@ def hub_session():
     return name, pid
 
 
+def unlanded_for(p, logics, task):
+    """Branches of this repo holding unlanded commits for the Logics ref (or the ids named in the task)."""
+    refs = [logics] if logics else sorted({f"{k}_{n}" for k, n in crow_lib.LOGICS_REF.findall(task)})
+    lines = []
+    for ref in refs:
+        found = crow_lib.unlanded(p["path"], ref) if p.get("path") and os.path.isdir(os.path.join(p["path"], ".git")) else []
+        if found:
+            lines.append(crow_lib.unlanded_note(found, ref))
+    return "\n".join(lines)
+
+
 def handoff(p, task, end_state, context, logics="", now=None):
     mission = crow_lib.ensure_mission(p["name"], end_state, logics, task)
     code = None
@@ -207,6 +218,10 @@ def handoff(p, task, end_state, context, logics="", now=None):
         lines += ["", f"Project: {code['name']}, code in {code['path']}. It is planned and built from this repo."]
     if context:
         lines += ["", f"Context from the hub: {context}"]
+    existing = "\n".join(filter(None, (unlanded_for(x, logics, task) for x in (code, p) if x)))
+    if existing:  # a branch already holds this work: continue it, never rebuild it from main
+        lines += ["", "Work already exists for this task on a branch that is not on main. Continue there "
+                  "(its worktree, or check the branch out), never rebuild it from main:", existing]
     docs = [Path(f).relative_to(ix["path"]).as_posix() for f in ix["instructions"]]
     names = [s["name"] for s in ix["skills"] + ix["commands"]]
     use = [f"follow {', '.join(docs)}"] if docs else []
@@ -228,6 +243,11 @@ def handoff(p, task, end_state, context, logics="", now=None):
         hub.append(f"Opening an MR/PR: use the `mr` skill (repo template, title validated first, owner assigned, ask which reviewer{rv}).")
     hub.append("Commits: `type[SCOPE]: message` (new|chg|fix, SCOPE = file kinds, uppercase, `/`-separated), no AI attribution.")
     hub.append(f"Worktrees: {ix['path']}.wt/<name>, never /tmp.")
+    if p.get("scope") == "work":
+        hub.append("Done means landed: the Logics doc stays open until the MR is merged.")
+    else:
+        hub.append("Done means landed: merge the branch into main (and push) before closing the Logics doc; "
+                   "a doc closed on an unmerged branch makes the hub build the work again.")
     hub.append(crow_approval.RULE)
     if p.get("scope") == "work":
         hub.append("Work repo: show each change before committing, ask before every push, never merge.")
@@ -274,6 +294,9 @@ def main():
         print(json.dumps(ix, indent=2)) if a.json else print_index(ix)
     elif a.cmd == "handoff":
         out, text = handoff(project(a.project, hub=True), a.task, a.end_state, a.context, a.logics)
+        if "not on main. Continue there" in text:
+            print("crow: warning: this work already has unlanded commits on a branch; the note says to continue there",
+                  file=sys.stderr)
         print(f"crow: hand-off note saved to {out}", file=sys.stderr)
         if a.for_cdx:
             rest = [l for l in text.splitlines() if l not in (f"Task: {a.task}", f"End state: {a.end_state}")]

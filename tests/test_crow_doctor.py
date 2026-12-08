@@ -193,3 +193,31 @@ def test_doctor_flags_a_skill_of_an_off_module(hub, tmp_path):
     prof = checks(run(hub, "crow-doctor", "--json"))["profiles"]
     assert "main: skill review linked but its module is off" in prof["details"]
     assert not any("wrap" in d for d in prof["details"])
+
+
+def branch_with_commit(repo, tree, branch, msg):
+    git("-C", str(repo), "worktree", "add", "-q", "-b", branch, str(tree))
+    (tree / "b.txt").write_text(msg)
+    git("-C", str(tree), "add", "b.txt")
+    git("-C", str(tree), "commit", "-q", "-m", msg)
+
+
+def test_doctor_flags_logics_work_left_on_an_unmerged_branch(hub, tmp_path):
+    home, _ = hub
+    repo = tmp_path / "app"
+    make_repo(repo, "me@example.org")
+    branch_with_commit(repo, tmp_path / "app.wt" / "lit", "item-220", "chg[TS]: item_220 lit table cache")
+    git("-C", str(repo), "branch", "mr-branch")  # no commit of its own: landed
+    registry(home, repo)
+    un = checks(run(hub, "crow-doctor", "--json"))["unlanded"]
+    assert un["level"] == "warn"
+    assert un["details"] == ["app: item-220, 1 commits not on main (item_220)"]
+
+
+def test_doctor_skips_plain_mr_branches_of_a_work_repo(hub, tmp_path):
+    home, _ = hub
+    repo = tmp_path / "app"
+    make_repo(repo, "me@example.org")
+    branch_with_commit(repo, tmp_path / "app.wt" / "fix", "fix/thing", "fix[PY]: thing")
+    registry(home, repo)  # scope work
+    assert checks(run(hub, "crow-doctor", "--json"))["unlanded"]["level"] == "ok"
