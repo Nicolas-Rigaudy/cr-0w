@@ -11,3 +11,4 @@ Nothing is copied into a profile, so a shared account never holds a copy.
 - `bin/crow-memory commit`: commit pending memory changes in `local/` (run it from `/wrap`).
 - A real, non-empty memory dir in a profile is never overwritten by `link`; migrate or move it first.
 - Not synced anywhere: `local/` has no remote. Add a private one if you want a backup.
+- A project first opened on one account gets a real memory dir there and stays private to it. `crow doctor` flags it as "memory not shared"; fix with `bin/crow-memory migrate <account>`, then `bin/crow-memory link <other account>`.

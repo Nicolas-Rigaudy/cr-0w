@@ -146,6 +146,10 @@ def profile_gaps(account, home, profiles):
             m = claude / "projects" / slug / "memory"
             if not (m.is_symlink() and m.resolve() == store / slug):
                 gaps.append(f"memory not linked: {slug}")
+    projects = claude / "projects"
+    for m in sorted(projects.glob("*/memory")) if projects.is_dir() else []:
+        if not m.is_symlink() and m.is_dir() and any(m.iterdir()):
+            gaps.append(f"memory not shared: {m.parent.name} (fix: crow-memory migrate {account})")
     try:
         settings = json.loads((claude / "settings.json").read_text())
     except (OSError, ValueError):
