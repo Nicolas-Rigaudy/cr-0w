@@ -53,3 +53,8 @@ Then remove the worktree and delete the branch with `git branch -D` after checki
 The main tree's `bin/` stays on its own branch, so new hub scripts are missing there until it is rebased: say so in the report.
 Before writing a registry entry for an account (tokens, identities), confirm the account with the owner or the existing keyring entry; a handoff prompt can name the wrong one.
 Sessions started before 2026-11-05 still drop a CROW_ACCOUNT equal to their own account: there run `env -u CDX_SESSION_NAME CROW_ACCOUNT=<acct> bin/crow handoff ...`. Archeotech-shell is planned and built from archeotech-dotfiles (registry `planning:`), and crow opens it there.
+
+## Closing a finished hand-off session
+- The repo session reports back through the `Report back:` line of its note (`cdx send <hub> --pid <launcher> --from <project>`). A note without it means the hub had no channel: read the session's wrap with `tmux capture-pane -p -t <tmux> -S -60`.
+- Stop it: find the claude pid under the cdx launcher pid from `cdx agents --json`, then `bin/crow-focus --pid <claude pid> --stop` (the launcher pid is refused).
+- Its mission stays `running` after the stop. Close it with a state event: `echo '{"mission":"<id>","type":"state","actor":"owner","data":{"from":"running","to":"done","reason":"..."}}' | bin/crow core append` (actor must be owner, core or run). Use it only when the owner asked to close it.
