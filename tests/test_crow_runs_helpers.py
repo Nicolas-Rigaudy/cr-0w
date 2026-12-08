@@ -1,4 +1,4 @@
-"""crow-runs leaves claude CLI calls and young helper processes out of the session list."""
+"""crow-runs leaves claude CLI calls, bundled tools and helper processes out of the session list."""
 import importlib.machinery
 import importlib.util
 import time
@@ -20,7 +20,7 @@ def cr(tmp_path, monkeypatch):
     return mod
 
 
-def _collect(cr, monkeypatch, procs, titles=None):
+def _collect(cr, monkeypatch, procs, titles=None, tmux=None, parents=None):
     monkeypatch.setattr(cr, "agent_procs", lambda proc="/proc": procs)
     monkeypatch.setattr(cr, "ledger", list)
     monkeypatch.setattr(cr, "running_runs", list)
@@ -29,7 +29,8 @@ def _collect(cr, monkeypatch, procs, titles=None):
     monkeypatch.setattr(cr, "session_titles", lambda: titles or {})
     monkeypatch.setattr(cr, "commits_since", lambda *a, **k: [])
     monkeypatch.setattr(cr.crow_term, "tmux_sessions_by_pid", dict)
-    monkeypatch.setattr(cr.crow_term, "tmux_session_for", lambda pid, panes: None)
+    monkeypatch.setattr(cr.crow_term, "tmux_session_for", lambda pid, panes: tmux)
+    monkeypatch.setattr(cr.crow_term, "ancestors", lambda pid, proc="/proc": [pid, *(parents or {}).get(pid, [])])
     monkeypatch.setattr(cr.crow_lib, "pending_prompt", lambda pid, meta: None)
     monkeypatch.setattr(cr.crow_lib, "cdx_agent_record", lambda *a: None)
     return [a["pid"] for a in cr.collect("7d")["agents"]]
@@ -79,3 +80,49 @@ def test_young_session_with_transcript_or_title_is_kept(cr, monkeypatch, tmp_pat
 
 def test_young_headless_run_is_kept(cr, monkeypatch, tmp_path):
     assert _collect(cr, monkeypatch, [_proc(tmp_path, 7003, ["claude", "-p", "--session-id", "r1"], 2)]) == [7003]
+
+
+VERSIONS = "/home/u/.local/share/claude/versions/2.1.337"
+
+
+def test_provider_comes_from_argv0(cr):
+    assert cr.provider_of("claude") == "claude"
+    assert cr.provider_of(VERSIONS) == "claude"
+    assert cr.provider_of("/usr/bin/codex") == "codex"
+    for tool in ("ugrep", "rg", "/usr/bin/ugrep", "bash"):
+        assert cr.provider_of(tool) is None, tool
+
+
+def _fake_proc(root, pid, argv, exe, cwd):
+    d = root / str(pid)
+    d.mkdir(parents=True)
+    (d / "cmdline").write_bytes(b"\0".join(a.encode() for a in argv) + b"\0")
+    (d / "environ").write_bytes(b"HOME=/home/u\0")
+    (d / "exe").symlink_to(exe)
+    (d / "cwd").symlink_to(cwd)
+
+
+def test_bundled_ugrep_is_not_an_agent(cr, tmp_path):
+    """Claude re-runs its own binary as ugrep/rg for the Grep tool: same exe, foreign argv[0]."""
+    proc = tmp_path / "proc"
+    _fake_proc(proc, 2320085, ["ugrep", "-G", "--ignore-files", "-E", "Passing|Failing|FAIL:"], VERSIONS, tmp_path)
+    _fake_proc(proc, 164308, [VERSIONS, "--session-id", "s1"], VERSIONS, tmp_path)
+    assert [p["pid"] for p in cr.agent_procs(str(proc))] == [164308]
+
+
+SESSION_TMUX = "crow-godot-isometric-cyberpun-111731"
+
+
+def test_helper_under_a_session_is_not_a_setup_row(cr, monkeypatch, tmp_path):
+    """A no-sid claude started from a session's Bash tool shares its crow- tmux: it is that session's helper."""
+    procs = [_proc(tmp_path, 164308, ["claude", "--session-id", "s1"], 600),
+             _proc(tmp_path, 2320085, ["claude"], 60)]
+    parents = {2320085: [2320000, 164308], 164308: [164300]}
+    assert _collect(cr, monkeypatch, procs, tmux=SESSION_TMUX, parents=parents) == [164308]
+
+
+def test_headless_setup_row_is_kept(cr, monkeypatch, tmp_path):
+    """A Nest session stuck on a first-run dialog: no sid, first agent of its crow- tmux."""
+    procs = [_proc(tmp_path, 7010, ["claude"], 60)]
+    assert _collect(cr, monkeypatch, procs, tmux=SESSION_TMUX, parents={7010: [7000]}) == [7010]
+    assert cr.collect("7d")["agents"][0]["state"] == "setup"
