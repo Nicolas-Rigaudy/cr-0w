@@ -57,8 +57,11 @@ describe.each(['gundam', 'catppuccin'])('ask boards side by side (item_381, %s)'
     expect((r.match(/role="radio" aria-checked="false" aria-label="Pick Option/g) ?? []).length).toBe(4)
     expect((r.match(/aria-label="Zoom Option/g) ?? []).length).toBe(4)
     expect(r).toContain('Click to zoom')
-    // AC3: selecting is the pick, no separate send button.
-    expect(r).not.toMatch(/>(Choose|Pick|Send)[^<]*<\/button>/)
+    // item_392: a comment per board, Approve and send waits for a pick, nothing else sends.
+    expect((r.match(/class="bcard can"/g) ?? []).length).toBe(4)
+    expect(r).toMatch(/disabled=""[^>]*>Approve and send<\/button>/)
+    expect(r).toContain('aria-label="General note"')
+    expect(r).not.toMatch(/>(Choose|Pick|Send|Undo)[^<]*<\/button>/)
     // Images of an ask come from the doc route, never from a mission artifact.
     expect(r).toContain('data:image/svg+xml')
     expect(r).toContain('width%3D%222000%22')
@@ -91,10 +94,28 @@ describe.each(['gundam', 'catppuccin'])('ask boards side by side (item_381, %s)'
     expect(r).toContain('class="bstage done"')
     expect(r).toContain('class="bdone" role="status"')
     expect(r).not.toContain('aria-label="Pick Option')
-    expect(r).not.toContain('Note (optional)')
+    expect(r).not.toContain('Comment on')
+    expect(r).not.toContain('Approve and send')
     expect(r).toContain('Boards stay open to zoom.')
   })
 
+})
+
+describe('an open board ask (item_392)', () => {
+  it('gives each board a comment field and marks the selected card, with no send on the stage', async () => {
+    at(1440)
+    const src = fixtureSource()
+    const r = (await src.inbox()).find((x) => x.id === ID)!
+    const q = (await src.askQuestion!('20261204-home-hero'))!
+    const d = askDesignOf(r, q.choices!, q.recommended)
+    const v = { picked: ['2'], notes: { '2': 'thinner bar' }, other: false, otherText: '', note: '' }
+    const pick = { v, busy: false, err: '', ready: true, select() {}, noteFor() {} } as unknown as Parameters<typeof BoardStage>[0]['pick']
+    const html = render(<BoardStage r={r} d={d} q={q} pick={pick} phone={false} />)
+    expect((html.match(/aria-label="Comment on Option/g) ?? []).length).toBe(4)
+    expect(html).toContain('value="thinner bar"')
+    expect((html.match(/PICKED/g) ?? []).length).toBe(1)
+    expect(html).not.toContain('Approve and send')
+  })
 })
 
 describe('the answered view (item_381)', () => {

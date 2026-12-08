@@ -1,55 +1,51 @@
 import { describe, expect, it } from 'vitest'
-import { hold, isDue, left, note, other, otherText, select, START, undo, WINDOW } from './boardPick'
+import { cardsOf, ready } from './askCards'
+import { note, noteFor, other, otherText, select, START } from './boardPick'
 
-describe('board pick window', () => {
-  it('arms on select and sends after the window', () => {
-    const s = select(START, '2', false, 1000)
-    expect(s.cards.picked).toEqual(['2'])
-    expect(s.due).toBe(1000 + WINDOW)
-    expect(isDue(s, 1000 + WINDOW - 1)).toBe(false)
-    expect(isDue(s, 1000 + WINDOW)).toBe(true)
-    expect(left(s, 1000 + WINDOW / 2)).toBeCloseTo(0.5)
+const choices = [
+  { id: '1', label: 'Quiet' },
+  { id: '2', label: 'Top bar' },
+  { id: '3', label: 'Rail' },
+]
+
+describe('board pick (item_392)', () => {
+  it('selecting a card marks the pick and sends nothing on its own', () => {
+    const s = select(START, '2', false)
+    expect(s.picked).toEqual(['2'])
+    expect(ready(cardsOf(s, choices, true))).toBe(true)
+    expect(Object.keys(s)).not.toContain('due')
   })
 
-  it('swaps the pick and restarts the window', () => {
-    const a = select(START, '1', false, 0)
-    const b = select(a, '3', false, 2000)
-    expect(b.cards.picked).toEqual(['3'])
-    expect(b.due).toBe(2000 + WINDOW)
+  it('swaps the pick in single mode and keeps it on a second click', () => {
+    const a = select(START, '1', false)
+    expect(select(a, '3', false).picked).toEqual(['3'])
+    expect(select(a, '1', false).picked).toEqual(['1'])
   })
 
-  it('keeps the pick on a second click of the same board', () => {
-    const a = select(START, '2', false, 0)
-    expect(select(a, '2', false, 500).cards.picked).toEqual(['2'])
+  it('toggles in multi mode', () => {
+    const a = select(select(START, '1', true), '3', true)
+    expect(a.picked).toEqual(['1', '3'])
+    expect(select(a, '1', true).picked).toEqual(['3'])
   })
 
-  it('undo clears the pick, keeps the note and disarms', () => {
-    const a = note(select(START, '2', false, 0), 'tighter')
-    const u = undo(a)
-    expect(u.cards.picked).toEqual([])
-    expect(u.cards.note).toBe('tighter')
-    expect(u.due).toBeUndefined()
-    expect(isDue(u, 99999)).toBe(false)
+  it('keeps a comment per board and sends it with its pick', () => {
+    const s = note(noteFor(noteFor(select(START, '2', false), '2', 'thinner bar'), '1', 'nice spacing'), 'go')
+    const c = cardsOf(s, choices, true)
+    expect(c.picks).toEqual([{ option: 2, note: 'thinner bar' }])
+    // A comment on a board left unpicked joins the general note.
+    expect(c.note).toBe('A Quiet: nice spacing; go')
   })
 
-  it('holds while the note has focus and restarts on blur', () => {
-    const a = hold(select(START, '1', false, 0), true, 100)
-    expect(isDue(a, 10000)).toBe(false)
-    const b = hold(a, false, 5000)
-    expect(b.due).toBe(5000 + WINDOW)
-    expect(isDue(b, 5000 + WINDOW)).toBe(true)
+  it('keeps comments when the pick swaps', () => {
+    const s = select(noteFor(select(START, '1', false), '1', 'keep'), '2', false)
+    expect(s.notes['1']).toBe('keep')
+    expect(select(s, '1', false).picked).toEqual(['1'])
   })
 
-  it('a note alone does not arm', () => {
-    const a = note(START, 'x')
-    expect(a.due).toBeUndefined()
-    expect(hold(a, false, 10).due).toBeUndefined()
-  })
-
-  it('Other arms only once it has text', () => {
-    const a = other(START, false, 0)
-    expect(a.due).toBeUndefined()
-    const b = otherText(a, 'none fit', 100)
-    expect(b.due).toBe(100 + WINDOW)
+  it('is not ready with nothing picked, nor with Other and no text', () => {
+    expect(ready(cardsOf(note(START, 'x'), choices, true))).toBe(false)
+    const o = other(START, false)
+    expect(ready(cardsOf(o, choices, true))).toBe(false)
+    expect(ready(cardsOf(otherText(o, 'none fit'), choices, true))).toBe(true)
   })
 })

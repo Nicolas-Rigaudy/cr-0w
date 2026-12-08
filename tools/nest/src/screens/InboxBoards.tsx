@@ -10,8 +10,9 @@ import type { useBoardPick } from '../ui/boardPick'
 import './InboxBoards.css'
 
 // The boards of the Inbox reader (item_381, split out of Inbox.tsx). A crow ask's boards
-// show side by side; clicking an image zooms it, selecting a board's header or its zoom tab
-// is the pick, sent after a short window with Undo. An answered ask shows its decision.
+// show side by side; clicking an image zooms it, selecting a board's card marks the pick
+// (item_392), each board takes a comment, and Approve and send in the reader's bar sends it.
+// The zoom tabs only move between boards. An answered ask shows its decision.
 // A mission design review keeps its letter pick; its image zooms too.
 
 export type BoardPick = ReturnType<typeof useBoardPick>
@@ -29,7 +30,7 @@ const name = (d: Design, l: string) => `Option ${l}${d.label(l) ? `, ${d.label(l
 
 // ---- crow ask boards ----
 
-interface Decided { letters: string[]; other?: string; note?: string; at?: string; surface?: string; delivery?: string }
+interface Decided { letters: string[]; notes?: string[]; other?: string; note?: string; at?: string; surface?: string; delivery?: string }
 
 // decidedOf reads the answer: the one just sent here first, else the ask's own record.
 // A row answered with no record loaded yet still reads as answered.
@@ -37,9 +38,10 @@ function decidedOf(d: Design, r: InboxItem, q: GateQuestion | undefined, pick: B
   const letterOf = (id: string) => d.letters.find((l) => d.choice?.(l) === id)
   const sent = pick?.sent
   const a: GateAnswer | undefined = sent
-    ? { picks: sent.cards.picks.map((p) => String(p.option)), other: sent.cards.other || undefined, note: sent.cards.note || undefined, at: sent.at, surface: 'nest' }
+    ? { picks: sent.cards.picks.map((p) => String(p.option)), notes: sent.cards.picks.map((p) => p.note ?? ''), other: sent.cards.other || undefined, note: sent.cards.note || undefined, at: sent.at, surface: 'nest' }
     : q?.answer
-  if (a) return { ...a, letters: a.picks.flatMap((id) => letterOf(id) ?? []) }
+  // A comment stays with its board: "A: comment".
+  if (a) return { ...a, letters: a.picks.flatMap((id) => letterOf(id) ?? []), notes: a.picks.flatMap((id, n) => { const l = letterOf(id); const t = a.notes?.[n]?.trim(); return l && t ? [`${l}: ${t}`] : [] }) }
   return r.state !== 'open' ? { letters: [], at: r.answered ?? undefined } : undefined
 }
 
@@ -52,8 +54,8 @@ export function BoardStage({ r, d, q, pick, phone }: { r: InboxItem; d: Design; 
   const done = decidedOf(d, r, q, pick)
   const multi = !!q?.multi
   const can = !phone && !done && r.state === 'open' && !!pick && !!d.choice
-  // PICKED only while the pick can still be undone; once sent the board reads CHOSEN.
-  const mine = (l: string) => { const c = d.choice?.(l); return !done && !!c && !!pick && pick.v.cards.picked.includes(c) }
+  // PICKED until it is sent; once sent the board reads CHOSEN.
+  const mine = (l: string) => { const c = d.choice?.(l); return !done && !!c && !!pick && pick.v.picked.includes(c) }
   const chosen = (l: string) => !!done?.letters.includes(l)
   const select = (l: string) => { const c = d.choice?.(l); if (can && c) pick!.select(c, multi) }
   // The phone shows one board under a letter segment (board-A, panel 5).
@@ -84,7 +86,8 @@ export function BoardStage({ r, d, q, pick, phone }: { r: InboxItem; d: Design; 
             </>
           )
           return (
-            <article key={l} className={`bcard${on ? ' on' : ''}${dim ? ' dim' : ''}`}>
+            <article key={l} className={`bcard${on ? ' on' : ''}${dim ? ' dim' : ''}${can ? ' can' : ''}`}
+              onClick={can ? (e) => { if (!(e.target as HTMLElement).closest('button, input, textarea, a')) select(l) } : undefined}>
               {can
                 ? <button type="button" className="bhead" role={multi ? 'checkbox' : 'radio'} aria-checked={mine(l)} disabled={pick!.busy} onClick={() => select(l)}
                     aria-label={`Pick ${name(d, l)}`}>{head}</button>
@@ -94,16 +97,17 @@ export function BoardStage({ r, d, q, pick, phone }: { r: InboxItem; d: Design; 
                 {img && <span className="bhint">{phone ? 'Tap to zoom' : 'Click to zoom'}</span>}
               </button>
               {d.note(l) && <p className="bnote">{d.note(l)}</p>}
+              {can && <Comment d={d} l={l} pick={pick!} />}
             </article>
           )
         })}
       </div>
-      {can && <PickFoot d={d} q={q} pick={pick!} />}
+      {can && <PickFoot q={q} pick={pick!} />}
       {!done && phone && <p className="bph">Visual picks happen on the laptop. Open this ask there to choose.</p>}
       {done && <p className="bph">Boards stay open to zoom.</p>}
       {zoom && (
         <BoardZoom d={d} url={url} at={zoom} go={setZoom} onClose={() => setZoom(undefined)}
-          mark={(l) => mine(l) || chosen(l)} select={can ? select : undefined} pick={can ? pick : undefined} />
+          mark={(l) => mine(l) || chosen(l)} select={can ? select : undefined} pick={can ? pick : undefined} multi={multi} />
       )}
     </div>
   )
@@ -124,6 +128,7 @@ function Banner({ d, done }: { d: Design; done: Decided }) {
       <div className="bdt">
         <b>{what}</b>
         <span className="sm">{[how, sent].filter(Boolean).join(' · ')}</span>
+        {done.notes?.map((t) => <span key={t} className="bq">“{t}”</span>)}
         {done.other && <span className="bq">“{done.other}”</span>}
         {done.note && <span className="bq">“{done.note}”</span>}
       </div>
@@ -131,48 +136,40 @@ function Banner({ d, done }: { d: Design; done: Decided }) {
   )
 }
 
-// Under the boards: None of these, the note, and the pick bar with its countdown and Undo.
-function PickFoot({ d, q, pick }: { d: Design; q?: GateQuestion; pick: BoardPick }) {
-  const s = pick.v.cards
+// A board's own comment: sent with its pick, or with the general note if left unpicked.
+function Comment({ d, l, pick }: { d: Design; l: string; pick: BoardPick }) {
+  const c = d.choice?.(l)
+  if (!c) return null
+  return <input className="inote bcm" placeholder={`Comment on ${l} (optional)`} aria-label={`Comment on ${name(d, l)}`} disabled={pick.busy}
+    value={pick.v.notes[c] ?? ''} onChange={(e) => pick.noteFor(c, e.target.value)} />
+}
+
+// Under the boards: None of these and a send error. The general note and Approve and send
+// sit in the reader's bar.
+function PickFoot({ q, pick }: { q?: GateQuestion; pick: BoardPick }) {
+  const s = pick.v
   const multi = !!q?.multi
+  if (!q?.other && !pick.err) return null
   return (
     <div className="bfoot">
       {q?.other && (
         <div className="bother">
           <button type="button" className={`btn${s.other ? ' p' : ''}`} role={multi ? 'checkbox' : 'radio'} aria-checked={s.other} disabled={pick.busy} onClick={() => pick.other(multi)}>None of these</button>
           {s.other && <input className="inote" placeholder="Your answer" aria-label="Other answer" disabled={pick.busy} value={s.otherText}
-            onChange={(e) => pick.otherText(e.target.value)} onFocus={() => pick.hold(true)} onBlur={() => pick.hold(false)} />}
+            onChange={(e) => pick.otherText(e.target.value)} />}
         </div>
       )}
-      <input className="inote" placeholder="Note (optional), sent with the choice" aria-label="Note" disabled={pick.busy} value={s.note}
-        onChange={(e) => pick.note(e.target.value)} onFocus={() => pick.hold(true)} onBlur={() => pick.hold(false)} />
-      <PickBar d={d} pick={pick} />
       {pick.err && <div className="err" role="alert">{pick.err}</div>}
     </div>
   )
 }
 
-function PickBar({ d, pick }: { d: Design; pick: BoardPick }) {
-  const s = pick.v
-  if (s.due === undefined && !pick.busy) return null
-  const letters = d.letters.filter((l) => { const c = d.choice?.(l); return !!c && s.cards.picked.includes(c) })
-  const what = [...letters.map((l) => `${l} · ${d.label(l) ?? `Option ${l}`}`), ...(s.cards.other ? ['None of these'] : [])].join(' + ')
-  const secs = Math.max(1, Math.ceil(pick.left * 3))
-  const when = pick.busy ? 'sending…' : s.held ? 'waits while you type' : `sends in ${secs} s`
-  return (
-    <div className="bbar" role="status" aria-live="polite">
-      <span className="bbt"><b>Picked {what}</b> <span className="sm">{when}</span></span>
-      <span className="bprog" aria-hidden="true"><i style={{ width: `${(pick.busy ? 0 : pick.left) * 100}%` }} /></span>
-      <button type="button" className="btn" onClick={pick.undo} disabled={pick.busy}>Undo</button>
-    </div>
-  )
-}
-
-// One board at a time, full screen: letter tabs (a tab picks while the ask is open), arrows,
-// Fit and 1:1 with a drag to pan, label and description in the footer (board-A, panel 1).
-function BoardZoom({ d, url, at, go, onClose, mark, select, pick }: {
+// One board at a time, full screen: letter tabs and arrows move between boards, Fit and 1:1
+// with a drag to pan. While the ask is open the footer selects this board, takes its comment
+// and offers Approve and send (item_392).
+function BoardZoom({ d, url, at, go, onClose, mark, select, pick, multi }: {
   d: Design; url: (l: string) => string | undefined; at: string; go: (l: string) => void; onClose: () => void
-  mark: (l: string) => boolean; select?: (l: string) => void; pick?: BoardPick
+  mark: (l: string) => boolean; select?: (l: string) => void; pick?: BoardPick; multi?: boolean
 }) {
   const [one, setOne] = useState(false)
   const pan = usePan(one)
@@ -189,11 +186,11 @@ function BoardZoom({ d, url, at, go, onClose, mark, select, pick }: {
     <div className="imgv bz" role="dialog" aria-modal="true" aria-label={`Boards, ${name(d, at)}`}>
       <div className="imgv-bar">
         <button type="button" className="btn imgv-x" onClick={onClose} aria-label="Close">✕</button>
-        <div className="bz-tabs" role={select ? 'radiogroup' : 'tablist'} aria-label={select ? 'Pick a board' : 'Boards'}>
+        <div className="bz-tabs" role="tablist" aria-label="Boards">
           {d.letters.map((l) => (
-            <button key={l} type="button" role={select ? 'radio' : 'tab'} aria-checked={select ? mark(l) : undefined} aria-selected={select ? undefined : l === at}
-              className={`${l === at ? 'at' : ''}${mark(l) ? ' on' : ''}`} disabled={!!pick?.busy}
-              onClick={() => { setOne(false); go(l); select?.(l) }} aria-label={select ? `Pick ${name(d, l)}` : name(d, l)}>
+            <button key={l} type="button" role="tab" aria-selected={l === at}
+              className={`${l === at ? 'at' : ''}${mark(l) ? ' on' : ''}`}
+              onClick={() => { setOne(false); go(l) }} aria-label={`${name(d, l)}${mark(l) ? ', picked' : ''}`}>
               {l}{mark(l) && <span aria-hidden="true"> ✓</span>}
             </button>
           ))}
@@ -216,9 +213,17 @@ function BoardZoom({ d, url, at, go, onClose, mark, select, pick }: {
       <div className="bz-foot">
         <b className="bl">{at}</b>
         <span className="bz-t"><b>{d.label(at) ?? `Option ${at}`}</b>{at === d.recommend && <span className="btag rec">RECOMMENDED</span>}{d.note(at) && <span className="sm">{d.note(at)}</span>}</span>
-        {pick && <PickBar d={d} pick={pick} />}
         <span className="num bz-n">{n + 1} / {d.letters.length}</span>
       </div>
+      {pick && select && (
+        <div className="bz-pick">
+          <button type="button" className={`btn${mark(at) ? ' on' : ''}`} role={multi ? 'checkbox' : 'radio'} aria-checked={mark(at)} disabled={pick.busy}
+            onClick={() => select(at)}>{mark(at) ? `✓ ${at} picked` : `Pick ${at}`}</button>
+          <Comment d={d} l={at} pick={pick} />
+          <button type="button" className="btn p" disabled={pick.busy || !pick.ready} aria-busy={pick.busy}
+            onClick={() => void pick.approve()}>{pick.busy ? 'Sending…' : 'Approve and send'}</button>
+        </div>
+      )}
     </div>,
     document.body,
   )

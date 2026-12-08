@@ -689,6 +689,8 @@
 [data-theme='gundam'] .ib-g .opt .tag { border: 0; border-radius: 0; padding: 2px 8px; background: var(--fg); color: var(--panel); font: 700 12px var(--font-num); text-transform: uppercase; }
 [data-theme='gundam'] .ib-g .opt:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 [data-theme='gundam'] .ib-g .foot { gap: 12px; padding-top: 4px; }
+/* Board asks (item_392): the note and Approve and send stay in view while the boards scroll. */
+[data-theme='gundam'] .ib-g:not(.ph) .read:has(> .bstage) .foot { position: sticky; bottom: -16px; z-index: 3; margin: 0 -20px -16px; padding: 12px 20px 16px; background: var(--panel-solid); border-top: 1px solid var(--line-2); }
 [data-theme='gundam'] .ib-g .inote {
   height: 44px; padding: 0 16px; border: 0; border-radius: 0; background: var(--row); box-shadow: inset 0 -1px 0 var(--line-2);
   font: 400 15px var(--font-body); color: var(--fg);
@@ -763,7 +765,8 @@
 [data-theme='gundam'] .ib-g .bdt b { font: 700 18px var(--font-head); color: var(--fg); }
 [data-theme='gundam'] .ib-g .bdt .sm { font: 400 14px var(--font-num); color: var(--sub); }
 [data-theme='gundam'] .ib-g .bq { font: 400 15px var(--font-body); }
-[data-theme='gundam'] .ib-g .bbar, [data-theme='gundam'] .bz .bbar { border: 0; border-radius: 0; clip-path: var(--clip-btn); background: var(--row); box-shadow: inset 0 0 0 1px var(--accent); }
+[data-theme='gundam'] .bz-pick { border-top: 1px solid var(--line-2); }
+[data-theme='gundam'] .bz-pick .btn.on { background: var(--accent); color: var(--accent-ink); }
 [data-theme='gundam'] .ib-g .bbt b, [data-theme='gundam'] .bz .bbt b { font: 700 15px var(--font-head); }
 [data-theme='gundam'] .ib-g .bbt .sm, [data-theme='gundam'] .bz .bbt .sm { font: 400 13px var(--font-num); color: var(--sub); }
 [data-theme='gundam'] .bz-tabs button { border: 0; border-radius: 0; background: var(--row); font: 700 15px var(--font-num); color: var(--dim); }

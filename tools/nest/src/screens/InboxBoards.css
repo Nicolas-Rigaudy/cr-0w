@@ -1,4 +1,4 @@
-/* Ask boards in the Inbox reader (item_381): boards side by side, the pick window bar,
+/* Ask boards in the Inbox reader (item_381): boards side by side, comments per board, the zoom pick row,
    the answered banner and the one-board zoom. Components only; theme looks live in themes/. */
 
 .bstage { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
@@ -46,11 +46,10 @@ button.bhead:disabled { cursor: default; }
 .bother { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .bother .inote { flex: 1; min-width: 200px; }
 
-.bbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 't u' 'p p'; align-items: center; gap: 6px 10px; padding: 8px 10px; background: var(--panel-solid); border: 1px solid var(--accent); border-radius: var(--r-card); }
-.bbt { grid-area: t; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bbar .btn { grid-area: u; }
-.bprog { grid-area: p; display: block; height: 3px; background: var(--line); overflow: hidden; }
-.bprog i { display: block; height: 100%; background: var(--accent); transition: width 0.1s linear; }
+/* A board's comment sits under its image; a click anywhere on an open card selects it. */
+.bcard.can { cursor: pointer; }
+.bcard.can:hover:not(.on) { border-color: var(--sub); }
+.bcm { width: 100%; box-sizing: border-box; cursor: text; }
 
 /* Zoom: one board at a time over the page. */
 .bz .imgv-bar { flex-wrap: wrap; }
@@ -66,11 +65,14 @@ button.bhead:disabled { cursor: default; }
 .bz-foot { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-top: 1px solid var(--line); background: var(--panel-solid); }
 .bz-t { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .bz-t .sm { flex-basis: 100%; white-space: normal; }
-.bz-foot .bbar { flex: 0 1 360px; }
+/* Zoom pick row: select this board, its comment, Approve and send. */
+.bz-pick { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-top: 1px solid var(--line); background: var(--panel-solid); }
+.bz-pick .bcm { flex: 1; min-width: 160px; width: auto; }
+.bz-pick .btn.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .bz-n { flex: none; color: var(--sub); }
 
 @media (max-width: 699px) {
   .bgrid, .bgrid.n2 { grid-template-columns: minmax(0, 1fr); }
   .bz-foot { flex-wrap: wrap; }
-  .bz-foot .bbar { flex-basis: 100%; }
+  .bz-pick { flex-wrap: wrap; }
 }

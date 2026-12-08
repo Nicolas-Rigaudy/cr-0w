@@ -204,8 +204,8 @@ function useInbox(raw: Snapshot, refresh: () => Promise<void>) {
   // A crow ask with images shows them on the same stage (item_350), answered with its cards.
   const design = plain ?? (q && isAsk(q) && isAskBoards(q) ? askDesignOf(q, opts.choices, opts.q?.recommended) : undefined)
   const a = useAnswer(q, inbox, missions, refresh, design ? undefined : ua)
-  // A board ask is answered by selecting a board (item_381): the pick sends after a short
-  // window. The reader stays on the ask, now under Done today, with its decision.
+  // A board ask (item_392): select a card, comment per board, Approve and send. The reader
+  // stays on the ask, now under Done today, with its decision.
   const boards = !!q && !!design && !plain
   const pick = useBoardPick(boards ? q!.id : undefined, opts.choices, async (c) => {
     try {
@@ -414,7 +414,20 @@ function Answer({ i }: { i: I }) {
   const r = p.item
   if (!answerable(item, i.a.mission)) return null
   // A board ask is answered on its boards (item_381); only Hide stays here.
-  if (i.boards) return r.state === 'open' ? <div className="btnrow"><button type="button" className="btn x hide" onClick={() => i.hide(r)} disabled={i.pick.busy}>Hide</button></div> : null
+  // A board ask (item_392): the general note, then Approve and send once a board is picked.
+  if (i.boards) {
+    if (r.state !== 'open' || i.pick.sent) return null
+    return (
+      <>
+        <BoardNote i={i} />
+        <div className="btnrow">
+          <BoardSum i={i} />
+          <button type="button" className="btn p" onClick={() => void i.pick.approve()} disabled={i.pick.busy || !i.pick.ready} aria-busy={i.pick.busy}>{i.pick.busy ? 'Sending…' : 'Approve and send'}</button>
+          <button type="button" className="btn x hide" onClick={() => i.hide(r)} disabled={i.pick.busy}>Hide</button>
+        </div>
+      </>
+    )
+  }
   if (i.cardMode) {
     return (
       <div className="btnrow">
@@ -795,6 +808,16 @@ export function AskCardList({ q, choices, s, set, busy }: {
 }
 
 // The footer line of the cards: "4 picked · 2 notes · general note".
+// What a board ask will send: the picks, comment count and the general note.
+function BoardSum({ i }: { i: I }) {
+  const g = useContext(Gd)
+  const parts = i.pick.ready ? summaryOf(i.pick.answer) : ['Select a board to pick it']
+  return <span className="asum sm num">{g ? joined(parts) : parts.join(' · ')}</span>
+}
+function BoardNote({ i }: { i: I }) {
+  return <input className="inote" placeholder="General note (optional), sent with the pick" aria-label="General note"
+    value={i.pick.v.note} onChange={(e) => i.pick.note(e.target.value)} disabled={i.pick.busy} />
+}
 function CardSum({ i }: { i: I }) {
   const g = useContext(Gd)
   const parts = summaryOf(i.answer)
@@ -856,8 +879,14 @@ export function actionsOf(i: I): { main: Act[]; more: Act[] } {
   }
   if (p.kind === 'prompt') return { main: [{ key: 'open', label: 'Open', tone: i.prompt.agent ? undefined : 'p', href: workHref(p.item) }], more: [] }
   const item = i.a.item
-  // A board ask has no answer button: selecting a board is the pick (item_381).
-  if (i.boards) return { main: [], more: item ? [{ key: 'hide', label: 'Hide', tone: 'x', run: () => i.hide(p.item) }] : [] }
+  // A board ask (item_392): selecting a card marks the pick, Approve and send sends it.
+  if (i.boards) {
+    const open = p.item.state === 'open' && !i.pick.sent
+    return {
+      main: open ? [{ key: 'approve', label: i.pick.busy ? 'Sending…' : 'Approve and send', tone: 'p', run: () => void i.pick.approve(), off: !i.pick.ready }] : [],
+      more: item && open ? [{ key: 'hide', label: 'Hide', tone: 'x', run: () => i.hide(p.item) }] : [],
+    }
+  }
   // A crow ask or an AFK decision has no mission: it answers through /api/asks or /api/decisions.
   if (!answerable(item, i.a.mission)) return { main: [], more: [] }
   const hide: Act[] = p.item.state === 'open' ? [{ key: 'hide', label: 'Hide', tone: 'x', run: () => i.hide(p.item) }] : []
@@ -985,13 +1014,15 @@ function GReader({ i, back }: { i: I; back?: () => void }) {
         {i.said && <div className="err" role="alert">{i.said}</div>}
         {i.a.newer && <div className="stale" role="alert"><b>THE MISSION MOVED ON, NOW V{i.a.mission?.version}</b><span className="sm">Your text is kept.</span></div>}
         {p.kind === 'mail' && <ReplyBox m={i.mail} />}
+        {p.kind === 'ask' && i.boards && p.item.state === 'open' && !i.pick.sent && <BoardNote i={i} />}
         {p.kind === 'ask' && i.a.item && !i.cardMode && !i.boards && (
           <input className="inote" placeholder={i.docMode ? 'General note (optional)' : 'Change or note (optional)'} aria-label={i.docMode ? 'General note' : 'Change or note'}
             value={i.a.text} onChange={(e) => i.a.setText(e.target.value)} disabled={i.a.busy} />
         )}
         <div className="btnrow">
           {i.cardMode && <CardSum i={i} />}
-          {main.map((a) => <ActBtn key={a.key} a={a} busy={i.a.busy} />)}
+          {i.boards && main.length > 0 && <BoardSum i={i} />}
+          {main.map((a) => <ActBtn key={a.key} a={a} busy={i.boards ? i.pick.busy : i.a.busy} />)}
           <GRoute i={i} />
         </div>
       </div>
