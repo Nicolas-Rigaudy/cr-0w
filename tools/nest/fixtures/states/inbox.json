@@ -149,6 +149,46 @@
     "answered": null
   },
   {
+    "id": "ask/20261109-now-block",
+    "mission": "",
+    "kind": "ask",
+    "project": "cr-0w",
+    "type": "needs-input",
+    "source": "ask",
+    "ask": "Desk: strip or Now block? Two layouts for the top of the Desk.",
+    "verbs": [
+      "answer"
+    ],
+    "blocking": false,
+    "artifacts": [
+      "/home/owner/.local/state/crow/asks/20261109-now-block/01-strip.png",
+      "/home/owner/.local/state/crow/asks/20261109-now-block/02-now-block.png"
+    ],
+    "state": "open",
+    "created": "2026-11-09T15:40:00+01:00",
+    "answered": null
+  },
+  {
+    "id": "ask/20261109-rail-density",
+    "mission": "",
+    "kind": "ask",
+    "project": "cr-0w",
+    "type": "needs-input",
+    "source": "ask",
+    "ask": "Rail density: which board? Two densities for the kind rail.",
+    "verbs": [
+      "answer"
+    ],
+    "blocking": false,
+    "artifacts": [
+      "/home/owner/.local/state/crow/asks/20261109-rail-density/01-compact.png",
+      "/home/owner/.local/state/crow/asks/20261109-rail-density/02-labelled.png"
+    ],
+    "state": "answered",
+    "created": "2026-11-09T11:02:00+01:00",
+    "answered": "2026-11-09T13:21:00+01:00"
+  },
+  {
     "id": "ask/20261204-weekly-slide",
     "mission": "",
     "kind": "ask",

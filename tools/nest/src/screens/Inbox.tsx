@@ -1,6 +1,6 @@
 import { createContext, Fragment, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ApiError } from '../data/api'
-import { answerOf, askDesignOf, designOf, docsOf, doneToday, readingText, type RowDoc, inboxTag, isAskBoards, isDesign, isFyi, kindOf, kindWord, KINDS, type AnswerRow, type Design, type InboxKind } from '../data/inbox'
+import { answerOf, askDesignOf, designOf, docsOf, doneToday, readingText, type RowDoc, inboxTag, isAskBoards, isDesign, isFyi, kindOf, kindWord, KINDS, type AnswerRow, type InboxKind } from '../data/inbox'
 import { dispatchOf, type Agent, type AskAnswer, type LiveReply, type Mail, type MailThread } from '../data/live'
 import { promptOf, useMarkAnswered } from '../data/answered'
 import { agentOf } from '../data/deskPanes'
@@ -21,7 +21,8 @@ import { Sep } from '../ui/Sep'
 import { Sheet, type Confirm } from '../ui/Sheet'
 import { useTheme } from '../ui/theme'
 import { useMedia } from '../ui/useMedia'
-import { ImageViewer } from '../ui/ImageViewer'
+import { useBoardPick } from '../ui/boardPick'
+import { BoardStage, GStage, Stage } from './InboxBoards'
 import { TAG_ICON } from '../ui/WorkList'
 
 // Inbox (item_223 and item_191, board 223-B approved 2026-11-25): everything that waits on
@@ -178,16 +179,21 @@ function useInbox(raw: Snapshot, refresh: () => Promise<void>) {
   // such as `w:session:<pid>` opens a waiting prompt.
   const [linked] = useState(() => {
     const id = new URLSearchParams(globalThis.location?.search ?? '').get('item')
-    return id ? rows.find((r) => r.key === id || (r.kind === 'ask' && r.item.id === id))?.key : undefined
+    if (!id) return undefined
+    // An answered board ask opens its decision (item_381).
+    const ans = doneToday(inbox, snap.now).find((r) => r.id === id && isAskBoards(r))
+    return rows.find((r) => r.key === id || (r.kind === 'ask' && r.item.id === id))?.key ?? (ans && `q:${ans.id}`)
   })
   const [open, setOpen] = useState(!!linked)
   const [choice, setChoice] = useState<string | undefined>()
   const shown = filter === 'all' ? rows : rows.filter((r) => kindOf(r) === filter)
   const done = filter === 'all' ? doneToday(inbox, snap.now) : []
+  // An answered board ask stays readable (item_381): its done row opens the decision.
+  const decided: AnswerRow[] = done.filter(isAskBoards).map((r) => ({ key: `q:${r.id}`, kind: 'ask', at: r.answered!, item: r }))
   const fyis = inbox.filter(isFyi)
   const count = (k: InboxKind) => rows.filter((r) => kindOf(r) === k).length
   const [sel, setSelRaw] = useState<string | undefined>(linked ?? shown[0]?.key)
-  const picked = shown.find((r) => r.key === sel) ?? shown[0]
+  const picked = shown.find((r) => r.key === sel) ?? decided.find((r) => r.key === sel) ?? shown[0]
   const q = picked?.kind === 'ask' ? picked.item : undefined
   const qs = useQuestions(q)
   // A design review offers its option letters (item_211); other rows their version questions.
@@ -197,14 +203,25 @@ function useInbox(raw: Snapshot, refresh: () => Promise<void>) {
     : q ? optionsOf(qs, q) : { choices: [] }
   // A crow ask with images shows them on the same stage (item_350), answered with its cards.
   const design = plain ?? (q && isAsk(q) && isAskBoards(q) ? askDesignOf(q, opts.choices, opts.q?.recommended) : undefined)
-  // Board asks keep the plain send: item_381 rebuilds their stage.
   const a = useAnswer(q, inbox, missions, refresh, design ? undefined : ua)
+  // A board ask is answered by selecting a board (item_381): the pick sends after a short
+  // window. The reader stays on the ask, now under Done today, with its decision.
+  const boards = !!q && !!design && !plain
+  const pick = useBoardPick(boards ? q!.id : undefined, opts.choices, async (c) => {
+    try {
+      await act.askAnswer(q!.id.slice(q!.id.indexOf('/') + 1), c)
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409) void refresh()
+      throw e
+    }
+    void refresh()
+  })
   const chosen = opts.choices.find((c) => c.id === choice) ?? opts.choices.find((c) => c.id === (opts.q?.recommended ?? design?.recommend)) ?? opts.choices[0]
   // A crow ask with options answers with cards (item_349, option A): nothing preselected,
   // a note per pick, Other, a general note, then a review sheet.
-  const cardMode = !!q && isAsk(q) && !plain && opts.choices.length > 0
+  const cardMode = !!q && isAsk(q) && !design && opts.choices.length > 0
   const cards = useCards(cardMode ? q!.id : undefined)
-  const answer = cardsOf(cards.v, opts.choices, !!design)
+  const answer = cardsOf(cards.v, opts.choices)
   // A doc on a row without options reads with paragraph and page comments (item_351, option A):
   // Approve, Ask for changes or Reject send them numbered, each with its quote.
   const docs = q && !design && !cardMode && opts.choices.length === 0 ? docsOf(q) : []
@@ -225,19 +242,7 @@ function useInbox(raw: Snapshot, refresh: () => Promise<void>) {
       target: reviewRows(c, opts.choices),
       note: 'Goes to the asking session, kept for crow ask wait if it closed. Logged with surface nest.', ok: 'Send answer',
       run: async () => {
-        const call = () => act.askAnswer(r.id.slice(r.id.indexOf('/') + 1), c)
-        if (!design) {
-          void ua.run(answerId(r.id), call, { until: closed(r.id), done: cards.reset })
-          return
-        }
-        try {
-          await call()
-        } catch (e) {
-          if (e instanceof ApiError && e.status === 409) void refresh()
-          throw e
-        }
-        cards.reset()
-        await refresh()
+        void ua.run(answerId(r.id), () => act.askAnswer(r.id.slice(r.id.indexOf('/') + 1), c), { until: closed(r.id), done: cards.reset })
       },
     })
   }
@@ -278,7 +283,7 @@ function useInbox(raw: Snapshot, refresh: () => Promise<void>) {
     ask: (ag: Agent, answers: AskAnswer[]) => reply(ag, (id) => act.ask(ag.pid, id, answers)),
   }
   const said = picked?.kind === 'mail' ? ua.error(mailId(picked.item.id)) : ''
-  return { said, prompt, filter, setFilter, rows, shown, done, fyis, count, sel: picked?.key, setSel, picked, q, a, design, opts, chosen, setChoice, cardMode, cards, answer, review, docMode, docRoute, cm, docSend, open, setOpen, step, missions, line, hide, flag, mail, sheet, setSheet }
+  return { said, prompt, filter, setFilter, rows, shown, done, decided, boards, pick, fyis, count, sel: picked?.key, setSel, picked, q, a, design, opts, chosen, setChoice, cardMode, cards, answer, review, docMode, docRoute, cm, docSend, open, setOpen, step, missions, line, hide, flag, mail, sheet, setSheet }
 }
 type I = ReturnType<typeof useInbox>
 
@@ -302,17 +307,23 @@ function Row({ i, r }: { i: I; r: AnswerRow }) {
   )
 }
 
-function DoneRow({ r }: { r: InboxItem }) {
+// An answered board ask opens its decision (item_381); other done rows only list.
+function DoneRow({ i, r }: { i: I; r: InboxItem }) {
   const g = useContext(Gd)
   const at = time(r.answered!)
   const how = `${r.state === 'dropped' ? 'hidden' : 'answered'} ${at}`
-  return (
-    <div className="irow done">
+  const key = `q:${r.id}`
+  const opens = i.decided.some((x) => x.key === key)
+  const on = opens && i.sel === key
+  const inner = (
+    <>
       <span className="ic k-done" {...(g ? tagOf({ tag: 'DONE', tone: 'd' }) : {})}><Icon k="done" /></span>
       <span className="t"><b>{r.ask}</b><span>{g ? <>{how}<Sep />{r.project}</> : `${how} · ${r.project}`}</span></span>
       <span className="tm num">{at}</span>
-    </div>
+    </>
   )
+  if (!opens) return <div className="irow done">{inner}</div>
+  return <button type="button" className={`irow done${on ? ' on' : ''}`} aria-pressed={on} onClick={() => { i.setSel(key); i.setOpen(true) }}>{inner}</button>
 }
 
 function List({ i }: { i: I }) {
@@ -333,7 +344,7 @@ function List({ i }: { i: I }) {
       {i.done.length > 0 && (
         <>
           <div className="grp c-d"><span>Done today</span><span className="num">{i.done.length}</span></div>
-          <div className="alist">{i.done.map((r) => <DoneRow key={r.id} r={r} />)}</div>
+          <div className="alist">{i.done.map((r) => <DoneRow key={r.id} i={i} r={r} />)}</div>
         </>
       )}
     </section>
@@ -402,6 +413,8 @@ function Answer({ i }: { i: I }) {
   const item = i.a.item
   const r = p.item
   if (!answerable(item, i.a.mission)) return null
+  // A board ask is answered on its boards (item_381); only Hide stays here.
+  if (i.boards) return r.state === 'open' ? <div className="btnrow"><button type="button" className="btn x hide" onClick={() => i.hide(r)} disabled={i.pick.busy}>Hide</button></div> : null
   if (i.cardMode) {
     return (
       <div className="btnrow">
@@ -487,11 +500,13 @@ function Reader({ i, back }: { i: I; back?: () => void }) {
 
 function Body({ i }: { i: I }) {
   const p = i.picked!
+  const inner = useMedia(INNER)
   if (p.kind === 'mail') return <Thread m={i.mail} />
   if (p.kind === 'prompt') return <PromptBody i={i} why={p.item.why} />
   const r = i.a.item ?? p.item
   const { q, choices } = i.opts
-  if (i.design) return <><Stage key={r.id} i={i} r={r} d={i.design} /><div className="body">{r.ask}</div>{i.cardMode && <Cards i={i} />}</>
+  if (i.design && i.boards) return <><div className="body">{r.ask}</div><BoardStage key={r.id} r={p.item} d={i.design} q={q} pick={i.pick} phone={!inner} /></>
+  if (i.design) return <><Stage key={r.id} r={r} d={i.design} on={i.chosen?.id ?? i.design.letters[0]} go={i.setChoice} /><div className="body">{r.ask}</div></>
   return (
     <>
       <h3 className="sh">Context</h3>
@@ -786,72 +801,6 @@ function CardSum({ i }: { i: I }) {
   return <span className="asum sm num">{g ? joined(parts) : parts.join(' · ')}</span>
 }
 
-// ---- flip stage (item_211, board 211-B): one option at a time, flip through the letters ----
-// The shown board (item_350). A design review shows its pick; an ask's boards keep their own
-// view, the pick and the notes live in the ask cards. Images of an ask come from /api/doc.
-function useBoard(i: I, r: InboxItem, d: Design) {
-  const src = useSource()
-  const [scenario, setScenario] = useState(d.scenarios[0] ?? '')
-  // The recommended board shows first; it is known once the ask's question has loaded.
-  const [view, setView] = useState<string>()
-  const ask = !!d.choice
-  const on = ask ? view ?? d.recommend ?? d.letters[0] : i.chosen?.id ?? d.letters[0]
-  const go = ask ? setView : i.setChoice
-  const flip = () => go(d.letters[(d.letters.indexOf(on) + 1) % d.letters.length])
-  const url = (l: string) => {
-    const f = d.file(l, scenario)
-    return !f ? undefined : r.source === 'ask' ? src.docUrl?.(r.id, f) : src.artifact?.(r.mission, f)
-  }
-  const picked = (l: string) => { const c = d.choice?.(l); return !!c && i.cards.v.picked.includes(c) }
-  return { scenario, setScenario, on, go, flip, url, picked }
-}
-
-// Zoom opens the board full screen: fit first, 1:1 with a drag to pan (owner, 04/12).
-function Stage({ i, r, d }: { i: I; r: InboxItem; d: Design }) {
-  const [zoom, setZoom] = useState(false)
-  const { scenario, setScenario, on, go, flip, url } = useBoard(i, r, d)
-  const img = url(on)
-  return (
-    <div className="stage">
-      {zoom && img && <ImageViewer src={img} name={`Option ${on}${d.label(on) ? `, ${d.label(on)}` : ''}`} onClose={() => setZoom(false)} />}
-      <button type="button" className="shot" onClick={flip} aria-label={`Option ${on}${scenario ? `, ${scenario}` : ''}. Flip to the next option`}>
-        {img ? <img src={img} alt="" /> : <span className="sm">No image for this option.</span>}
-        <b className="lt">{on}</b>
-        <span className="hint lp">Click flips</span>
-      </button>
-      {d.label(on) && (
-        <div className="cap">
-          <b>{on} · {d.label(on)}</b>{on === d.recommend && <span className="tag">recommended</span>}
-          {d.note(on) && <span className="sm">{d.note(on)}</span>}
-        </div>
-      )}
-      <div className="side">
-        <button type="button" className="btn zoomb" onClick={() => setZoom(true)} disabled={!img}>Zoom image</button>
-        <div className="thumbs" role="radiogroup" aria-label="Options">
-          {d.letters.map((l) => (
-            <button key={l} type="button" role="radio" aria-checked={l === on} className={`thumb${l === on ? ' on' : ''}`} onClick={() => go(l)}>
-              {url(l) && <img src={url(l)} alt="" />}<b>{l}</b>
-            </button>
-          ))}
-          <span className="hint ph">tap image to flip</span>
-        </div>
-        {d.scenarios.length > 1 && (
-          <>
-            <h3 className="sh">Scenario</h3>
-            <div className="scen">
-              {d.scenarios.map((s, n) => (
-                <button key={s} type="button" aria-pressed={s === scenario} className={`kind${s === scenario ? ' on' : ''}`} onClick={() => setScenario(s)}>
-                  <span className="num">{n + 1}</span><span>{s || 'default'}</span>
-                </button>
-              ))}
-            </div>
-          </>
-        )}
-      </div>
-    </div>
-  )
-}
-
 // ---- phone sheet: swipe left for the next row, right for the previous ----
 function PhoneSheet({ i }: { i: I }) {
   const start = useRef<{ x: number; y: number } | null>(null)
@@ -907,6 +856,8 @@ export function actionsOf(i: I): { main: Act[]; more: Act[] } {
   }
   if (p.kind === 'prompt') return { main: [{ key: 'open', label: 'Open', tone: i.prompt.agent ? undefined : 'p', href: workHref(p.item) }], more: [] }
   const item = i.a.item
+  // A board ask has no answer button: selecting a board is the pick (item_381).
+  if (i.boards) return { main: [], more: item ? [{ key: 'hide', label: 'Hide', tone: 'x', run: () => i.hide(p.item) }] : [] }
   // A crow ask or an AFK decision has no mission: it answers through /api/asks or /api/decisions.
   if (!answerable(item, i.a.mission)) return { main: [], more: [] }
   const hide: Act[] = p.item.state === 'open' ? [{ key: 'hide', label: 'Hide', tone: 'x', run: () => i.hide(p.item) }] : []
@@ -971,7 +922,7 @@ function GList({ i }: { i: I }) {
       </Plate>
       {show('followup') && <Plate title="Waiting on others" n={0} pc="I-02"><div className="sm empty">No follow-up tracked yet.</div></Plate>}
       {i.done.length > 0 && (
-        <Plate title="Done today" n={i.done.length} pc="I-03"><div className="alist">{i.done.map((r) => <DoneRow key={r.id} r={r} />)}</div></Plate>
+        <Plate title="Done today" n={i.done.length} pc="I-03"><div className="alist">{i.done.map((r) => <DoneRow key={r.id} i={i} r={r} />)}</div></Plate>
       )}
     </div>
   )
@@ -1013,7 +964,7 @@ function GReader({ i, back }: { i: I; back?: () => void }) {
       <header className="rh">
         {back && <button type="button" className="back" onClick={back}>‹ Inbox</button>}
         <div className="rnav">
-          <span className="num">{n + 1} of {i.shown.length}</span>
+          <span className="num">{n < 0 ? 'done' : `${n + 1} of ${i.shown.length}`}</span>
           <button type="button" className="btn" aria-label="Previous" onClick={() => i.step(-1)} disabled={n <= 0}>‹</button>
           <button type="button" className="btn" aria-label="Next" onClick={() => i.step(1)} disabled={n >= i.shown.length - 1}>›</button>
         </div>
@@ -1027,13 +978,14 @@ function GReader({ i, back }: { i: I; back?: () => void }) {
         )}
       </header>
       <div className="meta">{joined(meta)}</div>
-      {d && p.kind === 'ask' ? <GStage key={p.item.id} i={i} r={i.a.item ?? p.item} d={d} phone={!!back} /> : <Body i={i} />}
+      {d && i.boards && p.kind === 'ask' ? <><div className="body">{p.item.ask}</div><BoardStage key={p.item.id} r={p.item} d={d} q={i.opts.q} pick={i.pick} phone={!!back} /></>
+        : d && p.kind === 'ask' ? <GStage key={p.item.id} r={i.a.item ?? p.item} d={d} on={i.chosen?.id ?? d.letters[0]} go={i.setChoice} phone={!!back} /> : <Body i={i} />}
       <div className="foot">
         {i.a.error && <div className="err" role="alert">{i.a.error}</div>}
         {i.said && <div className="err" role="alert">{i.said}</div>}
         {i.a.newer && <div className="stale" role="alert"><b>THE MISSION MOVED ON, NOW V{i.a.mission?.version}</b><span className="sm">Your text is kept.</span></div>}
         {p.kind === 'mail' && <ReplyBox m={i.mail} />}
-        {p.kind === 'ask' && i.a.item && !i.cardMode && (
+        {p.kind === 'ask' && i.a.item && !i.cardMode && !i.boards && (
           <input className="inote" placeholder={i.docMode ? 'General note (optional)' : 'Change or note (optional)'} aria-label={i.docMode ? 'General note' : 'Change or note'}
             value={i.a.text} onChange={(e) => i.a.setText(e.target.value)} disabled={i.a.busy} />
         )}
@@ -1056,83 +1008,6 @@ function GRoute({ i }: { i: I }) {
   if (isAfk(p.item)) return <span className="route">The answer goes to the AFK queue, {p.item.file}.</span>
   const m = i.missions.find((x) => x.id === p.item.mission)
   return <span className="route">The answer goes to {m ? title(m) : short(p.item.mission)}, it resumes.</span>
-}
-
-function GStage({ i, r, d, phone }: { i: I; r: InboxItem; d: Design; phone: boolean }) {
-  const [zoom, setZoom] = useState(false)
-  const { scenario, setScenario, on, go, flip, url, picked } = useBoard(i, r, d)
-  const img = url(on)
-  const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : 'Default')
-  return (
-    <>
-    <div className="gstage">
-      {zoom && img && <ImageViewer src={img} name={`Option ${on}${d.label(on) ? `, ${d.label(on)}` : ''}`} onClose={() => setZoom(false)} />}
-      {d.scenarios.length > 1 && (
-        <div className="scw">
-          <span className="lb num">scenario</span>
-          <div className="seg" role="group" aria-label="Scenario">
-            {d.scenarios.map((s, n) => (
-              <button key={s} type="button" aria-pressed={s === scenario} className={s === scenario ? 'on' : ''} onClick={() => setScenario(s)}>{n + 1} {cap(s)}</button>
-            ))}
-          </div>
-        </div>
-      )}
-      {(!phone || d.choice) && <button type="button" className="btn zoomb" onClick={() => setZoom(true)} disabled={!img}>Zoom</button>}
-      <button type="button" className="shot" onClick={flip} aria-label={`Option ${on}${scenario ? `, ${scenario}` : ''}. Flip to the next option`}>
-        {img ? <img src={img} alt="" /> : <span className="sm">No image for this option.</span>}
-        <b className="lt">{on}</b>
-        <span className="hint num">{phone ? 'tap flips' : 'click flips'}</span>
-      </button>
-      <div className="thumbs" role="radiogroup" aria-label="Options">
-        {d.letters.map((l) => (
-          <button key={l} type="button" role="radio" aria-checked={l === on} className={`thumb${l === on ? ' on' : ''}`} onClick={() => go(l)}>
-            <span className="th num"><b>{l}{picked(l) && <span className="pk" aria-label=", picked"> ✓</span>}</b>{!phone && d.label(l) && <span className="tl">{d.label(l)}</span>}</span>
-            {!phone && url(l) && <img src={url(l)} alt="" />}
-          </button>
-        ))}
-      </div>
-      <div className="cap">
-        <b>{on}{d.label(on) ? `, ${d.label(on)}` : ''}</b>{on === d.recommend && <span className="rec">RECOMMENDED</span>}
-        {d.note(on) && <span className="sm">{d.note(on)}</span>}
-      </div>
-    </div>
-    {i.cardMode && d.choice && <BoardPick i={i} d={d} on={on} />}
-    </>
-  )
-}
-
-// The pick and the note of the shown board, Other and the general note (item_350). The note
-// follows the shown image; a note on a board left unpicked joins the general note.
-function BoardPick({ i, d, on }: { i: I; d: Design; on: string }) {
-  const c = d.choice?.(on)
-  const q = i.opts.q
-  const multi = !!q?.multi
-  const s = i.cards.v
-  const set = i.cards.update
-  const busy = i.a.busy
-  const mine = !!c && s.picked.includes(c)
-  return (
-    <div className="bpick">
-      {c && (
-        <div className="bp1">
-          <button type="button" role={multi ? 'checkbox' : 'radio'} aria-checked={mine} className={`btn${mine ? ' p' : ''}`}
-            onClick={() => set((x) => toggle(x, c, multi))} disabled={busy}>{mine ? `Picked ${on}` : `Pick ${on}`}</button>
-          <input className="inote" placeholder={`Note on ${on} (optional)`} aria-label={`Note on ${on}`} disabled={busy}
-            value={s.notes[c] ?? ''} onChange={(e) => { const t = e.target.value; set((x) => ({ ...x, notes: { ...x.notes, [c]: t } })) }} />
-        </div>
-      )}
-      {q?.other && (
-        <div className="bp1">
-          <button type="button" role={multi ? 'checkbox' : 'radio'} aria-checked={s.other} className={`btn${s.other ? ' p' : ''}`}
-            onClick={() => set((x) => toggleOther(x, multi))} disabled={busy}>None of these</button>
-          {s.other && <input className="inote" placeholder="Your answer" aria-label="Other answer" disabled={busy}
-            value={s.otherText} onChange={(e) => { const t = e.target.value; set((x) => ({ ...x, otherText: t })) }} />}
-        </div>
-      )}
-      <input className="inote" placeholder="General note (optional)" aria-label="General note" disabled={busy}
-        value={s.note} onChange={(e) => { const t = e.target.value; set((x) => ({ ...x, note: t })) }} />
-    </div>
-  )
 }
 
 export function Inbox({ snap, refresh }: { snap: Snapshot; refresh: () => Promise<void> }) {

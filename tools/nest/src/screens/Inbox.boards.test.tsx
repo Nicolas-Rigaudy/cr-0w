@@ -6,6 +6,7 @@ import { askDesignOf, isAskBoards } from '../data/inbox'
 import type { InboxItem } from '../data/types'
 import { DataContext } from '../data/useData'
 import { Inbox } from './Inbox'
+import { BoardStage } from './InboxBoards'
 
 // item_350: a crow ask with several images shows them on the design stage, one at a time.
 const theme = vi.hoisted(() => ({ v: 'gundam' }))
@@ -46,15 +47,70 @@ describe('askDesignOf (item_350)', () => {
   })
 })
 
-describe.each(['gundam', 'catppuccin'])('ask boards on the stage (%s)', (t) => {
-  it.each([[1440, 'laptop'], [368, 'phone']])('renders the shot and four thumbs at %ipx (%s)', async (w) => {
+describe.each(['gundam', 'catppuccin'])('ask boards side by side (item_381, %s)', (t) => {
+  it('shows the four boards at once on laptop, each header a pick and each image a zoom', async () => {
     theme.v = t
-    at(w, `?item=${encodeURIComponent(ID)}`)
+    at(1440, `?item=${encodeURIComponent(ID)}`)
     const r = reader(render(<Inbox snap={await snapshot()} refresh={async () => {}} />))
-    expect(r).toMatch(/class="g?stage/)
-    expect((r.match(/class="thumb( on)?"/g) ?? []).length).toBe(4)
+    expect(r).toContain('class="bgrid n4"')
+    expect((r.match(/class="bcard/g) ?? []).length).toBe(4)
+    expect((r.match(/role="radio" aria-checked="false" aria-label="Pick Option/g) ?? []).length).toBe(4)
+    expect((r.match(/aria-label="Zoom Option/g) ?? []).length).toBe(4)
+    expect(r).toContain('Click to zoom')
+    // AC3: selecting is the pick, no separate send button.
+    expect(r).not.toMatch(/>(Choose|Pick|Send)[^<]*<\/button>/)
     // Images of an ask come from the doc route, never from a mission artifact.
     expect(r).toContain('data:image/svg+xml')
     expect(r).toContain('width%3D%222000%22')
+  })
+
+  it('shows one board under letter tabs on the phone, read only', async () => {
+    theme.v = t
+    at(368, `?item=${encodeURIComponent(ID)}`)
+    const r = reader(render(<Inbox snap={await snapshot()} refresh={async () => {}} />))
+    expect(r).toContain('class="bstage ph"')
+    expect((r.match(/class="bcard/g) ?? []).length).toBe(1)
+    expect(r).toContain('class="bseg"')
+    expect(r).toContain('Tap to zoom')
+    expect(r).toContain('Visual picks happen on the laptop')
+    expect(r).not.toContain('aria-label="Pick Option')
+  })
+
+  it('lays two boards side by side', async () => {
+    theme.v = t
+    at(1440, `?item=${encodeURIComponent('ask/20261109-now-block')}`)
+    const r = reader(render(<Inbox snap={await snapshot()} refresh={async () => {}} />))
+    expect(r).toContain('class="bgrid n2"')
+    expect((r.match(/class="bcard/g) ?? []).length).toBe(2)
+  })
+
+  it('opens an answered ask from its link on the decision, with no pick controls', async () => {
+    theme.v = t
+    at(1440, `?item=${encodeURIComponent('ask/20261109-rail-density')}`)
+    const r = reader(render(<Inbox snap={await snapshot()} refresh={async () => {}} />))
+    expect(r).toContain('class="bstage done"')
+    expect(r).toContain('class="bdone" role="status"')
+    expect(r).not.toContain('aria-label="Pick Option')
+    expect(r).not.toContain('Note (optional)')
+    expect(r).toContain('Boards stay open to zoom.')
+  })
+
+})
+
+describe('the answered view (item_381)', () => {
+  it('shows the chosen board, when, where, the note, and dims the others', async () => {
+    at(1440)
+    const src = fixtureSource()
+    const r = (await src.inbox()).find((x) => x.id === 'ask/20261109-rail-density')!
+    const q = (await src.askQuestion!('20261109-rail-density'))!
+    const d = askDesignOf(r, q.choices!, q.recommended)
+    const html = render(<BoardStage r={r} d={d} q={q} phone={false} />)
+    expect(html).toContain('<b class="bl">B</b><div class="bdt"><b>B, Labelled</b>')
+    expect(html).toContain('Answered 13:21 from Nest · sent to the asking session')
+    expect(html).toContain('“Keep the counts on the right.”')
+    expect(html).toContain('CHOSEN')
+    expect(html).toContain('class="bcard dim"')
+    expect(html).toContain('class="bcard on"')
+    expect(html).not.toContain('role="radio"')
   })
 })

@@ -1,4 +1,5 @@
 import { apiBrief } from './brief'
+import { gateAnswerOf, type CoreAsk } from './askAnswer'
 import { apiButler } from './butler'
 import { conversationPath, pageQuery, type ConversationPage } from './conversation'
 import type { Actions, CancelReply, ItemPrompt, LiveReply, MailThread, Screen } from './live'
@@ -246,8 +247,8 @@ export function apiSource(base = '/api', get: Fetch = (i, init) => fetch(i, init
     async askQuestion(ask) {
       const res = await get(`${base}/asks/${encodeURIComponent(ask)}`, { cache: 'no-store' })
       if (!res.ok) return undefined
-      const v = (await res.json()) as { question?: GateQuestion; ask?: { multi?: boolean; other?: boolean } }
-      return v.question && { ...v.question, multi: !!v.ask?.multi, other: !!v.ask?.other }
+      const v = (await res.json()) as { question?: GateQuestion; ask?: CoreAsk }
+      return v.question && { ...v.question, multi: !!v.ask?.multi, other: !!v.ask?.other, answer: gateAnswerOf(v.ask) }
     },
     async decisionQuestion(d) {
       const res = await get(`${base}/decisions/${encodeURIComponent(d)}`, { cache: 'no-store' })

@@ -1,6 +1,6 @@
-// Headless check of design boards on a crow ask (item_350): one board at a time on the stage,
-// thumbs (laptop) or the letter segment (phone) change it, a click flips, zoom opens full screen, a pick
-// and a note go through Review answer and Send, then the row leaves (fixtures).
+// Headless check of board asks (item_381): boards side by side, a click on an image zooms it,
+// the zoom shows one board with tabs and arrows, selecting a board is the pick with a 3 s Undo
+// window, then the ask shows its decision. The phone reads only (fixtures).
 // Usage: SHOTS_PORT=4395 OUT=dir [THEME=gundam:dark] node scripts/ask-boards-check.mjs
 import { spawn } from 'node:child_process'
 import { chromium } from 'playwright-core'
@@ -17,69 +17,73 @@ const failed = []
 const check = (name, pass, got) => { console.log(`${pass ? 'PASS' : 'FAIL'} ${name}${got !== undefined ? ` (${got})` : ''}`); if (!pass) failed.push(name) }
 const [THEME, MODE = ''] = (process.env.THEME || 'gundam:dark').split(':')
 const ID = 'ask/20261204-home-hero'
-const shown = (page) => page.locator('.gstage .shot .lt, .stage .shot .lt').first().innerText().catch(() => '')
-const rowGone = async (page) => {
-  // Gone from the open rows: on the laptop it moves to Done today, marked answered.
-  const open = page.locator('span.t, h2.rt', { hasText: 'Home hero' }).filter({ hasNotText: 'answered' })
-  for (let i = 0; i < 25; i++) {
-    const done = await page.locator(':is(a, button, li, div)', { hasText: /Home hero[\s\S]*answered/ }).count()
-    if (await page.locator('h2.rt', { hasText: 'Home hero' }).count() === 0 && (done > 0 || await open.count() === 0)) return true
-    await page.waitForTimeout(200)
-  }
-  return false
-}
-const browser = await chromium.launch({ channel: 'chromium' })
+const sfx = `${THEME}${MODE && '-' + MODE}`
+const browser = await chromium.launch()
 try {
   for (const [tag, w, h] of [['laptop', 1440, 900], ['phone', 368, 812]]) {
     const page = await browser.newPage({ viewport: { width: w, height: h } })
     await page.addInitScript(([t, m]) => { localStorage.setItem('nest.theme', t); if (m) localStorage.setItem('nest.mode', m) }, [THEME, MODE])
     await page.goto(`${base}/inbox?item=${encodeURIComponent(ID)}`, { waitUntil: 'networkidle' })
-    await page.waitForSelector('.bpick', { timeout: 5000 }).catch(() => {})
-    const thumbs = page.locator('.gstage .thumb')
-    check(`${tag}: four boards to choose from`, await thumbs.count() === 4, await thumbs.count())
-    check(`${tag}: the recommended board shows first`, /B/.test(await shown(page)), await shown(page))
-    check(`${tag}: pick row under the stage`, await page.locator('.bpick button', { hasText: 'Pick B' }).count() === 1)
-    await page.screenshot({ path: `${OUT}/boards-${tag}-${THEME}${MODE && '-' + MODE}.png` })
-    // Thumb or segment letter, then a click on the shot flips to the next board.
-    await thumbs.nth(2).click()
-    check(`${tag}: a thumb changes the board`, /C/.test(await shown(page)), await shown(page))
-    await page.locator('.gstage .shot').click()
-    check(`${tag}: a click flips`, /D/.test(await shown(page)), await shown(page))
-    // Zoom opens the board full screen in fit; 1:1 shows real pixels, a drag pans, Esc closes.
-    await page.locator('.gstage .zoomb').click()
-    const v = page.locator('.imgv')
-    check(`${tag}: zoom opens the board full screen`, await v.count() === 1 && (await page.locator('.imgv-n').innerText()).includes('Option D'))
-    const fit = await page.locator('.imgv-c img').evaluate((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.bottom)] }).catch(() => [0, 0])
-    check(`${tag}: fit shows the whole board`, fit[0] > 0 && fit[0] <= w && fit[1] <= h, `${fit[0]} wide, bottom ${fit[1]}`)
-    await page.screenshot({ path: `${OUT}/boards-${tag}-zoom-fit-${THEME}${MODE && '-' + MODE}.png` })
-    await page.locator('.imgv-seg button', { hasText: '1:1' }).click()
-    const [nw, cw] = await page.locator('.imgv-c img').evaluate((e) => [e.naturalWidth, Math.round(e.getBoundingClientRect().width)]).catch(() => [0, 0])
-    check(`${tag}: 1:1 shows the board's own pixels`, nw === 2000 && cw === 2000, `${nw} natural, ${cw} shown`)
+    await page.waitForSelector('.bstage .bcard', { timeout: 5000 }).catch(() => {})
+    await page.waitForTimeout(300)
+    const cards = page.locator('.bstage .bcard')
+    const n = await cards.count()
+    check(`${tag}: ${tag === 'laptop' ? 'four boards side by side' : 'one board under letter tabs'}`, n === (tag === 'laptop' ? 4 : 1), n)
     if (tag === 'laptop') {
-      const box = await page.locator('.imgv-c').boundingBox()
-      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
-      await page.mouse.down(); await page.mouse.move(box.x + box.width / 2 - 300, box.y + box.height / 2 - 100, { steps: 5 }); await page.mouse.up()
-      const sl = await page.locator('.imgv-c').evaluate((e) => e.scrollLeft)
-      check(`${tag}: a drag pans`, sl > 200, sl)
+      const tops = await cards.evaluateAll((es) => es.map((e) => Math.round(e.getBoundingClientRect().top)))
+      check('laptop: boards share a row', new Set(tops).size < tops.length, tops.join(' '))
     }
-    await page.screenshot({ path: `${OUT}/boards-${tag}-zoom-${THEME}${MODE && '-' + MODE}.png` })
+    check(`${tag}: no Choose/Pick/Send button`, await page.locator('.bstage button', { hasText: /^(Choose|Pick|Send)/ }).count() === 0)
+    check(`${tag}: the recommended board is tagged`, await page.locator('.bstage .btag.rec').count() === 1)
+    await page.screenshot({ path: `${OUT}/b381-${tag}-${sfx}.png`, fullPage: true })
+    // A click on the image zooms it: one board, tabs, arrows, fit fits.
+    await page.locator('.bstage .bimg').first().click()
+    const z = page.locator('.imgv.bz')
+    check(`${tag}: a click on the image zooms`, await z.count() === 1)
+    check(`${tag}: the zoom shows one board`, await z.locator('.imgv-c img').count() === 1)
+    const fit = await z.locator('.imgv-c img').evaluate((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.bottom)] }).catch(() => [0, 0])
+    check(`${tag}: fit shows the whole board`, fit[0] > 0 && fit[0] <= w && fit[1] <= h, `${fit[0]} wide, bottom ${fit[1]}`)
+    const before = await z.locator('.bz-n').innerText()
+    await z.locator('.bz-nav.next').click()
+    const after = await z.locator('.bz-n').innerText()
+    check(`${tag}: the arrow moves to the next board`, before !== after, `${before} → ${after}`)
+    await page.screenshot({ path: `${OUT}/b381-${tag}-zoom-${sfx}.png` })
+    if (tag === 'laptop') {
+      // A tab in the zoom selects: the pick bar shows with its countdown, Undo cancels.
+      await z.locator('.bz-tabs button').nth(2).click()
+      check(`laptop: a zoom tab picks`, (await z.locator('.bbar').innerText().catch(() => '')).includes('Picked C'))
+      await page.screenshot({ path: `${OUT}/b381-laptop-zoom-picked-${sfx}.png` })
+      await z.locator('.bbar button', { hasText: 'Undo' }).click()
+      check(`laptop: Undo cancels the pick`, await z.locator('.bbar').count() === 0)
+    }
     await page.keyboard.press('Escape')
-    await v.waitFor({ state: 'detached', timeout: 2000 }).catch(() => {})
-    check(`${tag}: Esc closes, the board stays`, await v.count() === 0 && /D/.test(await shown(page)), await shown(page))
-    // Pick B with a note, a note on unpicked D, then Review answer and Send.
-    await page.locator('.bpick .inote[aria-label="Note on D"]').fill('rail too wide')
-    await thumbs.nth(1).click()
-    await page.locator('.bpick button', { hasText: 'Pick B' }).click()
-    await page.locator('.bpick .inote[aria-label="Note on B"]').fill('bar a bit thinner')
-    check(`${tag}: picked mark on the thumb`, (await thumbs.nth(1).innerText()).includes('✓'))
-    await page.screenshot({ path: `${OUT}/boards-${tag}-picked-${THEME}${MODE && '-' + MODE}.png` })
-    await page.locator('button', { hasText: 'Review answer' }).first().click()
-    const dlg = await page.locator('[role="dialog"], dialog').first().innerText().catch(() => '')
-    check(`${tag}: review lists the pick and both notes`, dlg.includes('bar a bit thinner') && dlg.includes('rail too wide'), dlg.replace(/\s+/g, ' ').slice(0, 160))
-    await page.screenshot({ path: `${OUT}/boards-${tag}-review-${THEME}${MODE && '-' + MODE}.png` })
-    await page.locator('button', { hasText: 'Send answer' }).first().click()
-    check(`${tag}: answered ask leaves`, await rowGone(page))
-    await page.screenshot({ path: `${OUT}/boards-${tag}-sent-${THEME}${MODE && '-' + MODE}.png` })
+    await z.waitFor({ state: 'detached', timeout: 2000 }).catch(() => {})
+    check(`${tag}: Esc closes the zoom, the ask stays`, await z.count() === 0 && await page.locator('.bstage').count() === 1)
+    if (tag === 'laptop') {
+      // Select B: the bar counts down; select it again, then wait out the window.
+      await cards.nth(1).locator('.bhead').click()
+      const bar = page.locator('.bstage .bbar')
+      check('laptop: selecting a board picks it', (await bar.innerText().catch(() => '')).includes('Picked B'))
+      check('laptop: the card shows PICKED', await cards.nth(1).locator('.btag.pk').count() === 1)
+      await page.screenshot({ path: `${OUT}/b381-laptop-picked-${sfx}.png`, fullPage: true })
+      await bar.locator('button', { hasText: 'Undo' }).click()
+      check('laptop: Undo clears it', await bar.count() === 0 && await cards.nth(1).locator('.btag.pk').count() === 0)
+      await cards.nth(3).locator('.bhead').click()
+      await page.locator('.bfoot .inote[aria-label="Note"]').fill('thinner bar')
+      await page.locator('body').click({ position: { x: 5, y: 5 } })
+      const done = await page.waitForSelector('.bstage.done .bdone', { timeout: 6000 }).then(() => true, () => false)
+      const txt = await page.locator('.bdone').innerText().catch(() => '')
+      check('laptop: after the window the ask shows its decision', done && /D/.test(txt) && txt.includes('thinner bar'), txt.replace(/\s+/g, ' '))
+      check('laptop: no pick controls once answered', await page.locator('.bstage button.bhead').count() === 0)
+      await page.screenshot({ path: `${OUT}/b381-laptop-answered-${sfx}.png`, fullPage: true })
+    }
+    // An answered ask opened from its link reads as its decision.
+    await page.goto(`${base}/inbox?item=${encodeURIComponent('ask/20261109-rail-density')}`, { waitUntil: 'networkidle' })
+    await page.waitForSelector('.bdone', { timeout: 5000 }).catch(() => {})
+    await page.waitForTimeout(300)
+    const t2 = await page.locator('.bdone').innerText().catch(() => '')
+    check(`${tag}: an answered ask shows the answered view`, t2.includes('B, Labelled') && t2.includes('Keep the counts'), t2.replace(/\s+/g, ' '))
+    await page.screenshot({ path: `${OUT}/b381-${tag}-answered-link-${sfx}.png`, fullPage: true })
     await page.close()
   }
 } finally {

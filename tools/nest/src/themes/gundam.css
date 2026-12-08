@@ -740,6 +740,38 @@
 [data-theme='gundam'] .ib-g .gstage .cap b { font: 700 18px var(--font-head); color: var(--fg); }
 [data-theme='gundam'] .ib-g .gstage .cap .rec { padding: 3px 10px; clip-path: var(--clip-btn); background: var(--fg); color: var(--panel); font: 700 13px var(--font-num); letter-spacing: 0.04em; }
 [data-theme='gundam'] .ib-g .gstage .cap .sm { font: 400 15px var(--font-body); color: var(--dim); white-space: normal; }
+/* Ask boards side by side (item_381): plates, mono letters and tags, the pick bar and the decision. */
+[data-theme='gundam'] .ib-g .bcard { border: 0; border-radius: 0; padding: 10px; background: var(--row); clip-path: var(--clip-btn); box-shadow: inset 0 0 0 1px var(--line); }
+[data-theme='gundam'] .ib-g .bcard.on { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
+[data-theme='gundam'] .ib-g .bhead { gap: 10px; }
+[data-theme='gundam'] .ib-g .bl, [data-theme='gundam'] .bz .bl { border: 0; border-radius: 0; padding: 4px 10px; background: var(--panel); color: var(--fg); font: 700 14px var(--font-num); }
+[data-theme='gundam'] .ib-g .bcard.on .bl, [data-theme='gundam'] .ib-g .bdone .bl { background: var(--accent); color: var(--accent-ink); }
+[data-theme='gundam'] .ib-g .bt { font: 600 16px var(--font-head); }
+[data-theme='gundam'] .ib-g .btag, [data-theme='gundam'] .bz .btag { border: 0; border-radius: 0; padding: 3px 8px; clip-path: var(--clip-btn); font: 700 12px var(--font-num); background: var(--line-2); color: var(--fg); }
+[data-theme='gundam'] .ib-g .btag.rec, [data-theme='gundam'] .bz .btag.rec { background: var(--fg); color: var(--panel); }
+[data-theme='gundam'] .ib-g .btag:is(.pk, .ch) { background: var(--accent); color: var(--accent-ink); }
+[data-theme='gundam'] .ib-g .bimg { border: 0; background: var(--panel); box-shadow: 0 0 0 1px var(--line-2); }
+[data-theme='gundam'] .ib-g .bimg:focus-visible, [data-theme='gundam'] .ib-g button.bhead:focus-visible { outline: 2px solid var(--focus); }
+[data-theme='gundam'] .ib-g .bhint { border-radius: 0; font: 400 13px var(--font-num); }
+[data-theme='gundam'] .ib-g .bnote { font: 400 14px var(--font-body); color: var(--dim); }
+[data-theme='gundam'] .ib-g .bseg { gap: 0; padding: 2px; background: var(--row); align-self: flex-start; }
+[data-theme='gundam'] .ib-g .bseg button { border: 0; border-radius: 0; background: transparent; font: 700 15px var(--font-num); color: var(--dim); }
+[data-theme='gundam'] .ib-g .bseg button.on { background: var(--panel); color: var(--fg); box-shadow: inset 0 -2px 0 var(--accent); }
+[data-theme='gundam'] .ib-g .bph { font: 400 13px var(--font-num); color: var(--sub); }
+[data-theme='gundam'] .ib-g .bdone { border: 0; border-radius: 0; padding: 12px 14px; clip-path: var(--clip-btn); background: var(--row); box-shadow: inset 0 0 0 1px var(--accent); }
+[data-theme='gundam'] .ib-g .bdone .bl { font-size: 20px; padding: 6px 12px; }
+[data-theme='gundam'] .ib-g .bdt b { font: 700 18px var(--font-head); color: var(--fg); }
+[data-theme='gundam'] .ib-g .bdt .sm { font: 400 14px var(--font-num); color: var(--sub); }
+[data-theme='gundam'] .ib-g .bq { font: 400 15px var(--font-body); }
+[data-theme='gundam'] .ib-g .bbar, [data-theme='gundam'] .bz .bbar { border: 0; border-radius: 0; clip-path: var(--clip-btn); background: var(--row); box-shadow: inset 0 0 0 1px var(--accent); }
+[data-theme='gundam'] .ib-g .bbt b, [data-theme='gundam'] .bz .bbt b { font: 700 15px var(--font-head); }
+[data-theme='gundam'] .ib-g .bbt .sm, [data-theme='gundam'] .bz .bbt .sm { font: 400 13px var(--font-num); color: var(--sub); }
+[data-theme='gundam'] .bz-tabs button { border: 0; border-radius: 0; background: var(--row); font: 700 15px var(--font-num); color: var(--dim); }
+[data-theme='gundam'] .bz-tabs button.at { color: var(--fg); box-shadow: inset 0 -2px 0 var(--fg); }
+[data-theme='gundam'] .bz-tabs button.on { background: var(--accent); color: var(--accent-ink); }
+[data-theme='gundam'] .bz-foot { border-top: 1px solid var(--line-2); }
+[data-theme='gundam'] .bz-t b { font: 700 18px var(--font-head); }
+[data-theme='gundam'] .bz-n { font: 400 14px var(--font-num); }
 
 @media (min-width: 600px) {
   [data-theme='gundam'] .ib-g:is(.lp, .in) { display: grid; grid-template-columns: 300px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); flex: 1; min-height: 0; }

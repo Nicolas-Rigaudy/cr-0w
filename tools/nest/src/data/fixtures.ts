@@ -23,7 +23,7 @@ import type { NestBuild, NestKnown, NestSave, NestSaved, NestSettings, SettingsA
 import { EMPTY_REVIEW, postText, verdictOf, type Decision, type FindingState, type Review, type ReviewAction, type ReviewCommit, type ReviewRef, type ReviewStart } from './review'
 import type { DataSource } from './source'
 import { CANCELLABLE } from './state'
-import type { AgendaEvent, AskCards, InboxItem, InboxVerb, Mission, SectionBody, SectionName } from './types'
+import type { AgendaEvent, AskCards, GateAnswer, GateQuestion, InboxItem, InboxVerb, Mission, SectionBody, SectionName } from './types'
 import type { UsageData } from './usage'
 import { usageFixture } from './usageFixture'
 
@@ -468,6 +468,36 @@ function blobUrl(key: string, make: () => Blob): string {
   if (!u) { u = URL.createObjectURL(make()); blobs.set(key, u) }
   return u
 }
+// The crow asks the fixtures can answer (item_350, item_381).
+const ASK_QUESTIONS: Record<string, GateQuestion> = {
+  '20261204-home-hero': {
+    id: 'q1', text: 'Home hero: which board?', blocking: false, recommended: '2', multi: false, other: true,
+    choices: [
+      { id: '1', label: 'Quiet line', note: 'One muted line under the logo.' },
+      { id: '2', label: 'Top bar', note: 'Full-width bar, hatched.' },
+      { id: '3', label: 'Card', note: 'Card under the hero.' },
+      { id: '4', label: 'Side rail', note: 'Status in a left rail.' },
+    ],
+  },
+  '20261109-now-block': {
+    id: 'q1', text: 'Desk: strip or Now block?', blocking: false, recommended: '2', multi: false, other: true,
+    choices: [
+      { id: '1', label: 'Strip', note: 'One line over the columns.' },
+      { id: '2', label: 'Now block', note: 'A block on top with the live session and its next step.' },
+    ],
+  },
+  '20261109-rail-density': {
+    id: 'q1', text: 'Rail density: which board?', blocking: false, recommended: '1', multi: false, other: true,
+    choices: [
+      { id: '1', label: 'Compact', note: 'Icons with counts.' },
+      { id: '2', label: 'Labelled', note: 'Icons, labels and counts.' },
+    ],
+  },
+}
+const ASK_ANSWERS: Record<string, GateAnswer> = {
+  '20261109-rail-density': { picks: ['2'], notes: [''], note: 'Keep the counts on the right.', at: '2026-11-09T13:21:00+01:00', surface: 'nest', delivery: 'sent' },
+}
+
 export function fixtureDocUrl(item: string, path?: string): string {
   // An ask's boards are 2000x1250 images, to check the 1:1 zoom (item_350).
   if (path && /\.(png|jpe?g|webp|svg)$/i.test(path)) return fixtureImage(path, 2000, 1250)
@@ -557,7 +587,7 @@ export function fixtureSource(missions: Mission[] = MISSIONS, inbox: InboxItem[]
     return b
   }
   const brickBodies = new Map(Object.entries(bricks?.sections ?? {}).map(([k, v]): [string, SectionBody] => [k, { data: v, stale: false, updated_at: now.toISOString() }]))
-  const rec = { missions, inbox }
+  const rec = { missions, inbox, answers: structuredClone(ASK_ANSWERS) }
   const ops = { queue: structuredClone((stateOps as unknown as Ops).queue) }
   const busy = (n: number) => {
     const d = data.dispatch as Dispatch
@@ -585,15 +615,8 @@ export function fixtureSource(missions: Mission[] = MISSIONS, inbox: InboxItem[]
       choices: [{ id: 'url', label: 'In the URL. A shared link opens the same filter.' }, { id: 'local', label: 'In local storage. URLs stay short.' }],
     }] : [],
     // The home hero ask offers four boards (item_350).
-    askQuestion: async (ask) => ask === '20261204-home-hero' ? {
-      id: 'q1', text: 'Home hero: which board?', blocking: false, recommended: '2', multi: false, other: true,
-      choices: [
-        { id: '1', label: 'Quiet line', note: 'One muted line under the logo.' },
-        { id: '2', label: 'Top bar', note: 'Full-width bar, hatched.' },
-        { id: '3', label: 'Card', note: 'Card under the hero.' },
-        { id: '4', label: 'Side rail', note: 'Status in a left rail.' },
-      ],
-    } : undefined,
+    // Two-board asks (item_381): one open, one answered at 13:21.
+    askQuestion: async (ask) => { const q = ASK_QUESTIONS[ask]; return q && { ...q, answer: rec.answers[ask] } },
     artifact: (_id, path) => fixtureImage(path),
     docUrl: (item, path) => fixtureDocUrl(item, path),
     // Chat images (item_356): a 1600x1000 render, so the viewer's 1:1 is larger than fit.
@@ -623,7 +646,7 @@ export function fixtureSource(missions: Mission[] = MISSIONS, inbox: InboxItem[]
 // In-memory mission actions with the checks of core (internal/mission): exact ids,
 // open rows, the version the owner saw, verbs of the row. Each change swaps the array
 // so a refetch sees new references.
-function missionActions(rec: { missions: Mission[]; inbox: InboxItem[] }, now: Date): Pick<Actions, MissionActions> {
+function missionActions(rec: { missions: Mission[]; inbox: InboxItem[]; answers: Record<string, GateAnswer> }, now: Date): Pick<Actions, MissionActions> {
   const ts = now.toISOString()
   const find = (id: string) => {
     const m = rec.missions.find((x) => x.id === id)
@@ -668,6 +691,7 @@ function missionActions(rec: { missions: Mission[]; inbox: InboxItem[] }, now: D
       const text = typeof a === 'string' ? a : JSON.stringify(a)
       if (typeof a === 'string' ? !a.trim() : !a.picks.length && !a.other) throw new ApiError(400, 'answer: want the option numbers or the answer text')
       row({ ...r, state: 'answered', answered: ts })
+      if (typeof a !== 'string') rec.answers[ask] = { picks: a.picks.map((x) => String(x.option)), notes: a.picks.map((x) => x.note ?? ''), other: a.other || undefined, note: a.note || undefined, at: ts, surface: 'nest', delivery: 'sent' }
       last({ item: r.id, verb: 'answer', text })
       return { id: ask, state: 'answered', answer: { text, surface: 'nest' } }
     },
