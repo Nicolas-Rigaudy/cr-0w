@@ -1,10 +1,10 @@
 ## item_374_declutter_the_inbox_ask_header_and_answer_bar - Declutter the Inbox ask header and answer bar
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 20%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -55,6 +55,14 @@
 
 # Notes
 - Owner feedback 04/12 via Nest.
+
+# Mockups 2026-12-08
+- Three variants on real Gundam dark shots (approval, doc and board ask, laptop and phone, today on each board): vault `Research/nest-inbox/req082/build/item374/item374-{A,B,C}.png`.
+- A Quiet header: title and ⋯ on top, ASK · project · time with the pager on a second line, note + Ask for changes + Approve on one row.
+- B Eyebrow + docked bar (recommended): small line above the title with ASK, project, pager and ⋯; full-width title; sticky answer bar.
+- C Composer: title alone, note box with pager, ⋯ and actions under it.
+- All three drop the meta "ask" repeat and the Context block that repeats the title; phone buttons are 44 px.
+- Sent as crow ask `20261208-150228-fed483` (Other = none of these). Waiting on the owner's pick (AC1). Mockup scripts are scratch only: rebuild from the picked board.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |

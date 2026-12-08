@@ -36,11 +36,19 @@ crow ask wait <id> --timeout 1800   # prints the answer JSON once picked
 ## Visual choices: attach one image per option
 - Every mockup or render pick goes here, never AskUserQuestion. Post, then `crow ask wait` in the background.
 - Two or more image attachments (`--attach` png/jpg/webp/svg, in option order) put the ask on the
-  Nest design stage: one board at a time, thumbs (laptop) or an A-D segment (phone), click flips,
-  Zoom opens it full screen (Fit, 1:1 with drag to pan, Esc closes). Image n is option n: keep `--option` and `--attach` in the same order.
-- The owner picks and notes the shown board under the stage. A note on a board left unpicked
-  arrives in the general note as `<letter> <label>: <note>`.
+  Nest board stage. Image n is option n: keep `--option` and `--attach` in the same order.
+- Laptop: every board shows as a card, two side by side, three or four in a grid. A click on an
+  image opens the zoom view (letter tabs, arrows, Fit and 1:1 with drag to pan, Esc or Close).
+- Selecting a card header or a zoom tab is the pick. There is no Choose or Send button. The pick
+  sends after 3 s with Undo, and a new selection restarts the wait. The wait holds while the note field has focus.
+- The optional note under the cards goes out with the pick.
+- Once answered, the ask shows a decision banner (letter, label, time, surface, note) and no pick
+  controls. It stays readable from Done today and after a reload. A changed answer needs a new ask.
+- Phone: read only. An A-D segment shows one board, a tap zooms, picks happen on the laptop.
 - Export boards at real size (e.g. 2000px wide): zoom shows the file's own pixels.
+- Add `--other` for a "none of these" answer: an extra option without an image would break the image order.
+- Mockups use the theme the owner is in (Gundam dark today) and real screen shots, not wireframes.
+- Check: `node scripts/ask-boards-check.mjs <vault out dir>` in `tools/nest` walks the flow on fixtures.
 
 ## Doc review: attach a Markdown or PDF file
 - Attach the doc (`--attach /abs/report.md` or `.pdf`) and leave out `--option`: the ask opens in doc
