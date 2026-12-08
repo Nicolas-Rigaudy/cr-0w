@@ -47,62 +47,65 @@ describe('askDesignOf (item_350)', () => {
   })
 })
 
-describe.each(['gundam', 'catppuccin'])('ask boards side by side (item_381, %s)', (t) => {
-  it('shows the four boards at once on laptop, each header a pick and each image a zoom', async () => {
+describe.each(['gundam', 'catppuccin'])('ask viewer (item_395, %s)', (t) => {
+  it('shows one option big on the stage with a filmstrip of frames on laptop', async () => {
     theme.v = t
     at(1440, `?item=${encodeURIComponent(ID)}`)
     const r = reader(render(<Inbox snap={await snapshot()} refresh={async () => {}} />))
-    expect(r).toContain('class="bgrid n4"')
-    expect((r.match(/class="bcard/g) ?? []).length).toBe(4)
+    expect(r).toContain('class="bstage av"')
+    expect((r.match(/class="av-img"/g) ?? []).length).toBe(1)
+    expect(r).toContain('class="av-film n4"')
+    expect((r.match(/class="av-th/g) ?? []).length).toBe(4)
     expect((r.match(/role="radio" aria-checked="false" aria-label="Pick Option/g) ?? []).length).toBe(4)
-    expect((r.match(/aria-label="Zoom Option/g) ?? []).length).toBe(4)
+    expect(r).toContain('aria-label="Previous option"')
+    expect(r).toContain('aria-label="Next option"')
     expect(r).toContain('Click to zoom')
-    // item_392: a comment per board, Approve and send waits for a pick, nothing else sends.
-    expect((r.match(/class="bcard can"/g) ?? []).length).toBe(4)
-    expect(r).toMatch(/disabled=""[^>]*>Approve and send<\/button>/)
+    // Report and Questions tabs, no Compare tab, no picked pill.
+    expect(r).toMatch(/role="tab"[^>]*>Report</)
+    expect(r).not.toContain('Compare')
+    expect(r).not.toContain('PICKED')
+    // Approve waits for a pick; nothing else sends.
+    expect(r).toMatch(/disabled=""[^>]*>Approve<\/button>/)
     expect(r).toContain('aria-label="General note"')
-    expect(r).not.toMatch(/>(Choose|Pick|Send|Undo)[^<]*<\/button>/)
+    expect(r).not.toMatch(/>(Choose|Send|Undo)[^<]*<\/button>/)
     // Images of an ask come from the doc route, never from a mission artifact.
     expect(r).toContain('data:image/svg+xml')
     expect(r).toContain('width%3D%222000%22')
   })
 
-  it('shows one board under letter tabs on the phone, read only', async () => {
+  it('shows the stage and frames read only on the phone', async () => {
     theme.v = t
     at(368, `?item=${encodeURIComponent(ID)}`)
     const r = reader(render(<Inbox snap={await snapshot()} refresh={async () => {}} />))
-    expect(r).toContain('class="bstage ph"')
-    expect((r.match(/class="bcard/g) ?? []).length).toBe(1)
-    expect(r).toContain('class="bseg"')
+    expect(r).toContain('class="bstage av ph"')
+    expect((r.match(/class="av-img"/g) ?? []).length).toBe(1)
     expect(r).toContain('Tap to zoom')
     expect(r).toContain('Visual picks happen on the laptop')
     expect(r).not.toContain('aria-label="Pick Option')
   })
 
-  it('lays two boards side by side', async () => {
+  it('shows two frames for a two-board ask', async () => {
     theme.v = t
     at(1440, `?item=${encodeURIComponent('ask/20261109-now-block')}`)
     const r = reader(render(<Inbox snap={await snapshot()} refresh={async () => {}} />))
-    expect(r).toContain('class="bgrid n2"')
-    expect((r.match(/class="bcard/g) ?? []).length).toBe(2)
+    expect(r).toContain('class="av-film n2"')
+    expect((r.match(/class="av-th/g) ?? []).length).toBe(2)
   })
 
   it('opens an answered ask from its link on the decision, with no pick controls', async () => {
     theme.v = t
     at(1440, `?item=${encodeURIComponent('ask/20261109-rail-density')}`)
     const r = reader(render(<Inbox snap={await snapshot()} refresh={async () => {}} />))
-    expect(r).toContain('class="bstage done"')
+    expect(r).toContain('class="bstage av done"')
     expect(r).toContain('class="bdone" role="status"')
     expect(r).not.toContain('aria-label="Pick Option')
     expect(r).not.toContain('Comment on')
-    expect(r).not.toContain('Approve and send')
-    expect(r).toContain('Boards stay open to zoom.')
+    expect(r).not.toContain('Approve')
   })
-
 })
 
-describe('an open board ask (item_392)', () => {
-  it('gives each board a comment field and marks the selected card, with no send on the stage', async () => {
+describe('an open board ask (item_395)', () => {
+  it('holds the comment on the option in view and None of these in the bar, with no send on the stage', async () => {
     at(1440)
     const src = fixtureSource()
     const r = (await src.inbox()).find((x) => x.id === ID)!
@@ -110,16 +113,20 @@ describe('an open board ask (item_392)', () => {
     const d = askDesignOf(r, q.choices!, q.recommended)
     const v = { picked: ['2'], notes: { '2': 'thinner bar' }, other: false, otherText: '', note: '' }
     const pick = { v, busy: false, err: '', ready: true, select() {}, noteFor() {} } as unknown as Parameters<typeof BoardStage>[0]['pick']
-    const html = render(<BoardStage r={r} d={d} q={q} pick={pick} phone={false} />)
-    expect((html.match(/aria-label="Comment on Option/g) ?? []).length).toBe(4)
+    const html = render(<BoardStage r={r} d={d} q={{ ...q, other: true }} pick={pick} phone={false} />)
+    // The recommended option opens first: B, with its comment.
+    expect((html.match(/aria-label="Comment on/g) ?? []).length).toBe(1)
     expect(html).toContain('value="thinner bar"')
-    expect((html.match(/PICKED/g) ?? []).length).toBe(1)
-    expect(html).not.toContain('Approve and send')
+    expect(html).toContain('RECOMMENDED')
+    expect(html).toMatch(/class="foot av-bar"><div class="av-row"><button[^>]*>None of these</)
+    expect(html).toMatch(/class="av-th at on"[^>]*aria-checked="true"/)
+    expect(html).not.toContain('PICKED')
+    expect(html).not.toContain('Approve')
   })
 })
 
 describe('the answered view (item_381)', () => {
-  it('shows the chosen board, when, where, the note, and dims the others', async () => {
+  it('shows the chosen option, when, where, the note, and dims the others', async () => {
     at(1440)
     const src = fixtureSource()
     const r = (await src.inbox()).find((x) => x.id === 'ask/20261109-rail-density')!
@@ -129,9 +136,8 @@ describe('the answered view (item_381)', () => {
     expect(html).toContain('<b class="bl">B</b><div class="bdt"><b>B, Labelled</b>')
     expect(html).toContain('Answered 13:21 from Nest · sent to the asking session')
     expect(html).toContain('“Keep the counts on the right.”')
-    expect(html).toContain('CHOSEN')
-    expect(html).toContain('class="bcard dim"')
-    expect(html).toContain('class="bcard on"')
+    expect(html).toMatch(/class="av-th[^"]* dim"/)
+    expect(html).toMatch(/class="av-th[^"]* on"/)
     expect(html).not.toContain('role="radio"')
   })
 })

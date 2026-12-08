@@ -3,7 +3,7 @@ import type { AskCards, GateChoice } from '../data/types'
 import { cardsOf, EMPTY, ready, toggle, toggleOther, type CardState } from './askCards'
 
 // Board asks (item_392): selecting a board's card marks the pick, each board takes its own
-// comment, the general note goes with them, and nothing leaves before Approve and send.
+// comment, the general note goes with them, and nothing leaves before Approve.
 // A comment on a board left unpicked joins the general note (cardsOf loose), so none is lost.
 
 export const START: CardState = EMPTY

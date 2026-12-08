@@ -22,6 +22,7 @@ import { Sheet, type Confirm } from '../ui/Sheet'
 import { useTheme } from '../ui/theme'
 import { useMedia } from '../ui/useMedia'
 import { useBoardPick } from '../ui/boardPick'
+import { ImageViewer } from '../ui/ImageViewer'
 import { BoardStage, GStage, Stage } from './InboxBoards'
 import { TAG_ICON } from '../ui/WorkList'
 
@@ -204,7 +205,7 @@ function useInbox(raw: Snapshot, refresh: () => Promise<void>) {
   // A crow ask with images shows them on the same stage (item_350), answered with its cards.
   const design = plain ?? (q && isAsk(q) && isAskBoards(q) ? askDesignOf(q, opts.choices, opts.q?.recommended) : undefined)
   const a = useAnswer(q, inbox, missions, refresh, design ? undefined : ua)
-  // A board ask (item_392): select a card, comment per board, Approve and send. The reader
+  // A board ask (item_392): select a card, comment per board, Approve. The reader
   // stays on the ask, now under Done today, with its decision.
   const boards = !!q && !!design && !plain
   const pick = useBoardPick(boards ? q!.id : undefined, opts.choices, async (c) => {
@@ -414,7 +415,7 @@ function Answer({ i }: { i: I }) {
   const r = p.item
   if (!answerable(item, i.a.mission)) return null
   // A board ask is answered on its boards (item_381); only Hide stays here.
-  // A board ask (item_392): the general note, then Approve and send once a board is picked.
+  // A board ask (item_392): the general note, then Approve once a board is picked.
   if (i.boards) {
     if (r.state !== 'open' || i.pick.sent) return null
     return (
@@ -422,7 +423,7 @@ function Answer({ i }: { i: I }) {
         <BoardNote i={i} />
         <div className="btnrow">
           <BoardSum i={i} />
-          <button type="button" className="btn p" onClick={() => void i.pick.approve()} disabled={i.pick.busy || !i.pick.ready} aria-busy={i.pick.busy}>{i.pick.busy ? 'Sending…' : 'Approve and send'}</button>
+          <button type="button" className="btn p" onClick={() => void i.pick.approve()} disabled={i.pick.busy || !i.pick.ready} aria-busy={i.pick.busy}>{i.pick.busy ? 'Sending…' : 'Approve'}</button>
           <button type="button" className="btn x hide" onClick={() => i.hide(r)} disabled={i.pick.busy}>Hide</button>
         </div>
       </>
@@ -467,7 +468,7 @@ function Answer({ i }: { i: I }) {
 
 // Doc review (item_351): Approve, Ask for changes with the comment count, Reject. The one with
 // the weight is Approve until a comment exists.
-const changeLabel = (n: number) => n ? <>Ask for changes<b className="dcnt inb num" aria-label={`${n} comment${n > 1 ? 's' : ''}`}>{n}</b></> : 'Ask for changes'
+const changeLabel = (n: number, req?: boolean) => n ? <>{req ? 'Request changes' : 'Ask for changes'}<b className="dcnt inb num" aria-label={`${n} comment${n > 1 ? 's' : ''}`}>{n}</b></> : req ? 'Request changes' : 'Ask for changes'
 function DocAnswer({ i }: { i: I }) {
   const n = i.cm.list.length
   const v = docVerbs(i.a.item!)
@@ -484,6 +485,28 @@ function DocAnswer({ i }: { i: I }) {
         {r.state === 'open' && <button type="button" className="btn x hide" onClick={() => i.hide(r)} disabled={b}>Hide</button>}
       </div>
     </>
+  )
+}
+
+// A plan or doc ask with no options reads in the ask viewer shell (item_395, 393-A approval ask):
+// Report and Files tabs, the doc as the page, the note and the verbs on one bar. A mission question
+// the row cannot pick (no pick verb) stays out.
+const viewerOf = (i: I) => !!i.picked && i.picked.kind === 'ask' && !i.design && !i.cardMode
+  && !(i.opts.choices.length && pickVerb(i.picked.item.verbs)) && docsOf(i.picked.item).length > 0
+// The approval verbs under their answer names; anything else keeps its own.
+const VIEW_VERB: Partial<Record<InboxVerb, string>> = { go: 'Approve', approve: 'Approve', ok: 'Approve', dig: 'Request changes', change: 'Request changes', no: 'Reject' }
+
+function ViewerBody({ r, cm }: { r: InboxItem; cm?: DocComments }) {
+  const [tab, setTab] = useState<'report' | 'files'>('report')
+  const files = docsOf(r).length - 1
+  return (
+    <div className="av-report">
+      <div className="av-tabs" role="tablist" aria-label="Views">
+        <button type="button" role="tab" aria-selected={tab === 'report'} className={tab === 'report' ? 'on' : ''} onClick={() => setTab('report')}>Report</button>
+        {files > 0 && <button type="button" role="tab" aria-selected={tab === 'files'} className={tab === 'files' ? 'on' : ''} onClick={() => setTab('files')}>Files<span className="n">{files}</span></button>}
+      </div>
+      <DocView key={tab} r={r} part={tab} cm={cm} />
+    </div>
   )
 }
 
@@ -518,7 +541,9 @@ function Body({ i }: { i: I }) {
   if (p.kind === 'prompt') return <PromptBody i={i} why={p.item.why} />
   const r = i.a.item ?? p.item
   const { q, choices } = i.opts
-  if (i.design && i.boards) return <><div className="body">{r.ask}</div><BoardStage key={r.id} r={p.item} d={i.design} q={q} pick={i.pick} phone={!inner} /></>
+  if (i.design && i.boards) return <><div className="body">{r.ask}</div><BoardStage key={r.id} r={p.item} d={i.design} q={q} qs={q ? [q] : undefined} pick={i.pick} phone={!inner}
+    report={docsOf(p.item).length > 0 ? <DocView r={p.item} /> : undefined} /></>
+  if (viewerOf(i)) return <ViewerBody key={r.id} r={r} cm={i.docMode ? i.cm : undefined} />
   if (i.design) return <><Stage key={r.id} r={r} d={i.design} on={i.chosen?.id ?? i.design.letters[0]} go={i.setChoice} /><div className="body">{r.ask}</div></>
   return (
     <>
@@ -558,9 +583,10 @@ function PromptBody({ i, why }: { i: I; why?: string }) {
 // ---- docs (item_354): the row's Markdown and PDF files, read in place ----
 // With cm (item_351, option A) a paragraph takes comments: + in the gutter, a numbered mark,
 // the card under its paragraph. A PDF takes page comments under the frame.
-function DocView({ r, cm }: { r: InboxItem; cm?: DocComments }) {
+function DocView({ r, cm, part }: { r: InboxItem; cm?: DocComments; part?: 'report' | 'files' }) {
   const src = useSource()
-  const docs = docsOf(r)
+  const all = docsOf(r)
+  const docs = part === 'report' ? all.slice(0, 1) : part === 'files' ? all.slice(1) : all
   const [at, setAt] = useState(0)
   const d: RowDoc | undefined = docs[at]
   const [text, setText] = useState<{ key: string; md?: string; err?: string }>()
@@ -568,6 +594,7 @@ function DocView({ r, cm }: { r: InboxItem; cm?: DocComments }) {
   const [on, setOn] = useState<number>()
   const [page, setPage] = useState('1')
   const [ptext, setPtext] = useState('')
+  const [big, setBig] = useState(false)
   const key = d ? `${r.id}:${d.path ?? ''}` : ''
   useEffect(() => {
     if (!d || d.pdf || d.img || !src.docText) return
@@ -635,7 +662,7 @@ function DocView({ r, cm }: { r: InboxItem; cm?: DocComments }) {
   }
   return (
     <div className="docv">
-      <h3 className="sh">{docs.length > 1 ? 'Documents' : 'Document'}{cm && <span className="dhint"><Sep />{d.img ? 'say what to change in the note' : `comment any ${d.pdf ? 'page' : 'paragraph'}`}</span>}</h3>
+      {(docs.length > 1 || cm) && <h3 className="sh">{docs.length > 1 ? 'Documents' : 'Document'}{cm && <span className="dhint"><Sep />{d.img ? 'say what to change in the note' : `comment any ${d.pdf ? 'page' : 'paragraph'}`}</span>}</h3>}
       {docs.length > 1 && (
         <div className="doctabs" role="tablist" aria-label="Documents">
           {docs.map((x, n) => {
@@ -645,7 +672,7 @@ function DocView({ r, cm }: { r: InboxItem; cm?: DocComments }) {
         </div>
       )}
       {d.img
-        ? <a className="docimg" href={url} target="_blank" rel="noopener"><img src={url} alt={d.name} /></a>
+        ? <button type="button" className="docimg" onClick={() => setBig(true)} aria-label={`Zoom ${d.name}`}><img src={url} alt={d.name} /></button>
         : d.pdf
         ? <iframe className="docpdf" src={url} title={d.name} />
         : cur?.err ? <div className="docerr">Could not load {d.name}: {cur.err}</div>
@@ -662,7 +689,10 @@ function DocView({ r, cm }: { r: InboxItem; cm?: DocComments }) {
           </div>
         </div>
       )}
-      <a className="docopen" href={url} target="_blank" rel="noopener">Open {d.name} in a new tab</a>
+      {d.img
+        ? <button type="button" className="docopen" onClick={() => setBig(true)}>Zoom {d.name}</button>
+        : <a className="docopen" href={url} target="_blank" rel="noopener">Open {d.name} in a new tab</a>}
+      {big && d.img && url && <ImageViewer src={url} name={d.name} onClose={() => setBig(false)} />}
     </div>
   )
 }
@@ -811,7 +841,7 @@ export function AskCardList({ q, choices, s, set, busy }: {
 // What a board ask will send: the picks, comment count and the general note.
 function BoardSum({ i }: { i: I }) {
   const g = useContext(Gd)
-  const parts = i.pick.ready ? summaryOf(i.pick.answer) : ['Select a board to pick it']
+  const parts = i.pick.ready ? summaryOf(i.pick.answer) : ['Click a frame to pick it']
   return <span className="asum sm num">{g ? joined(parts) : parts.join(' · ')}</span>
 }
 function BoardNote({ i }: { i: I }) {
@@ -879,11 +909,11 @@ export function actionsOf(i: I): { main: Act[]; more: Act[] } {
   }
   if (p.kind === 'prompt') return { main: [{ key: 'open', label: 'Open', tone: i.prompt.agent ? undefined : 'p', href: workHref(p.item) }], more: [] }
   const item = i.a.item
-  // A board ask (item_392): selecting a card marks the pick, Approve and send sends it.
+  // A board ask (item_392): selecting a card marks the pick, Approve sends it.
   if (i.boards) {
     const open = p.item.state === 'open' && !i.pick.sent
     return {
-      main: open ? [{ key: 'approve', label: i.pick.busy ? 'Sending…' : 'Approve and send', tone: 'p', run: () => void i.pick.approve(), off: !i.pick.ready }] : [],
+      main: open ? [{ key: 'approve', label: i.pick.busy ? 'Sending…' : 'Approve', tone: 'p', run: () => void i.pick.approve(), off: !i.pick.ready }] : [],
       more: item && open ? [{ key: 'hide', label: 'Hide', tone: 'x', run: () => i.hide(p.item) }] : [],
     }
   }
@@ -897,7 +927,9 @@ export function actionsOf(i: I): { main: Act[]; more: Act[] } {
     const n = i.cm.list.length
     const main: Act[] = []
     if (v.approve) main.push({ key: 'approve', label: 'Approve', tone: n ? undefined : 'p', run: () => void i.docSend('approve') })
-    if (v.change) main.push({ key: 'change', label: i.a.busy ? 'Sending…' : changeLabel(n), tone: n ? 'p' : undefined, run: () => void i.docSend('change') })
+    if (v.change) main.push({ key: 'change', label: i.a.busy ? 'Sending…' : changeLabel(n, viewerOf(i)), tone: n ? 'p' : undefined, run: () => void i.docSend('change') })
+    // 393-A: Request changes, then Approve at the end of the bar.
+    if (viewerOf(i)) main.reverse()
     return { main, more: [...(v.reject ? [{ key: 'reject', label: 'Reject', tone: 'x' as const, run: () => void i.docSend('reject') }] : []), ...hide] }
   }
   const pv = i.opts.choices.length ? pickVerb(item.verbs) : undefined
@@ -911,6 +943,15 @@ export function actionsOf(i: I): { main: Act[]; more: Act[] } {
     const first = all.length === 0
     all.push({ key: v, label: first && i.a.busy ? 'Sending…' : gVerb(v), tone: first ? 'p' : REJECT.includes(v) ? 'x' : undefined, run: () => i.a.send(v) })
   })
+  if (viewerOf(i)) {
+    // 393-A approval: Request changes then Approve on the bar, the rest behind ⋯.
+    const named = (k: string) => VIEW_VERB[k as InboxVerb]
+    const ok = all.find((a) => named(a.key) === 'Approve')
+    const change = all.find((a) => named(a.key) === 'Request changes')
+    const main = [change, ok].filter((a): a is Act => !!a).map((a) => ({ ...a, label: a === ok && i.a.busy ? 'Sending…' : named(a.key)!, tone: a === ok ? 'p' as const : undefined }))
+    const rest = all.filter((a) => !main.some((m) => m.key === a.key)).map((a) => ({ ...a, label: named(a.key) ?? a.label, tone: a.key === 'no' ? 'x' as const : a.tone }))
+    if (main.length) return { main, more: [...rest, ...hide] }
+  }
   return { main: all.slice(0, 2), more: [...all.slice(2), ...hide] }
 }
 function ActBtn({ a, busy }: { a: Act; busy?: boolean }) {
@@ -971,12 +1012,18 @@ function GReader({ i, back }: { i: I; back?: () => void }) {
   const l = i.line(p)
   const d = i.design
   const n = i.shown.findIndex((r) => r.key === p.key)
-  const t = inboxTag(p)
   const { main, more } = actionsOf(i)
+  const pager = (
+    <div className="rnav">
+      <span className="num">{n < 0 ? 'done' : `${n + 1} of ${i.shown.length}`}</span>
+      <button type="button" className="btn" aria-label="Previous" onClick={() => i.step(-1)} disabled={n <= 0}>‹</button>
+      <button type="button" className="btn" aria-label="Next" onClick={() => i.step(1)} disabled={n >= i.shown.length - 1}>›</button>
+    </div>
+  )
   const m = p.kind === 'ask' ? i.missions.find((x) => x.id === p.item.mission) : undefined
   const asked = l.at ? [`asked ${l.at}`] : []
   const meta: ReactNode[] = p.kind !== 'ask' ? gSub(p, l)
-    : d && isAsk(p.item) && p.item.source === 'ask' ? [...gSub(p, l), ...(back ? [] : [`${d.letters.length} boards`]), ...asked]
+    : d && isAsk(p.item) && p.item.source === 'ask' ? [p.item.project, ...asked, `1 question, ${d.letters.length} images`]
     : d ? [m ? title(m) : short(p.item.mission), p.item.project, ...(back ? [] : [`${d.letters.length} options`, `${d.scenarios.length} scenario${d.scenarios.length > 1 ? 's' : ''}`]), ...asked]
       : isAsk(p.item) || isAfk(p.item) ? [...gSub(p, l), ...asked] : [...gSub(p, l), `v${p.item.version}`, p.item.file, ...asked]
   return (
@@ -992,13 +1039,8 @@ function GReader({ i, back }: { i: I; back?: () => void }) {
       })}>
       <header className="rh">
         {back && <button type="button" className="back" onClick={back}>‹ Inbox</button>}
-        <div className="rnav">
-          <span className="num">{n < 0 ? 'done' : `${n + 1} of ${i.shown.length}`}</span>
-          <button type="button" className="btn" aria-label="Previous" onClick={() => i.step(-1)} disabled={n <= 0}>‹</button>
-          <button type="button" className="btn" aria-label="Next" onClick={() => i.step(1)} disabled={n >= i.shown.length - 1}>›</button>
-        </div>
+        {back && pager}
         <h2 id="rt" className="rt">{l.title}</h2>
-        <span className="ki" {...tagOf(t)} />
         {more.length > 0 && (
           <div className="rmore">
             <button type="button" className="btn" aria-label="More actions" aria-expanded={menu} onClick={() => setMenu((x) => !x)}>⋯</button>
@@ -1006,25 +1048,40 @@ function GReader({ i, back }: { i: I; back?: () => void }) {
           </div>
         )}
       </header>
-      <div className="meta">{joined(meta)}</div>
-      {d && i.boards && p.kind === 'ask' ? <><div className="body">{p.item.ask}</div><BoardStage key={p.item.id} r={p.item} d={d} q={i.opts.q} pick={i.pick} phone={!!back} /></>
+      {/* item_374 A: no kind tag; project, time and the pager on one quiet line under the title. */}
+      <div className="meta">{joined(meta)}{!back && pager}</div>
+      {d && i.boards && p.kind === 'ask' ? <>
+        {p.item.ask.trim() !== l.title.trim() && <div className="body">{p.item.ask}</div>}
+        <BoardStage key={p.item.id} r={p.item} d={d} q={i.opts.q} qs={i.opts.q ? [i.opts.q] : undefined} pick={i.pick} phone={!!back}
+          report={docsOf(p.item).length > 0 ? <DocView r={p.item} /> : undefined}
+          bar={!back && p.item.state === 'open' && !i.pick.sent && main.length > 0 ? <div className="av-send">
+            <BoardNote i={i} />
+            <div className="btnrow"><BoardSum i={i} />{main.map((a) => <ActBtn key={a.key} a={a} busy={i.pick.busy} />)}</div>
+          </div> : undefined} />
+      </>
         : d && p.kind === 'ask' ? <GStage key={p.item.id} r={i.a.item ?? p.item} d={d} on={i.chosen?.id ?? d.letters[0]} go={i.setChoice} phone={!!back} /> : <Body i={i} />}
-      <div className="foot">
+      <div className={`foot${viewerOf(i) && main.length ? ' av-bar' : ''}`}>
         {i.a.error && <div className="err" role="alert">{i.a.error}</div>}
         {i.said && <div className="err" role="alert">{i.said}</div>}
         {i.a.newer && <div className="stale" role="alert"><b>THE MISSION MOVED ON, NOW V{i.a.mission?.version}</b><span className="sm">Your text is kept.</span></div>}
         {p.kind === 'mail' && <ReplyBox m={i.mail} />}
-        {p.kind === 'ask' && i.boards && p.item.state === 'open' && !i.pick.sent && <BoardNote i={i} />}
+        {viewerOf(i) && main.length > 0 ? <div className="av-send">
+          <input className="inote" placeholder="Note (optional), sent with the answer" aria-label="Note"
+            value={i.a.text} onChange={(e) => i.a.setText(e.target.value)} disabled={i.a.busy} />
+          <div className="btnrow">{main.map((a) => <ActBtn key={a.key} a={a} busy={i.a.busy} />)}</div>
+        </div> : <>
         {p.kind === 'ask' && i.a.item && !i.cardMode && !i.boards && (
           <input className="inote" placeholder={i.docMode ? 'General note (optional)' : 'Change or note (optional)'} aria-label={i.docMode ? 'General note' : 'Change or note'}
             value={i.a.text} onChange={(e) => i.a.setText(e.target.value)} disabled={i.a.busy} />
         )}
-        <div className="btnrow">
-          {i.cardMode && <CardSum i={i} />}
-          {i.boards && main.length > 0 && <BoardSum i={i} />}
-          {main.map((a) => <ActBtn key={a.key} a={a} busy={i.boards ? i.pick.busy : i.a.busy} />)}
-          <GRoute i={i} />
-        </div>
+        {!i.boards && (
+          <div className="btnrow">
+            {i.cardMode && <CardSum i={i} />}
+            {main.map((a) => <ActBtn key={a.key} a={a} busy={i.a.busy} />)}
+            <GRoute i={i} />
+          </div>
+        )}
+        </>}
       </div>
     </section>
   )

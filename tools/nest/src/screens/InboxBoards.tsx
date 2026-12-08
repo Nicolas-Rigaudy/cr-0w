@@ -1,17 +1,17 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { Design } from '../data/inbox'
 import type { GateAnswer, GateQuestion, InboxItem } from '../data/types'
 import { useSource } from '../data/useData'
 import { time } from '../format'
 import { ImageViewer } from '../ui/ImageViewer'
-import { usePan } from '../ui/usePan'
+import { useFreeZoom } from '../ui/useFreeZoom'
 import type { useBoardPick } from '../ui/boardPick'
 import './InboxBoards.css'
 
 // The boards of the Inbox reader (item_381, split out of Inbox.tsx). A crow ask's boards
 // show side by side; clicking an image zooms it, selecting a board's card marks the pick
-// (item_392), each board takes a comment, and Approve and send in the reader's bar sends it.
+// (item_392), each board takes a comment, and Approve in the reader's bar sends it.
 // The zoom tabs only move between boards. An answered ask shows its decision.
 // A mission design review keeps its letter pick; its image zooms too.
 
@@ -45,68 +45,131 @@ function decidedOf(d: Design, r: InboxItem, q: GateQuestion | undefined, pick: B
   return r.state !== 'open' ? { letters: [], at: r.answered ?? undefined } : undefined
 }
 
-export function BoardStage({ r, d, q, pick, phone }: { r: InboxItem; d: Design; q?: GateQuestion; pick?: BoardPick; phone: boolean }) {
-  const [zoom, setZoom] = useState<string>()
-  // Until the owner taps a letter the phone shows the recommended board, which loads with the question.
-  const [tapped, setSeen] = useState<string>()
-  const seen = tapped ?? d.recommend ?? d.letters[0]
+// typing: arrows and other keys are left alone while the owner types.
+const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))
+
+// useArrows: Left and Right step through the options (owner exception to the no-keybind rule,
+// item_393). The pop-up listens in capture and stops the key, so the viewer under it does not move too.
+function useArrows(on: boolean, step: (k: 1 | -1) => void, capture = false) {
+  useEffect(() => {
+    if (!on) return
+    const key = (e: KeyboardEvent) => {
+      if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || typing(e.target)) return
+      e.preventDefault()
+      if (capture) e.stopImmediatePropagation()
+      step(e.key === 'ArrowRight' ? 1 : -1)
+    }
+    window.addEventListener('keydown', key, capture)
+    return () => window.removeEventListener('keydown', key, capture)
+  })
+}
+
+// The ask viewer (item_395, layout 393-A): tabs Report and Questions. Questions shows one option
+// big on the stage with a filmstrip under it; a click on a frame selects it (the item_392 pick),
+// the arrows and ‹ › only move. A click on the stage image opens the pop-up. The answer bar
+// (the option's comment, then the reader's note, summary and Approve) stays in view.
+// Reports uses the same shell without the bar.
+export function BoardStage({ r, d, q, qs, pick, phone, report, bar }: {
+  r: InboxItem; d: Design; q?: GateQuestion; qs?: GateQuestion[]; pick?: BoardPick; phone: boolean
+  report?: ReactNode; bar?: ReactNode
+}) {
+  const [tab, setTab] = useState<'report' | 'questions'>('questions')
+  const [zoom, setZoom] = useState(false)
+  // The stage opens on the recommended option, which loads with the question.
+  const [moved, setAt] = useState<string>()
+  const at = moved ?? d.recommend ?? d.letters[0]
   const url = useBoardUrl(r, d)
   const done = decidedOf(d, r, q, pick)
   const multi = !!q?.multi
   const can = !phone && !done && r.state === 'open' && !!pick && !!d.choice
-  // PICKED until it is sent; once sent the board reads CHOSEN.
+  // PICKED until it is sent; once sent the option reads CHOSEN.
   const mine = (l: string) => { const c = d.choice?.(l); return !done && !!c && !!pick && pick.v.picked.includes(c) }
   const chosen = (l: string) => !!done?.letters.includes(l)
   const select = (l: string) => { const c = d.choice?.(l); if (can && c) pick!.select(c, multi) }
-  // The phone shows one board under a letter segment (board-A, panel 5).
-  const shown = phone ? [seen] : d.letters
+  const n = d.letters.indexOf(at)
+  const step = (k: number) => setAt(d.letters[(n + k + d.letters.length) % d.letters.length])
+  const questions = tab === 'questions' || !report
+  useArrows(questions && !zoom && d.letters.length > 1, step)
+  const img = url(at)
+  const noted = (l: string) => { const c = d.choice?.(l); return !!c && !!pick?.v.notes[c]?.trim() }
+  const many = (qs?.length ?? 0) > 1
   return (
-    <div className={`bstage${phone ? ' ph' : ''}${done ? ' done' : ''}`}>
-      {done && <Banner d={d} done={done} />}
-      {phone && d.letters.length > 1 && (
-        <div className="bseg" role="radiogroup" aria-label="Boards">
-          {d.letters.map((l) => (
-            <button key={l} type="button" role="radio" aria-checked={l === seen} className={l === seen ? 'on' : ''} onClick={() => setSeen(l)}>
-              {l}{chosen(l) && <span aria-label=", chosen"> ✓</span>}
-            </button>
-          ))}
+    <div className={`bstage av${phone ? ' ph' : ''}${done ? ' done' : ''}`}>
+      {report && (
+        <div className="av-tabs" role="tablist" aria-label="Ask">
+          <button type="button" role="tab" aria-selected={!questions} className={questions ? '' : 'on'} onClick={() => setTab('report')}>Report</button>
+          <button type="button" role="tab" aria-selected={questions} className={questions ? 'on' : ''} onClick={() => setTab('questions')}>
+            Questions<span className="n num">{qs?.length || 1}</span>
+          </button>
         </div>
       )}
-      <div className={`bgrid n${Math.min(shown.length, 4)}`}>
-        {shown.map((l) => {
-          const img = url(l)
-          const on = mine(l) || chosen(l)
-          const dim = !!done && done.letters.length > 0 && !chosen(l)
-          const head = (
-            <>
-              <b className="bl">{l}</b><span className="bt">{d.label(l) ?? `Option ${l}`}</span>
-              {l === d.recommend && <span className="btag rec">RECOMMENDED</span>}
-              {mine(l) && <span className="btag pk">PICKED</span>}
-              {chosen(l) && <span className="btag ch">CHOSEN</span>}
-            </>
-          )
-          return (
-            <article key={l} className={`bcard${on ? ' on' : ''}${dim ? ' dim' : ''}${can ? ' can' : ''}`}
-              onClick={can ? (e) => { if (!(e.target as HTMLElement).closest('button, input, textarea, a')) select(l) } : undefined}>
-              {can
-                ? <button type="button" className="bhead" role={multi ? 'checkbox' : 'radio'} aria-checked={mine(l)} disabled={pick!.busy} onClick={() => select(l)}
-                    aria-label={`Pick ${name(d, l)}`}>{head}</button>
-                : <div className="bhead">{head}</div>}
-              <button type="button" className="bimg" onClick={() => setZoom(l)} disabled={!img} aria-label={`Zoom ${name(d, l)}`}>
-                {img ? <img src={img} alt="" /> : <span className="sm">No image for this board.</span>}
-                {img && <span className="bhint">{phone ? 'Tap to zoom' : 'Click to zoom'}</span>}
+      {!questions ? <div className="av-report">{report}</div> : <>
+        {many && (
+          <div className="av-chips" aria-label="Questions">
+            {qs!.map((x, k) => (
+              <span key={x.id} className={`av-chip${x.id === q?.id ? ' on' : ''}`}><b className="num">{k + 1}</b>{x.text.split(/[:?]/)[0]}</span>
+            ))}
+          </div>
+        )}
+        {done && <Banner d={d} done={done} />}
+        <div className="av-stage">
+          <button type="button" className="av-img" onClick={() => setZoom(true)} disabled={!img} aria-label={`Zoom ${name(d, at)}`}>
+            {img ? <img src={img} alt="" /> : <span className="sm">No image for this option.</span>}
+            {img && <span className="bhint">{phone ? 'Tap to zoom' : 'Click to zoom'}</span>}
+          </button>
+          {d.letters.length > 1 && <>
+            <button type="button" className="btn av-nav prev" aria-label="Previous option" onClick={() => step(-1)}>‹</button>
+            <button type="button" className="btn av-nav next" aria-label="Next option" onClick={() => step(1)}>›</button>
+          </>}
+          <span className="av-cap">
+            <b className={`bl${mine(at) || chosen(at) ? ' on' : ''}`}>{at}</b>
+            <span className="bt">{d.label(at) ?? `Option ${at}`}</span>
+            {at === d.recommend && <span className="btag rec">RECOMMENDED</span>}
+            <span className="num av-n">{n + 1} / {d.letters.length}</span>
+          </span>
+        </div>
+        {d.note(at) && <p className="bnote av-note">{d.note(at)}</p>}
+        <div className={`av-film n${Math.min(d.letters.length, 6)}`} role={can ? (multi ? 'group' : 'radiogroup') : 'tablist'} aria-label="Options">
+          {d.letters.map((l) => {
+            const on = mine(l) || chosen(l)
+            const dim = !!done && done.letters.length > 0 && !chosen(l)
+            // The cap carries RECOMMENDED and the frame's highlight shows the pick, so a frame
+            // keeps one line and the filmstrip stays low.
+            const sub = noted(l) ? '1 comment' : ''
+            return (
+              <button key={l} type="button" className={`av-th${l === at ? ' at' : ''}${on ? ' on' : ''}${dim ? ' dim' : ''}`}
+                {...(can ? { role: multi ? 'checkbox' : 'radio', 'aria-checked': mine(l) } : { role: 'tab', 'aria-selected': l === at })}
+                disabled={pick?.busy} aria-label={`${can ? 'Pick ' : ''}${name(d, l)}`}
+                onClick={() => { setAt(l); select(l) }}>
+                {url(l) ? <img src={url(l)} alt="" /> : <span className="av-ni" />}
+                <span className="r"><b className={`bl${on ? ' on' : ''}`}>{l}</b><span className="bt">{d.label(l) ?? `Option ${l}`}</span></span>
+                {sub && <span className="av-cm num">{sub}</span>}
               </button>
-              {d.note(l) && <p className="bnote">{d.note(l)}</p>}
-              {can && <Comment d={d} l={l} pick={pick!} />}
-            </article>
-          )
-        })}
-      </div>
-      {can && <PickFoot q={q} pick={pick!} />}
-      {!done && phone && <p className="bph">Visual picks happen on the laptop. Open this ask there to choose.</p>}
-      {done && <p className="bph">Boards stay open to zoom.</p>}
+            )
+          })}
+        </div>
+        {pick?.err && <div className="err" role="alert">{pick.err}</div>}
+        {!done && phone && <p className="bph">Visual picks happen on the laptop. Open this ask there to choose.</p>}
+      </>}
+      {(bar || (can && questions && (q?.other || d.choice?.(at)))) && (
+        <div className="foot av-bar">
+          {can && questions && (q?.other || d.choice?.(at)) && (
+            <div className="av-row">
+              {q?.other && (
+                <button type="button" className={`btn${pick!.v.other ? ' p' : ''}`} role={multi ? 'checkbox' : 'radio'} aria-checked={pick!.v.other}
+                  disabled={pick!.busy} onClick={() => pick!.other(multi)}>None of these</button>
+              )}
+              {pick!.v.other
+                ? <input className="inote" placeholder="Your answer" aria-label="Other answer" disabled={pick!.busy} value={pick!.v.otherText}
+                    onChange={(e) => pick!.otherText(e.target.value)} />
+                : <Comment d={d} l={at} pick={pick!} />}
+            </div>
+          )}
+          {bar}
+        </div>
+      )}
       {zoom && (
-        <BoardZoom d={d} url={url} at={zoom} go={setZoom} onClose={() => setZoom(undefined)}
+        <BoardZoom d={d} url={url} at={at} go={setAt} onClose={() => setZoom(false)}
           mark={(l) => mine(l) || chosen(l)} select={can ? select : undefined} pick={can ? pick : undefined} multi={multi} />
       )}
     </div>
@@ -144,84 +207,65 @@ function Comment({ d, l, pick }: { d: Design; l: string; pick: BoardPick }) {
     value={pick.v.notes[c] ?? ''} onChange={(e) => pick.noteFor(c, e.target.value)} />
 }
 
-// Under the boards: None of these and a send error. The general note and Approve and send
-// sit in the reader's bar.
-function PickFoot({ q, pick }: { q?: GateQuestion; pick: BoardPick }) {
-  const s = pick.v
-  const multi = !!q?.multi
-  if (!q?.other && !pick.err) return null
-  return (
-    <div className="bfoot">
-      {q?.other && (
-        <div className="bother">
-          <button type="button" className={`btn${s.other ? ' p' : ''}`} role={multi ? 'checkbox' : 'radio'} aria-checked={s.other} disabled={pick.busy} onClick={() => pick.other(multi)}>None of these</button>
-          {s.other && <input className="inote" placeholder="Your answer" aria-label="Other answer" disabled={pick.busy} value={s.otherText}
-            onChange={(e) => pick.otherText(e.target.value)} />}
-        </div>
-      )}
-      {pick.err && <div className="err" role="alert">{pick.err}</div>}
-    </div>
-  )
-}
-
-// One board at a time, full screen: letter tabs and arrows move between boards, Fit and 1:1
-// with a drag to pan. While the ask is open the footer selects this board, takes its comment
-// and offers Approve and send (item_392).
+// The pop-up: one option over the page. The wheel or a pinch zooms around the pointer to any
+// level, a drag pans, Reset returns to fit (item_395, no Fit / 1:1). Letter tabs, ‹ › and the
+// arrow keys move between options; Esc closes. While the ask is open the footer selects this
+// option, takes its comment and offers Approve (item_392).
 function BoardZoom({ d, url, at, go, onClose, mark, select, pick, multi }: {
   d: Design; url: (l: string) => string | undefined; at: string; go: (l: string) => void; onClose: () => void
   mark: (l: string) => boolean; select?: (l: string) => void; pick?: BoardPick; multi?: boolean
 }) {
-  const [one, setOne] = useState(false)
-  const pan = usePan(one)
+  const img = url(at)
+  const z = useFreeZoom(img)
   const n = d.letters.indexOf(at)
-  const to = (k: number) => { setOne(false); go(d.letters[(k + d.letters.length) % d.letters.length]) }
+  const to = (k: number) => go(d.letters[(k + d.letters.length) % d.letters.length])
   useEffect(() => {
-    // Esc closes the zoom only, before the page's own Escape handlers.
+    // Esc closes the pop-up only, before the page's own Escape handlers.
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); onClose() } }
     window.addEventListener('keydown', key, true)
     return () => window.removeEventListener('keydown', key, true)
   }, [onClose])
-  const img = url(at)
+  useArrows(d.letters.length > 1, (k) => to(n + k), true)
   return createPortal(
-    <div className="imgv bz" role="dialog" aria-modal="true" aria-label={`Boards, ${name(d, at)}`}>
+    <div className="imgv bz" role="dialog" aria-modal="true" aria-label={`Options, ${name(d, at)}`}>
       <div className="imgv-bar">
         <button type="button" className="btn imgv-x" onClick={onClose} aria-label="Close">✕</button>
-        <div className="bz-tabs" role="tablist" aria-label="Boards">
+        <div className="bz-tabs" role="tablist" aria-label="Options">
           {d.letters.map((l) => (
             <button key={l} type="button" role="tab" aria-selected={l === at}
               className={`${l === at ? 'at' : ''}${mark(l) ? ' on' : ''}`}
-              onClick={() => { setOne(false); go(l) }} aria-label={`${name(d, l)}${mark(l) ? ', picked' : ''}`}>
-              {l}{mark(l) && <span aria-hidden="true"> ✓</span>}
-            </button>
+              onClick={() => go(l)} aria-label={`${name(d, l)}${mark(l) ? ', picked' : ''}`}>{l}</button>
           ))}
         </div>
         <span className="imgv-sp" />
-        <span className="imgv-seg" role="radiogroup" aria-label="Image size">
-          <button type="button" role="radio" aria-checked={!one} className={one ? '' : 'on'} onClick={() => setOne(false)}>Fit</button>
-          <button type="button" role="radio" aria-checked={one} className={one ? 'on' : ''} onClick={() => setOne(true)}>1:1</button>
+        <span className="bz-zoom" role="group" aria-label="Zoom">
+          <button type="button" className="btn" aria-label="Zoom out" onClick={z.zoomOut}>−</button>
+          <span className="num bz-pct" aria-live="polite">{z.pct ?? '–'}%</span>
+          <button type="button" className="btn" aria-label="Zoom in" onClick={z.zoomIn}>+</button>
+          <button type="button" className="btn bz-reset" onClick={z.reset} disabled={z.pct === z.fitPct}>Reset</button>
         </span>
       </div>
       <div className="bz-c">
-        <div className={`imgv-c${one ? ' one' : ''}`} {...pan}>
-          {img ? <img src={img} alt={name(d, at)} draggable={false} onClick={one ? undefined : () => setOne(true)} /> : <span className="sm">No image for this board.</span>}
+        <div className="bz-box" ref={z.box} {...z.handlers}>
+          {img ? <img key={img} src={img} alt={name(d, at)} draggable={false} onLoad={z.onLoad} style={z.style} /> : <span className="sm">No image for this option.</span>}
         </div>
         {d.letters.length > 1 && <>
-          <button type="button" className="btn bz-nav prev" aria-label="Previous board" onClick={() => to(n - 1)}>‹</button>
-          <button type="button" className="btn bz-nav next" aria-label="Next board" onClick={() => to(n + 1)}>›</button>
+          <button type="button" className="btn bz-nav prev" aria-label="Previous option" onClick={() => to(n - 1)}>‹</button>
+          <button type="button" className="btn bz-nav next" aria-label="Next option" onClick={() => to(n + 1)}>›</button>
         </>}
       </div>
       <div className="bz-foot">
-        <b className="bl">{at}</b>
+        <b className={`bl${mark(at) ? ' on' : ''}`}>{at}</b>
         <span className="bz-t"><b>{d.label(at) ?? `Option ${at}`}</b>{at === d.recommend && <span className="btag rec">RECOMMENDED</span>}{d.note(at) && <span className="sm">{d.note(at)}</span>}</span>
         <span className="num bz-n">{n + 1} / {d.letters.length}</span>
       </div>
       {pick && select && (
         <div className="bz-pick">
           <button type="button" className={`btn${mark(at) ? ' on' : ''}`} role={multi ? 'checkbox' : 'radio'} aria-checked={mark(at)} disabled={pick.busy}
-            onClick={() => select(at)}>{mark(at) ? `✓ ${at} picked` : `Pick ${at}`}</button>
+            onClick={() => select(at)}>Pick {at}</button>
           <Comment d={d} l={at} pick={pick} />
           <button type="button" className="btn p" disabled={pick.busy || !pick.ready} aria-busy={pick.busy}
-            onClick={() => void pick.approve()}>{pick.busy ? 'Sending…' : 'Approve and send'}</button>
+            onClick={() => void pick.approve()}>{pick.busy ? 'Sending…' : 'Approve'}</button>
         </div>
       )}
     </div>,

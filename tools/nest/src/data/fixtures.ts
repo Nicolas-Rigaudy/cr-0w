@@ -505,6 +505,18 @@ export function fixtureDocUrl(item: string, path?: string): string {
   return blobUrl(`${item}:${path ?? ''}`, () => new Blob([fixtureDoc(item, path)], { type: 'text/markdown' }))
 }
 export function fixtureDoc(item: string, path?: string): string {
+  // The report beside an ask's boards (item_395): what was asked and why.
+  if (path?.endsWith('brief.md')) return `# Home hero status line
+
+Four layouts for the line under the logo on Home. Each one shows the same data: open missions,
+reviews waiting and the next meeting.
+
+## What to look at
+
+- How fast the line reads from across the room.
+- Whether the count still fits at phone width.
+- B is recommended: one line, counts first.
+`
   return `# Pipeline badge on the MR row
 
 Version 1 of \`${item}\`${path ? `, ${path}` : ''}.

@@ -52,25 +52,24 @@ describe('Reports in gundam (item_304, design-system/reports)', () => {
     expect(h).toContain('Inbox ›')
   })
 
-  it('reads the newest AFK report with stat cards, meta and the foot buttons', async () => {
+  it('reads the newest AFK report in the viewer shell: meta line with stats, Report tab, actions in More', async () => {
     const h = await page(1440)
     expect(h).toMatch(/class="rp-row on".*?AFK night, 9 Nov/)
     expect(h).toContain('Mon 09 07:55, 2 repos')
-    expect(h).toContain('<dt>points</dt><dd>5</dd>')
-    expect(h).toContain('<dt>runs</dt><dd>7</dd>')
-    expect(h).toContain('<dt>decisions</dt><dd>0</dd>')
-    expect(h).not.toContain('<dt>fails</dt>')
-    expect(h).toContain('>Open runs<')
+    expect(h).toContain('<b>5</b> points')
+    expect(h).toContain('<b>7</b> runs')
+    expect(h).toContain('<b>0</b> decisions')
+    expect(h).not.toContain('</b> fails')
+    expect(h).toContain('role="tab" aria-selected="true" class="on">Report<')
   })
 
   it('tags the retro sections and counts redirects from the sessions list', async () => {
     const h = await page(1440, '?kind=retro')
     expect(h).toContain('6 sessions')
-    expect(h).toContain('<dt>redirects</dt><dd>3</dd>')
+    expect(h).toContain('<b>3</b> redirects')
     expect(h).toContain('Applied</span><span class="og-tag" data-tone="d">DONE')
     expect(h).toContain('Proposed</span><span class="og-tag" data-tone="x">PROP')
     expect(h).toContain('nest-mrs-build, 2 corrections')
-    expect(h).toContain('>Open in vault<')
   })
 
   it('draws the phone list and opens a report as a page with the Copy bar', async () => {

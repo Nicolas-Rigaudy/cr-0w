@@ -2266,11 +2266,13 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
 .docv .md :is(th, td) { padding: 4px 8px; border-bottom: 1px solid var(--line); text-align: left; }
 .docv .md a { color: var(--accent); text-decoration: underline; }
 .docv .docpdf { width: 100%; height: min(70vh, 900px); border: 1px solid var(--line); background: #fff; }
-.docv .docimg { display: block; border: 1px solid var(--line); line-height: 0; }
+.docv .docimg { all: unset; box-sizing: border-box; display: block; border: 1px solid var(--line); line-height: 0; cursor: zoom-in; }
+.docv .docimg:focus-visible { outline: 2px solid var(--focus, var(--accent)); outline-offset: 2px; }
 .docv .docimg img { display: block; width: 100%; height: auto; }
 .docv .docload, .docv .docerr { font-size: 12.5px; color: var(--dim); }
 .docv .docerr { color: var(--c-r, var(--accent)); }
 .docv .docopen { font-size: 12px; color: var(--accent); align-self: flex-start; }
+.docv button.docopen { padding: 0; background: none; border: 0; cursor: pointer; }
 
 /* doc comments (item_351, option A): + in the gutter on hover, a numbered mark, the card under its paragraph */
 .docv .dhint { color: var(--sub); font-size: 11px; letter-spacing: 0; text-transform: none; }

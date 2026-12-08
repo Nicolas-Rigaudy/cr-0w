@@ -1,39 +1,66 @@
-/* Ask boards in the Inbox reader (item_381): boards side by side, comments per board, the zoom pick row,
-   the answered banner and the one-board zoom. Components only; theme looks live in themes/. */
+/* Ask viewer in the Inbox reader (item_395): tabs, stage, filmstrip, the answer bar, the answered banner
+   and the free-zoom pop-up. Components only; theme looks live in themes/. */
 
 .bstage { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.bgrid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); align-items: start; }
-.bgrid.n1 { grid-template-columns: minmax(0, 1fr); }
-.bgrid.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.bstage.ph .bgrid { grid-template-columns: minmax(0, 1fr); }
-
-.bcard { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 8px; background: var(--row); border: 1px solid var(--line); border-radius: var(--r-card); }
-.bcard.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); background: var(--accent-soft); }
-.bcard.dim { opacity: 0.55; }
-.bcard.dim:hover { opacity: 1; }
-
-.bhead { all: unset; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-height: 36px; padding: 2px 4px; color: var(--fg); }
-button.bhead { cursor: pointer; }
-button.bhead:hover .bt { color: var(--accent); }
-button.bhead:focus-visible, .bimg:focus-visible { outline: 2px solid var(--focus, var(--accent)); outline-offset: 2px; }
-button.bhead:disabled { cursor: default; }
 .bl { flex: none; min-width: 24px; padding: 1px 6px; text-align: center; font: 700 13px var(--mono); background: var(--panel-solid); border: 1px solid var(--line); border-radius: var(--r-btn); }
-.bcard.on .bl { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.bl.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .bt { flex: 1 1 96px; min-width: 0; font: 600 14px var(--font-head); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .btag { flex: none; padding: 1px 6px; font: 700 10px var(--mono); letter-spacing: 0.04em; border: 1px solid currentColor; border-radius: var(--r-btn); color: var(--sub); }
-.btag.pk, .btag.ch { color: var(--accent); }
-
-.bimg { all: unset; box-sizing: border-box; position: relative; display: grid; place-items: center; min-height: 160px; cursor: zoom-in; background: var(--well); border: 1px solid var(--line); overflow: hidden; }
-.bimg:disabled { cursor: default; }
-.bimg img { display: block; width: 100%; height: auto; max-height: 60vh; object-fit: contain; }
-.bhint { position: absolute; right: 8px; bottom: 8px; padding: 2px 8px; font: 11px var(--font-body); color: var(--sub); background: var(--panel-solid); border-radius: var(--r-btn); opacity: 0; transition: opacity 0.15s; }
-.bimg:hover .bhint, .bimg:focus-visible .bhint, .bstage.ph .bhint { opacity: 1; }
+.bhint { position: absolute; right: 8px; top: 8px; padding: 2px 8px; font: 11px var(--font-body); color: var(--sub); background: var(--panel-solid); border-radius: var(--r-btn); opacity: 0; transition: opacity 0.15s; }
+.av-img:hover .bhint, .av-img:focus-visible .bhint, .bstage.ph .bhint { opacity: 1; }
 .bnote { margin: 0; font-size: 13px; color: var(--sub); }
-
-.bseg { display: flex; gap: 6px; }
-.bseg button { min-width: 44px; min-height: 40px; font: 700 14px var(--mono); color: var(--sub); background: var(--row); border: 1px solid var(--line); border-radius: var(--r-btn); cursor: pointer; }
-.bseg button.on { color: var(--fg); border-color: var(--accent); }
 .bph { margin: 0; font-size: 12px; color: var(--dim); }
+
+/* Ask viewer (item_395, 393-A): tabs, one option big on the stage, the filmstrip, the answer bar. */
+.av-tabs { display: flex; gap: 2px; background: var(--row); border-bottom: 1px solid var(--line); }
+.av-tabs button { min-height: 40px; padding: 8px 16px; font: 600 15px var(--font-head); color: var(--sub); background: none; border: 0; border-bottom: 2px solid transparent; cursor: pointer; }
+.av-tabs button.on { color: var(--fg); background: var(--panel-solid); border-bottom-color: var(--accent); }
+.av-tabs button:focus-visible { outline: 2px solid var(--focus, var(--accent)); outline-offset: -2px; }
+.av-tabs .n { margin-left: 6px; font-size: 12px; color: var(--sub); }
+.av-report { min-width: 0; }
+/* The report reads as the page itself (393-A approval and report): no well, no inner scroll. */
+.av-report .docv .docmd { max-height: none; overflow: visible; padding: 0; background: none; }
+.av-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.av-chip { display: flex; align-items: center; gap: 8px; padding: 6px 12px; font: 500 13px var(--font-body); color: var(--sub); background: var(--row); }
+.av-chip.on { color: var(--fg); background: var(--accent-soft); box-shadow: inset 0 -2px 0 var(--accent); }
+
+.av-stage { position: relative; display: grid; min-height: 0; background: var(--well); border: 1px solid var(--line); overflow: hidden; }
+.av-img { all: unset; box-sizing: border-box; position: relative; display: grid; place-items: center; height: clamp(240px, calc(100vh - 570px), 620px); cursor: zoom-in; }
+.av-img:disabled { cursor: default; }
+.av-img:focus-visible { outline: 2px solid var(--focus, var(--accent)); outline-offset: -2px; }
+.av-img img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.av-nav { position: absolute; z-index: 1; top: calc(50% - 28px); min-width: 40px; height: 56px; min-height: 56px; padding: 0; font-size: 22px; opacity: 0.9; }
+.av-nav.prev { left: 8px; }
+.av-nav.next { right: 8px; }
+.av-cap { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 16px); display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: var(--panel-solid); border: 1px solid var(--line); }
+.av-cap .bt { flex: 0 1 auto; }
+.av-n { flex: none; font-size: 12px; color: var(--sub); }
+.av-note { margin-top: -4px; }
+
+.av-film { display: grid; gap: 8px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.av-film.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.av-film.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.av-film.n5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.av-film.n6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.av-th { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 4px; background: var(--row); border: 1px solid var(--line); cursor: pointer; }
+.av-th:hover:not(.on) { border-color: var(--sub); }
+.av-th.at { border-color: var(--fg); }
+.av-th.on { background: var(--accent-soft); border-color: var(--accent); }
+.av-th.dim { opacity: 0.55; }
+.av-th:focus-visible { outline: 2px solid var(--focus, var(--accent)); outline-offset: 2px; }
+.av-th:disabled { cursor: default; }
+.av-th img, .av-ni { display: block; width: 100%; height: 56px; object-fit: cover; background: var(--well); }
+.av-th .r { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.av-cm { font-size: 11px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.av-th.on .av-cm { color: var(--fg); }
+.av-bar { display: flex; flex-direction: column; gap: 8px; }
+.av-row { display: flex; align-items: center; gap: 8px 12px; }
+.av-row > .inote { flex: 1 1 260px; min-width: 0; }
+.av-row > .btn { flex: none; }
+/* Row 2 of the bar (393-A): the general note, the sum and Approve on one line. */
+.av-bar .av-send { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.av-bar .av-send > .inote { flex: 1 1 260px; min-width: 0; }
+.av-bar .av-send > .btnrow { flex: none; display: flex; align-items: center; gap: 12px; }
 
 .bdone { display: flex; align-items: flex-start; gap: 12px; padding: 10px 12px; background: var(--accent-soft); border: 1px solid var(--accent); border-radius: var(--r-card); }
 .bdone .bl { font-size: 18px; padding: 4px 10px; background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
@@ -46,33 +73,37 @@ button.bhead:disabled { cursor: default; }
 .bother { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .bother .inote { flex: 1; min-width: 200px; }
 
-/* A board's comment sits under its image; a click anywhere on an open card selects it. */
-.bcard.can { cursor: pointer; }
-.bcard.can:hover:not(.on) { border-color: var(--sub); }
-.bcm { width: 100%; box-sizing: border-box; cursor: text; }
+.bcm { box-sizing: border-box; cursor: text; }
 
-/* Zoom: one board at a time over the page. */
+/* Pop-up: one option over the page, free zoom (wheel, pinch, drag), Reset back to fit. */
 .bz .imgv-bar { flex-wrap: wrap; }
 .bz-tabs { display: flex; gap: 4px; }
 .bz-tabs button { min-width: 44px; min-height: 44px; font: 700 14px var(--mono); color: var(--sub); background: transparent; border: 1px solid var(--line); border-radius: var(--r-btn); cursor: pointer; }
 .bz-tabs button.at { color: var(--fg); border-color: var(--fg); }
 .bz-tabs button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.bz-zoom { display: flex; align-items: center; gap: 4px; }
+.bz-zoom .btn { min-width: 44px; min-height: 44px; }
+.bz-pct { min-width: 56px; text-align: center; font-size: 13px; color: var(--sub); }
 .bz-c { position: relative; flex: 1; min-height: 0; display: flex; }
-.bz-c .imgv-c { flex: 1; }
+.bz-box { position: relative; flex: 1; min-width: 0; overflow: hidden; background: var(--well, var(--bg)); cursor: grab; touch-action: none; user-select: none; }
+.bz-box:active { cursor: grabbing; }
+.bz-box img { position: absolute; left: 0; top: 0; max-width: none; max-height: none; transform-origin: 0 0; -webkit-user-drag: none; }
+.bz-box > .sm { position: absolute; inset: 0; display: grid; place-items: center; }
 .bz .bz-nav { position: absolute; z-index: 1; top: calc(50% - 32px); min-width: 44px; height: 64px; min-height: 64px; font-size: 24px; opacity: 0.85; }
 .bz .bz-nav.prev { left: 8px; }
 .bz .bz-nav.next { right: 8px; }
 .bz-foot { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-top: 1px solid var(--line); background: var(--panel-solid); }
 .bz-t { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .bz-t .sm { flex-basis: 100%; white-space: normal; }
-/* Zoom pick row: select this board, its comment, Approve and send. */
+/* Zoom pick row: select this board, its comment, Approve. */
 .bz-pick { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-top: 1px solid var(--line); background: var(--panel-solid); }
-.bz-pick .bcm { flex: 1; min-width: 160px; width: auto; }
+.bz-pick .bcm { flex: 1; min-width: 160px; width: auto; box-sizing: border-box; height: 38px; padding: 0 12px; font: 14px var(--font-body); color: var(--fg); background: var(--well, var(--bg)); border: 1px solid var(--line); border-radius: var(--r-btn); outline: 0; }
+.bz-pick .bcm:focus { border-color: var(--accent); }
 .bz-pick .btn.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .bz-n { flex: none; color: var(--sub); }
 
 @media (max-width: 699px) {
-  .bgrid, .bgrid.n2 { grid-template-columns: minmax(0, 1fr); }
+  .av-film, .av-film.n5, .av-film.n6 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .bz-foot { flex-wrap: wrap; }
   .bz-pick { flex-wrap: wrap; }
 }

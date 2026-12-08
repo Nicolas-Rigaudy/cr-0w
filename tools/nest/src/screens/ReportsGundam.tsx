@@ -8,7 +8,7 @@ import {
 } from '../data/reports'
 import type { Snapshot } from '../data/useData'
 import { ago } from '../format'
-import { Link } from '../router'
+import { Link, navigate } from '../router'
 import { Sheet } from '../ui/Sheet'
 import { LAPTOP, useMedia } from '../ui/useMedia'
 import { bodyOf, Inline, useReports, type R } from './Reports'
@@ -38,6 +38,7 @@ function More({ r, x }: { r: R; x: Report }) {
     ['Copy title', run(() => { void navigator.clipboard?.writeText(titleOf(x)) })],
     ['Copy note', run(copyOf(r, x))],
   ]
+  if (x.kind === 'afk') items.push(['Open runs', run(() => navigate('/ops'))])
   if (x.link) items.push(['Open in vault', run(() => { window.open(x.link, '_blank') })])
   return (
     <span className="og-mw">
@@ -155,20 +156,26 @@ function Second({ x }: { x: Report }) {
   return null
 }
 
+// Laptop reader in the ask viewer shell (item_395, 393-A): title and More, the meta line with the kind,
+// the tab strip, and the note as the page. Actions live in More.
 function Reader({ r }: { r: R }) {
   const x = r.picked
   if (!x) return <section className="og-pn rp-read" aria-label="Reader"><div className="og-empty">Pick a report.</div></section>
   return (
-    <section className="og-pn rp-read" aria-label="Reader">
+    <section className="og-pn rp-read av-read" aria-label="Reader">
       <div className="og-dh rp-rh">
         <h2>{titleOf(x)}</h2>
-        <T tag={TAG[x.kind]} tone="x" />
-        <span className="rp-meta">{metaOf(x)}</span>
         <More r={r} x={x} />
       </div>
-      <Stats x={x} />
+      <div className="rp-ml">
+        <span className="rp-meta">{metaOf(x)}</span>
+        {statsOf(x).map((t) => <span key={t.k} className="rp-st"><b>{t.v}</b> {t.k}</span>)}
+        <T tag={TAG[x.kind]} tone="x" />
+      </div>
+      <div className="av-tabs" role="tablist" aria-label="Views">
+        <button type="button" role="tab" aria-selected className="on">Report</button>
+      </div>
       <Body x={x} />
-      <div className="rp-foot"><button type="button" className="btn og-p" onClick={copyOf(r, x)}>Copy</button><Second x={x} /></div>
     </section>
   )
 }
