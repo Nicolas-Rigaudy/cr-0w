@@ -164,6 +164,28 @@ def print_index(ix):
           f"\n  crow handoff {ix['name']} --task \"...\" --end-state \"...\"")
 
 
+def hub_session():
+    """The calling hub's cdx session name and cdx launcher pid, so the repo session can report back."""
+    name = os.environ.get("CDX_SESSION_NAME", "").strip()
+    if not name:
+        return "", ""
+    pid = os.environ.get("CROW_HUB_PID", "").strip()
+    if not pid:
+        cur = os.getppid()
+        for _ in range(16):  # walk up to the cdx launcher of this hub session (cdx send --pid wants it)
+            try:
+                argv0 = Path(f"/proc/{cur}/cmdline").read_bytes().split(b"\0", 1)[0]
+                if b"cdx-manager" in argv0 or argv0.endswith(b"/cdx"):
+                    pid = str(cur)
+                    break
+                cur = int(Path(f"/proc/{cur}/stat").read_text().rsplit(")", 1)[1].split()[1])
+            except (OSError, ValueError, IndexError):
+                break
+            if cur <= 1:
+                break
+    return name, pid
+
+
 def handoff(p, task, end_state, context, logics="", now=None):
     mission = crow_lib.ensure_mission(p["name"], end_state, logics, task)
     code = None
@@ -211,6 +233,14 @@ def handoff(p, task, end_state, context, logics="", now=None):
         hub.append("Work repo: show each change before committing, ask before every push, never merge.")
     lines += ["", "Hub rules that apply here:"] + [f"- {h}" for h in hub]
     lines += ["", "When done or blocked, run /wrap so the hub can pick up the outcome."]
+    hub_name, hub_pid = hub_session()
+    if hub_name:  # the hub reads reports through its cdx channel; without the name a session guesses one
+        target = f"{hub_name} --pid {hub_pid}" if hub_pid else hub_name
+        lines += [f"Report back: after /wrap, send the outcome to the hub with "
+                  f"`cdx send {target} --from {p['name']} \"<short report>\"`. "
+                  "Say it was sent only if the command succeeded; on an error, quote it in your wrap."]
+    else:
+        lines += ["Report back: the hub has no cdx channel for this session; leave the outcome in your wrap."]
     text = "\n".join(lines) + "\n"
     d = STATE / "handoffs"
     d.mkdir(parents=True, exist_ok=True)

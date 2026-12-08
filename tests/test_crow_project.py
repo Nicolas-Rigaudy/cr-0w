@@ -81,6 +81,21 @@ def test_handoff_note_carries_task_end_state_repo_tools_and_hub_rules(hub, repos
     assert len(saved) == 1 and saved[0].read_text() == note
 
 
+def test_handoff_note_names_the_hub_session_to_report_back_to(hub, repos):
+    r = run(hub, "crow-project", "handoff", "side", "--task", "t", "--end-state", "e",
+            env={"CDX_SESSION_NAME": "rk1", "CROW_HUB_PID": "4242"})
+    assert r.returncode == 0
+    assert '`cdx send rk1 --pid 4242 --from side "<short report>"`' in r.stdout
+    assert "only if the command succeeded" in r.stdout
+
+
+def test_handoff_note_without_a_hub_channel_says_so(hub, repos):
+    r = run(hub, "crow-project", "handoff", "side", "--task", "t", "--end-state", "e",
+            env={"CDX_SESSION_NAME": ""})
+    assert r.returncode == 0
+    assert "cdx send" not in r.stdout and "no cdx channel" in r.stdout
+
+
 def test_two_handoffs_in_a_row_keep_both_notes(hub, repos):
     home, _ = hub
     for task in ("first task", "second task"):

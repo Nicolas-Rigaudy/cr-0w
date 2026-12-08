@@ -44,6 +44,8 @@ Runbooks: if the session worked out a recurring procedure, write the generic ste
 In hub mode, also commit `$CROW_HOME` changes (personal rules apply), and run `bin/crow-memory commit` so memory saved this session lands in `local/`.
 
 ## 5. Report
+If this session started from a hand-off note with a `Report back:` line, run that `cdx send` with the report below. Write "report sent" only if the command succeeded; otherwise put its error under Not saved.
+
 End with exactly this shape, then stop:
 
 ```
