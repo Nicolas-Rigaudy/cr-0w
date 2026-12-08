@@ -145,8 +145,8 @@ function Detail({ c, snap, refresh, phone, start, starting, onPin, back }: {
         </section>
       )}
       {!phone && <Lanes c={c} />}
-      <Now key={c.name} c={c} snap={snap} refresh={refresh} phone={phone} />
-      <WorkItems key={c.name} c={c} snap={snap} phone={phone} start={start} busy={starting} />
+      <Now key={`now:${c.name}`} c={c} snap={snap} refresh={refresh} phone={phone} />
+      <WorkItems key={`items:${c.name}`} c={c} snap={snap} phone={phone} start={start} busy={starting} />
     </section>
   )
 }
