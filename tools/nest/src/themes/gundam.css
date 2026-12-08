@@ -1797,3 +1797,5 @@
 [data-theme='gundam'] .ib-g .read > .foot.av-bar .btnrow { flex: none; display: flex; gap: 12px; }
 [data-theme='gundam'] .ib-g.ph .read > .foot.av-bar .btnrow { flex: 1 1 100%; }
 [data-theme='gundam'] .ib-g.ph .read > .foot.av-bar .btnrow > .btn { flex: 1; min-height: 44px; white-space: nowrap; }
+/* The stage's own answer bar on the phone stays inside the page width (the generic phone foot bleeds). */
+[data-theme='gundam'] .ib-g.ph .read .bstage > .av-bar { margin: 0; padding: 12px 0; }

@@ -841,7 +841,8 @@ export function AskCardList({ q, choices, s, set, busy }: {
 // What a board ask will send: the picks, comment count and the general note.
 function BoardSum({ i }: { i: I }) {
   const g = useContext(Gd)
-  const parts = i.pick.ready ? summaryOf(i.pick.answer) : ['Click a frame to pick it']
+  const touch = useMedia('(pointer: coarse)')
+  const parts = i.pick.ready ? summaryOf(i.pick.answer) : [`${touch ? 'Tap' : 'Click'} a frame to pick it`]
   return <span className="asum sm num">{g ? joined(parts) : parts.join(' · ')}</span>
 }
 function BoardNote({ i }: { i: I }) {
@@ -1054,7 +1055,7 @@ function GReader({ i, back }: { i: I; back?: () => void }) {
         {p.item.ask.trim() !== l.title.trim() && <div className="body">{p.item.ask}</div>}
         <BoardStage key={p.item.id} r={p.item} d={d} q={i.opts.q} qs={i.opts.q ? [i.opts.q] : undefined} pick={i.pick} phone={!!back}
           report={docsOf(p.item).length > 0 ? <DocView r={p.item} /> : undefined}
-          bar={!back && p.item.state === 'open' && !i.pick.sent && main.length > 0 ? <div className="av-send">
+          bar={p.item.state === 'open' && !i.pick.sent && main.length > 0 ? <div className="av-send">
             <BoardNote i={i} />
             <div className="btnrow"><BoardSum i={i} />{main.map((a) => <ActBtn key={a.key} a={a} busy={i.pick.busy} />)}</div>
           </div> : undefined} />

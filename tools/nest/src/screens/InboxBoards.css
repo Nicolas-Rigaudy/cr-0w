@@ -102,6 +102,13 @@
 .bz-pick .btn.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .bz-n { flex: none; color: var(--sub); }
 
+/* Phone answer bar: the comment and the note take the width, Approve is a full-width thumb target. */
+.bstage.ph .av-row { flex-wrap: wrap; }
+.bstage.ph .av-row > .inote { flex: 1 1 100%; }
+.bstage.ph .av-send > .btnrow { flex: 1 1 100%; flex-wrap: wrap; gap: 8px; }
+.bstage.ph .av-send > .btnrow > .asum { flex: 1 1 100%; }
+.bstage.ph .av-send > .btnrow > .btn { flex: 1; min-height: 44px; justify-content: center; }
+
 @media (max-width: 699px) {
   .av-film, .av-film.n5, .av-film.n6 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .bz-foot { flex-wrap: wrap; }

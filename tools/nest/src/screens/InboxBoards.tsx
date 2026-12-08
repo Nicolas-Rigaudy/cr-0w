@@ -81,7 +81,7 @@ export function BoardStage({ r, d, q, qs, pick, phone, report, bar }: {
   const url = useBoardUrl(r, d)
   const done = decidedOf(d, r, q, pick)
   const multi = !!q?.multi
-  const can = !phone && !done && r.state === 'open' && !!pick && !!d.choice
+  const can = !done && r.state === 'open' && !!pick && !!d.choice
   // PICKED until it is sent; once sent the option reads CHOSEN.
   const mine = (l: string) => { const c = d.choice?.(l); return !done && !!c && !!pick && pick.v.picked.includes(c) }
   const chosen = (l: string) => !!done?.letters.includes(l)
@@ -149,7 +149,6 @@ export function BoardStage({ r, d, q, qs, pick, phone, report, bar }: {
           })}
         </div>
         {pick?.err && <div className="err" role="alert">{pick.err}</div>}
-        {!done && phone && <p className="bph">Visual picks happen on the laptop. Open this ask there to choose.</p>}
       </>}
       {(bar || (can && questions && (q?.other || d.choice?.(at)))) && (
         <div className="foot av-bar">

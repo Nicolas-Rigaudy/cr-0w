@@ -73,15 +73,16 @@ describe.each(['gundam', 'catppuccin'])('ask viewer (item_395, %s)', (t) => {
     expect(r).toContain('width%3D%222000%22')
   })
 
-  it('shows the stage and frames read only on the phone', async () => {
+  it('lets the phone pick: frames, comment and Approve', async () => {
     theme.v = t
     at(368, `?item=${encodeURIComponent(ID)}`)
     const r = reader(render(<Inbox snap={await snapshot()} refresh={async () => {}} />))
     expect(r).toContain('class="bstage av ph"')
     expect((r.match(/class="av-img"/g) ?? []).length).toBe(1)
     expect(r).toContain('Tap to zoom')
-    expect(r).toContain('Visual picks happen on the laptop')
-    expect(r).not.toContain('aria-label="Pick Option')
+    expect(r).not.toContain('Visual picks happen on the laptop')
+    expect(r).toContain('aria-label="Pick Option B"')
+    expect(r).toContain(">Approve</button>")
   })
 
   it('shows two frames for a two-board ask', async () => {

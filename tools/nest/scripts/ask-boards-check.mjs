@@ -2,7 +2,7 @@
 // big on the stage over a filmstrip. A click on a frame moves the stage and picks it; ‹ › and the
 // arrow keys only move. A click on the stage opens the pop-up: free wheel zoom (below fit and past
 // 1:1), drag pan, Reset, no Fit / 1:1, arrows switch options, Esc closes. Nothing sends before
-// Approve (item_392), then the ask shows its decision. The phone reads only (fixtures).
+// Approve (item_392), then the ask shows its decision, on laptop and phone (fixtures).
 // Usage: SHOTS_PORT=4395 OUT=dir [THEME=gundam:dark] [ONLY=laptop|phone] node scripts/ask-boards-check.mjs
 import { spawn } from 'node:child_process'
 import { chromium } from 'playwright-core'
@@ -110,8 +110,18 @@ try {
     await z.waitFor({ state: 'detached', timeout: 2000 }).catch(() => {})
     check(`${tag}: Esc closes the pop-up, the ask stays`, await z.count() === 0 && await page.locator('.bstage').count() === 1)
     if (tag === 'phone') {
-      check('phone: no pick controls', await page.locator('.bstage [role=radio], .bstage .av-bar .btn.p').count() === 0)
+      // The phone answers like the laptop: a tap on a frame picks, the bar takes the comment and Approve.
+      await frames.nth(1).click()
+      check('phone: a frame tap moves the stage and picks', await cap() === 'B' && await frames.nth(1).evaluate((e) => e.classList.contains('on')))
+      await page.locator('.av-bar .bcm').fill('phone comment on B')
+      const approve = page.locator('.av-bar button', { hasText: 'Approve' })
+      check('phone: Approve is enabled', await approve.isEnabled())
+      await page.screenshot({ path: `${OUT}/v395-phone-picked-${sfx}.png` })
       await page.screenshot({ path: `${OUT}/v395-phone-questions-full-${sfx}.png`, fullPage: true })
+      await approve.click()
+      const done = await page.waitForSelector('.bstage.done .bdone', { timeout: 6000 }).then(() => true, () => false)
+      const txt = await page.locator('.bdone').innerText().catch(() => '')
+      check('phone: Approve shows the decision with the comment', done && txt.includes('B, ') && txt.includes('phone comment on B'), txt.replace(/\s+/g, ' '))
     }
     if (tag === 'laptop') {
       const approve = page.locator('.av-bar button', { hasText: 'Approve' })

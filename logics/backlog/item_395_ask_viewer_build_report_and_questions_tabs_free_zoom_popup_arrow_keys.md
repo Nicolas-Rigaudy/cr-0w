@@ -29,7 +29,7 @@
   - No "A picked" pill or button: the highlighted card, filmstrip thumb and tab carry the pick (owner 2026-12-08).
   - Header from item_374 pick A (title and ⋯; project, time and pager on a quiet second line, no ASK tag).
   - Reports page uses the same shell without the answer bar.
-  - Phone: same tabs, stage and filmstrip stacked; picks stay laptop-only as today.
+  - Phone: same tabs, stage and filmstrip stacked; the phone picks and approves like the laptop (owner 2026-12-08).
 - Out:
   - Side-by-side compare (dropped by the owner).
   - Doc review comments (item_351) beyond sharing the answer bar.
@@ -72,7 +72,7 @@
 - Five screens approved by the owner against 393-A (Questions, pop-up, Report, approval, phone). Shots in vault `item395/compare/`.
 - Owner changes: the pop-up opens on the page, the button reads Approve.
 - Plain doc approvals open in the viewer (Report and Files tabs, Request changes and Approve). An approval with a question and choices keeps the options view.
-- Phone picks stay laptop-only. The phone shows no disabled Approve.
+- Phone answers too (owner 2026-12-08: "I need to be able to answer my inbox questions from phone"): a frame tap picks, the comment, the note and a full-width Approve sit in the bar. ask-boards-check walks a phone pick to the decision.
 - Live check: the live inbox has no open ask with images, so the pop-up was verified on the same bundle with fixtures.
 
 # Executions
