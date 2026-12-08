@@ -36,3 +36,9 @@ t=$(crow secret get <service>); echo "${#t} chars"   # check it is stored
 ```
 
 `get` exits 2 when nothing is stored. Python scripts import `secret_lookup` and `secret_store` from `bin/crow_lib.py` (`bin/crow-today` does).
+
+## Confluence (crow-confluence)
+- Create a scoped Atlassian API token (Atlassian account, Security, API tokens, "Create API token with scopes", app Confluence) with three read scopes: `read:page:confluence`, `read:space:confluence`, `read:hierarchical-content:confluence`. The Jira token has no Confluence scope.
+- Store it in a real terminal: `crow secret set crow-confluence --user <token owner email>`. The user must match `user` in `local/confluence.yaml`.
+- Scoped tokens only work on the API gateway (`https://api.atlassian.com/ex/confluence/<cloud_id>/...`), never on the site URL. The cloud id is in `https://<site>/_edge/tenant_info`.
+- Add the entry to `local/tokens.yaml` (created, expiry). Check: `bin/crow-confluence sync`, then `bin/crow-confluence status`. Mirror runbook: [confluence-mirror](confluence-mirror.md).
