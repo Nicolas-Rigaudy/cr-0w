@@ -1,10 +1,10 @@
 ## item_374_declutter_the_inbox_ask_header_and_answer_bar - Declutter the Inbox ask header and answer bar
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 20%
+> Progress: 100%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -62,7 +62,8 @@
 - B Eyebrow + docked bar (recommended): small line above the title with ASK, project, pager and ⋯; full-width title; sticky answer bar.
 - C Composer: title alone, note box with pager, ⋯ and actions under it.
 - All three drop the meta "ask" repeat and the Context block that repeats the title; phone buttons are 44 px.
-- Sent as crow ask `20261208-150228-fed483` (Other = none of these). Waiting on the owner's pick (AC1). Mockup scripts are scratch only: rebuild from the picked board.
+- Sent as crow ask `20261208-150228-fed483` (Other = none of these). Mockup scripts are scratch only: rebuild from the picked board.
+- Owner picked A (2026-12-08) with notes: drop the ASK tag from the header, the boards wrongly showed the chat open, and the whole ask UX still feels clunky. Owner then chose a rethink before any build: the A header moves into item_393. No build under this item.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |

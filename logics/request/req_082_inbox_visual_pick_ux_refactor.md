@@ -74,6 +74,8 @@ Owner feedback 2026-12-07, after picking the item_222 fold layout (ask 20261207-
 
 # Backlog
 - `item_381_inbox_board_asks_zoom_one_at_a_time_selecting_is_the_pick`
+- `item_392_board_ask_pick_select_a_card_comment_per_option_approve_and_send`
+- `item_393_ask_viewer_rethink_compare_and_navigate_options_like_an_artifact_viewer`
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
