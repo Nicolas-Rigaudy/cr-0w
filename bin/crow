@@ -27,6 +27,11 @@
 #   crow runs stop <run_id>   stop a running background run (SIGTERM to cdx and its agent)
 #   crow rescue <account> [--to T] [--dry-run]   move every session the account lost in its last 5h window, one OK
 #   crow focus --pid P --account A --cwd D   focus a session's window, or resume it
+#   crow schedule add <name> (--at HH:MM [--days Mon..Fri] | --every 10m) [--retry 30m,60m] -- <cmd>
+#                        install a routine (systemd user timer, WakeToRun task on WSL); list, rm, run, pause, resume
+#   crow schedule check  routines past their next due time or failed after the last retry (no model)
+#   crow schedule since <when>   run receipts since a time (today, 24h, ISO)
+#   crow lock <name> -- <cmd>    run a command under a named lock; a second start exits 75 'locked by <pid>'
 # Rituals
 #   crow brief           print the morning brief (one-shot run)
 #   crow daily           draft today's daily into the state dir (one-shot run; post it from the hub)
@@ -265,6 +270,11 @@ for p in yaml.safe_load(open('$REGISTRY'))['projects']:
               *)        exec "$CROW_ENGINE/bin/crow-runs" list "$@" ;;
             esac ;;
   rescue)   exec "$CROW_ENGINE/bin/crow-relaunch" rescue "$@" ;;
+  schedule) case "${1:-}" in
+              add|rm|list|run|pause|resume|check|since) exec "$CROW_ENGINE/bin/crow-routine" "$@" ;;
+              *) exec "$CROW_ENGINE/bin/crow-routine" list "$@" ;;
+            esac ;;
+  lock)     exec "$CROW_ENGINE/bin/crow-routine" lock "$@" ;;
   dispatch) exec "$CROW_ENGINE/bin/crow-runs" dispatch "$@" ;;
   json)     exec "$CROW_ENGINE/bin/crow-runs" json "$@" ;;
   report)   exec "$CROW_ENGINE/bin/crow-runs" report "$@" ;;

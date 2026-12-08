@@ -403,39 +403,13 @@ def cmd_status():
     return 0
 
 
-TIMER = """[Unit]
-Description=crow weekly tool update watch
-
-[Timer]
-OnCalendar=Mon *-*-* 09:30:00
-Persistent=true
-RandomizedDelaySec=10m
-
-[Install]
-WantedBy=timers.target
-"""
-SERVICE = """[Unit]
-Description=crow weekly tool update watch
-After=network-online.target
-
-[Service]
-Type=oneshot
-Environment=PATH={home}/.local/bin:/usr/local/bin:/usr/bin:/bin
-ExecStart={bin} run
-"""
 
 
 def cmd_install_timer():
-    d = os.path.join(crow_lib.real_home(), ".config", "systemd", "user")
-    os.makedirs(d, exist_ok=True)
-    with open(os.path.join(d, "crow-toolwatch.timer"), "w", encoding="utf-8") as fh:
-        fh.write(TIMER)
-    with open(os.path.join(d, "crow-toolwatch.service"), "w", encoding="utf-8") as fh:
-        fh.write(SERVICE.format(home=crow_lib.real_home(), bin=os.path.realpath(__file__)))
-    for cmd in (["daemon-reload"], ["enable", "--now", "crow-toolwatch.timer"]):
-        subprocess.run(["systemctl", "--user", *cmd], check=True)
-    subprocess.run(["systemctl", "--user", "list-timers", "crow-toolwatch.timer", "--no-pager"])
-    return 0
+    """Install the timer through crow-routine add: lock, one receipt per run, next due time."""
+    here = os.path.realpath(__file__)
+    return subprocess.run([os.path.join(os.path.dirname(here), "crow-routine"), "add", "toolwatch",
+                           "--at", "09:30", "--days", "Mon", "--jitter", "10m", "--desc", "weekly tool update watch", "--", here, "run"]).returncode
 
 
 def main():

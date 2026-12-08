@@ -336,11 +336,11 @@ def cmd_run(args, now=None, analyse=None):
     slot = last_slot(now)
     if not args.force and not args.dry_run:
         if st.get("last_ok_at", 0) >= slot:
-            print(f"crow-retro: batch already ran for this slot ({st.get('last_report')}); --force to run again")
+            print(f"skipped: batch already ran for this slot ({st.get('last_report')}); --force to run again")
             return 0
         fail = st.get("fail") or {}
         if fail.get("slot") == slot and fail.get("n", 0) >= MAX_ATTEMPTS:
-            print(f"crow-retro: {MAX_ATTEMPTS} failed attempts for this slot, waiting for the next one")
+            print(f"skipped: {MAX_ATTEMPTS} failed attempts for this slot, waiting for the next one")
             return 0
     scanned = scan(args.since, now)
     kept = [r for r in scanned["rows"] if r["keep"]]
@@ -387,40 +387,15 @@ def cmd_run(args, now=None, analyse=None):
     return 0
 
 
-TIMER = """[Unit]
-Description=crow daily session retro batch
-
-[Timer]
-# Hourly ticks; the script runs one batch per Mon-Fri 19:00 slot and no-ops otherwise.
-# Ticks before 19:00 catch up a slot missed the evening before (lid closed, offline).
-OnCalendar=Mon..Fri *-*-* 08..23:00:00
-Persistent=true
-RandomizedDelaySec=5m
-
-[Install]
-WantedBy=timers.target
-"""
-SERVICE = """[Unit]
-Description=crow daily session retro batch
-
-[Service]
-Type=oneshot
-Environment=PATH={home}/.local/bin:/usr/local/bin:/usr/bin:/bin
-ExecStart={bin} run
-"""
 
 
 def cmd_install_timer():
-    d = os.path.join(crow_lib.real_home(), ".config", "systemd", "user")
-    os.makedirs(d, exist_ok=True)
-    with open(os.path.join(d, "crow-retro.timer"), "w", encoding="utf-8") as fh:
-        fh.write(TIMER)
-    with open(os.path.join(d, "crow-retro.service"), "w", encoding="utf-8") as fh:
-        fh.write(SERVICE.format(home=crow_lib.real_home(), bin=os.path.realpath(__file__)))
-    for cmd in (["daemon-reload"], ["enable", "--now", "crow-retro.timer"]):
-        subprocess.run(["systemctl", "--user", *cmd], check=True)
-    subprocess.run(["systemctl", "--user", "list-timers", "crow-retro.timer", "--no-pager"])
-    return 0
+    """Install the timer through crow-routine add: lock, one receipt per run, next due time."""
+    # Hourly ticks Mon-Fri 08-23: the script runs one batch per 19:00 slot and no-ops otherwise.
+    # Ticks before 19:00 catch up a slot missed the evening before (lid closed, offline).
+    here = os.path.realpath(__file__)
+    return subprocess.run([os.path.join(os.path.dirname(here), "crow-routine"), "add", "retro",
+                           "--calendar", "Mon..Fri *-*-* 08..23:00:00", "--jitter", "5m", "--desc", "daily session retro batch", "--", here, "run"]).returncode
 
 
 # ---------- by hand: one session ----------

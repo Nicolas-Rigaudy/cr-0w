@@ -47,26 +47,6 @@ HISTORY = os.path.join(STATE, "history.jsonl")
 SEEN_KEEP_DAYS = 30
 PRODUCT_EVERY = dt.timedelta(minutes=55)
 
-TIMER = """[Unit]
-Description=crow deal watch
-
-[Timer]
-OnBootSec=2m
-OnUnitActiveSec=10m
-RandomizedDelaySec=60
-
-[Install]
-WantedBy=timers.target
-"""
-SERVICE = """[Unit]
-Description=crow deal watch
-After=network-online.target
-
-[Service]
-Type=oneshot
-Environment=PATH={home}/.local/bin:/usr/local/bin:/usr/bin:/bin
-ExecStart={bin} run
-"""
 
 
 def fold(s):
@@ -330,16 +310,10 @@ def cmd_test(a):
 
 
 def cmd_install_timer():
-    d = os.path.join(crow_lib.real_home(), ".config", "systemd", "user")
-    os.makedirs(d, exist_ok=True)
-    with open(os.path.join(d, "crow-dealwatch.timer"), "w", encoding="utf-8") as fh:
-        fh.write(TIMER)
-    with open(os.path.join(d, "crow-dealwatch.service"), "w", encoding="utf-8") as fh:
-        fh.write(SERVICE.format(home=crow_lib.real_home(), bin=os.path.realpath(__file__)))
-    for cmd in (["daemon-reload"], ["enable", "--now", "crow-dealwatch.timer"]):
-        subprocess.run(["systemctl", "--user", *cmd], check=True)
-    subprocess.run(["systemctl", "--user", "list-timers", "crow-dealwatch.timer", "--no-pager"])
-    return 0
+    """Install the timer through crow-routine add: lock, one receipt per run, next due time."""
+    here = os.path.realpath(__file__)
+    return subprocess.run([os.path.join(os.path.dirname(here), "crow-routine"), "add", "dealwatch",
+                           "--every", "10m", "--jitter", "1m", "--desc", "deal watch", "--", here, "run"]).returncode
 
 
 def cmd_status():

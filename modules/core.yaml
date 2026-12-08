@@ -27,6 +27,7 @@ scripts:
   - crow-open
   - crow-pending
   - crow_pending.py
+  - crow_receipts.py
   - crow-project
   - crow-prompt
   - crow-portfolio
@@ -71,6 +72,7 @@ runbooks:
   - open-project-session
   - pending-items
   - own-routines
+  - scheduled-routines
   - remote-computer-use-windows
   - roadmap-upkeep
   - service-tokens

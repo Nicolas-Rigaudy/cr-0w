@@ -31,6 +31,7 @@ import yaml
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import crow_lib  # noqa: E402
+import crow_receipts  # noqa: E402
 import crow_term  # noqa: E402
 
 HOME = Path(crow_lib.data_home())
@@ -401,6 +402,20 @@ def record_run(rec, state):
         print(f"crow: warning: record-run {ref} failed: {e}", file=sys.stderr)
 
 
+def receipt_run(rid, rec, row, st):
+    """One receipt per finished dispatched run (item_384): job run:<project>/<label>, run id for dedupe."""
+    job = f"run:{rec.get('project') or '?'}/{rec.get('label') or rid[:8]}"
+    try:
+        if crow_receipts.has(job, "run_id", rid):
+            return
+        result = "ok" if st == "done" else "skipped" if st == "stopped" else "fail"
+        crow_receipts.write(job, result, f"{st} (exit {row.get('exit_code')})", kind="run", run_id=rid,
+                            started=crow_receipts.epoch(row.get("started_at")),
+                            ended=crow_receipts.epoch(row.get("ended_at")))
+    except (OSError, ValueError) as e:
+        print(f"crow: warning: run receipt not written: {e}", file=sys.stderr)
+
+
 def notify(run_ids, poll=20, max_hours=12):
     """Wait for the runs, then raise a desktop notification for each. Survives the session that started it.
     Gives up after `max_hours` so a lost run does not leave a poller behind."""
@@ -423,6 +438,7 @@ def notify(run_ids, poll=20, max_hours=12):
                 if rec:
                     record_diff_stat(rec)
                 record_run(rec, st)
+                receipt_run(rid, rec, done[rid], st)
                 msg = requeue(rec, deadline) if st == "limit" and rec else ""
                 subprocess.run(["notify-send", "-a", "crow", "-u", "normal" if st == "done" else "critical",
                                 f"Run {st}: {rec.get('project', '')}", " ".join(x for x in (rec.get("label", rid[:8]), msg) if x)])

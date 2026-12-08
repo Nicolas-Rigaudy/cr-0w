@@ -1,21 +1,53 @@
 #!/usr/bin/env python3
-"""crow-routine: run, pause or resume a crow routine (a crow-*.timer of the user systemd).
+"""crow-routine: schedule, run, lock and watch crow routines (crow-*.timer of the user systemd, or Task Scheduler on WSL).
 
+  crow-routine add <name> (--at HH:MM [--days Mon..Fri] | --every 10m | --calendar SPEC)
+                   [--retry 30m,60m] [--grace 30m] [--jitter 5m] [--lock L] [--desc T] -- <cmd...>
+                               install a routine: systemd user timer on Linux, a WakeToRun task on WSL.
+                               Every run goes through `exec`: lock, one receipt, retries on a failure exit code.
+  crow-routine rm <name>       remove the routine's timer, service and definition
+  crow-routine list [--json]   routines with their last receipt, next due time and status
   crow-routine run <name> [--account A]
                                start the routine's service now (crow-retro.timer, crow-retro or retro);
                                --account runs the service command once with CROW_ACCOUNT=A
   crow-routine pause <name>    stop and disable the timer: no next start until resumed
   crow-routine resume <name>   enable and start the timer again
+  crow-routine exec <name> [--attempt N] -- <cmd...>
+                               what the timer runs: take the lock, run the command, write the receipt,
+                               schedule the next retry after a failure
+  crow-routine lock <name> -- <cmd...>
+                               run a command under a named lock; a second start exits 75 with 'locked by <pid>'
+  crow-routine receipt <job> --result ok|fail|skipped [--summary T] [--kind K] [--started ISO] [--next-due ISO|+30m] [--grace 30m]
+                               write one receipt for a job that runs outside `exec` (watchers, scripts)
+  crow-routine check [--json]  no-model check: jobs past next_due plus grace (stale) and failed after their
+                               last retry; exit 1 when any
+  crow-routine since <when> [--json]
+                               receipts since an ISO time, today, or an age (24h, 7d)
 
-Prints one JSON line: {"ok": true, "message": "..."} or {"ok": false, "error": {"code", "message"}}.
+run, pause, resume, add and rm print one JSON line: {"ok": true, "message": "..."} or
+{"ok": false, "error": {"code", "message"}}. Receipts: <state>/receipts.jsonl (bin/crow_receipts.py).
+A command whose last output line starts with `skipped:` gets a skipped receipt.
 """
-import json, os, re, shlex, subprocess, sys, time
+import fcntl, json, os, re, shlex, shutil, subprocess, sys, time
+from datetime import datetime, timedelta, timezone
+from xml.sax.saxutils import escape
 
 BIN = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, BIN)
+import crow_lib  # noqa: E402
+import crow_receipts  # noqa: E402
+
+SELF = os.path.join(BIN, "crow-routine")
+LOCKED = 75
+DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+WIN_DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+MARK = "# Written by crow-routine add; crow-routine rm removes it."
 
 
-def out(ok, msg, code="failed"):
-    print(json.dumps({"ok": True, "message": msg} if ok else {"ok": False, "error": {"code": code, "message": msg}}))
+def out(ok, msg, code="failed", **extra):
+    rec = {"ok": True, "message": msg} if ok else {"ok": False, "error": {"code": code, "message": msg}}
+    rec.update(extra)
+    print(json.dumps(rec))
     sys.exit(0 if ok else 1)
 
 
@@ -27,6 +59,539 @@ def last_line(r, what):
     t = (r.stderr or r.stdout).strip()
     return t.splitlines()[-1] if t else f"{what} failed"
 
+
+def backend():
+    b = os.environ.get("CROW_ROUTINE_BACKEND")
+    if b:
+        return b
+    try:
+        with open("/proc/version", encoding="utf-8") as fh:
+            return "wsl" if "microsoft" in fh.read().lower() else "systemd"
+    except OSError:
+        return "systemd"
+
+
+def unit_dir():
+    return os.environ.get("CROW_SYSTEMD_DIR") or os.path.join(crow_lib.real_home(), ".config", "systemd", "user")
+
+
+def state(*parts):
+    return os.path.join(crow_lib.machine_dir(), *parts)
+
+
+def short(name):
+    base = re.sub(r"\.(timer|service)$", "", name)
+    return base.removeprefix("crow-")
+
+
+def check_name(name):
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", name) or name == "core":
+        out(False, f"bad routine name {name!r}", "bad_name")
+
+
+# ---- durations and schedules ----
+
+def dur(text):
+    """Seconds of 30s / 30m / 2h / 1d (a leading + is allowed)."""
+    m = re.fullmatch(r"\+?(\d+)([smhd])", str(text).strip())
+    if not m:
+        raise ValueError(f"bad duration {text!r} (use 30s, 30m, 2h or 1d)")
+    return int(m.group(1)) * {"s": 1, "m": 60, "h": 3600, "d": 86400}[m.group(2)]
+
+
+def day_set(spec):
+    """Weekday numbers (Mon=0) of Mon..Fri, Mon,Wed,Fri or Sat..Sun; all days for empty."""
+    if not spec:
+        return set(range(7))
+    found = set()
+    for part in spec.split(","):
+        a, _, b = part.strip().partition("..")
+        try:
+            i = DAYS.index(a.strip().title()[:3])
+            j = DAYS.index(b.strip().title()[:3]) if b else i
+        except ValueError:
+            raise ValueError(f"bad days {spec!r} (use Mon..Fri or Mon,Wed)")
+        found |= set(range(i, j + 1)) if i <= j else set(range(i, 7)) | set(range(0, j + 1))
+    return found
+
+
+def on_calendar(spec):
+    if spec.get("calendar"):
+        return spec["calendar"]
+    days = spec.get("days") or ""
+    return f"{days + ' ' if days else ''}*-*-* {spec['at']}:00"
+
+
+def next_due(spec, after=None):
+    """Epoch of the routine's next scheduled start after `after` (default now); None without a schedule."""
+    after = time.time() if after is None else after
+    if not spec:
+        return None
+    if spec.get("every"):
+        return after + spec["every"]
+    if spec.get("at"):
+        hh, mm = map(int, spec["at"].split(":"))
+        days = day_set(spec.get("days"))
+        base = datetime.fromtimestamp(after)
+        for i in range(8):
+            d = (base + timedelta(days=i)).replace(hour=hh, minute=mm, second=0, microsecond=0)
+            if d.weekday() in days and d.timestamp() > after:
+                return d.timestamp()
+        return None
+    if spec.get("calendar"):
+        r = subprocess.run(["systemd-analyze", "calendar", "--iterations=1", f"--base-time=@{int(after)}",
+                            spec["calendar"]], capture_output=True, text=True)
+        m = re.search(r"\(in UTC\): \w+ (\S+ \S+) UTC", r.stdout)
+        if m:
+            return datetime.fromisoformat(m.group(1)).replace(tzinfo=timezone.utc).timestamp()
+    return None
+
+
+# ---- definitions and unit files ----
+
+def def_path(name):
+    return state("routines", f"{name}.json")
+
+
+def load_def(name):
+    try:
+        with open(def_path(name), encoding="utf-8") as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return {}
+
+
+def save_def(d):
+    os.makedirs(state("routines"), exist_ok=True)
+    tmp = def_path(d["name"]) + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(d, fh, indent=2)
+    os.replace(tmp, def_path(d["name"]))
+
+
+def unit_quote(args):
+    """ExecStart words: shell quoting, plus systemd's % and $ escapes."""
+    return shlex.join(args).replace("%", "%%").replace("$", "$$")
+
+
+def exec_words(name, cmd, attempt=None):
+    return [SELF, "exec", name, *(["--attempt", str(attempt)] if attempt else []), "--", *cmd]
+
+
+def env_lines():
+    env = {"PATH": os.environ.get("PATH") or "/usr/local/bin:/usr/bin:/bin"}
+    if os.environ.get("CROW_HOME"):
+        env["CROW_HOME"] = os.environ["CROW_HOME"]
+    return env
+
+
+def timer_text(d):
+    s = d["schedule"]
+    lines = ["[Unit]", f"Description=crow routine {d['name']}{': ' + d['desc'] if d.get('desc') else ''}", MARK, "",
+             "[Timer]"]
+    if s.get("every"):
+        lines += ["OnBootSec=2m", f"OnUnitActiveSec={s['every']}s"]
+    else:
+        lines += [f"OnCalendar={on_calendar(s)}", "Persistent=true"]
+    if s.get("jitter"):
+        lines.append(f"RandomizedDelaySec={s['jitter']}s")
+    return "\n".join(lines + ["", "[Install]", "WantedBy=timers.target", ""])
+
+
+def service_text(d):
+    env = " ".join(shlex.quote(f"{k}={v}") for k, v in env_lines().items())
+    return "\n".join([
+        "[Unit]", f"Description=crow routine {d['name']}{': ' + d['desc'] if d.get('desc') else ''}", MARK,
+        "After=network-online.target", "",
+        "[Service]", "Type=oneshot", f"Environment={env}", f"SuccessExitStatus={LOCKED}",
+        f"ExecStart={unit_quote(exec_words(d['name'], d['cmd']))}", ""])
+
+
+def task_xml(d, start=None):
+    """Task Scheduler XML for WSL: wakes the machine, runs a missed start when it can, never twice at once."""
+    s = d["schedule"]
+    if s.get("calendar"):
+        raise ValueError("--calendar needs systemd; use --at or --every on WSL")
+    now = datetime.fromtimestamp(start or time.time())
+    if s.get("every"):
+        trig = (f"<TimeTrigger><StartBoundary>{now:%Y-%m-%dT%H:%M:00}</StartBoundary>"
+                f"<Repetition><Interval>PT{max(1, s['every'] // 60)}M</Interval></Repetition></TimeTrigger>")
+    else:
+        hh, mm = s["at"].split(":")
+        sb = f"<StartBoundary>{now:%Y-%m-%d}T{hh}:{mm}:00</StartBoundary>"
+        days = day_set(s.get("days"))
+        if len(days) == 7:
+            sched = "<ScheduleByDay><DaysInterval>1</DaysInterval></ScheduleByDay>"
+        else:
+            names = "".join(f"<{WIN_DAYS[i]} />" for i in sorted(days))
+            sched = f"<ScheduleByWeek><DaysOfWeek>{names}</DaysOfWeek><WeeksInterval>1</WeeksInterval></ScheduleByWeek>"
+        trig = f"<CalendarTrigger>{sb}{sched}</CalendarTrigger>"
+    if s.get("jitter"):
+        trig = trig.replace("</StartBoundary>", f"</StartBoundary><RandomDelay>PT{max(1, s['jitter'] // 60)}M</RandomDelay>", 1)
+    return wsl_task(trig, exec_words(d["name"], d["cmd"]))
+
+
+def wsl_task(trigger, words):
+    distro = os.environ.get("WSL_DISTRO_NAME", "")
+    args = (f"-d {distro} " if distro else "") + "-- " + shlex.join(words)
+    return ('<?xml version="1.0" encoding="UTF-16"?>\n'
+            '<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">\n'
+            f"  <Triggers>{trigger}</Triggers>\n"
+            "  <Settings><WakeToRun>true</WakeToRun><StartWhenAvailable>true</StartWhenAvailable>"
+            "<MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>"
+            "<DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>"
+            "<StopIfGoingOnBatteries>false</StopIfGoingOnBatteries></Settings>\n"
+            f"  <Actions><Exec><Command>wsl.exe</Command><Arguments>{escape(args)}</Arguments></Exec></Actions>\n"
+            "</Task>\n")
+
+
+def schtasks(*args):
+    exe = shutil.which("schtasks.exe") or "/mnt/c/Windows/System32/schtasks.exe"
+    return subprocess.run([exe, *args], capture_output=True, text=True)
+
+
+def wsl_create(name, xml):
+    os.makedirs(state("routines"), exist_ok=True)
+    p = state("routines", f"{name}.xml")
+    with open(p, "w", encoding="utf-16") as fh:
+        fh.write(xml)
+    win = subprocess.run(["wslpath", "-w", p], capture_output=True, text=True).stdout.strip() or p
+    return schtasks("/Create", "/TN", f"crow\\{name}", "/XML", win, "/F")
+
+
+# ---- verbs: add, rm ----
+
+def parse_opts(argv, flags):
+    """--flag value pairs up to `--`; returns (opts, rest after --)."""
+    opts, i = {}, 0
+    while i < len(argv) and argv[i] != "--":
+        k = argv[i]
+        if k not in flags or i + 1 >= len(argv):
+            raise ValueError(f"unknown or incomplete option {k!r}")
+        opts[k[2:]] = argv[i + 1]
+        i += 2
+    return opts, argv[i + 1:] if i < len(argv) else []
+
+
+def cmd_add(argv):
+    if not argv:
+        usage()
+    name = short(argv[0])
+    check_name(name)
+    try:
+        o, cmd = parse_opts(argv[1:], {"--at", "--days", "--every", "--calendar", "--retry", "--grace",
+                                       "--jitter", "--lock", "--desc"})
+        if sum(k in o for k in ("at", "every", "calendar")) != 1:
+            raise ValueError("give one of --at, --every, --calendar")
+        if not cmd:
+            raise ValueError("no command after --")
+        sched = {}
+        if "at" in o:
+            if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", o["at"]):
+                raise ValueError(f"bad --at {o['at']!r} (use HH:MM)")
+            sched = {"at": o["at"]}
+            if o.get("days"):
+                day_set(o["days"])
+                sched["days"] = o["days"]
+        elif "every" in o:
+            sched = {"every": dur(o["every"])}
+        else:
+            sched = {"calendar": o["calendar"]}
+        if o.get("jitter"):
+            sched["jitter"] = dur(o["jitter"])
+        retry = [dur(x) for x in o.get("retry", "").split(",") if x.strip()]
+        grace = dur(o["grace"]) if o.get("grace") else crow_receipts.DEFAULT_GRACE
+    except ValueError as e:
+        out(False, str(e), "bad_args")
+    d = {"name": name, "schedule": sched, "cmd": cmd, "retry": retry, "grace": grace + sched.get("jitter", 0),
+         "lock": o.get("lock") or name, "desc": o.get("desc", "")}
+    if backend() == "wsl":
+        try:
+            xml = task_xml(d)
+        except ValueError as e:
+            out(False, str(e), "bad_args")
+        r = wsl_create(name, xml)
+        if r.returncode:
+            out(False, last_line(r, "schtasks /Create"))
+        save_def(d)
+        out(True, f"added {name} (Task Scheduler crow\\{name}, wakes the machine)")
+    if sched.get("calendar"):
+        chk = subprocess.run(["systemd-analyze", "calendar", sched["calendar"]], capture_output=True, text=True)
+        if chk.returncode:
+            out(False, f"bad --calendar {sched['calendar']!r}", "bad_args")
+    ud = unit_dir()
+    os.makedirs(ud, exist_ok=True)
+    for kind, text in (("timer", timer_text(d)), ("service", service_text(d))):
+        with open(os.path.join(ud, f"crow-{name}.{kind}"), "w", encoding="utf-8") as fh:
+            fh.write(text)
+    save_def(d)
+    for c in (["daemon-reload"], ["enable", "--now", f"crow-{name}.timer"]):
+        r = user(*c)
+        if r.returncode:
+            out(False, last_line(r, f"systemctl {c[0]}"))
+    due = next_due(sched)
+    out(True, f"added {name}, next start {crow_receipts.iso(due) or 'after boot'}")
+
+
+def cmd_rm(argv):
+    if len(argv) != 1:
+        usage()
+    name = short(argv[0])
+    check_name(name)
+    if backend() == "wsl":
+        schtasks("/Delete", "/TN", f"crow\\{name}", "/F")
+    else:
+        ud = unit_dir()
+        files = [os.path.join(ud, f"crow-{name}.{k}") for k in ("timer", "service")]
+        for f in files:
+            if os.path.exists(f) and MARK not in open(f, encoding="utf-8").read():
+                out(False, f"{f} was not written by crow-routine add; remove it by hand", "not_ours")
+        user("disable", "--now", f"crow-{name}.timer")
+        for f in files:
+            if os.path.exists(f):
+                os.remove(f)
+        user("daemon-reload")
+    had = os.path.exists(def_path(name))
+    if had:
+        os.remove(def_path(name))
+    crow_receipts.write(name, "skipped", "routine removed")
+    out(True, f"removed {name}" if had else f"removed {name} (it had no definition)")
+
+
+# ---- verbs: lock, exec, receipt ----
+
+class Locked(Exception):
+    pass
+
+
+def acquire(name):
+    """Holds `<state>/locks/<name>.lock` with flock until the process exits. A dead holder's lock is free:
+    flock dies with its process, and the stale pid in the file is overwritten."""
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+", name):
+        raise ValueError(f"bad lock name {name!r}")
+    os.makedirs(state("locks"), exist_ok=True)
+    fh = open(state("locks", f"{name}.lock"), "a+")
+    try:
+        fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        fh.seek(0)
+        pid = fh.read().strip() or "?"
+        fh.close()
+        raise Locked(pid)
+    fh.seek(0)
+    fh.truncate()
+    fh.write(str(os.getpid()))
+    fh.flush()
+    return fh
+
+
+def tee(cmd, env):
+    """Run the command, pass its output through, return (exit code, last non-empty lines)."""
+    tail = []
+    try:
+        p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env, text=True,
+                             errors="replace", bufsize=1)
+    except OSError as e:
+        return 127, [f"{cmd[0]}: {e.strerror}"]
+    for line in p.stdout:
+        sys.stdout.write(line)
+        sys.stdout.flush()
+        if line.strip():
+            tail = (tail + [line.strip()])[-5:]
+    return p.wait(), tail
+
+
+def cmd_lock(argv):
+    if len(argv) < 3 or argv[1] != "--":
+        usage()
+    try:
+        fh = acquire(argv[0])
+    except Locked as e:
+        print(f"crow-routine: {argv[0]}: locked by {e}", file=sys.stderr)
+        sys.exit(LOCKED)
+    except ValueError as e:
+        sys.exit(f"crow-routine: {e}")
+    rc, _ = tee(argv[2:], os.environ.copy())
+    fh.close()
+    sys.exit(rc)
+
+
+def schedule_retry(d, cmd, attempt, delay):
+    """Start attempt `attempt` of the routine `delay` seconds from now, in its own transient unit."""
+    name = d["name"]
+    if backend() == "wsl":
+        at = datetime.fromtimestamp(time.time() + delay)
+        trig = f"<TimeTrigger><StartBoundary>{at:%Y-%m-%dT%H:%M:%S}</StartBoundary></TimeTrigger>"
+        r = wsl_create(f"{name}-retry", wsl_task(trig, exec_words(name, cmd, attempt)))
+    else:
+        unit = f"crow-{name}-retry{attempt}-{int(time.time())}"
+        args = ["systemd-run", "--user", "--collect", f"--unit={unit}", f"--on-active={delay}",
+                "-p", f"SuccessExitStatus={LOCKED}"]
+        args += [f"--setenv={k}={v}" for k, v in env_lines().items()]
+        r = subprocess.run(args + exec_words(name, cmd, attempt), capture_output=True, text=True)
+    return r.returncode == 0, last_line(r, "retry")
+
+
+def notify(title, body):
+    if shutil.which("notify-send"):
+        subprocess.run(["notify-send", "-a", "crow", "-u", "critical", title, body], capture_output=True)
+
+
+def cmd_exec(argv):
+    if not argv:
+        usage()
+    name, attempt = short(argv[0]), 1
+    rest = argv[1:]
+    if rest[:1] == ["--attempt"] and len(rest) > 1:
+        attempt, rest = int(rest[1]), rest[2:]
+    if rest[:1] != ["--"] or len(rest) < 2:
+        usage()
+    cmd = rest[1:]
+    d = load_def(name) or {"name": name}
+    grace = d.get("grace") or crow_receipts.DEFAULT_GRACE
+    sched = d.get("schedule")
+    started = time.time()
+    try:
+        fh = acquire(d.get("lock") or name)
+    except Locked as e:
+        msg = f"locked by {e}"
+        print(f"crow-routine: {name}: {msg}", file=sys.stderr)
+        crow_receipts.write(name, "skipped", msg, started=started, next_due=next_due(sched), grace=grace,
+                            attempt=attempt, exit=LOCKED)
+        sys.exit(LOCKED)
+    env = dict(os.environ, CROW_ROUTINE=name, CROW_ROUTINE_ATTEMPT=str(attempt))
+    rc, tail = tee(cmd, env)
+    fh.close()
+    last = tail[-1] if tail else ""
+    extra = {"attempt": attempt, "exit": rc, "grace": grace}
+    if rc == 0:
+        result = "skipped" if last.lower().startswith("skipped:") else "ok"
+        summary = last.split(":", 1)[1].strip() if result == "skipped" else last
+        crow_receipts.write(name, result, summary or "done", started=started, next_due=next_due(sched), **extra)
+        sys.exit(0)
+    retry = d.get("retry") or []
+    summary = last or f"exit {rc}"
+    if attempt <= len(retry):
+        ok, why = schedule_retry(d, cmd, attempt + 1, retry[attempt - 1])
+        if ok:
+            due = time.time() + retry[attempt - 1]
+            crow_receipts.write(name, "fail", summary, started=started, next_due=due,
+                                retry_at=crow_receipts.iso(due), **extra)
+            sys.exit(rc)
+        summary += f" (retry not scheduled: {why})"
+    if retry:
+        summary = f"failed after {attempt} attempts: {summary}"
+    crow_receipts.write(name, "fail", summary, started=started, next_due=next_due(sched), final=True, **extra)
+    notify(f"Routine failed: {name}", summary)
+    sys.exit(rc)
+
+
+def cmd_receipt(argv):
+    if not argv:
+        usage()
+    job = argv[0]
+    try:
+        o, _ = parse_opts(argv[1:], {"--result", "--summary", "--kind", "--started", "--next-due", "--grace"})
+        nd = o.get("next-due")
+        due = time.time() + dur(nd) if nd and nd.startswith("+") else crow_receipts.epoch(nd)
+        rec = crow_receipts.write(job, o.get("result", ""), o.get("summary", ""), kind=o.get("kind", "watcher"),
+                                  started=crow_receipts.epoch(o.get("started")), next_due=due,
+                                  grace=dur(o["grace"]) if o.get("grace") else None)
+    except ValueError as e:
+        sys.exit(f"crow-routine: {e}")
+    print(json.dumps(rec, ensure_ascii=False))
+
+
+# ---- verbs: list, check, since ----
+
+def timers():
+    """{short name: enabled?} of the crow-*.timer units (systemd), or the crow\\ tasks (WSL)."""
+    if backend() == "wsl":
+        r = schtasks("/Query", "/FO", "CSV", "/NH")
+        found = {}
+        for line in r.stdout.splitlines():
+            m = re.match(r'"\\crow\\([a-z0-9-]+)","[^"]*","([^"]*)"', line)
+            if m and not m.group(1).endswith("-retry"):
+                found[m.group(1)] = m.group(2).lower() != "disabled"
+        return found
+    r = user("list-unit-files", "crow-*.timer", "--no-legend")
+    found = {}
+    for line in r.stdout.splitlines():
+        parts = line.split()
+        if parts and parts[0].endswith(".timer"):
+            found[short(parts[0])] = len(parts) > 1 and parts[1] == "enabled"
+    found.pop("core", None)
+    return found
+
+
+def rows(now=None):
+    now = time.time() if now is None else now
+    units = timers()
+    defs = {}
+    if os.path.isdir(state("routines")):
+        defs = {f[:-5]: load_def(f[:-5]) for f in os.listdir(state("routines")) if f.endswith(".json")}
+    lasts = crow_receipts.last()
+    out_rows = []
+    for name in sorted(set(units) | set(defs)):
+        d, rec = defs.get(name, {}), lasts.get(name)
+        s = d.get("schedule") or {}
+        when = (f"every {crow_receipts.fmt_age(s['every'] // 60)}" if s.get("every")
+                else f"{s.get('days', 'daily')} {s['at']}" if s.get("at") else s.get("calendar", "unit file"))
+        out_rows.append({"name": name, "schedule": when, "paused": name in units and not units[name],
+                         "managed": bool(d), "last": rec, "status": crow_receipts.status(rec, now) if rec else "no receipt"})
+    return out_rows
+
+
+def cmd_list(argv):
+    rs = rows()
+    if "--json" in argv:
+        print(json.dumps(rs, ensure_ascii=False))
+        return
+    if not rs:
+        print("no routines")
+        return
+    for r in rs:
+        rec = r["last"] or {}
+        flag = " (paused)" if r["paused"] else ""
+        last = f"{rec.get('result')} {rec.get('ended', '')[:16]}: {rec.get('summary', '')}" if rec else "-"
+        print(f"{r['name']:<14} {r['status']:<10}{flag} {r['schedule']:<22} next {str(rec.get('next_due') or '-')[:16]:<16}  last {last}"[:200])
+
+
+def cmd_check(argv):
+    al = crow_receipts.alerts()
+    units = timers() if al else {}
+    for a in al:
+        a["paused"] = a["job"] in units and not units[a["job"]]
+    if "--json" in argv:
+        print(json.dumps(al, ensure_ascii=False))
+    else:
+        for a in al:
+            rec = a["last"]
+            if a["status"] == "stale":
+                print(f"stale {a['job']}: due {rec['next_due'][:16]}, {crow_receipts.fmt_age(a['late_min'])} late"
+                      f"{' (timer paused)' if a['paused'] else ''}; last {rec['result']} {rec['ended'][:16]}")
+            else:
+                print(f"failed {a['job']}: {rec['summary']} ({rec['ended'][:16]})")
+        if not al:
+            print("all jobs on time")
+    sys.exit(1 if al else 0)
+
+
+def cmd_since(argv):
+    if not argv:
+        usage()
+    try:
+        recs = crow_receipts.since(argv[0])
+    except ValueError as e:
+        sys.exit(f"crow-routine: {e}")
+    if "--json" in argv:
+        print(json.dumps(recs, ensure_ascii=False))
+        return
+    for r in recs:
+        print(f"{r.get('ended', '')[:16]}  {r.get('result', ''):<7} {r.get('job', '')}: {r.get('summary', '')}"[:200])
+
+
+# ---- verbs: run, pause, resume ----
 
 def run_as(base, account):
     """Runs the service command once in its own unit, with CROW_ACCOUNT set."""
@@ -50,28 +615,28 @@ def run_as(base, account):
     wd = unit.get("WorkingDirectory", [""])[-1].lstrip("-!")
     if wd:
         cmd.append(f"--working-directory={wd}")
-    cmd += shlex.split(unit["ExecStart"][0].lstrip("-@:+!"))
+    cmd += [w.replace("$$", "$").replace("%%", "%") for w in shlex.split(unit["ExecStart"][0].lstrip("-@:+!"))]
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode:
         out(False, last_line(r, "systemd-run"))
     out(True, f"started {base.removeprefix('crow-')} on {account}")
 
 
-def main(argv):
-    account = ""
-    if len(argv) == 4 and argv[0] == "run" and argv[2] == "--account":
-        account, argv = argv[3], argv[:2]
-    if len(argv) != 2 or argv[0] not in ("run", "pause", "resume"):
-        print(__doc__.strip(), file=sys.stderr)
-        sys.exit(2)
-    verb, name = argv
-    base = re.sub(r"\.(timer|service)$", "", name)
-    if not base.startswith("crow-"):
-        base = "crow-" + base
+def control(verb, name, account):
+    base = "crow-" + short(name)
     if not re.fullmatch(r"crow-[a-z0-9-]+", base):
         out(False, f"bad routine name {name!r}", "bad_name")
     if base == "crow-core":
         out(False, "crow-core is the service, not a routine", "bad_name")
+    done = {"run": "started", "pause": "paused", "resume": "resumed"}[verb]
+    if backend() == "wsl":
+        if account:
+            out(False, "--account needs systemd", "bad_args")
+        args = {"run": ["/Run"], "pause": ["/Change", "/DISABLE"], "resume": ["/Change", "/ENABLE"]}[verb]
+        r = schtasks(*args, "/TN", f"crow\\{short(name)}")
+        if r.returncode:
+            out(False, last_line(r, "schtasks"), "not_found")
+        out(True, f"{done} {short(name)}")
     if not user("list-unit-files", f"{base}.timer", "--no-legend").stdout.strip():
         out(False, f"no routine {base}.timer", "not_found")
     if account:
@@ -85,8 +650,30 @@ def main(argv):
         r = user(*c)
         if r.returncode:
             out(False, last_line(r, f"systemctl {c[0]}"))
-    done = {"run": "started", "pause": "paused", "resume": "resumed"}[verb]
     out(True, f"{done} {base.removeprefix('crow-')}")
+
+
+def usage():
+    print(__doc__.strip(), file=sys.stderr)
+    sys.exit(2)
+
+
+def main(argv):
+    if not argv:
+        usage()
+    verb, rest = argv[0], argv[1:]
+    if verb in ("run", "pause", "resume"):
+        account = ""
+        if len(rest) == 3 and verb == "run" and rest[1] == "--account":
+            account, rest = rest[2], rest[:1]
+        if len(rest) != 1:
+            usage()
+        return control(verb, rest[0], account)
+    verbs = {"add": cmd_add, "rm": cmd_rm, "list": cmd_list, "exec": cmd_exec, "lock": cmd_lock,
+             "receipt": cmd_receipt, "check": cmd_check, "since": cmd_since}
+    if verb not in verbs:
+        usage()
+    verbs[verb](rest)
 
 
 if __name__ == "__main__":

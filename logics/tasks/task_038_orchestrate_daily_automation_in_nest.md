@@ -1,14 +1,14 @@
 ## task_038_orchestrate_daily_automation_in_nest - Orchestrate daily automation in Nest
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 15%
 > Complexity: Medium
 > Theme: Implementation delivery
 > Reminder: Update status/understanding/confidence/progress and linked request/backlog references when you edit this doc.
-> Indicators reviewed: 2026-12-08 13:06:15
+> Indicators reviewed: 2026-12-08 13:29:14
 
 # AI Context
 - Summary: (unfilled: replace before this doc is used)
@@ -20,7 +20,7 @@
 - Orchestrate the scaffolded request chain and keep sibling implementation slices linked.
 
 # Plan
-- [ ] 1. item_234 first (scheduling base), with item_384 receipts
+- [x] 1. item_234 first (scheduling base), with item_384 receipts (2026-12-08)
 - [ ] 2. Prepared rituals, then the brief card
 - [ ] 3. Push watchers on item_178 and item_317; credential watch item_386
 - [ ] 4. Quick buttons
@@ -58,10 +58,10 @@
 - request-AC6 -> `item_368_evening_eod_card_in_nest`. Proof deferred to slice closeout.
 
 # Validation
-- (no validation recorded yet)
+- 2026-12-08 step 1: `pytest tests/test_crow_routine.py` 12 passed; live paused-timer check on systemd (receipt-probe).
 
 # Report
-- Not started.
+- 2026-12-08 step 1 done: `crow-routine add|rm|list|exec|lock|receipt|check|since` (also `crow schedule`, `crow lock`), receipts in `local/state/receipts.jsonl`, dispatched runs write `run:<project>/<label>` receipts. Runbook `runbooks/scheduled-routines.md`. WSL backend untested on a real WSL machine.
 
 # Links
 - Request: `req_079_daily_automation_prepared_rituals_nest_buttons_push_watchers_evening_card`

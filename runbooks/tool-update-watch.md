@@ -22,7 +22,7 @@ The brief (`toolwatch` source) shows the latest note while it has unchecked prop
 - `bin/crow-toolwatch check [--json]`: installed, last read, latest and unread count per tool. Seconds, no model.
 - `bin/crow-toolwatch run --dry-run`: writes the prompt file only.
 - `bin/crow-toolwatch status`: last note, open proposals, log tail (`local/state/toolwatch/worker.log`).
-- `bin/crow-toolwatch install-timer`: (re)writes and enables the units in the real home. Check with `systemctl --user list-timers crow-toolwatch.timer`.
+- `bin/crow-toolwatch install-timer`: (re)installs the Monday 09:30 routine through `crow-routine add` (see scheduled-routines.md). Check with `crow schedule list`.
 - Add a tool: one entry in `local/tools.yaml` with `version`, `source`, optional `uses`, and `last_read` set to the installed version (else every past release is unread).
 - Re-read a range: lower `last_read` and run.
 

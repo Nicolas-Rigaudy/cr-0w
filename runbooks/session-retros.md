@@ -25,7 +25,7 @@ One batch a day, over the sessions a no-model pre-filter keeps.
 - `bin/crow-retro scan [--since ISO]`: what the next run would keep and skip, no model, a few seconds.
 - `bin/crow-retro run --dry-run`: scan, digests and manifest, no model call, no state change.
 - `bin/crow-retro run`: no-op when this slot already ran (`last_ok_at`); `--force` overrides.
-- `bin/crow-retro install-timer`: (re)writes and enables the units in the real home's `~/.config/systemd/user/`. Check with `systemctl --user list-timers crow-retro.timer`; logs with `journalctl --user -u crow-retro`.
+- `bin/crow-retro install-timer`: (re)installs the routine through `crow-routine add` (Mon–Fri hourly 08–23, lock, receipts; see scheduled-routines.md). Check with `crow schedule list` or `systemctl --user list-timers crow-retro.timer`; logs with `journalctl --user -u crow-retro`. A slot that already ran writes a skipped receipt.
 - `bin/crow-retro status`: last batch, by-hand queue, worker log.
 - `bin/crow-retro add <transcript.jsonl>`: retro one session by hand (queue + worker, one report `YYYY-MM-DD-<project>-<session8>.md`). Transcripts: `<profile>/.claude/projects/<cwd-slug>/<session>.jsonl`.
 - By-hand failures move to `local/state/retros/failed/`; `bin/crow-retro retry` requeues usage-limit failures.
