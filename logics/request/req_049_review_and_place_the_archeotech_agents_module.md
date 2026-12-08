@@ -7,6 +7,7 @@
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence and linked backlog/task references when you edit this doc.
+> Indicators reviewed: 2026-12-08 17:05:14
 
 # AI Context
 - Summary: Review the crow agents module for the archeotech shell (pill, panel, toasts) and place it in the layout.

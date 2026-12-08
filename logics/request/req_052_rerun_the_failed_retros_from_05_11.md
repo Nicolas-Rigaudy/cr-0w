@@ -7,6 +7,7 @@
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence and linked backlog/task references when you edit this doc.
+> Indicators reviewed: 2026-12-08 17:05:15
 
 # AI Context
 - Summary: Rerun or drop the retros that failed in the 05/11/2026 batch.

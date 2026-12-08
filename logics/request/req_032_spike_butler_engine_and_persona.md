@@ -7,7 +7,7 @@
 > Complexity: High
 > Theme: Hub strategy
 > Reminder: Update status/understanding/confidence and linked backlog/task references when you edit this doc.
-> Indicators reviewed: 2026-11-09 13:07:27
+> Indicators reviewed: 2026-12-08 17:05:14
 
 # AI Context
 - Summary: Research spike. Pick the butler engine and define its tools, context rules, persona and surfaces. One scope-aware butler with a focus mode; full character persona; reachable from nest, the deck pane, voice, one chat bot and the Android assistant.
