@@ -4,7 +4,7 @@
 > Status: Draft
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 25%
 > Complexity: Medium
 > Theme: Safety
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -64,3 +64,5 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 
+# Audit 2026-12-08
+- Progress set to 25%. Built: tools/crow-core/contract/canonical.go:49 PayloadSHA256; internal/mission/answer.go chain check and owner-message cancel (item_108 Done). Left: AC2/AC3 largely met via item_108. Missing: single core publish function, pause-all switch, credential probe test, credential table in core.

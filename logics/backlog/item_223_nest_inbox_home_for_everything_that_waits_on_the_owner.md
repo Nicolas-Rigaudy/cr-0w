@@ -4,7 +4,7 @@
 > Status: Ready
 > Understanding: 85
 > Confidence: 80
-> Progress: 40%
+> Progress: 70%
 > Complexity: High
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -60,3 +60,6 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# Audit 2026-12-08
+- Progress set to 70%. Built: Doc notes 2026-11-25 build; tools/nest/src/screens/Inbox*.tsx, Reports.tsx (caf36f0), item_351 Done (doc viewer), core mission/inbox.go afk source. Left: Core followup kind source and Decisions-for-owner parser (AC2) left; progress 40% understated

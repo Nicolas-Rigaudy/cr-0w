@@ -1,7 +1,7 @@
 ## req_058_nest_hero_second_pass - Nest hero second pass: scale, sky planets, motion
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
 > Complexity: Medium

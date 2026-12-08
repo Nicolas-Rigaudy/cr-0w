@@ -4,7 +4,7 @@
 > Status: Ready
 > Understanding: 90%
 > Confidence: 80%
-> Progress: 0%
+> Progress: 30%
 > Complexity: High
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -55,3 +55,6 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# Audit 2026-12-08
+- Progress set to 30%. Built: live.go:112-115 mail done/snooze, GET thread, POST draft; ui/mailText.ts reads full mail. Left: AC1 met; no send-after-Approve on exact text, no accept/decline, no slot finder

@@ -4,7 +4,7 @@
 > Status: Draft
 > Understanding: 95%
 > Confidence: 90%
-> Progress: 0%
+> Progress: 35%
 > Complexity: Medium
 > Theme: nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -58,3 +58,6 @@ Read local/owner-prefs.md and local/prefs/design.md first. Work in a worktree un
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# Audit 2026-12-08
+- Progress set to 35%. Built: dcebf7b,0840b44: Desk opens a mission with its cause, Answer opens mission chat on Desk. Left: Ops badge removal, redirects of /missions/<id> and /ops?mission=, badge-count AC not evidenced

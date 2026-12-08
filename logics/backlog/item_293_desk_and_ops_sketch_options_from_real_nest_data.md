@@ -1,10 +1,10 @@
 ## item_293_desk_and_ops_sketch_options_from_real_nest_data - Desk and Ops sketch options from real Nest data
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Draft
+> Status: Done
 > Understanding: 80%
 > Confidence: 75%
-> Progress: 0%
+> Progress: 100%
 > Complexity: Medium
 > Theme: nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -50,3 +50,6 @@ Read local/owner-prefs.md and local/prefs/design.md first. Implement item_293 (D
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# Audit 2026-12-08
+- Closed: shipped and in use. Evidence: bdfec3e sketches 2026-11-25; a77c744 build items (296/297) drafted; req_070 picks recorded in 296/297 AC trace. Gaps noted: vault data-map note (AC1) not checked; close it

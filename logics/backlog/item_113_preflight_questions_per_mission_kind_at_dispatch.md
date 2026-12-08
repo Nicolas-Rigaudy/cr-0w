@@ -4,7 +4,7 @@
 > Status: Draft
 > Understanding: 80%
 > Confidence: 70%
-> Progress: 0%
+> Progress: 20%
 > Complexity: Medium
 > Theme: Hub strategy
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -54,3 +54,6 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# Audit 2026-12-08
+- Progress set to 20%. Built: tools/crow-core/internal/brief/brief.go:136,234-245 renders preflight answers and skipped defaults; mission/mission.go:231 comment says preflight questions come with item_113. Left: Missing: asking preflight at creation/dispatch, AFK batch asking; AC1/AC2 only at the brief-render level.

@@ -1,7 +1,7 @@
 ## req_010_review_mrs_inside_the_crow_deck_with_a_background_claude_run - Review MRs inside the crow deck with a background Claude run
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
 > Complexity: Medium

@@ -4,7 +4,7 @@
 > Status: Draft
 > Understanding: 95%
 > Confidence: 90%
-> Progress: 0%
+> Progress: 60%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -58,3 +58,6 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# Audit 2026-12-08
+- Progress set to 60%. Built: tools/crow-core/internal/butler/persona.md (CR-0W, Sir sparingly); commits 6a0ba0c 3bc6ad2 (item_289). Left: persona file is CR-0W/Steward but no neutral work variant, no 3 sample replies; Sir rule changed to 'sparingly' by item_289; owner approval not recorded

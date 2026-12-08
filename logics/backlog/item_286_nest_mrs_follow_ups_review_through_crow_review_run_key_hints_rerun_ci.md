@@ -4,7 +4,7 @@
 > Status: Draft
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 35%
 > Complexity: Medium
 > Theme: nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -57,3 +57,5 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 
+# Audit 2026-12-08
+- Progress set to 35%. Built: b12da0a + 594c139: core review endpoints and Nest Review starts crow-review-run (AC1). Left: Key hints dropped (caa4187), no Rerun CI button (AC2,AC3 missing)

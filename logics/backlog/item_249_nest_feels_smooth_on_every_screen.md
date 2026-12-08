@@ -101,3 +101,6 @@ After the hatch fix (c4c4fb0, transform on a pseudo-element; `npm run perf:hatch
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-11-25T09:12:13.195208+00:00 | afk | afk-nest-lag | Measure, fix the Ops hatch repaint | succeeded |  | Probe and before/after in Notes; head idle loop paused on a look decision; AC3 not started |
+
+# Audit 2026-12-08
+- Progress set to 40%. Built: Doc Measurements 2026-11-25 (AC1), c4c4fb0 Ops hatch fix, 9c9bf87 hero pauses when unseen; idle Desk 0.2-2.2% main thread. Left: AC3 poll-unchanged render test not started; head idle motion D picked 66058d5 but not built

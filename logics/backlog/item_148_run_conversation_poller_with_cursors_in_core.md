@@ -4,7 +4,7 @@
 > Status: Ready
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 45%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -59,3 +59,6 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# Audit 2026-12-08
+- Progress set to 45%. Built: tools/crow-core/internal/api/conversation.go (GET /api/missions/{id}/conversation, cursor, reset_required) from 5fcb8ce. Left: read-through to cdx conversation exists; no stored per-run cursor, no timer poller, no conversation SSE event, no recency-flag test

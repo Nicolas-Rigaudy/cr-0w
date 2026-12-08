@@ -1,7 +1,7 @@
 ## item_159_nest_hero_budgets_and_fallback_detection_measured_on_laptop_and_fold - Nest hero budgets and fallback detection measured on laptop and Fold
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Obsolete
 > Understanding: 90%
 > Confidence: 80%
 > Progress: 0%
@@ -56,6 +56,7 @@
 # Notes
 - Build order from item_126: item_155, item_156, item_157, item_158, item_159.
 - Sources: vault `CR-0W/Research/nest-design/item126/` (`compare-item126.html`, `compare-spike.html`, `look-ascii.png`, `spike/holo-head.html`, `spike/img/`). Not `item139/jarvis-1-full.png` (owner rejected it as a reference, 2026-11-10). Data map and budgets: item_126.
+- Withdrawn as Obsolete on 2026-12-08: Budget and fallback shipped under item_218 and item_220
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |

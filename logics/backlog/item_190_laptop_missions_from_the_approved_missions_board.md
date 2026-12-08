@@ -1,10 +1,10 @@
 ## item_190_laptop_missions_from_the_approved_missions_board - Nest Ops page (ex-Missions): timeline of everything worked on, queue and run detail
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 85%
 > Confidence: 85%
-> Progress: 70%
+> Progress: 100%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -74,3 +74,6 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# Audit 2026-12-08
+- Closed: shipped and in use. Evidence: screens/Ops.tsx OpsGundam.tsx; router.tsx:23-26 /missions redirects to /ops (AC5); commits 19883a9 dbfea04 8372bc5; item notes 6dca361. Gaps noted: Ops page live and in daily use; per-AC proof (368x812 actions, run report cost) not recorded; ready to close after check

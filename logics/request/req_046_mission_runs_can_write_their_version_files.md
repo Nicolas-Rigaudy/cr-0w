@@ -1,7 +1,7 @@
 ## req_046_mission_runs_can_write_their_version_files - Mission runs can write their version files
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
 > Complexity: Medium

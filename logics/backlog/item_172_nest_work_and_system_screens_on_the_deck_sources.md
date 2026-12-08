@@ -1,7 +1,7 @@
 ## item_172_nest_work_and_system_screens_on_the_deck_sources - Nest Work and System screens on the deck sources
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Obsolete
 > Understanding: 80%
 > Confidence: 75%
 > Progress: 0%
@@ -53,3 +53,6 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# Notes
+- Withdrawn as Obsolete on 2026-12-08: Replaced by separate MRs, Agenda, Usage and Ops screens

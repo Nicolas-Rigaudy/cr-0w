@@ -1,7 +1,7 @@
 ## item_093_crow_today_draft_state - crow-today exposes draft state, redraft and drop
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Obsolete
 > Understanding: 90%
 > Confidence: 85%
 > Progress: 0%
@@ -43,6 +43,7 @@
 - Architecture decision(s): (none yet)
 - Request: req_024_background_mail_drafts
 - Primary task(s): (none yet)
+- Superseded by: `logics/backlog/item_224_mail_to_answer_and_reply_drafts_in_the_nest_inbox.md`
 
 # Priority
 - Priority: Medium
@@ -51,4 +52,3 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-

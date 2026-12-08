@@ -1,7 +1,7 @@
 ## req_034_work_views_in_nest - Work views in nest
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Draft
+> Status: Obsolete
 > Understanding: 70
 > Confidence: 60
 > Complexity: Medium
@@ -54,3 +54,6 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# Notes
+- Withdrawn as Obsolete on 2026-12-08: Replaced by separate MRs, Agenda, Usage and Ops screens

@@ -1,10 +1,10 @@
 ## item_229_take_paul_s_ready_dispatch_and_keep_awake_changes - Take Paul's ready dispatch and keep-awake changes
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 95
 > Confidence: 90
-> Progress: 90%
+> Progress: 100%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -82,3 +82,5 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-11-19T14:44:47.940059+00:00 | cdx | f89feb9d4f2b4ef3acc96518b9b090d2 | item-229-paul-generic | succeeded |  | 5 commits 000f681..913f622; afk skill step left (no .claude write) |
 
+# Audit 2026-12-08
+- Closed: shipped and in use. Evidence: 000f681 crow-keep-awake + WSL preflight, 913f622 tests, c7f468c AC proofs, 6030384 afk skill step (SKILL.md:40). Gaps noted: Only AC5 crow-check not explicitly cited; close it

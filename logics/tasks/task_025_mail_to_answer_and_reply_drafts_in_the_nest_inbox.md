@@ -1,10 +1,10 @@
 ## task_025_mail_to_answer_and_reply_drafts_in_the_nest_inbox - Mail to answer and reply drafts in the Nest Inbox
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 60%
+> Progress: 100%
 > Complexity: Medium
 > Theme: Implementation delivery
 > Reminder: Update status/understanding/confidence/progress and linked request/backlog references when you edit this doc.
@@ -18,10 +18,10 @@
 - Skip when: Nest pages and Inbox rows (later slices of item_224), calendar, send.
 
 # Definition of Done (DoD)
-- [ ] The backlog scope is implemented.
-- [ ] Acceptance criteria are covered.
-- [ ] Validation passes.
-- [ ] Meaningful waves followed ADR 009: affected docs updated and the repo left commit-ready without automatic commits.
+- [x] The backlog scope is implemented.
+- [x] Acceptance criteria are covered.
+- [x] Validation passes.
+- [x] Meaningful waves followed ADR 009: affected docs updated and the repo left commit-ready without automatic commits.
 
 # Backlog
 - `item_224_mail_to_answer_and_reply_drafts_in_the_nest_inbox`
@@ -45,6 +45,8 @@
 - `tests/test_crow_mail_draft.py`: 21 passed, including the two tests that run the PowerShell bridge (signature stripping, unknown action refused).
 - `bin/crow-check --fast`: green.
 - Live, classic Outlook on the second user's profile, 2026-11-19: `probe` connected; one reply-all draft on an internal message (3 internal recipients) with a text attachment; all six checks ok; independent `draft` readback: in Drafts, not sent, 1 signature, no `_MailAutoSig`, attachment present; deleted by EntryID, no longer in Drafts.
+- Finish workflow executed on 2026-12-08.
+- Linked backlog/request close verification passed.
 
 # Report
 - Built `bin/crow-mail-draft` (save, check, probe, inbox, delete-draft) with `draft_backend: graph | com | connector` in `local/mail.yaml` (`docs/mail.example.yaml`), one draft file per reply (message id, mode, html or text, signature rule, cc, attachments), and one backend-independent post-write check.
@@ -52,6 +54,10 @@
 - Duplicate signature: Outlook ReplyAll inserts the automatic signature. The bridge drops it before inserting the reply; `signature_once` counts the configured signature outside the quote and `no_native_signature` fails on any `_MailAutoSig` bookmark left in the draft.
 - AC proofs: AC2 backend part (draft lands in Drafts with the given text, nothing sent) proved live on com. AC3 proved by tests (missing signature, duplicated signature, missing attachment) and live. AC4 config switch done; graph backend proved live on the owner's mailbox (2026-11-23).
 - Left for later slices: Inbox rows and the Nest draft flow (AC1, AC2 UI part).
+- Audit 2026-12-08: shipped and in use, closed. Evidence: item_224 Done: bin/crow-mail-draft + COM bridge (live proof 2026-11-19/23), Nest slice c8c42a6 (2026-12-03)
+- Finished on 2026-12-08.
+- Linked backlog item(s): `item_224_mail_to_answer_and_reply_drafts_in_the_nest_inbox`
+- Related request(s): `req_063_nest_pages_and_inbox_as_the_home_for_everything_that_waits`
 
 # Owner decisions (2026-11-23)
 - `Mail.ReadWrite` is granted on the owner's app. Graph live proof (AC4) done on the owner's mailbox 2026-11-23: reply draft created, read back, six checks ok, deleted, nothing sent. Docs now list `Mail.ReadWrite`.
@@ -70,4 +76,3 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-11-19T17:18:15.864370+00:00 | second user | item-224-com | Outlook COM backend and draft pipeline | succeeded | https://github.com/Jilanos/cr-0w/tree/item-224-com | crow-mail-draft + COM bridge; live COM draft created, checked, deleted |
-

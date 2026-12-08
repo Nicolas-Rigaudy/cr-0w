@@ -4,7 +4,7 @@
 > Status: Ready
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 20%
 > Complexity: Low
 > Theme: Hub observability
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -55,3 +55,5 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 
+# Audit 2026-12-08
+- Progress set to 20%. Built: tools/crow-deck/chrome.go:160-215 tab badge (count + red dot); mrs_move.go mrMoveCounts. Left: Spec badge is a HUD-only theme glyph in slot 1; Home order sharing with MRs page (mrOrder in mrs_data.go is project order, not move order) and per-theme empty/loading/error not evidenced. UNSURE on exact coverage.

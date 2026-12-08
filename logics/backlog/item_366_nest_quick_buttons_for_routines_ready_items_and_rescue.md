@@ -4,7 +4,7 @@
 > Status: Ready
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 35%
 > Complexity: Medium
 > Theme: automation
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -53,3 +53,5 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 
+# Audit 2026-12-08
+- Progress set to 35%. Built: tools/crow-core/internal/api/queue.go:15 POST /api/routines/{unit}/{verb}; api/jobs.go Paused; nest startItem.ts Run now (item_190 9e5ba22). Left: routine run/pause/resume + Ready-item launch exist; no rescue route/button in core or Nest

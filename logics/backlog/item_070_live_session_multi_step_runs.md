@@ -1,7 +1,7 @@
 ## item_070_live_session_multi_step_runs - One live session per multi-step run
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Blocked
+> Status: Obsolete
 > Understanding: 75%
 > Confidence: 65%
 > Progress: 0%
@@ -50,3 +50,4 @@
 - Read how `crow-review-run` chains steps today before designing.
 - Parked 2026-11-03 (owner decision). Measured before building: in 60 days of cdx runs (186), one run was a resume (`crow-review-run apply` on lambda MR 214, 17 min after its review). It wrote 12k cache tokens and read 421k (97% hits, $0.25). cdx already uses the 1h cache, so `--continue-run` does not rewrite the whole cache. The two review steps are split by the owner's decisions, which a live process cannot bridge past the cache TTL. `cdx run` has no stream-json passthrough, so the driver would run claude outside cdx.
 - Reopen when resumed runs become frequent or their cache-write share passes 20% (item_072 method). The MR gate (code-review, review self, mr back to back) is the likely first user then.
+- Withdrawn as Obsolete on 2026-12-08: Parked 2026-11-03: resumes rare, 1h cache already hits

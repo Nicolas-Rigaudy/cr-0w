@@ -1,10 +1,10 @@
 ## item_209_nest_session_terminal_mode_replaces_log_chat_folds_tool_details - Nest session Terminal mode replaces Log, Chat folds tool details
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 85
 > Confidence: 75
-> Progress: 0%
+> Progress: 100%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -51,3 +51,6 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# Audit 2026-12-08
+- Closed: shipped and in use. Evidence: 50c8cd4,726e45a,1692d9c: core terminal.go, bin/crow-screen, bin/crow_term.py, tools/nest/src/ui/Terminal.tsx (hidden-tab poll stop line 56), Chat.tsx Fold tool calls. Gaps noted: Shipped but doc never updated; board approval (AC1), explicit no-terminal state (AC5) and tmux live test not evidenced; Log tab replaced

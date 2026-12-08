@@ -4,7 +4,7 @@
 > Status: Ready
 > Understanding: 85%
 > Confidence: 80%
-> Progress: 0%
+> Progress: 25%
 > Complexity: Small
 > Theme: Agents
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -57,3 +57,6 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# Audit 2026-12-08
+- Progress set to 25%. Built: bin/crow-prompt writes agent_origin (920b2c0, item_333); 021c180 plan. Left: Nest card does not show 'asked by agent', no deny-only rendering

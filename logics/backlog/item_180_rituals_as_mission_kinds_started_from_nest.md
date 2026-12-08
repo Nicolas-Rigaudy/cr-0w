@@ -4,7 +4,7 @@
 > Status: Ready
 > Understanding: 80%
 > Confidence: 70%
-> Progress: 0%
+> Progress: 30%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -52,3 +52,6 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# Audit 2026-12-08
+- Progress set to 30%. Built: afbd0e6 prepared rituals on timers served as reports; POST /api/routines/{unit}/{verb} queue.go:15; Reports.tsx. Left: rituals run as routines, not mission kinds; eod inbox questions and daily approval not seen

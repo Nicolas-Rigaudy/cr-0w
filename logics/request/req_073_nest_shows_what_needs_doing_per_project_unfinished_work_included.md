@@ -1,7 +1,7 @@
 ## req_073_nest_shows_what_needs_doing_per_project_unfinished_work_included - Nest shows what needs doing per project, unfinished work included
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
 > Complexity: Medium

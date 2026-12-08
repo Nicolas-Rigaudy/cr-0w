@@ -1,7 +1,7 @@
 ## req_017_token_levers_quota_switch - Token saving levers and quota-aware account switching
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Obsolete
 > Understanding: 90%
 > Confidence: 85%
 > Complexity: high
@@ -76,3 +76,6 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# Notes
+- Withdrawn as Obsolete on 2026-12-08: Parked 2026-11-03: resumes rare, 1h cache already hits

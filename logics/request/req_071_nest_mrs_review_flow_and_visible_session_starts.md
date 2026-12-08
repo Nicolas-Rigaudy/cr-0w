@@ -1,7 +1,7 @@
 ## req_071_nest_mrs_review_flow_and_visible_session_starts - Nest MRs review flow and visible session starts
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
 > Complexity: Medium
@@ -60,4 +60,3 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-

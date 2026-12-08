@@ -4,7 +4,7 @@
 > Status: Ready
 > Understanding: 80
 > Confidence: 75
-> Progress: 0%
+> Progress: 70%
 > Complexity: Small
 > Theme: Hub upkeep
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -53,3 +53,6 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# Audit 2026-12-08
+- Progress set to 70%. Built: bin/crow-gather:310 runs logics-manager fleet brief --no-reviews --limit 5; skills/brief/SKILL.md:21,41 uses fleet key (d35fb6d). Left: AC1 met; --root is the parent dir, not filtered by local/projects.yaml so AC2 (unregistered repo dropped) not guaranteed

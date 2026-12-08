@@ -4,7 +4,7 @@
 > Status: Ready
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 25%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -61,3 +61,6 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# Audit 2026-12-08
+- Progress set to 25%. Built: tools/crow-core/mission_cmd.go:59 --autonomy flag, :179 show; kinds/*.yaml carry autonomy (research auto, review notify, plan ask). Left: dial field and show exist; no policy table per gate, no FYI inbox type, no hard-rule table test

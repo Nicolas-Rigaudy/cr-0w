@@ -1,10 +1,10 @@
 ## item_029_trim_hub_start_context_and_fix_per_model_usage - Trim hub start context and fix per-model usage
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 80%
+> Progress: 100%
 > Complexity: Low
 > Theme: Hub cost
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -58,3 +58,6 @@
 - ui-ux-pro-max disabled in the main profile (unused).
 - claude-hud kept: the status line is a separate node process outside the model context; the plugin only adds two command descriptions (setup, configure). Atlassian MCP kept (Jira is part of the workflow).
 - Left: re-measure the start context with `bin/crow-cost-audit --days 3 --hub <hub path>` after a few sessions and record the after line. Per-session tool loading goes to its own request.
+
+# Audit 2026-12-08
+- Closed: shipped and in use. Evidence: bin/crow-cost-audit; tests/test_crow_cost_audit.py; tests/test_crow_usage_by_model.py (AC2); runbooks/cost-audit.md baseline 48.8k then 'Savers applied 2026-11-17' 33.7k to 30.0k (AC1). Gaps noted: Residual: owner-flagged 're-measure after trim' line; measures were headless vs interactive, not strictly comparable.

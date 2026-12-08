@@ -1,7 +1,7 @@
 ## item_355_nest_actions_close_at_once_and_run_forge_writes_in_the_background - Nest actions close at once and run forge writes in the background
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Obsolete
 > Understanding: 85
 > Confidence: 80
 > Progress: 0%
@@ -53,8 +53,8 @@
 
 # Notes
 - Created 2026-12-03 from the owner's request in the hub session. Order (owner 2026-12-03): Inbox chain 348 → 350 (+356) → 351 → 352 right after item_343, before item_222.
+- Withdrawn as Obsolete on 2026-12-08: Covered by item_377 and item_358 (actions close at click, background forge writes)
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-

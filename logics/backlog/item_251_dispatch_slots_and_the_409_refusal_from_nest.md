@@ -4,7 +4,7 @@
 > Status: Ready
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 25%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -55,3 +55,5 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 
+# Audit 2026-12-08
+- Progress set to 25%. Built: core live.go: RunRequest.Account on /api/dispatch, 409 'N runs already running (max M)' text. Left: MCP dispatch_run has no account param (AC4 missing); stale-slot repro and butler-not-counted (AC1,AC2) unproven

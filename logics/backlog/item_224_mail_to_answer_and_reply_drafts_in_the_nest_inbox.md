@@ -57,6 +57,7 @@
 - Merges the draft parts of item_179 and item_092; those items keep calendar and the timer.
 - Engine slice (task_025) taken 2026-11-23: `bin/crow-mail-draft` with graph/com/connector backends, image signature, `crow-today draft` as its wrapper. AC3 and AC4 proved (AC4 live on graph). Left: Inbox rows and the Nest draft flow (AC1, AC2 UI), including the Nest route that calls `save`.
 - Nest slice shipped 2026-12-03 (c8c42a6): `crow-today thread|draft --json`, core routes `GET /api/today/{id}/thread` and `POST /api/today/{id}/draft` (text via a temp file), Inbox reader with the thread newest first, reply box, Reply all, Save draft. AC1 proved live (real thread read through the tailnet route). AC2 proved on fixtures, the Go route tests and the headless walk (`scripts/mail-inbox-check.mjs`). Left: one live Save draft from Nest on a real mail, then close.
+- Task `task_025_mail_to_answer_and_reply_drafts_in_the_nest_inbox` was finished via `logics-manager flow finish task` on 2026-12-08.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |

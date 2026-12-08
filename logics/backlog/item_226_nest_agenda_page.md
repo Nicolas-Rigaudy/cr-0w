@@ -58,3 +58,4 @@
 
 # Notes
 - 2026-12-01: owner checked it live and confirmed it works.
+- Task `task_030_nest_agenda_page` was finished via `logics-manager flow finish task` on 2026-12-08.

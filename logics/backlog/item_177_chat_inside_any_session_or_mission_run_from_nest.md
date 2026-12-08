@@ -1,10 +1,10 @@
 ## item_177_chat_inside_any_session_or_mission_run_from_nest - Chat inside any session or mission run from Nest
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 90%
 > Confidence: 80%
-> Progress: 0%
+> Progress: 100%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -57,3 +57,6 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# Audit 2026-12-08
+- Closed: shipped and in use. Evidence: 5fcb8ce chat of a session or mission run in Nest; screens/Chat.tsx; api/conversation.go; POST /api/sessions/{pid}/send live.go:103. Gaps noted: built; 5 s latency and cover-screen AC proofs not recorded

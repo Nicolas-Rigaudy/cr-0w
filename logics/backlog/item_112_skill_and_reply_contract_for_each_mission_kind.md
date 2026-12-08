@@ -4,7 +4,7 @@
 > Status: Ready
 > Understanding: 75%
 > Confidence: 65%
-> Progress: 0%
+> Progress: 20%
 > Complexity: Medium
 > Theme: Hub strategy
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -57,3 +57,6 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# Audit 2026-12-08
+- Progress set to 20%. Built: logics/specs/req_037_run_contract/kinds/*.yaml carry skill field: review, review-fix, build, plan exist or bundled; design, repair, research, write status missing. Left: AC1 not met (4 kinds still 'missing'); no per-kind skills written (D5); no run-per-kind proof.

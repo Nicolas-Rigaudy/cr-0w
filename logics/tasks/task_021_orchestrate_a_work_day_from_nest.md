@@ -4,7 +4,7 @@
 > Status: Ready
 > Understanding: 85%
 > Confidence: 75%
-> Progress: 0%
+> Progress: 30%
 > Complexity: High
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/backlog references when you edit this doc.
@@ -53,3 +53,6 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# Audit 2026-12-08
+- Progress set to 30%. Built: butler chat in Nest built (Chat.tsx, butler_cmd.go, 4792b0c, 1f80bde); session chat 5fcb8ce; mail draft item_224 c8c42a6; rituals afbd0e6. Left: item_176/177 docs still Ready but code shipped; open: 178 push, 181 always-on core, 182 retro mission, 146 SSE, 179 calendar, 180 ritual missions

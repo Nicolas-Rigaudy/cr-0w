@@ -1,10 +1,10 @@
 ## item_246_desk_rework_for_day_to_day_use_with_the_butler_rail - Desk rework for day to day use with the butler rail
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 90%
 > Confidence: 80%
-> Progress: 90%
+> Progress: 100%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -71,3 +71,6 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# Audit 2026-12-08
+- Closed: shipped and in use. Evidence: a1e0a77,c8541ae,ba200a8: layout B Sessions block, KPIs, row actions; item_210 line 23 says layout shipped as item_246. Gaps noted: Owner check vs desk-B.png left; Desk later rebuilt on deck panes (2489716) and Ready list is gone (req_075:20), so ACs 3-6 may no longer hold. Close as shipped-and-superseded

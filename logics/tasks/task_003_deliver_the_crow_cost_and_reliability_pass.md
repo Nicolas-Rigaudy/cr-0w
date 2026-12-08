@@ -4,7 +4,7 @@
 > Status: Ready
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 15%
+> Progress: 85%
 > Complexity: Medium
 > Theme: Implementation delivery
 > Reminder: Update status/understanding/confidence/progress and linked request/backlog references when you edit this doc.
@@ -68,3 +68,6 @@
 
 # Notes
 - item_027: crow open/term/handoff pick a free allowed account with quota left; default kept while it has room; inherited CROW_ACCOUNT of the calling session ignored; handoff passes --task/--end-state to cdx (owner kept it, 2026-11-04).
+
+# Audit 2026-12-08
+- Progress set to 85%. Built: items 023,024,025,027,028 Done, 026 Obsolete, 029 In progress; 54c8e6f item_027; 7310741 failover+retro kind. Left: progress 15% stale; item_029 trim start context open; step 8 re-measure open

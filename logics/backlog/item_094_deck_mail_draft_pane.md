@@ -1,7 +1,7 @@
 ## item_094_deck_mail_draft_pane - Deck mail pane to review and finish drafts
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Obsolete
 > Understanding: 90%
 > Confidence: 85%
 > Progress: 0%
@@ -44,6 +44,7 @@
 - Architecture decision(s): (none yet)
 - Request: req_024_background_mail_drafts
 - Primary task(s): (none yet)
+- Superseded by: `logics/backlog/item_224_mail_to_answer_and_reply_drafts_in_the_nest_inbox.md`
 
 # Priority
 - Priority: Medium
@@ -52,4 +53,3 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-

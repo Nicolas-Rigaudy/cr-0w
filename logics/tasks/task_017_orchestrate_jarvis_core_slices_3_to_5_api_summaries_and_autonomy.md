@@ -4,7 +4,7 @@
 > Status: Ready
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 25%
 > Complexity: High
 > Theme: Implementation delivery
 > Reminder: Update status/understanding/confidence/progress and linked request/backlog references when you edit this doc.
@@ -70,3 +70,6 @@
 
 # Report
 - 2026-11-09 groomed from req_028 slices 3-5. Next: step 1, item_144, in a fresh session.
+
+# Audit 2026-12-08
+- Progress set to 25%. Built: item_144, item_147 Done; conversation endpoint api/conversation.go (5fcb8ce) covers item_148; mission autonomy field in mission/tick.go:405. Left: item_145 deck inbox, 146 SSE, 149 summaries, 150, 151 dial tests, 152 not done

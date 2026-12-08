@@ -1,10 +1,10 @@
 ## item_155_nest_hero_static_fallback_in_the_home_slot - Nest hero static fallback in the Home slot
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 95%
 > Confidence: 90%
-> Progress: 80%
+> Progress: 100%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -69,3 +69,6 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# Audit 2026-12-08
+- Closed: shipped and in use. Evidence: tools/nest/src/hero/Hero.tsx, Slot.tsx, heads.json; owner approval 2026-11-10 in item notes; plain-table fallback a6b301a. Gaps noted: static hero shipped then evolved (live, animated); AC4 no-animation not true of current hero; close as shipped

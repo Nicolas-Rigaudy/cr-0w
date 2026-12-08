@@ -4,7 +4,7 @@
 > Status: Ready
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 15%
 > Complexity: Medium
 > Theme: nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -63,3 +63,5 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 
+# Audit 2026-12-08
+- Progress set to 15%. Built: GET/PUT /api/afk + skip exist in internal/api/queue.go (older, 9e5ba22, item_190); contract Run has Cause. Left: missing AC1 slot holders, AC2 create/reorder/remove/start routes, AC3 quota samples; AC4 unproven

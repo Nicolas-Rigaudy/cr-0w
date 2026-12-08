@@ -48,3 +48,6 @@
 # Priority
 - Priority: Medium
 - Rationale: Set by scaffold input or defaulted for grooming.
+
+# Notes
+- Task `task_001_deliver_the_crow_ui_ux_pass_in_two_phases` was finished via `logics-manager flow finish task` on 2026-12-08.

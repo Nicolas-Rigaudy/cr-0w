@@ -1,10 +1,10 @@
 ## item_137_nest_app_shell_on_core_fixtures - Nest app shell on core fixtures
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 90%
 > Confidence: 80%
-> Progress: 40%
+> Progress: 100%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -65,6 +65,7 @@
 - Order: item_138 → item_137, alongside task_016 (item_119 first). item_126 runs in parallel; its first build item fills the hero slot.
 - 2026-11-10 item_126 planned the hero: item_155 (static hero) fills the Home slot, item_156 to item_159 add the WebGL2 ASCII hero.
 - 2026-11-10 realigned by item_140: item_138 boards approved (canvas artifact MyPAqSwJFddMnSR4grm2g6, sources in vault `CR-0W/Research/nest-design/item138/fold-src/`), hero = Jarvis graph with the droid core (item_139), item_125 withdrawn. The shell can start now; item_126 fills the hero slot later.
+- Task `task_018_nest_app_shell_on_core_fixtures` was finished via `logics-manager flow finish task` on 2026-12-08.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
@@ -72,3 +73,6 @@
 
 # Tasks
 - `task_018_nest_app_shell_on_core_fixtures`
+
+# Audit 2026-12-08
+- Closed: shipped and in use. Evidence: b5e5c56 nest shell screens and PWA; tools/nest/public/manifest.webmanifest, sw.js; src/data api.ts live.ts fixtures.ts; tools/nest/README.md:64-66 budget; item_190 etc. built on it. Gaps noted: shell shipped and far surpassed; per-AC owner sign-off not recorded in item; bundle over budget (see item_185); close it

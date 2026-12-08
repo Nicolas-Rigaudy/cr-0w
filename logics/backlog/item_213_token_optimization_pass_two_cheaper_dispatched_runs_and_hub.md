@@ -4,7 +4,7 @@
 > Status: In progress
 > Understanding: 95%
 > Confidence: 85%
-> Progress: 80%
+> Progress: 65%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -72,3 +72,5 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 
+# Audit 2026-12-08
+- Progress set to 65%. Built: c4c62a4 (mech kind Sonnet, call_cap footer, run token line in crow-runs:685); runbooks/dispatch-background-runs.md rules 4-7; dabc1a8 interim measure. Left: AC4 (--context day trim before/after) and AC5 (40% fewer tokens) not met

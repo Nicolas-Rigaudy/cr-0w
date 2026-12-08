@@ -1,10 +1,10 @@
 ## item_298_session_start_fails_loudly_and_opens_on_desk - Session start fails loudly and opens on Desk
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 90%
+> Progress: 100%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -56,6 +56,7 @@
 # Notes
 - 2026-11-26 14:22 local: a fourth case. Nest start of the hub project (tmux pane named project-account-time) exited after 1.4 s; cdx `launch_history.jsonl` has no launch on that account at that time and no transcript exists, so it failed before claude started. The previous session on that account had ended 85 s earlier (13:20:39Z). Suspect `--on-busy fail` (cdx `session_busy`) or a quota refusal; the pane output was lost. owner-prefs say several live sessions on one account are expected and a launch must never be refused for a busy account: check whether `--on-busy fail` from core contradicts that once the cause is known.
 - Generated locally by logics-manager.
+- Task `task_034_session_start_fails_loudly_and_opens_on_desk` was finished via `logics-manager flow finish task` on 2026-12-08.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
@@ -63,3 +64,6 @@
 
 # Tasks
 - `task_034_session_start_fails_loudly_and_opens_on_desk`
+
+# Audit 2026-12-08
+- Closed: shipped and in use. Evidence: task_034 report: 81c961c, 005ab08 (AC2,AC3), 4cd95d4 (AC4), cause recorded AC1; 75988e5 busy-start allow; tests 327 go/411 vitest. Gaps noted: close item_298 and task_034

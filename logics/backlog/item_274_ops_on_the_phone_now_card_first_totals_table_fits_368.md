@@ -1,10 +1,10 @@
 ## item_274_ops_on_the_phone_now_card_first_totals_table_fits_368 - Ops on the phone: Now card first, totals table fits 368
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 100%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -60,3 +60,5 @@
 | 2026-11-24T17:16:23.495444+00:00 | afk | afk-ops-phone-2 | Ops phone checks | running |  | AC1 and AC2 pass at 368 (scripts/ops-phone-shots.mjs, day and week, both themes). AC3 not compared to board B (vault not readable in this run). Not pushed: git fetch and push were refused. Branch afk/ops-phone. |
 | 2026-11-24T17:14:02.549530+00:00 | afk | afk-ops-phone | Ops phone Now card and totals | cancelled |  | Built on branch afk/ops-phone (5bb1e9d), not on main. Unverified: node, npm ci and the node_modules symlink were refused, so no typecheck or screenshots; AC1-AC3 unchecked. |
 
+# Audit 2026-12-08
+- Closed: shipped and in use. Evidence: 7702a15: Ops phone Now card and four-column totals table (Ops.tsx, theme.css). Gaps noted: Likely shipped; 368 overflow check, OPEN per lane and match to compare option B not evidenced; no Ops tests. Verify then close

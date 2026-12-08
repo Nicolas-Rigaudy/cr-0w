@@ -4,7 +4,7 @@
 > Status: In progress
 > Understanding: 95
 > Confidence: 85
-> Progress: 90%
+> Progress: 80%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -72,3 +72,6 @@
 
 # Tasks
 - `task_026_pending_items_and_follow_ups_as_one_schema_read_by_brief_routines_and_inbox`
+
+# Audit 2026-12-08
+- Progress set to 80%. Built: 0ffad1a,611ec06: bin/crow_pending.py, bin/crow-pending, tests, bin/crow-tidy purge, crow-gather brief, runbooks/pending-items.md. Left: Core Inbox followup adapter not wired (AC2 Inbox half)

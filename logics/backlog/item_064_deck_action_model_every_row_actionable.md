@@ -4,7 +4,7 @@
 > Status: Ready
 > Understanding: 85%
 > Confidence: 75%
-> Progress: 0%
+> Progress: 40%
 > Complexity: Medium
 > Theme: Management
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -58,3 +58,6 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# Audit 2026-12-08
+- Progress set to 40%. Built: e713005 autonomy gate; 5f5337a History/Projects/Home actions; b34eb9d Today mail actions (o/enter/x/s); tools/crow-deck/actions.go, today_data.go:202, main.go:1134. Left: Not met: generic Row.Actions + single dispatcher for every Home row, footer hints per row kind for all kinds, Home thread snooze (item_114 not built). Actions are per-pane ad hoc. Deck now terminal-only; Nest is the main UI.

@@ -1,7 +1,7 @@
 ## req_082_inbox_visual_pick_ux_refactor - Inbox visual picks: zoom, compare and pick in one place
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 90
 > Confidence: 85
 > Complexity: Medium

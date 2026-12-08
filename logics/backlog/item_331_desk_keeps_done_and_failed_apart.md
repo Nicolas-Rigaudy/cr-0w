@@ -1,10 +1,10 @@
 ## item_331_desk_keeps_done_and_failed_apart - Desk keeps done and failed apart
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 85%
 > Confidence: 80%
-> Progress: 0%
+> Progress: 100%
 > Complexity: Low
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -55,3 +55,6 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# Audit 2026-12-08
+- Closed: shipped and in use. Evidence: deskPanes.ts:16 failed->needs pane (never Done); :64-65 and 160fe33 red-pipeline MR own failed row; Desk.tsx:677 shows reason; Desk.tsx:318 Retry; c28f18e DISM tag. Gaps noted: only dismissed failures show in Done; AC2 live check unproven; likely closable Owner confirmed done.

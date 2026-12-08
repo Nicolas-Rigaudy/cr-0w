@@ -4,7 +4,7 @@
 > Status: Ready
 > Understanding: 80%
 > Confidence: 75%
-> Progress: 0%
+> Progress: 70%
 > Complexity: Low
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -52,3 +52,6 @@
 # AC Traceability
 - request-AC1 -> This backlog slice. Proof deferred to slice closeout.
 - request-AC2 -> This backlog slice. Proof deferred to slice closeout.
+
+# Audit 2026-12-08
+- Progress set to 70%. Built: 820a0fd (2026-12-03): crow-runs skips hosted butler chat (is_hosted_chat) so it is no run or session in the feed. Left: No explicit kind: butler tag; AC2 labelled-butler line in crow runs and tests unproven

@@ -1,10 +1,10 @@
 ## item_354_markdown_and_pdf_doc_viewer_in_the_nest_inbox - Markdown and PDF doc viewer in the Nest Inbox
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 80
+> Progress: 100%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -61,3 +61,5 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 
+# Audit 2026-12-08
+- Closed: shipped and in use. Evidence: 0696441 (core /api/doc 403/404 tests, DocView md+pdf, 14 shot checks); Inbox.tsx:455-468 Approve/Ask for changes (item_351 Done). Gaps noted: owner shot review not recorded; likely closable

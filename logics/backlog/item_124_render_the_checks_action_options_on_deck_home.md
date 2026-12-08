@@ -1,7 +1,7 @@
 ## item_124_render_the_checks_action_options_on_deck_home - Render the checks action options on deck Home
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Obsolete
 > Understanding: 90%
 > Confidence: 85%
 > Progress: 0%
@@ -52,8 +52,8 @@
 
 # Notes
 - Owner decision 2026-11-07 on return from the AFK run (local/state/afk/decisions-2026-11-07-afk.md).
+- Withdrawn as Obsolete on 2026-12-08: Checks action already shows in the deck Why column (f94ec20); compare renders no longer needed
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-

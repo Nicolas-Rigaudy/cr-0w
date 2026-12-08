@@ -4,7 +4,7 @@
 > Status: Ready
 > Understanding: 80%
 > Confidence: 70%
-> Progress: 0%
+> Progress: 20%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -53,3 +53,6 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# Audit 2026-12-08
+- Progress set to 20%. Built: modules/retro.yaml; ab1ae7e reports section with retros; 1c0b8fc Reports retro filter; 5ee4691 retro account pick. Left: no retro mission kind in kinds/; no proposal inbox items or build mission; no Retro this action

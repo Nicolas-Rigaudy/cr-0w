@@ -4,7 +4,7 @@
 > Status: Ready
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 25%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -54,3 +54,5 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 
+# Audit 2026-12-08
+- Progress set to 25%. Built: Ops shows routine next (contract/ops.go:48) and pause/resume/run routes (queue.go, item_190, 5ee4691); 4579ff4 routine scheduling+receipts. Left: missing last result per routine view, retime from Nest; no schedule view

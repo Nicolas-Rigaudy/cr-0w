@@ -1,10 +1,10 @@
 ## item_156_nest_hero_core_head_as_a_webgl2_ascii_shader - Nest hero core head as a WebGL2 ASCII shader
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 90%
 > Confidence: 80%
-> Progress: 0%
+> Progress: 100%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -64,3 +64,6 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# Audit 2026-12-08
+- Closed: shipped and in use. Evidence: e7194d5 nest hero GPU head with character controller; tools/nest/src/hero/gl/head.ts headCtl.ts. Gaps noted: built; per-AC proof (context loss, lazy chunk, 12 fps) not recorded

@@ -1,7 +1,7 @@
 ## req_040_nest_deck_two_themes_3d_world - Two themes and a 3D mission world for nest and deck
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Draft
+> Status: Obsolete
 > Understanding: 85%
 > Confidence: 75%
 > Complexity: High
@@ -131,3 +131,6 @@ After pass 3 (Blender kits) was rejected ("shows nothing the system is doing, ra
 - Family sheets (Gemini, `v5/family-*-gemini.jpg`): Lanky B (four tool arms, paper tape from the chest). Floater is a glass sphere that projects a blueprint map on the floor. Walker is a spider with many thin arms and a magnifier, no crate. Tracked A = builder, C = courier (stowed arms, front fork). Alchemist C (magenta tank pouring into itself).
 - Gemini reused one triple-lens head on four families. Every droid gets its own head shape.
 - Floater: keep the ChatGPT family sheet design (`v5/family-floater-chatgpt.png`), add the blueprint projected on the floor.
+
+# Notes
+- Withdrawn as Obsolete on 2026-12-08: Budget and fallback shipped under item_218 and item_220

@@ -52,3 +52,6 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# Audit 2026-12-08
+- Progress set to 90%. Built: item_238 90%: e800aeb 06e7975 1fe0040 fe04fa9; bin/crow-pending. Left: AC2 Inbox Waiting-on-others adapter left to item_223 (Ready 40%)

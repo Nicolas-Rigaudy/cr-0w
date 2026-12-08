@@ -1,10 +1,10 @@
 ## item_277_nest_drafts_survive_a_remount - Nest drafts survive a remount
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 85%
 > Confidence: 80%
-> Progress: 0%
+> Progress: 100%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -58,3 +58,6 @@
 # AC Traceability
 - request-AC1 -> This backlog slice. Proof deferred to slice closeout.
 - request-AC2 -> This backlog slice. Proof deferred to slice closeout.
+
+# Audit 2026-12-08
+- Closed: shipped and in use. Evidence: caa4187 (2026-11-26): tools/nest/src/ui/draft.ts useDraft + draft.test.ts; used in Chat.tsx:81, Desk.tsx:100,105, ButlerRail.tsx:163. Gaps noted: Key names differ from doc; send-clears behaviour not individually checked. Close it

@@ -1,10 +1,10 @@
 ## item_176_butler_chat_in_nest_on_the_core_mcp_tools - Butler chat in Nest on the core MCP tools
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 80%
 > Confidence: 70%
-> Progress: 0%
+> Progress: 100%
 > Complexity: High
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -90,3 +90,5 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-11-18T16:05:00.476127+00:00 | cdx | 1ecba0382a11411cb668ead8ded4746f | item_176-s3b | succeeded |  |  |
 
+# Audit 2026-12-08
+- Closed: shipped and in use. Evidence: 3894aaf butler bridge + core MCP; tools/crow-core/internal/butler/butler.go:25 mcp__core__ prefix; 03b4ef8 slice 3; ButlerRail.tsx ButlerSheet.tsx; ba6a8c2 hub session. Gaps noted: shipped and since reworked (hub session, item_289); head inside Desk ask box open; AskBar mic disabled; close as shipped after AC check

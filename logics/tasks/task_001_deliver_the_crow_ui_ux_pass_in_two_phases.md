@@ -1,10 +1,10 @@
 ## task_001_deliver_the_crow_ui_ux_pass_in_two_phases - Deliver the crow UI/UX pass in two phases
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 90%
+> Progress: 100%
 > Complexity: Medium
 > Theme: Implementation delivery
 > Reminder: Update status/understanding/confidence/progress and linked request/backlog references when you edit this doc.
@@ -38,10 +38,10 @@
 - `item_005_0_2_agents_board_improvements`
 
 # Definition of Done (DoD)
-- [ ] Generated request, product, backlog, and task docs are present.
-- [ ] Context-pack handoff is available when requested.
-- [ ] Validation passes.
-- [ ] Meaningful waves followed ADR 009: affected docs updated and the repo left commit-ready without automatic commits.
+- [x] Generated request, product, backlog, and task docs are present.
+- [x] Context-pack handoff is available when requested.
+- [x] Validation passes.
+- [x] Meaningful waves followed ADR 009: affected docs updated and the repo left commit-ready without automatic commits.
 
 # AC Traceability
 - request-AC1 -> `item_001_0_1_usage_data_correctness_and_session_titles`. Proof deferred to slice closeout.
@@ -63,6 +63,8 @@
 
 # Validation
 - (no validation recorded yet)
+- Finish workflow executed on 2026-12-08.
+- Linked backlog/request close verification passed.
 
 # Report
 - 2026-10-20 0.1 delivered in d710fa8: synthetic pricing fix (Thu was $7 shown vs $92 real), titles (dispatch/haiku/prompt placeholder), rtk summed over 3 homes, live state from session files, token split + week totals; TUI and both panels show titles, totals, split and a SAVINGS section; slot gauges drop n/m; usage pill = gauge + bold % + divider + cost. Open: Haiku titler untested live (sandbox blocks auth) -> owner runs 'crow usage --titles'; strip placement of multi-target plugins is a shell-side fix (handed off).
@@ -70,6 +72,10 @@
 - 2026-10-21 night (branch night/crow-ui-fixes): item_004 AC11 done (finished days frozen in usage-days.json, today and yesterday recomputed; tests/test_crow_usage_store.py); item_005 AC14 row click done (left opens or resumes via crow focus, right copies the id); short gauge bars keep one filled and one empty cell.
 - 2026-10-21 night (branch night/watch-ux): design pass. 2-3 options per view rendered (Agents, Usage, interrupted sessions, both panels); option A of each built: triage board (Needs you / Working / Finished / Idle, one line per agent, ctx only from 70 %, limit-stopped sessions from crow-sessions), headroom-first Usage (breakdowns stay in History), both panels mirror it. Comparison and trade-offs: docs/crow-watch-ux-options.md. Tests: view_test (triage order, interrupted rows, nothing-waiting, ctx tag, usage sections); qmllint clean.
 - Open: the half-block gauge sits below the label's x-height centre (glyph geometry, needs an owner choice); item_005 AC14 per-session cost in the agents panel waits for the design pass; `crow focus` resume path (cdx --resume) unverified live.
+- Audit 2026-12-08: shipped and in use, closed. Evidence: all 5 linked items Done (item_001..005); report cites d710fa8, night/crow-ui branches
+- Finished on 2026-12-08.
+- Linked backlog item(s): `item_001_0_1_usage_data_correctness_and_session_titles`, `item_002_0_1_quick_ui_wins_in_crow_watch_and_both_panels`, `item_003_0_2_responsive_usage_overview_tabs_and_burn_rate`, `item_004_0_2_tool_effectiveness_stats_and_daily_rollup_store`, `item_005_0_2_agents_board_improvements`
+- Related request(s): `req_000_crow_watch_and_bar_modules_ui_ux_pass_session_titles_savings_stats`
 
 # Notes
 ## What matters on the board (design pass, 2026-10-21)

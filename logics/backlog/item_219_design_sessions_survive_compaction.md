@@ -1,10 +1,10 @@
 ## item_219_design_sessions_survive_compaction - Design sessions survive compaction
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 90%
+> Progress: 100%
 > Complexity: Low
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -64,3 +64,5 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 
+# Audit 2026-12-08
+- Closed: shipped and in use. Evidence: 6de86ed: bin/crow-design-notes + hook in .claude/settings.json:35, bin/crow-crop (--width 800), runbooks/design-sessions.md indexed README.md:29, vault item_212/design-notes.md has Decided/Rejected/Open/Files. Gaps noted: AC3 hand verification not recorded in doc; otherwise all ACs met. Close it
