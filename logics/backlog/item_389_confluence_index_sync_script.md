@@ -1,14 +1,14 @@
 ## item_389_confluence_index_sync_script - Confluence index sync and search script
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 10%
+> Progress: 100%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
-> Indicators reviewed: 2026-12-08 14:24:27
+> Indicators reviewed: 2026-12-08 14:28:59
 
 # AI Context
 - Summary: bin/crow-confluence (sync, search, status) mirroring configured Confluence spaces into local/state/confluence/, with a daily timer.
@@ -50,8 +50,8 @@
 # Links
 - Product brief(s): (none yet)
 - Architecture decision(s): (none yet)
-- Request: req_084_confluence_local_index
-- Primary task(s): (none yet)
+- Request: `req_084_confluence_local_index`
+- Primary task(s): `task_042_confluence_index_sync_and_search_script`
 
 # Priority
 - Priority: Medium
@@ -60,6 +60,7 @@
 # Notes
 - Dependency: the owner creates a scoped Atlassian API token (Confluence: read:page:confluence, read:space:confluence, read:hierarchical-content:confluence) and stores it with `crow secret set crow-confluence` in a real terminal. The build can start before; the first live sync waits for it.
 - Then the audit run reads local/state/confluence/ (plan and report in the owner's notes).
+- Task `task_042_confluence_index_sync_and_search_script` was finished via `logics-manager flow finish task` on 2026-12-08.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |

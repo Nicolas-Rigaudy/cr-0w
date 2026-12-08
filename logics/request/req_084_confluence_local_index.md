@@ -1,12 +1,13 @@
 ## req_084_confluence_local_index - Local searchable Confluence index kept up to date
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence and linked backlog/task references when you edit this doc.
+> Indicators reviewed: 2026-12-08 14:28:58
 
 # AI Context
 - Summary: Mirror the configured Confluence spaces into local machine state (metadata + page text), refresh it incrementally, and search it from the hub and from background runs.
