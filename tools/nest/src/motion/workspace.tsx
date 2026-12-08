@@ -410,30 +410,61 @@ const living: Draw = (g, w, h, t, s) => {
     // The ask: a slow caution sweep along the card's top edge.
     const sw = ((t * 0.6) % 1) * need.w
     g.fillStyle = tone(s.need, 0.8); g.fillRect(need.x + sw - 10, need.y - 3, 20, 2)
+  } else if (s.th === 'cyber') {
+    // Circuit board: a faint line grid that glows near work, packets with trails running the
+    // traces from the rail, square pulses stepping out from the ask, one slow raster sweep.
+    for (let x = 0; x <= w; x += u) {
+      const k = Math.max(0, 1 - Math.abs(x - cx) / (work.w * 0.8))
+      g.fillStyle = tone(s.work, 0.05 + 0.25 * k); g.fillRect(x, 0, 1, h)
+    }
+    for (let y = 0; y <= h; y += u) {
+      const k = Math.max(0, 1 - Math.abs(y - cy) / (work.h * 0.8))
+      g.fillStyle = tone(s.work, 0.05 + 0.25 * k); g.fillRect(0, y, w, 1)
+    }
+    const ncx = need.x + need.w / 2, ncy = need.y + need.h / 2
+    const step = Math.floor((t * 3) % 6)
+    g.shadowColor = tone(s.need, 1); g.shadowBlur = 8; g.lineWidth = 1
+    for (let i = 0; i < 2; i++) {
+      const r = (step + i * 3) % 6, d = u * (r + 1)
+      g.strokeStyle = tone(s.need, 0.7 * (1 - r / 6))
+      g.strokeRect(ncx - need.w / 2 - d, ncy - need.h / 2 - d, need.w + 2 * d, need.h + 2 * d)
+    }
+    g.shadowBlur = 0
+    for (let i = 0; i < 3; i++) {
+      const sx = rail.x + rail.w, sy = rail.y + u * (1 + i * 2), ex = work.x, ey = cy
+      const corner = sx + Math.round(((ex - sx) * (0.35 + i * 0.15)) / u) * u
+      const at = (p: number) => {
+        const l1 = corner - sx, l2 = Math.abs(ey - sy), l3 = ex - corner, L = l1 + l2 + l3, d = p * L
+        if (d < l1) return [sx + d, sy]
+        if (d < l1 + l2) return [corner, sy + Math.sign(ey - sy) * (d - l1)]
+        return [corner + (d - l1 - l2), ey]
+      }
+      const p = (t * 0.35 + i / 3) % 1
+      g.shadowColor = tone(s.work, 1); g.shadowBlur = 8
+      for (let k = 0; k < 10; k++) {
+        const q = p - k * 0.012
+        if (q < 0) break
+        const [x, y] = at(q)
+        g.fillStyle = tone(s.work, 0.9 * (1 - k / 10)); g.fillRect(x - 1.5, y - 1.5, 3, 3)
+      }
+      g.shadowBlur = 0
+    }
+    const sy = ((t * 0.18) % 1) * (h + 40) - 20
+    const gr = g.createLinearGradient(0, sy - 20, 0, sy)
+    gr.addColorStop(0, tone(s.work, 0)); gr.addColorStop(1, tone(s.work, 0.12))
+    g.fillStyle = gr; g.fillRect(0, sy - 20, w, 20)
+    g.fillStyle = tone(s.work, 0.35); g.fillRect(0, sy, w, 1)
   } else {
-    // Dot grid: dots swell near work (soft light orbiting it) and ripple out from the ask.
-    const lx = cx + Math.cos(t * 0.9) * work.w * 0.4, ly = cy + Math.sin(t * 0.9) * work.h * 0.4
-    const ncx = need.x + need.w / 2, ncy = need.y + need.h / 2, rip = ((t * 0.5) % 1) * 140
+    // Modern: a calm dot field. Dots swell under a soft light orbiting the working card and a
+    // round ripple leaves the ask now and then. No glow, no hard edges.
+    const lx = cx + Math.cos(t * 0.6) * work.w * 0.4, ly = cy + Math.sin(t * 0.6) * work.h * 0.4
+    const ncx = need.x + need.w / 2, ncy = need.y + need.h / 2, rip = ((t * 0.35) % 1) * 160
     for (let x = 0; x <= w; x += u) for (let y = 0; y <= h; y += u) {
       const dw = Math.hypot(x - lx, y - ly), dn = Math.hypot(x - ncx, y - ncy)
-      const kw = Math.max(0, 1 - dw / 70), kn = Math.max(0, 1 - Math.abs(dn - rip) / 16) * (1 - rip / 140)
-      if (kw + kn < 0.03) continue
-      const c = kn > kw ? s.need : s.work
-      if (s.th === 'cyber') { g.shadowColor = tone(c, 1); g.shadowBlur = 6 * Math.max(kw, kn) }
-      g.fillStyle = tone(c, 0.15 + 0.75 * Math.max(kw, kn))
-      g.beginPath(); g.arc(x, y, 1 + 2 * Math.max(kw, kn), 0, 7); g.fill(); g.shadowBlur = 0
-    }
-    if (s.th === 'cyber') {
-      // Packets run the grid (one axis, then the other) from the rail into the working card.
-      for (let i = 0; i < 3; i++) {
-        const p = ((t * 0.45 + i / 3) % 1)
-        const sx = rail.x + rail.w, sy = rail.y + u * (1 + i * 2)
-        const ex = work.x, ey = cy
-        const corner = sx + (ex - sx) * 0.5
-        let x: number, y: number
-        if (p < 0.4) { x = sx + (corner - sx) * (p / 0.4); y = sy } else if (p < 0.6) { x = corner; y = sy + (ey - sy) * ((p - 0.4) / 0.2) } else { x = corner + (ex - corner) * ((p - 0.6) / 0.4); y = ey }
-        g.shadowColor = tone(s.work, 1); g.shadowBlur = 8; g.fillStyle = tone(s.work, 0.95); g.fillRect(x - 2, y - 1, 5, 3); g.shadowBlur = 0
-      }
+      const kw = Math.max(0, 1 - dw / 90), kn = Math.max(0, 1 - Math.abs(dn - rip) / 22) * (1 - rip / 160)
+      const c = kn > kw ? s.need : s.work, k = Math.max(kw, kn)
+      g.fillStyle = k < 0.03 ? tone(s.dim, 0.12) : tone(c, 0.15 + 0.6 * k)
+      g.beginPath(); g.arc(x, y, 1 + 1.6 * k, 0, 7); g.fill()
     }
   }
 }

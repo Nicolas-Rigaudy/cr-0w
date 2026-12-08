@@ -144,63 +144,132 @@ export const read: Draw = (g, w, h, t, s) => {
   scanlines(g, w, h, s, t)
 }
 
-// Editing: a line goes red and folds away, a green line types in with a cursor.
+// Editing: a splice in an editor. The cursor travels to the line (gundam: along x then y, servo;
+// cyber: jumps with a ghost; modern: glides), the old line is struck and lifts out, the new one
+// types in, and the minimap on the right collects one change mark per edit.
+const FILES = ['src/live/feed.ts', 'src/cache.ts', 'src/router.tsx', 'bin/crow-runs', 'src/api/ask.ts']
 export const edit: Draw = (g, w, h, t, s) => {
-  const p = fract(t / 4.5), x = 12, y = 8, cw = w - 24, ch = h - 16
+  const D = 5, p = fract(t / D), k = Math.floor(t / D)
+  const mw = 44, x = 10, y = 6, cw = w - 20 - mw - 8, ch = h - 12
   frame(g, x, y, cw, ch, s, s.dim, 'ED-07')
-  const lh = 9, rows = Math.floor((ch - 8) / lh), target = 3
-  let yy = y + 8
+  text(g, FILES[k % FILES.length], x + 8, y + 11, s, s.work, 8)
+  const lh = 8, top = y + 20, rows = Math.max(4, Math.floor((ch - 26) / lh))
+  const tr = 1 + ((k * 3) % (rows - 2)), ty = top + tr * lh, gx = x + 22
+  // Target row band: fixed size, only its strength changes.
+  const band = seg(p, 0.18, 0.25) * (1 - seg(p, 0.9, 1))
+  if (band > 0) { g.fillStyle = rgba(s.work, 0.1 * band); g.fillRect(x + 2, ty - 3, cw - 4, lh) }
   for (let r = 0; r < rows; r++) {
-    if (r === target) {
-      const fold = 1 - ease(seg(p, 0.1, 0.3))
-      if (fold > 0.02) {
-        g.fillStyle = rgba(s.fail, 0.15 * fold); g.fillRect(x + 2, yy - 2, cw - 4, lh * fold)
-        text(g, '−', x + 16, yy + 5, s, s.fail, 9, fold)
-        g.fillStyle = rgba(s.fail, 0.7 * fold); g.fillRect(x + 26, yy + 1, (cw - 60) * 0.7, 2 * fold)
-        yy += lh * fold
-      }
-      const grow = ease(seg(p, 0.3, 0.4))
-      if (grow > 0) {
-        const typed = seg(p, 0.38, 0.75), fade = 1 - seg(p, 0.85, 1)
-        g.fillStyle = rgba(s.done, 0.15 * grow * (0.4 + 0.6 * fade)); g.fillRect(x + 2, yy - 2, cw - 4, lh * grow)
-        text(g, '+', x + 16, yy + 5, s, s.done, 9, grow)
-        const ww = (cw - 60) * 0.8 * typed
-        g.fillStyle = rgba(s.done, 0.9); g.fillRect(x + 26, yy + 1, ww, 2)
-        if (typed < 1 || Math.floor(t * 3) % 2) { g.fillStyle = rgba(s.fg, 1); g.fillRect(x + 27 + ww, yy - 2, s.th === 'cyber' ? 5 : 1.5, 8) }
-        yy += lh * grow
-      }
+    const yy = top + r * lh
+    text(g, String(r + 1).padStart(2), x + 4, yy + 4, s, s.dim, 7, 0.6)
+    const ind = [0, 8, 8, 16, 16, 8, 0, 8, 16, 8][(r + k) % 10]
+    const ww = (0.25 + 0.5 * hash(r + k * 7)) * (cw - 70)
+    if (r !== tr) {
+      g.fillStyle = rgba(s.fg, 0.3); g.fillRect(gx + ind, yy, ww, 2)
+      g.fillStyle = rgba(s.accent, 0.55); g.fillRect(gx + ind, yy, 8 + 10 * hash(r + k), 2)
+      continue
     }
-    text(g, String(r + 1).padStart(2), x + 3, yy + 5, s, s.dim, 7, 0.6)
-    const ind = [0, 8, 8, 16, 16, 8, 0, 8, 16, 8][r % 10]
-    g.fillStyle = rgba(s.fg, 0.35); g.fillRect(x + 26 + ind, yy + 1, (0.25 + 0.5 * hash(r + 3)) * (cw - 60), 2)
-    g.fillStyle = rgba(s.accent, 0.6); g.fillRect(x + 26 + ind, yy + 1, 10 + 10 * hash(r), 2)
-    yy += lh
-    if (yy > y + ch - 4) break
+    // Old line: struck, then lifted out to the right.
+    const strike = seg(p, 0.28, 0.36), lift = seg(p, 0.38, 0.5)
+    if (lift < 1) {
+      const off = (s.th === 'gundam' ? snap(lift) : ease(lift)) * (cw * 0.5)
+      g.globalAlpha = 1 - lift
+      g.fillStyle = rgba(strike > 0 ? s.fail : s.fg, strike > 0 ? 0.8 : 0.3); g.fillRect(gx + ind + off, yy, ww, 2)
+      if (strike > 0) { g.fillStyle = rgba(s.fail, 1); g.fillRect(gx + ind + off - 2, yy - 2, (ww + 4) * strike, 1) ; text(g, '−', x + 14, yy + 4, s, s.fail, 8) }
+      g.globalAlpha = 1
+    }
+    // New line types in.
+    const typed = seg(p, 0.52, 0.78)
+    if (typed > 0) {
+      const nw = (0.4 + 0.4 * hash(k + 91)) * (cw - 70) * typed
+      text(g, '+', x + 14, yy + 4, s, s.done, 8)
+      g.fillStyle = rgba(s.done, 0.9); g.fillRect(gx + ind, yy, nw, 2)
+      if (typed < 1 || Math.floor(t * 3) % 2) { g.fillStyle = rgba(s.fg, 1); g.fillRect(gx + ind + nw + 1, yy - 3, s.th === 'cyber' ? 4 : 1.5, 8) }
+    }
   }
+  // The cursor travels to the target row.
+  const tv = seg(p, 0, 0.22), cx0 = x + cw - 16, cy0 = top - 6, cx1 = gx - 4, cy1 = ty + 1
+  let cx = cx1, cy = cy1
+  if (tv < 1) {
+    if (s.th === 'gundam') { const a = servo(seg(tv, 0, 0.5)), b2 = servo(seg(tv, 0.5, 1)); cx = cx0 + (cx1 - cx0) * a; cy = cy0 + (cy1 - cy0) * b2 }
+    else if (s.th === 'cyber') { const j = tv < 0.5 ? 0 : 1; cx = j ? cx1 : cx0; cy = j ? cy1 : cy0 }
+    else { const e = ease(tv); cx = cx0 + (cx1 - cx0) * e; cy = cy0 + (cy1 - cy0) * e }
+  }
+  if (p < 0.3) {
+    if (s.th === 'gundam') {
+      g.strokeStyle = rgba(s.work, 0.35); g.setLineDash([2, 3]); g.beginPath(); g.moveTo(x + 2, cy); g.lineTo(x + cw - 2, cy); g.moveTo(cx, y + 16); g.lineTo(cx, y + ch - 2); g.stroke(); g.setLineDash([])
+      g.strokeStyle = rgba(s.work, 1); g.lineWidth = 1.5; g.strokeRect(cx - 4, cy - 4, 8, 8); g.lineWidth = 1
+    } else if (s.th === 'cyber') {
+      if (tv > 0.45 && tv < 0.65) { g.fillStyle = rgba(s.work, 0.35); g.fillRect(cx0 - 3, cy0 - 3, 6, 6) }
+      g.shadowColor = rgba(s.work, 1); g.shadowBlur = 8; g.fillStyle = rgba(s.work, 1); g.fillRect(cx - 3, cy - 3, 6, 6); g.shadowBlur = 0
+    } else { g.fillStyle = rgba(s.work, 0.9); g.beginPath(); g.arc(cx, cy, 3, 0, 7); g.fill() }
+  }
+  // Minimap with change marks.
+  const mx = x + cw + 8, my = y
+  frame(g, mx, my, mw, ch, s, s.line, '', 0.8)
+  for (let r = 0; r < 26; r++) { g.fillStyle = rgba(s.fg, 0.18); g.fillRect(mx + 5, my + 5 + r * ((ch - 10) / 26), 8 + 22 * hash(r * 3.3), 1) }
+  const marks = 2 + (k % 6), fresh = seg(p, 0.78, 0.9)
+  for (let i = 0; i < marks + 1; i++) {
+    const last = i === marks
+    if (last && fresh <= 0) break
+    const ry = my + 5 + hash(i * 5.1 + 2) * (ch - 14)
+    g.fillStyle = rgba(s.done, last ? fresh : 0.75); g.fillRect(mx + 2, ry, 4, 3)
+  }
+  text(g, `+${marks + (fresh > 0 ? 1 : 0)}`, mx + 6, my + ch - 14, s, s.done, 8)
+  text(g, `−${marks + (fresh > 0 ? 1 : 0)}`, mx + 24, my + ch - 14, s, s.fail, 8)
+  scanlines(g, w, h, s, t)
 }
 
-// Tests: cells fill in order, a failing one flashes, the tally counts.
+// Tests: a test bench. Each row is a suite; the head moves cell to cell (gundam: a servo
+// carriage; cyber: a scan beam; modern: a soft ring). A failure gets a callout with its file.
+const SUITES = ['router', 'cache', 'feed', 'api']
 export const tests: Draw = (g, w, h, t, s) => {
-  const p = fract(t / 5.5), C = 12, R = 4, N = C * R, fail = new Set([29])
-  const gx = 12, gy = 14, gw = w * 0.62, cs = Math.min((gw - (C - 1) * 3) / C, (h - 28 - (R - 1) * 3) / R)
-  const filled = Math.floor(seg(p, 0, 0.8) * N)
+  const p = fract(t / 6), C = 12, R = SUITES.length, N = C * R, failAt = 1 * C + 5
+  const lx = 10, gx = 50, gy = 10, panel = 70
+  const cs = Math.min((w - gx - panel - 10 - (C - 1) * 3) / C, (h - 22 - (R - 1) * 4) / R), pitch = cs + 3
+  const run = seg(p, 0, 0.82) * N, cur = Math.min(N - 1, Math.floor(run))
+  const cell = (i: number): [number, number] => [gx + (i % C) * pitch, gy + Math.floor(i / C) * (cs + 4)]
   let ok = 0, ko = 0
-  for (let i = 0; i < N; i++) {
-    const cx = gx + (i % C) * (cs + 3), cy = gy + Math.floor(i / C) * (cs + 3)
-    const on = i < filled, bad = fail.has(i)
-    if (on) bad ? ko++ : ok++
-    const flash = on && i === filled - 1 ? 1 : 0
-    const c = !on ? s.line : bad ? s.fail : s.done
-    g.fillStyle = rgba(flash ? mixc(c, [255, 255, 255], 0.5) : c, on ? 0.9 : 0.5)
-    if (s.th === 'modern') { g.beginPath(); g.arc(cx + cs / 2, cy + cs / 2, cs / 2.4, 0, 7); g.fill() }
-    else if (s.th === 'cyber') { g.shadowColor = rgba(c, on ? 0.9 : 0); g.shadowBlur = on ? 6 : 0; g.fillRect(cx, cy, cs, cs); g.shadowBlur = 0 }
-    else { g.fillRect(cx, cy, cs, cs); if (on && bad) { g.strokeStyle = rgba(s.fg, 1); g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + cs, cy + cs); g.stroke() } }
+  for (let r = 0; r < R; r++) {
+    const done = run >= (r + 1) * C, hasFail = failAt >= r * C && failAt < (r + 1) * C && run > failAt
+    text(g, SUITES[r], lx, gy + r * (cs + 4) + cs / 2 + 3, s, hasFail ? s.fail : done ? s.done : s.dim, 8)
   }
-  const tx = gx + C * (cs + 3) + 14
-  g.font = `600 22px ${s.num}`; g.fillStyle = rgba(s.fg, 1); g.fillText(String(ok + ko), tx, gy + 20)
-  text(g, `/ ${N}`, tx, gy + 34, s, s.dim, 10)
-  text(g, `✓ ${ok}`, tx, gy + 50, s, s.done, 10)
-  if (ko) text(g, `✗ ${ko}`, tx + 36, gy + 50, s, s.fail, 10, 0.6 + 0.4 * Math.abs(Math.sin(t * 6)))
+  for (let i = 0; i < N; i++) {
+    const [cx, cy] = cell(i), on = i < run, bad = i === failAt
+    if (on) bad ? ko++ : ok++
+    const c = !on ? s.line : bad ? s.fail : s.done
+    g.fillStyle = rgba(c, on ? 0.85 : 0.45)
+    if (s.th === 'modern') { g.beginPath(); g.arc(cx + cs / 2, cy + cs / 2, cs / 2.6, 0, 7); g.fill() }
+    else if (s.th === 'cyber') { g.shadowColor = rgba(c, on ? 0.8 : 0); g.shadowBlur = on ? 5 : 0; g.fillRect(cx, cy, cs, cs); g.shadowBlur = 0 }
+    else { g.fillRect(cx, cy, cs, cs); if (on && bad) { g.strokeStyle = rgba(s.bg, 1); g.lineWidth = 1.5; g.beginPath(); g.moveTo(cx + 2, cy + 2); g.lineTo(cx + cs - 2, cy + cs - 2); g.moveTo(cx + cs - 2, cy + 2); g.lineTo(cx + 2, cy + cs - 2); g.stroke(); g.lineWidth = 1 } }
+  }
+  // The head.
+  if (p < 0.82) {
+    const f = fract(run), [ax, ay] = cell(Math.max(0, cur - 1)), [bx, by] = cell(cur)
+    let hx = bx, hy = by
+    if (s.th === 'gundam') { const e = servo(seg(f, 0, 0.55)); if (ay !== by) { hx = ax + (bx - ax) * servo(seg(f, 0, 0.3)); hy = ay + (by - ay) * servo(seg(f, 0.3, 0.6)) } else hx = ax + (bx - ax) * e }
+    else if (s.th === 'modern') { const e = ease(f); hx = ax + (bx - ax) * e; hy = ay + (by - ay) * e }
+    if (s.th === 'gundam') {
+      g.strokeStyle = rgba(s.work, 1); g.lineWidth = 1.5; const k2 = 4
+      for (const [qx, qy, dx, dy] of [[hx - 2, hy - 2, 1, 1], [hx + cs + 2, hy - 2, -1, 1], [hx - 2, hy + cs + 2, 1, -1], [hx + cs + 2, hy + cs + 2, -1, -1]]) { g.beginPath(); g.moveTo(qx, qy + dy * k2); g.lineTo(qx, qy); g.lineTo(qx + dx * k2, qy); g.stroke() }
+      g.lineWidth = 1; g.strokeStyle = rgba(s.work, 0.3); g.beginPath(); g.moveTo(hx + cs / 2, gy - 4); g.lineTo(hx + cs / 2, hy - 2); g.stroke()
+    } else if (s.th === 'cyber') {
+      const gr = g.createLinearGradient(hx - 16, 0, hx + cs, 0); gr.addColorStop(0, rgba(s.work, 0)); gr.addColorStop(1, rgba(s.work, 0.55))
+      g.fillStyle = gr; g.fillRect(hx - 16, hy - 2, cs + 16, cs + 4); g.fillStyle = rgba(s.work, 1); g.fillRect(hx + cs + 1, hy - 3, 1, cs + 6)
+    } else { g.strokeStyle = rgba(s.work, 0.9); g.lineWidth = 1.5; g.beginPath(); g.arc(hx + cs / 2, hy + cs / 2, cs / 2 + 1, 0, 7); g.stroke(); g.lineWidth = 1 }
+  }
+  // Fault callout.
+  if (run > failAt + 1) {
+    const [fx, fy] = cell(failAt), a = Math.min(1, (run - failAt - 1) / 3), ex = gx + C * pitch + 6, ey = h - 12
+    g.strokeStyle = rgba(s.fail, 0.8 * a); if (s.th === 'gundam') g.setLineDash([3, 2])
+    g.beginPath(); g.moveTo(fx + cs / 2, fy + cs); g.lineTo(fx + cs / 2, ey - 3); g.lineTo(ex, ey - 3); g.stroke(); g.setLineDash([])
+    text(g, 'cache.spec:42', ex + 2, ey, s, s.fail, 8, a * (s.th === 'cyber' ? 0.7 + 0.3 * Math.abs(Math.sin(t * 8)) : 1))
+  }
+  const tx = gx + C * pitch + 10
+  g.font = `600 20px ${s.num}`; g.fillStyle = rgba(s.fg, 1); g.fillText(String(ok + ko), tx, gy + 18)
+  text(g, `/ ${N}`, tx, gy + 30, s, s.dim, 9)
+  text(g, `✓${ok}`, tx, gy + 44, s, s.done, 9)
+  if (ko) text(g, `✗${ko}`, tx + 30, gy + 44, s, s.fail, 9)
+  text(g, `${(seg(p, 0, 0.82) * 4.2).toFixed(1)}s`, tx, gy + 57, s, s.dim, 8)
 }
 
 function along(pts: Array<[number, number]>, k: number): [number, number] {
@@ -245,32 +314,60 @@ export const git: Draw = (g, w, h, t, s) => {
   text(g, p < 0.45 ? 'feat/cache' : p < 0.78 ? 'pipeline' : 'merge → main', x1 + 40, by + 14, s, s.work, 8)
 }
 
-// Build: parts drop into place row by row, a sweep runs over the finished block.
+// Build: a line of stations. Modules ride the conveyor through resolve, compile, bundle and
+// emit, change at each one, then land in the output stack (fixed cells light up in order)
+// while the artifact size counts. Gundam moves station to station on a servo and dwells.
+const STATIONS = ['resolve', 'compile', 'bundle', 'emit']
 export const build: Draw = (g, w, h, t, s) => {
-  const p = fract(t / 5), C = 10, R = 4, N = C * R, bw = (w - 40) / C, bh = (h - 34) / R
-  const done = seg(p, 0, 0.78) * N
-  for (let i = 0; i < N; i++) {
-    const c = i % C, r = R - 1 - Math.floor(i / C)
-    const k = clamp(done - i, 0, 1)
-    if (k <= 0) continue
-    const drop = s.th === 'gundam' ? 1 - servo(k) : 1 - ease(k)
-    const x = 20 + c * bw + (r % 2 ? bw / 2 : 0) * 0, y = 12 + r * bh - drop * 30
-    g.globalAlpha = Math.min(1, k * 2)
-    if (s.th === 'cyber') { g.strokeStyle = rgba(s.work, 0.9); g.shadowColor = rgba(s.work, 0.8); g.shadowBlur = 5; g.strokeRect(x + 1.5, y + 1.5, bw - 3, bh - 3); g.shadowBlur = 0; g.fillStyle = rgba(s.work, 0.18); g.fillRect(x + 1.5, y + 1.5, bw - 3, bh - 3) }
-    else if (s.th === 'gundam') { g.fillStyle = rgba(i % 7 === 3 ? s.need : s.dim, 0.85); g.fillRect(x + 1, y + 1, bw - 2, bh - 2); g.fillStyle = rgba(s.bg, 0.8); g.fillRect(x + 3, y + 3, 4, 1) }
-    else { rr(g, x + 2, y + 2, bw - 4, bh - 4, 3); g.fillStyle = rgba(s.work, 0.55); g.fill() }
-    g.globalAlpha = 1
+  const p = fract(t / 6.5), M = 12, ox = 14, stackW = 58, cy = h * 0.5
+  const x0 = ox, x1 = w - stackW - 22, span = (x1 - x0) / STATIONS.length
+  const stx = (i: number) => x0 + span * (i + 0.5)
+  const tone = [s.dim, s.work, s.accent, s.done]
+  // Conveyor.
+  g.fillStyle = rgba(s.line, 1); g.fillRect(x0, cy + 7, x1 - x0, 2)
+  if (s.th !== 'modern') for (let xx = x0 + ((t * 30) % 10); xx < x1; xx += 10) { g.fillStyle = rgba(s.dim, 0.5); g.fillRect(xx, cy + 10, 3, 1) }
+  // Parts.
+  const busy = [0, 0, 0, 0]
+  let landed = 0
+  for (let j = 0; j < M; j++) {
+    const q = (p - j * 0.045) / 0.38
+    if (q <= 0) continue
+    if (q >= 1) { landed++; continue }
+    const st = Math.min(3, Math.floor(q * 4)), f = q * 4 - st
+    const from = st === 0 ? x0 : stx(st - 1), to = stx(st)
+    const e = s.th === 'gundam' ? servo(seg(f, 0, 0.6)) : s.th === 'cyber' ? seg(f, 0, 0.8) : ease(f)
+    const px = from + (to - from) * e
+    if (e > 0.95) busy[st] = 1
+    const c = tone[st], sz = 8
+    if (s.th === 'cyber' && e < 0.95) { g.fillStyle = rgba(c, 0.18); g.fillRect(px - 14, cy, 12, sz) }
+    if (st === 0) { g.strokeStyle = rgba(c, 1); g.strokeRect(px - sz / 2 + 0.5, cy + 0.5, sz - 1, sz - 1) }
+    else {
+      g.fillStyle = rgba(c, 0.95)
+      if (s.th === 'modern') { rr(g, px - sz / 2, cy, sz, sz, 2); g.fill() } else g.fillRect(px - sz / 2, cy, sz, sz)
+      if (st >= 2 && s.th === 'gundam') { g.fillStyle = rgba(s.bg, 0.9); g.fillRect(px - 2, cy + 3, 4, 1) }
+    }
   }
-  const sw = seg(p, 0.8, 0.98)
-  if (sw > 0 && sw < 1) {
-    const sx = 20 + sw * (w - 40)
-    const gr = g.createLinearGradient(sx - 30, 0, sx, 0)
-    gr.addColorStop(0, rgba(s.done, 0)); gr.addColorStop(1, rgba(s.done, 0.5))
-    g.fillStyle = gr; g.fillRect(sx - 30, 10, 30, h - 30)
+  // Stations: a frame above the belt, a lamp lit while a part is inside.
+  STATIONS.forEach((n, i) => {
+    const sx = stx(i) - span * 0.4, sw = span * 0.8
+    frame(g, sx, cy - 30, sw, 22, s, busy[i] ? tone[i] : s.line, '', 1)
+    text(g, n, sx + 5, cy - 16, s, busy[i] ? s.fg : s.dim, 8)
+    g.fillStyle = rgba(tone[i], busy[i] ? 1 : 0.2)
+    if (s.th === 'modern') { g.beginPath(); g.arc(sx + sw - 7, cy - 19, 2.5, 0, 7); g.fill() } else g.fillRect(sx + sw - 9, cy - 21, 5, 5)
+    if (s.th === 'gundam') text(g, `ST-${i + 1}`, sx + 5, cy - 34, s, s.dim, 7)
+  })
+  // Output stack: fixed cells.
+  const sx0 = x1 + 10, cols = 3, csz = 12, done = p > 0.9
+  frame(g, sx0 - 4, cy - 34, stackW + 8, 60, s, done ? s.done : s.dim, '', 0.9)
+  if (s.th === 'gundam') text(g, 'DIST', sx0 - 4, cy - 38, s, s.dim, 7)
+  for (let j = 0; j < M; j++) {
+    const cx = sx0 + (j % cols) * (csz + 3) + 6, cyy = cy - 26 + Math.floor(j / cols) * (csz - 3 + 2)
+    g.fillStyle = rgba(j < landed ? (done ? s.done : s.work) : s.line, j < landed ? 0.9 : 0.5)
+    g.fillRect(cx, cyy, csz, csz - 5)
   }
-  g.fillStyle = rgba(s.line, 1); g.fillRect(20, h - 14, w - 40, 3)
-  g.fillStyle = rgba(p > 0.8 ? s.done : s.work, 1); g.fillRect(20, h - 14, (w - 40) * seg(p, 0, 0.8), 3)
-  text(g, `${Math.round(seg(p, 0, 0.8) * 100)}%`, w - 44, h - 17, s, s.fg, 8)
+  text(g, `${Math.round((landed / M) * 412)} kB`, sx0, h - 8, s, done ? s.done : s.fg, 9)
+  text(g, `mod ${landed}/${M}`, x0, h - 8, s, s.dim, 8)
+  scanlines(g, w, h, s, t)
 }
 
 // Subagents: drones leave the agent, work at their targets, come back.

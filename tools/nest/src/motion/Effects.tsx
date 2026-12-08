@@ -65,15 +65,51 @@ export function AskFrame({ still, children }: { still: boolean; children: ReactN
 
 const GLYPHS = '01アイウエオカキクケコ#$%&@'
 
-// A number that changes: cyber decodes, gundam flips in steps, modern eases with a delta chip.
-export function Ticker({ values, still, every = 2600, suffix = '' }: { values: number[]; still: boolean; every?: number; suffix?: string }) {
-  const [ref, th] = useTheme<HTMLSpanElement>()
+// A readout tile: label, value, delta and the recent trace. Cyber decodes the digits, gundam
+// rolls an odometer (one fixed drum per digit on a servo), modern eases the count. Every box
+// keeps its size: the value is padded to a fixed width and the trace has a fixed frame.
+const TRACE = 8
+
+function Odometer({ value, width }: { value: number; width: number }) {
+  const digits = String(value).padStart(width, ' ').split('')
+  return (
+    <span className="mx-odo">
+      {digits.map((c, i) => (
+        <span key={i} className="mx-drum">
+          <span className="mx-drum-in" style={{ transform: `translateY(${c === ' ' ? 1 : -Number(c)}em)`, transitionDelay: `${(digits.length - 1 - i) * 70}ms` }}>
+            {'0123456789'.split('').map((d) => <i key={d}>{d}</i>)}
+          </span>
+        </span>
+      ))}
+    </span>
+  )
+}
+
+function Trace({ pts, th }: { pts: number[]; th: ThemeName }) {
+  const W = 120, H = 34, lo = Math.min(...pts) - 1, hi = Math.max(...pts) + 1
+  const xy = pts.map((v, i) => [4 + (i * (W - 8)) / (TRACE - 1), H - 4 - ((v - lo) / (hi - lo)) * (H - 8)])
+  const line = xy.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ')
+  const last = xy[xy.length - 1]
+  return (
+    <svg className="mx-trace" viewBox={`0 0 ${W} ${H}`} width={W} height={H}>
+      {th === 'gundam' && xy.map(([x, y], i) => <line key={'c' + i} x1={x} y1={H} x2={x} y2={y} className="mx-tr-con" />)}
+      {th === 'modern' && <polygon points={`${xy[0][0]},${H} ${line} ${last[0]},${H}`} className="mx-tr-area" />}
+      <polyline points={line} className="mx-tr-line" />
+      {th === 'gundam' ? xy.map(([x, y], i) => <rect key={'p' + i} x={x - 2} y={y - 2} width={4} height={4} className="mx-tr-pt" />) : <circle cx={last[0]} cy={last[1]} r={2.5} className="mx-tr-pt" />}
+    </svg>
+  )
+}
+
+export function Ticker({ values, still, every = 2600, suffix = '', label = 'open MRs' }: { values: number[]; still: boolean; every?: number; suffix?: string; label?: string }) {
+  const [ref, th] = useTheme<HTMLDivElement>()
   const n = useCycle(every, still)
-  const v = values[n % values.length], prev = values[(n + values.length - 1) % values.length]
+  const at = (k: number) => values[((k % values.length) + values.length) % values.length]
+  const v = at(n), prev = at(n - 1)
+  const width = String(Math.max(...values)).length
   const [shown, setShown] = useState(String(v))
   useEffect(() => {
     const to = String(v)
-    if (still || n === 0) { setShown(to); return }
+    if (still || n === 0 || th === 'gundam') { setShown(to); return }
     let k = 0, id = 0
     const step = () => {
       k++
@@ -81,11 +117,6 @@ export function Ticker({ values, still, every = 2600, suffix = '' }: { values: n
         const fixed = Math.floor((k / 14) * to.length)
         setShown(to.split('').map((c, i) => (i < fixed ? c : GLYPHS[Math.floor(Math.random() * GLYPHS.length)])).join(''))
         if (k < 14) id = window.setTimeout(step, 40); else setShown(to)
-      } else if (th === 'gundam') {
-        // Servo count: fast travel, a hair past the target, hard settle.
-        const x = k / 16, e = k >= 16 ? 1 : 1 - Math.exp(-6 * x) * Math.cos(5 * x)
-        setShown(String(Math.round(prev + (v - prev) * e)))
-        if (k < 16) id = window.setTimeout(step, 20)
       } else {
         const e = 1 - Math.pow(1 - k / 24, 3)
         setShown(String(Math.round(prev + (v - prev) * e)))
@@ -96,11 +127,18 @@ export function Ticker({ values, still, every = 2600, suffix = '' }: { values: n
     return () => clearTimeout(id)
   }, [n, v, prev, th, still])
   const d = v - prev
+  const pts = Array.from({ length: TRACE }, (_, i) => at(n - TRACE + 1 + i))
   return (
-    <span ref={ref} className="mx-ticker">
-      <b key={n} className="mx-t-val">{shown}{suffix}</b>
-      {n > 0 && d !== 0 && <em key={'d' + n} className={`mx-t-delta ${d > 0 ? 'up' : 'down'}`}>{d > 0 ? '+' : ''}{d}</em>}
-    </span>
+    <div ref={ref} className="mx-ticker">
+      <span className="mx-t-label">{label}</span>
+      <span className="mx-t-row">
+        {th === 'gundam'
+          ? <b className="mx-t-val"><Odometer value={v} width={width} />{suffix}</b>
+          : <b key={n} className="mx-t-val" style={{ minWidth: `${width}ch` }}>{shown}{suffix}</b>}
+        <em key={'d' + n} className={`mx-t-delta ${d > 0 ? 'up' : d < 0 ? 'down' : 'flat'}`}>{d > 0 ? '+' : d < 0 ? '−' : '±'}{Math.abs(d)}</em>
+      </span>
+      <Trace pts={pts} th={th} />
+    </div>
   )
 }
 
@@ -204,12 +242,30 @@ export function Outcome({ kind, still }: { kind: 'ok' | 'fail'; still: boolean }
 
 // ---- H · freshness ----
 
-// Data that stopped updating: it fades and says since when.
+// Data that stopped updating. The cycle shows the whole story: live (lamp on, value ticks with
+// each poll), then the link drops (lamp off, value freezes), then a "last seen" age counts up
+// while the theme's stale look settles in. Still mode shows the frozen state.
+const STALE_LIVE = 2.6, STALE_LEN = 8
+
 export function Stale({ still }: { still: boolean }) {
+  const [t, setT] = useState(still ? STALE_LEN - 1 : 0)
+  useEffect(() => {
+    if (still) { setT(STALE_LEN - 1); return }
+    const t0 = performance.now()
+    const id = setInterval(() => setT(((performance.now() - t0) / 1000) % STALE_LEN), 100)
+    return () => clearInterval(id)
+  }, [still])
+  const live = t < STALE_LIVE
+  const polls = Math.floor(Math.min(t, STALE_LIVE) / 0.65)
+  const value = 58 + (polls % 4)
+  // The lab compresses time: one second of the loop is about two minutes of real age.
+  const age = live ? 0 : Math.floor((t - STALE_LIVE) * 130)
+  const ageTxt = age < 60 ? `${age}s` : `${Math.floor(age / 60)}m ${String(age % 60).padStart(2, '0')}s`
   return (
-    <div className={`mx-stale${still ? ' mx-still' : ''}`}>
-      <span className="mx-s-body">usage · account A 62%</span>
-      <span className="mx-s-tag">offline 12m</span>
+    <div className={`mx-stale ${live ? 'mx-live' : 'mx-lost'}${still ? ' mx-still' : ''}`}>
+      <i key={live ? 'p' + polls : 'off'} className="mx-s-lamp" />
+      <span className="mx-s-body">usage · account A <b>{value}%</b></span>
+      <span className="mx-s-tag">{live ? 'live' : <>last seen <b>{ageTxt}</b></>}</span>
     </div>
   )
 }
