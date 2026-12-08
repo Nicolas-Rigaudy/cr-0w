@@ -246,7 +246,7 @@
   :scope .mx-pulse.mx-stalled i { animation: none; opacity: .5; }
   :scope .mx-b-core { inset: 14px; border-radius: 0; }
   :scope .mx-b-ring { display: none; }
-  :scope .mx-b-br { display: block; animation: mx-lock 1.8s cubic-bezier(.7, 0, .3, 1) infinite; }
+  :scope .mx-b-br { display: block; animation: mx-lock 1.8s cubic-bezier(.55, 0, .12, 1.22) infinite; }
   :scope .mx-ask, :scope .mx-ask-in { border-radius: 0; }
   :scope .mx-ask { padding: 4px; background: repeating-linear-gradient(-45deg, var(--c-n-fill, var(--c-n)) 0 6px, #111 6px 12px); background-size: 17px 17px; animation: mx-stripes 1s linear infinite; }
   :scope .mx-ticker { border-radius: 0; }
@@ -263,7 +263,6 @@
   :scope .mx-ctx { background: color-mix(in srgb, var(--fg) 4%, transparent); border: 1px solid var(--line); }
   :scope .mx-m-ghost { display: none; }
   :scope .mx-ctx { border-radius: 0; }
-  :scope .mx-c-fill { transition-timing-function: cubic-bezier(.55, 0, .12, 1.22); }
   :scope .mx-d-arc { stroke-width: 5; stroke-dasharray: 4 1; animation-timing-function: cubic-bezier(.55, 0, .12, 1.22); }
   :scope .mx-a-row { border-radius: 0; border-left: 3px solid var(--line); }
   :scope .mx-a-code { display: inline; }

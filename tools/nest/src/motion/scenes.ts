@@ -1,6 +1,6 @@
 // Canvas scenes for the Motion Lab (req_036): what a running agent is doing, drawn as a small
 // living scene, and ambient presence pieces (planets, fields). Every scene takes the theme's
-// colours and moves in the theme's own way: cyber glows and scans, gundam steps like a machine
+// colours and moves in the theme's own way: cyber glows and scans, gundam draws like a drafting machine on a servo
 // with part codes, modern eases softly.
 import { castPlanets, type Body, type Cast } from '../hero/planets'
 import { add, clamp, cross, dot, mul, norm, sub, V, type RGB, type V3 } from '../hero/vec'
