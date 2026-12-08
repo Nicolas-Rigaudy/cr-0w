@@ -155,11 +155,30 @@ export function tiles(u: UsageData, p: Period, now: Date): Tiles {
   }
 }
 
+// cdx sends reset times as 'Dec 8 10:50' (no year, local time); only Chromium parses that
+// with new Date(). Takes that or ISO, picks the nearest year, null when unreadable.
+const MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
+export function resetAt(s: string | null | undefined, now = new Date()): Date | null {
+  if (!s) return null
+  const m = /^([A-Za-z]{3})\w*\s+(\d{1,2})\s+(\d{1,2}):(\d{2})$/.exec(s.trim())
+  if (m) {
+    const mon = MON.indexOf(m[1].toLowerCase())
+    if (mon < 0) return null
+    const at = (y: number) => new Date(y, mon, +m[2], +m[3], +m[4])
+    const d = at(now.getFullYear())
+    return d.getTime() < now.getTime() - 200 * 864e5 ? at(now.getFullYear() + 1) : d
+  }
+  const d = new Date(s)
+  return Number.isFinite(d.getTime()) ? d : null
+}
+
+export const resetText = (s: string | null | undefined, fmt: (d: Date) => string) => { const d = resetAt(s); return d ? fmt(d) : '–' }
+
 // The 5h window of an account: start, reset, used now and used at reset at the current burn.
 export interface Window { from: Date; to: Date; used: number; proj: number | null }
 export function window5h(l: UsageLimit, now: Date): Window | null {
-  if (!l.reset_5h_at) return null
-  const to = new Date(l.reset_5h_at)
+  const to = resetAt(l.reset_5h_at, now)
+  if (!to) return null
   const from = new Date(to.getTime() - 5 * 3600e3)
   const used = 100 - l.remaining_5h_pct
   const burn = l.burn_5h_pct_per_h
@@ -171,8 +190,8 @@ export function window5h(l: UsageLimit, now: Date): Window | null {
 // then now; the projection keeps the average pace of the week so far.
 export interface Week { from: Date; to: Date; used: number; points: Array<[Date, number]>; proj: number | null }
 export function weekOf(l: UsageLimit, days: CostDay[], now: Date): Week | null {
-  if (!l.reset_week_at) return null
-  const to = new Date(l.reset_week_at)
+  const to = resetAt(l.reset_week_at, now)
+  if (!to) return null
   const from = new Date(to.getTime() - 7 * 864e5)
   const used = 100 - l.remaining_week_pct
   const points: Array<[Date, number]> = [[from, 0]]

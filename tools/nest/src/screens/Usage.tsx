@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useSource } from '../data/useData'
 import type { UsageData, UsageLimit } from '../data/usage'
-import { cut, floorOf, localDay, periodLabel, tiles, tok, usd, weekOf, window5h, type Period } from '../data/usageView'
+import { cut, floorOf, localDay, periodLabel, resetText, tiles, tok, usd, weekOf, window5h, type Period } from '../data/usageView'
 import { time } from '../format'
 import { Link, useKeepQuery, useQuery, usagePath } from '../router'
 import { useTheme } from '../ui/theme'
@@ -67,7 +67,7 @@ export function UsageView({ data, account, now }: { data: UsageData; account?: s
   const stale = data.cost.stale && data.cost.error && <div className="empty c-f">Cost audit: {data.cost.error}</div>
   const weekCost = cut(days, 'W').reduce((s, d) => s + d.cost_usd, 0)
   const sum = (
-    <span className="sum">week <span className="c-n">{usd(weekCost)}</span> · {data.limits.length} account{data.limits.length === 1 ? '' : 's'}{lim?.reset_5h_at ? ` · 5h resets ${time(new Date(lim.reset_5h_at))}` : ''}</span>
+    <span className="sum">week <span className="c-n">{usd(weekCost)}</span> · {data.limits.length} account{data.limits.length === 1 ? '' : 's'}{lim?.reset_5h_at ? ` · 5h resets ${resetText(lim.reset_5h_at, time)}` : ''}</span>
   )
   const picker = data.limits.length > 0 && (
     <nav className="segs" aria-label="Accounts">
@@ -131,8 +131,8 @@ function Facts({ lim, phone }: { lim: UsageLimit; phone?: boolean }) {
     ? [['Left', pct(lim.remaining_5h_pct)], ['Burn', burn], ['Empty', empty]]
     : [
         ['5h left', pct(lim.remaining_5h_pct)], ['Burn', burn], ['Empty at', empty],
-        ['Resets', lim.reset_5h_at ? time(new Date(lim.reset_5h_at)) : '–'], ['Week left', pct(lim.remaining_week_pct)],
-        ['Week resets', lim.reset_week_at ? weekReset(new Date(lim.reset_week_at)) : '–'],
+        ['Resets', lim.reset_5h_at ? resetText(lim.reset_5h_at, time) : '–'], ['Week left', pct(lim.remaining_week_pct)],
+        ['Week resets', lim.reset_week_at ? resetText(lim.reset_week_at, weekReset) : '–'],
       ]
   return <dl className="facts">{f.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
 }

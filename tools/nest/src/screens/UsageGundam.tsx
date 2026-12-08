@@ -2,7 +2,7 @@ import { useId, useState, type ReactNode } from 'react'
 import type { CostDay, UsageData, UsageLimit, UsageSession } from '../data/usage'
 import {
   bars, bySession, cachePct, cellsLabel, cut, dayLimits, dayShort, dow, floorOf, limitAccounts, localDay, modelName, modelsOf, niceMax,
-  PERIODS, periodLabel, sessionsIn, sumGroups, TABS, tiles, tok, topRuns, UNITS, usd, weekOf, window5h,
+  PERIODS, periodLabel, resetAt, resetText, sessionsIn, sumGroups, TABS, tiles, tok, topRuns, UNITS, usd, weekOf, window5h,
   type Bar, type Period, type Tab, type Unit,
 } from '../data/usageView'
 import { time } from '../format'
@@ -26,7 +26,8 @@ const code = (i: number) => `A-0${i + 1}`
 function emptyAt(l: UsageLimit): Date | null {
   if (!l.empty_at || !l.reset_5h_at) return null
   const e = new Date(l.empty_at)
-  return e < new Date(l.reset_5h_at) ? e : null
+  const r = resetAt(l.reset_5h_at)
+  return r && e < r ? e : null
 }
 
 export function UsageG({ data, lim, now, period, setPeriod, laptop }: UsageGProps) {
@@ -69,7 +70,7 @@ export function UsageG({ data, lim, now, period, setPeriod, laptop }: UsageGProp
     <div className="og ug ug-lp">
       <div className="og-head">
         <h1>Usage</h1><span className="pc">U-00</span>{tabs}
-        <span className="og-sum"><span className="k">week</span> {usd(weekCost)}<Sep />{data.limits.length} account{data.limits.length === 1 ? '' : 's'}{lim?.reset_5h_at ? <><Sep /><span className="k">5h resets</span> {time(new Date(lim.reset_5h_at))}</> : null}</span>
+        <span className="og-sum"><span className="k">week</span> {usd(weekCost)}<Sep />{data.limits.length} account{data.limits.length === 1 ? '' : 's'}{lim?.reset_5h_at ? <><Sep /><span className="k">5h resets</span> {resetText(lim.reset_5h_at, time)}</> : null}</span>
       </div>
       {stale}
       <div className="og-col">
@@ -105,7 +106,7 @@ function Meters({ l }: { l: UsageLimit }) {
 
 function Forecast({ l }: { l: UsageLimit }) {
   const e = emptyAt(l)
-  if (e) return <div className="ug-fc"><span className="og-tag" data-tone="n">LOW</span>Empty at {time(e)}, resets {time(new Date(l.reset_5h_at!))}</div>
+  if (e) return <div className="ug-fc"><span className="og-tag" data-tone="n">LOW</span>Empty at {time(e)}, resets {resetText(l.reset_5h_at, time)}</div>
   return <div className="ug-fc dim">{burnOf(l) ? 'Lasts past the reset' : 'Idle'}</div>
 }
 
@@ -147,8 +148,8 @@ function WindowPlate({ lim, now, days, phone }: { lim: UsageLimit; now: Date; da
     ['5h free', pct(lim.remaining_5h_pct), true], ['burn', burn ? `${burn}%/h` : 'idle'], ['empty at', e ? time(e) : '–'],
   ]
   if (!phone) {
-    cells.push(['resets', lim.reset_5h_at ? time(new Date(lim.reset_5h_at)) : '–'], ['week free', pct(lim.remaining_week_pct), true],
-      ['week resets', lim.reset_week_at ? weekReset(new Date(lim.reset_week_at)) : '–'])
+    cells.push(['resets', lim.reset_5h_at ? resetText(lim.reset_5h_at, time) : '–'], ['week free', pct(lim.remaining_week_pct), true],
+      ['week resets', lim.reset_week_at ? resetText(lim.reset_week_at, weekReset) : '–'])
   }
   return (
     <section className="og-pn ug-win" aria-label="5h window">
