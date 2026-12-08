@@ -128,7 +128,7 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-08T15:27:24.443138+00:00 | cdx | e54e512c9b0f4be2acb92683a5af07c3 | Hologram table speed: land the branch on main | running |  |  |
+| 2026-12-08T15:37:05.604051+00:00 | cdx | e54e512c9b0f4be2acb92683a5af07c3 | Hologram table speed: land the branch on main | succeeded |  |  |
 | 2026-11-17T16:47:57.940247+00:00 | cdx | 42084dcb91f84f518f85c3ca10d10e9c | item_220 idle timings | succeeded |  |  |
 | 2026-11-17T15:47:26.896209+00:00 | cdx | 692a9fb6005f4d0a96f31fce0fa5a955 | item_220 lit table trims | succeeded |  |  |
 | 2026-11-17T15:29:43.258801+00:00 | cdx | 96da966c78a04cc895ad543f02105856 | item_220 lit table frame budget | succeeded |  |  |
