@@ -1,10 +1,10 @@
 ## item_220_nest_lit_table_under_the_frame_budget - Nest lit table under the frame budget
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Done
+> Status: In progress
 > Understanding: 90%
 > Confidence: 70%
-> Progress: 100%
+> Progress: 70%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -80,3 +80,6 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# Audit 2026-12-08 (reopened)
+- Marked Done but its five commits (10c2251, 96c143f, 52b7bf0, 60c28f1, 557f85e) live only on branch `item-220`, never merged. Main's hero scene has moved on since, so the cuts must be ported onto main and re-measured.

@@ -1,10 +1,10 @@
 ## item_381_inbox_board_asks_zoom_one_at_a_time_selecting_is_the_pick - Inbox board asks: zoom one at a time, selecting a board is the pick
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Done
+> Status: In progress
 > Understanding: 85
 > Confidence: 80
-> Progress: 100%
+> Progress: 70%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -72,3 +72,6 @@
 
 # Audit 2026-12-08
 - Closed: shipped and in use. Evidence: cd1c1e6 (main, 2026-12-08) Inbox board asks: tools/nest/src/screens/InboxBoards.tsx, Inbox.boards.test.tsx; a346406 (branch inbox-board-pick) closes item+req_082 and updates runbooks/ask-the-owner.md. Gaps noted: doc still Ready on main; close commit a346406 not merged to main (lives on worktree branch inbox-board-pick); ACs not individually re-verified
+
+# Audit 2026-12-08 (reopened)
+- Closed by mistake in the audit. A first build sits unmerged on branch `inbox-board-pick` (2026-12-07). A second build landed on main (cd1c1e6) and a live hub session is still reworking it after owner feedback. That session closes it.
