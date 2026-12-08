@@ -1,7 +1,7 @@
 ## req_029_spike_hosts_model_sources_and_local_ai_benchmarks - Spike hosts model sources and local AI benchmarks
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Draft
+> Status: Obsolete
 > Understanding: 85
 > Confidence: 70
 > Complexity: Medium
@@ -73,3 +73,6 @@ Spec: `logics/specs/req_029_hosts/README.md` (answers, router table, decisions D
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# Notes
+- Withdrawn as Obsolete on 2026-12-08: owner 2026-12-08: settled, laptop first; open children stay placed on their own

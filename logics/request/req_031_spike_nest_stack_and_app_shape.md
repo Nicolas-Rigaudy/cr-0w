@@ -1,7 +1,7 @@
 ## req_031_spike_nest_stack_and_app_shape - Spike nest stack and app shape
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Draft
+> Status: Obsolete
 > Understanding: 90
 > Confidence: 80
 > Complexity: Medium
@@ -202,3 +202,6 @@ Recommendation: installed PWA first. TWA when req_033 extras are groomed and nee
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# Notes
+- Withdrawn as Obsolete on 2026-12-08: owner 2026-12-08: settled, Nest is built on the chosen stack

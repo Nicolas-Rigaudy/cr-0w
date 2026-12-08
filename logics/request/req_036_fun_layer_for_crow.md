@@ -7,6 +7,7 @@
 > Complexity: Medium
 > Theme: Hub strategy
 > Reminder: Update status/understanding/confidence and linked backlog/task references when you edit this doc.
+> Indicators reviewed: 2026-12-08 17:05:03
 
 # AI Context
 - Summary: Feature track. The fun layer: ambient screensaver, animated droid avatar with sound, stats and achievements, drones view of agents. Reads events only; never on the critical path.
@@ -50,3 +51,7 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# Owner notes 2026-12-08
+- Important to the owner. Start with a research pass before any build.
+- Ask Ultron on nexus first: he has many animations and ambient pieces to learn from.

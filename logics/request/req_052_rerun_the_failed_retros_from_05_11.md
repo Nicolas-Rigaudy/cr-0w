@@ -1,7 +1,7 @@
 ## req_052_rerun_the_failed_retros_from_05_11 - Rerun the failed retros from 05/11
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Draft
+> Status: Obsolete
 > Understanding: 90%
 > Confidence: 85%
 > Complexity: Medium
@@ -46,3 +46,5 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 
+# Notes
+- Withdrawn as Obsolete on 2026-12-08: owner 2026-12-08: dropped, a month old

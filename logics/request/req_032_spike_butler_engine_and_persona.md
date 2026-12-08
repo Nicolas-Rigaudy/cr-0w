@@ -1,7 +1,7 @@
 ## req_032_spike_butler_engine_and_persona - Spike butler engine and persona
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Draft
+> Status: Obsolete
 > Understanding: 85
 > Confidence: 75
 > Complexity: High
@@ -129,3 +129,6 @@ Still open (owner): the persona name and the address form.
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# Notes
+- Withdrawn as Obsolete on 2026-12-08: owner 2026-12-08: settled, the butler runs

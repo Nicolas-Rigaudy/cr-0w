@@ -4,7 +4,7 @@
 > Related product: `prod_005_crow_jarvis_layer`
 > Related request: `req_075_nest_projects_page_portfolio_roadmap_and_start`, `req_071_nest_mrs_review_flow_and_visible_session_starts`, `req_069_nest_butler_chat_polish_and_failure_clarity`, `req_068_a_full_work_day_from_nest_without_a_terminal`, `req_070_desk_and_ops_handle_missions_runs_and_queues`, `req_067_afk_queue_runs_itself`, `req_074_dots_inspired_crow_reaches_the_owner_and_works_while_idle`, `req_072_nest_gundam_theme_with_system_light_and_dark`, `req_057_nest_on_the_laptop_replaces_the_owner_s_terminals`, `req_055_a_work_day_from_nest_without_a_terminal`, `req_054_nest_sees_and_pilots_everything_deck_does`, `req_028_jarvis_layer_missions_inbox_butler_chat_model_router`, `req_062_nest_hero_holotable_redesign_detailed_planets_and_a_new_board`, `req_060_nest_deck_track_all_work`, `req_059_nest_hero_planets_from_projects`, `req_056_crow_on_the_windows_tower`, `req_053_nest_home_design_pass_netrunner_palette_holographic_hero_and_jarvis_chrome`, `req_045_periodic_tool_update_watch`, `req_040_nest_deck_two_themes_3d_world`, `req_026_personal_butler`, `req_024_background_mail_drafts`, `req_022_crow_deck_as_the_work_hub_terminal_cockpit_and_phone_control`, `req_021_load_plugins_and_mcp_per_session_kind`, `req_020_terminal_design_system_and_design_review_workflow`, `req_014_crow_management_checks_and_actionable_deck`, `req_011_crow_deck_rework_terminal_true_mockups`, `req_008_crow_cost_and_reliability_pass_batched_retros_script_gathers_session_names_account_choice`, `req_006_clean_crow_releases_versioning_test_pipeline_install_and_update_path`, `req_000_crow_watch_and_bar_modules_ui_ux_pass_session_titles_savings_stats`, `req_063_nest_pages_and_inbox_as_the_home_for_everything_that_waits`, `req_064_paul_s_feedback_and_a_modular_public_crow`, `req_065_nest_butler_is_the_cr_0w_hub_and_queued_missions_start_on_their_own`, `req_077_sessions_ask_the_owner_through_the_nest_inbox`, `req_080_manage_the_work_queue_from_the_nest_projects_board`, `req_076_crow_agents_talk_through_cdx_channels_and_a_supervising_hub`, `req_073_nest_shows_what_needs_doing_per_project_unfinished_work_included`, `req_078_daily_learnings_review_approve_what_crow_learns_then_plan_and_launch_it`, `req_079_daily_automation_prepared_rituals_nest_buttons_push_watchers_evening_card`
 > Reminder: Update status, milestone scope, linked refs, risks, and success signals when you edit this doc.
-> Indicators reviewed: 2026-12-08 15:11:50
+> Indicators reviewed: 2026-12-08 17:05:07
 
 # AI Context
 - Summary: Versioned agent-first order (2026-12-08): 0.9 finish started work, then talk to agents easily, runs you can trust, supervising hub, autonomy, agents that learn, AFK runner, Nest/Desk leftovers, then Later. Replaces road_001.
@@ -38,21 +38,21 @@ Landing rule (from the audit): work is done when it is on main, not when a branc
 
 ## 0.11 - Runs you can trust (Next)
 - Goal: a background run says what it does, never stalls silently and never loses work.
-- Scope: `item_388_fix_the_three_failing_suite_tests_module_inventory_and_nest_inbox_fixtures` first → `item_391_unpushed_runs_wait_on_owner` → `item_336_run_signals_and_stalls_in_the_inbox` → `item_318_runs_post_progress_to_the_inbox_and_show_live_in_nest` → `item_148_run_conversation_poller_with_cursors_in_core` (45%) → `item_149_one_line_run_summaries_from_a_cheap_model_cached_per_cursor` → `item_150_deck_agents_panel_shows_the_run_summary_first_and_the_trail_on_a_key`; accounts: `item_342_account_picks_trust_only_fresh_quota` → `item_280_core_missions_pick_an_account_by_dispatch_policy` → `item_251_dispatch_slots_and_the_409_refusal_from_nest` (25%); engine upkeep: `item_390_complexity_ratchet_at_commit_flag_growth_and_duplicate_scripts_against_a_baseline`; cost: `item_394_shorter_agent_sessions_to_cut_tokens_per_reply`.
+- Scope: `item_388_fix_the_three_failing_suite_tests_module_inventory_and_nest_inbox_fixtures` first → `item_391_unpushed_runs_wait_on_owner` → `item_336_run_signals_and_stalls_in_the_inbox` → `item_318_runs_post_progress_to_the_inbox_and_show_live_in_nest` → `item_148_run_conversation_poller_with_cursors_in_core` (45%) → `item_149_one_line_run_summaries_from_a_cheap_model_cached_per_cursor` → `item_150_deck_agents_panel_shows_the_run_summary_first_and_the_trail_on_a_key`; accounts: `item_342_account_picks_trust_only_fresh_quota` → `item_280_core_missions_pick_an_account_by_dispatch_policy` → `item_251_dispatch_slots_and_the_409_refusal_from_nest` (25%); engine upkeep: `item_390_complexity_ratchet_at_commit_flag_growth_and_duplicate_scripts_against_a_baseline`; cost: `item_394_shorter_agent_sessions_to_cut_tokens_per_reply`. Also `req_027_conversations_feed_for_core_deck_nest` (read any session live from Nest and the deck).
 - Exit signal: suite green; every run shows a live one-line summary, stalls land in the Inbox, unpushed work waits with a Push action.
-- Progress: 0/12 closed
+- Progress: 0/13 closed
 
 ## 0.12 - Supervising hub (Next)
 - Goal: the hub supervises its child sessions and relays only owner decisions.
-- Scope: `req_076_crow_agents_talk_through_cdx_channels_and_a_supervising_hub` via `task_036_orchestrate_the_crow_multi_agent_channel`: `item_337_hub_session_as_the_supervisor_that_receives_events` → `item_338_hub_and_repo_sessions_talk_both_ways` → `item_345_hub_unblocks_its_child_sessions_and_relays_only_owner_decisions` → `item_344_hub_picks_inline_work_a_supervised_repo_session_or_a_background_run` → `item_339_hub_restarts_itself_through_cdx_automatic_handoff` → `item_346_several_hub_chats_and_butler_share_one_supervisor`; watchers: `item_367_push_watchers_for_runs_mrs_quota_and_threads` → `item_385_supervisor_sweep_every_30_minutes_in_work_hours` → `item_320_follow_up_watch_list_for_things_the_owner_asks_crow_to_keep_an_eye_on`.
+- Scope: `req_076_crow_agents_talk_through_cdx_channels_and_a_supervising_hub` via `task_036_orchestrate_the_crow_multi_agent_channel`: `item_337_hub_session_as_the_supervisor_that_receives_events` → `item_338_hub_and_repo_sessions_talk_both_ways` → `item_345_hub_unblocks_its_child_sessions_and_relays_only_owner_decisions` → `item_344_hub_picks_inline_work_a_supervised_repo_session_or_a_background_run` → `item_339_hub_restarts_itself_through_cdx_automatic_handoff` → `item_346_several_hub_chats_and_butler_share_one_supervisor`; watchers: `item_367_push_watchers_for_runs_mrs_quota_and_threads` → `item_385_supervisor_sweep_every_30_minutes_in_work_hours` → `item_320_follow_up_watch_list_for_things_the_owner_asks_crow_to_keep_an_eye_on`. Also `req_047_make_the_hub_rules_configurable_in_local_policy_yaml` (hub rules in one config file; owner: important).
 - Exit signal: `req_076_crow_agents_talk_through_cdx_channels_and_a_supervising_hub` Done.
-- Progress: 0/11 closed
+- Progress: 0/12 closed
 
 ## 0.13 - Autonomy (Next)
 - Goal: each mission kind has a contract and a dial; safe kinds run on their own under the hard rules.
-- Scope: `item_112_skill_and_reply_contract_for_each_mission_kind` (20%) → `item_113_preflight_questions_per_mission_kind_at_dispatch` (20%) → `item_110_stop_guard_for_runs_that_end_without_a_valid_version_file` → `item_160_core_runs_workspace_write_missions_isolated` → `item_151_autonomy_dial_per_kind_and_mission_under_the_hard_rules` (25%) → `item_322_independent_send_checker_before_each_outward_action` → `item_152_turn_on_full_auto_for_the_first_mission_kinds` → `item_321_crow_drafts_autonomy_rules_from_repeated_approvals`.
+- Scope: `item_112_skill_and_reply_contract_for_each_mission_kind` (20%) → `item_113_preflight_questions_per_mission_kind_at_dispatch` (20%) → `item_110_stop_guard_for_runs_that_end_without_a_valid_version_file` → `item_160_core_runs_workspace_write_missions_isolated` → `item_151_autonomy_dial_per_kind_and_mission_under_the_hard_rules` (25%) → `item_322_independent_send_checker_before_each_outward_action` → `item_152_turn_on_full_auto_for_the_first_mission_kinds` → `item_321_crow_drafts_autonomy_rules_from_repeated_approvals`. Groundwork: `req_030_spike_mission_safety_and_sandbox` (mission sandbox, guard hook, auto-merge gate) and `req_037_mission_kinds_and_run_contract` (mission kinds, plan then report).
 - Exit signal: at least one mission kind runs full auto with the send checker in front of every outward action.
-- Progress: 0/8 closed
+- Progress: 0/10 closed
 
 ## 0.14 - Agents that learn (Next)
 - Goal: what crow learns is collected daily, approved by the owner, and turned into work.
@@ -62,9 +62,9 @@ Landing rule (from the audit): work is done when it is on main, not when a branc
 
 ## 0.15 - AFK runner (Next)
 - Goal: the AFK queue runs itself.
-- Scope: `req_067_afk_queue_runs_itself`: `item_297_core_data_for_ops_capacity_and_the_afk_batch` (15%) → `item_233_afk_quota_scheduler_report_languages_and_summary_schema` → `item_275_core_lands_finished_afk_branches` → `item_276_nest_afk_queue_runner_view`.
+- Scope: `req_067_afk_queue_runs_itself`: `item_297_core_data_for_ops_capacity_and_the_afk_batch` (15%) → `item_233_afk_quota_scheduler_report_languages_and_summary_schema` → `item_275_core_lands_finished_afk_branches` → `item_276_nest_afk_queue_runner_view`. Also `req_023_scheduled_jobs_that_survive_lid_closed_and_offline` (jobs survive a closed lid or no network).
 - Exit signal: a queued AFK job starts, runs and reports without the owner.
-- Progress: 0/5 closed
+- Progress: 0/6 closed
 
 ## 0.16 - Nest, Desk and Ops leftovers (Later)
 - Goal: finish the in-flight Nest work that the agent milestones do not cover.
@@ -85,5 +85,11 @@ Landing rule (from the audit): work is done when it is on main, not when a branc
   - `req_073_nest_shows_what_needs_doing_per_project_unfinished_work_included`: Nest shows what needs doing per project, unfinished work included
   - `req_081_lower_crow_background_cpu`: Lower crow background CPU on the laptop
   - `req_001_crow_account_switching_and_session_resume`: crow account switching and session resume
+  - Tower and every machine: `req_016_crow_everywhere_multi_machine_and_mobile_control` goes with the tower setup.
+  - Fun layer: `req_036_fun_layer_for_crow` (owner: important; research pass first, ask Ultron on nexus about animations).
+  - Phone and news: `req_033_spike_android_extras_for_nest`, `req_039_news_board_for_tech_news_and_repos`.
+  - Public crow for Paul: `req_050_cover_the_remaining_codex_gaps` (Codex gaps).
+  - Cost and memory tools study (with item_394 and rtk): `req_048_find_why_rtk_fails_on_14_of_commands`, `item_088_trial_ponytail_and_codebase_memory_mcp`.
+  - Study: `req_051_adopt_ideas_from_life_distributable` (what is useful to adopt).
 - Exit signal: each request is pulled into a numbered milestone before it starts.
-- Progress: 6/32 closed
+- Progress: 6/41 closed

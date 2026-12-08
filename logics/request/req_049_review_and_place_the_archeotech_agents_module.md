@@ -1,7 +1,7 @@
 ## req_049_review_and_place_the_archeotech_agents_module - Review and place the archeotech agents module
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Draft
+> Status: Obsolete
 > Understanding: 90%
 > Confidence: 85%
 > Complexity: Medium
@@ -46,3 +46,5 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 
+# Notes
+- Withdrawn as Obsolete on 2026-12-08: owned by archeotech-dotfiles item_158 (crow agents module in the cyberdeck pack), planned and built there
