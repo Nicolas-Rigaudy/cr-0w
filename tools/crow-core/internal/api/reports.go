@@ -7,12 +7,13 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
 
 // ReportsSection lists what is settled (item_258): AFK reports whose decisions are all
-// taken, the weekly rollups and the retros. Read only.
+// taken, the weekly rollups, the retros and the prepared rituals (item_364). Read only.
 const ReportsSection = "reports"
 
 // reportCap bounds the rows and the body of each row.
@@ -27,19 +28,24 @@ type ReportDirs struct {
 	AFK     string `json:"afk"`
 	Rollups string `json:"rollups"`
 	Retros  string `json:"retros"`
+	Rituals string `json:"rituals"`
 	Vault   string `json:"-"`
 }
 
 // Report is one settled output.
 type Report struct {
 	ID      string `json:"id"`
-	Kind    string `json:"kind"` // afk | weekly | retro
+	Kind    string `json:"kind"` // afk | weekly | retro | brief | daily | mgmt-weekly
 	Title   string `json:"title"`
 	At      string `json:"at"`
 	Summary string `json:"summary,omitempty"`
 	Path    string `json:"path"`
 	Link    string `json:"link,omitempty"`
 	Body    string `json:"body"`
+	// Status is a prepared ritual's front matter status (draft until approved); "" otherwise.
+	Status string `json:"status,omitempty"`
+	// Prepared marks a ritual a timer ran (bin/crow-ritual).
+	Prepared bool `json:"prepared,omitempty"`
 }
 
 // Reports is the section body. Held counts AFK reports left out for an open decision
@@ -50,7 +56,7 @@ type Reports struct {
 	Dirs  ReportDirs `json:"dirs"`
 }
 
-// BuildReports reads the three folders, newest first. A missing folder is empty.
+// BuildReports reads the folders, newest first. A missing folder is empty.
 func BuildReports(d ReportDirs) (Reports, error) {
 	out := Reports{Items: []Report{}, Dirs: d}
 	afk, held, err := afkReports(d.AFK)
@@ -59,7 +65,7 @@ func BuildReports(d ReportDirs) (Reports, error) {
 	}
 	out.Held = held
 	out.Items = append(out.Items, afk...)
-	for _, k := range []struct{ kind, dir string }{{"weekly", d.Rollups}, {"retro", d.Retros}} {
+	for _, k := range []struct{ kind, dir string }{{"weekly", d.Rollups}, {"retro", d.Retros}, {"ritual", d.Rituals}} {
 		rs, err := noteReports(k.kind, k.dir, d.Vault)
 		if err != nil {
 			return out, err
@@ -228,7 +234,8 @@ func afkReport(path, date string, s afkSummary, ps []afkProject) Report {
 	}
 }
 
-// noteReports reads the Markdown notes of one ritual folder.
+// noteReports reads the Markdown notes of one ritual folder. Kind "ritual" takes each note's
+// kind, time and status from its front matter (bin/crow-ritual writes them).
 func noteReports(kind, dir, vault string) ([]Report, error) {
 	if dir == "" {
 		return nil, nil
@@ -255,12 +262,49 @@ func noteReports(kind, dir, vault string) ([]Report, error) {
 		if title == "" {
 			title = name
 		}
-		out = append(out, Report{
+		r := Report{
 			ID: kind + ":" + name, Kind: kind, Title: title, At: st.ModTime().Format(time.RFC3339),
 			Summary: sum, Path: f, Link: obsidianLink(vault, f), Body: string(b),
-		})
+		}
+		if kind == "ritual" {
+			fm := frontMatter(string(b))
+			if fm["kind"] == "" {
+				continue
+			}
+			r.Kind, r.Status, r.Prepared = fm["kind"], fm["status"], true
+			if fm["at"] != "" {
+				r.At = fm["at"]
+			}
+		}
+		out = append(out, r)
 	}
 	return out, nil
+}
+
+// frontMatter reads the flat key: value lines of a leading --- block. Quoted values are unquoted.
+func frontMatter(s string) map[string]string {
+	out := map[string]string{}
+	lines := strings.Split(s, "\n")
+	if len(lines) == 0 || strings.TrimSpace(lines[0]) != "---" {
+		return out
+	}
+	for _, l := range lines[1:] {
+		if strings.TrimSpace(l) == "---" {
+			break
+		}
+		k, v, ok := strings.Cut(l, ":")
+		if !ok {
+			continue
+		}
+		v = strings.TrimSpace(v)
+		if len(v) >= 2 && v[0] == '"' && v[len(v)-1] == '"' {
+			if u, err := strconv.Unquote(v); err == nil {
+				v = u
+			}
+		}
+		out[strings.TrimSpace(k)] = v
+	}
+	return out
 }
 
 // headOf returns the first heading and the first plain line after it. Front matter is skipped.

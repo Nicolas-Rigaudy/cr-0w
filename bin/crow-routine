@@ -537,7 +537,13 @@ def rows(now=None):
         s = d.get("schedule") or {}
         when = (f"every {crow_receipts.fmt_age(s['every'] // 60)}" if s.get("every")
                 else f"{s.get('days', 'daily')} {s['at']}" if s.get("at") else s.get("calendar", "unit file"))
-        out_rows.append({"name": name, "schedule": when, "paused": name in units and not units[name],
+        paused = name in units and not units[name]
+        # Next run from the schedule (a receipt's next_due is stale once passed); none while paused.
+        try:
+            nxt = None if paused else next_due(s, now)
+        except ValueError:
+            nxt = None
+        out_rows.append({"name": name, "schedule": when, "paused": paused, "next": crow_receipts.iso(nxt),
                          "managed": bool(d), "last": rec, "status": crow_receipts.status(rec, now) if rec else "no receipt"})
     return out_rows
 
@@ -550,11 +556,12 @@ def cmd_list(argv):
     if not rs:
         print("no routines")
         return
+    w = max(14, *(len(r["name"]) for r in rs))
     for r in rs:
         rec = r["last"] or {}
         flag = " (paused)" if r["paused"] else ""
         last = f"{rec.get('result')} {rec.get('ended', '')[:16]}: {rec.get('summary', '')}" if rec else "-"
-        print(f"{r['name']:<14} {r['status']:<10}{flag} {r['schedule']:<22} next {str(rec.get('next_due') or '-')[:16]:<16}  last {last}"[:200])
+        print(f"{r['name']:<{w}} {r['status']:<10}{flag} {r['schedule']:<22} next {str(r['next'] or '-')[:16]:<16}  last {last}"[:200])
 
 
 def cmd_check(argv):

@@ -240,6 +240,7 @@ func reportsFetch(cfg config.Config) api.Fetch {
 			AFK:     filepath.Join(cfg.Home, "local", "state", "afk"),
 			Rollups: config.NotePath(cfg, "rollups"),
 			Retros:  config.NotePath(cfg, "retros"),
+			Rituals: config.NotePath(cfg, "rituals"),
 			Vault:   vault,
 		})
 	}

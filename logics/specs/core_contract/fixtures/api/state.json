@@ -1,6 +1,6 @@
 {
   "contract_version": 1,
-  "version": "f7ce76f6f1b17f52",
+  "version": "b945aebd3108cc95",
   "sections": {
     "accounts": {
       "section": "accounts",
@@ -548,7 +548,7 @@
     },
     "reports": {
       "section": "reports",
-      "version": "59759e9afc9b9f2b",
+      "version": "a78ee2855f483fd3",
       "updated_at": "2026-11-10T09:00:00Z",
       "data": {
         "items": [
@@ -576,7 +576,8 @@
         "dirs": {
           "afk": "/crow/local/state/afk",
           "rollups": "/vault/CR-0W/Rollups",
-          "retros": "/vault/CR-0W/Retros"
+          "retros": "/vault/CR-0W/Retros",
+          "rituals": "/vault/CR-0W/Rituals"
         }
       }
     },

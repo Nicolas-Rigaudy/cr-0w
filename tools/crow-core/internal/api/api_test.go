@@ -70,7 +70,7 @@ func newServer(t *testing.T) (*Server, string) {
 			return ParseTimers([]byte(`[{"next":1794330227942489,"last":0,"unit":"crow-retro.timer","activates":"crow-retro.service"},
 				{"next":1,"last":2,"unit":"other.timer","activates":"other.service"}]`))
 		}}, Source{Name: ReportsSection, Fetch: func() (any, error) {
-			return Reports{Held: 1, Dirs: ReportDirs{AFK: "/crow/local/state/afk", Rollups: "/vault/CR-0W/Rollups", Retros: "/vault/CR-0W/Retros"},
+			return Reports{Held: 1, Dirs: ReportDirs{AFK: "/crow/local/state/afk", Rollups: "/vault/CR-0W/Rollups", Retros: "/vault/CR-0W/Retros", Rituals: "/vault/CR-0W/Rituals"},
 				Items: []Report{
 					{ID: "afk:2026-11-09", Kind: "afk", Title: "AFK night → 2026-11-09", At: "2026-11-09T07:55:00+01:00",
 						Summary: "1 points · 2 runs · no decision", Path: "/crow/local/state/afk/summary-2026-11-09.json", Body: "## crow\n\n- **Demo login**: shipped\n\n"},

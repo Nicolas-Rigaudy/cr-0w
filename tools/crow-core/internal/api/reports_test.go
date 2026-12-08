@@ -86,3 +86,24 @@ func TestBuildReportsMissingDirs(t *testing.T) {
 		t.Fatalf("got %+v, %v", r, err)
 	}
 }
+
+func TestBuildReportsRituals(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "Rituals")
+	write(t, filepath.Join(dir, "2026-12-08 brief.md"), "---\nkind: brief\nskill: brief\nat: \"2026-12-08T07:31:02+01:00\"\nstatus: draft\n---\n# Brief, Tuesday\n\nTop 3 below.\n")
+	write(t, filepath.Join(dir, "2026-12-07 mgmt-weekly.md"), "---\nkind: mgmt-weekly\nat: \"2026-12-07T07:46:00+01:00\"\nstatus: approved\n---\n# Weekly Digital Direction\n\nDraft.\n")
+	write(t, filepath.Join(dir, "notes.md"), "# Stray note without front matter\n")
+	r, err := BuildReports(ReportDirs{Rituals: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Items) != 2 {
+		t.Fatalf("items = %+v", r.Items)
+	}
+	b, m := r.Items[0], r.Items[1]
+	if b.Kind != "brief" || b.At != "2026-12-08T07:31:02+01:00" || b.Status != "draft" || !b.Prepared || b.Title != "Brief, Tuesday" {
+		t.Errorf("brief = %+v", b)
+	}
+	if m.Kind != "mgmt-weekly" || m.Status != "approved" || m.ID != "ritual:2026-12-07 mgmt-weekly" {
+		t.Errorf("mgmt = %+v", m)
+	}
+}

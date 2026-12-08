@@ -34,6 +34,7 @@ scripts:
   - crow-ready
   - crow-registry
   - crow-relaunch
+  - crow-ritual
   - crow-roadmap
   - crow-room
   - crow-routine

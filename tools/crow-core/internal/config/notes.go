@@ -12,6 +12,7 @@ import (
 var notes = map[string][2]string{
 	"rollups": {"Rollups", "weekly"},
 	"retros":  {"Retros", "retros"},
+	"rituals": {"Rituals", "rituals"},
 }
 
 // NotesDir is the folder for owner-facing notes, as crow_lib.crow_dir: <home>/notes when

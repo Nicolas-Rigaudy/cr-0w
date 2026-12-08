@@ -48,6 +48,7 @@ NOTES = {
     "research": ("Research", "research"),
     "retros": ("Retros", "retros"),
     "toolwatch": ("Tool updates", "tool-updates"),
+    "rituals": ("Rituals", "rituals"),
 }
 
 
@@ -720,6 +721,8 @@ RUN_KINDS = {
     "review": {"model": "opus", "power": "high", "budget": 10.0, "timeout_min": 60, "isolate": "ro"},
     "retro": {"model": "sonnet", "power": "low", "budget": 2.0, "timeout_min": 45},
     "oneshot": {"model": "sonnet", "power": "medium", "budget": 3.0, "timeout_min": 20},
+    # ritual: a prepared brief, daily or weekly from a timer (bin/crow-ritual). Read only; the script saves the output.
+    "ritual": {"model": "sonnet", "power": "medium", "budget": 3.0, "timeout_min": 20},
 }
 # "isolate": the kind may run under `cdx run --isolate-workspace` (rw tree, or ro for review). retro and oneshot
 # read host data (transcripts, vault) and never isolate.
@@ -741,6 +744,7 @@ _FORGE_READ = ["bin/crow-forge-read", os.path.join(os.path.dirname(os.path.dirna
                                                     "bin", "crow-forge-read"),
                "glab ci view", "glab ci get", "glab ci list", "glab ci trace", "glab mr view", "glab mr diff",
                "gh pr view", "gh pr checks", "gh run view"]
+_ENGINE_BIN = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "bin")
 RUN_SANDBOX = {
     "review": {"tools": ["Read", "Grep", "Glob", "TodoWrite"],
                "bash": _GIT_READ + _SHELL_READ + ["git fetch", "gh pr diff", "logics-manager"] + _FORGE_READ,
@@ -769,6 +773,13 @@ RUN_SANDBOX = {
     # brief, daily, weekly: their skills allow bin/crow-gather and bin/crow-mrs themselves (allowed-tools).
     "oneshot": {"tools": ["Read", "Grep", "Glob", "Edit", "Write", "TodoWrite", "Skill"],
                 "bash": _SHELL_READ + _GIT_READ + _CROW_LOG + ["git fetch"], "mcp": []},
+    # Timer runs read only: no Edit or Write, no log writers. bin/crow-ritual saves the final message itself.
+    # Skills call hub scripts by relative or absolute path: both forms are allowed.
+    "ritual": {"tools": ["Read", "Grep", "Glob", "TodoWrite", "Skill"],
+               "bash": _SHELL_READ + _GIT_READ + ["git fetch", "logics-manager status"] + _FORGE_READ +
+               [f for c in ("crow-gather", "crow-mrs", "crow-activity", "crow-notes", "crow-state path",
+                            "crow-routine since")
+                for f in (f"bin/{c}", os.path.join(_ENGINE_BIN, c))], "mcp": []},
 }
 RUN_SANDBOX["mech"] = RUN_SANDBOX["task"]  # same tree access as task; only the model and budget differ
 # Denied for every kind (each also as `rtk <prefix>`); a deny rule beats an allow rule and a hook's allow.

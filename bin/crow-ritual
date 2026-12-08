@@ -1,0 +1,202 @@
+#!/usr/bin/env python3
+"""Prepared rituals: run brief, daily, weekly or mgmt-weekly headless from a timer and save the output.
+
+  crow-ritual list                     rituals from local/rituals.yaml, their timer and last output file
+  crow-ritual run <name> [--account A] run one ritual now, save it under the Rituals notes folder
+  crow-ritual install [<name>...]      add or update the crow-routine timer of each ritual (ritual-<name>)
+  crow-ritual path <name> [--date D]   file the ritual saves to on a date (default today)
+
+A run is read only (crow_lib RUN_SANDBOX["ritual"]): the model returns the output as its final message and this
+script writes it as `<notes>/Rituals/<YYYY-MM-DD> <name>.md` with front matter (kind, at, account, run_id, status).
+The last stdout line is a one-line summary: crow-routine exec keeps it as the receipt summary. Exit 1 on a failed
+run, so the routine retries. Nothing is posted: drafts wait for the owner's approval in Nest or in a session.
+"""
+import argparse
+import datetime as dt
+import json
+import os
+import re
+import subprocess
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import crow_lib
+
+ENGINE = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+BIN = os.path.join(ENGINE, "bin")
+PREPARED = ("Prepared run from a timer: read only. Do not write or edit any file, do not post, do not ask questions. "
+            "Return the whole output as your final message, in Markdown, starting with a `# ` title line. "
+            "A source you cannot reach (Confluence, Jira, mail, Teams) goes on one `Missing:` line.")
+
+
+def config(home=None):
+    """local/rituals.yaml as {name: spec}. Each spec: skill, args, at, days, account (all optional but at)."""
+    import yaml
+    path = os.path.join(home or crow_lib.data_home(), "local", "rituals.yaml")
+    try:
+        with open(path) as f:
+            data = yaml.safe_load(f) or {}
+    except FileNotFoundError:
+        return {}
+    out = {}
+    for name, spec in (data.get("rituals") or {}).items():
+        spec = dict(spec or {})
+        spec.setdefault("skill", name)
+        out[name] = spec
+    return out
+
+
+def out_path(name, day=None, home=None):
+    day = day or dt.date.today().isoformat()
+    return crow_lib.crow_path("rituals", home=home) / f"{day} {name}.md"
+
+
+def front_matter(meta):
+    lines = ["---"] + [f"{k}: {json.dumps(v) if isinstance(v, str) and re.search(r'[:#]', v) else v}"
+                       for k, v in meta.items() if v not in (None, "")] + ["---", ""]
+    return "\n".join(lines)
+
+
+def summary_of(text):
+    """First meaningful line of the output, for the receipt: the title, else the first non-empty line."""
+    for line in text.splitlines():
+        s = line.strip().lstrip("#").strip()
+        if s and not s.startswith("---"):
+            return s[:120]
+    return "empty output"
+
+
+def save(name, text, meta, home=None):
+    p = out_path(name, home=home)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(front_matter(meta) + text.strip() + "\n")
+    return p
+
+
+def pick_account(spec):
+    if spec.get("account"):
+        return spec["account"]
+    r = subprocess.run([os.path.join(BIN, "crow-accounts"), "pick", "--scope", "hub", "--on-busy", "allow"],
+                       capture_output=True, text=True, check=False)
+    acct = r.stdout.strip().splitlines()[-1] if r.stdout.strip() else ""
+    if r.returncode or not acct:
+        sys.exit(f"crow-ritual: no account: {r.stderr.strip() or r.stdout.strip()}")
+    return acct
+
+
+def run(name, account=None, home=None):
+    specs = config(home)
+    if name not in specs:
+        sys.exit(f"crow-ritual: unknown ritual '{name}' (local/rituals.yaml)")
+    spec = specs[name]
+    acct = account or pick_account(spec)
+    provider = crow_lib.provider_of(acct)
+    args = " ".join(x for x in (spec.get("args", ""), PREPARED) if x)
+    prompt = crow_lib.oneshot_prompt(provider, ENGINE, spec["skill"], args)
+    flags, extra = crow_lib.run_flags("ritual", provider)
+    perm = subprocess.run([os.path.join(BIN, "crow-accounts"), "permission", acct],
+                          capture_output=True, text=True, check=False).stdout.strip() or "default"
+    cwd = home or crow_lib.data_home()
+    r = subprocess.run(["cdx", "run", acct, "--cwd", cwd, "--prompt", prompt, *flags, "--permission", perm, "--json"],
+                       capture_output=True, text=True, check=False,
+                       env=crow_lib.cdx_env(crow_lib.run_env(extra, "ritual")))
+    try:
+        res = json.loads(r.stdout)
+    except ValueError:
+        sys.exit(f"crow-ritual: cdx run gave no JSON (rc {r.returncode}): {(r.stderr or r.stdout).strip()[:300]}")
+    if not res.get("ok"):
+        sys.exit(f"crow-ritual: {name} failed: {res.get('error') or 'run failed'}")
+    fin = subprocess.run([os.path.join(BIN, "crow-runs"), "final", res.get("stdout_path", ""),
+                          res.get("provider") or provider], capture_output=True, text=True, check=False)
+    text = fin.stdout.strip()
+    if fin.returncode or not text:
+        sys.exit(f"crow-ritual: {name}: no final message ({fin.stderr.strip()[:200]})")
+    denied = denials(res.get("stdout_path", ""))
+    meta = {"kind": name, "skill": spec["skill"], "at": now_iso(), "account": acct,
+            "run_id": res.get("run_id"), "status": "draft", "denied": " | ".join(denied)}
+    p = save(name, text, meta, home)
+    print(p)
+    print(f"{name}: {summary_of(text)}" + (f" ({len(denied)} denied: {denied[0][:60]})" if denied else ""))
+
+
+def denials(stdout_path):
+    """Commands the sandbox refused, from the Claude result envelope: a sign the allow-list misses a path form."""
+    out = []
+    try:
+        with open(stdout_path) as f:
+            for line in f:
+                if '"permission_denials"' not in line:
+                    continue
+                try:
+                    d = json.loads(line)
+                except ValueError:
+                    continue
+                for x in d.get("permission_denials") or []:
+                    inp = x.get("tool_input") or {}
+                    out.append(" ".join((inp.get("command") or x.get("tool_name", "?")).split())[:160])
+    except OSError:
+        pass
+    return out
+
+
+def now_iso():
+    return dt.datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def install(names, home=None):
+    specs = config(home)
+    names = names or list(specs)
+    for name in names:
+        spec = specs.get(name)
+        if not spec:
+            sys.exit(f"crow-ritual: unknown ritual '{name}'")
+        if not spec.get("at"):
+            sys.exit(f"crow-ritual: {name}: no `at` time in local/rituals.yaml")
+        cmd = [os.path.join(BIN, "crow-routine"), "add", f"ritual-{name}", "--at", str(spec["at"]),
+               "--days", str(spec.get("days", "Mon..Fri")), "--jitter", str(spec.get("jitter", "5m")),
+               "--retry", str(spec.get("retry", "20m")), "--grace", str(spec.get("grace", "3h")),
+               "--lock", "ritual", "--desc", f"prepared {name} (crow-ritual)",
+               "--", os.path.join(BIN, "crow-ritual"), "run", name]
+        r = subprocess.run(cmd, capture_output=True, text=True, check=False)
+        print((r.stdout or r.stderr).strip() or f"ritual-{name}: added")
+        if r.returncode:
+            sys.exit(r.returncode)
+
+
+def list_rituals(home=None):
+    specs = config(home)
+    if not specs:
+        print("no rituals (local/rituals.yaml)")
+        return
+    for name, spec in specs.items():
+        p = out_path(name, home=home)
+        last = p.name if p.exists() else "-"
+        print(f"{name:12} {spec.get('days', 'Mon..Fri'):10} {spec.get('at', '-'):6} skill {spec['skill']:12} "
+              f"today {last}")
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="crow-ritual", description=__doc__.split("\n\n")[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("list")
+    r = sub.add_parser("run")
+    r.add_argument("name")
+    r.add_argument("--account")
+    i = sub.add_parser("install")
+    i.add_argument("names", nargs="*")
+    p = sub.add_parser("path")
+    p.add_argument("name")
+    p.add_argument("--date")
+    a = ap.parse_args(argv)
+    if a.cmd == "list":
+        list_rituals()
+    elif a.cmd == "run":
+        run(a.name, a.account)
+    elif a.cmd == "install":
+        install(a.names)
+    elif a.cmd == "path":
+        print(out_path(a.name, a.date))
+
+
+if __name__ == "__main__":
+    main()

@@ -25,7 +25,7 @@ crow schedule add <name> (--at HH:MM [--days Mon..Fri] | --every 10m | --calenda
 - `crow schedule since today` (or `24h`, an ISO time; `--json`): what ran.
 - `crow-routine receipt <job> --result ok --summary "..." --next-due +1d`: a receipt from a script that is not a routine.
 - `crow schedule check [--json]`: jobs whose last receipt is past `next_due + grace` (stale; says when the timer is paused) or failed after the last retry. Exit 1 when any. Grace defaults to 30 min plus the jitter.
-- `crow schedule list`: timers, definitions, last receipt and status side by side.
+- `crow schedule list`: timers, definitions, next run (from the schedule, `-` while paused), last receipt and status side by side.
 
 ## Operate
 - `crow schedule pause|resume|run <name>` keep their JSON output for Nest and crow-core. `run --account <a>` runs once on another account.
@@ -37,3 +37,12 @@ crow schedule add <name> (--at HH:MM [--days Mon..Fri] | --every 10m | --calenda
 2. After two receipts (`crow schedule since 10m`), `crow schedule pause receipt-probe`.
 3. Two minutes later `crow schedule check` prints `stale receipt-probe: ... late (timer paused)` and exits 1.
 4. `crow schedule rm receipt-probe`, then `check` again.
+
+## Prepared rituals (`bin/crow-ritual`)
+Brief, daily, weekly and mgmt-weekly run headless before the owner needs them, read only, and save their output.
+1. Times live in `local/rituals.yaml` (template `examples/rituals.yaml`): `at`, `days`, optional `skill`, `args`, `account`, `jitter`, `retry`, `grace`.
+2. `crow-ritual install` adds one routine per ritual (`ritual-<name>`, shared lock `ritual`, retry 20m). Run it again after changing a time.
+3. A run picks an account (`crow-accounts pick --scope hub`, or the ritual's `account`), runs the skill with the `ritual` sandbox kind (crow_lib: read tools, gather and forge read scripts, no Edit, Write or posting) and saves the final message as `<notes>/Rituals/<YYYY-MM-DD> <name>.md` with front matter `kind, skill, at, account, run_id, status: draft`. The receipt summary is the output's title.
+4. crow-core serves these files in the `reports` section (kind from the front matter, `prepared: true`). Nest reads them there.
+- Headless runs have no claude.ai connectors and no MCP server: Confluence, Jira, mail and Teams are missing. The output names them on a `Missing:` line. mgmt-weekly is a local-data draft until a read-only connector is approved for the `ritual` kind.
+- Run one now: `crow schedule run ritual-brief`, or `crow-ritual run brief` in the foreground. `crow-ritual list` shows the times and today's file.
