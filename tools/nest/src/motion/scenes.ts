@@ -1008,21 +1008,14 @@ function stripCyber(g: CanvasRenderingContext2D, w: number, h: number, t: number
   const kinds = ['bands', 'terrain', 'rock', 'ice', 'terrain'] as const
   const cols = [s.work, s.done, s.quiet, s.accent, s.need]
   const bodies: Body[] = kinds.map((k, i) => ({
-    c: V(-3.6 + i * 1.8, 0, 0), r: [0.62, 0.5, 0.36, 0.44, 0.52][i], col: cols[i], planet: k, tilt: 0.3, spin: t * STRIP[i].spin,
+    c: V(-3.6 + i * 1.8, i === 4 ? 0.18 + 0.03 * Math.sin(t * 2) : 0, 0), r: [0.62, 0.5, 0.36, 0.44, 0.52][i], col: cols[i], planet: k, tilt: 0.3, spin: t * STRIP[i].spin,
     ring: i === 0 ? { phase: t * 2 } : undefined,
-    glow: i === 4 ? 0.35 + 0.35 * Math.sin(t * 3) : 0,
     moons: i === 1 ? [{ c: V(-1.8 + Math.cos(t) * 0.8, 0.1, Math.sin(t) * 0.8), r: 0.1, col: s.work }] : [],
   }))
   g.save(); g.shadowBlur = 5 * glow; g.shadowColor = rgba(s.work, 0.7)
   drawPlanets(g, w, h - 10, s, bodies, 7.5, Math.min(((w / 2 - 24) * 7.5) / 4.2, h * 4.2))
   g.restore()
-  const slot = w / 5, cols5 = Math.floor(w / 4) * 4, rows5 = Math.floor((h - 10) / 7) * 7
-  const fov = Math.min(((w / 2 - 24) * 7.5) / 4.2, h * 4.2)
-  const cam = camera(V(0, 0.25, -7.5), V(0, 0, 0), fov, cols5 / 2, rows5 / 2), c = cam.proj(V(3.6, 0, 0)), e = cam.proj(V(3.6, 0.52, 0))
-  const cx = c.x, cy = c.y, d = Math.abs(c.y - e.y) + 5 + 1.5 * Math.sin(t * 6)
-  g.strokeStyle = rgba(s.need, 0.9); g.lineWidth = 1; g.shadowColor = rgba(s.need, 0.9); g.shadowBlur = 6 * glow
-  g.beginPath(); g.arc(cx, cy, d, t * 2, t * 2 + 1.2); g.moveTo(cx + Math.cos(t * 2 + Math.PI) * d, cy + Math.sin(t * 2 + Math.PI) * d); g.arc(cx, cy, d, t * 2 + Math.PI, t * 2 + Math.PI + 1.2); g.stroke()
-  g.shadowBlur = 0
+  const slot = w / 5
   STRIP.forEach((p, i) => {
     const label = p.ask ? `> ${p.name}_` : p.name
     g.font = `8px ${s.num}`; const lw = g.measureText(label).width
