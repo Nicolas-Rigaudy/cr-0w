@@ -9,6 +9,8 @@
   crow-accounts provider <name>    claude | codex (from cdx; claude when cdx does not say)
   crow-accounts permission <name>  cdx permission for hub one-shots: local/headless.json (default: run sandbox)
   crow-accounts hub-session <name> exit 1 when the account's provider cannot run a guarded hub session
+  crow-accounts vision <name>      make <name> the cdx vision holder (hub event target), fallback = the other
+                                   allowed accounts by hub rank; warns and exits 0 when cdx refuses
   crow-accounts prompt <name> <skill> [args]   prompt that runs a hub skill on that provider
   crow-accounts check-model <name> <model>     exit 1 when the model belongs to the other provider
   crow-accounts scoped             exit 0 when accounts.yaml ranks accounts per scope
@@ -145,6 +147,24 @@ def pick(cfg, on_busy, scope=None, provider=None):
     print(name)
 
 
+def vision_fallback(accts, holder):
+    """Accounts that take the hub's events when the holder is out of quota: hub-ranked, allowed, by rank."""
+    ranked = [a for a in accts if a["name"] != holder and a["policy"] != "never" and "hub" in a["scopes"]]
+    return [a["name"] for a in sorted(ranked, key=lambda a: a["scopes"]["hub"])]
+
+
+def vision(cfg, holder):
+    """Make the hub session the cdx Vision holder (item_337): crow-core sends events to
+    `cdx vision --resolve`. Best effort: a cdx without vision only prints a warning."""
+    argv = ["cdx", "vision", "--set", holder, "--fallback", ",".join(vision_fallback(accounts(cfg), holder))]
+    try:
+        r = subprocess.run(argv, capture_output=True, text=True, timeout=20, env=crow_lib.cdx_env())
+        if r.returncode:
+            print(f"crow: warning: cdx vision not set: {(r.stderr or r.stdout).strip()[:160]}", file=sys.stderr)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        print(f"crow: warning: cdx vision not set: {e}", file=sys.stderr)
+
+
 def main(argv):
     cfg = load()
     cmd = argv[0] if argv else ""
@@ -172,6 +192,8 @@ def main(argv):
         why = crow_lib.hub_session_refusal(crow_lib.provider_of(argv[1]))
         if why:
             sys.exit(f"crow: account '{argv[1]}' cannot open a hub session: {why}")
+    elif cmd == "vision" and len(argv) == 2:
+        vision(cfg, argv[1])
     elif cmd == "prompt" and len(argv) >= 3:
         print(crow_lib.oneshot_prompt(crow_lib.provider_of(argv[1]), HOME, argv[2], " ".join(argv[3:])))
     elif cmd == "check-model" and len(argv) == 3:

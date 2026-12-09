@@ -1,0 +1,450 @@
+// Package hubfeed pushes crow events into the hub session (item_337).
+//
+// Sources, both files under local/state:
+//   - runs-events.jsonl (crow-runs log_event): run finished, run signal, run stalled, run limit.
+//   - mrs.json (crow-mrs cache): a new review thread on an MR the owner authored.
+//
+// Each pass reads what is new since its cursor, queues one event per change and delivers the
+// queue to the supervisor session `cdx vision --resolve` names (the hub, else its fallbacks),
+// one `cdx send --from crow-core:<event>` per event. Outside work hours the queue waits. A
+// pass sends at most PerHour messages per rolling hour; more than Burst queued events go as
+// one digest labelled crow-core:batch. State lives in hub-feed.json next to the sources.
+package hubfeed
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+)
+
+// Event kinds; each is the <event> of the crow-core:<event> sender label.
+const (
+	RunFinished = "run-finished"
+	Signal      = "signal"
+	Stall       = "stall"
+	Limit       = "limit"
+	Review      = "review"
+	Batch       = "batch"
+)
+
+// Event is one queued hub message.
+type Event struct {
+	Key     string `json:"key"`
+	Kind    string `json:"kind"`
+	Project string `json:"project,omitempty"`
+	Text    string `json:"text"`
+	At      string `json:"at"`
+}
+
+// Hours are the owner's work hours: events wait outside them.
+type Hours struct {
+	Days       []time.Weekday
+	Start, End int // minutes after midnight, End exclusive
+}
+
+// DefaultHours is Mon-Fri 09:00-19:00, the same default as the supervisor sweep (item_385).
+var DefaultHours = Hours{Days: []time.Weekday{time.Monday, time.Tuesday, time.Wednesday, time.Thursday, time.Friday},
+	Start: 9 * 60, End: 19 * 60}
+
+// ParseHours reads "mon-fri 09:00-19:00" (days optional, default Mon-Fri; "all" = every day).
+func ParseHours(s string) (Hours, error) {
+	s = strings.TrimSpace(strings.ToLower(s))
+	if s == "" {
+		return DefaultHours, nil
+	}
+	h := DefaultHours
+	f := strings.Fields(s)
+	if len(f) == 2 {
+		days, err := parseDays(f[0])
+		if err != nil {
+			return h, err
+		}
+		h.Days, f = days, f[1:]
+	}
+	if len(f) != 1 {
+		return h, fmt.Errorf("hours %q: want \"mon-fri 09:00-19:00\"", s)
+	}
+	a, b, ok := strings.Cut(f[0], "-")
+	start, err1 := clock(a)
+	end, err2 := clock(b)
+	if !ok || err1 != nil || err2 != nil || end <= start {
+		return h, fmt.Errorf("hours %q: want HH:MM-HH:MM with start before end", s)
+	}
+	h.Start, h.End = start, end
+	return h, nil
+}
+
+var dayNames = []string{"sun", "mon", "tue", "wed", "thu", "fri", "sat"}
+
+func parseDays(s string) ([]time.Weekday, error) {
+	if s == "all" {
+		return []time.Weekday{0, 1, 2, 3, 4, 5, 6}, nil
+	}
+	a, b, rng := strings.Cut(s, "-")
+	i, j := slices.Index(dayNames, a), slices.Index(dayNames, b)
+	if !rng {
+		j = i
+	}
+	if i < 0 || j < 0 {
+		return nil, fmt.Errorf("days %q: want mon-fri, sat or all", s)
+	}
+	var out []time.Weekday
+	for d := i; ; d = (d + 1) % 7 {
+		out = append(out, time.Weekday(d))
+		if d == j {
+			return out, nil
+		}
+	}
+}
+
+func clock(s string) (int, error) {
+	t, err := time.Parse("15:04", s)
+	if err != nil {
+		return 0, err
+	}
+	return t.Hour()*60 + t.Minute(), nil
+}
+
+// Open says whether t falls in the work hours.
+func (h Hours) Open(t time.Time) bool {
+	m := t.Hour()*60 + t.Minute()
+	return slices.Contains(h.Days, t.Weekday()) && m >= h.Start && m < h.End
+}
+
+// Feed is one hub event feed.
+type Feed struct {
+	StateDir string // local/state: sources and hub-feed.json
+	Now      func() time.Time
+	Hours    Hours
+	PerHour  int // messages per rolling hour (default 12)
+	Burst    int // above this many queued events, one digest (default 3)
+	// Resolve names the live supervisor session (`cdx vision --resolve`).
+	Resolve func() (string, error)
+	// Send delivers text to session as a message from label (`cdx send --from`).
+	Send func(session, label, text string) error
+}
+
+// state is hub-feed.json. mrs.json is refreshed by the serve mrs section (crow-mrs json).
+type state struct {
+	RunsOffset int64          `json:"runs_offset"`
+	Reviews    map[string]int `json:"reviews"`
+	Queue      []Event        `json:"queue"`
+	Sent       []int64        `json:"sent"` // unix seconds of the messages of the last hour
+	LastTarget string         `json:"last_target,omitempty"`
+	LastError  string         `json:"last_error,omitempty"`
+}
+
+// Report says what one pass did.
+type Report struct {
+	Queued    int      `json:"queued"`  // new events this pass
+	Sent      []string `json:"sent"`    // labels delivered
+	Waiting   int      `json:"waiting"` // left in the queue
+	Target    string   `json:"target,omitempty"`
+	Held      string   `json:"held,omitempty"` // why the queue was kept
+	FirstPass bool     `json:"first_pass,omitempty"`
+}
+
+func (f Feed) stateFile() string { return filepath.Join(f.StateDir, "hub-feed.json") }
+
+func (f Feed) load() (state, bool, error) {
+	st := state{Reviews: map[string]int{}}
+	b, err := os.ReadFile(f.stateFile())
+	if errors.Is(err, os.ErrNotExist) {
+		return st, true, nil
+	}
+	if err != nil {
+		return st, false, err
+	}
+	if err := json.Unmarshal(b, &st); err != nil {
+		return state{Reviews: map[string]int{}}, true, nil // a broken file restarts from now
+	}
+	if st.Reviews == nil {
+		st.Reviews = map[string]int{}
+	}
+	return st, false, nil
+}
+
+func (f Feed) save(st state) error {
+	b, err := json.MarshalIndent(st, "", "  ")
+	if err != nil {
+		return err
+	}
+	tmp := f.stateFile() + ".tmp"
+	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, f.stateFile())
+}
+
+// Pass collects new events and delivers what the hours and the rate allow. The first pass
+// (no state file) only sets the cursors: old history never floods the hub.
+func (f Feed) Pass() (Report, error) {
+	now := f.Now()
+	st, first, err := f.load()
+	if err != nil {
+		return Report{}, err
+	}
+	rep := Report{FirstPass: first}
+	runs, off, err := f.runEvents(st.RunsOffset)
+	if err != nil {
+		return rep, err
+	}
+	st.RunsOffset = off
+	reviews := f.reviewEvents(st.Reviews, now)
+	if first {
+		runs, reviews = nil, nil
+	}
+	for _, e := range append(runs, reviews...) {
+		if !slices.ContainsFunc(st.Queue, func(q Event) bool { return q.Key == e.Key }) {
+			st.Queue = append(st.Queue, e)
+			rep.Queued++
+		}
+	}
+	f.deliver(&st, &rep, now)
+	rep.Waiting = len(st.Queue)
+	return rep, f.save(st)
+}
+
+func (f Feed) deliver(st *state, rep *Report, now time.Time) {
+	hour := now.Add(-time.Hour).Unix()
+	st.Sent = slices.DeleteFunc(st.Sent, func(t int64) bool { return t <= hour })
+	switch {
+	case len(st.Queue) == 0:
+		return
+	case !f.Hours.Open(now):
+		rep.Held = "outside work hours"
+		return
+	}
+	perHour := f.PerHour
+	if perHour <= 0 {
+		perHour = 12
+	}
+	room := perHour - len(st.Sent)
+	if room <= 0 {
+		rep.Held = "rate limit"
+		return
+	}
+	target, err := f.Resolve()
+	if err != nil || target == "" {
+		rep.Held = "no supervisor session"
+		if err != nil {
+			st.LastError = err.Error()
+		}
+		return
+	}
+	rep.Target, st.LastTarget = target, target
+	burst := f.Burst
+	if burst == 0 {
+		burst = 3
+	}
+	if len(st.Queue) > burst || len(st.Queue) > room {
+		if err := f.Send(target, label(Batch), digest(st.Queue)); err != nil {
+			rep.Held, st.LastError = "send failed", err.Error()
+			return
+		}
+		st.Sent = append(st.Sent, now.Unix())
+		rep.Sent = append(rep.Sent, label(Batch))
+		st.Queue = nil
+		st.LastError = ""
+		return
+	}
+	for len(st.Queue) > 0 {
+		e := st.Queue[0]
+		if err := f.Send(target, label(e.Kind), e.Text); err != nil {
+			rep.Held, st.LastError = "send failed", err.Error()
+			return
+		}
+		st.Sent = append(st.Sent, now.Unix())
+		rep.Sent = append(rep.Sent, label(e.Kind))
+		st.Queue = st.Queue[1:]
+	}
+	st.LastError = ""
+}
+
+func label(kind string) string { return "crow-core:" + kind }
+
+// Triage is the line every message ends with: where the hub reads how to handle it.
+const Triage = "Triage per runbooks/hub-events.md; owner-only actions still need the owner's OK."
+
+func digest(q []Event) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "%d events:\n", len(q))
+	for _, e := range q {
+		fmt.Fprintf(&b, "- [%s] %s\n", e.Kind, e.Text)
+	}
+	b.WriteString(Triage)
+	return b.String()
+}
+
+type runEvent struct {
+	TS      string         `json:"ts"`
+	Mission string         `json:"mission"`
+	Type    string         `json:"type"`
+	Data    map[string]any `json:"data"`
+}
+
+func str(m map[string]any, k string) string {
+	if v, ok := m[k].(string); ok {
+		return v
+	}
+	if v, ok := m[k].(float64); ok {
+		return fmt.Sprint(v)
+	}
+	return ""
+}
+
+// runEvents reads runs-events.jsonl from off. A file shorter than off was replaced: read it whole.
+func (f Feed) runEvents(off int64) ([]Event, int64, error) {
+	fh, err := os.Open(filepath.Join(f.StateDir, "runs-events.jsonl"))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, 0, nil
+	}
+	if err != nil {
+		return nil, off, err
+	}
+	defer fh.Close()
+	if fi, err := fh.Stat(); err == nil && fi.Size() < off {
+		off = 0
+	}
+	if _, err := fh.Seek(off, io.SeekStart); err != nil {
+		return nil, off, err
+	}
+	var out []Event
+	r := bufio.NewReader(fh)
+	for {
+		line, err := r.ReadBytes('\n')
+		if errors.Is(err, io.EOF) {
+			return out, off, nil // a line without its newline is read next pass
+		}
+		if err != nil {
+			return out, off, err
+		}
+		off += int64(len(line))
+		var ev runEvent
+		if json.Unmarshal(bytes.TrimSpace(line), &ev) != nil || ev.Data == nil {
+			continue
+		}
+		if e, ok := fromRun(ev); ok {
+			out = append(out, e)
+		}
+	}
+}
+
+// fromRun maps a crow-runs event to a hub event. run.running (dispatch), run.stuck (after
+// run.stalled) and the bookkeeping events are not hub events.
+func fromRun(ev runEvent) (Event, bool) {
+	rid := str(ev.Data, "run_id")
+	short := rid[:min(8, len(rid))]
+	proj := str(ev.Data, "project")
+	name := str(ev.Data, "label")
+	if name == "" {
+		name = "run " + short
+	}
+	who := strings.TrimPrefix(proj+": "+name, ": ")
+	e := Event{Project: proj, At: ev.TS}
+	switch ev.Type {
+	case "run.done", "run.failed", "run.budget", "run.stopped":
+		st := strings.TrimPrefix(ev.Type, "run.")
+		e.Kind, e.Key = RunFinished, "run:"+rid+":"+st
+		e.Text = fmt.Sprintf("%s finished %s (run %s). Report: crow runs report %s. %s", who, st, short, short, Triage)
+	case "run.limit":
+		e.Kind, e.Key = Limit, "limit:"+rid
+		e.Text = fmt.Sprintf("%s hit a usage limit (run %s); crow-runs requeues it per its limit policy. %s", who, short, Triage)
+	case "run.signal":
+		idx := str(ev.Data, "index")
+		e.Kind, e.Key = Signal, "signal:"+rid+":"+idx
+		e.Text = fmt.Sprintf("%s raised %s: %s (run %s, still running). %s", who, str(ev.Data, "level"),
+			strings.Join(strings.Fields(str(ev.Data, "text")), " "), short, Triage)
+	case "run.stalled":
+		e.Kind, e.Key = Stall, "stall:"+rid
+		e.Text = fmt.Sprintf("%s stalled (%s) and was stopped (run %s). %s", who, str(ev.Data, "reason"), short, Triage)
+	default:
+		return Event{}, false
+	}
+	return e, true
+}
+
+type mrRow struct {
+	Project  string `json:"project"`
+	Repo     string `json:"repo"`
+	Ref      string `json:"ref"`
+	Title    string `json:"title"`
+	Role     string `json:"role"`
+	URL      string `json:"url"`
+	Open     int    `json:"threads_open"`
+	Resolved int    `json:"threads_resolved"`
+}
+
+// reviewEvents compares the review thread count of each MR the owner authored with the last
+// pass. An MR seen for the first time sets its count without an event. seen is updated.
+func (f Feed) reviewEvents(seen map[string]int, now time.Time) []Event {
+	b, err := os.ReadFile(filepath.Join(f.StateDir, "mrs.json"))
+	if err != nil {
+		return nil
+	}
+	var doc struct {
+		MRs []mrRow `json:"mrs"`
+	}
+	if json.Unmarshal(b, &doc) != nil {
+		return nil
+	}
+	var out []Event
+	live := map[string]bool{}
+	for _, m := range doc.MRs {
+		if m.Role != "AUTHOR" {
+			continue
+		}
+		key := m.Repo + m.Ref
+		live[key] = true
+		n := m.Open + m.Resolved
+		prev, ok := seen[key]
+		seen[key] = n
+		if !ok || n <= prev {
+			continue
+		}
+		word := "thread"
+		if n-prev > 1 {
+			word = "threads"
+		}
+		out = append(out, Event{Kind: Review, Key: fmt.Sprintf("review:%s:%d", key, n), Project: m.Project,
+			At: now.Format(time.RFC3339),
+			Text: fmt.Sprintf("%d new review %s on your MR %s %s \"%s\" (%d open). Fix with the review-threads skill in a %s session. %s",
+				n-prev, word, m.Project, m.Ref, m.Title, m.Open, m.Project, Triage)})
+	}
+	for k := range seen {
+		if !live[k] {
+			delete(seen, k) // merged or closed
+		}
+	}
+	return out
+}
+
+// CdxResolve runs `cdx vision --resolve`.
+func CdxResolve() (string, error) {
+	out, err := exec.Command("cdx", "vision", "--resolve").Output()
+	if err != nil {
+		return "", fmt.Errorf("cdx vision --resolve: %v", err)
+	}
+	return strings.TrimSpace(string(out)), nil
+}
+
+// CdxSend runs `cdx send <session> --from <label> --stdin` with text on stdin.
+func CdxSend(session, label, text string) error {
+	cmd := exec.Command("cdx", "send", session, "--from", label, "--stdin")
+	cmd.Stdin = strings.NewReader(text)
+	var out bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &out
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("cdx send: %v: %s", err, strings.TrimSpace(out.String()))
+	}
+	return nil
+}

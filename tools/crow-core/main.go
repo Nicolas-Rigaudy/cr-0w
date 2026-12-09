@@ -49,6 +49,10 @@ const usage = `usage: crow-core <command>
   ask show|cancel <id> [--json]         ask list [--all] [--json]
   tick [--json]     finish the mission runs that ended, then start queued missions through
                     crow-runs (oldest first, CROW_MAX_RUNS at once, default 2)
+  hub-feed [--dry-run] [--json]
+                    one pass of the hub event feed: new run, signal, stall, limit and review
+                    events go to the cdx vision session as crow-core:<event> messages (serve
+                    runs it after every tick; CROW_HUB_HOURS, CROW_HUB_PER_HOUR, CROW_HUB_FEED=0)
   serve             run the HTTP service: /api read routes and the Nest app, on the loopback
                     port tailscale serve proxies to (owner login or core token required) and a unix socket
   install           write and start the crow-core systemd user unit, point tailscale serve at it
@@ -93,6 +97,9 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	}
 	if cmd == "mcp" {
 		return mcpServe(cfg.Serve.Socket, stdin, stdout)
+	}
+	if cmd == "hub-feed" {
+		return hubFeedCmd(cfg.Home, rest, stdout)
 	}
 	kinds := project.KindDirs(cfg.Kinds, cfg.Overrides)
 	s, err := store.Open(cfg.Store, cfg.Missions, kinds)

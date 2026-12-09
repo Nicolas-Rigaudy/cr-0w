@@ -427,11 +427,12 @@ def log_event(rec, etype, data):
 
 def record_run(rec, state):
     """Record a run in its linked Logics doc. A warning at most: it never fails a dispatch or a notify.
-    Work repos keep Logics local and git-ignored, so worktrees lack it: record in the main checkout."""
+    Work repos keep Logics local and git-ignored, so worktrees lack it: record in the main checkout.
+    The event is logged for every run, linked or not: the hub feed (crow-core hub-feed) reads it."""
+    log_event(rec, "run." + state, {"label": rec.get("label"), "state": state})
     ref = rec.get("logics_ref")
     if not ref:
         return
-    log_event(rec, "run." + state, {"label": rec.get("label"), "state": state})
     try:
         proj = next((p for p in REG["projects"] if p["name"] == rec.get("project")), {})
         cwd = rec["cwd"]

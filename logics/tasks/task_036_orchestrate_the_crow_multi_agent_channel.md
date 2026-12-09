@@ -61,7 +61,7 @@
 - request-AC1 -> `item_334_send_to_sessions_through_the_cdx_channel`. Proof deferred to slice closeout.
 - request-AC2 -> `item_335_agent_state_from_cdx_agents`. Proof: implemented in 6c007e4 and 7278434; validated with `python -m pytest -q tests/test_cdx_agent_state.py` and `go test ./...` in crow-deck and crow-core.
 - request-AC3 -> `item_336_run_signals_and_stalls_in_the_inbox`. Proof deferred to slice closeout.
-- request-AC5 -> `item_337_hub_session_as_the_supervisor_that_receives_events`. Proof deferred to slice closeout.
+- request-AC5 -> `item_337_hub_session_as_the_supervisor_that_receives_events`. Proof deferred to slice closeout. Built on branch `item-337-supervisor` (unmerged): crow-core hub-feed + cdx vision at hub launch; evidence in item_337 AC Traceability.
 - request-AC6 -> `item_338_hub_and_repo_sessions_talk_both_ways`. Proof deferred to slice closeout.
 - request-AC7 -> `item_339_hub_restarts_itself_through_cdx_automatic_handoff`. Proof deferred to slice closeout.
 - request-AC2 -> `item_342_account_picks_trust_only_fresh_quota`. Proof deferred to slice closeout.

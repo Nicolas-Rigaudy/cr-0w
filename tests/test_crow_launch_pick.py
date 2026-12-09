@@ -295,7 +295,10 @@ def test_the_hub_passes_the_hub_scope(hub, fake, tmp_path):
     set_state([row("main", 0), row("spare"), row("shared")])
     r = run(hub, "crow", "hub", env=env)
     assert r.returncode == 0, r.stderr
-    assert launches()[0]["argv"][0] == "spare" and "scope hub" in r.stderr
+    calls = launches()
+    # the hub becomes the cdx vision holder before it starts (item_337)
+    assert calls[0]["argv"][:3] == ["vision", "--set", "spare"]
+    assert calls[1]["argv"][0] == "spare" and "scope hub" in r.stderr
 
 
 def test_an_explicit_account_beats_the_scope(hub, fake, tmp_path):
@@ -310,7 +313,7 @@ def test_the_hub_keeps_the_default_without_scopes(hub, fake):
     env, set_state, launches = fake
     set_state([row("main"), row("spare", 90)])
     assert run(hub, "crow", "hub", env=env).returncode == 0
-    assert launches()[0]["argv"][0] == "main"
+    assert [c["argv"][0] for c in launches()] == ["vision", "main"]
 
 
 def test_the_account_flag_forces_the_calling_sessions_own_account(hub, fake):

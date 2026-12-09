@@ -8,7 +8,8 @@ owner's remote chat. Any non-empty label is another agent.
 
 Label scheme (what crow senders pass to `--from`):
   crow                  the hub and crow scripts
-  crow-core:<event>     crow-core pushing an event (run-finished, signal, stall, limit, review)
+  crow-core:<event>     crow-core pushing an event (run-finished, signal, stall, limit, review;
+                        batch = several at once), see runbooks/hub-events.md
   <project>             a repo session, by its registry name
 The owner's own messages (Nest chat, remote chat) carry no label.
 
