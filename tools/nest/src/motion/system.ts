@@ -227,6 +227,7 @@ function enter(pieces: HTMLElement[], area: DOMRect, th: Th, at: number, root: H
   lateUntil = performance.now() + at + 3500
   watchLate(root, th)
   watchRows(root)
+  watchTags(root)
   const { slot, n } = rowSlots(pieces)
   const set = new Set(pieces)
   if (th === 'gundam') {
@@ -489,6 +490,70 @@ function watchRows(root: HTMLElement) {
   rowObs = obs
   // Rows are known once the entry is over.
   window.setTimeout(() => snapshot(root), Math.max(0, lateUntil - performance.now()))
+}
+
+// ---- status change ----
+// Lab G1/G2 (a run ends, its mark lands): a status tag that changes word or tone replays the mark. A tag is a
+// small box with a look holding one short word (LATE, READY, OPEN). gundam drafts the plate along x then
+// drops it along y on the servo, cyber glitches in with a flash, modern draws it in from the left.
+let tagObs: MutationObserver | null = null
+let tags = new WeakMap<Element, string>()
+const tagKey = (el: HTMLElement) => `${el.textContent?.trim()}|${el.className}`
+
+function tagOf(n: Node | null): HTMLElement | null {
+  let e: Element | null = n instanceof Element ? n : n?.parentElement ?? null
+  for (let i = 0; e && i < 3; i++, e = e.parentElement) {
+    if (!(e instanceof HTMLElement) || e.closest('.mx-row-ghost')) return null
+    const t = e.textContent?.trim() ?? ''
+    if (t.length > 16 || !/^[A-Za-z][A-Za-z ·-]*$/.test(t)) return null
+    if (e.offsetHeight > 32 || e.offsetWidth > 180) return null
+    if (hasLook(getComputedStyle(e))) return e
+  }
+  return null
+}
+
+function markTag(el: HTMLElement, th: Th) {
+  if (th === 'gundam') {
+    el.animate([
+      { clipPath: 'inset(0 100% calc(100% - 2px) 0)', easing: SERVO },
+      { clipPath: 'inset(0 0 calc(100% - 2px) 0)', offset: 0.5, easing: SERVO },
+      { clipPath: 'inset(0 0 0 0)' },
+    ], { duration: 600 })
+  } else if (th === 'cyber') {
+    el.animate([
+      { transform: 'translateX(-8px)', clipPath: 'inset(0 0 60% 0)', opacity: 0.4, filter: 'brightness(2.4)' },
+      { transform: 'translateX(5px)', clipPath: 'inset(40% 0 0 0)', opacity: 1, filter: 'brightness(2.4)', offset: 0.3 },
+      { transform: 'translateX(-2px)', clipPath: 'inset(0 0 20% 0)', filter: 'brightness(1.6)', offset: 0.6 },
+      { transform: 'none', clipPath: 'inset(0 0 0 0)', filter: 'none' },
+    ], { duration: 450, easing: 'steps(2)' })
+  } else {
+    const r = getComputedStyle(el).borderRadius
+    el.animate([{ clipPath: `inset(0 100% 0 0 round ${r})` }, { clipPath: `inset(0 0 0 0 round ${r})` }], { duration: 600, easing: 'ease-out' })
+  }
+}
+
+function watchTags(root: HTMLElement) {
+  tagObs?.disconnect()
+  tags = new WeakMap()
+  const seen = () => root.querySelectorAll<HTMLElement>('*').forEach((e) => { const t = tagOf(e.firstChild ?? e); if (t === e) tags.set(e, tagKey(e)) })
+  const obs = new MutationObserver((recs) => {
+    if (changing || performance.now() < lateUntil || !root.isConnected) return
+    const hit = new Set<HTMLElement>()
+    for (const r of recs) { const t = tagOf(r.target); if (t) hit.add(t) }
+    const th = theme()
+    let any = false
+    for (const t of hit) {
+      const was = tags.get(t), now = tagKey(t)
+      tags.set(t, now)
+      if (was === undefined || was === now) continue
+      markTag(t, th)
+      any = true
+    }
+    if (any) handOver()
+  })
+  obs.observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] })
+  tagObs = obs
+  window.setTimeout(seen, Math.max(0, lateUntil - performance.now()))
 }
 
 // ---- card open ----

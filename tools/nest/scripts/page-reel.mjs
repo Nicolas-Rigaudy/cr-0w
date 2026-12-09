@@ -4,8 +4,8 @@
 // Writes <out dir>/<clip>-<theme>.webp (animated), .gif and -timeline.json (checked by motion-check.mjs).
 // --clips=rows records list rows on Inbox once the entry is over: a row jumps to the top (rows-move), then a
 // new row arrives at the top (rows-new). --clips=card opens a sheet from a project card and closes it
-// (card-open, card-close).
-// Usage: node scripts/page-reel.mjs <out dir> [--themes=gundam,cyber,modern] [--size=laptop|cover] [--clips=entry,change,rows,card]
+// (card-open, card-close). --clips=status turns a project's health tag to TRACK (status).
+// Usage: node scripts/page-reel.mjs <out dir> [--themes=gundam,cyber,modern] [--size=laptop|cover] [--clips=entry,change,rows,card,status]
 import { spawn, execFileSync } from 'node:child_process'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -113,6 +113,15 @@ try {
       await page.keyboard.press('Escape')
       await page.waitForTimeout(50)
       await seekAll(page, `card-close-${SIZE}-${theme}`)
+    }
+    if (CLIPS.includes('status')) {
+      await page.goto(`${base}/projects`)
+      await page.waitForFunction(() => globalThis.__nestMotion, null, { timeout: 15000 })
+      await page.evaluate(() => { for (const a of globalThis.__nestMotion.anims) { if (Number.isFinite(a.effect?.getComputedTiming().endTime)) a.finish(); else a.play() } globalThis.__nestMotion = undefined })
+      await page.waitForTimeout(4500)
+      // The first project's health tag goes from its value to TRACK.
+      await page.evaluate(() => { const t = document.querySelector('#main .ptag'); t.className = 'ptag c-d'; t.textContent = 'TRACK' })
+      await seekAll(page, `status-${SIZE}-${theme}`)
     }
     await ctx.close()
   }
