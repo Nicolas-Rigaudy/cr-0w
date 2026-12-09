@@ -793,6 +793,9 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
 .ibx .irow.on { background: var(--accent-soft); border-left-color: var(--accent); }
 .ibx .irow:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .ibx .irow.done { cursor: default; background: none; border: 1px dashed var(--line); color: var(--dim); }
+:where(.ibx) .irow:not(.on):hover { background: color-mix(in srgb, var(--fg) 8%, var(--row)); }
+.ibx button.irow.done { cursor: pointer; }
+:where(.ibx) button.irow.done:not(.on):hover { background: color-mix(in srgb, var(--fg) 6%, transparent); }
 .ibx .irow .ic { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border-radius: 8px; background: var(--well); color: var(--c-n); }
 .ibx .irow .ic.k-review { color: var(--accent); }
 .ibx .irow .ic.k-approval, .ibx .irow .ic.k-done { color: var(--c-d); }

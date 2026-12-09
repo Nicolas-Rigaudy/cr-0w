@@ -634,10 +634,10 @@
   min-height: 52px; padding: 6px 10px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; color: var(--fg);
 }
 [data-theme='gundam'] .ib-g .alist > .irow:first-child { border-top: 0; }
-[data-theme='gundam'] .ib-g .irow:hover { background: var(--row); }
-[data-theme='gundam'] .ib-g .irow.on { background: var(--accent-soft); }
+/* Every row opens (answered asks read only, 4accf1a), so every row takes the hover tint. */
+[data-theme='gundam'] .ib-g .irow:hover, [data-theme='gundam'] .ib-g button.irow.done:hover { background: var(--line); }
 [data-theme='gundam'] .ib-g .irow.done { color: var(--fg); }
-[data-theme='gundam'] .ib-g .irow.done:hover { background: none; }
+[data-theme='gundam'] .ib-g .irow.on, [data-theme='gundam'] .ib-g .irow.on:hover { background: var(--accent-soft); }
 [data-theme='gundam'] .ib-g .irow:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 [data-theme='gundam'] .ib-g .irow .t b { font: 600 15px / 1.3 var(--font-body); color: var(--fg); }
 [data-theme='gundam'] .ib-g .irow.done .t b { font-weight: 500; }
