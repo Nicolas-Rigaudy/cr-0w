@@ -9,6 +9,7 @@
 // Preview only (owner rule: no motion live without an OK): ?motion=preview turns it on for this browser,
 // ?motion=off turns it off. Reduced motion always wins.
 import { flushSync } from 'react-dom'
+import { startLiving } from './living'
 
 export const SERVO = 'cubic-bezier(.55, 0, .12, 1.22)'
 const SOFT = 'cubic-bezier(.2, .8, .2, 1)'
@@ -466,7 +467,7 @@ export function pageEntered(ready: boolean) {
   if (!entered) {
     entered = true
     const app = main.parentElement as HTMLElement
-    whenQuiet(app, () => { const th = theme(); const lock = planLock(main, th); enter(piecesOf([app], 56), app.getBoundingClientRect(), th, 0, app); lock?.(entryEnd()); handOver() })
+    whenQuiet(app, () => { const th = theme(); const lock = planLock(main, th); enter(piecesOf([app], 56), app.getBoundingClientRect(), th, 0, app); lock?.(entryEnd()); startLiving(main, needTarget, hasLook, (m) => piecesOf([m])); handOver() })
     return
   }
   if (!changing) return

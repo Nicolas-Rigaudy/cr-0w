@@ -5,8 +5,8 @@
 // --clips=rows records list rows on Inbox once the entry is over: a row jumps to the top (rows-move), then a
 // new row arrives at the top (rows-new). --clips=card opens a sheet from a project card and closes it
 // (card-open, card-close). --clips=status turns a project's health tag to TRACK (status). --clips=lock records
-// the Inbox first load through the target lock (lock).
-// Usage: node scripts/page-reel.mjs <out dir> [--themes=gundam,cyber,modern] [--size=laptop|cover] [--clips=entry,change,rows,card,status,lock]
+// the Inbox first load through the target lock (lock). --clips=living records 6 s of the living background on a page (--page=home).
+// Usage: node scripts/page-reel.mjs <out dir> [--themes=gundam,cyber,modern] [--size=laptop|cover] [--clips=entry,change,rows,card,status,lock,living]
 import { spawn, execFileSync } from 'node:child_process'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -18,6 +18,7 @@ const opt = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) ?? `=${d}`).spl
 const THEMES = opt('themes', 'gundam,cyber,modern').split(',')
 const SIZE = opt('size', 'laptop')
 const CLIPS = opt('clips', 'entry,change').split(',')
+const LIVE = opt('page', 'home'), LIVE_PATH = LIVE === 'home' ? '' : LIVE
 const [vw, vh, dpr] = SIZE === 'cover' ? [368, 812, 2] : [1440, 900, 1]
 const PORT = 4398, FPS = 30, HOLD = 1.0
 const root = new URL('..', import.meta.url).pathname
@@ -28,7 +29,7 @@ for (let i = 0; i < 80; i++) { try { await fetch(base); break } catch { await ne
 const browser = await chromium.launch({ headless: true, args: ['--use-angle=gl', '--enable-gpu', '--ignore-gpu-blocklist'] })
 const frame = (tmp, i) => join(tmp, `f${String(i).padStart(4, '0')}.png`)
 
-async function seekAll(page, name) {
+async function seekAll(page, name, len) {
   await page.waitForFunction(() => globalThis.__nestMotion, null, { timeout: 15000 })
   // Owner rule: clips are shown in dark mode. Stop rather than record a light clip.
   const mode = await page.evaluate(() => document.documentElement.dataset.mode)
@@ -36,7 +37,7 @@ async function seekAll(page, name) {
   const end = await page.evaluate(() => {
     const ends = globalThis.__nestMotion.anims.map((a) => a.effect?.getComputedTiming().endTime ?? 0).filter((e) => Number.isFinite(e))
     return Math.max(0, ...ends)
-  })
+  }).then((e) => len ?? e)
   const tmp = join(TMP, name); rmSync(tmp, { recursive: true, force: true }); mkdirSync(tmp, { recursive: true })
   // Timeline of every animation (target, rect, timing, keyframes) for scripts/motion-check.mjs.
   const timeline = await page.evaluate(() => globalThis.__nestMotion.anims.map((a) => {
@@ -55,7 +56,7 @@ async function seekAll(page, name) {
   for (let i = 0; i <= n; i++) {
     const t = Math.min(end, (i * 1000) / FPS)
     await page.evaluate((t) => new Promise((r) => {
-      for (const a of globalThis.__nestMotion.anims) { const end = a.effect?.getComputedTiming().endTime; if (!Number.isFinite(end) || a.playState === 'finished') continue; if (t >= end) a.finish(); else a.currentTime = t }
+      for (const a of globalThis.__nestMotion.anims) { const end = a.effect?.getComputedTiming().endTime; if (!Number.isFinite(end)) { a.currentTime = t; continue } if (a.playState === 'finished') continue; if (t >= end) a.finish(); else a.currentTime = t }
       requestAnimationFrame(() => requestAnimationFrame(r))
     }), t)
     await page.screenshot({ path: frame(tmp, i), scale: 'device' })
@@ -119,6 +120,14 @@ try {
       // Inbox first load: the entry, then the reticle hunts and locks onto the first row to answer.
       await page.goto(`${base}/inbox`)
       await seekAll(page, `lock-${SIZE}-${theme}`)
+    }
+    if (CLIPS.includes('living')) {
+      // A page (--page, default home) once the entry and the lock are over: the background alone, 6 s.
+      await page.goto(`${base}/${LIVE_PATH}`)
+      await page.waitForFunction(() => globalThis.__nestMotion, null, { timeout: 15000 })
+      await page.evaluate(() => { for (const a of globalThis.__nestMotion.anims) { if (Number.isFinite(a.effect?.getComputedTiming().endTime)) a.finish() } globalThis.__nestMotion = { anims: document.getAnimations().filter((a) => !Number.isFinite(a.effect?.getComputedTiming().endTime)) }; for (const a of globalThis.__nestMotion.anims) { a.pause(); a.currentTime = 0 } })
+      await page.waitForTimeout(400)
+      await seekAll(page, `living-${LIVE}-${SIZE}-${theme}`, 6000)
     }
     if (CLIPS.includes('status')) {
       await page.goto(`${base}/projects`)
