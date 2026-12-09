@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { useFreeZoom } from './useFreeZoom'
 
-// Full-screen pop-up for one image (item_356, free zoom since item_395): the wheel or a pinch
+// Large pop-up for one image over a dimmed page (item_356, free zoom since item_395): the wheel or a pinch
 // zooms around the pointer, a drag pans, Reset returns to fit. Esc or ✕ closes.
 export function ImageViewer({ src, name, onClose }: { src: string; name: string; onClose: () => void }) {
   const z = useFreeZoom(src)
@@ -14,6 +14,8 @@ export function ImageViewer({ src, name, onClose }: { src: string; name: string;
     return () => window.removeEventListener('keydown', key, true)
   }, [onClose])
   return createPortal(
+    <>
+    <div className="imgv-scrim" onClick={onClose} aria-hidden="true" />
     <div className="imgv bz" role="dialog" aria-modal="true" aria-label={`Image ${name}`}>
       <div className="imgv-bar">
         <button type="button" className="btn imgv-x" onClick={onClose} aria-label="Close">✕</button>
@@ -31,7 +33,8 @@ export function ImageViewer({ src, name, onClose }: { src: string; name: string;
           <img key={src} src={src} alt={name} draggable={false} onLoad={z.onLoad} style={z.style} />
         </div>
       </div>
-    </div>,
+    </div>
+    </>,
     document.body,
   )
 }
