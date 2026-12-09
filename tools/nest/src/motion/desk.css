@@ -183,3 +183,35 @@
     radial-gradient(ellipse 60% 40% at 30% 0%, color-mix(in srgb, var(--c-w) calc(var(--dk-live, 0) * 14%), transparent), transparent),
     radial-gradient(ellipse 60% 40% at 70% 100%, color-mix(in srgb, var(--c-n) calc(var(--dk-ask, 0) * 14%), transparent), transparent);
 }
+
+/* ==== Step 4 · header and rail ==== */
+
+/* ---- pin 12 · nav badges roll; the +n flag stays in the Desk panes ---- */
+.badge-t .dk-plus { display: none; }
+.badge-t .dk-roll { vertical-align: top; }
+
+/* ---- pin 19 · quota gauge eases to its new level; ticks at 75, 85 and 95% used ---- */
+.acct .gb { position: relative; }
+.acct .gb::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background:
+    linear-gradient(90deg, transparent calc(25% - 1px), color-mix(in srgb, var(--fg) 55%, transparent) 0 25%, transparent 0),
+    linear-gradient(90deg, transparent calc(15% - 1px), color-mix(in srgb, var(--fg) 55%, transparent) 0 15%, transparent 0),
+    linear-gradient(90deg, transparent calc(5% - 1px), color-mix(in srgb, var(--fg) 55%, transparent) 0 5%, transparent 0);
+}
+[data-motion="live"] .acct .gb i { transition: width .9s var(--soft); }
+[data-theme="gundam"][data-motion="live"] .acct .gb i { transition: width .6s steps(3); }
+
+/* ---- pin 20 · heartbeat: one blip on the clock per poll ---- */
+.clock { position: relative; }
+.clock .dk-hb { position: absolute; right: -7px; top: 50%; width: 4px; height: 4px; margin-top: -2px; border-radius: 50%; background: var(--c-d); opacity: 0; }
+[data-theme="gundam"] .clock .dk-hb { border-radius: 0; }
+[data-motion="live"] .clock .dk-hb { animation: dk-hb .9s ease-out; }
+[data-theme="gundam"][data-motion="live"] .clock .dk-hb { animation: dk-hb .9s steps(3); }
+@keyframes dk-hb { 0% { opacity: 1; box-shadow: 0 0 0 0 var(--c-d); } 100% { opacity: 0; box-shadow: 0 0 0 5px transparent; } }
+
+/* ---- pin 23 · the rail diamond settles once on each mood change ---- */
+[data-motion="live"] .b-rail .dia { animation: dk-settle .5s var(--soft); }
+[data-theme="gundam"][data-motion="live"] .b-rail .dia { animation: dk-settle .5s var(--servo); }
+[data-theme="cyber"][data-motion="live"] .b-rail .dia { animation: dk-flick .4s linear; }
+@keyframes dk-settle { 0% { scale: 1.8; opacity: .3; } 100% { scale: 1; opacity: 1; } }

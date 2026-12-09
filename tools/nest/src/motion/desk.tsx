@@ -2,7 +2,6 @@
 // Every effect runs on a real signal of the feed. CSS keys each rule on
 // <html data-motion="live">, so prefers-reduced-motion and the calm setting keep Desk still.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { useMedia } from '../ui/useMedia'
 import type { Agent } from '../data/live'
 import type { Draw } from './loop'
 import { Scene } from './Effects'
@@ -18,9 +17,22 @@ const calm = () => {
   try { return localStorage.getItem(CALM_KEY) === 'calm' } catch { return false }
 }
 
+// prefers-reduced-motion, false on the server render (the Shell renders there in tests).
+function useReduced() {
+  const [on, setOn] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.(REDUCED).matches)
+  useEffect(() => {
+    const mq = window.matchMedia?.(REDUCED)
+    if (!mq) return
+    const f = () => setOn(mq.matches)
+    mq.addEventListener('change', f)
+    return () => mq.removeEventListener('change', f)
+  }, [])
+  return on
+}
+
 // True when motion must stay still. Writes the level on <html> before paint.
 export function useMotion(): boolean {
-  const still = useMedia(REDUCED) || calm()
+  const still = useReduced() || calm()
   useLayoutEffect(() => { document.documentElement.dataset.motion = still ? 'still' : 'live' }, [still])
   return still
 }

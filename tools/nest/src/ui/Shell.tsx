@@ -12,6 +12,7 @@ import { barTab, hiddenTabs, SETTINGS } from './tabs'
 import { ALL_TABS, NAV, splitBar } from '../modules/nav'
 import { themes } from 'virtual:nest-modules'
 import { nextScope, scopeChip, type ScopeMode } from '../data/scope'
+import { Tick, useMotion } from '../motion/desk'
 import { MODES, paintTheme, setMode, setTheme, useMode, useTheme, watchSystemMode } from './theme'
 
 // Themes are token files (item_267): the built-in ones and those of on bricks, in that order.
@@ -97,6 +98,8 @@ interface ShellProps { active: TabKey; snap: Snapshot | null; scope: ScopeMode; 
 
 export function Shell({ active, snap, scope, setScope, rail, badge, children }: ShellProps) {
   const theme = useThemeCycle()
+  // Motion level for the header and rail (item_405 pins 12, 19, 20, 23).
+  useMotion()
   const b = badges(snap)
   const c = snap ? homeCounts(snap) : null
   // Account gauges (laptop), allowed accounts only: 5h left as bar and number, week in the
@@ -116,7 +119,7 @@ export function Shell({ active, snap, scope, setScope, rail, badge, children }: 
           {pills.map((t) => (
             <Link key={t.key} href={t.path} resume={t.key !== active} className="pill" aria-current={t.key === active ? 'page' : undefined}>
               {t.label}
-              {b[t.key]?.n ? <span className={`badge-t num${b[t.key]!.failed ? ' f' : ''}`}>{b[t.key]!.n}</span> : null}
+              {b[t.key]?.n ? <Tick cls={`badge-t num${b[t.key]!.failed ? ' f' : ''}`} n={b[t.key]!.n} /> : null}
             </Link>
           ))}
         </nav>
@@ -146,7 +149,7 @@ export function Shell({ active, snap, scope, setScope, rail, badge, children }: 
         {snap?.newBuild && (
           <button type="button" className="chip build-chip" onClick={() => location.reload()}>new build ready · reload</button>
         )}
-        {snap && <span className="clock"><span className="short">{time(snap.now)}</span><span className="long">{headerClock(snap.now, theme === 'cyber')}</span></span>}
+        {snap && <span className="clock"><span className="short">{time(snap.now)}</span><span className="long">{headerClock(snap.now, theme === 'cyber')}</span><i key={snap.synced?.getTime() ?? 0} className="dk-hb" aria-hidden="true" /></span>}
         <ThemeMenu theme={theme} />
         <Link href="/settings" className="icon-btn set-ic" aria-label="Settings" title="Settings" aria-current={active === SETTINGS ? 'page' : undefined}>
           <TabIcon>{SETTINGS_ICON}</TabIcon>
