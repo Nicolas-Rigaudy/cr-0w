@@ -1,11 +1,11 @@
 ## item_385_supervisor_sweep_every_30_minutes_in_work_hours - Supervisor sweep every 30 minutes in work hours
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 95
 > Confidence: 90
 > Progress: 85%
-> Branch: item-385-sweep (not merged to main)
+> Branch: merged to main (392b5da, 2026-12-09); sweep routine installed
 > Complexity: Medium
 > Theme: automation
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -63,5 +63,5 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-09T12:30:25.338590+00:00 | cdx | 68668459eade4e32bd8c6781a44f5f71 | supervisor sweep every 30 min (item_385) | running |  |  |
-| 2026-12-09 | cdx | 68668459eade4e32bd8c6781a44f5f71 | built on branch item-385-sweep | done (not merged) |  | crow-sweep, hub feed sweep source, tests pass (8 py, go hubfeed) |
+| 2026-12-09T12:37:13+00:00 | cdx | 68668459eade4e32bd8c6781a44f5f71 | built on branch item-385-sweep | succeeded |  | crow-sweep, hub feed sweep source, tests pass (8 py, go hubfeed) |
 
