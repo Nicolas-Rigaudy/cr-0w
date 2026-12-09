@@ -65,4 +65,5 @@
 - Shared primitives (preview only): list rows (c7248e2, W5 reorder + W1 new row, asks 20261209-115110-*) and card open (44472aa, W4 container transform for sheets and dialogs, asks 20261209-115948-*). Reels: `page-reel.mjs --clips=rows|card`. Status change (dbfaeab, G1/G2 mark on any tag that changes, asks 20261209-120206-*). Verdicts 2026-12-09: card open and status change Keep on all three themes; list rows Keep on cyber and modern. Gundam rows v1 "lacking compared to the render"; v2 (1d26f76) frames moving rows and makes the mover a solid part, ask 20261209-122147-e53b3b: Keep. All three shared primitives approved on every theme, still behind `?motion=preview`.
 - Target lock (W3, 3dba808, preview only): reticle hunts and locks on the first need of a page once per load. Asks 20261209-133757-*: Keep on all three (2026-12-09).
 - Living background (W7, 906eb1c, preview only): canvas under the content, effects around the work and need panels, gutters only. Asks 20261209-135813-* (one per theme), waiting.
-- Left: default on after OK, calm setting.
+- Calm mode (5bcaaf1): Settings, Look, Motion On / Calm per browser; reduced motion still wins (AC2).
+- Left: default on after the owner's OK.
