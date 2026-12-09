@@ -36,3 +36,112 @@
 @keyframes dk-raster { 0% { clip-path: inset(0 0 100% 0); opacity: 1; } 60% { clip-path: inset(0); opacity: 1; } 70% { opacity: .3; } 80% { opacity: 1; } 88% { opacity: .5; } 100% { clip-path: inset(0); opacity: 1; } }
 /* modern: fade and rise. */
 @keyframes dk-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+/* ---- rows: anchors for row overlays ---- */
+.dk .mrow.unit { position: relative; }
+.dk .mrow.unit > .st { display: inline-flex; align-items: center; gap: 6px; }
+
+/* ---- pin 10 · new row lands at the top of its pane ---- */
+[data-motion="live"] .dk .mrow.dk-new { animation: dk-rise .5s var(--soft) backwards; }
+[data-theme="gundam"][data-motion="live"] .dk .mrow.dk-new { animation: dk-plot .5s var(--servo) backwards; }
+[data-theme="cyber"][data-motion="live"] .dk .mrow.dk-new { animation: dk-raster .45s linear backwards; }
+
+/* ---- pin 9 · the travelling copy of a row that changed pane, pin 11 · launch packet ---- */
+.dk .dk-ghost { box-shadow: 0 6px 18px color-mix(in srgb, #000 35%, transparent); background: var(--row, var(--panel, transparent)); opacity: .95; }
+.dk .dk-packet { display: block; background: var(--c-w); box-shadow: 0 0 10px var(--c-w); }
+[data-theme="modern"] .dk .dk-packet { border-radius: 50%; }
+[data-theme="cyber"] .dk .dk-packet { box-shadow: 0 0 6px var(--c-w), 0 0 16px var(--c-w); }
+
+/* ---- pin 3 · target lock on the oldest waiting row, then the beacon takes over ---- */
+.dk .mrow.dk-lock::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; border: 1px solid var(--c-n);
+  animation: dk-lockon .5s var(--soft) both, dk-out .4s .9s ease-in forwards;
+}
+[data-theme="gundam"] .dk .mrow.dk-lock::after {
+  border: 0; animation: dk-lockon .5s var(--servo) both, dk-out .3s .95s steps(2) forwards;
+  background:
+    linear-gradient(var(--c-n), var(--c-n)) left top / 10px 2px no-repeat, linear-gradient(var(--c-n), var(--c-n)) left top / 2px 10px no-repeat,
+    linear-gradient(var(--c-n), var(--c-n)) right top / 10px 2px no-repeat, linear-gradient(var(--c-n), var(--c-n)) right top / 2px 10px no-repeat,
+    linear-gradient(var(--c-n), var(--c-n)) left bottom / 10px 2px no-repeat, linear-gradient(var(--c-n), var(--c-n)) left bottom / 2px 10px no-repeat,
+    linear-gradient(var(--c-n), var(--c-n)) right bottom / 10px 2px no-repeat, linear-gradient(var(--c-n), var(--c-n)) right bottom / 2px 10px no-repeat;
+}
+[data-theme="modern"] .dk .mrow.dk-lock::after { border-radius: var(--r-row); border-width: 2px; }
+[data-motion="still"] .dk .mrow.dk-lock::after { display: none; }
+@keyframes dk-lockon { from { inset: -14px -24px; opacity: 0; } to { inset: 0; opacity: 1; } }
+@keyframes dk-out { to { opacity: 0; } }
+
+/* ---- pin 4 · needs beacon: the one loop, faster with the wait age (--beat) ---- */
+[data-motion="live"] .dk .mrow.unit.needs > .ki { animation: dk-beacon var(--beat, 2.4s) ease-in-out infinite; }
+[data-theme="gundam"][data-motion="live"] .dk .mrow.unit.needs > .ki { animation: dk-lamp var(--beat, 2.4s) steps(1) infinite; }
+@keyframes dk-beacon { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c-n) 55%, transparent); } 60% { box-shadow: 0 0 0 7px transparent; } }
+/* gundam: a lamp that switches, the box keeps its size. */
+@keyframes dk-lamp { 0%, 55% { box-shadow: 0 0 0 1px var(--c-n), 0 0 8px color-mix(in srgb, var(--c-n) 60%, transparent); } 56%, 100% { box-shadow: none; } }
+
+/* ---- pin 5 · fault: a row turns failed ---- */
+.dk .mrow.dk-fault::after { content: ''; position: absolute; inset: 0; pointer-events: none; }
+[data-motion="live"] .dk .mrow.dk-fault::after { box-shadow: inset 0 0 0 1px var(--c-f), 0 0 16px color-mix(in srgb, var(--c-f) 50%, transparent); animation: dk-out .9s .4s ease-in forwards; }
+[data-theme="gundam"][data-motion="live"] .dk .mrow.dk-fault::after {
+  box-shadow: inset 0 0 0 1px var(--c-f);
+  background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--c-f) 30%, transparent) 0 6px, transparent 6px 12px);
+  animation: dk-blink3 1.2s steps(1) forwards;
+}
+[data-theme="cyber"][data-motion="live"] .dk .mrow.dk-fault { animation: dk-glitch .45s linear; }
+@keyframes dk-blink3 { 0%, 33%, 66% { opacity: 1; } 16%, 50%, 83% { opacity: 0; } 100% { opacity: 0; } }
+@keyframes dk-glitch { 0% { transform: translateX(-6px); clip-path: inset(0 0 55% 0); } 30% { transform: translateX(4px); clip-path: inset(45% 0 0 0); } 60% { transform: translateX(-2px); clip-path: inset(0 0 20% 0); } 100% { transform: none; clip-path: none; } }
+
+/* ---- pin 18 · filed into Done with a stamp ---- */
+.dk .mrow.dk-filed::before {
+  position: absolute; right: 10px; top: 50%; translate: 0 -50%; pointer-events: none; z-index: 1;
+  content: '✓'; color: var(--c-d); font: 600 12px/1 var(--font-head);
+}
+[data-motion="live"] .dk .mrow.dk-filed::before { animation: dk-rise .4s var(--soft) both, dk-out .5s 1.6s ease-in forwards; }
+[data-theme="gundam"] .dk .mrow.dk-filed::before {
+  content: 'CLEARED'; padding: 3px 6px; letter-spacing: .12em; font-size: 10px;
+  color: var(--c-d); border: 1px solid var(--c-d); background: var(--panel, transparent);
+}
+[data-theme="gundam"][data-motion="live"] .dk .mrow.dk-filed::before { animation: dk-stamp .5s steps(1) both, dk-out .3s 1.8s steps(2) forwards; }
+[data-theme="cyber"] .dk .mrow.dk-filed::before { content: 'ACK // DONE'; font-family: var(--font-num, inherit); text-shadow: 0 0 6px var(--c-d); }
+[data-motion="still"] .dk .mrow.dk-filed::before { display: none; }
+@keyframes dk-stamp { 0% { opacity: 0; } 30% { opacity: 1; } 50% { opacity: 0; } 70%, 100% { opacity: 1; } }
+
+/* ---- pin 6 · pulse dot of a moving row: one blink per new action, never a loop ---- */
+.dk .dk-pd { position: absolute; left: 3px; top: 3px; width: 6px; height: 6px; border-radius: 50%; background: var(--c-w); pointer-events: none; }
+[data-theme="gundam"] .dk .dk-pd { border-radius: 0; width: 5px; height: 5px; }
+.dk .dk-pd[data-pace="quiet"] { background: color-mix(in srgb, var(--c-w) 55%, transparent); }
+.dk .dk-pd[data-pace="stalled"] { background: var(--c-q, var(--dim, #888)); opacity: .6; }
+[data-motion="live"] .dk .dk-pd[data-pace="active"] { animation: dk-blip .9s var(--soft); }
+[data-theme="gundam"][data-motion="live"] .dk .dk-pd[data-pace="active"] { animation: dk-stamp .6s steps(1); }
+@keyframes dk-blip { 0% { box-shadow: 0 0 0 0 var(--c-w); } 100% { box-shadow: 0 0 0 8px transparent; } }
+
+/* ---- pin 7 · wire from the selected unit to its child runs ---- */
+.dk .mrow.child.wired::before {
+  content: ''; position: absolute; left: 10px; top: -4px; width: 10px; height: calc(50% + 4px); pointer-events: none;
+  border-left: 1px solid var(--c-w); border-bottom: 1px solid var(--c-w);
+}
+[data-motion="live"] .dk .mrow.child.wired::before { animation: dk-wire .5s var(--servo) backwards; }
+[data-motion="live"] .dk .mrow.child.wired.dk-new::before { box-shadow: -1px 1px 6px var(--c-w); }
+@keyframes dk-wire { 0% { clip-path: inset(0 100% 100% 0); } 50% { clip-path: inset(0 100% 0 0); } 100% { clip-path: inset(0); } }
+
+/* ---- pin 8 · reset ring of a row on hold: drains to its reset time ---- */
+.dk .dk-ring { width: 12px; height: 12px; flex: none; rotate: -90deg; }
+.dk .dk-ring circle { fill: none; stroke: color-mix(in srgb, currentColor 25%, transparent); stroke-width: 3; }
+.dk .dk-ring .arc { stroke: var(--c-s, var(--c-q, currentColor)); stroke-dasharray: 100; }
+[data-motion="live"] .dk .dk-ring .arc { transition: stroke-dashoffset 1.2s var(--soft); }
+
+/* ---- pin 12 · counts roll on change, a short +n when they grow ---- */
+.dk-roll { display: inline-block; }
+[data-motion="live"] .dk-roll { animation: dk-roll .45s var(--soft); }
+[data-theme="gundam"][data-motion="live"] .dk-roll { animation: dk-roll .45s var(--servo); }
+[data-theme="cyber"][data-motion="live"] .dk-roll { animation: dk-flick .4s linear; }
+.dk-plus { font-style: normal; margin-left: 3px; color: var(--c-w); font-size: .85em; opacity: 0; }
+[data-motion="live"] .dk-plus { animation: dk-plus 1.6s ease-out; }
+@keyframes dk-roll { from { clip-path: inset(0 0 100% 0); transform: translateY(-.6em); } to { clip-path: inset(0); transform: none; } }
+@keyframes dk-flick { 0%, 40% { opacity: .2; } 20%, 60%, 100% { opacity: 1; } }
+@keyframes dk-plus { 0% { opacity: 0; } 15%, 70% { opacity: 1; } 100% { opacity: 0; } }
+
+/* ---- pin 22 · living gutter: brighter with moving work, warmer with asks ---- */
+[data-motion="live"] .dk .mgrid {
+  background:
+    radial-gradient(ellipse 60% 40% at 30% 0%, color-mix(in srgb, var(--c-w) calc(var(--dk-live, 0) * 14%), transparent), transparent),
+    radial-gradient(ellipse 60% 40% at 70% 100%, color-mix(in srgb, var(--c-n) calc(var(--dk-ask, 0) * 14%), transparent), transparent);
+}
