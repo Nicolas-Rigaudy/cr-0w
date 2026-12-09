@@ -25,11 +25,11 @@
 - [x] 3. 3. Agent state from cdx agents.
 - [x] 4. 4. Run signals and stalls in the inbox.
 - [x] 5. 5. Hub session as the supervisor that receives events (needs 1, 2, 3).
-- [ ] 6. 6. Hub and repo sessions talk both ways (needs 1, 2).
+- [x] 6. 6. Hub and repo sessions talk both ways (needs 1, 2).
 - [ ] 7. 7. Hub restarts itself through cdx automatic handoff.
 - [x] 8. Hub picks inline work, a supervised repo session or a background run (item_344, needs 4).
 - [ ] 9. Hub unblocks its child sessions and relays only owner decisions (item_345, needs 5, 6).
-- [ ] 5b. Supervisor sweep every 30 min in work hours feeds the hub (item_385, needs item_384 and 5).
+- [x] 5b. Supervisor sweep every 30 min in work hours feeds the hub (item_385, needs item_384 and 5).
 - [ ] 10. Several hub chats and Butler share one supervisor (item_346, needs 5, 9).
 - [ ] 8. Each step runs in a fresh session from its backlog doc.
 - [ ] ADR 009 checkpoint: update affected Logics docs during each meaningful wave and leave the repo commit-ready.
