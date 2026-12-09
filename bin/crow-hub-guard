@@ -145,7 +145,7 @@ def main():
                 "hookEventName": "PreToolUse", "permissionDecision": "deny",
                 "permissionDecisionReason": "Use bin/crow-open <url or abs path>: xdg-open opens the wrong browser profile."}}))
             return
-        asked = crow_approval.agent_approval(event)
+        asked = crow_approval.agent_approval(event, projs)
         reason = crow_approval.reason(*asked) if asked else pre_tool(event, projs)
         if reason:
             print(json.dumps({"hookSpecificOutput": {

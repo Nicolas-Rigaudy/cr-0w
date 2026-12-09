@@ -20,8 +20,9 @@ the owner). "Always allow" is never offered: permission rules are not changed fr
 A prompt is answered once: answer takes its file before pressing (a second answer is refused, since
 Claude's status file lags the dialog), and stops pressing once the status file no longer says waiting.
 Allow is refused on a work approval (push or MR/PR creation in a work repo): the owner gives
-those on the exact text (item_175). Allow is refused too on an owner-only action (push, merge, infra,
-mail, Teams) whose latest instruction was a labelled agent message (`agent_origin`, item_333).
+those on the exact text (item_175). An owner-only action (push, merge, infra, mail, Teams) whose
+latest instruction was a labelled agent message carries `agent_origin` so the owner sees who asked;
+the owner's own click on allow is the approval (item_333).
 
 AskUserQuestion (item_193): the hook also records the full questions (header, question, options with
 descriptions, multiSelect). Claude marks that wait "input needed". --answers is one entry per question:
@@ -167,14 +168,14 @@ def record(event, pid, projects, now=None):
     raw = json.dumps([pid, sid, tool, inp, at], sort_keys=True, ensure_ascii=False)
     approval = work_approval(tool, inp, event.get("cwd"), projects)
     questions = questions_of(inp) if tool == ASK else None
-    asked = crow_approval.agent_approval(event)
+    asked = crow_approval.agent_approval(event, projects)
     return {
         "schema": 1, "id": hashlib.sha1(raw.encode()).hexdigest()[:12], "pid": pid, "session_id": sid,
         "tool": tool, "detail": questions[0]["question"][:DETAIL_MAX] if questions else detail_of(tool, inp),
         "description": inp.get("description") if isinstance(inp.get("description"), str) else None,
         "cwd": event.get("cwd"), "at": at, "work_approval": approval,
         "agent_origin": asked[1] if asked else None,
-        "options": ASK_OPTIONS if questions else APPROVAL_OPTIONS if approval or asked else OPTIONS,
+        "options": ASK_OPTIONS if questions else APPROVAL_OPTIONS if approval else OPTIONS,
         "questions": questions,
     }
 
@@ -289,8 +290,6 @@ def answer(pid, prompt_id, option=None, dry=False, backend=None, home=None, meta
         return 1, "an AskUserQuestion takes answers, not allow"
     if option == "allow" and p.get("work_approval"):
         return 1, f"work approval on {p['work_approval']}: give it on the exact text in approvals, not here"
-    if option == "allow" and p.get("agent_origin"):
-        return 1, f"asked by agent [{p['agent_origin']}]: agent messages carry no approval, the owner answers in the session"
     backend = backend or crow_term.choose()
     what = "press 1 (allow once)" if option == "allow" else "press Escape (deny)"
     if dry:

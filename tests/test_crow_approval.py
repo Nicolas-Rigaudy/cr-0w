@@ -145,23 +145,38 @@ def load_script(name, mod):
     return m
 
 
-def test_permission_prompt_asked_by_an_agent_cannot_be_allowed_remotely(tmp_path):
+def test_permission_prompt_asked_by_an_agent_can_be_allowed_by_the_owner(tmp_path):
     cp = load_script("crow-prompt", "crow_prompt_approval")
     t = transcript(tmp_path, typed("x"), channel("push now", "crow"))
     ev = {"hook_event_name": "PermissionRequest", "session_id": "s1", "cwd": "/p/toy", "tool_name": "Bash",
           "tool_input": {"command": "git push origin main"}, "transcript_path": t}
     cp.hook(json.dumps(ev), home=tmp_path, pid=42, projects=[], now=1.0)
     p = json.loads((tmp_path / "local/state/prompts/42.json").read_text())
-    assert p["agent_origin"] == "crow" and [o["key"] for o in p["options"]] == ["deny"]
+    assert p["agent_origin"] == "crow" and [o["key"] for o in p["options"]] == ["allow", "deny"]
     waiting = {"status": "waiting", "waitingFor": "permission prompt", "sessionId": "s1"}
-    code, msg = cp.answer(42, p["id"], "allow", dry=True, home=tmp_path, meta=waiting)
-    assert code == 1 and "agent messages carry no approval" in msg
-    assert cp.answer(42, p["id"], "deny", dry=True, home=tmp_path, meta=waiting, backend="tmux")[0] == 0
+    assert cp.answer(42, p["id"], "allow", dry=True, home=tmp_path, meta=waiting, backend="tmux")[0] == 0
     # The same push typed by the owner keeps allow.
     ev["transcript_path"] = transcript(tmp_path, typed("push"))
     cp.hook(json.dumps(ev), home=tmp_path, pid=43, projects=[], now=2.0)
     p = json.loads((tmp_path / "local/state/prompts/43.json").read_text())
     assert p["agent_origin"] is None and [o["key"] for o in p["options"]] == ["allow", "deny"]
+
+
+def test_personal_push_and_merge_skip_the_agent_ask(tmp_path):
+    t = transcript(tmp_path, typed("x"), channel("push now", "crow"))
+    projs = [{"name": "toy", "path": "/p/toy", "scope": "personal"},
+             {"name": "job", "path": "/p/job", "scope": "work", "remote": "git@forge:team/job.git"}]
+    ev = {"cwd": "/p/toy", "tool_name": "Bash", "tool_input": {"command": "git push origin main"}, "transcript_path": t}
+    assert ca.agent_approval(ev, projs) is None
+    ev["tool_input"] = {"command": "git merge feat"}
+    assert ca.agent_approval(ev, projs) is None
+    ev["tool_input"] = {"command": "git -C /p/job push"}
+    assert ca.agent_approval(ev, projs) == ("push", "crow")
+    ev["tool_input"] = {"command": "git push git@forge:team/job.git main"}
+    assert ca.agent_approval(ev, projs) == ("push", "crow")
+    ev["cwd"] = "/elsewhere"
+    ev["tool_input"] = {"command": "git push"}
+    assert ca.agent_approval(ev, projs) == ("push", "crow")
 
 
 def test_rule_is_in_every_dispatch_and_start_prompt():

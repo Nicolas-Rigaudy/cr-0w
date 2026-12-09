@@ -165,10 +165,40 @@ def last_owner_at(transcript_path, tail=TAIL_BYTES):
     return None
 
 
-def agent_approval(event):
-    """(action, label) when a hook event is an owner-only action asked for by an agent message, else None."""
+def _owner_project(path, projects):
+    best = None
+    for p in projects:
+        root = str(p.get("path", "")).rstrip("/")
+        if root and (path == root or any(path.startswith(root + s) for s in ("/", ".wt/", ".live/"))):
+            if best is None or len(root) > len(str(best["path"]).rstrip("/")):
+                best = p
+    return best
+
+
+def personal_git(action, event, projects=None):
+    """True when a push or merge only touches personal-scope registry repos (no owner OK needed)."""
+    if action not in ("push", "merge"):
+        return False
+    if projects is None:
+        try:
+            import crow_lib
+            projects = (crow_lib.registry() or {}).get("projects") or []
+        except Exception:
+            projects = []
+    cmd = str((event.get("tool_input") or {}).get("command", ""))
+    if any(p.get("scope") != "personal" and p.get("remote") and p["remote"] in cmd for p in projects):
+        return False
+    paths = [event.get("cwd") or ""] + [w for w in re.split(r"[\s=:'\"]+", cmd) if w.startswith("/")]
+    owners = [_owner_project(x.rstrip("/"), projects) for x in paths if x]
+    owners = [o for o in owners if o]
+    return bool(owners) and all(o.get("scope") == "personal" for o in owners)
+
+
+def agent_approval(event, projects=None):
+    """(action, label) when a hook event is an owner-only action asked for by an agent message, else None.
+    Push and merge in personal-scope repos are free (approval matrix), whoever asked."""
     action = approval_action(event.get("tool_name"), event.get("tool_input"))
-    if not action:
+    if not action or personal_git(action, event, projects):
         return None
     who = turn_sender(event.get("transcript_path"))
     return (action, who) if who else None
