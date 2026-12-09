@@ -204,6 +204,17 @@ func Build(in Input) []contract.WorkItem {
 				it.WaitS = secs(int64(s))
 			}
 		}
+		// A run cdx and crow-runs flag as stalled needs the owner; one past 3x its usual time is slow (item_336).
+		if kind == contract.WorkRun {
+			if why := stallWhy(a); why != "" {
+				it.Why = why
+				if stalled, _ := a["stalled"].(bool); stalled {
+					it.State = "needs"
+				}
+			} else if sig := lastSignal(a); sig != "" {
+				it.Why = sig
+			}
+		}
 		// A session that finished its turn sits idle at its prompt: idle, never needs, and
 		// done only once it closes and leaves the feed (item_373).
 		if st := str(a, "state"); kind == contract.WorkSession && (st == "idle" || st == "done") {
@@ -245,6 +256,9 @@ func Build(in Input) []contract.WorkItem {
 			} else if by := str(f, "superseded_by"); by != "" {
 				it.State, it.Why = "done", "run "+st+", superseded by "+by[:min(8, len(by))]
 			}
+		}
+		if r := str(f, "stall_reason"); r != "" && st == "stuck" {
+			it.Why = "run stuck: " + stallText(r)
 		}
 		b.addAt(it, "", str(f, "branch"))
 	}
@@ -661,4 +675,46 @@ func oneLineWhy(s string) string {
 		s = string(r[:199]) + "…"
 	}
 	return s
+}
+
+// stallText is the words for a crow-runs stall reason (bin/crow-runs STALL_TEXT).
+func stallText(r string) string {
+	switch r {
+	case "no_activity":
+		return "no activity for 20 min"
+	case "transcript_idle":
+		return "no transcript write for 20 min"
+	case "duration_exceeded":
+		return "past 3x the usual time"
+	}
+	return strings.ReplaceAll(r, "_", " ")
+}
+
+// stallWhy is "stalled: ..." or "slow: ..." for a run row crow-runs flags, else "".
+func stallWhy(a map[string]any) string {
+	r := str(a, "stall_reason")
+	if r == "" {
+		return ""
+	}
+	if stalled, _ := a["stalled"].(bool); stalled {
+		return "stalled: " + stallText(r)
+	}
+	return "slow: " + stallText(r)
+}
+
+// lastSignal is the newest signal a run sent (crow-signal), as "<level> <HH:MM>: <text>", else "".
+func lastSignal(a map[string]any) string {
+	ss, _ := a["signals"].([]any)
+	if len(ss) == 0 {
+		return ""
+	}
+	m, _ := ss[len(ss)-1].(map[string]any)
+	if m == nil {
+		return ""
+	}
+	at := ""
+	if t, err := time.Parse(time.RFC3339, str(m, "at")); err == nil {
+		at = " " + t.Local().Format("15:04")
+	}
+	return str(m, "level") + at + ": " + str(m, "text")
 }

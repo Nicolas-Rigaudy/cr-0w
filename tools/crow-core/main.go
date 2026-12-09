@@ -104,6 +104,7 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 		Store: s, Kinds: kinds, KindDirs: []string{cfg.Overrides, cfg.Kinds},
 		Projects: cfg.Projects, Prefs: cfg.Prefs, Now: time.Now, StopRun: stopRun(cfg.Engine),
 		AsksDir: cfg.Asks, Deliver: mission.CdxSend, AfkDir: afkDir(cfg.Home),
+		SignalsDir: stateDir(cfg.Home),
 		ScratchDir: scratchDir(),
 	}
 	env.NotesDir, _ = config.NotesDir(cfg)
@@ -173,6 +174,14 @@ func printJSON(w io.Writer, v any) error {
 // scratchDir is where Claude Code keeps session scratchpads: <tmp>/claude-<uid>.
 func scratchDir() string {
 	return filepath.Join(os.TempDir(), fmt.Sprintf("claude-%d", os.Getuid()))
+}
+
+// stateDir is local/state under CROW_HOME, where crow-runs stores run signals (item_336).
+func stateDir(home string) string {
+	if home == "" {
+		return ""
+	}
+	return filepath.Join(home, "local", "state")
 }
 
 func afkDir(home string) string {

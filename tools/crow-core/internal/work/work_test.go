@@ -204,3 +204,38 @@ func TestAskingSessionNeeds(t *testing.T) {
 		t.Errorf("idle session without an ask: %s", b.State)
 	}
 }
+
+// A run crow-runs flags as stalled needs the owner and says why; a slow one keeps moving; an
+// active run shows its last signal; a stuck finished run names its reason (item_336).
+func TestRunStallAndSignal(t *testing.T) {
+	run := func(id string, extra map[string]any) map[string]any {
+		r := map[string]any{"kind": "run", "run_id": id, "state": "working", "label": id, "project": "cr-0w"}
+		for k, v := range extra {
+			r[k] = v
+		}
+		return r
+	}
+	in := Input{Dispatch: map[string]any{
+		"agents": []any{
+			run("r1", map[string]any{"stalled": true, "stall_reason": "no_activity"}),
+			run("r2", map[string]any{"stalled": false, "stall_reason": "duration_exceeded"}),
+			run("r3", map[string]any{"stalled": false, "signals": []any{map[string]any{"level": "question", "text": "keep flag?", "at": "2026-12-09T11:44:52.59Z"}}}),
+		},
+		"finished": []any{map[string]any{"run_id": "r4", "status": "stuck", "stall_reason": "transcript_idle", "project": "cr-0w"}},
+	}, Now: now}
+	got := map[string]contract.WorkItem{}
+	for _, it := range Build(in) {
+		got[it.ID] = it
+	}
+	want := map[string][2]string{
+		"run:r1": {"needs", "stalled: no activity for 20 min"},
+		"run:r2": {"working", "slow: past 3x the usual time"},
+		"run:r3": {"working", "question " + time.Date(2026, 12, 9, 11, 44, 0, 0, time.UTC).Local().Format("15:04") + ": keep flag?"},
+		"run:r4": {"failed", "run stuck: no transcript write for 20 min"},
+	}
+	for id, w := range want {
+		if g := got[id]; g.State != w[0] || g.Why != w[1] {
+			t.Errorf("%s: %s %q, want %s %q", id, g.State, g.Why, w[0], w[1])
+		}
+	}
+}

@@ -1,0 +1,30 @@
+#!/usr/bin/env python3
+"""Raise a signal from a background run to the owner's inbox (item_336).
+
+Usage: crow-signal blocked|question|warning "short text"
+
+Appends one JSON line to $CDX_SIGNAL_FILE, the file cdx gives every run. crow-runs picks it up
+within one poll: blocked and question raise a desktop alert and an inbox row, warning an inbox row.
+The run keeps going: nobody answers a signal back into the run.
+"""
+import json
+import os
+import sys
+
+LEVELS = ("blocked", "question", "warning")
+
+
+def main(argv):
+    if len(argv) < 2 or argv[0] not in LEVELS or not " ".join(argv[1:]).strip():
+        sys.exit(f"usage: crow-signal {'|'.join(LEVELS)} \"short text\"")
+    path = os.environ.get("CDX_SIGNAL_FILE")
+    if not path:
+        sys.exit("crow-signal: CDX_SIGNAL_FILE is not set (not a cdx run); say it in the final report instead")
+    text = " ".join(" ".join(argv[1:]).split())[:2000]
+    with open(path, "a", encoding="utf-8") as f:
+        f.write(json.dumps({"level": argv[0], "text": text}) + "\n")
+    print(f"signal sent: {argv[0]}")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

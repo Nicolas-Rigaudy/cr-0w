@@ -1,20 +1,20 @@
 ## item_336_run_signals_and_stalls_in_the_inbox - Run signals and stalls in the inbox
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
-> Understanding: 90%
-> Confidence: 85%
-> Progress: 0%
+> Status: Done
+> Understanding: 100%
+> Confidence: 95%
+> Progress: 100%
 > Complexity: Medium
 > Theme: Agents
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
 > Indicators reviewed: 2026-12-02 11:25:54
 
 # AI Context
-- Summary: (unfilled: replace before this doc is used)
+- Summary: runs send blocked/question/warning signals through `bin/crow-signal`; crow-runs stores them and crow-core shows them as inbox rows; cdx stall flags drive the stalled/slow line.
 - Keywords: run, signals, stalls, inbox
-- Use when: (unfilled: replace before this doc is used)
-- Skip when: (unfilled: replace before this doc is used)
+- Use when: changing how a run reports a blocker or how stuck runs are flagged.
+- Skip when: answering a signal back into the run (out of scope).
 
 # Problem
 - A dispatched run can only park at the end; a blocker found halfway waits until the run stops, and stuck runs are not flagged.
@@ -35,7 +35,9 @@
 - A long but active run is not flagged as stuck (Jarvis had a false stall alert before switching, M-1221).
 
 # AC Traceability
-- request-AC3 -> This backlog slice. Proof: A scratch mission writing a question signal shows an inbox item within one poll while the run continues.
+- request-AC3 -> This backlog slice. Proof: run 982fb80e sent a question at 11:44:52Z and a warning at 11:44:53Z (the run continued); `crow-runs signals --sweep` stored both and `crow-core inbox list` showed them (needs-input/blocking and fyi).
+- AC2 (forced idle) -> run c56bab4f frozen with SIGSTOP: cdx gave stalled/no_activity and `crow runs` rendered "stalled: no activity for 1 min"; the run finished after SIGCONT.
+- AC3 (long active run) -> `stall_of` counts cdx no_activity for Claude only when the transcript is idle too; `tests/test_run_signals.py::test_cdx_no_activity_needs_an_idle_transcript_for_claude`. duration_exceeded shows as "slow" and never kills.
 
 # Decision framing
 - Product framing: Not needed
@@ -54,3 +56,4 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-09T13:00:00+01:00 | hub session | inline | Run signals and stalls | succeeded |  | crow-signal, crow-runs signals store, crow-core signal inbox rows, stall_of, Nest SGNL rows; go/py/vitest pass |

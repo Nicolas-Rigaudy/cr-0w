@@ -94,7 +94,8 @@ export interface InboxItem {
   project: string
   type: 'choice' | 'approval' | 'review' | 'fyi' | 'needs-input'
   // ask: a crow ask from any session (item_348), id "ask/<ask id>", no mission.
-  source: 'plan' | 'report' | 'mockup' | 'questions' | 'ask' | 'afk'
+  // signal: a background run's blocked, question or warning line (item_336), id "signal:<run>:<n>".
+  source: 'plan' | 'report' | 'mockup' | 'questions' | 'ask' | 'afk' | 'signal'
   version: number
   file: string
   ask: string

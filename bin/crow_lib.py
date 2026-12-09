@@ -781,6 +781,10 @@ RUN_SANDBOX = {
                             "crow-routine since")
                 for f in (f"bin/{c}", os.path.join(_ENGINE_BIN, c))], "mcp": []},
 }
+# Every kind may raise a signal to the owner's inbox (item_336), by relative or absolute path.
+_SIGNAL = ["bin/crow-signal", os.path.join(_ENGINE_BIN, "crow-signal")]
+for _k in RUN_SANDBOX.values():
+    _k["bash"] += _SIGNAL
 RUN_SANDBOX["mech"] = RUN_SANDBOX["task"]  # same tree access as task; only the model and budget differ
 # Denied for every kind (each also as `rtk <prefix>`); a deny rule beats an allow rule and a hook's allow.
 _DENY_BASH = ["git push", "gh pr create", "gh pr merge", "gh pr comment", "gh issue", "gh api", "glab mr create",
@@ -907,6 +911,13 @@ LANDING_RULE = ("Done means landed on main. Work on a branch that is not merged 
                 "instead of building it again.")
 
 
+SIGNAL_RULE = ("Signals: when you hit a problem only the owner can solve, run `{bin} <level> \"short text\"` "
+               "and keep working on what you can. blocked: you cannot go on (missing tool, access, a lock held for long). "
+               "question: a decision for the owner; pick the safe default, say which, and go on. warning: something the "
+               "owner should know (a risky change, a flaky test). Nobody answers back into the run: never wait for a reply. "
+               "Not for progress updates.")
+
+
 def run_brief(kind, text):
     """The prompt a run gets: the brief, the kind's stop-and-report footer (kinds with a call_cap)
     and the agent-message rule (every kind, item_333)."""
@@ -915,7 +926,8 @@ def run_brief(kind, text):
     cap = int(os.environ.get(f"CROW_{kind.upper()}_CALL_CAP") or 0) or cap  # AFK nights raise it
     footer = RUN_FOOTER.format(cap=cap) if cap else "\n\n---\n"
     landing = "" if kind in ("review", "retro") else LANDING_RULE + "\n"  # read-only kinds land nothing
-    return text.rstrip() + footer + landing + crow_approval.RULE + "\n"
+    signal = SIGNAL_RULE.format(bin=os.path.join(_ENGINE_BIN, "crow-signal")) + "\n"
+    return text.rstrip() + footer + landing + signal + crow_approval.RULE + "\n"
 
 
 def transcript_tokens(path):

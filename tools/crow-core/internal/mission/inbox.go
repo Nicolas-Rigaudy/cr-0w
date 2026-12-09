@@ -46,6 +46,11 @@ func (env Env) Inbox(all bool) ([]contract.InboxItem, error) {
 		return nil, err
 	}
 	out = append(out, afk...)
+	sig, err := env.signalRows(all)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, sig...)
 	slices.SortStableFunc(out, func(a, b contract.InboxItem) int {
 		if c := strings.Compare(a.Created, b.Created); c != 0 {
 			return c

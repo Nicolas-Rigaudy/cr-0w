@@ -167,6 +167,7 @@ export function inboxBadge(s: Snapshot): { n: number } {
 export function inboxTag(r: AnswerRow): { tag: string; tone: TagTone } {
   if (r.kind === 'mail') return { tag: 'MAIL', tone: 'n' }
   if (r.kind === 'prompt') return deskTag(r.item)
+  if (r.item.source === 'signal') return { tag: 'SGNL', tone: 'n' }
   switch (kindOfItem(r.item)) {
     case 'review': return { tag: isDesign(r.item) ? 'REVW' : 'DOC', tone: 't' }
     case 'decision': return { tag: 'PICK', tone: 'n' }

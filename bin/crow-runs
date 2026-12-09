@@ -50,10 +50,17 @@ RECENT_N = 30
 def sh(*args, cwd=None):
     try:
         r = subprocess.run(args, cwd=cwd, capture_output=True, text=True,
-                           env=crow_lib.cdx_env() if args[0] == "cdx" else None)
+                           env=cdx_poll_env() if args[0] == "cdx" else None)
     except OSError:  # the tool is not installed
         return ""
     return r.stdout.strip() if r.returncode == 0 else ""
+
+
+def cdx_poll_env():
+    """cdx env with its idle-stall threshold at crow's STUCK_MIN, so `stalled` agrees with the watchdog."""
+    env = crow_lib.cdx_env()
+    env.setdefault("CDX_RUN_STALL_IDLE_SECONDS", str(STUCK_MIN * 60))
+    return env
 
 
 def project(name):
@@ -195,11 +202,17 @@ def dismissed_ids():
         return set()
 
 
-def stuck_ids():
+def stuck_reasons():
+    """{run id: stall reason} of the runs the watchdog killed (an older list file reads as transcript_idle)."""
     try:
-        return set(json.loads(STUCK.read_text()))
+        raw = json.loads(STUCK.read_text())
     except (OSError, ValueError):
-        return set()
+        return {}
+    return raw if isinstance(raw, dict) else {k: "transcript_idle" for k in raw}
+
+
+def stuck_ids():
+    return set(stuck_reasons())
 
 
 def run_transcript(row):
@@ -210,20 +223,56 @@ def run_transcript(row):
     return next((Path(t) for _, t in crow_lib.find_transcripts(sid)), None)
 
 
-def watchdog(row, now=None):
-    """Kill a running run whose transcript has not moved for STUCK_MIN minutes. Returns True when killed."""
+def transcript_idle(row, now=None):
+    """Seconds since the run's Claude transcript (or a subagent file) last moved; the run's age without one."""
     now = now or time.time()
-    t = run_transcript(row)
+    t = run_transcript(row) if row.get("provider", "claude") == "claude" else None
     started = iso_age(row["started_at"]) if row.get("started_at") else 0
     # A run waiting on subagents writes only to <sid>/subagents/*.jsonl.
     files = [t, *t.with_suffix("").glob("subagents/*.jsonl")] if t else []
-    last = now - max(f.stat().st_mtime for f in files) if files else started
-    if min(last, started) < STUCK_MIN * 60:
-        return False
+    return min(now - max(f.stat().st_mtime for f in files), started) if files else started
+
+
+STALL_TEXT = {"no_activity": f"no activity for {STUCK_MIN} min", "transcript_idle": f"no transcript write for {STUCK_MIN} min",
+              "duration_exceeded": "running past 3x the usual time for its kind"}
+
+
+def stall_of(row, now=None):
+    """(stalled, reason) of a running run. cdx's flag decides (item_336); the transcript check stays as a guard:
+    a Claude run with --output-format json writes stdout only at the end, so cdx's `no_activity` counts only
+    when the transcript is idle too. `duration_exceeded` is slow, not stalled: it shows and never kills.
+    A cdx without the flag (no `stalled` key) falls back to the transcript alone."""
+    if row.get("status", "running") != "running":
+        return False, None
+    if "stalled" not in row:
+        return (True, "transcript_idle") if transcript_idle(row, now) >= STUCK_MIN * 60 else (False, None)
+    reason = row.get("stall_reason") if row.get("stalled") else None
+    if reason == "no_activity":
+        claude = row.get("provider", "claude") == "claude"
+        return (True, reason) if not claude or transcript_idle(row, now) >= STUCK_MIN * 60 else (False, None)
+    return False, reason
+
+
+def watchdog(row, now=None):
+    """Kill a running run that stall_of calls stalled. Returns the reason when killed, else None."""
+    stalled, reason = stall_of(row, now)
+    if not stalled:
+        return None
     kill_run(row)
     STUCK.parent.mkdir(parents=True, exist_ok=True)
-    STUCK.write_text(json.dumps(sorted(stuck_ids() | {row["run_id"]})))
-    return True
+    STUCK.write_text(json.dumps({**stuck_reasons(), row["run_id"]: reason}, sort_keys=True))
+    return reason
+
+
+def supervise(row, rec=None):
+    """Watchdog one running Claude run; a kill gets a run.stalled event with its reason and a desktop alert."""
+    reason = watchdog(row)
+    if reason:
+        rec = rec or {"run_id": row["run_id"]}
+        log_event(rec, "run.stalled", {"label": rec.get("label"), "reason": reason})
+        subprocess.run(["notify-send", "-a", "crow", "-u", "critical", f"Run stuck: {rec.get('project', '')}",
+                        f"{rec.get('label', row['run_id'][:8])}: {STALL_TEXT.get(reason, reason)}, stopped"])
+    return reason
 
 
 def kill_run(row):
@@ -425,9 +474,11 @@ def notify(run_ids, poll=20, max_hours=12):
     pending = {next((k for k in recs if k.startswith(i)), i) for i in run_ids}
     deadline = time.time() + max_hours * 3600
     while pending and time.time() < deadline:
-        for row in running_runs():
+        rows = running_runs()
+        for row in rows:
             if row["run_id"] in pending and row.get("provider", "claude") == "claude" and row["run_id"] not in stuck_ids():
-                watchdog(row)
+                supervise(row, recs.get(row["run_id"]))
+        signals_sweep(rows)
         done = finished("7d", ttl=0)
         for rid in sorted(pending):
             if rid in done:
@@ -445,6 +496,125 @@ def notify(run_ids, poll=20, max_hours=12):
                 pending.discard(rid)
         if pending:
             time.sleep(poll)
+
+
+SIGNALS = STATE / "run-signals.jsonl"
+SIGNALS_CURSOR = STATE / "run-signals-cursor.json"
+SIGNALS_HIDDEN = STATE / "run-signals-hidden.json"
+SIGNAL_ALERT = ("blocked", "question")  # levels that raise a critical desktop alert
+
+
+def run_signals(run_id, since=0):
+    """New signals of one run (`cdx run-signals --since`), [] when cdx has none or does not answer."""
+    out = sh("cdx", "run-signals", run_id, "--since", str(since), "--json")
+    try:
+        return [x for x in json.loads(out).get("signals", []) if isinstance(x, dict)] if out else []
+    except ValueError:
+        return []
+
+
+def read_signals():
+    """Every stored signal record, oldest first."""
+    try:
+        lines = SIGNALS.read_text().splitlines()
+    except OSError:
+        return []
+    out = []
+    for line in lines:
+        try:
+            out.append(json.loads(line))
+        except ValueError:
+            pass
+    return out
+
+
+def signals_sweep(rows=None, now=None):
+    """Store the new signals of crow's running runs (and those ended in the last 30 min) once each in
+    run-signals.jsonl (item_336). Each new one gets a run.signal event; blocked and question get a desktop alert.
+    A lock keeps two pollers (notify loops, crow-core's tick) from storing a signal twice. Returns the new records."""
+    import fcntl
+    recs = {r["run_id"]: r for r in ledger()}
+    rows = running_runs() if rows is None else rows
+    ids = [r["run_id"] for r in rows if r.get("run_id") in recs]
+    ids += [k for k in finished("30m") if k in recs and k not in ids]
+    if not ids:
+        return []
+    STATE.mkdir(parents=True, exist_ok=True)
+    new = []
+    with open(STATE / "run-signals.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            cursor = json.loads(SIGNALS_CURSOR.read_text())
+        except (OSError, ValueError):
+            cursor = {}
+        for rid in ids:
+            rec = recs[rid]
+            for x in run_signals(rid, cursor.get(rid, 0)):
+                idx = int(x.get("index") or 0)
+                if idx <= cursor.get(rid, 0):
+                    continue
+                cursor[rid] = idx
+                new.append({"run_id": rid, "index": idx, "level": x.get("level"), "text": x.get("text", ""),
+                            "at": x.get("first_seen_at") or datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                            "project": rec.get("project"), "label": rec.get("label"), "mission": rec.get("mission")})
+        if new:
+            with SIGNALS.open("a") as f:
+                f.writelines(json.dumps(r) + "\n" for r in new)
+            SIGNALS_CURSOR.write_text(json.dumps(cursor, sort_keys=True))
+    for r in new:
+        rec = recs[r["run_id"]]
+        log_event(rec, "run.signal", {"label": r["label"], "level": r["level"], "text": r["text"], "index": r["index"]})
+        if r["level"] in SIGNAL_ALERT:
+            subprocess.run(["notify-send", "-a", "crow", "-u", "critical",
+                            f"Run {r['level']}: {r.get('project') or ''}", f"{r.get('label') or r['run_id'][:8]}: {r['text']}"])
+    return new
+
+
+def signal_id(r):
+    return f"{r['run_id']}:{r['index']}"
+
+
+def hidden_signals():
+    try:
+        return set(json.loads(SIGNALS_HIDDEN.read_text()))
+    except (OSError, ValueError):
+        return set()
+
+
+def hide_signal(ref):
+    """(exit code, target, message) for `crow runs signals --hide <run id>:<index>` (a run id prefix works)."""
+    rid, _, idx = ref.rpartition(":")
+    hits = [r for r in read_signals() if rid and r["run_id"].startswith(rid) and str(r["index"]) == idx]
+    if len(hits) != 1:
+        return 1, ref, f"{len(hits)} signals match {ref!r}; give <run id>:<index>"
+    sid = signal_id(hits[0])
+    SIGNALS_HIDDEN.parent.mkdir(parents=True, exist_ok=True)
+    SIGNALS_HIDDEN.write_text(json.dumps(sorted(hidden_signals() | {sid})))
+    return 0, sid, f"hid signal {sid}"
+
+
+def signals_cmd(a):
+    """`crow runs signals [--sweep] [--all] [--json] | --hide <run id>:<index>`: the stored run signals,
+    open ones only unless --all; --sweep polls cdx first."""
+    if a.hide:
+        code, target, msg = hide_signal(a.hide)
+        if a.json:
+            sys.exit(crow_lib.action_result(code == 0, "hide", target, msg, code))
+        if code:
+            sys.exit(f"crow: {msg}")
+        print(msg)
+        return
+    if a.sweep:
+        signals_sweep()
+    hidden = hidden_signals()
+    rows = [{**r, "id": signal_id(r), "hidden": signal_id(r) in hidden} for r in read_signals()]
+    rows = [r for r in rows if a.all or not r["hidden"]]
+    if a.json:
+        print(json.dumps({"signals": rows}))
+        return
+    for r in rows:
+        print(f"{r['at'][:16].replace('T', ' ')}  {r['level']:<8} {r.get('project') or '':<10} "
+              f"{r.get('label') or r['run_id'][:8]}: {r['text']}")
 
 
 def commit_isolated(rec):
@@ -494,7 +664,16 @@ def run_end_state(run_id):
     rid = next((r["run_id"] for r in ledger() if r["run_id"].startswith(run_id)), run_id)
     r = finished_rows("7d", ttl=0).get(rid)
     if not r or not r.get("ended_at"):
-        return {"run_id": rid, "ended": False}
+        # Mission runs skip notify: the tick's state poll is their watchdog and signal sweep (item_336).
+        row = next((x for x in running_runs() if x.get("run_id") == rid), None)
+        out = {"run_id": rid, "ended": False}
+        if row:
+            signals_sweep([row])
+            if row.get("provider", "claude") == "claude" and rid not in stuck_ids():
+                supervise(row, parent_run(rid) or None)
+            stalled, reason = stall_of(row)
+            out.update(stalled=stalled, stall_reason=reason)
+        return out
     out = {"run_id": rid, "ended": True, "state": run_state(r), "exit_code": r.get("exit_code"), "ended_at": r["ended_at"]}
     if out["state"] == "limit":
         rec = parent_run(rid)
@@ -1189,7 +1368,21 @@ def collect(since="today", include_unledgered=False):
                              "cost_usd": run_cost(r), "budget_usd": None, "denials": crow_lib.run_denials(r),
                              "worktree_removed": not os.path.isdir(cwd), "dismissed": rid in dismissed})
 
-    busy = len(running_runs())
+    running = running_runs()
+    busy = len(running)
+    signals_sweep(running)
+    cdx_rows = {r.get("run_id"): r for r in running}
+    sigs = {}
+    for x in read_signals():
+        sigs.setdefault(x["run_id"], []).append({k: x.get(k) for k in ("index", "level", "text", "at")})
+    stuck = stuck_reasons()
+    for a in agents:
+        row = cdx_rows.get(a["run_id"]) if a["run_id"] else None
+        stalled, reason = stall_of(row) if row else (False, None)
+        a.update(stalled=stalled, stall_reason=reason, signals=sigs.get(a["run_id"], [])[-3:])
+    for r in past:
+        r.update(stall_reason=stuck.get(r["run_id"]) if r["status"] == "stuck" else None,
+                 signals=sigs.get(r["run_id"], [])[-3:])
     pu = project_usage()
     for a in agents:
         split = pu["sessions"].get(a["session_id"])
@@ -1299,7 +1492,10 @@ def retry(run_id, as_json, account=None):
     def out(code, target, msg):
         if as_json:
             sys.exit(crow_lib.action_result(code == 0, "retry", target, msg, code))
-        sys.exit(f"crow: {msg}" if code else print(msg))
+        if code:
+            sys.exit(f"crow: {msg}")
+        print(msg)
+        return
     recs = [r for r in ledger() if run_id.strip() and r["run_id"].startswith(run_id)]
     if len({r["run_id"] for r in recs}) != 1:
         out(1, run_id, f"{len(recs)} runs match {run_id!r}; give one run id")
@@ -1498,6 +1694,11 @@ def render(data, color=True, width=None):
                f"background slots {sl['busy']}/{sl['max']}   sessions {len(sess)}"
                + ("   butler live" if (data.get("butler") or {}).get("live") else ""))
 
+    def signal_lines(a):
+        for x in a.get("signals") or []:
+            col = "y" if x["level"] == "warning" else "m"
+            out.append(clip(f"    {c[col]}! {x['level']} {fmt_age(iso_age(x['at']))} ago: {x['text']}{c['0']}", 0))
+
     def agent_lines(a, title):
         # cdx can report states this table does not know (e.g. done): show them dim, never crash.
         sym, col = STATE_STYLE.get(a["state"]) or PAST_STYLE.get(a["state"]) or ("·", "dim")
@@ -1506,6 +1707,10 @@ def render(data, color=True, width=None):
         meta = f"{a['state']} {fmt_age(a['last_activity_s'])} ago · up {fmt_age(iso_age(a['started_at']))}{ctx}{subs} · {a['account']}"
         out.append(clip(f"{c[col]}{sym}{c['0']} {c['b']}{a['project']:<20}{c['0']} {title}") )
         out.append(clip(f"    {c['dim']}{meta}{c['0']}", 0))
+        if a.get("stall_reason"):
+            word = "stalled" if a.get("stalled") else "slow"
+            out.append(clip(f"    {c['y']}{word}: {STALL_TEXT.get(a['stall_reason'], a['stall_reason'])}{c['0']}", 0))
+        signal_lines(a)
         if a.get("prompt"):
             pr = a["prompt"]
             out.append(clip(f"    {c['m']}? {pr['tool']}: {pr['detail']}{c['0']}", 0))
@@ -1546,7 +1751,9 @@ def render(data, color=True, width=None):
             cost = fmt_cost(f.get("cost_usd"), f.get("budget_usd"))
             cost = f" · {cost}" if cost else ""
             commits = "worktree removed" if f.get("worktree_removed") else f"{len(f['commits'])} commits"
-            out.append(clip(f"    {c['dim']}{f['status']} after {d}{ended}{cost} · {commits}{resumed} · {f['run_id'][:8]}{c['0']}"))
+            why = f" ({STALL_TEXT.get(f['stall_reason'], f['stall_reason'])})" if f.get("stall_reason") else ""
+            out.append(clip(f"    {c['dim']}{f['status']}{why} after {d}{ended}{cost} · {commits}{resumed} · {f['run_id'][:8]}{c['0']}"))
+            signal_lines(f)
             for x in f.get("denials") or []:  # a tool outside the kind's allowlist: widen it on purpose (runbook)
                 out.append(clip(f"    {c['y']}denied {x}{c['0']}"))
         if len(data["finished"]) > FINISHED_SHOWN:
@@ -1642,6 +1849,11 @@ def main():
     dp.add_argument("run_id")
     dp.add_argument("--json", action="store_true", help="print {schema, ok, action, target, message, code}; exit 0 dismissed, 1 refused, 2 error")
     sub.add_parser("notify").add_argument("run_ids", nargs="+")
+    sg = sub.add_parser("signals", help="signals runs raised through $CDX_SIGNAL_FILE (blocked, question, warning)")
+    sg.add_argument("--sweep", action="store_true", help="poll cdx for new signals first")
+    sg.add_argument("--all", action="store_true", help="include hidden signals")
+    sg.add_argument("--hide", metavar="RUN:INDEX", help="hide one signal from the inbox")
+    sg.add_argument("--json", action="store_true")
     cv = sub.add_parser("conversation", help="one page of a run's or session's conversation, as JSON (crow-core)")
     cv.add_argument("--run"); cv.add_argument("--account"); cv.add_argument("--conversation")
     pg = cv.add_mutually_exclusive_group()
@@ -1672,6 +1884,8 @@ def main():
         conversation(a)
     elif a.cmd == "notify":
         notify(a.run_ids)
+    elif a.cmd == "signals":
+        signals_cmd(a)
     elif a.cmd == "inbox":
         inbox(a.hook, a.peek)
     elif a.cmd == "final":

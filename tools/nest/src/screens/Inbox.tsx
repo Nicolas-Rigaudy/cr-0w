@@ -413,6 +413,8 @@ function Answer({ i }: { i: I }) {
   if (p.kind === 'prompt') return <div className="btnrow"><Link className={`btn${i.prompt.agent ? '' : ' p'}`} href={workHref(p.item)}>Open</Link></div>
   const item = i.a.item
   const r = p.item
+  // A run signal (item_336) is read, never answered: the run went on with its safe default.
+  if (r.source === 'signal') return r.state === 'open' ? <div className="btnrow"><button type="button" className="btn x hide" onClick={() => i.hide(r)} disabled={i.a.busy}>Hide</button></div> : null
   if (!answerable(item, i.a.mission)) return null
   // A board ask is answered on its boards (item_381); only Hide stays here.
   // A board ask (item_392): the general note, then Approve once a board is picked.
@@ -919,6 +921,7 @@ export function actionsOf(i: I): { main: Act[]; more: Act[] } {
     }
   }
   // A crow ask or an AFK decision has no mission: it answers through /api/asks or /api/decisions.
+  if (p.item.source === 'signal') return { main: p.item.state === 'open' ? [{ key: 'hide', label: 'Hide', tone: 'x', run: () => i.hide(p.item) }] : [], more: [] }
   if (!answerable(item, i.a.mission)) return { main: [], more: [] }
   const hide: Act[] = p.item.state === 'open' ? [{ key: 'hide', label: 'Hide', tone: 'x', run: () => i.hide(p.item) }] : []
   // Mockup A: Hide and Review answer side by side under the cards.

@@ -45,6 +45,8 @@ type Env struct {
 	AsksDir  string                 // asks/<id>/ of crow ask; empty: next to the missions root
 	Deliver  Deliverer              // sends an ask answer to the asking session; nil keeps it on the record
 	AfkDir   string                 // local/state/afk: decisions of the latest AFK summary (item_353); empty: none
+	// SignalsDir holds run-signals.jsonl, the run signals crow-runs stores (item_336); empty: none.
+	SignalsDir string
 	// Image roots besides the registered repos (item_356): the owner-facing notes folder and
 	// the session scratch folder (only its scratchpad folders are served). Empty: none.
 	NotesDir   string

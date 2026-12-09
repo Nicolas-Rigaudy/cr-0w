@@ -142,6 +142,7 @@ describe('inboxTag (item_304)', () => {
     expect(inboxTag(ask({ type: 'choice', source: 'mockup', artifacts: ['a.png', 'b.png'] }))).toEqual({ tag: 'REVW', tone: 't' })
     expect(inboxTag(ask({ type: 'needs-input' }))).toEqual({ tag: 'ASK', tone: 'n' })
     expect(inboxTag(ask({ type: 'choice', source: 'afk', kind: 'afk' }))).toEqual({ tag: 'PICK', tone: 'n' })
+    expect(inboxTag(ask({ type: 'needs-input', source: 'signal', kind: 'signal' }))).toEqual({ tag: 'SGNL', tone: 'n' })
     expect(inboxTag({ key: 'm', kind: 'mail', item: {} } as unknown as AnswerRow)).toEqual({ tag: 'MAIL', tone: 'n' })
   })
 })

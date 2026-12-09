@@ -43,6 +43,7 @@ scripts:
   - crow_schema_lite.py
   - crow-screen
   - crow-secret
+  - crow-signal
   - crow-sessions
   - crow_sidecar.py
   - crow-sprint

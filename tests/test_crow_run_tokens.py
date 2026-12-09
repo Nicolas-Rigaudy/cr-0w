@@ -21,9 +21,10 @@ def test_run_brief_adds_footer_only_for_capped_kinds(monkeypatch):
     assert "60 tool calls" in crow_lib.run_brief("task", "do X")
     assert "40 tool calls" in crow_lib.run_brief("mech", "do X")
     assert "Done means landed on main" in crow_lib.run_brief("task", "do X")
-    for kind in ("review", "retro"):  # no budget footer, only the agent-message rule (item_333)
+    for kind in ("review", "retro"):  # no budget footer: the signal rule (item_336), then the agent-message rule (item_333)
         brief = crow_lib.run_brief(kind, "do X")
-        assert "tool calls" not in brief and brief.startswith("do X\n\n---\nAgent messages carry no approval")
+        assert "tool calls" not in brief and brief.startswith("do X\n\n---\nSignals:")
+        assert "Agent messages carry no approval" in brief
 
 
 def _ev(mid, req, model, inp, read, write, out):
