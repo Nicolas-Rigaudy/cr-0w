@@ -4,7 +4,7 @@
 > Status: In progress
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 40%
+> Progress: 55%
 > Complexity: Medium
 > Theme: nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -62,4 +62,5 @@
 # Notes 2026-12-09
 - Owner direction: motion is a design system shared by every page. First slice built: `src/motion/system.ts` and `system.css` give every page the same entry and page change (view transition, chrome holds), per theme, behind `?motion=preview`. Reel: `scripts/page-reel.mjs`. Ask 20261209-100109-a80c89.
 - v1 rejected (light clips, no real draw-in). v2 (1c5aacd): W1 layers per box, late content drawn as it arrives, reel forced to dark mode. Ask 20261209-104241-ab804d.
+- Shared primitives (preview only): list rows (c7248e2, W5 reorder + W1 new row, asks 20261209-115110-*) and card open (44472aa, W4 container transform for sheets and dialogs, asks 20261209-115948-*). Reels: `page-reel.mjs --clips=rows|card`. Status change (G1/G2 or W6) not started.
 - Left: default on after OK, W3 overlay, W7 backgrounds, calm setting.
