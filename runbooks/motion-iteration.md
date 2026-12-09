@@ -43,3 +43,7 @@ Scripts live in `tools/nest/scripts/`. Run them from `tools/nest`.
 - **Name what each clip is** in the question text: what plays first, what plays second, which version.
 - **Never ship motion live unasked.** It stays behind `?motion=preview` until the owner says so.
 - **Record design decisions** in the session's `design-notes.md` after every owner answer.
+- **Port every theme at once.** When porting a reference, diff each theme's branch against the reference source (colours, start opacity, timings) in one pass. Gundam took six rounds and cyber still carried a v1 colour (accent instead of `--c-w`) that nobody had checked.
+- **Real pages nest pieces; the Lab does not.** Effects that compound on nesting (filter brightness, opacity, masks) must be applied to the outer piece only. Shared edges are drawn once (24 px dedupe). Look at the frame where the beam or plot crosses a nested card at full size.
+- **Rule out the pipeline first.** Before blaming the design, check theme mode, encoder ghosts and how the ask renders attachments. Three of six rejections were partly pipeline bugs (light mode, lossy ghosts, two attachments read as two options).
+- **The owner is not the comparison tool.** No ask goes out before `motion-compare` against the reference and a full-size look at the frames where layers overlap.
