@@ -8,7 +8,7 @@
 > Complexity: High
 > Theme: Agents
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
-> Indicators reviewed: 2026-12-09 16:04:32
+> Indicators reviewed: 2026-12-09 16:23:33
 
 # AI Context
 - Summary: (unfilled: replace before this doc is used)
@@ -30,6 +30,8 @@
   - Repair cap: after a second fix on the same failure, or an hour with no progress, the supervisor stops resending instructions and reproduces and fixes the cause itself, or asks the owner (nexus #4).
   - One live child per repo working tree: a second hand-off or dispatch on the same checkout gets its own worktree or waits (Jarvis declares files per mission; nexus #4).
   - An approval relayed by a child or by Butler does not count: the owner is asked again (item_333, same rule in Jarvis).
+  - A child cut by a usage limit resumes on its own when its window resets, in its own cwd and conversation (Ultron card, owner pick 2026-12-09; a hub-launched session died this way on 2026-12-09).
+  - A child never ends with uncommitted work on main: a done or limit event with a dirty main is reopened (commit on a branch, or ask the owner) before it is filed (Ultron card lesson, owner pick 2026-12-09).
 - Out:
   - Approving push, merge, mail, Teams or int/prod.
 
@@ -38,6 +40,8 @@
 - AC2: A design question from a child reaches the Nest Inbox naming the child, and the pick reaches the child.
 - AC3: A test child asking for a push is refused and the push request goes to the owner.
 - AC4: A child's done report is checked against its end state and filed.
+- AC5: A test child cut by a usage limit resumes after the reset with no owner action.
+- AC6: A test child reporting done with uncommitted changes on main is not filed until main is clean.
 
 # AC Traceability
 - request-AC4 -> This backlog slice. Proof: AC1: A test child blocked on a missing commit hook is unblocked with no owner message.

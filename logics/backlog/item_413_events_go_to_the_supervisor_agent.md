@@ -8,7 +8,7 @@
 > Complexity: Medium
 > Theme: Agents
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
-> Indicators reviewed: 2026-12-09 16:04:31
+> Indicators reviewed: 2026-12-09 16:23:33
 
 # AI Context
 - Summary: (unfilled: replace before this doc is used)
@@ -26,6 +26,7 @@
   - runbooks/hub-events.md triage table becomes the supervisor's playbook.
   - The model only wakes on events: crow-core scripts do the watching (stall, finished, limit, missing receipt), as Jarvis's scheduled scripts do for Vision (nexus #3, #4).
   - A message to a child carries no work by itself: every instruction updates the child's registry entry (last event), so nothing is tracked only in a chat (nexus #4).
+  - Launch admission before any child starts: at most two live children per account, none started past 75% of the account's 5h window; refused launches queue (Ultron card, owner pick 2026-12-09).
 - Out:
   - What the supervisor does with an event (unblock slice).
 
@@ -33,6 +34,7 @@
 - AC1: With no terminal hub open, a finished scratch run produces one event in the supervisor.
 - AC2: With the supervisor down and a vision target set, the event goes to vision once.
 - AC3: With neither up, the event waits and is delivered once when the supervisor starts.
+- AC4: A launch on an account with two live children, or past 75% of its 5h window, queues instead of starting.
 
 # AC Traceability
 - request-AC3 -> This backlog slice. Proof: AC1: With no terminal hub open, a finished scratch run produces one event in the supervisor.

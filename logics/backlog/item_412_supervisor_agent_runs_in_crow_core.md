@@ -8,7 +8,7 @@
 > Complexity: High
 > Theme: Agents
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
-> Indicators reviewed: 2026-12-09 16:04:31
+> Indicators reviewed: 2026-12-09 16:23:33
 
 # AI Context
 - Summary: (unfilled: replace before this doc is used)
@@ -27,6 +27,7 @@
   - Account picked by hub rank in accounts.yaml with fresh quota (item_342); moves account on limit.
   - Runs Mon-Fri 09-19 and whenever the owner is active in Nest; restarts itself near 120k with a hand-off note (moves item_339 here).
   - Persona is a short role prompt appended at start plus local/owner-prefs.md; no private memory, so a fresh restart keeps the same voice (Jarvis, nexus #4).
+  - A crow-core restart waits until no supervisor turn and no launch is running, so it never cuts a turn or a pending approval (Ultron card lesson, owner pick 2026-12-09).
 - Out:
   - Event delivery (next slice).
   - Any owner-facing chat persona.
@@ -36,6 +37,7 @@
 - AC2: A push attempted by the supervisor is denied by its settings layer.
 - AC3: Near 120k the supervisor restarts fresh from its own hand-off note.
 - AC4: On a usage limit it restarts on the next hub-ranked account.
+- AC5: A crow-core restart requested during a supervisor turn waits for the turn to end.
 
 # AC Traceability
 - request-AC2 -> This backlog slice. Proof: AC1: crow-core starts the supervisor in work hours and stops it outside them unless the owner is active.
