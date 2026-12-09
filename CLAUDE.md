@@ -61,6 +61,7 @@ prod launch > reviews (unblock devs) > sprint tickets > roadmap/management > R&D
 - Goal: every repeat costs fewer tokens than the last.
 
 ## Registered projects (runbooks/sub-project-work.md)
+- Route every ask (runbooks/hub-routing.md): inline (lookup, small fix, hub-owned work), supervised repo session (back-and-forth or owner decisions), background run (Ready item or runbook, no owner decision, never push, merge, mail, Teams or int/prod). `crow route "<ask>"` prints the line: state it, then start the route without asking.
 - A hub session never runs a repo's hooks or permission rules. Request mostly about one repo (code beyond a small fix, design, MR/push, review threads): `crow handoff <project> --task "..." --end-state "..."` opens a repo session with a hand-off note; keep only the hub part.
 - Lookup or small fix from the hub: run `crow work <project>` first, read the instructions and matching skills it lists, honour its denies as if they applied here.
 - `bin/crow-hub-guard` asks before any commit, push, rebase or MR in a registered repo and before a worktree in /tmp. Prefer handing off over approving it; an OK covers that one command only.

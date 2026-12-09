@@ -33,7 +33,7 @@ an agent message.
 | Label | Act | Ask the owner | File |
 |---|---|---|---|
 | `crow-core:run-finished` | `crow runs report <id>`. done: check the branch with `crow doctor` (unlanded), merge personal branches, re-dispatch the next item if a slot is free. failed/budget: read the report, re-dispatch once with the fix in the prompt | work branch ready to push or MR (show the draft) | nothing to do: note it in the daily log |
-| `crow-core:signal` | `crow runs signals`. answer a question the hub can decide from owner-prefs or the item | an owner-only decision: AskUserQuestion, or `crow ask` for artifact-sized picks | info signal: file it |
+| `crow-core:signal` | `crow runs signals`. answer a question the hub can decide from owner-prefs or the item (re-dispatch with the answer if the run's default was wrong); repo back-and-forth: `crow handoff` a supervised session (hub-routing.md) | an owner-only decision: AskUserQuestion, or `crow ask` for artifact-sized picks | info signal: file it |
 | `crow-core:stall` | the run was stopped. read its log, re-dispatch once on the same branch | a second stall on the same item | |
 | `crow-core:limit` | crow-runs requeues it per its limit policy. check `crow runs` once | every allowed account is out (warn-quota rule) | |
 | `crow-core:review` | the owner's MR got review comments: hand off to the repo session (`crow handoff <project> --task "address the review threads on !N"`) with the review-threads skill | posting replies, push | |

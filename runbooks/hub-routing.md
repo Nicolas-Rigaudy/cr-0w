@@ -1,0 +1,40 @@
+# Hub routing: inline, supervised session or background run
+
+Every ask the hub gets runs in one of three places. The hub picks it, states it in one line and starts it
+without asking, inside the autonomy table and the 2-run background cap.
+
+## Pick
+```
+crow route [--project P] [--logics REF] [--runbook R] "<ask>"     # --json for {route, project, ref, outward, why, line}
+```
+Read only. The project comes from `--project` or the registry names and aliases in the ask; the Logics ref from
+`--logics` or the first id in the ask, its status from the project's `logics/` folder. A bare id names a hub item.
+
+| Route | When | Start it with |
+|---|---|---|
+| inline | a lookup, a small fix (`crow work <project>` first), hub-owned work (vault, tickets, mail drafts, cr-0w itself) | nothing: do it in the hub |
+| supervised session | repo work with back-and-forth or owner decisions: design, UI, review threads, MR, debugging, a doc that is not Ready | `crow handoff <project> --task ... --end-state ...` |
+| background run | a Ready (or In progress) Logics item, or a runbook to follow, with no owner decision and no owner-gated action | `crow dispatch <project> <label> --prompt-file F --logics REF` |
+
+Owner-gated actions (push, merge, mail, Teams, int/prod) never go to a background run. A scoped ask that needs one
+routes to a supervised session (repo) or stays inline (hub), and the action waits for the owner's OK.
+
+## State it
+One line, then start: `Route: background run in deck on item_900: item_900 is Ready, no owner decision or
+owner-gated action expected.` No question to the owner about where to run it. Name the work in plain words when
+talking to the owner (owner-prefs: no bare ids).
+
+## Guards
+- `crow dispatch` refuses a prompt that asks for a push, merge, mail, Teams post or int/prod action
+  (`crow_route.outward_asks`, error code `outward_action`). Sentences that forbid or gate the action
+  ("no push", "push needs the owner's OK") are rules and pass. `--force` overrides.
+- The cap: `crow runs` shows the slots; dispatch passes `--max-parallel 2` to cdx. A third ready item waits.
+- An item with commits on an unmerged branch: the route line names the branch and the run continues there
+  (`--cwd` its worktree); dispatch refuses a run from main.
+
+## A background run that hits a question
+The run raises a signal (`crow-signal question|blocked`, item_336) and keeps going on its safe default.
+The hub gets `crow-core:signal` (hub-events.md) and:
+1. Decides it from owner-prefs or the item: note the answer, re-dispatch with it in the prompt if the default was wrong.
+2. Needs back-and-forth in the repo: `crow handoff <project> --task "<the question>, continue on <branch>"`.
+3. Owner-only decision: AskUserQuestion (or `crow ask` for artifact-sized picks), then 1 or 2.

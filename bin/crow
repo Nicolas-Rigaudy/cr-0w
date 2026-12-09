@@ -22,6 +22,8 @@
 #   crow json            agents as JSON (for widgets)
 #   crow report <run_id> print a run's final report
 # Delegate
+#   crow route [--project P] [--logics REF] [--runbook R] "<ask>"   where an ask runs: inline, supervised session
+#                        or background run, as the one line the hub states (read only; runbooks/hub-routing.md)
 #   crow dispatch <project> <label> --prompt-file F [--kind task|mech|review] [--model M]   start a tracked background run (mech = Sonnet)
 #   crow runs relaunch <id> <account> [--dry-run] [--here]   continue a cut-off session on another allowed account; relaunch status
 #   crow runs stop <run_id>   stop a running background run (SIGTERM to cdx and its agent)
@@ -259,6 +261,7 @@ case "$cmd" in
             fi ;;
   work)     exec "$CROW_ENGINE/bin/crow-project" work "$@" ;;
   talk)     exec "$CROW_ENGINE/bin/crow-talk" "$@" ;;
+  route)    exec python3 "$CROW_ENGINE/bin/crow-route" "$@" ;;
   handoff)  # Pick before writing the note: a refusal leaves no orphan note.
             launch_opts "$@"; shift "$n"
             pick_account "$(project_scope "$1")"

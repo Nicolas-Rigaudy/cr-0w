@@ -32,6 +32,7 @@ import yaml
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import crow_lib  # noqa: E402
 import crow_receipts  # noqa: E402
+import crow_route  # noqa: E402
 import crow_term  # noqa: E402
 
 HOME = Path(crow_lib.data_home())
@@ -1568,6 +1569,14 @@ def dispatch(a):
         if found:  # the work exists on a branch that is not on main: a run from main would build it a second time
             dispatch_fail(a, "unlanded_work", "this work already has commits that are not on main; run it in that "
                           "worktree (--cwd) or land the branch first, --force to override\n" + crow_lib.unlanded_note(found, a.logics))
+    if not a.force:  # item_344: owner-gated work never goes to a background run
+        try:
+            asked = Path(a.prompt_file).read_text() if a.prompt_file else (a.prompt or "")
+        except OSError:
+            asked = ""
+        if outward := crow_route.outward_asks(asked):
+            dispatch_fail(a, "outward_action", f"the prompt asks for {', '.join(outward)}, which needs the owner's OK: "
+                          "route it to a supervised session (crow handoff) or drop that step; --force to override")
     runs = running_runs()
     # A review run cannot write in its cwd (plan mode, or the review allowlist on Claude), so it may share it.
     read_only = a.permission == "review" or (a.kind == "review" and provider == "claude")

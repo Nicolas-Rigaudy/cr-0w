@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""Pick where the hub runs one ask and print the one line it states (item_344).
+
+Usage: crow-route [--project P] [--logics REF] [--runbook NAME] [--json] "<ask>"
+
+Routes: inline in the hub (lookup, small fix, hub-owned work), a supervised repo session
+(`crow handoff`: repo work with back-and-forth or owner decisions), or a background run (`crow dispatch`:
+a Ready Logics item or a runbook, no owner decision, no push, merge, mail, Teams or int/prod).
+The project comes from --project or the registry names and aliases the ask mentions; the Logics
+ref from --logics or the first id in the ask, its status from the project's logics/ folder.
+Read only: it starts nothing. Rules: runbooks/hub-routing.md.
+"""
+import argparse
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import crow_lib  # noqa: E402
+import crow_route  # noqa: E402
+
+ENGINE = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+
+
+def projects():
+    return [p for p in (crow_lib.registry().get("projects") or []) if p.get("name") and p.get("path")]
+
+
+def find_project(name, ask, projs):
+    """Registry entry for --project, else the one the ask names (a repo before the hub), else None."""
+    if name:
+        hit = [p for p in projs if name in (p["name"], Path(p["path"]).name, *p.get("aliases", []))]
+        if not hit:
+            sys.exit(f"crow-route: no registered project {name!r} (crow ls)")
+        return hit[0]
+    low = ask.lower()
+    hits = [p for p in projs if any(re.search(rf"(?<![\w-]){re.escape(k.lower())}(?![\w-])", low)
+                                    for k in {p["name"], Path(p["path"]).name, *p.get("aliases", [])} if k)]
+    hits.sort(key=lambda p: is_hub(p))
+    return hits[0] if hits else None
+
+
+def is_hub(p):
+    return os.path.realpath(p["path"]) == ENGINE
+
+
+def ref_doc(root, ref):
+    """Path of the Logics doc for ref (item_344) under root/logics, or None."""
+    kind, num = ref.split("_", 1)
+    folder = {"item": "backlog", "task": "tasks", "req": "request"}[kind]
+    hits = sorted(Path(root, "logics", folder).glob(f"{kind}_{int(num):03d}_*.md"))
+    return hits[0] if hits else None
+
+
+def main(argv):
+    ap = argparse.ArgumentParser(prog="crow-route", description=__doc__.split("\n\n")[0])
+    ap.add_argument("ask", nargs="+")
+    ap.add_argument("--project", default="")
+    ap.add_argument("--logics", default="")
+    ap.add_argument("--runbook", default="")
+    ap.add_argument("--json", action="store_true")
+    a = ap.parse_args(argv)
+    ask = " ".join(a.ask)
+    p = find_project(a.project, ask, projects())
+    ref = crow_route.logics_ref(a.logics or ask)
+    status, branch = "", ""
+    if ref:
+        if not p:  # a bare id names a hub item
+            p = next((q for q in projects() if is_hub(q)), {"name": "cr-0w", "path": ENGINE})
+        doc = ref_doc(p["path"], ref)
+        status = crow_route.doc_status(doc.read_text()) if doc else ""
+        if os.path.isdir(os.path.join(p["path"], ".git")):
+            found = crow_lib.unlanded(p["path"], ref)
+            branch = found[0]["branch"] if found else ""
+    if a.runbook and not (Path(ENGINE, "runbooks", a.runbook).is_file()
+                          or Path(ENGINE, "runbooks", a.runbook + ".md").is_file()
+                          or Path(crow_lib.data_home(), "local", "runbooks", a.runbook + ".md").is_file()):
+        sys.exit(f"crow-route: no runbook {a.runbook!r} under runbooks/ or local/runbooks/")
+    res = crow_route.decide(ask, project=p["name"] if p else "", hub=bool(p and is_hub(p)), ref=ref,
+                            ref_status=status, runbook=a.runbook, unlanded_branch=branch)
+    print(json.dumps(res) if a.json else res["line"])
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

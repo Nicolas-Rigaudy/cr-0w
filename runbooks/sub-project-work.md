@@ -4,6 +4,7 @@ Why this shape: `docs/sub-project-work.md`. A hub session never runs a repo's ho
 permission rules, so repo work goes to a repo session.
 
 ## Decide
+`crow route "<ask>"` picks inline, supervised session or background run and prints the line to state (hub-routing.md).
 - Mostly about one repo (code beyond a small fix, design, MR/push, review threads): hand off.
 - Lookup, status, a one-line fix: stay, after `crow work <project>`.
 - Mixed: hand off the repo part, keep the hub part (tickets, mails, vault, briefing).

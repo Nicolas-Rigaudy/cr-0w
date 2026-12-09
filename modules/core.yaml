@@ -37,6 +37,8 @@ scripts:
   - crow-ritual
   - crow-roadmap
   - crow-room
+  - crow-route
+  - crow_route.py
   - crow-routine
   - crow-runs
   - crow-start-item
@@ -64,6 +66,7 @@ runbooks:
   - desktop-apps-hang
   - dispatch-background-runs
   - hub-events
+  - hub-routing
   - install-and-update
   - interrupted-sessions
   - jira-sprint
