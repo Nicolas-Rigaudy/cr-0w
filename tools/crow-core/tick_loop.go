@@ -72,17 +72,23 @@ type ticker struct {
 	locked  func(func(mission.Env) error) error // the server lock; rebuilds the store sections
 	after   func(mission.TickReport)            // a pass that started or finished runs
 	observe func() error                        // after every pass: the ops state log; nil skips it
+	feed    func() error                        // after every pass: the hub event feed; nil skips it
 	logf    func(string, ...any)
 }
 
-// pass runs one tick, then records the live lane states, also when the tick was skipped.
+// pass runs one tick, then records the live lane states and feeds the hub session, also when
+// the tick was skipped.
 func (t *ticker) pass() {
 	_, _ = t.once()
-	if t.observe == nil {
-		return
+	if t.observe != nil {
+		if err := t.observe(); err != nil {
+			t.logf("ops state log: %v", err)
+		}
 	}
-	if err := t.observe(); err != nil {
-		t.logf("ops state log: %v", err)
+	if t.feed != nil {
+		if err := t.feed(); err != nil {
+			t.logf("hub feed: %v", err)
+		}
 	}
 }
 

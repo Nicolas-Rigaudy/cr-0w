@@ -93,7 +93,13 @@ func serve(env mission.Env, cfg config.Config, stdout io.Writer) error {
 	defer stopBg()
 	go srv.Run(bg)
 	go srv.WatchButler(bg) // notices of the work the butler started (item_255)
-	startTicker(bg, srv, env, cfg.Engine)
+	var feed func() error // the hub event feed after every tick (item_337)
+	if hf, err := newHubFeed(cfg.Home, os.Getenv); err != nil {
+		log.Printf("hub feed off: %v", err)
+	} else if !hubFeedOff(os.Getenv) {
+		feed = func() error { _, err := hf.Pass(); return err }
+	}
+	startTicker(bg, srv, env, cfg.Engine, feed)
 	errc := make(chan error, 2)
 	for i, l := range []net.Listener{tcp, sock} {
 		go func(s *http.Server, l net.Listener) { errc <- s.Serve(l) }(servers[i], l)
@@ -119,7 +125,7 @@ func serve(env mission.Env, cfg config.Config, stdout io.Writer) error {
 // startTicker runs the mission tick every CROW_TICK_INTERVAL (default 2 min, 0 off)
 // until ctx ends. A pass that started or finished runs refreshes the dispatch section.
 // Every pass then appends live lane state changes to the ops state log.
-func startTicker(ctx context.Context, srv *api.Server, env mission.Env, engine string) {
+func startTicker(ctx context.Context, srv *api.Server, env mission.Env, engine string, feed func() error) {
 	every, err := tickInterval(os.Getenv)
 	if err != nil {
 		log.Printf("tick: %v; using %s", err, every)
@@ -139,6 +145,7 @@ func startTicker(ctx context.Context, srv *api.Server, env mission.Env, engine s
 		locked:  srv.Locked,
 		after:   func(mission.TickReport) { go srv.Refresh("dispatch") },
 		observe: srv.ObserveOps,
+		feed:    feed,
 		logf:    log.Printf,
 	}
 	srv.SetKick(func() { go t.kick(ctx) })
