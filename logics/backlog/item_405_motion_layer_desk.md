@@ -59,5 +59,5 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-09T09:22:17.831741+00:00 | cdx | 7bedf6683a10467c9586adb6e62c2372 | Desk live motion build (item_405) | running |  |  |
+| 2026-12-09T09:39:37.633601+00:00 | cdx | 7bedf6683a10467c9586adb6e62c2372 | Desk live motion build (item_405) | succeeded |  |  |
 
