@@ -25,6 +25,9 @@ const frame = (tmp, i) => join(tmp, `f${String(i).padStart(4, '0')}.png`)
 
 async function seekAll(page, name) {
   await page.waitForFunction(() => globalThis.__nestMotion, null, { timeout: 15000 })
+  // Owner rule: clips are shown in dark mode. Stop rather than record a light clip.
+  const mode = await page.evaluate(() => document.documentElement.dataset.mode)
+  if (mode !== 'dark') throw new Error(`${name}: page is in ${mode} mode, not dark`)
   const end = await page.evaluate(() => {
     const ends = globalThis.__nestMotion.anims.map((a) => a.effect?.getComputedTiming().endTime ?? 0).filter((e) => Number.isFinite(e))
     return Math.max(0, ...ends)
@@ -59,7 +62,7 @@ try {
   mkdirSync(dir, { recursive: true })
   for (const theme of THEMES) {
     const ctx = await browser.newContext({ viewport: { width: vw, height: vh }, deviceScaleFactor: dpr })
-    await ctx.addInitScript((t) => { localStorage.setItem('nest.theme', t); localStorage.setItem('nest.motion', 'preview'); globalThis.__nestMotionHold = true }, theme)
+    await ctx.addInitScript((t) => { localStorage.setItem('nest.theme', t); localStorage.setItem('nest.mode', 'dark'); localStorage.setItem('nest.motion', 'preview'); globalThis.__nestMotionHold = true }, theme)
     const page = await ctx.newPage()
     await page.goto(`${base}/desk`)
     await seekAll(page, `entry-${SIZE}-${theme}`)

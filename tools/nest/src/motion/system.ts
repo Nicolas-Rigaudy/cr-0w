@@ -40,11 +40,26 @@ const theme = (): Th => {
 // its start and handed over, so frames can be seeked.
 type Hold = { anims: Animation[] }
 const g = globalThis as unknown as { __nestMotionHold?: boolean; __nestMotion?: Hold }
-function handOver() {
+function handOver(publish = true) {
   if (!g.__nestMotionHold) return
   const anims = document.getAnimations()
   anims.forEach((a) => a.pause())
-  g.__nestMotion = { anims }
+  if (publish) g.__nestMotion = { anims }
+}
+
+// A page fills in after it mounts (a document body, a list fetched on open). It is held hidden until its
+// DOM is quiet, so it is measured and drawn whole, not drawn empty and then filled at once.
+function whenQuiet(el: HTMLElement, done: (waited: number) => void) {
+  const t0 = performance.now()
+  el.style.opacity = '0'
+  let timer = 0
+  const gap = g.__nestMotionHold ? 1000 : 120
+  const finish = () => { mo.disconnect(); clearTimeout(cap); clearTimeout(timer); el.style.opacity = ''; done(performance.now() - t0) }
+  const mo = new MutationObserver(() => { clearTimeout(timer); timer = window.setTimeout(finish, gap) })
+  mo.observe(el, { childList: true, subtree: true, characterData: true })
+  timer = window.setTimeout(finish, gap)
+  // A recording waits for slow content (it is frozen anyway); live, late content is written in on arrival.
+  const cap = window.setTimeout(finish, g.__nestMotionHold ? 3000 : 700)
 }
 
 // ---- the pieces of a page ----
@@ -59,16 +74,24 @@ function hasLook(cs: CSSStyleDeclaration): boolean {
 export function piecesOf(roots: Element[], max = 40): HTMLElement[] {
   const out: HTMLElement[] = []
   const vh = innerHeight
-  const walk = (el: Element, depth: number) => {
+  // `top`/`bottom` is the visible band: a scrolled box (the rail chat) hides what is above or below it.
+  const walk = (el: Element, depth: number, top: number, bottom: number) => {
     if (out.length >= max || depth > 9 || !(el instanceof HTMLElement)) return
     const cs = getComputedStyle(el)
     if (cs.display === 'none' || cs.visibility === 'hidden') return
     const r = el.getBoundingClientRect()
-    if (r.width > 0 && (r.bottom < 0 || r.top > vh)) return
-    if (r.width >= 24 && r.height >= 12 && hasLook(cs)) { out.push(el); return }
-    for (const c of el.children) walk(c, depth + 1)
+    if (r.width > 0 && (r.bottom <= top || r.top >= bottom)) return
+    // Inline runs (a code span in a sentence) belong to their line, they are not boxes.
+    if (cs.display === 'inline') return
+    if (r.width >= 24 && r.height >= 12 && hasLook(cs)) {
+      out.push(el)
+      // A region (the page, the rail) is drawn as a frame, then its own panels are drawn inside it.
+      if (r.height < vh * 0.5) return
+    }
+    const clips = cs.overflowY !== 'visible' || cs.overflowX !== 'visible'
+    for (const c of el.children) walk(c, depth + 1, clips ? Math.max(top, r.top) : top, clips ? Math.min(bottom, r.bottom) : bottom)
   }
-  for (const root of roots) for (const c of root.children) walk(c, 0)
+  for (const root of roots) for (const c of root.children) walk(c, 0, 0, vh)
   return out.sort((a, b) => {
     const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect()
     return Math.abs(ra.top - rb.top) > 8 ? ra.top - rb.top : ra.left - rb.left
@@ -102,53 +125,156 @@ function scan(area: DOMRect, dur: number, delay: number) {
   drop(l.animate([{ top: area.top - 4 + 'px', opacity: 1 }, { top: area.bottom + 'px', opacity: 1 }], { duration: dur, delay, easing: 'linear', fill: 'backwards' }), l)
 }
 
-const area_ = (el: HTMLElement) => el.offsetWidth * el.offsetHeight
 
 // Masks, not clip-path: pieces keep their own clip (gundam and cyber cut corners).
 const MASK = { maskImage: 'linear-gradient(#000,#000), linear-gradient(#000,#000)', maskRepeat: 'no-repeat', maskPosition: '0 0, 0 0' }
 
 // ---- page entry ----
-function enter(pieces: HTMLElement[], area: DOMRect, th: Th, at: number) {
-  if (!pieces.length) return
-  // One stagger slot per visual row: a row of tabs or chips is drawn together.
+// The lines inside a piece: its children, with lists opened up (a child that holds 3+ stacked children
+// gives its children instead), in reading order. A panel's rows are drawn one by one, not as one block.
+function linesOf(el: HTMLElement, pieces: Set<HTMLElement>, max = 24): HTMLElement[] {
+  const out: HTMLElement[] = []
+  const vh = innerHeight
+  const box = el.getBoundingClientRect()
+  // `hold` counts boxes opened around pieces, `split` counts blocks opened into their lines: a block deep
+  // in a panel (a document, a long list) is still written line by line.
+  const walk = (p: Element, hold: number, split: number) => {
+    for (const c of p.children) {
+      if (out.length >= max || !(c instanceof HTMLElement)) return
+      const r = c.getBoundingClientRect()
+      if (r.width === 0 || r.top > Math.min(vh, box.bottom) || r.bottom < Math.max(0, box.top)) continue
+      // A piece is drawn on its own; a box that holds pieces is opened up around them.
+      if (pieces.has(c)) continue
+      // A box with its own text is one line (its text would otherwise show before it is written).
+      const text = [...c.childNodes].some((t) => t.nodeType === 3 && t.textContent!.trim())
+      if (text) out.push(c)
+      else if (hold < 8 && [...pieces].some((p) => c.contains(p))) walk(c, hold + 1, split)
+      else if (split < 8 && c.children.length >= 2 && r.height > 120) walk(c, hold, split + 1)
+      else if (split < 8 && c.children.length >= 3 && r.height > 60) walk(c, hold, split + 1)
+      else if (split < 8 && c.children.length === 1 && r.height > 60) walk(c, hold, split + 1)
+      else out.push(c)
+    }
+  }
+  walk(el, 0, 0)
+  return out
+}
+
+// After a piece's box is drawn its lines are written in, top to bottom, as the fill and the readouts are
+// in Lab W1: gundam plots each line along x and it settles with a blink, cyber writes it with a flicker,
+// modern fades it up.
+function lightContent(el: HTMLElement, th: Th, at: number, pieces: Set<HTMLElement>) {
+  // Lines that are pieces, or hold one, are drawn on their own.
+  writeLines(linesOf(el, pieces), th, at)
+}
+
+// When each piece and line is written, in page time (performance.now()), for content that arrives late.
+let written = new WeakMap<Element, number>()
+let lateUntil = 0
+
+function writeLines(lines: HTMLElement[], th: Th, at: number) {
+  const { slot, n } = rowSlots(lines)
+  const step = Math.min(th === 'gundam' ? 70 : 45, 800 / Math.max(1, n))
+  lines.forEach((c, j) => {
+    const d = at + slot[j] * step + (j - slot.indexOf(slot[j])) * 20
+    written.set(c, performance.now() + d)
+    if (th === 'gundam') c.animate([
+      { ...MASK, maskSize: '0% 100%, 0% 0%', opacity: 1, easing: SERVO },
+      { ...MASK, maskSize: '100% 100%, 0% 0%', opacity: 1, offset: 0.55 },
+      { opacity: 0.35, offset: 0.7 }, { opacity: 1 },
+    ], { duration: 380, delay: d, fill: 'backwards' })
+    else if (th === 'cyber') c.animate([{ opacity: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 0.4, offset: 0.5 }, { opacity: 1 }], { duration: 300, delay: d, easing: 'linear', fill: 'backwards' })
+    else c.animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay: d, easing: SOFT, fill: 'backwards' })
+  })
+}
+
+// One stagger slot per visual row: a row of tabs or chips is drawn together.
+function rowSlots(pieces: HTMLElement[]): { slot: number[]; n: number } {
   const slot: number[] = []
   let k = -1, top = -1e9
   for (const el of pieces) { const t = el.getBoundingClientRect().top; if (Math.abs(t - top) > 8) { k++; top = t } slot.push(k) }
-  const n = k + 1
+  return { slot, n: k + 1 }
+}
+
+function enter(pieces: HTMLElement[], area: DOMRect, th: Th, at: number, root: HTMLElement) {
+  if (!pieces.length) return
+  written = new WeakMap()
+  pieces.forEach((el) => written.set(el, performance.now() + at))
+  lateUntil = performance.now() + at + 3500
+  watchLate(root, th)
+  const { slot, n } = rowSlots(pieces)
+  const set = new Set(pieces)
   if (th === 'gundam') {
-    const step = Math.min(80, 560 / n)
-    // Construction lines for the big pieces only: a few rules frame the page, not one per row.
-    const big = new Set([...pieces].sort((a, b) => area_(b) - area_(a)).slice(0, 6))
+    // Lab W1 pace: one row every ~170 ms, the whole page within ~1.9 s.
+    const step = Math.min(170, 1900 / n)
+    const seen = new Set<string>()
     pieces.forEach((el, i) => {
       const r = el.getBoundingClientRect(), d = at + slot[i] * step
-      if (big.has(el)) { line(area, true, r.top, r.left, d); line(area, false, r.left, r.top, d + 60) }
-      // The outline's top edge is plotted along x, then the piece drops down along y.
+      // Construction lines through each new top rule and left rule (one per position).
+      // Panels only (not chips or fields), at most 12 rules on the page.
+      if (r.width * r.height > innerWidth * innerHeight * 0.03 && seen.size < 12) {
+        const h = 'h' + Math.round(r.top / 4), v = 'v' + Math.round(r.left / 4)
+        if (!seen.has(h)) { seen.add(h); line(area, true, r.top, r.left, d) }
+        if (!seen.has(v)) { seen.add(v); line(area, false, r.left, r.top, d + 60) }
+      }
+      // The box: its top rule plotted along x, then dropped down along y. Then its content lights.
       el.animate([
         { ...MASK, maskSize: '0% 2px, 100% 0%', easing: SERVO },
         { ...MASK, maskSize: '100% 2px, 100% 0%', offset: 0.45, easing: SERVO },
         { ...MASK, maskSize: '100% 2px, 100% 100%' },
-      ], { duration: 460, delay: d + 100, fill: 'backwards' })
+      ], { duration: 520, delay: d + 120, fill: 'backwards' })
+      lightContent(el, th, d + 620, set)
     })
     return
   }
   if (th === 'cyber') {
-    const sweep = 700
+    const sweep = 900
     scan(area, sweep, at)
     pieces.forEach((el) => {
       const r = el.getBoundingClientRect()
       const d = at + Math.max(0, Math.min(1, (r.top - area.top) / Math.max(1, area.height))) * sweep
       el.animate([
-        { ...MASK, maskSize: '100% 0%, 100% 0%', opacity: 1, filter: 'brightness(2.2)' },
-        { ...MASK, maskSize: '100% 100%, 100% 0%', opacity: 1, filter: 'brightness(2.2)', offset: 0.5 },
+        { ...MASK, maskSize: '100% 0%, 100% 0%', opacity: 1, filter: 'brightness(2.4)' },
+        { ...MASK, maskSize: '100% 100%, 100% 0%', opacity: 1, filter: 'brightness(2.4)', offset: 0.5 },
         { opacity: 0.3, offset: 0.62 }, { opacity: 1, offset: 0.72 }, { opacity: 0.6, offset: 0.8 },
         { opacity: 1, filter: 'none' },
-      ], { duration: 420, delay: d, easing: 'linear', fill: 'backwards' })
+      ], { duration: 460, delay: d, easing: 'linear', fill: 'backwards' })
+      lightContent(el, th, d + 220, set)
     })
     return
   }
-  const step = Math.min(45, 500 / n)
-  pieces.forEach((el, i) => el.animate([{ opacity: 0, transform: 'translateY(10px) scale(.985)' }, { opacity: 1, transform: 'none' }],
-    { duration: 480, delay: at + slot[i] * step, easing: SOFT, fill: 'backwards' }))
+  const step = Math.min(60, 900 / n)
+  pieces.forEach((el, i) => {
+    const d = at + slot[i] * step
+    el.animate([{ opacity: 0, transform: 'translateY(10px) scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 480, delay: d, easing: SOFT, fill: 'backwards' })
+    lightContent(el, th, d + 160, set)
+  })
+}
+
+// Content that lands after the entry started (a document fetched on open) is written in when it arrives,
+// after the line or piece that holds it, never popped in whole.
+let lateObs: MutationObserver | null = null
+function watchLate(root: HTMLElement, th: Th) {
+  lateObs?.disconnect()
+  const obs = new MutationObserver((recs) => {
+    const now = performance.now()
+    if (now > lateUntil) { obs.disconnect(); return }
+    const added = new Set<HTMLElement>()
+    for (const r of recs) for (const n of r.addedNodes) if (n instanceof HTMLElement && n.isConnected) added.add(n)
+    const top = [...added].filter((n) => ![...added].some((o) => o !== n && o.contains(n)))
+    const lines: HTMLElement[] = []
+    let at = 0
+    for (const n of top) {
+      let a: Element | null = n.parentElement, when: number | undefined
+      while (a && a !== root && when === undefined) { when = written.get(a); a = a.parentElement }
+      at = Math.max(at, (when ?? now) + 60 - now)
+      const r = n.getBoundingClientRect()
+      if (r.height > 60 && n.children.length >= 2) lines.push(...linesOf(n, new Set()))
+      else lines.push(n)
+    }
+    if (lines.length) writeLines(lines, th, at)
+  })
+  obs.observe(root, { childList: true, subtree: true })
+  lateObs = obs
 }
 
 // First load: the whole app is drawn (header, page, rail). Later loads of the same page: none.
@@ -162,14 +288,18 @@ export function pageEntered(ready: boolean) {
   if (!entered) {
     entered = true
     const app = main.parentElement as HTMLElement
-    enter(piecesOf([app], 56), app.getBoundingClientRect(), theme(), 0)
-    handOver()
+    whenQuiet(app, () => { enter(piecesOf([app], 56), app.getBoundingClientRect(), theme(), 0, app); handOver() })
     return
   }
   if (!changing) return
   changing = false
-  // The new page starts once the old one has left.
-  enter(piecesOf([main]), main.getBoundingClientRect(), theme(), LEAVE[theme()])
+  // The new page starts once the old one has left (the wait for its content runs during the leave; a
+  // recording holds the leave, so there it starts after the full leave).
+  whenQuiet(main, (waited) => {
+    const th = theme()
+    enter(piecesOf([main]), main.getBoundingClientRect(), th, g.__nestMotionHold ? LEAVE[th] : Math.max(0, LEAVE[th] - waited), main)
+    handOver()
+  })
 }
 
 // Route change: the old page leaves, then the new one enters. `update` swaps the route state.
@@ -177,5 +307,5 @@ export function changePage(update: () => void) {
   const vt = (document as Document & { startViewTransition?: (cb: () => void) => { ready: Promise<void> } }).startViewTransition
   if (!on || !entered || !vt) { update(); return }
   const t = vt.call(document, () => { changing = true; flushSync(update) })
-  t.ready.then(handOver, () => undefined)
+  t.ready.then(() => handOver(false), () => undefined)
 }
