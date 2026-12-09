@@ -130,6 +130,7 @@ function scan(area: DOMRect, dur: number, delay: number) {
 const MASK = { maskImage: 'linear-gradient(#000,#000), linear-gradient(#000,#000)', maskRepeat: 'no-repeat', maskPosition: '0 0, 0 0' }
 
 // One mask layer for the W1 plot (x along the top edge, then y).
+const W1_FRAME = 'color-mix(in srgb, var(--fg) 55%, transparent)'
 const PLOT = { maskImage: 'linear-gradient(#000,#000)', maskRepeat: 'no-repeat', maskPosition: '0 0' }
 
 // ---- page entry ----
@@ -231,20 +232,35 @@ function enter(pieces: HTMLElement[], area: DOMRect, th: Th, at: number, root: H
     // Lab W1 drawIn, as is: construction lines through the box's top and left edges across the page, then
     // the box itself plotted along its top edge (x), then down (y), on the servo; its content lights after.
     const step = Math.min(190, 1900 / n)
+    // One line per edge for the whole page: boxes that share an edge (a row of cards, a panel and the card
+    // inside it) do not draw it again. Edges within 24 px read as the same edge (scripts/motion-check.mjs flags closer ones).
+    const ruled: number[][] = [[], []]
+    const rule = (k: 0 | 1, at: number) => {
+      if (ruled[k].some((v) => Math.abs(v - at) <= 24)) return false
+      ruled[k].push(at); return true
+    }
     pieces.forEach((el, i) => {
       const d = at + slot[i] * step
       // Lines on panels and large cards only (owner priority); none for a box hidden under another one.
       const r = shownRect(el)
       const depth = pieces.filter((p) => p !== el && p.contains(el)).length
       if (r && r.width >= 160 && r.height >= 60 && depth <= 1 && onTop(el, r)) {
-        line(area, true, r.top, r.left, d)
-        line(area, false, r.left, r.top, d + 60)
+        if (rule(0, r.top)) line(area, true, r.top, r.left, d)
+        if (rule(1, r.left)) line(area, false, r.left, r.top, d + 60)
       }
       el.animate([
         { ...PLOT, maskSize: '0% 2px', easing: SERVO },
         { ...PLOT, maskSize: '100% 2px', offset: 0.45, easing: SERVO },
         { ...PLOT, maskSize: '100% 100%' },
       ], { duration: 520, delay: d + 120, fill: 'backwards' })
+      // W1 box: a bright frame (fg 55%) is what the plot draws, and the fill comes in after it (0 until 55%,
+      // 760 ms). Real panels carry their own fill, so the frame is an outline and only the background fades.
+      const FRAME = { outlineStyle: 'solid', outlineWidth: '1px', outlineOffset: '-1px' }
+      el.animate([
+        { ...FRAME, outlineColor: W1_FRAME, backgroundColor: 'transparent' },
+        { ...FRAME, outlineColor: W1_FRAME, backgroundColor: 'transparent', offset: 0.55 },
+        { ...FRAME, outlineColor: 'transparent' },
+      ], { duration: 760, delay: d + 120, fill: 'backwards' })
       lightContent(el, th, d + 560, set)
     })
     return

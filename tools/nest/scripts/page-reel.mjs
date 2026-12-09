@@ -1,7 +1,7 @@
 // Page motion reel (req_036, motion design system): records the shared page entry (first load of Desk)
 // and page change (Desk to Inbox) per theme from fixtures, with the motion preview on. Frames come from
-// seeking the paused animations (30 fps), so slow screenshots do not stretch the timing.
-// Writes <out dir>/<clip>-<theme>.webp (animated) and .gif.
+// seeking the paused animations (30 fps). An animation the clock has passed is finished, as in real playback (its end handlers run, lines are removed), so slow screenshots do not stretch the timing.
+// Writes <out dir>/<clip>-<theme>.webp (animated), .gif and -timeline.json (checked by motion-check.mjs).
 // Usage: node scripts/page-reel.mjs <out dir> [--themes=gundam,cyber,modern] [--size=laptop|cover]
 import { spawn, execFileSync } from 'node:child_process'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -33,11 +33,24 @@ async function seekAll(page, name) {
     return Math.max(0, ...ends)
   })
   const tmp = join(TMP, name); rmSync(tmp, { recursive: true, force: true }); mkdirSync(tmp, { recursive: true })
+  // Timeline of every animation (target, rect, timing, keyframes) for scripts/motion-check.mjs.
+  const timeline = await page.evaluate(() => globalThis.__nestMotion.anims.map((a) => {
+    const e = a.effect, t = e?.target, r = t?.getBoundingClientRect?.(), tm = e?.getTiming?.() ?? {}
+    return {
+      target: t ? `${t.tagName.toLowerCase()}.${[...t.classList].join('.')}` : null,
+      line: t?.classList?.contains('mx-sys-ln') ? (t.style.height === '1px' ? 'h' : 'v') : null,
+      rect: r ? { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) } : null,
+      at: t?.classList?.contains('mx-sys-ln') ? Math.round(parseFloat(t.style.height === '1px' ? t.style.top : t.style.left)) : null,
+      delay: Math.round(tm.delay ?? 0), duration: Math.round(Number(tm.duration) || 0),
+      keyframes: e?.getKeyframes?.().map((k) => Object.fromEntries(Object.entries(k).filter(([key]) => !['composite', 'computedOffset'].includes(key)))) ?? [],
+    }
+  }))
+  writeFileSync(join(dir, `${name}-timeline.json`), JSON.stringify(timeline, null, 1))
   const n = Math.ceil((end / 1000) * FPS)
   for (let i = 0; i <= n; i++) {
     const t = Math.min(end, (i * 1000) / FPS)
     await page.evaluate((t) => new Promise((r) => {
-      for (const a of globalThis.__nestMotion.anims) if (Number.isFinite(a.effect?.getComputedTiming().endTime)) a.currentTime = t
+      for (const a of globalThis.__nestMotion.anims) { const end = a.effect?.getComputedTiming().endTime; if (!Number.isFinite(end) || a.playState === 'finished') continue; if (t >= end) a.finish(); else a.currentTime = t }
       requestAnimationFrame(() => requestAnimationFrame(r))
     }), t)
     await page.screenshot({ path: frame(tmp, i), scale: 'device' })
@@ -50,7 +63,7 @@ async function seekAll(page, name) {
   writeFileSync(join(tmp, 'list.txt'), list)
   const inp = ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', join(tmp, 'list.txt')]
   const gw = SIZE === 'cover' ? 368 : 1080
-  execFileSync('ffmpeg', [...inp, '-vf', `fps=${FPS},scale=${gw}:-1:flags=lanczos`, '-c:v', 'libwebp_anim', '-lossless', '0', '-q:v', '80', '-loop', '0', join(dir, `${name}.webp`)])
+  execFileSync('ffmpeg', [...inp, '-vf', `fps=${FPS},scale=${gw}:-1:flags=lanczos`, '-c:v', 'libwebp_anim', '-lossless', '1', '-compression_level', '4', '-loop', '0', join(dir, `${name}.webp`)])
   execFileSync('ffmpeg', [...inp, '-vf', `fps=20,scale=${Math.min(gw, 960)}:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4`, '-loop', '0', join(dir, `${name}.gif`)])
   for (const [k, f] of [[1, 0.25], [2, 0.5], [3, 0.75]]) execFileSync('cp', [frame(tmp, Math.round(n * f)), join(dir, `${name}-k${k}.png`)])
   rmSync(tmp, { recursive: true, force: true })

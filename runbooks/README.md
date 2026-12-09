@@ -28,6 +28,7 @@ want to trigger it by name.
 - [memory](memory.md): memory lives in local/memory, linked into allowed cdx profiles (never copied)
 - [design-sessions](design-sessions.md): design work that survives compaction: `design-notes.md` convention, post-compact hook, `crow-crop` crops and contact sheets
 - [design-canvas](design-canvas.md): add or change boards in a Design canvas artifact without losing the owner's layout (live index merge, one file per publish)
+- [motion-iteration](motion-iteration.md): Nest animations: record the Lab reference and the app (seeked, lossless), `motion-check` timeline lint, side-by-side `motion-compare` sheets, one joined clip per verdict ask
 - [design-references-in-items](design-references-in-items.md): cite only files a Decision.md approves; re-check Sources copied from parent items
 - [visual-concepts](visual-concepts.md): purpose, content, flat sketches, then image-model prompts before any render run for a visual world
 - [tui-render](tui-render.md): render a TUI (or ANSI mockup) to PNG in the kitty theme at real monitor sizes; fallback-glyph and contrast checks
