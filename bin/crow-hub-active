@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+"""crow-hub-active: when the owner last wrote in the live hub session.
+
+  crow-hub-active [--session ACCOUNT] [--hub DIR] [--json]
+
+Finds the account's interactive cdx session whose folder is the hub (default: the vision target,
+`cdx vision --resolve`; DIR defaults to this repo), reads its transcript and prints the timestamp of
+the latest owner instruction (agent messages and harness turns skipped). Prints nothing when unknown.
+crow-core's hub feed uses it to deliver events outside work hours while the owner is active.
+"""
+import argparse, json, os, subprocess, sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import crow_approval  # noqa: E402
+import crow_lib  # noqa: E402
+
+HUB = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _cdx(*args):
+    try:
+        r = subprocess.run(["cdx", *args], capture_output=True, text=True, timeout=30, env=crow_lib.cdx_env())
+        return r.stdout if r.returncode == 0 else ""
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def hub_conversations(sessions, account, hub):
+    """Top-level conversation ids of the account's live interactive sessions opened in the hub folder.
+    Headless runs show up as extra processes; their prompts look like owner rows, so they are skipped."""
+    hub = os.path.realpath(hub)
+    out = []
+    for s in sessions:
+        if not s.get("active") or s.get("session") != account or not s.get("conversation_id"):
+            continue
+        if os.path.realpath(s.get("cwd") or "") == hub:
+            out.append(s["conversation_id"])
+    return out
+
+
+def last_owner_at(account, hub):
+    try:
+        sessions = json.loads(_cdx("sessions", "--json") or "{}").get("sessions") or []
+    except ValueError:
+        return None
+    best = None
+    for cid in hub_conversations(sessions, account, hub):
+        for _acct, path in crow_lib.find_transcripts(cid):
+            ts = crow_approval.last_owner_at(path)
+            if ts and (best is None or ts > best):
+                best = ts
+    return best
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="crow-hub-active", description=__doc__.split("\n")[0])
+    ap.add_argument("--session")
+    ap.add_argument("--hub", default=HUB)
+    ap.add_argument("--json", action="store_true")
+    a = ap.parse_args(argv)
+    account = a.session or _cdx("vision", "--resolve").strip()
+    ts = last_owner_at(account, a.hub) if account else None
+    if a.json:
+        print(json.dumps({"session": account or None, "owner_at": ts}))
+    elif ts:
+        print(ts)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

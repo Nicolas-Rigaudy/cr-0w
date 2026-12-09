@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -26,11 +27,14 @@ func newHubFeed(home string, getenv func(string) string) (hubfeed.Feed, error) {
 		}
 	}
 	return hubfeed.Feed{StateDir: stateDir(home), Now: time.Now, Hours: h, PerHour: per,
-		Resolve: hubfeed.CdxResolve, Send: hubfeed.CdxSend}, nil
+		Resolve: hubfeed.CdxResolve, Send: hubfeed.CdxSend,
+		OwnerSeen: hubfeed.HubActive(filepath.Join(home, "bin", "crow-hub-active"))}, nil
 }
 
 // hubFeedOff says whether CROW_HUB_FEED=0 turns the serve feed off.
-func hubFeedOff(getenv func(string) string) bool { return strings.TrimSpace(getenv("CROW_HUB_FEED")) == "0" }
+func hubFeedOff(getenv func(string) string) bool {
+	return strings.TrimSpace(getenv("CROW_HUB_FEED")) == "0"
+}
 
 // hubFeedCmd runs one feed pass: `crow-core hub-feed [--dry-run] [--json]`. --dry-run resolves
 // the target and prints what would be sent without sending or saving.

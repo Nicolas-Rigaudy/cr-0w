@@ -131,6 +131,10 @@ type Feed struct {
 	Resolve func() (string, error)
 	// Send delivers text to session as a message from label (`cdx send --from`).
 	Send func(session, label, text string) error
+	// OwnerSeen says when the owner last wrote in the hub session of target (zero when unknown).
+	// Outside work hours the queue is delivered while that is under OwnerWindow old (default 30m).
+	OwnerSeen   func(target string) (time.Time, error)
+	OwnerWindow time.Duration
 }
 
 // state is hub-feed.json. mrs.json is refreshed by the serve mrs section (crow-mrs json).
@@ -220,25 +224,34 @@ func (f Feed) deliver(st *state, rep *Report, now time.Time) {
 	switch {
 	case len(st.Queue) == 0:
 		return
-	case !f.Hours.Open(now):
-		rep.Held = "outside work hours"
-		return
 	}
 	perHour := f.PerHour
 	if perHour <= 0 {
 		perHour = 12
 	}
 	room := perHour - len(st.Sent)
-	if room <= 0 {
+	open := f.Hours.Open(now)
+	if open && room <= 0 {
 		rep.Held = "rate limit"
 		return
 	}
 	target, err := f.Resolve()
 	if err != nil || target == "" {
 		rep.Held = "no supervisor session"
+		if !open {
+			rep.Held = "outside work hours"
+		}
 		if err != nil {
 			st.LastError = err.Error()
 		}
+		return
+	}
+	if !open && !f.ownerActive(target, now) {
+		rep.Held = "outside work hours"
+		return
+	}
+	if room <= 0 {
+		rep.Held = "rate limit"
 		return
 	}
 	rep.Target, st.LastTarget = target, target
@@ -268,6 +281,37 @@ func (f Feed) deliver(st *state, rep *Report, now time.Time) {
 		st.Queue = st.Queue[1:]
 	}
 	st.LastError = ""
+}
+
+// ownerActive says whether the owner wrote in target's hub session within the window.
+func (f Feed) ownerActive(target string, now time.Time) bool {
+	if f.OwnerSeen == nil {
+		return false
+	}
+	seen, err := f.OwnerSeen(target)
+	if err != nil || seen.IsZero() {
+		return false
+	}
+	w := f.OwnerWindow
+	if w <= 0 {
+		w = 30 * time.Minute
+	}
+	return now.Sub(seen) < w
+}
+
+// HubActive returns an OwnerSeen that runs `crow-hub-active --session <target>` (bin of the hub).
+func HubActive(script string) func(string) (time.Time, error) {
+	return func(target string) (time.Time, error) {
+		out, err := exec.Command(script, "--session", target).Output()
+		if err != nil {
+			return time.Time{}, fmt.Errorf("crow-hub-active: %v", err)
+		}
+		v := strings.TrimSpace(string(out))
+		if v == "" {
+			return time.Time{}, nil
+		}
+		return time.Parse(time.RFC3339Nano, v)
+	}
 }
 
 func label(kind string) string { return "crow-core:" + kind }

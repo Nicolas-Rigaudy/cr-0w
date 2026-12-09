@@ -146,6 +146,25 @@ def turn_sender(transcript_path, tail=TAIL_BYTES):
     return None
 
 
+def last_owner_at(transcript_path, tail=TAIL_BYTES):
+    """Timestamp (ISO string) of the owner's latest instruction in a transcript, else None."""
+    try:
+        with open(transcript_path, "rb") as fh:
+            fh.seek(0, 2)
+            fh.seek(max(0, fh.tell() - tail))
+            data = fh.read().decode("utf-8", "replace")
+    except (OSError, TypeError):
+        return None
+    for line in reversed(data.splitlines()):
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if instruction(row) == ("owner", None) and row.get("timestamp"):
+            return row["timestamp"]
+    return None
+
+
 def agent_approval(event):
     """(action, label) when a hook event is an owner-only action asked for by an agent message, else None."""
     action = approval_action(event.get("tool_name"), event.get("tool_input"))

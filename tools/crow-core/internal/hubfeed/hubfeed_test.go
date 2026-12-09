@@ -20,7 +20,7 @@ func harness(t *testing.T) (*Feed, *[]sent, *string, *time.Time) {
 	target := "main"
 	var out []sent
 	f := &Feed{StateDir: dir, Hours: DefaultHours,
-		Now:     func() time.Time { return now },
+		Now: func() time.Time { return now },
 		Resolve: func() (string, error) {
 			if target == "" {
 				return "", errors.New("no_vision_target")
@@ -170,6 +170,33 @@ func TestQuietHoursHoldQueue(t *testing.T) {
 	*now = time.Date(2026, 12, 14, 9, 0, 0, 0, time.Local) // Monday 09:00
 	if r := pass(t, f); r.Waiting != 0 || len(*out) != 1 {
 		t.Fatalf("monday: %+v", r)
+	}
+}
+
+// Outside work hours the queue reaches a hub the owner wrote in within the last 30 minutes.
+func TestOwnerActiveOutsideHours(t *testing.T) {
+	f, out, _, now := harness(t)
+	pass(t, f)
+	*now = time.Date(2026, 12, 9, 21, 0, 0, 0, time.Local) // Wednesday evening
+	var seen time.Time
+	var asked string
+	f.OwnerSeen = func(target string) (time.Time, error) { asked = target; return seen, nil }
+	appendRun(t, f.StateDir, "run.done", map[string]any{"run_id": "r1"})
+	if r := pass(t, f); r.Held != "outside work hours" || len(*out) != 0 {
+		t.Fatalf("owner unknown: %+v", r)
+	}
+	seen = now.Add(-45 * time.Minute)
+	if r := pass(t, f); r.Held != "outside work hours" || len(*out) != 0 {
+		t.Fatalf("owner gone 45m: %+v", r)
+	}
+	seen = now.Add(-10 * time.Minute)
+	if r := pass(t, f); r.Waiting != 0 || len(*out) != 1 || asked != "main" {
+		t.Fatalf("owner active: %+v %q", r, asked)
+	}
+	f.OwnerSeen = func(string) (time.Time, error) { return time.Time{}, errors.New("boom") }
+	appendRun(t, f.StateDir, "run.done", map[string]any{"run_id": "r2"})
+	if r := pass(t, f); r.Held != "outside work hours" || r.Waiting != 1 {
+		t.Fatalf("lookup error holds: %+v", r)
 	}
 }
 

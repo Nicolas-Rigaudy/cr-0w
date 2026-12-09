@@ -17,8 +17,9 @@ labelled `crow-core:<event>`. These are agent messages: they never carry the own
 - Repo sessions report to the hub labelled `[<project>]` (`crow-talk hub`, runbooks/sub-project-work.md).
   MR opened: run the review gate or tell the owner. Blocked: answer with `crow talk tell <project>`
   or ask the owner. Done: check `crow doctor` (unlanded) and land personal branches.
-- Work hours only (default Mon-Fri 09:00-19:00, `CROW_HUB_HOURS="mon-fri 08:30-18:00"`). Outside
-  them, and when no session resolves, events wait in `local/state/hub-feed.json`.
+- Work hours (default Mon-Fri 09:00-19:00, `CROW_HUB_HOURS="mon-fri 08:30-18:00"`). Outside them
+  events still go while the owner wrote in the hub within the last 30 min (`bin/crow-hub-active`
+  prints that time). Otherwise, and when no session resolves, they wait in `local/state/hub-feed.json`.
 - At most 12 messages per rolling hour (`CROW_HUB_PER_HOUR`). More than 3 waiting events go as
   one `crow-core:batch` digest. `CROW_HUB_FEED=0` turns the feed off.
 - Check by hand: `crow core hub-feed --dry-run` (prints what would go, sends nothing).

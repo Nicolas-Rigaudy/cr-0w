@@ -58,5 +58,5 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-09T12:30:15.650050+00:00 | cdx | 26ebb7f739ac4eff9e3fb41d810c4110 | hub routing rule (item_344) | succeeded |  | cb1586d on main. bin/crow-route is not executable (the run cannot chmod); `crow route` calls it through python3. |
+| 2026-12-09T12:40:16.799818+00:00 | cdx | 26ebb7f739ac4eff9e3fb41d810c4110 | hub routing rule (item_344) | succeeded |  | cb1586d on main. bin/crow-route is not executable (the run cannot chmod); `crow route` calls it through python3. |
 

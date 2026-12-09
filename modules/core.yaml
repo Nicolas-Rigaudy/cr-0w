@@ -16,6 +16,7 @@ scripts:
   - crow-download-relay
   - crow-focus
   - crow-gather
+  - crow-hub-active
   - crow-hub-guard
   - crow-isolation-probe
   - crow_inflight.py
