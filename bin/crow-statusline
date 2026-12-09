@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""crow-statusline: Claude status line that feeds cdx's context record, then prints the owner's own status line.
+
+  crow-statusline '<status line command>'
+
+Claude passes one JSON document on stdin. It goes to cdx's claude_status_line.py first (its output is dropped):
+that writes the context use the automatic handoff reads (item_339). Then the same stdin goes to the wrapped
+command through the shell, and its output is printed as is.
+cdx's script: CROW_CDX_STATUS_LINE, else found next to the cdx install (pipx venv). Missing: only the wrapped line runs.
+`crow-accounts handoff <name>` installs it in a profile's settings.json.
+"""
+import glob, os, shutil, subprocess, sys
+
+
+def cdx_status_line():
+    path = os.environ.get("CROW_CDX_STATUS_LINE")
+    if path:
+        return path if os.path.isfile(path) else None
+    cdx = shutil.which("cdx")
+    if not cdx:
+        return None
+    try:
+        with open(os.path.realpath(cdx), encoding="utf-8") as fh:
+            first = fh.readline()
+    except (OSError, UnicodeError):
+        return None
+    if not first.startswith("#!"):
+        return None
+    venv = os.path.dirname(os.path.dirname(first[2:].strip().split()[0]))
+    found = sorted(glob.glob(os.path.join(venv, "lib", "python*", "site-packages", "cdx_manager", "claude_status_line.py")))
+    return found[-1] if found else None
+
+
+def main(argv):
+    data = sys.stdin.buffer.read() if not sys.stdin.isatty() else b""
+    script = cdx_status_line()
+    if script:
+        try:
+            subprocess.run([sys.executable, script], input=data, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           timeout=5)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    if not argv:
+        return 0
+    r = subprocess.run(argv[0], shell=True, input=data, stdout=subprocess.PIPE)
+    sys.stdout.buffer.write(r.stdout)
+    return r.returncode
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

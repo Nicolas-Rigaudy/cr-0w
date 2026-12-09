@@ -90,6 +90,7 @@ claude_hooks:
   - crow-hub-guard
   - crow-runs inbox --hook
   - crow-relaunch hook
+  - crow-ctx handoff-hook
 git_hooks: []
 core_sections: []
 core_routes: []

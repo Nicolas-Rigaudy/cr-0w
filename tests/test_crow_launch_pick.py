@@ -118,7 +118,7 @@ def fake(hub, tmp_path):
 
     def launches():
         calls = [json.loads(l) for l in log.read_text().splitlines()] if log.exists() else []
-        return [c for c in calls if c["argv"][:1] not in (["status"], ["sessions"], ["configs"], ["set"])]
+        return [c for c in calls if c["argv"][:1] not in (["status"], ["sessions"], ["configs"], ["set"], ["config"])]
     launches.log = log
     return env, set_state, launches
 
@@ -329,6 +329,24 @@ def test_the_hub_keeps_the_default_without_scopes(hub, fake):
     set_state([row("main"), row("spare", 90)])
     assert run(hub, "crow", "hub", env=env).returncode == 0
     assert [c["argv"][0] for c in launches()] == ["vision", "main"]
+
+
+def test_the_hub_launch_turns_the_cdx_handoff_on(hub, fake):
+    env, set_state, launches = fake
+    set_state([row("main")])
+    assert run(hub, "crow", "hub", env=env).returncode == 0
+    calls = [json.loads(l)["argv"] for l in launches.log.read_text().splitlines()]
+    assert ["config", "main", "handoff", "on"] in calls
+    assert run(hub, "crow", "hub", env={**env, "CROW_HANDOFF": "off"}).returncode == 0
+    calls = [json.loads(l)["argv"] for l in launches.log.read_text().splitlines()]
+    assert sum(c[:1] == ["config"] for c in calls) == 2  # on + threshold from the first launch only
+
+
+def test_a_repo_session_leaves_the_cdx_handoff_alone(hub, fake):
+    env, set_state, launches = fake
+    set_state([row("main")])
+    assert run(hub, "crow", "open", "demo", env=env).returncode == 0
+    assert not any(json.loads(l)["argv"][:1] == ["config"] for l in launches.log.read_text().splitlines())
 
 
 def test_the_account_flag_forces_the_calling_sessions_own_account(hub, fake):

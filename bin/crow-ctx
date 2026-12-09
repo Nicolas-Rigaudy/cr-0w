@@ -7,6 +7,11 @@
   crow-ctx idle-hook           Stop hook: arm one idle nudge for this session (replaces the previous one)
   crow-ctx cap check           every allowed profile has the auto-compact window set (exit 1 if not)
   crow-ctx cap apply           set it in every allowed profile's settings.json (env.CLAUDE_CODE_AUTO_COMPACT_WINDOW)
+  crow-ctx handoff-hook        UserPromptSubmit hook: after a cdx handoff relaunch, file the note (vault + Open Threads)
+  crow-ctx handoff-file <note> the same by hand for one note
+
+The hub restarts itself through cdx's automatic handoff near 120k (item_339, `crow-accounts handoff`). The cap and
+the warning below are the fallback for repo sessions and for a hub launched outside tmux.
 
 Thresholds: CROW_CTX_WARN (default 120000) and CROW_CTX_CAP (default 150000), shared with crow-usage.
 Compact advice (levers 9, 10): `compact` past CROW_CTX_HOT (65000) while the cache is warm, past CROW_CTX_COLD
@@ -16,7 +21,7 @@ CROW_CTX_IDLE_LEAD_MIN (10) minutes before a 1h cache expires, once per idle per
 CROW_USAGE_JSON=<file> reads a saved `crow-usage --json` instead of running it.
 The warning proposes `/wrap`, then one crow handoff per narrow end state (runbooks/long-sessions.md).
 """
-import json, os, signal, subprocess, sys, time
+import json, os, re, signal, subprocess, sys, time
 from datetime import datetime
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
@@ -177,7 +182,79 @@ def cap_apply():
         print(f"{n}: set {CAP}")
 
 
+HANDOFF_PROMPT = re.compile(r'^Read the handoff note at ("(?:[^"\\]|\\.)*") before acting')
+HANDOFF_LINE = "Hub handoff "
+
+
+def file_handoff(note, now=None):
+    """Copy a cdx handoff note into the vault (Handoffs/) and keep one Open Threads line under ## Crow pointing at it.
+    Returns the vault copy's path, or None when the note is missing."""
+    now = now or datetime.now()
+    try:
+        text = open(note, encoding="utf-8").read()
+    except OSError:
+        return None
+    folder = crow_lib.crow_path("handoffs")
+    folder.mkdir(parents=True, exist_ok=True)
+    name = f"{now:%Y-%m-%d %H%M} hub handoff"
+    dest = folder / f"{name}.md"
+    dest.write_text(text, encoding="utf-8")
+    link = f"[[{folder.name}/{name}]]" if crow_lib.crow_dir() else str(dest)
+    line = f"- [ ] {now:%Y-%m-%d} [cr-0w] {HANDOFF_LINE}{now:%H:%M}: {link} → fold its open items into this file"
+    threads = crow_lib.crow_path("threads")
+    lines = threads.read_text(encoding="utf-8").splitlines() if threads.exists() else ["# Open Threads"]
+    old = [i for i, l in enumerate(lines) if f"[cr-0w] {HANDOFF_LINE}" in l and l.lstrip().startswith("- [ ]")]
+    if old:
+        lines[old[0]] = line
+        for i in reversed(old[1:]):
+            del lines[i]
+    else:
+        crow = next((i for i, l in enumerate(lines) if l.strip() == "## Crow"), None)
+        if crow is None:
+            lines += ["", "## Crow", line]
+        else:
+            end = next((i for i in range(crow + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
+            while end > crow + 1 and not lines[end - 1].strip():
+                end -= 1
+            lines.insert(end, line)
+    threads.parent.mkdir(parents=True, exist_ok=True)
+    threads.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    subprocess.run([os.path.join(BIN, "crow-log"), f"[cr-0w] hub restarted through cdx handoff: {dest.name}"],
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+    return dest
+
+
+def handoff_hook():
+    """UserPromptSubmit hook: on the first prompt of a cdx handoff relaunch, file the note and tell the session."""
+    try:
+        ev = json.load(sys.stdin)
+    except ValueError:
+        return
+    m = HANDOFF_PROMPT.match((ev.get("prompt") or "").lstrip())
+    if not m:
+        return
+    try:
+        note = json.loads(m.group(1))
+    except ValueError:
+        return
+    dest = file_handoff(note)
+    if not dest:
+        return
+    print(json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": (
+        f"crow: the hub restarted through cdx handoff. The note is filed at {dest} and Open Threads has a "
+        "'Hub handoff' line under ## Crow. After reading the note, fold its open items into Open Threads "
+        "(runbooks/open-threads.md) and replace that line.")}}))
+
+
 def main(argv):
+    if argv[:1] == ["handoff-hook"]:
+        return handoff_hook()
+    if argv[:1] == ["handoff-file"] and len(argv) == 2:
+        dest = file_handoff(argv[1])
+        if not dest:
+            sys.exit(f"crow-ctx: no handoff note at {argv[1]}")
+        print(dest)
+        return
     if argv[:1] == ["cap"] and argv[1:2] == ["check"]:
         bad = [n for n, _, cur in cap_state() if cur != str(CAP)]
         for n, _, cur in cap_state():

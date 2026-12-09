@@ -124,6 +124,8 @@ launch() {
   # the hub session receives crow-core's events: cdx vision holder, fallback by hub rank (item_337)
   [[ "$dir" == "$CROW_HOME" ]] && { "$CROW_ENGINE/bin/crow-accounts" vision "$CROW_ACCOUNT" || true; }
   # hub and repo sessions talk through the cdx channel (item_338); CROW_REMOTE_CONTROL=off skips it
+  # the hub restarts itself through cdx's automatic handoff near 120k tokens (item_339); CROW_HANDOFF=off skips it
+  [[ "$dir" == "$CROW_HOME" && "${CROW_HANDOFF:-on}" != off ]] && { "$CROW_ENGINE/bin/crow-accounts" handoff "$CROW_ACCOUNT" || true; }
   [[ "${CROW_REMOTE_CONTROL:-on}" == off ]] || { "$CROW_ENGINE/bin/crow-accounts" remote-control "$CROW_ACCOUNT" || true; }
   if [[ "$("$CROW_ENGINE/bin/crow-accounts" memory "$CROW_ACCOUNT")" == session ]]; then
     "$CROW_ENGINE/bin/crow-memory" link "$CROW_ACCOUNT"
@@ -223,6 +225,12 @@ esac
 case "$cmd" in
   hub)      # With ranks in accounts.yaml the hub is routed like any scope; otherwise the default account.
             if [[ -z "$CROW_ACCOUNT_GIVEN" ]] && "$CROW_ENGINE/bin/crow-accounts" scoped 2>/dev/null; then pick_account hub; fi
+            # cdx hands the hub off only inside tmux (item_339): from a plain terminal the hub opens in its own
+            # tmux session, or attaches to it when it already runs. CROW_HUB_TMUX=off skips it.
+            if [[ -z "${TMUX:-}" && "${CROW_HUB_TMUX:-on}" != off && -t 0 ]] && command -v tmux >/dev/null; then
+              exec tmux new-session -A -s "crow-hub-$CROW_ACCOUNT" -c "$CROW_HOME" \
+                env CROW_HOME="$CROW_HOME" CROW_ACCOUNT="$CROW_ACCOUNT" CROW_ACCOUNT_PICKED=1 "$CROW_ENGINE/bin/crow" hub
+            fi
             launch "$CROW_HOME" ;;
   brief)    oneshot brief ;;
   daily)    oneshot daily "Draft only: write the draft where the skill says and print it. Do not post anything." ;;

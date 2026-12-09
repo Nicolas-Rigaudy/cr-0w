@@ -41,7 +41,7 @@ want to trigger it by name.
 - [readme-showcase](readme-showcase.md): method for a marketing README per repo (visuals, header options, structure, audit, preview)
 - [claude-and-codex](claude-and-codex.md): what changes on a Codex account (instructions, skills, permission, models) and what the hub guard covers
 - [codex-download-relay](codex-download-relay.md): hub-side downloader (`crow-download-relay`) for signed URLs a run without network cannot open
-- [long-sessions](long-sessions.md): context cap at 150k, warning at 120k, when to wrap and how to split one session into scoped handoffs
+- [long-sessions](long-sessions.md): hub automatic handoff at 120k through cdx, then the fallback: context cap at 150k, warning at 120k, when to wrap and how to split one session into scoped handoffs
 - [vault-capture](vault-capture.md): `crow note`, `crow notes` JSON, the `eod` skill and the capture tags that feed every recap
 - [tui-review-ux](tui-review-ux.md): review-tool UX research for the deck MR page: stage rail, whose-move rule, badge options, TUI constraints
 - [tui-home-ux](tui-home-ux.md): home dashboard UX research: triage table, day timeline, project cards

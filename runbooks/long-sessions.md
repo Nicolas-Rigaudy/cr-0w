@@ -2,6 +2,15 @@
 
 Cache reads on a long context are most of the spend: Opus turns above 150k tokens of context cost about half of all spend in the 14-day audit (see `cost-audit.md`).
 
+## Hub: automatic handoff (item_339)
+- `crow hub` turns cdx's automatic Claude handoff on for the hub account (`crow-accounts handoff <name>`): `cdx config <name> handoff on` and `handoff-threshold` set to the percent of the context window that reaches 120k (60% of 200k). `CROW_HANDOFF_TOKENS` changes the target, `CROW_HANDOFF=off` skips it.
+- cdx hands off only inside tmux. From a plain terminal `crow hub` opens the hub in tmux session `crow-hub-<account>` (or attaches to it). `CROW_HUB_TMUX=off` skips it.
+- cdx reads the context use from its own status line record. `crow-accounts handoff` routes the profile's status line through `bin/crow-statusline`, which feeds that record and still prints claude-hud.
+- At the threshold, once idle, cdx asks the hub (sender `cdx-handoff-*`) for a handoff note. The hub writes the /wrap inventory there and starts nothing new. cdx then restarts Claude in the same pane on that note.
+- First prompt after the restart: the `crow-ctx handoff-hook` (UserPromptSubmit) copies the note to the vault `Handoffs/` folder, puts one `Hub handoff HH:MM` line under `## Crow` in Open Threads and logs it. The new session folds the note's open items into Open Threads. By hand: `bin/crow-ctx handoff-file <note>`.
+- One launch per profile hands off at a time (cdx lock): the hub, started first. Repo sessions keep /wrap.
+- The cap, the warning and the manual split below are the fallback: repo sessions, and a hub outside tmux.
+
 ## Limits
 - Cap: auto-compact window at 150k tokens in every allowed cdx profile (`env.CLAUDE_CODE_AUTO_COMPACT_WINDOW` in the profile's `settings.json`).
 - Warning: 120k tokens. Override with `CROW_CTX_WARN` and `CROW_CTX_CAP` (read by `crow-usage` and `crow-ctx`).

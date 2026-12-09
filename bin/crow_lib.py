@@ -49,6 +49,7 @@ NOTES = {
     "retros": ("Retros", "retros"),
     "toolwatch": ("Tool updates", "tool-updates"),
     "rituals": ("Rituals", "rituals"),
+    "handoffs": ("Handoffs", "handoffs"),
 }
 
 

@@ -13,6 +13,9 @@
                                    allowed accounts by hub rank; warns and exits 0 when cdx refuses
   crow-accounts remote-control <name>   turn cdx remote control on for <name> when it is off (hub and repo
                                    sessions talk through the cdx channel); warns and exits 0 when cdx refuses
+  crow-accounts handoff <name>     hub launch: cdx automatic handoff on for <name> at the percent of its context window
+                                   that is CROW_HANDOFF_TOKENS (120000; window from the profile's .cdx-context.json, else
+                                   CROW_CTX_WINDOW 200000), and its status line chained through crow-statusline; warns, exits 0
   crow-accounts prompt <name> <skill> [args]   prompt that runs a hub skill on that provider
   crow-accounts check-model <name> <model>     exit 1 when the model belongs to the other provider
   crow-accounts scoped             exit 0 when accounts.yaml ranks accounts per scope
@@ -186,6 +189,83 @@ def remote_control(name):
         print(f"crow: remote control on for '{name}' (sessions talk through the cdx channel)", file=sys.stderr)
 
 
+HANDOFF_TOKENS = int(os.environ.get("CROW_HANDOFF_TOKENS", 120_000))
+WINDOW = int(os.environ.get("CROW_CTX_WINDOW", 200_000))
+
+
+def context_window(name):
+    """Context window size Claude last reported for the profile (cdx's status line record), else WINDOW."""
+    path = os.path.join(crow_lib.profiles_dir(), name, "claude-home", ".cdx-context.json")
+    try:
+        size = json.load(open(path, encoding="utf-8")).get("size")
+    except (OSError, ValueError, AttributeError):
+        size = None
+    return size if isinstance(size, int) and not isinstance(size, bool) and size > 0 else WINDOW
+
+
+def handoff_threshold(window):
+    """Whole percent of the window that reaches HANDOFF_TOKENS (cdx takes 1..100)."""
+    return min(100, max(1, -(-HANDOFF_TOKENS * 100 // window)))
+
+
+STATUS_LINE = os.path.join(os.path.dirname(os.path.realpath(__file__)), "crow-statusline")
+
+
+def chain_status_line(name):
+    """Route the profile's status line through crow-statusline, which feeds cdx's context record (the automatic
+    handoff reads it) and still prints the owner's status line. Returns True when settings.json changed."""
+    import shlex
+    path = os.path.join(crow_lib.profiles_dir(), name, "claude-home", ".claude", "settings.json")
+    try:
+        data = json.load(open(path, encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    line = data.get("statusLine") if isinstance(data, dict) else None
+    cmd = line.get("command") if isinstance(line, dict) else None
+    if not isinstance(cmd, str) or not cmd.strip():
+        return False
+    try:
+        parts = shlex.split(cmd)
+    except ValueError:
+        return False
+    # already chained, or cdx's own status line (it records the context itself)
+    if STATUS_LINE in parts[:2] or any(os.path.basename(p) == "claude_status_line.py" for p in parts[:2]):
+        return False
+    data["statusLine"] = {**line, "command": shlex.join(["python3", STATUS_LINE, cmd])}
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(data, fh, indent=2)
+        fh.write("\n")
+    os.replace(tmp, path)
+    return True
+
+
+def handoff(name):
+    """Hub launch (item_339): cdx automatic handoff on for the account, at the threshold that matches
+    HANDOFF_TOKENS of its context window. cdx lets one tmux launch per profile hand off: the hub, started
+    first, holds it. Best effort: a refusal only warns."""
+    pct = handoff_threshold(context_window(name))
+    if chain_status_line(name):
+        print(f"crow: status line of '{name}' now feeds the cdx context record", file=sys.stderr)
+    launch = cdx_launch().get(name) or {}
+    todo = ([["handoff", "on"]] if launch.get("handoff") is not True else []) + \
+           ([["handoff-threshold", str(pct)]] if launch.get("handoff_threshold") != pct else [])
+    for args in todo:
+        try:
+            r = subprocess.run(["cdx", "config", name, *args], capture_output=True, text=True, timeout=20,
+                               env=crow_lib.cdx_env())
+        except (OSError, subprocess.TimeoutExpired) as e:
+            print(f"crow: warning: automatic handoff not set on '{name}': {e}", file=sys.stderr)
+            return
+        if r.returncode:
+            print(f"crow: warning: cdx config {name} {' '.join(args)} refused: {(r.stderr or r.stdout).strip()[:160]}",
+                  file=sys.stderr)
+            return
+    if todo:
+        print(f"crow: automatic handoff on for '{name}' at {pct}% of the context ({HANDOFF_TOKENS // 1000}k)",
+              file=sys.stderr)
+
+
 def main(argv):
     cfg = load()
     cmd = argv[0] if argv else ""
@@ -217,6 +297,8 @@ def main(argv):
         vision(cfg, argv[1])
     elif cmd == "remote-control" and len(argv) == 2:
         remote_control(argv[1])
+    elif cmd == "handoff" and len(argv) == 2:
+        handoff(argv[1])
     elif cmd == "prompt" and len(argv) >= 3:
         print(crow_lib.oneshot_prompt(crow_lib.provider_of(argv[1]), HOME, argv[2], " ".join(argv[3:])))
     elif cmd == "check-model" and len(argv) == 3:
