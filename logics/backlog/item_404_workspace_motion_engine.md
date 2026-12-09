@@ -4,7 +4,7 @@
 > Status: In progress
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 65%
+> Progress: 75%
 > Complexity: Medium
 > Theme: nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -62,5 +62,5 @@
 # Notes 2026-12-09
 - Owner direction: motion is a design system shared by every page. First slice built: `src/motion/system.ts` and `system.css` give every page the same entry and page change (view transition, chrome holds), per theme, behind `?motion=preview`. Reel: `scripts/page-reel.mjs`. Ask 20261209-100109-a80c89.
 - v1 rejected (light clips, no real draw-in). v2 (1c5aacd): W1 layers per box, late content drawn as it arrives, reel forced to dark mode. Ask 20261209-104241-ab804d.
-- Shared primitives (preview only): list rows (c7248e2, W5 reorder + W1 new row, asks 20261209-115110-*) and card open (44472aa, W4 container transform for sheets and dialogs, asks 20261209-115948-*). Reels: `page-reel.mjs --clips=rows|card`. Status change (dbfaeab, G1/G2 mark on any tag that changes, asks 20261209-120206-*). All three wait on the owner's verdicts.
+- Shared primitives (preview only): list rows (c7248e2, W5 reorder + W1 new row, asks 20261209-115110-*) and card open (44472aa, W4 container transform for sheets and dialogs, asks 20261209-115948-*). Reels: `page-reel.mjs --clips=rows|card`. Status change (dbfaeab, G1/G2 mark on any tag that changes, asks 20261209-120206-*). Verdicts 2026-12-09: card open and status change Keep on all three themes; list rows Keep on cyber and modern. Gundam rows v1 "lacking compared to the render"; v2 (1d26f76) frames moving rows and makes the mover a solid part, ask 20261209-122147-e53b3b.
 - Left: default on after OK, W3 overlay, W7 backgrounds, calm setting.
