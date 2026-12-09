@@ -4,7 +4,7 @@
 > Status: In progress
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 80%
+> Progress: 20%
 > Complexity: Medium
 > Theme: nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -61,3 +61,5 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-09T09:39:37.633601+00:00 | cdx | 7bedf6683a10467c9586adb6e62c2372 | Desk live motion build (item_405) | succeeded |  |  |
 
+# Notes 2026-12-09
+- Desk live build v1 rejected and taken off main (kept on branch `desk-live-v1`). Restart under the motion design system (item_404): shared page motion first, then shared primitives, then Desk-specific effects one by one on a preview, live only after OK.

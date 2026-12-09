@@ -1,10 +1,10 @@
 ## item_404_workspace_motion_engine - Workspace motion engine with View Transitions
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 40%
 > Complexity: Medium
 > Theme: nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -58,3 +58,6 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 
+# Notes 2026-12-09
+- Owner direction: motion is a design system shared by every page. First slice built: `src/motion/system.ts` and `system.css` give every page the same entry and page change (view transition, chrome holds), per theme, behind `?motion=preview`. Reel: `scripts/page-reel.mjs`. Ask 20261209-100109-a80c89.
+- Left: default on after OK, W3 overlay, W7 backgrounds, calm setting.
