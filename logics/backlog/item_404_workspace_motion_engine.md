@@ -60,4 +60,5 @@
 
 # Notes 2026-12-09
 - Owner direction: motion is a design system shared by every page. First slice built: `src/motion/system.ts` and `system.css` give every page the same entry and page change (view transition, chrome holds), per theme, behind `?motion=preview`. Reel: `scripts/page-reel.mjs`. Ask 20261209-100109-a80c89.
+- v1 rejected (light clips, no real draw-in). v2 (1c5aacd): W1 layers per box, late content drawn as it arrives, reel forced to dark mode. Ask 20261209-104241-ab804d.
 - Left: default on after OK, W3 overlay, W7 backgrounds, calm setting.
