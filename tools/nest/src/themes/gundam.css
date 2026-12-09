@@ -792,6 +792,9 @@
   [data-theme='gundam'] .ib-g.lp { grid-template-columns: 460px minmax(0, 1fr); }
   [data-theme='gundam'] .ib-g .ihead { grid-column: 1 / -1; }
   [data-theme='gundam'] .ib-g:is(.lp, .in) .icol { overflow-y: auto; }
+  /* To answer shows in full; Done today takes what is left and scrolls in its plate. */
+  [data-theme='gundam'] .ib-g:is(.lp, .in) .icol > .ilist { flex-shrink: 0; }
+  [data-theme='gundam'] .ib-g:is(.lp, .in) .icol > .ilist:not(:first-child):has(.alist) { flex-shrink: 1; min-height: 140px; }
   [data-theme='gundam'] .ib-g.in .rh { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: 'rt rt rt' 'tag nav more'; }
   [data-theme='gundam'] .ib-g.in .rh .ki { justify-self: start; }
   [data-theme='gundam'] .ib-g.in .gstage { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'scw' 'zoom' 'shot' 'thumbs' 'cap'; }
