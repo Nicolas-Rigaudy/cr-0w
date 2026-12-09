@@ -79,7 +79,11 @@
 [data-theme='modern'] :is(.lp, .desk, .chat-cv) .btn:not(.p):not(.x):not(.xx),
 [data-theme='modern'] .desk .ib { background: var(--btn); border-color: var(--line-hi); color: var(--fg); }
 [data-theme='modern'] :is(.chat-cv, .desk-cv, .dk) .ask-q .oc:not(.sel) { background: var(--row); border-color: var(--line-hi); color: var(--fg); }
-[data-theme='modern'] :is(.chat-cv, .desk-cv, .dk) .ask-q .oc:not(.sel) .k { background: var(--btn); color: var(--fg); }[data-theme='modern'][data-mode='light'] {
+[data-theme='modern'] :is(.chat-cv, .desk-cv, .dk) .ask-q .oc:not(.sel) .k { background: var(--btn); color: var(--fg); }
+/* Dark: usage tiles and fact strips sit above the panel, not sunk below the page. */
+[data-theme='modern']:not([data-mode='light']) .usage :is(.utile, .facts) { background: var(--row); }
+
+[data-theme='modern'][data-mode='light'] {
   --s1: #1e66f5; --s2: #c24e0a; --s3: #2e7d1f; --s4: #8839ef; --s5: #0f7f74; --s6: #a8650d; --s-other: #6c6f85;
 }
 
