@@ -156,13 +156,21 @@ def vision_fallback(accts, holder):
 def vision(cfg, holder):
     """Make the hub session the cdx Vision holder (item_337): crow-core sends events to
     `cdx vision --resolve`. Best effort: a cdx without vision only prints a warning."""
-    argv = ["cdx", "vision", "--set", holder, "--fallback", ",".join(vision_fallback(accounts(cfg), holder))]
-    try:
-        r = subprocess.run(argv, capture_output=True, text=True, timeout=20, env=crow_lib.cdx_env())
-        if r.returncode:
-            print(f"crow: warning: cdx vision not set: {(r.stderr or r.stdout).strip()[:160]}", file=sys.stderr)
-    except (OSError, subprocess.TimeoutExpired) as e:
-        print(f"crow: warning: cdx vision not set: {e}", file=sys.stderr)
+    # cdx takes one vision flag per call
+    fallback = ",".join(vision_fallback(accounts(cfg), holder))
+    for flag, value in (("--set", holder), ("--fallback", fallback)):
+        if not value:
+            continue
+        try:
+            r = subprocess.run(["cdx", "vision", flag, value], capture_output=True, text=True, timeout=20,
+                               env=crow_lib.cdx_env())
+            if r.returncode:
+                print(f"crow: warning: cdx vision {flag} refused: {(r.stderr or r.stdout).strip()[:160]}",
+                      file=sys.stderr)
+                return
+        except (OSError, subprocess.TimeoutExpired) as e:
+            print(f"crow: warning: cdx vision not set: {e}", file=sys.stderr)
+            return
 
 
 def main(argv):

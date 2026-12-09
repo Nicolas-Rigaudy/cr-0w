@@ -36,16 +36,16 @@ def test_vision_sets_holder_and_hub_ranked_fallback(hub, tmp_path):
     env, log = fake_cdx(tmp_path)
     r = run(hub, "crow-accounts", "vision", "main", env=env)
     assert r.returncode == 0, r.stderr
-    assert "vision --set main --fallback second" in log.read_text()
+    assert "vision --set main\nvision --fallback second" in log.read_text()
     run(hub, "crow-accounts", "vision", "second", env=env)
-    assert "vision --set second --fallback main" in log.read_text()
+    assert "vision --set second\nvision --fallback main" in log.read_text()
 
 
 def test_vision_refused_only_warns(hub, tmp_path):
     (hub[0] / "local" / "accounts.yaml").write_text(ACCOUNTS)
     env, _ = fake_cdx(tmp_path, code=2)
     r = run(hub, "crow-accounts", "vision", "main", env=env)
-    assert r.returncode == 0 and "cdx vision not set" in r.stderr
+    assert r.returncode == 0 and "cdx vision --set refused" in r.stderr
 
 
 def load(name):
