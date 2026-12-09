@@ -192,3 +192,12 @@ def test_rows_carry_the_head_sha():
         return out
     assert {r["head"] for r in load().gitlab_rows(PROJS, call=call)} == {"c0ffee"}
     assert {r["head"] for r in load().github_rows(PROJS, call=github_call)} == {""}
+
+
+def test_canceled_pipeline_is_not_red():
+    m = load()
+    assert m.pipeline_state("canceled") == "none"
+    assert m.pipeline_state("failed") == "failed"
+    assert m.github_pipeline([{"conclusion": "CANCELLED"}]) == "none"
+    assert m.github_pipeline([{"conclusion": "CANCELLED"}, {"conclusion": "SUCCESS"}]) == "passed"
+    assert m.github_pipeline([{"conclusion": "CANCELLED"}, {"conclusion": "FAILURE"}]) == "failed"

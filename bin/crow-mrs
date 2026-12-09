@@ -61,7 +61,7 @@ def short(p):
 
 
 def pipeline_state(status):
-    return {"success": "passed", "failed": "failed", "canceled": "failed", "running": "running", "pending": "running",
+    return {"success": "passed", "failed": "failed", "canceled": "none", "running": "running", "pending": "running",
             "created": "running", "waiting_for_resource": "running", "preparing": "running"}.get(status or "", "none")
 
 
@@ -275,8 +275,9 @@ def github_history(events, threads):
 
 def github_pipeline(rollup):
     states = [(c.get("conclusion") or c.get("state") or c.get("status") or "").upper() for c in rollup or []]
-    if any(s in ("FAILURE", "ERROR", "TIMED_OUT", "CANCELLED") for s in states):
+    if any(s in ("FAILURE", "ERROR", "TIMED_OUT") for s in states):
         return "failed"
+    states = [s for s in states if s != "CANCELLED"]
     if any(s in ("PENDING", "IN_PROGRESS", "QUEUED", "EXPECTED", "") for s in states):
         return "running"
     return "passed" if states else "none"
