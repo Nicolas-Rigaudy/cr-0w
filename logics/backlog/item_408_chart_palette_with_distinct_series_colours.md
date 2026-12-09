@@ -1,0 +1,60 @@
+## item_408_chart_palette_with_distinct_series_colours - Chart palette with distinct series colours
+> From version: 1.0.0
+> Schema version: 1.0
+> Status: Ready
+> Understanding: 90%
+> Confidence: 85%
+> Progress: 0%
+> Complexity: Medium
+> Theme: General
+> Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+
+# AI Context
+- Summary: A categorical chart palette per theme with enough distinct colours, and no pattern-only series.
+- Keywords: chart, palette, distinct, series, colours
+- Use when: Working on req_085.
+- Skip when: Motion work.
+
+# Problem
+- A categorical chart palette per theme with enough distinct colours, and no pattern-only series.
+
+# Scope
+- In:
+  - Per theme, a validated series palette `--s1..--s8` (dataviz validator: distinct hue and lightness, colour-blind safe), in the theme's own look.
+  - Replace `.usage --c1..--c4` with the new set; series beyond eight fold into "other".
+  - Gundam: replace hatch, outline, soft and dotted stacks with solid colours; drafting detail (ticks, rules, labels) stays as the theme's chart language.
+  - Legend swatch is the same mark as the series (bar = block, line = line).
+- Out:
+  - motion (req_036), new themes, fonts.
+
+# Acceptance criteria
+- AC1: No series in any chart is told apart by pattern alone (grep for `<pattern` in screens shows none for series).
+- AC2: A chart with six accounts shows six distinct colours in every theme.
+- AC3: Themes keep distinct chart languages (themes-stay-distinct).
+
+# AC Traceability
+- request-AC1 -> This backlog slice. Proof: bounded delivery slice.
+- request-AC2 -> This backlog slice. Proof: promotable backlog item.
+- request-AC3 -> This backlog slice. Proof: delivery chain includes a task-ready backlog item.
+
+# Decision framing
+- Product framing: Not needed
+- Architecture framing: Not needed
+
+# Links
+- Product brief(s): (none yet)
+- Architecture decision(s): (none yet)
+- Request: req_085_nest_colour_readability
+- Primary task(s): (none yet)
+
+# Priority
+- Priority: Medium
+- Rationale: Default until groomed.
+
+# Notes
+- Generated locally by logics-manager.
+
+# Executions
+| When | Runner | Run id | Title | State | PR | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+

@@ -1,0 +1,60 @@
+## item_407_contrast_audit_and_token_fixes_per_theme - Contrast audit and token fixes per theme
+> From version: 1.0.0
+> Schema version: 1.0
+> Status: Ready
+> Understanding: 90%
+> Confidence: 85%
+> Progress: 0%
+> Complexity: Medium
+> Theme: General
+> Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+
+# AI Context
+- Summary: Raise modern contrast and calm cyber through theme tokens, from the picked board.
+- Keywords: contrast, audit, token, fixes, per, theme
+- Use when: Working on req_085.
+- Skip when: Motion work.
+
+# Problem
+- Raise modern contrast and calm cyber through theme tokens, from the picked board.
+
+# Scope
+- In:
+  - Modern: more saturated tones, near-opaque panels (about .92-.95), heavier text weight where thin; keep its soft look.
+  - Cyber: tones down a step in luminance and saturation for fills and large areas; glows off body text; full neon kept for need/fail signals only.
+  - Gundam: light touch, only where the audit finds a miss.
+  - A contrast check script (fg/dim/sub/tones vs bg and panel, all themes, light and dark) added to `themeRules.test.ts` with a floor of 4.5:1 for text and 3:1 for chart marks.
+- Out:
+  - motion (req_036), new themes, fonts.
+
+# Acceptance criteria
+- AC1: Tokens match the picked board for each theme.
+- AC2: The contrast test runs in `npm test` and passes for all themes and modes.
+- AC3: Owner confirms modern and cyber on the live page.
+
+# AC Traceability
+- request-AC1 -> This backlog slice. Proof: bounded delivery slice.
+- request-AC2 -> This backlog slice. Proof: promotable backlog item.
+- request-AC3 -> This backlog slice. Proof: delivery chain includes a task-ready backlog item.
+
+# Decision framing
+- Product framing: Not needed
+- Architecture framing: Not needed
+
+# Links
+- Product brief(s): (none yet)
+- Architecture decision(s): (none yet)
+- Request: req_085_nest_colour_readability
+- Primary task(s): (none yet)
+
+# Priority
+- Priority: Medium
+- Rationale: Default until groomed.
+
+# Notes
+- Generated locally by logics-manager.
+
+# Executions
+| When | Runner | Run id | Title | State | PR | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+
