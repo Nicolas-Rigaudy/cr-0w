@@ -271,9 +271,14 @@ function enter(pieces: HTMLElement[], area: DOMRect, th: Th, at: number, root: H
     pieces.forEach((el) => {
       const r = el.getBoundingClientRect()
       const d = at + Math.max(0, Math.min(1, (r.top - area.top) / Math.max(1, area.height))) * sweep
+      // W1 brightens one dark box. A piece inside a piece would brighten twice (filters multiply) and
+      // flash as a solid block, so only the outer piece carries the filter.
+      let up = el.parentElement, inner = false
+      while (up && !inner) { inner = set.has(up); up = up.parentElement }
+      const f = inner ? 'none' : 'brightness(2.4)'
       el.animate([
-        { ...MASK, maskSize: '100% 0%, 100% 0%', opacity: 1, filter: 'brightness(2.4)' },
-        { ...MASK, maskSize: '100% 100%, 100% 0%', opacity: 1, filter: 'brightness(2.4)', offset: 0.5 },
+        { ...MASK, maskSize: '100% 0%, 100% 0%', opacity: 0, filter: f },
+        { ...MASK, maskSize: '100% 100%, 100% 0%', opacity: 1, filter: f, offset: 0.5 },
         { opacity: 0.3, offset: 0.62 }, { opacity: 1, offset: 0.72 }, { opacity: 0.6, offset: 0.8 },
         { opacity: 1, filter: 'none' },
       ], { duration: 460, delay: d, easing: 'linear', fill: 'backwards' })
