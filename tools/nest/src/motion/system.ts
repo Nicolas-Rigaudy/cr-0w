@@ -117,6 +117,20 @@ function line(area: DOMRect, horizontal: boolean, at: number, from: number, dela
     { duration: 900, delay, easing: SERVO, fill: 'backwards' }), l)
 }
 
+// A drafted frame on the overlay, at a piece's rect: plotted like the W1 box, then it hands over to the piece.
+function frame(r: DOMRect, delay: number) {
+  const f = document.createElement('i')
+  f.className = 'mx-sys-frame'
+  Object.assign(f.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' })
+  layer().appendChild(f)
+  drop(f.animate([
+    { clipPath: 'inset(0 100% calc(100% - 2px) 0)', opacity: 1, easing: SERVO },
+    { clipPath: 'inset(0 0 calc(100% - 2px) 0)', opacity: 1, offset: 0.35, easing: SERVO },
+    { clipPath: 'inset(0 0 0 0)', opacity: 1, offset: 0.7 },
+    { clipPath: 'inset(0 0 0 0)', opacity: 0 },
+  ], { duration: 760, delay, fill: 'backwards' }), f)
+}
+
 function scan(area: DOMRect, dur: number, delay: number) {
   const l = document.createElement('i')
   l.className = 'mx-sys-scan'
@@ -173,15 +187,14 @@ let lateUntil = 0
 
 function writeLines(lines: HTMLElement[], th: Th, at: number) {
   const { slot, n } = rowSlots(lines)
-  const step = Math.min(th === 'gundam' ? 70 : 45, 800 / Math.max(1, n))
+  const step = Math.min(th === 'gundam' ? 50 : 45, 800 / Math.max(1, n))
   lines.forEach((c, j) => {
     const d = at + slot[j] * step + (j - slot.indexOf(slot[j])) * 20
     written.set(c, performance.now() + d)
     if (th === 'gundam') c.animate([
-      { ...MASK, maskSize: '0% 100%, 0% 0%', opacity: 1, easing: SERVO },
-      { ...MASK, maskSize: '100% 100%, 0% 0%', opacity: 1, offset: 0.55 },
-      { opacity: 0.35, offset: 0.7 }, { opacity: 1 },
-    ], { duration: 380, delay: d, fill: 'backwards' })
+      { ...MASK, maskSize: '0% 100%, 0% 0%', easing: SERVO },
+      { ...MASK, maskSize: '100% 100%, 0% 0%' },
+    ], { duration: 260, delay: d, fill: 'backwards' })
     else if (th === 'cyber') c.animate([{ opacity: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 0.4, offset: 0.5 }, { opacity: 1 }], { duration: 300, delay: d, easing: 'linear', fill: 'backwards' })
     else c.animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay: d, easing: SOFT, fill: 'backwards' })
   })
@@ -209,19 +222,20 @@ function enter(pieces: HTMLElement[], area: DOMRect, th: Th, at: number, root: H
     const seen = new Set<string>()
     pieces.forEach((el, i) => {
       const r = el.getBoundingClientRect(), d = at + slot[i] * step
-      // Construction lines through each new top rule and left rule (one per position).
-      // Panels only (not chips or fields), at most 12 rules on the page.
-      if (r.width * r.height > innerWidth * innerHeight * 0.03 && seen.size < 12) {
+      // Construction lines on the top rule and left rule of each panel, from its own corner,
+      // just before its box is plotted (Lab W1). Outer panels only: rows and cards inside a panel
+      // would cross boxes already drawn. Panels out of view get none.
+      const outer = !pieces.some((p) => p !== el && p.contains(el))
+      const inView = r.top >= area.top - 1 && r.top < Math.min(area.bottom, innerHeight) && r.left < innerWidth
+      if (outer && inView && r.width >= 160 && r.height >= 80 && seen.size < 16) {
         const h = 'h' + Math.round(r.top / 4), v = 'v' + Math.round(r.left / 4)
         if (!seen.has(h)) { seen.add(h); line(area, true, r.top, r.left, d) }
         if (!seen.has(v)) { seen.add(v); line(area, false, r.left, r.top, d + 60) }
       }
-      // The box: its top rule plotted along x, then dropped down along y. Then its content lights.
-      el.animate([
-        { ...MASK, maskSize: '0% 2px, 100% 0%', easing: SERVO },
-        { ...MASK, maskSize: '100% 2px, 100% 0%', offset: 0.45, easing: SERVO },
-        { ...MASK, maskSize: '100% 2px, 100% 100%' },
-      ], { duration: 520, delay: d + 120, fill: 'backwards' })
+      // Lab W1: the frame alone is plotted (top rule along x, then down along y), the fill
+      // comes in once the frame stands, then the content lights.
+      if (outer || r.width * r.height > 4000) frame(r, d + 120)
+      el.animate([{ opacity: 0 }, { opacity: 0, offset: 0.55 }, { opacity: 1 }], { duration: 760, delay: d + 120, easing: 'linear', fill: 'backwards' })
       lightContent(el, th, d + 620, set)
     })
     return
