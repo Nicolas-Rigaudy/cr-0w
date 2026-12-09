@@ -1,0 +1,323 @@
+#!/usr/bin/env python3
+"""crow-sweep: the supervisor sweep (item_385). A no-model pass every 30 minutes in work hours.
+
+  crow-sweep run [--json] [--dry-run] [--force]
+                    one pass: find what raises no event (a dead or stalled run, a stale or failed
+                    routine, an inbox item waiting on the owner, an own MR/PR red or green and
+                    unmerged) and append each new finding to <state>/sweep-findings.jsonl, which
+                    `crow-core hub-feed` sends to the hub as crow-core:sweep. A finding goes out once
+                    while it lasts. Outside work hours it prints `skipped: outside work hours`.
+                    --dry-run lists the findings and writes nothing; --force ignores the hours.
+  crow-sweep install
+                    schedule the sweep: `crow-routine add sweep`, every 30 minutes on the work days
+                    and hours. crow-routine exec writes one receipt per pass (item_384).
+  crow-sweep hours  print the work hours in use and whether they are open now
+
+Work hours: CROW_HUB_HOURS, else modules.core.work_hours in crow.yaml, else "mon-fri 09:00-19:00"
+(the same format as the hub feed). Sources: `cdx runs --running --json`, crow_receipts alerts,
+`crow-core inbox list --json`, <state>/mrs.json (crow-mrs). CROW_SWEEP_FIXTURES=<dir> reads
+runs.json and inbox.json from <dir> instead of cdx and crow-core (tests).
+"""
+import json, os, re, subprocess, sys, time
+from datetime import datetime, timedelta
+from pathlib import Path
+
+BIN = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, BIN)
+import crow_lib  # noqa: E402
+import crow_receipts  # noqa: E402
+
+DEFAULT_HOURS = "mon-fri 09:00-19:00"
+DAY_NAMES = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]  # datetime.weekday() order
+CAL_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+WAITING_H = 2      # a blocking inbox item open this long is waiting on the owner
+GREEN_IDLE_H = 24  # an own MR green with no open thread, untouched this long, waits for its merge
+EVERY_MIN = 30
+
+
+# ---------- work hours ----------
+
+def parse_hours(spec):
+    """(weekday set, start min, end min) of "mon-fri 09:00-19:00" (days optional; "all" = every day)."""
+    s = (spec or "").strip().lower() or DEFAULT_HOURS
+    f = s.split()
+    days = set(range(5))
+    if len(f) == 2:
+        days, f = parse_days(f[0]), f[1:]
+    m = re.fullmatch(r"(\d\d):(\d\d)-(\d\d):(\d\d)", f[0]) if len(f) == 1 else None
+    if not m:
+        raise ValueError(f"hours {spec!r}: want \"mon-fri 09:00-19:00\"")
+    a, b = int(m[1]) * 60 + int(m[2]), int(m[3]) * 60 + int(m[4])
+    if not (0 <= a < b <= 24 * 60):
+        raise ValueError(f"hours {spec!r}: start must be before end")
+    return days, a, b
+
+
+def parse_days(s):
+    if s == "all":
+        return set(range(7))
+    a, _, b = s.partition("-")
+    if a not in DAY_NAMES or (b and b not in DAY_NAMES):
+        raise ValueError(f"days {s!r}: want mon-fri, sat or all")
+    i, j = DAY_NAMES.index(a), DAY_NAMES.index(b or a)
+    return set(range(i, j + 1)) if i <= j else set(range(i, 7)) | set(range(0, j + 1))
+
+
+def hours_spec(env=None, home=None):
+    env = os.environ if env is None else env
+    if (env.get("CROW_HUB_HOURS") or "").strip():
+        return env["CROW_HUB_HOURS"]
+    try:
+        return (crow_lib.modules(home).get("core") or {}).get("work_hours") or DEFAULT_HOURS
+    except Exception:  # a broken crow.yaml keeps the default
+        return DEFAULT_HOURS
+
+
+def is_open(hours, when):
+    days, a, b = hours
+    m = when.hour * 60 + when.minute
+    return when.weekday() in days and a <= m < b
+
+
+def calendar(hours):
+    """systemd OnCalendar for every 30 minutes on the work days. Hours not on a full hour start a
+    slot early or end one late; `run` skips those."""
+    days, a, b = hours
+    d = sorted(days)
+    spans, start = [], d[0]
+    for prev, cur in zip(d, d[1:] + [None]):
+        if cur != prev + 1:
+            spans.append(CAL_DAYS[start] if start == prev else f"{CAL_DAYS[start]}..{CAL_DAYS[prev]}")
+            start = cur
+    first, last = a // 60, (b - 1) // 60
+    hrs = f"{first:02d}" if first == last else f"{first:02d}..{last:02d}"
+    return f"{','.join(spans)} *-*-* {hrs}:00/{EVERY_MIN}"
+
+
+# ---------- sources ----------
+
+def fixtures():
+    d = os.environ.get("CROW_SWEEP_FIXTURES")
+    return Path(d) if d else None
+
+
+def load_json_cmd(args, fixture):
+    fx = fixtures()
+    if fx:
+        try:
+            return json.loads((fx / fixture).read_text())
+        except (OSError, ValueError):
+            return None
+    try:
+        r = subprocess.run(args, capture_output=True, text=True, timeout=60, env=crow_lib.cdx_env() if args[0] == "cdx" else None)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    try:
+        return json.loads(r.stdout) if r.returncode == 0 else None
+    except ValueError:
+        return None
+
+
+def running_runs():
+    doc = load_json_cmd(["cdx", "runs", "--running", "--json"], "runs.json")
+    return (doc or {}).get("runs") or [] if isinstance(doc, dict) else []
+
+
+def inbox_items(home):
+    core = os.path.join(home, "tools", "crow-core", "crow-core")
+    doc = load_json_cmd([core if os.access(core, os.X_OK) else "crow-core", "inbox", "list", "--json"], "inbox.json")
+    if isinstance(doc, dict):
+        doc = doc.get("items") or []
+    return doc if isinstance(doc, list) else []
+
+
+def mr_rows(state):
+    try:
+        return json.loads((state / "mrs.json").read_text()).get("mrs") or []
+    except (OSError, ValueError, AttributeError):
+        return []
+
+
+def pid_alive(pid, proc="/proc"):
+    """True while /proc/<pid> exists. A reused pid reads as alive: the sweep then misses a dead run, never invents one."""
+    return bool(pid) and (Path(proc) / str(pid)).exists()
+
+
+# ---------- findings ----------
+
+def epoch(v):
+    try:
+        return crow_receipts.epoch(v)
+    except ValueError:
+        return None
+
+
+def ago(seconds):
+    h = int(seconds // 3600)
+    return f"{h}h" if h else f"{int(seconds // 60)}m"
+
+
+def who(r):
+    name = r.get("label") or r.get("title") or f"run {r.get('run_id', '')[:8]}"
+    proj = r.get("project") or ""
+    return f"{proj}: {name}" if proj else name
+
+
+def run_findings(rows, alive=pid_alive):
+    out = []
+    for r in rows:
+        rid = r.get("run_id") or ""
+        short = rid[:8]
+        if (r.get("status") or "running") != "running" or not rid:
+            continue
+        if r.get("pid") and not alive(r["pid"]):
+            out.append({"key": f"dead:{rid}", "kind": "dead", "project": r.get("project") or "",
+                        "text": f"{who(r)} (run {short}) is listed running but its process is gone. "
+                                f"Read `crow runs report {short}`, then re-dispatch once on the same branch."})
+        elif r.get("stalled"):
+            reason = r.get("stall_reason") or "no activity"
+            out.append({"key": f"stalled:{rid}", "kind": "stalled", "project": r.get("project") or "",
+                        "text": f"{who(r)} (run {short}) is stalled ({reason}). Check `crow runs`; stop it with `crow runs stop {short}` if it is stuck."})
+    return out
+
+
+def receipt_findings(alerts):
+    out = []
+    for a in alerts:
+        job, rec = a["job"], a.get("last") or {}
+        if a["status"] == "stale":
+            text = f"Routine {job} missed its run: due {str(rec.get('next_due', ''))[:16]}, {crow_receipts.fmt_age(a.get('late_min'))} late. Check `crow-routine list`."
+        else:
+            text = f"Routine {job} failed after its last retry: {rec.get('summary', '')}. Check `crow-routine list`."
+        out.append({"key": f"routine:{a['status']}:{job}:{rec.get('ended', '')}", "kind": f"routine-{a['status']}",
+                    "project": "", "text": text})
+    return out
+
+
+def inbox_findings(items, now):
+    out = []
+    for it in items:
+        if not it.get("blocking") or it.get("answered") or (it.get("state") or "open") != "open":
+            continue
+        t = epoch(it.get("created"))
+        if t is None or now - t < WAITING_H * 3600:
+            continue
+        out.append({"key": f"waiting:{it.get('id')}", "kind": "waiting", "project": it.get("project") or "",
+                    "text": f"{it.get('project') or 'crow'}: \"{' '.join(str(it.get('ask') or '').split())[:120]}\" has waited on the owner for {ago(now - t)} and blocks its mission. Remind the owner (Nest Inbox)."})
+    return out
+
+
+def mr_findings(rows, now):
+    out = []
+    for m in rows:
+        if m.get("role") != "AUTHOR" or m.get("draft"):
+            continue
+        ref = f"{m.get('project', '')} {m.get('ref', '')} \"{m.get('title', '')}\""
+        key = f"{m.get('repo', '')}{m.get('ref', '')}:{m.get('head', '')}"
+        if m.get("pipeline") == "failed":
+            out.append({"key": f"red:{key}", "kind": "red", "project": m.get("project") or "",
+                        "text": f"Your MR {ref} has a failed pipeline. Fix it in a {m.get('project')} session."})
+            continue
+        upd = epoch(m.get("updated"))
+        if m.get("pipeline") == "passed" and not m.get("threads_open") and upd is not None and now - upd >= GREEN_IDLE_H * 3600:
+            work = m.get("scope") == "work"
+            act = "Ask a reviewer or the owner to merge it." if work else "Merge it (personal repo)."
+            out.append({"key": f"green:{key}", "kind": "green-unmerged", "project": m.get("project") or "",
+                        "text": f"Your MR {ref} is green with no open thread and unmerged for {ago(now - upd)}. {act}"})
+    return out
+
+
+def collect(home, state, now):
+    return (run_findings(running_runs()) + receipt_findings(crow_receipts.alerts(home, now))
+            + inbox_findings(inbox_items(home), now) + mr_findings(mr_rows(state), now))
+
+
+# ---------- state and delivery ----------
+
+def load_seen(path):
+    try:
+        d = json.loads(path.read_text())
+        return d.get("seen") or {} if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def deliver(findings, state, now):
+    """Append the findings not seen last pass to sweep-findings.jsonl; returns them. Seen keys that
+    are gone drop out, so a finding that comes back is reported again."""
+    seen_file = state / "sweep.json"
+    seen = load_seen(seen_file)
+    new = [f for f in findings if f["key"] not in seen]
+    at = datetime.fromtimestamp(now).astimezone().isoformat(timespec="seconds")
+    if new:
+        with open(state / "sweep-findings.jsonl", "a", encoding="utf-8") as fh:
+            for f in new:
+                fh.write(json.dumps({**f, "at": at}, ensure_ascii=False) + "\n")
+    keep = {f["key"]: seen.get(f["key"], at) for f in findings}
+    tmp = seen_file.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"seen": keep, "last": at}, indent=1))
+    tmp.replace(seen_file)
+    return new
+
+
+def cmd_run(argv):
+    as_json, dry, force = "--json" in argv, "--dry-run" in argv, "--force" in argv
+    home = crow_lib.data_home()
+    state = crow_lib.machine_dir(home)
+    now = time.time()
+    hours = parse_hours(hours_spec(home=home))
+    if not force and not is_open(hours, datetime.fromtimestamp(now)):
+        print(json.dumps({"skipped": "outside work hours"}) if as_json else "skipped: outside work hours")
+        return 0
+    findings = collect(home, state, now)
+    if dry:
+        new = findings
+    else:
+        state.mkdir(parents=True, exist_ok=True)
+        new = deliver(findings, state, now)
+    if as_json:
+        print(json.dumps({"findings": findings, "new": [f["key"] for f in new], "dry_run": dry}, indent=1))
+        return 0
+    for f in findings:
+        print(f"{'new ' if f in new else 'seen'} [{f['kind']}] {f['text']}")
+    kinds = sorted({f["kind"] for f in new})
+    # Last line: the receipt summary under crow-routine exec.
+    print(f"{len(new)} new finding{'s' if len(new) != 1 else ''} ({', '.join(kinds)}), {len(findings)} open" if new
+          else f"no new finding, {len(findings)} open")
+    return 0
+
+
+def cmd_install(argv):
+    hours = parse_hours(hours_spec())
+    cal = calendar(hours)
+    r = subprocess.run([os.path.join(BIN, "crow-routine"), "add", "sweep", "--calendar", cal, "--grace", "45m",
+                        "--desc", "crow supervisor sweep (item_385)", "--", os.path.join(BIN, "crow-sweep"), "run"])
+    return r.returncode
+
+
+def cmd_hours(argv):
+    spec = hours_spec()
+    h = parse_hours(spec)
+    print(f"{spec}: {'open' if is_open(h, datetime.now()) else 'closed'} now; timer {calendar(h)}")
+    return 0
+
+
+def main(argv):
+    cmd = argv[0] if argv else "help"
+    rest = argv[1:]
+    try:
+        if cmd == "run":
+            return cmd_run(rest)
+        if cmd == "install":
+            return cmd_install(rest)
+        if cmd == "hours":
+            return cmd_hours(rest)
+    except ValueError as e:
+        print(f"crow-sweep: {e}", file=sys.stderr)
+        return 2
+    print(__doc__)
+    return 0 if cmd in ("help", "-h", "--help") else 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

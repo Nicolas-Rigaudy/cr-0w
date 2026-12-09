@@ -82,7 +82,7 @@ func hubFeedCmd(home string, args []string, stdout io.Writer) error {
 
 // copyFeedState copies the feed's sources and state into a scratch dir for a dry run.
 func copyFeedState(from, to string) error {
-	for _, name := range []string{"runs-events.jsonl", "mrs.json", "hub-feed.json"} {
+	for _, name := range []string{"runs-events.jsonl", "sweep-findings.jsonl", "mrs.json", "hub-feed.json"} {
 		b, err := os.ReadFile(from + "/" + name)
 		if os.IsNotExist(err) {
 			continue
