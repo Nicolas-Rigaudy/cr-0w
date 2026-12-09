@@ -8,6 +8,7 @@
 > Complexity: Medium
 > Theme: Agents
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-09 16:07:38
 
 # AI Context
 - Summary: (unfilled: replace before this doc is used)
@@ -23,6 +24,8 @@
   - Butler announces supervisor Inbox items in its chat (one line naming the child and the question).
   - Butler lists children from the registry and messages them through the same commands.
   - Butler's own run watching is removed; the supervisor owns it.
+  - Owner pick 2026-12-09: small supervisor asks show in Butler's chat as one bold question plus numbered options (option 0 = recommendation), rendered as buttons; big asks (boards, long answers) stay in the Nest Inbox (Jarvis pattern, nexus #5).
+  - Owner pick 2026-12-09: Butler stays the first conversation; a sidebar adds one read-and-reply thread for the supervisor and for each live child (from the registry). Forwarded lines show `<name> · agent`.
 - Out:
   - Butler persona and look.
 
@@ -51,4 +54,3 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-

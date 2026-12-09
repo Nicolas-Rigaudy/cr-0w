@@ -8,6 +8,7 @@
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-09 16:07:38
 
 # AI Context
 - Summary: (unfilled: replace before this doc is used)
@@ -24,6 +25,7 @@
   - States: idle, supervising N, needs you (only for a pending owner question).
   - Live children list, fix log, open a chat with the supervisor.
   - Uses the Nest design system and current theme; mouse first, overflow scrolls.
+  - Owner pick 2026-12-09: the supervisor uses the owner's live droid (the Nest droid art), reacting to its state; next to it a plain status line: idle, supervising N, waiting for you, failed, limit reached (Jarvis keeps emotion in the face and plain words in the line, nexus #5).
 - Out:
   - Other Desk cards.
 
@@ -52,4 +54,3 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-

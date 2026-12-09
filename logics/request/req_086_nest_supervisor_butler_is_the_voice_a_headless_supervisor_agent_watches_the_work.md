@@ -7,6 +7,7 @@
 > Complexity: High
 > Theme: Agents
 > Reminder: Update status/understanding/confidence and linked backlog/task references when you edit this doc.
+> Indicators reviewed: 2026-12-09 16:07:39
 
 # AI Context
 - Summary: (unfilled: replace before this doc is used)
@@ -24,6 +25,7 @@
 - Owner decision 2026-12-09: no terminal hub as supervisor. Butler and the supervisor are two agents, as Jarvis splits supervisor and workers.
 - Owner decision 2026-12-09: the supervisor runs in work hours (Mon-Fri 09-19) and whenever the owner is active in Nest, the hub-feed rule.
 - No separate project-manager agent for now: planning stays with Butler and Logics.
+- Owner picks 2026-12-09 after Jarvis's answers (nexus #4, #5): small asks are buttons in Butler's chat; Butler plus a sidebar of threads for the supervisor and each live child; the supervisor card uses the owner's droid with a plain status line.
 - Replaces the open parts of item_345 and item_346; retargets item_337 and item_339. item_338 stays as the transport.
 
 # Acceptance criteria
@@ -70,4 +72,3 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-

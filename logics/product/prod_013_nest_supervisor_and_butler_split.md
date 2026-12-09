@@ -6,12 +6,13 @@
 > Related task: `task_043_orchestrate_the_nest_supervisor_and_butler_split`
 > Related architecture: (none yet)
 > Reminder: Update status, linked refs, scope, decisions, success signals, and open questions when you edit this doc.
+> Indicators reviewed: 2026-12-09 16:07:40
 
 # Overview
 Butler is the owner's voice in Nest; a headless supervisor agent in crow-core watches and unblocks all work.
 
 # Goals
-- The owner talks only to Butler in Nest.
+- The owner talks to Butler first in Nest; a sidebar opens a thread with the supervisor or any live child.
 - Blocked children are unblocked without the owner.
 - Only owner decisions reach the owner, as Nest Inbox items.
 
