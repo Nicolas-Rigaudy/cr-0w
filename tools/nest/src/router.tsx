@@ -1,6 +1,7 @@
 import type { ChatTarget } from './data/conversation'
 import { BRICK_PAGE_KEYS } from './modules/nav'
-import { createContext, useContext, useEffect, useState, type AnchorHTMLAttributes, type MouseEvent } from 'react'
+import { changePage } from './motion/system'
+import { createContext, useContext, useEffect, useRef, useState, type AnchorHTMLAttributes, type MouseEvent } from 'react'
 
 const PathContext = createContext('/')
 const SearchContext = createContext('')
@@ -40,13 +41,18 @@ export function Router({ children }: { children: React.ReactNode }) {
   fixUrl()
   const [path, setPath] = useState(location.pathname)
   const [search, setSearch] = useState(location.search)
+  const shown = useRef(location.pathname)
   useEffect(() => {
     const on = () => {
       if (reloadOnRoute) return location.reload()
       fixUrl()
-      setPath(location.pathname)
-      setSearch(location.search)
-      document.querySelector('.main')?.scrollTo(0, 0)
+      const update = () => {
+        setPath(location.pathname)
+        setSearch(location.search)
+        document.querySelector('.main')?.scrollTo(0, 0)
+      }
+      // A new page runs the shared page change (motion preview); a query change stays in place.
+      if (location.pathname !== shown.current) { shown.current = location.pathname; changePage(update) } else update()
     }
     addEventListener('popstate', on)
     return () => removeEventListener('popstate', on)

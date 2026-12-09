@@ -1,0 +1,35 @@
+/* Motion design system (system.ts). Active only with html[data-motion]. */
+.mx-sys { position: fixed; inset: 0; pointer-events: none; z-index: 60; overflow: hidden; }
+.mx-sys-ln { position: absolute; background: var(--accent); }
+.mx-sys-scan { position: absolute; height: 3px; background: var(--accent); box-shadow: 0 0 14px 2px var(--accent); opacity: .9; }
+
+/* Page change: the chrome holds still, only the page leaves. */
+[data-motion] .main { view-transition-name: nest-page; }
+[data-motion]::view-transition-old(root), [data-motion]::view-transition-new(root) { animation: none; }
+[data-motion]::view-transition-group(nest-page) { animation: none; }
+/* Loose text on the new page (not inside a piece) waits for the old page to leave. */
+[data-motion]::view-transition-new(nest-page) { animation: mx-wait var(--mx-leave, 220ms) linear both; }
+@keyframes mx-wait { 0%, 99% { opacity: 0; } 100% { opacity: 1; } }
+
+[data-motion][data-theme='gundam'] { --mx-leave: 320ms; }
+[data-motion][data-theme='cyber'] { --mx-leave: 260ms; }
+[data-motion][data-theme='modern'] { --mx-leave: 220ms; }
+
+/* Gundam: the page is lifted off along y to its top rule, then the rule retracts along x. */
+[data-motion][data-theme='gundam']::view-transition-old(nest-page) { animation: mx-unplot 320ms both; }
+@keyframes mx-unplot {
+  0% { clip-path: inset(0 0 0 0); animation-timing-function: cubic-bezier(.55, 0, .12, 1.22); }
+  50% { clip-path: inset(0 0 calc(100% - 2px) 0); animation-timing-function: cubic-bezier(.55, 0, .12, 1.22); }
+  100% { clip-path: inset(0 0 calc(100% - 2px) 100%); }
+}
+/* Cyber: the raster tears and drops out. */
+[data-motion][data-theme='cyber']::view-transition-old(nest-page) { animation: mx-tear 260ms linear both; }
+@keyframes mx-tear {
+  0% { opacity: 1; }
+  35% { opacity: .25; transform: translateX(6px); clip-path: inset(30% 0 40% 0); }
+  65% { opacity: .9; transform: translateX(-4px); clip-path: inset(60% 0 10% 0); }
+  100% { opacity: 0; transform: none; clip-path: inset(50% 0 50% 0); }
+}
+/* Modern: the sheet settles away. */
+[data-motion][data-theme='modern']::view-transition-old(nest-page) { animation: mx-settle 220ms ease-in both; }
+@keyframes mx-settle { to { opacity: 0; transform: translateY(6px) scale(.99); } }

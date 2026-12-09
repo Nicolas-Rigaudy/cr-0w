@@ -1,0 +1,71 @@
+// Page motion reel (req_036, motion design system): records the shared page entry (first load of Desk)
+// and page change (Desk to Inbox) per theme from fixtures, with the motion preview on. Frames come from
+// seeking the paused animations (30 fps), so slow screenshots do not stretch the timing.
+// Writes <out dir>/<clip>-<theme>.webp (animated) and .gif.
+// Usage: node scripts/page-reel.mjs <out dir> [--themes=gundam,cyber,modern] [--size=laptop|cover]
+import { spawn, execFileSync } from 'node:child_process'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { chromium } from 'playwright-core'
+const args = process.argv.slice(2)
+const dir = args.find((a) => !a.startsWith('--'))
+if (!dir) throw new Error('usage: page-reel.mjs <out dir> [--themes=a,b] [--size=laptop|cover]')
+const opt = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) ?? `=${d}`).split('=')[1]
+const THEMES = opt('themes', 'gundam,cyber,modern').split(',')
+const SIZE = opt('size', 'laptop')
+const [vw, vh, dpr] = SIZE === 'cover' ? [368, 812, 2] : [1440, 900, 1]
+const PORT = 4398, FPS = 30, HOLD = 1.0
+const root = new URL('..', import.meta.url).pathname
+const TMP = join(root, '.tmp', 'page-reel')
+const server = spawn('npx', ['vite', '--port', String(PORT), '--strictPort'], { stdio: 'ignore', cwd: root })
+const base = `http://localhost:${PORT}`
+for (let i = 0; i < 80; i++) { try { await fetch(base); break } catch { await new Promise((r) => setTimeout(r, 200)) } }
+const browser = await chromium.launch({ headless: true, args: ['--use-angle=gl', '--enable-gpu', '--ignore-gpu-blocklist'] })
+const frame = (tmp, i) => join(tmp, `f${String(i).padStart(4, '0')}.png`)
+
+async function seekAll(page, name) {
+  await page.waitForFunction(() => globalThis.__nestMotion, null, { timeout: 15000 })
+  const end = await page.evaluate(() => {
+    const ends = globalThis.__nestMotion.anims.map((a) => a.effect?.getComputedTiming().endTime ?? 0).filter((e) => Number.isFinite(e))
+    return Math.max(0, ...ends)
+  })
+  const tmp = join(TMP, name); rmSync(tmp, { recursive: true, force: true }); mkdirSync(tmp, { recursive: true })
+  const n = Math.ceil((end / 1000) * FPS)
+  for (let i = 0; i <= n; i++) {
+    const t = Math.min(end, (i * 1000) / FPS)
+    await page.evaluate((t) => new Promise((r) => {
+      for (const a of globalThis.__nestMotion.anims) if (Number.isFinite(a.effect?.getComputedTiming().endTime)) a.currentTime = t
+      requestAnimationFrame(() => requestAnimationFrame(r))
+    }), t)
+    await page.screenshot({ path: frame(tmp, i), scale: 'device' })
+  }
+  await page.evaluate(() => { for (const a of globalThis.__nestMotion.anims) { if (Number.isFinite(a.effect?.getComputedTiming().endTime)) a.finish(); else a.play() } globalThis.__nestMotion = undefined })
+  await page.waitForTimeout(300)
+  const last = n + 1
+  await page.screenshot({ path: frame(tmp, last), scale: 'device' })
+  const list = Array.from({ length: last + 1 }, (_, i) => `file '${frame(tmp, i)}'\nduration ${i === last ? HOLD : (1 / FPS).toFixed(5)}`).join('\n') + `\nfile '${frame(tmp, last)}'\n`
+  writeFileSync(join(tmp, 'list.txt'), list)
+  const inp = ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', join(tmp, 'list.txt')]
+  const gw = SIZE === 'cover' ? 368 : 1080
+  execFileSync('ffmpeg', [...inp, '-vf', `fps=${FPS},scale=${gw}:-1:flags=lanczos`, '-c:v', 'libwebp_anim', '-lossless', '0', '-q:v', '80', '-loop', '0', join(dir, `${name}.webp`)])
+  execFileSync('ffmpeg', [...inp, '-vf', `fps=20,scale=${Math.min(gw, 960)}:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4`, '-loop', '0', join(dir, `${name}.gif`)])
+  for (const [k, f] of [[1, 0.25], [2, 0.5], [3, 0.75]]) execFileSync('cp', [frame(tmp, Math.round(n * f)), join(dir, `${name}-k${k}.png`)])
+  rmSync(tmp, { recursive: true, force: true })
+  console.log('wrote', name, `${Math.round(end)} ms`)
+}
+
+try {
+  { const p = await browser.newPage(); await p.goto(base + '/desk', { waitUntil: 'networkidle' }); await p.waitForTimeout(1500); await p.close() }
+  mkdirSync(dir, { recursive: true })
+  for (const theme of THEMES) {
+    const ctx = await browser.newContext({ viewport: { width: vw, height: vh }, deviceScaleFactor: dpr })
+    await ctx.addInitScript((t) => { localStorage.setItem('nest.theme', t); localStorage.setItem('nest.motion', 'preview'); globalThis.__nestMotionHold = true }, theme)
+    const page = await ctx.newPage()
+    await page.goto(`${base}/desk`)
+    await seekAll(page, `entry-${SIZE}-${theme}`)
+    await page.waitForTimeout(800)
+    await page.evaluate(() => { history.pushState(null, '', '/inbox'); dispatchEvent(new PopStateEvent('popstate')) })
+    await seekAll(page, `change-${SIZE}-${theme}`)
+    await ctx.close()
+  }
+} finally { await browser.close(); server.kill(); rmSync(TMP, { recursive: true, force: true }) }

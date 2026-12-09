@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useId, useRef, useState, type FocusEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react'
 import { countByState } from '../data/state'
 import { homeCounts, quotaCls, quotaOf } from '../data/home'
 import { meterFill } from './meter'
 import { inboxBadge } from '../data/inbox'
 import type { Snapshot } from '../data/useData'
 import { ago, headerClock, time } from '../format'
-import { Link, usagePath } from '../router'
+import { Link, usagePath, usePath } from '../router'
+import { pageEntered } from '../motion/system'
+import '../motion/system.css'
 import { Glyph } from './Glyph'
 import { MORE_ICON, SCOPE_ICONS, SETTINGS_ICON, TabIcon, type Tab, type TabKey } from './icons'
 import { barTab, hiddenTabs, SETTINGS } from './tabs'
@@ -103,6 +105,10 @@ export function Shell({ active, snap, scope, setScope, rail, badge, children }: 
   // title; the number turns red when the week runs low.
   const accts = snap ? quotaOf(snap) : []
   const hidden = hiddenTabs(snap)
+  // Shared page entry (motion preview): every page, first load and each page change.
+  const path = usePath()
+  const ready = !!snap
+  useLayoutEffect(() => pageEntered(ready), [path, ready])
   const pills = NAV.map((k) => TAB_OF.get(k)!).filter((t) => !hidden.has(t.key))
   return (
     <div className={`app${rail ? ' has-rail' : ''}`}>
