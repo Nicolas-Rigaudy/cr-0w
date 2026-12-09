@@ -66,4 +66,4 @@
 - Target lock (W3, 3dba808, preview only): reticle hunts and locks on the first need of a page once per load. Asks 20261209-133757-*: Keep on all three (2026-12-09).
 - Living background (W7, 906eb1c, preview only): canvas under the content, effects around the work and need panels, gutters only. Asks 20261209-135813-*: modern Keep, gundam and cyber Not yet. v2 (d8b6d3b): gundam drafting machine, cyber dots only, asks 20261209-141514-414b5c (gundam) and -94a640 (cyber): Keep. Approved on all three themes.
 - Calm mode (5bcaaf1): Settings, Look, Motion On / Calm per browser; reduced motion still wins (AC2).
-- Left: default on after the owner's OK.
+- Default on (owner OK 2026-12-09, c2c3168): motion on for everyone, Calm in Settings, reduced motion wins.
