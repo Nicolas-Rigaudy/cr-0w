@@ -7,7 +7,7 @@
 // Page change: the header, tabs and rail hold still; the old page leaves in the theme's way (a view
 // transition), then the new page enters like a first load.
 // Preview only (owner rule: no motion live without an OK): ?motion=preview turns it on for this browser,
-// ?motion=off turns it off. Reduced motion always wins.
+// ?motion=off turns it off. Calm mode (Settings, Look) turns it off on this browser. Reduced motion always wins.
 import { flushSync } from 'react-dom'
 import { startLiving } from './living'
 
@@ -20,18 +20,30 @@ type Th = 'gundam' | 'cyber' | 'modern'
 // How long the old page takes to leave, per theme (matches the leave keyframes in system.css).
 const LEAVE: Record<Th, number> = { gundam: 320, cyber: 260, modern: 220 }
 
-function readFlag(): boolean {
+// This browser's motion choice: 'preview' (on), 'calm' (off, set in Settings), or none (off, not offered).
+export type MotionChoice = 'preview' | 'calm' | null
+function readChoice(): MotionChoice {
   try {
     const q = new URLSearchParams(location.search).get('motion')
     if (q === 'preview') localStorage.setItem(KEY, 'preview')
     else if (q === 'off') localStorage.removeItem(KEY)
-    return localStorage.getItem(KEY) === 'preview'
-  } catch { return false }
+    const v = localStorage.getItem(KEY)
+    return v === 'preview' || v === 'calm' ? v : null
+  } catch { return null }
 }
 
-const on = typeof window !== 'undefined' && readFlag() && !matchMedia('(prefers-reduced-motion: reduce)').matches
+const choice: MotionChoice = typeof window !== 'undefined' ? readChoice() : null
+export const reducedMotion = () => typeof window !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
+const on = choice === 'preview' && !reducedMotion()
 if (on) document.documentElement.dataset.motion = 'preview'
 export const motionOn = () => on
+export const motionChoice = () => choice
+
+// Calm mode: every page motion off on this browser. The engine wires itself at load, so the page reloads.
+export function setCalm(calm: boolean) {
+  try { localStorage.setItem(KEY, calm ? 'calm' : 'preview') } catch { return }
+  location.reload()
+}
 
 const theme = (): Th => {
   const t = document.documentElement.dataset.theme

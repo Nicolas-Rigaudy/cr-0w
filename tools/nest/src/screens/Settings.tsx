@@ -9,6 +9,7 @@ import { Link, useQuery } from '../router'
 import { PANE_ICONS, TabIcon } from '../ui/icons'
 import { MODES, paintMode, paintTheme, readKeptMode, setMode, setTheme, unpaintMode, unpaintTheme, useTheme, type Mode } from '../ui/theme'
 import { SettingsG } from './SettingsGundam'
+import { motionChoice, reducedMotion, setCalm } from '../motion/system'
 
 // Nest settings (item_284, board D): panes in a sidebar on laptop, a pane list on phone.
 // Edits stay in a draft until Save; theme and mode preview live, hero and pages need a build.
@@ -118,6 +119,16 @@ function SettingRow({ label, hint, cls = '', children }: { label: string; hint: 
   )
 }
 
+// Motion row: shown only on a browser that has motion (preview or calm). It applies at once, on this browser.
+export const MOTION_KEYS = ['on', 'calm'] as const
+export type MotionKey = (typeof MOTION_KEYS)[number]
+export const motionKey = (): MotionKey => (motionChoice() === 'calm' ? 'calm' : 'on')
+export const pickMotion = (k: MotionKey) => { if (k !== motionKey()) setCalm(k === 'calm') }
+export function motionHint(k: MotionKey): string {
+  if (reducedMotion()) return 'Your system asks for reduced motion, so motion stays off'
+  return k === 'calm' ? 'Pages swap at once, on this browser' : 'Pages move in the theme’s way, on this browser'
+}
+
 function Look({ v, ctl }: { v: SettingsView; ctl: SettingsControl }) {
   const known = v.settings!.known
   const d = v.draft!
@@ -157,6 +168,22 @@ function Look({ v, ctl }: { v: SettingsView; ctl: SettingsControl }) {
           </span>
         </SettingRow>
       </div>
+      {motionChoice() && (
+        <>
+          <div className="set-sl">Motion</div>
+          <div className="set-card">
+            <SettingRow label="Motion" hint={motionHint(motionKey())}>
+              <span className="seg set-seg" role="group" aria-label="Motion">
+                {MOTION_KEYS.map((k) => (
+                  <button key={k} type="button" className={motionKey() === k ? 'on' : ''} aria-pressed={motionKey() === k} onClick={() => pickMotion(k)}>
+                    {title(k)}
+                  </button>
+                ))}
+              </span>
+            </SettingRow>
+          </div>
+        </>
+      )}
     </>
   )
 }
