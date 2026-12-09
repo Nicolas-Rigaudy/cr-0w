@@ -27,6 +27,8 @@
 #   crow runs stop <run_id>   stop a running background run (SIGTERM to cdx and its agent)
 #   crow rescue <account> [--to T] [--dry-run]   move every session the account lost in its last 5h window, one OK
 #   crow focus --pid P --account A --cwd D   focus a session's window, or resume it
+#   crow talk ls|read|tell <project> [...]   the repo sessions the hub opened: list, read their conversation,
+#                        send a follow-up labelled [crow]; crow talk hub --from <project> TEXT reports to the hub
 #   crow schedule add <name> (--at HH:MM [--days Mon..Fri] | --every 10m) [--retry 30m,60m] -- <cmd>
 #                        install a routine (systemd user timer, WakeToRun task on WSL); list, rm, run, pause, resume
 #   crow schedule check  routines past their next due time or failed after the last retry (no model)
@@ -119,6 +121,8 @@ launch() {
   [[ "$dir" == "$CROW_HOME" ]] && { "$CROW_ENGINE/bin/crow-modules" link "$CROW_ACCOUNT" >/dev/null || true; }
   # the hub session receives crow-core's events: cdx vision holder, fallback by hub rank (item_337)
   [[ "$dir" == "$CROW_HOME" ]] && { "$CROW_ENGINE/bin/crow-accounts" vision "$CROW_ACCOUNT" || true; }
+  # hub and repo sessions talk through the cdx channel (item_338); CROW_REMOTE_CONTROL=off skips it
+  [[ "${CROW_REMOTE_CONTROL:-on}" == off ]] || { "$CROW_ENGINE/bin/crow-accounts" remote-control "$CROW_ACCOUNT" || true; }
   if [[ "$("$CROW_ENGINE/bin/crow-accounts" memory "$CROW_ACCOUNT")" == session ]]; then
     "$CROW_ENGINE/bin/crow-memory" link "$CROW_ACCOUNT"
     trap '"$CROW_ENGINE/bin/crow-memory" unlink "$CROW_ACCOUNT"; "$CROW_ENGINE/bin/crow-memory" commit' EXIT
@@ -254,6 +258,7 @@ case "$cmd" in
               echo "crow: $1 opened on $CROW_ACCOUNT" >&2
             fi ;;
   work)     exec "$CROW_ENGINE/bin/crow-project" work "$@" ;;
+  talk)     exec "$CROW_ENGINE/bin/crow-talk" "$@" ;;
   handoff)  # Pick before writing the note: a refusal leaves no orphan note.
             launch_opts "$@"; shift "$n"
             pick_account "$(project_scope "$1")"

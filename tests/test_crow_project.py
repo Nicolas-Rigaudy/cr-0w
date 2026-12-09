@@ -85,15 +85,17 @@ def test_handoff_note_names_the_hub_session_to_report_back_to(hub, repos):
     r = run(hub, "crow-project", "handoff", "side", "--task", "t", "--end-state", "e",
             env={"CDX_SESSION_NAME": "rk1", "CROW_HUB_PID": "4242"})
     assert r.returncode == 0
-    assert '`cdx send rk1 --pid 4242 --from side "<short report>"`' in r.stdout
+    assert 'crow-talk hub --from side --hub rk1 --pid 4242 "<one line>"`' in r.stdout
+    assert "MR/PR opened with its link, blocked with what you need, done after /wrap" in r.stdout
     assert "only if the command succeeded" in r.stdout
+    assert "labelled [crow] are the hub's follow-ups" in r.stdout and "never carry the owner's approval" in r.stdout
 
 
-def test_handoff_note_without_a_hub_channel_says_so(hub, repos):
+def test_handoff_note_without_a_hub_session_reports_to_the_vision_hub(hub, repos):
     r = run(hub, "crow-project", "handoff", "side", "--task", "t", "--end-state", "e",
             env={"CDX_SESSION_NAME": ""})
     assert r.returncode == 0
-    assert "cdx send" not in r.stdout and "no cdx channel" in r.stdout
+    assert 'crow-talk hub --from side "<one line>"`' in r.stdout and "--hub " not in r.stdout
 
 
 def test_two_handoffs_in_a_row_keep_both_notes(hub, repos):

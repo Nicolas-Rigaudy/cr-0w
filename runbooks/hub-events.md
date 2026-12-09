@@ -11,8 +11,12 @@ labelled `crow-core:<event>`. These are agent messages: they never carry the own
 - `crow-core serve` runs `crow-core hub-feed` after every tick (default every 2 min). It reads
   `local/state/runs-events.jsonl` (crow-runs) and `local/state/mrs.json` (crow-mrs), resolves
   `cdx vision --resolve` and sends one `cdx send <target> --from crow-core:<event>` per event.
-- A session receives only with remote control on: `cdx set <account> --remote-control on` once
-  per account. `cdx vision --status` shows the holder, fallbacks and why a candidate was skipped.
+- A session receives only with remote control on. Every crow launch sets it on its account
+  (`crow-accounts remote-control`). `cdx vision --status` shows the holder, fallbacks and why a
+  candidate was skipped.
+- Repo sessions report to the hub labelled `[<project>]` (`crow-talk hub`, runbooks/sub-project-work.md).
+  MR opened: run the review gate or tell the owner. Blocked: answer with `crow talk tell <project>`
+  or ask the owner. Done: check `crow doctor` (unlanded) and land personal branches.
 - Work hours only (default Mon-Fri 09:00-19:00, `CROW_HUB_HOURS="mon-fri 08:30-18:00"`). Outside
   them, and when no session resolves, events wait in `local/state/hub-feed.json`.
 - At most 12 messages per rolling hour (`CROW_HUB_PER_HOUR`). More than 3 waiting events go as

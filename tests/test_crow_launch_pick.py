@@ -118,7 +118,8 @@ def fake(hub, tmp_path):
 
     def launches():
         calls = [json.loads(l) for l in log.read_text().splitlines()] if log.exists() else []
-        return [c for c in calls if c["argv"][:1] not in (["status"], ["sessions"], ["configs"])]
+        return [c for c in calls if c["argv"][:1] not in (["status"], ["sessions"], ["configs"], ["set"])]
+    launches.log = log
     return env, set_state, launches
 
 
@@ -298,7 +299,21 @@ def test_the_hub_passes_the_hub_scope(hub, fake, tmp_path):
     calls = launches()
     # the hub becomes the cdx vision holder before it starts (item_337)
     assert calls[0]["argv"][:3] == ["vision", "--set", "spare"]
-    assert calls[1]["argv"][0] == "spare" and "scope hub" in r.stderr
+    assert calls[-1]["argv"][0] == "spare" and "scope hub" in r.stderr
+
+
+def test_a_launch_turns_remote_control_on_unless_opted_out(hub, fake, tmp_path):
+    # hub and repo sessions talk through the cdx channel (item_338)
+    env, set_state, launches = fake
+    set_state([row("main"), row("spare"), row("shared")])
+    r = run(hub, "crow", "handoff", "demo", "--task", "t", "--end-state", "e", env=env)
+    assert r.returncode == 0, r.stderr
+    calls = [json.loads(l)["argv"] for l in launches.log.read_text().splitlines()]
+    assert calls.index(["set", "main", "--remote-control", "on"]) < calls.index(launches()[-1]["argv"])
+    launches.log.write_text("")
+    assert run(hub, "crow", "handoff", "demo", "--task", "t", "--end-state", "e",
+               env={**env, "CROW_REMOTE_CONTROL": "off"}).returncode == 0
+    assert not any(json.loads(l)["argv"][:1] == ["set"] for l in launches.log.read_text().splitlines())
 
 
 def test_an_explicit_account_beats_the_scope(hub, fake, tmp_path):

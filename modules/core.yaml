@@ -49,6 +49,7 @@ scripts:
   - crow-sprint
   - crow_sprint.py
   - crow-state
+  - crow-talk
   - crow_term.py
   - crow-update
   - crow-usage
