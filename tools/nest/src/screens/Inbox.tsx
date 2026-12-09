@@ -181,16 +181,16 @@ function useInbox(raw: Snapshot, refresh: () => Promise<void>) {
   const [linked] = useState(() => {
     const id = new URLSearchParams(globalThis.location?.search ?? '').get('item')
     if (!id) return undefined
-    // An answered board ask opens its decision (item_381).
-    const ans = doneToday(inbox, snap.now).find((r) => r.id === id && isAskBoards(r))
+    // An answered crow ask opens read only (item_381).
+    const ans = doneToday(inbox, snap.now).find((r) => r.id === id && r.source === 'ask')
     return rows.find((r) => r.key === id || (r.kind === 'ask' && r.item.id === id))?.key ?? (ans && `q:${ans.id}`)
   })
   const [open, setOpen] = useState(!!linked)
   const [choice, setChoice] = useState<string | undefined>()
   const shown = filter === 'all' ? rows : rows.filter((r) => kindOf(r) === filter)
   const done = filter === 'all' ? doneToday(inbox, snap.now) : []
-  // An answered board ask stays readable (item_381): its done row opens the decision.
-  const decided: AnswerRow[] = done.filter(isAskBoards).map((r) => ({ key: `q:${r.id}`, kind: 'ask', at: r.answered!, item: r }))
+  // An answered crow ask stays readable (item_381): its done row opens it, read only.
+  const decided: AnswerRow[] = done.filter((r) => r.source === 'ask').map((r) => ({ key: `q:${r.id}`, kind: 'ask', at: r.answered!, item: r }))
   const fyis = inbox.filter(isFyi)
   const count = (k: InboxKind) => rows.filter((r) => kindOf(r) === k).length
   const [sel, setSelRaw] = useState<string | undefined>(linked ?? shown[0]?.key)
@@ -308,7 +308,7 @@ function Row({ i, r }: { i: I; r: AnswerRow }) {
   )
 }
 
-// An answered board ask opens its decision (item_381); other done rows only list.
+// An answered crow ask opens read only (item_381); other done rows only list.
 function DoneRow({ i, r }: { i: I; r: InboxItem }) {
   const g = useContext(Gd)
   const at = time(r.answered!)
@@ -415,6 +415,8 @@ function Answer({ i }: { i: I }) {
   const r = p.item
   // A run signal (item_336) is read, never answered: the run went on with its safe default.
   if (r.source === 'signal') return r.state === 'open' ? <div className="btnrow"><button type="button" className="btn x hide" onClick={() => i.hide(r)} disabled={i.a.busy}>Hide</button></div> : null
+  // An answered crow ask is read only.
+  if (r.source === 'ask' && r.state !== 'open') return null
   if (!answerable(item, i.a.mission)) return null
   // A board ask is answered on its boards (item_381); only Hide stays here.
   // A board ask (item_392): the general note, then Approve once a board is picked.
@@ -922,6 +924,7 @@ export function actionsOf(i: I): { main: Act[]; more: Act[] } {
   }
   // A crow ask or an AFK decision has no mission: it answers through /api/asks or /api/decisions.
   if (p.item.source === 'signal') return { main: p.item.state === 'open' ? [{ key: 'hide', label: 'Hide', tone: 'x', run: () => i.hide(p.item) }] : [], more: [] }
+  if (p.item.source === 'ask' && p.item.state !== 'open') return { main: [], more: [] }
   if (!answerable(item, i.a.mission)) return { main: [], more: [] }
   const hide: Act[] = p.item.state === 'open' ? [{ key: 'hide', label: 'Hide', tone: 'x', run: () => i.hide(p.item) }] : []
   // Mockup A: Hide and Review answer side by side under the cards.

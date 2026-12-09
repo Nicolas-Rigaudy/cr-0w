@@ -51,8 +51,12 @@ export function Router({ children }: { children: React.ReactNode }) {
         setSearch(location.search)
         document.querySelector('.main')?.scrollTo(0, 0)
       }
-      // A new page runs the shared page change (motion preview); a query change stays in place.
-      if (location.pathname !== shown.current) { shown.current = location.pathname; changePage(update) } else update()
+      // A new page runs the shared page change; a query change or a move inside the same page (one Desk
+      // session to another, /desk/<a> to /desk/<b>) stays in place.
+      const page = (p: string) => p.split('/')[1] ?? ''
+      const moved = page(location.pathname) !== page(shown.current)
+      shown.current = location.pathname
+      if (moved) changePage(update); else update()
     }
     addEventListener('popstate', on)
     return () => removeEventListener('popstate', on)
