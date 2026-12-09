@@ -114,21 +114,7 @@ function line(area: DOMRect, horizontal: boolean, at: number, from: number, dela
   layer().appendChild(l)
   const s = horizontal ? 'scaleX' : 'scaleY'
   drop(l.animate([{ transform: `${s}(0)`, opacity: 0.9 }, { transform: `${s}(1)`, opacity: 0.7, offset: 0.45 }, { transform: `${s}(1)`, opacity: 0 }],
-    { duration: 700, delay, easing: SERVO, fill: 'backwards' }), l)
-}
-
-// A drafted frame on the overlay, at a piece's rect: plotted like the W1 box, then it hands over to the piece.
-function frame(r: DOMRect, delay: number) {
-  const f = document.createElement('i')
-  f.className = 'mx-sys-frame'
-  Object.assign(f.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' })
-  layer().appendChild(f)
-  drop(f.animate([
-    { clipPath: 'inset(0 100% calc(100% - 2px) 0)', opacity: 1, easing: SERVO },
-    { clipPath: 'inset(0 0 calc(100% - 2px) 0)', opacity: 1, offset: 0.35, easing: SERVO },
-    { clipPath: 'inset(0 0 0 0)', opacity: 1, offset: 0.7 },
-    { clipPath: 'inset(0 0 0 0)', opacity: 0 },
-  ], { duration: 760, delay, fill: 'backwards' }), f)
+    { duration: 900, delay, easing: SERVO, fill: 'backwards' }), l)
 }
 
 function scan(area: DOMRect, dur: number, delay: number) {
@@ -142,6 +128,9 @@ function scan(area: DOMRect, dur: number, delay: number) {
 
 // Masks, not clip-path: pieces keep their own clip (gundam and cyber cut corners).
 const MASK = { maskImage: 'linear-gradient(#000,#000), linear-gradient(#000,#000)', maskRepeat: 'no-repeat', maskPosition: '0 0, 0 0' }
+
+// One mask layer for the W1 plot (x along the top edge, then y).
+const PLOT = { maskImage: 'linear-gradient(#000,#000)', maskRepeat: 'no-repeat', maskPosition: '0 0' }
 
 // ---- page entry ----
 // The lines inside a piece: its children, with lists opened up (a child that holds 3+ stacked children
@@ -239,30 +228,24 @@ function enter(pieces: HTMLElement[], area: DOMRect, th: Th, at: number, root: H
   const { slot, n } = rowSlots(pieces)
   const set = new Set(pieces)
   if (th === 'gundam') {
-    // Lab W1 pace: one row every ~170 ms, the whole page within ~1.9 s.
-    const step = Math.min(170, 1900 / n)
-    const seen = new Map<string, number>()
-    let lines = 0
+    // Lab W1 drawIn, as is: construction lines through the box's top and left edges across the page, then
+    // the box itself plotted along its top edge (x), then down (y), on the servo; its content lights after.
+    const step = Math.min(190, 1900 / n)
     pieces.forEach((el, i) => {
       const d = at + slot[i] * step
-      // Lab W1: every box that shows gets its construction lines across the whole page, from its
-      // own corner, just before it is plotted. Only the part a scroll box shows counts, and a box
-      // under another one (a covered card) gets no lines or frame.
+      // Lines on panels and large cards only (owner priority); none for a box hidden under another one.
       const r = shownRect(el)
-      if (r && r.width >= 40 && r.height >= 20 && onTop(el, r)) {
-        // Line priority: panels and large cards (160x60 and up) up to one level in; small boxes and deeper ones get a frame only.
-        // Lines belong to the layout phase: boxes plotted after it get their frame only.
-        const depth = pieces.filter((p) => p !== el && p.contains(el)).length
-        const ruled = r.width >= 160 && r.height >= 60 && depth <= 1
-        if (ruled && lines < 24 && d - at < 1100) {
-          const h = 'h' + Math.round(r.top / 4), v = 'v' + Math.round(r.left / 4)
-          if ((seen.get(h) ?? -1e9) < d - 500) { seen.set(h, d); lines++; line(area, true, r.top, r.left, d) }
-          if ((seen.get(v) ?? -1e9) < d - 500) { seen.set(v, d); lines++; line(area, false, r.left, r.top, d + 60) }
-        }
-        frame(r, d + 120)
+      const depth = pieces.filter((p) => p !== el && p.contains(el)).length
+      if (r && r.width >= 160 && r.height >= 60 && depth <= 1 && onTop(el, r)) {
+        line(area, true, r.top, r.left, d)
+        line(area, false, r.left, r.top, d + 60)
       }
-      el.animate([{ opacity: 0 }, { opacity: 0, offset: 0.55 }, { opacity: 1 }], { duration: 760, delay: d + 120, easing: 'linear', fill: 'backwards' })
-      lightContent(el, th, d + 620, set)
+      el.animate([
+        { ...PLOT, maskSize: '0% 2px', easing: SERVO },
+        { ...PLOT, maskSize: '100% 2px', offset: 0.45, easing: SERVO },
+        { ...PLOT, maskSize: '100% 100%' },
+      ], { duration: 520, delay: d + 120, fill: 'backwards' })
+      lightContent(el, th, d + 560, set)
     })
     return
   }

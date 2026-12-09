@@ -1,6 +1,5 @@
 /* Motion design system (system.ts). Active only with html[data-motion]. */
 .mx-sys { position: fixed; inset: 0; pointer-events: none; z-index: 60; overflow: hidden; }
-.mx-sys-frame { position: absolute; box-sizing: border-box; border: 1px solid color-mix(in srgb, var(--fg) 55%, transparent); }
 .mx-sys-ln { position: absolute; background: var(--accent); opacity: .7; }
 .mx-sys-scan { position: absolute; height: 3px; background: var(--accent); box-shadow: 0 0 14px 2px var(--accent); opacity: .9; }
 
