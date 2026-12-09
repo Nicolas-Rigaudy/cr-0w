@@ -490,3 +490,90 @@ function watchRows(root: HTMLElement) {
   // Rows are known once the entry is over.
   window.setTimeout(() => snapshot(root), Math.max(0, lateUntil - performance.now()))
 }
+
+// ---- card open ----
+// Lab W4 (a card opens into its detail and closes back): a sheet or dialog grows out of the card or button
+// that opened it. Its box moves from that piece to its own place as W2/W4 moveTo does (gundam along x then
+// y on the servo, cyber snaps with a ghost left behind, modern glides); its content is then written in as on
+// the page entry. On close the box goes back to the piece. The box is a frame with the sheet's own look.
+type Box = { x: number; y: number; w: number; h: number }
+let opener: { el: HTMLElement; at: number } | null = null
+const opened = new WeakMap<Element, { from: HTMLElement; to: Box; look: Partial<CSSStyleDeclaration> }>()
+const SNAP = 'cubic-bezier(.8, 0, .2, 1)'
+
+function pieceAt(t: Element | null): HTMLElement | null {
+  for (let e = t; e && e !== document.body; e = e.parentElement) {
+    if (!(e instanceof HTMLElement)) continue
+    const r = e.getBoundingClientRect()
+    if (r.width >= 24 && r.height >= 16 && hasLook(getComputedStyle(e))) return e
+  }
+  return t instanceof HTMLElement ? t : null
+}
+
+const rectOf = (el: Element): Box => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height } }
+const css = (b: Box) => ({ left: b.x + 'px', top: b.y + 'px', width: b.w + 'px', height: b.h + 'px' })
+
+function frameMove(th: Th, from: Box, to: Box, look: Partial<CSSStyleDeclaration>, delay = 0): Animation {
+  const f = document.createElement('div')
+  Object.assign(f.style, { position: 'absolute', boxSizing: 'border-box', ...look, ...css(to) })
+  // As the Lab pieces, the box in flight shows its frame line (modern keeps the sheet's own shadow).
+  if (th !== 'modern') Object.assign(f.style, { outline: `1px solid ${W1_FRAME}`, outlineOffset: '-1px' })
+  layer().appendChild(f)
+  let a: Animation
+  if (th === 'gundam') {
+    const dx = from.x !== to.x || from.w !== to.w, dy = from.y !== to.y || from.h !== to.h
+    a = dx && dy
+      ? f.animate([{ ...css(from), easing: SERVO }, { ...css({ x: to.x, w: to.w, y: from.y, h: from.h }), offset: 0.5, easing: SERVO }, css(to)], { duration: 640, delay, fill: 'backwards' })
+      : f.animate([{ ...css(from), easing: SERVO }, css(to)], { duration: 340, delay, fill: 'backwards' })
+  } else if (th === 'cyber') {
+    const g = f.cloneNode() as HTMLElement
+    Object.assign(g.style, css(from), { opacity: '.5', filter: 'blur(1px)' })
+    layer().insertBefore(g, f)
+    drop(g.animate([{ opacity: 0.6 }, { opacity: 0 }], { duration: 520, delay, fill: 'backwards' }), g)
+    a = f.animate([{ ...css(from) }, { ...css(to), transform: 'translateX(3px)', filter: 'brightness(1.8)', offset: 0.75 }, { ...css(to), transform: 'none', filter: 'none' }], { duration: 340, delay, easing: SNAP, fill: 'backwards' })
+  } else a = f.animate([css(from), css(to)], { duration: 600, delay, easing: SOFT, fill: 'backwards' })
+  drop(a, f)
+  return a
+}
+
+function openCard(d: HTMLElement) {
+  if (!opener || performance.now() - opener.at > 1500 || !opener.el.isConnected) return
+  const src = opener.el
+  opener = null
+  const from = rectOf(src), to = rectOf(d)
+  if (to.w < 40 || to.h < 40) return
+  const cs = getComputedStyle(d)
+  const look = { background: cs.backgroundColor, border: cs.border, borderTop: cs.borderTop, borderRadius: cs.borderRadius, boxShadow: cs.boxShadow }
+  opened.set(d, { from: src, to, look })
+  const th = theme()
+  const a = frameMove(th, from, to, look)
+  const end = (a.effect?.getComputedTiming().endTime as number) ?? 0
+  // The sheet itself shows once its box has landed; its content is written in as on the page entry.
+  d.animate([{ opacity: 0 }, { opacity: 0 }], { duration: end, fill: 'backwards' })
+  // The dimmed page behind the sheet comes in with the box, not at once.
+  const scrim = d.previousElementSibling
+  if (scrim instanceof HTMLElement && scrim.matches('.scrim')) scrim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: end, easing: th === 'modern' ? SOFT : 'linear', fill: 'backwards' })
+  lightContent(d, th, end, new Set([d]))
+  handOver()
+}
+
+function closeCard(d: Element) {
+  const o = opened.get(d)
+  if (!o) return
+  opened.delete(d)
+  if (!o.from.isConnected) return
+  frameMove(theme(), o.to, rectOf(o.from), o.look)
+  handOver()
+}
+
+if (on) {
+  addEventListener('pointerdown', (e) => { opener = { el: pieceAt(e.target as Element) as HTMLElement, at: performance.now() } }, true)
+  addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') opener = { el: pieceAt(document.activeElement) as HTMLElement, at: performance.now() } }, true)
+  const dialogs = (n: Node): HTMLElement[] => n instanceof HTMLElement ? (n.matches('[role=dialog]') ? [n] : [...n.querySelectorAll<HTMLElement>('[role=dialog]')]) : []
+  new MutationObserver((recs) => {
+    for (const r of recs) {
+      for (const n of r.removedNodes) dialogs(n).forEach(closeCard)
+      for (const n of r.addedNodes) dialogs(n).forEach(openCard)
+    }
+  }).observe(document.body, { childList: true, subtree: true })
+}
