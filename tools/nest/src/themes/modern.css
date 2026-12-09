@@ -2,46 +2,48 @@
 
 :root,
 [data-theme='modern'] {
-  --bg: #24273a;
+  /* Catppuccin Mocha, richer (colour pick 2026-12-09, option A): opaque panels lighter than the base. */
+  --bg: #1e1e2e;
   --bg-image: none;
   --scan: none;
-  --fg: #cad3f5;
-  --dim: #a5adcb;
-  --sub: #939ab7;
-  --panel: rgba(30, 32, 48, 0.78);
-  --panel-solid: rgba(30, 32, 48, 0.95);
-  --line: #494d64;
-  --row: rgba(54, 58, 79, 0.55);
-  --btn: rgba(54, 58, 79, 0.7);
-  --well: rgba(24, 25, 38, 0.6);
+  --fg: #e4e9ff;
+  --dim: #bac2de;
+  --sub: #a6adc8;
+  --panel: #2a2b3d;
+  --panel-solid: #2a2b3d;
+  --line: #45475a;
+  --line-hi: #585b70;
+  --row: #313244;
+  --btn: #45475a;
+  --well: #181825;
   --r-pn: 10px;
   --r-card: 14px;
   --r-row: 7px;
   --r-btn: 8px;
   --clip-pn: none;
   --clip-btn: none;
-  --ph: #cad3f5;
+  --ph: #e4e9ff;
   --ph-line: transparent;
   --row-edge: transparent;
   --glow: none;
   --dots: radial-gradient(color-mix(in srgb, var(--line) 45%, transparent) 1px, transparent 1.2px) 0 0 / 18px 18px;
-  --accent: #c6a0f6;
-  --accent-ink: #181926;
-  --accent-soft: rgba(198, 160, 246, 0.14);
-  --logo: #8aadf4;
-  --logo-lp: #c6a0f6;
-  --hdr: rgba(24, 25, 38, 0.85);
-  --c-w: #7dc4e4;
-  --c-n: #eed49f;
-  --c-f: #ed8796;
-  --c-d: #a6da95;
-  --c-b: #8aadf4;
-  --c-q: #8087a2;
-  --c-s: #8087a2;
-  --c-i: #b7bdf8;
-  --c-t: #8bd5ca;
-  --c-o: #f5a97f;
-  --focus: #8aadf4;
+  --accent: #cba6f7;
+  --accent-ink: #11111b;
+  --accent-soft: rgba(203, 166, 247, 0.16);
+  --logo: #89b4fa;
+  --logo-lp: #cba6f7;
+  --hdr: #181825;
+  --c-w: #74c7ec;
+  --c-n: #f9e2af;
+  --c-f: #f38ba8;
+  --c-d: #a6e3a1;
+  --c-b: #89b4fa;
+  --c-q: #9399b2;
+  --c-s: #9399b2;
+  --c-i: #b4befe;
+  --c-t: #94e2d5;
+  --c-o: #fab387;
+  --focus: #89b4fa;
   --font-display: 'Michroma', sans-serif;
   --font-head: 'Fira Code', ui-monospace, monospace;
   --font-body: 'Fira Code', ui-monospace, monospace;
@@ -73,7 +75,11 @@
   --s1: #89b4fa; --s2: #fab387; --s3: #a6e3a1; --s4: #cba6f7; --s5: #94e2d5; --s6: #f9e2af; --s-other: #7f849c;
   --s-fill: 1; --s-edge: 0px;
 }
-[data-theme='modern'][data-mode='light'] {
+/* Plain buttons and answer options stand off the lighter panels: surface fill, brighter edge, full text. */
+[data-theme='modern'] :is(.lp, .desk, .chat-cv) .btn:not(.p):not(.x):not(.xx),
+[data-theme='modern'] .desk .ib { background: var(--btn); border-color: var(--line-hi); color: var(--fg); }
+[data-theme='modern'] :is(.chat-cv, .desk-cv, .dk) .ask-q .oc:not(.sel) { background: var(--row); border-color: var(--line-hi); color: var(--fg); }
+[data-theme='modern'] :is(.chat-cv, .desk-cv, .dk) .ask-q .oc:not(.sel) .k { background: var(--btn); color: var(--fg); }[data-theme='modern'][data-mode='light'] {
   --s1: #1e66f5; --s2: #c24e0a; --s3: #2e7d1f; --s4: #8839ef; --s5: #0f7f74; --s6: #a8650d; --s-other: #6c6f85;
 }
 
@@ -90,6 +96,7 @@
   --btn: #e6e9ef;
   --well: #e6e9ef;
   --ph: #363a4f;
+  --line-hi: #acb0be;
   --accent: #7a2fd6;
   --accent-ink: #eff1f5;
   --accent-soft: #e6dcf8;
