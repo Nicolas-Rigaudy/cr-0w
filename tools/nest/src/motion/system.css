@@ -33,3 +33,36 @@
 /* Modern: the sheet settles away. */
 [data-motion][data-theme='modern']::view-transition-old(nest-page) { animation: mx-settle 220ms ease-in both; }
 @keyframes mx-settle { to { opacity: 0; transform: translateY(6px) scale(.99); } }
+
+/* Target lock (Lab W3, motion.css .mx-ret): corner brackets, lines out to the page edges, a readout. */
+.mx-sys .mx-ret { position: absolute; --rc: var(--accent); --lk: var(--c-n-fill, var(--c-n)); }
+.mx-sys .mx-ret .cn { position: absolute; width: 12px; height: 12px; min-width: 0; padding: 0; background: none; border-radius: 0; border: 2px solid var(--rc); }
+.mx-sys .mx-ret .cn.lk { border-color: var(--lk); }
+.mx-sys .mx-ret .tl { left: -2px; top: -2px; border-right: 0; border-bottom: 0; }
+.mx-sys .mx-ret .tr { right: -2px; top: -2px; border-left: 0; border-bottom: 0; }
+.mx-sys .mx-ret .bl { left: -2px; bottom: -2px; border-right: 0; border-top: 0; }
+.mx-sys .mx-ret .br { right: -2px; bottom: -2px; border-left: 0; border-top: 0; }
+.mx-sys .mx-ret .ln { position: absolute; background: var(--rc); opacity: .7; }
+.mx-sys .mx-ret .ln.l { right: 100%; top: 50%; width: 3000px; height: 1px; }
+.mx-sys .mx-ret .ln.r { left: 100%; top: 50%; width: 3000px; height: 1px; }
+.mx-sys .mx-ret .ln.t { bottom: 100%; left: 50%; height: 3000px; width: 1px; }
+.mx-sys .mx-ret .ln.b { top: 100%; left: 50%; height: 3000px; width: 1px; }
+.mx-sys .mx-ret .lab { position: absolute; left: 0; bottom: calc(100% + 4px); font: 700 9px var(--font-num); letter-spacing: .1em; color: var(--rc); white-space: nowrap; }
+.mx-sys .mx-ret .lab.lk { color: var(--lk); }
+[data-theme='gundam'] .mx-sys .mx-ret .ln { background: repeating-linear-gradient(90deg, var(--rc) 0 6px, transparent 6px 12px); }
+[data-theme='gundam'] .mx-sys .mx-ret .ln.t, [data-theme='gundam'] .mx-sys .mx-ret .ln.b { background: repeating-linear-gradient(0deg, var(--rc) 0 6px, transparent 6px 12px); }
+[data-theme='gundam'] .mx-sys .mx-ret .lab.lk { background: var(--lk); color: #111; padding: 1px 5px; }
+[data-theme='cyber'] .mx-sys .mx-ret .cn { filter: drop-shadow(0 0 4px var(--rc)); }
+[data-theme='cyber'] .mx-sys .mx-ret .cn.lk { filter: drop-shadow(0 0 4px var(--lk)); }
+[data-theme='cyber'] .mx-sys .mx-ret .ln { opacity: .45; box-shadow: 0 0 6px var(--rc); }
+[data-theme='modern'] .mx-sys .mx-ret .ln { display: none; }
+[data-theme='modern'] .mx-sys .mx-ret .cn { width: 14px; height: 14px; }
+[data-theme='modern'] .mx-sys .mx-ret .tl { border-top-left-radius: 12px; }
+[data-theme='modern'] .mx-sys .mx-ret .tr { border-top-right-radius: 12px; }
+[data-theme='modern'] .mx-sys .mx-ret .bl { border-bottom-left-radius: 12px; }
+[data-theme='modern'] .mx-sys .mx-ret .br { border-bottom-right-radius: 12px; }
+[data-theme='modern'] .mx-sys .mx-ret .lab { font: 600 11px var(--font-body); letter-spacing: 0; }
+/* The lock readout sits on the bracket's top edge as a solid tab, so it never covers a heading above the row. */
+.mx-sys .mx-ret .lab.lk { bottom: auto; top: 0; transform: translateY(-50%); background: var(--panel-solid); padding: 1px 6px; left: auto !important; right: 0 !important; margin: 0 40px; }
+[data-theme='modern'] .mx-sys .mx-ret .lab.lk { border-radius: 6px; }
+[data-theme='gundam'] .mx-sys .mx-ret .hatch { position: absolute; inset: 4px; background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--lk) 16%, transparent) 0 6px, transparent 6px 12px); }

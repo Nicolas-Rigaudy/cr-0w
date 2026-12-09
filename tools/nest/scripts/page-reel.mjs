@@ -4,8 +4,9 @@
 // Writes <out dir>/<clip>-<theme>.webp (animated), .gif and -timeline.json (checked by motion-check.mjs).
 // --clips=rows records list rows on Inbox once the entry is over: a row jumps to the top (rows-move), then a
 // new row arrives at the top (rows-new). --clips=card opens a sheet from a project card and closes it
-// (card-open, card-close). --clips=status turns a project's health tag to TRACK (status).
-// Usage: node scripts/page-reel.mjs <out dir> [--themes=gundam,cyber,modern] [--size=laptop|cover] [--clips=entry,change,rows,card,status]
+// (card-open, card-close). --clips=status turns a project's health tag to TRACK (status). --clips=lock records
+// the Inbox first load through the target lock (lock).
+// Usage: node scripts/page-reel.mjs <out dir> [--themes=gundam,cyber,modern] [--size=laptop|cover] [--clips=entry,change,rows,card,status,lock]
 import { spawn, execFileSync } from 'node:child_process'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -113,6 +114,11 @@ try {
       await page.keyboard.press('Escape')
       await page.waitForTimeout(50)
       await seekAll(page, `card-close-${SIZE}-${theme}`)
+    }
+    if (CLIPS.includes('lock')) {
+      // Inbox first load: the entry, then the reticle hunts and locks onto the first row to answer.
+      await page.goto(`${base}/inbox`)
+      await seekAll(page, `lock-${SIZE}-${theme}`)
     }
     if (CLIPS.includes('status')) {
       await page.goto(`${base}/projects`)

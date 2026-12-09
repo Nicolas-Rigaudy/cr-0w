@@ -12,6 +12,7 @@ import { flushSync } from 'react-dom'
 
 export const SERVO = 'cubic-bezier(.55, 0, .12, 1.22)'
 const SOFT = 'cubic-bezier(.2, .8, .2, 1)'
+const SNAP = 'cubic-bezier(.8, 0, .2, 1)'
 const KEY = 'nest.motion'
 type Th = 'gundam' | 'cyber' | 'modern'
 
@@ -325,6 +326,135 @@ function watchLate(root: HTMLElement, th: Th) {
   lateObs = obs
 }
 
+// ---- target lock (Lab W3) ----
+// Once a page is drawn, a reticle with lines out to the page edges hunts across a few pieces and locks onto
+// the first thing that needs you (a `.c-n` marker: its row, or the first row under a `.c-n` heading or
+// inside a `[data-need]` list: its first row).
+// gundam: x, then y, on the servo, "SCAN" then "LOCK ON". cyber: snaps with a jitter, reads out its
+// position. modern: glides, rounded corners, no lines, "Needs you", the rest of the page dims.
+const rowSized = (el: Element): el is HTMLElement => {
+  if (!(el instanceof HTMLElement)) return false
+  const r = el.getBoundingClientRect()
+  return r.width >= 160 && r.height >= 20 && r.height <= 240
+}
+const rowLike = (el: Element): el is HTMLElement => rowSized(el) && hasLook(getComputedStyle(el))
+const seen = (r: DOMRect) => r.width > 0 && r.top >= 40 && r.bottom <= innerHeight - 8
+function needTarget(main: HTMLElement): HTMLElement | null {
+  for (const m of main.querySelectorAll<HTMLElement>('.c-n, [data-need]')) {
+    let t: HTMLElement | null = null
+    if (m.matches('[data-need]')) t = ([...m.children].find(rowSized) as HTMLElement | undefined) ?? null
+    else if (m.matches('.grp')) {
+      for (let n = m.nextElementSibling; n && !t; n = n.nextElementSibling) {
+        t = rowLike(n) ? n : ([...n.querySelectorAll('*')].find(rowLike) as HTMLElement | undefined) ?? null
+      }
+    } else for (let a: HTMLElement | null = m; a && a !== main && !t; a = a.parentElement) if (rowLike(a)) t = a
+    if (t && seen(t.getBoundingClientRect())) return t
+  }
+  return null
+}
+
+type K = { t: number; r: { x: number; y: number; w: number; h: number }; easing?: string; transform?: string }
+const locked = new Set<string>()
+// Planned before the entry starts (the entry moves pieces, so they are measured where they rest), run once
+// the entry is over. Once per page per load.
+function planLock(main: HTMLElement, th: Th): ((at: number) => void) | null {
+  const key = location.pathname
+  if (locked.has(key)) return null
+  const target = needTarget(main)
+  if (!target) return null
+  locked.add(key)
+  const pad = (b: DOMRect) => ({ x: b.left - 4, y: b.top - 4, w: b.width + 8, h: b.height + 8 })
+  const tr = target.getBoundingClientRect()
+  // Three pieces to hunt across, spread over the page, none holding the target.
+  const pool = piecesOf([main]).filter((p) => p !== target && !p.contains(target) && !target.contains(p) && seen(p.getBoundingClientRect()) && p.getBoundingClientRect().width >= 120 && p.getBoundingClientRect().height <= 320)
+  const hunt = pool.length <= 3 ? pool : [0.15, 0.5, 0.85].map((f) => pool[Math.floor(f * (pool.length - 1))])
+  const dim = th === 'modern' ? piecesOf([main]).filter((p) => p !== target && !p.contains(target) && !target.contains(p)) : []
+  const hunted = hunt.map((p) => pad(p.getBoundingClientRect()))
+  return (at: number) => lockRun(target, tr, hunted, dim, th, at)
+}
+function lockRun(target: HTMLElement, tr: DOMRect, hunted: Array<{ x: number; y: number; w: number; h: number }>, dim: HTMLElement[], th: Th, at: number) {
+  const pad = (b: DOMRect) => ({ x: b.left - 4, y: b.top - 4, w: b.width + 8, h: b.height + 8 })
+  const ret = document.createElement('div')
+  ret.className = 'mx-ret'
+  ret.innerHTML = '<i class="ln l"></i><i class="ln r"></i><i class="ln t"></i><i class="ln b"></i><b class="cn tl"></b><b class="cn tr"></b><b class="cn bl"></b><b class="cn br"></b><b class="cn lk tl"></b><b class="cn lk tr"></b><b class="cn lk bl"></b><b class="cn lk br"></b>'
+  layer().appendChild(ret)
+  const css = (k: K) => ({ left: k.r.x + 'px', top: k.r.y + 'px', width: k.r.w + 'px', height: k.r.h + 'px', transform: k.transform ?? 'none' })
+  let cur = { x: 6, y: 6, w: innerWidth - 12, h: innerHeight - 12 }
+  const ks: K[] = [{ t: 0, r: cur }]
+  const labs: Array<{ t: number; text: string; right: boolean; lock: boolean }> = []
+  let t = 250
+  const go = (to: K['r'], dur: number) => {
+    ks.push({ t, r: cur })
+    if (th === 'gundam') {
+      ks[ks.length - 1].easing = SERVO
+      ks.push({ t: t + dur / 2, r: { x: to.x, w: to.w, y: cur.y, h: cur.h }, easing: SERVO })
+      t += dur
+    } else if (th === 'cyber') {
+      const d = dur * 0.55
+      ks[ks.length - 1].easing = SNAP
+      ks.push({ t: t + d * 0.58, r: to, transform: 'translate(4px,-3px)' }, { t: t + d * 0.7, r: to, transform: 'translate(-2px,1px)' })
+      t += d
+    } else { ks[ks.length - 1].easing = SOFT; t += dur * 1.1 }
+    ks.push({ t, r: to })
+    cur = to
+  }
+  for (const r of hunted) {
+    const text = th === 'gundam' ? 'SCAN' : th === 'cyber' ? `x${(r.x / innerWidth).toFixed(2)} y${(r.y / innerHeight).toFixed(2)}` : ''
+    labs.push({ t, text, right: r.x + r.w / 2 > innerWidth / 2, lock: false })
+    go(r, 560)
+    t += 260
+  }
+  const tgt = pad(tr)
+  // Gundam reads out a part code: the target's row number in its list.
+  const row = target.parentElement ? [...target.parentElement.children].indexOf(target) + 1 : 1
+  const code = th === 'gundam' ? `LOCK ON · R-${String(row).padStart(2, '0')}` : th === 'cyber' ? '▸ LOCK' : 'Needs you'
+  labs.push({ t, text: code, right: tgt.x + tgt.w / 2 > innerWidth / 2, lock: true })
+  go(tgt, 620)
+  const lockAt = t
+  const end = lockAt + 2000 + 300
+  ks.push({ t: lockAt + 2000, r: tgt })
+  const frames = ks.map((k, i) => ({ ...css(k), opacity: i === 0 ? 0 : 1, offset: k.t / end, easing: k.easing ?? 'linear' }))
+  frames.splice(1, 0, { ...css(ks[0]), opacity: 1, offset: 250 / end, easing: 'linear' })
+  frames.push({ ...css({ t: end, r: tgt }), opacity: 0, offset: 1, easing: 'linear' })
+  const opts = { duration: end, delay: at, fill: 'backwards' as const }
+  drop(ret.animate(frames, opts), ret)
+  // Each readout shows from its move until the next one; the lock readout stays to the end.
+  labs.forEach((l, i) => {
+    const s = document.createElement('span')
+    s.className = 'lab' + (l.lock ? ' lk' : '')
+    s.textContent = l.text
+    Object.assign(s.style, l.right ? { left: 'auto', right: '0' } : { left: '0', right: 'auto' })
+    ret.appendChild(s)
+    const stop = labs[i + 1]?.t ?? end
+    s.animate([{ opacity: 0 }, { opacity: 0, offset: l.t / end }, { opacity: 1, offset: l.t / end }, { opacity: 1, offset: stop / end }, { opacity: 0, offset: stop / end }, { opacity: 0 }], opts)
+  })
+  // On lock: the lines fade, the corners close in and take the need colour.
+  const at01 = lockAt / end, done01 = (lockAt + 300) / end
+  ret.querySelectorAll('.ln').forEach((l) => { const o = getComputedStyle(l).opacity; l.animate([{ opacity: o }, { opacity: o, offset: at01, easing: SERVO }, { opacity: 0, offset: done01 }, { opacity: 0 }], opts) })
+  ret.querySelectorAll('.cn:not(.lk)').forEach((c) => c.animate([{ opacity: 1 }, { opacity: 1, offset: at01 }, { opacity: 0, offset: (lockAt + 250) / end }, { opacity: 0 }], opts))
+  const IN: Record<string, string> = { tl: 'translate(3px,3px)', tr: 'translate(-3px,3px)', bl: 'translate(3px,-3px)', br: 'translate(-3px,-3px)' }
+  ret.querySelectorAll<HTMLElement>('.cn.lk').forEach((c) => {
+    const to = IN[[...c.classList].find((k) => k in IN) as string]
+    c.animate([{ opacity: 0, transform: 'none' }, { opacity: 0, transform: 'none', offset: at01, easing: SERVO }, { opacity: 1, transform: to, offset: (lockAt + 250) / end }, { opacity: 1, transform: to }], opts)
+  })
+  // The target glows while locked; on modern the rest of the page steps back.
+  const glow = '0 0 0 1px var(--c-n-fill, var(--c-n)), 0 0 18px color-mix(in srgb, var(--c-n-fill, var(--c-n)) 45%, transparent)'
+  const hold = { duration: end - lockAt, delay: at + lockAt }
+  target.animate([{ boxShadow: glow, offset: 0 }, { boxShadow: glow, offset: 0.85 }, { boxShadow: 'none' }], hold)
+  // Gundam marks the locked card with the need hatch (Lab: .t-need fill).
+  if (th === 'gundam') {
+    const h = document.createElement('i')
+    h.className = 'hatch'
+    ret.appendChild(h)
+    h.animate([{ opacity: 0 }, { opacity: 0, offset: at01 }, { opacity: 1, offset: (lockAt + 250) / end }, { opacity: 1, offset: (end - 300) / end }, { opacity: 0 }], opts)
+  }
+  if (th === 'modern') {
+    dim.forEach((p) => p.animate([{ opacity: 1 }, { opacity: 0.45, offset: 0.2 }, { opacity: 0.45, offset: 0.85 }, { opacity: 1 }], { ...hold, easing: 'ease-out' }))
+  }
+}
+// When the entry started now ends (the lock waits for the page to be drawn).
+const entryEnd = () => Math.max(0, ...document.getAnimations().map((a) => (a.effect?.getComputedTiming().endTime as number) - Number(a.currentTime ?? 0)).filter(Number.isFinite))
+
 // First load: the whole app is drawn (header, page, rail). Later loads of the same page: none.
 let entered = false
 let changing = false
@@ -336,7 +466,7 @@ export function pageEntered(ready: boolean) {
   if (!entered) {
     entered = true
     const app = main.parentElement as HTMLElement
-    whenQuiet(app, () => { enter(piecesOf([app], 56), app.getBoundingClientRect(), theme(), 0, app); handOver() })
+    whenQuiet(app, () => { const th = theme(); const lock = planLock(main, th); enter(piecesOf([app], 56), app.getBoundingClientRect(), th, 0, app); lock?.(entryEnd()); handOver() })
     return
   }
   if (!changing) return
@@ -345,7 +475,9 @@ export function pageEntered(ready: boolean) {
   // recording holds the leave, so there it starts after the full leave).
   whenQuiet(main, (waited) => {
     const th = theme()
+    const lock = planLock(main, th)
     enter(piecesOf([main]), main.getBoundingClientRect(), th, g.__nestMotionHold ? LEAVE[th] : Math.max(0, LEAVE[th] - waited), main)
+    lock?.(entryEnd())
     handOver()
   })
 }
@@ -570,7 +702,6 @@ function watchTags(root: HTMLElement) {
 type Box = { x: number; y: number; w: number; h: number }
 let opener: { el: HTMLElement; at: number } | null = null
 const opened = new WeakMap<Element, { from: HTMLElement; to: Box; look: Partial<CSSStyleDeclaration> }>()
-const SNAP = 'cubic-bezier(.8, 0, .2, 1)'
 
 function pieceAt(t: Element | null): HTMLElement | null {
   for (let e = t; e && e !== document.body; e = e.parentElement) {
