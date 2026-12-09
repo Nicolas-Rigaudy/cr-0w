@@ -30,6 +30,7 @@ describe('route change after a new Nest build (item_283)', () => {
     navigate('/ops')
     expect(loc.assign).toHaveBeenCalledWith('/ops')
     expect(hist.pushState).not.toHaveBeenCalled()
+    expect(sessionStorage.getItem('nest.route-reload')).toBe('1')
   })
 
   it('never reloads for a link to the page already open', () => {

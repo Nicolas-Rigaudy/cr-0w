@@ -1,6 +1,6 @@
 import type { ChatTarget } from './data/conversation'
 import { BRICK_PAGE_KEYS } from './modules/nav'
-import { changePage } from './motion/system'
+import { changePage, ROUTE_RELOAD_KEY } from './motion/system'
 import { createContext, useContext, useEffect, useRef, useState, type AnchorHTMLAttributes, type MouseEvent } from 'react'
 
 const PathContext = createContext('/')
@@ -13,10 +13,12 @@ export const useQuery = () => new URLSearchParams(useContext(SearchContext))
 // page from core instead of routing in place, so it runs the new build.
 let reloadOnRoute = false
 export function setReloadOnRoute(on: boolean) { reloadOnRoute = on }
+// That load is a route change for the eye: only the page under the header enters (motion/system).
+function markRouteReload() { try { sessionStorage.setItem(ROUTE_RELOAD_KEY, '1') } catch { /* storage off: full entry */ } }
 
 export function navigate(to: string) {
   if (to === location.pathname + location.search) return
-  if (reloadOnRoute) return location.assign(to)
+  if (reloadOnRoute) { markRouteReload(); return location.assign(to) }
   history.pushState(null, '', to)
   dispatchEvent(new PopStateEvent('popstate'))
 }
@@ -44,7 +46,7 @@ export function Router({ children }: { children: React.ReactNode }) {
   const shown = useRef(location.pathname)
   useEffect(() => {
     const on = () => {
-      if (reloadOnRoute) return location.reload()
+      if (reloadOnRoute) { markRouteReload(); return location.reload() }
       fixUrl()
       const update = () => {
         setPath(location.pathname)

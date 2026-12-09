@@ -469,6 +469,12 @@ function lockRun(target: HTMLElement, tr: DOMRect, hunted: Array<{ x: number; y:
 // When the entry started now ends (the lock waits for the page to be drawn).
 const entryEnd = () => Math.max(0, ...document.getAnimations().map((a) => (a.effect?.getComputedTiming().endTime as number) - Number(a.currentTime ?? 0)).filter(Number.isFinite))
 
+// A load made by a route change onto a new build (router markRouteReload): read once, then cleared.
+export const ROUTE_RELOAD_KEY = 'nest.route-reload'
+function routeReload(): boolean {
+  try { const v = sessionStorage.getItem(ROUTE_RELOAD_KEY) === '1'; sessionStorage.removeItem(ROUTE_RELOAD_KEY); return v } catch { return false }
+}
+
 // First load: the whole app is drawn (header, page, rail). Later loads of the same page: none.
 let entered = false
 let changing = false
@@ -480,6 +486,10 @@ export function pageEntered(ready: boolean) {
   if (!entered) {
     entered = true
     const app = main.parentElement as HTMLElement
+    if (routeReload()) {
+      whenQuiet(main, () => { const th = theme(); const lock = planLock(main, th); enter(piecesOf([main]), main.getBoundingClientRect(), th, 0, main); lock?.(entryEnd()); startLiving(main, needTarget, hasLook, (m) => piecesOf([m])); handOver() })
+      return
+    }
     whenQuiet(app, () => { const th = theme(); const lock = planLock(main, th); enter(piecesOf([app], 56), app.getBoundingClientRect(), th, 0, app); lock?.(entryEnd()); startLiving(main, needTarget, hasLook, (m) => piecesOf([m])); handOver() })
     return
   }
