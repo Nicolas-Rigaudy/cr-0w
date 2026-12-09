@@ -57,5 +57,5 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-09T11:57:20.184847+00:00 | cdx | b72f0d192f1f4656b0ae0918002c5102 | supervisor event feed (item_337) | running |  | built on branch item-337-supervisor: hubfeed package + serve wiring, crow-accounts vision, runbook; go test 433 pass, pytest 1186 pass (6 failures: 4 env-only in module_inventory/nest_fixtures, 2 fixed) |
+| 2026-12-09T12:08:16.832160+00:00 | cdx | b72f0d192f1f4656b0ae0918002c5102 | supervisor event feed (item_337) | succeeded |  | built on branch item-337-supervisor: hubfeed package + serve wiring, crow-accounts vision, runbook; go test 433 pass, pytest 1186 pass (6 failures: 4 env-only in module_inventory/nest_fixtures, 2 fixed) |
 
