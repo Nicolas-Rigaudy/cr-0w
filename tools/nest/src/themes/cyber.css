@@ -3,14 +3,15 @@
 [data-theme='cyber'] {
   /* Netrunner register (archeotech cyberdeck tokens, item_161): near-black base, cyan the one light hue. */
   --bg: #05070c;
-  --bg-image: repeating-linear-gradient(0deg, rgba(46,242,255,.05) 0 1px, transparent 1px 3px),
-    linear-gradient(rgba(46,242,255,.045) 1px, transparent 1px) 0 0 / 100% 24px;
+  --bg-image: repeating-linear-gradient(0deg, rgba(76,200,216,.045) 0 1px, transparent 1px 3px),
+    linear-gradient(rgba(76,200,216,.04) 1px, transparent 1px) 0 0 / 100% 24px;
   --scan: none;
-  --fg: #e2f4ff;
-  --dim: #8fb3c3;
-  --sub: #7fa3b3;
-  --panel: rgba(8, 17, 26, 0.94);
-  --panel-solid: #08111a;
+  /* Calm neon (colour pick 2026-12-09, option A): softer hues, glow on signals and headings only. */
+  --fg: #d3e6ee;
+  --dim: #93adb9;
+  --sub: #7f98a4;
+  --panel: rgba(10, 20, 28, 0.95);
+  --panel-solid: #0a141c;
   --line: #1d3a46;
   --row: #0b1820;
   --btn: #0b1820;
@@ -24,27 +25,27 @@
   --ph: #9cd6e6;
   --ph-line: #1d3a46;
   --row-edge: color-mix(in srgb, var(--c-w) 33%, transparent);
-  --glow: none;
-  --logo-glow: 0 0 8px color-mix(in srgb, var(--logo) 40%, transparent);
+  --glow: 0 0 7px color-mix(in srgb, currentColor 35%, transparent);
+  --logo-glow: 0 0 8px color-mix(in srgb, var(--logo) 45%, transparent);
   --chrome: #1d3a46;
   --c-quiet: #a88cff;
   --chrome-text: #7fdcec;
   --dots: radial-gradient(color-mix(in srgb, var(--line) 33%, transparent) 1px, transparent 1.2px) 0 0 / 18px 18px;
-  --accent: #c05cff;
+  --accent: #b07ae8;
   --accent-ink: #05070c;
-  --accent-soft: rgba(192, 92, 255, 0.18);
-  --logo: #2ef2ff;
-  --logo-lp: #2ef2ff;
+  --accent-soft: rgba(176, 122, 232, 0.18);
+  --logo: #4cc8d8;
+  --logo-lp: #4cc8d8;
   --hdr: #070d12;
-  --c-w: #2ef2ff;
-  --c-n: #ffb02e;
-  --c-f: #ff2a4a;
-  --c-d: #3dff9e;
-  --c-b: #3aa8ff;
-  --c-q: #7fa3b3;
-  --c-s: #7fa3b3;
+  --c-w: #4cc8d8;
+  --c-n: #e0a046;
+  --c-f: #f0566a;
+  --c-d: #4fcf8e;
+  --c-b: #4f86e0;
+  --c-q: #7f98a4;
+  --c-s: #7f98a4;
   --c-i: var(--c-quiet);
-  --focus: #2ef2ff;
+  --focus: #4cc8d8;
   --font-display: 'Orbitron', sans-serif;
   --font-head: 'Oxanium', sans-serif;
   --font-body: 'Oxanium', sans-serif;
@@ -88,6 +89,7 @@
   --ph: #0a1a22;
   --ph-line: #b3c7d0;
   --logo-glow: none;
+  --glow: none;
   --chrome: #b3c7d0;
   --c-quiet: #8a1fd6;
   --chrome-text: #00788a;
@@ -163,7 +165,7 @@
 
 /* Compact work rows */
 [data-theme='cyber'] .wchip { border-radius: 0; clip-path: var(--clip-btn); }
-[data-theme='cyber'] .wchip.on { border-color: #4fc3ff; color: #4fc3ff; }
+[data-theme='cyber'] .wchip.on { border-color: var(--c-w); color: var(--c-w); }
 [data-theme='cyber'] .wrow { border-radius: 0; border-left: 3px solid var(--line); }
 [data-theme='cyber'] .wrow.s-failed { border-left-color: var(--c-f); }
 [data-theme='cyber'] .desk-cv .wrow { border-radius: 0; }
@@ -171,8 +173,8 @@
 
 /* Flip stage */
 [data-theme='cyber'] .ibx .stage .shot, [data-theme='cyber'] .ibx .stage .thumb, [data-theme='cyber'] .ibx .stage .lt, [data-theme='cyber'] .ibx .stage .shot .lt { border-radius: 0; }
-/* The flip hint keeps the Desk heading blue it had when this rule sat in theme.css (item_343). */
-[data-theme='cyber'] .desk .ibx .stage .hint.ph { color: #4fc3ff; }
+/* The flip hint keeps the Desk heading colour. */
+[data-theme='cyber'] .desk .ibx .stage .hint.ph { color: var(--c-w); }
 [data-theme='cyber'] .ibx .stale, [data-theme='cyber'] .ibx .opt, [data-theme='cyber'] .ibx .irow, [data-theme='cyber'] .ibx .inote { border-radius: 0; }
 [data-theme='cyber'] .ibx .rt { letter-spacing: 0.08em; }
 
@@ -200,7 +202,9 @@
 [data-theme='cyber'] .desk-lp .kp { border-radius: 0; border-left: 2px solid currentColor; }
 [data-theme='cyber'] .desk-lp .kp .kn { font-weight: 700; }
 [data-theme='cyber'] .desk .btn:not(.p):not(.x) { color: var(--chrome-text); }
-[data-theme='cyber'] .desk .ph, [data-theme='cyber'] .desk-lp .ph { color: #4fc3ff; border-bottom-color: #4fc3ff33; }
+[data-theme='cyber'] .desk .ph, [data-theme='cyber'] .desk-lp .ph { color: var(--c-w); border-bottom-color: color-mix(in srgb, var(--c-w) 20%, transparent); }
+/* Glow on headings and signals, never on body text. */
+[data-theme='cyber'] :is(.desk .ph, .desk-lp .ph, .lp .ph, .usage .uhead h1, .usage .utile b, .desk-cv .gt, .lp .tm, .lp .kpi b) { text-shadow: var(--glow); }
 [data-theme='cyber'] .desk .ph.c-m > span:first-child { color: var(--accent); }
 [data-theme='cyber'] .desk .ph.c-n > span:first-child { color: var(--c-n); }
 [data-theme='cyber'] .desk .term { font-family: 'Fira Code', ui-monospace, monospace; }
