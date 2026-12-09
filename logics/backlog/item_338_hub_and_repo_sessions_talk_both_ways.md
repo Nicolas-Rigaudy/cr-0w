@@ -9,6 +9,7 @@
 > Complexity: Medium
 > Theme: Agents
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-09 13:29:54
 
 # AI Context
 - Summary: `bin/crow-talk` links the hub and repo sessions over the cdx channel: `hub` (repo to hub, labelled with the project), `ls`, `read` (from `cdx conversation`) and `tell` (hub to repo, labelled crow). Every crow launch turns remote control on for its account.
@@ -55,5 +56,4 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-09T12:09:57.212744+00:00 | cdx | 14410012b64340cd9049c12038670806 | hub and repo sessions talk both ways (item_338) | done |  | branch item-338-both-ways; crow-talk, remote control on launch, handoff note; tests pass (fake cdx) |
-
+| 2026-12-09T12:09:57.212744+00:00 | cdx | 14410012b64340cd9049c12038670806 | hub and repo sessions talk both ways (item_338) | succeeded |  | merged to main (2026-12-09, exec bit fixed); crow-talk, remote control on launch, handoff note; tests pass (fake cdx) |
