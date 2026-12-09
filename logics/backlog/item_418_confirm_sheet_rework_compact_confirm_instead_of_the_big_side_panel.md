@@ -47,7 +47,7 @@
 # Links
 - Product brief(s): (none yet)
 - Architecture decision(s): (none yet)
-- Request: (none, owner channel message 2026-12-09)
+- Request: `req_083_nest_answers_every_action_at_once`
 - Related: item_170 (confirm sheet), item_377 (fastConfirm), item_313 (account pick in the confirm)
 - Primary task(s): (none yet)
 
