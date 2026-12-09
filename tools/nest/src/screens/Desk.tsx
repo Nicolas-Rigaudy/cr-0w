@@ -32,8 +32,6 @@ import {
 import { readDraft, useDraft, writeDraft } from '../ui/draft'
 import { useAction } from '../data/useAction'
 import { Sep } from '../ui/Sep'
-import { ContextBar, ResetRing, Tick, WorkStrip, beatOf, paceOf, useMotion, useRowMotion } from '../motion/desk'
-import type { CSSProperties } from 'react'
 
 // Desk layout C (item_295): four deck panes (needs you, moving, queued, done) and a tabbed
 // detail, on the live actions of item_170. Every action goes through the confirm sheet,
@@ -110,10 +108,6 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
   const [folded, setFolded] = useState(true)
   // tmux session of a session just started here: its detail opens once a poll shows it (item_188).
   const [opening, setOpening] = useState<string | null>(null)
-  // When a launch from here last succeeded: its new row gets the packet trace (pin 11).
-  const launched = useRef(0)
-  // Live motion level (item_405): still on reduced motion or the calm setting.
-  const still = useMotion()
 
   // The work feed (item_202) fills the panes; null on a core without it (live agents stand in).
   const work = workOf(snap.sections.work)
@@ -235,7 +229,7 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
     target: [['project', run.project], ['label', run.label], ['model', run.model], ['account', run.account || 'auto'], ['slots', `${slots.busy} of ${slots.max} busy`]],
     note: 'The prompt above is sent as written.', ok: 'Start run',
     run: wrap('dispatch', `/dispatch ${run.project} ${run.label}`, () => act.dispatch({ project: run.project, label: run.label, prompt: run.prompt, model: run.model === 'default' ? undefined : run.model, account: run.account || undefined }),
-      () => { launched.current = Date.now(); setRun({ project: '', label: '', model: 'default', account: '', prompt: '' }); setForm(null) }),
+      () => { setRun({ project: '', label: '', model: 'default', account: '', prompt: '' }); setForm(null) }),
   })
   const open = () => setSheet({
     title: 'New session', lead: `Starts a claude session on ${start.project} inside Nest, no desktop terminal. Its detail opens once it shows up.`, quote: start.prompt || undefined,
@@ -245,7 +239,7 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
       const r = await act.start({ project: start.project, account: start.account || undefined, prompt: start.prompt || undefined })
       if (r.tmux) setOpening(r.tmux)
       return r
-    }, () => { launched.current = Date.now(); setStart({ project: '', account: '', prompt: '' }); setForm(null) }),
+    }, () => { setStart({ project: '', account: '', prompt: '' }); setForm(null) }),
   })
   const resume = (r: Resumable) => setSheet({
     title: 'Resume session', lead: `Reopens the conversation of ${r.project} inside Nest, no desktop terminal. Its detail opens once it shows up.`,
@@ -427,8 +421,7 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
     form, setForm, run, setRun, start, setStart, mode, setMode, task, setTask, launch, dispatch, open,
     send, settle, retell, answer, answerAsk, asking, said, busyOf,
     work, panes, unit, agent, focus, setFocus, paneTab: (focusSet === 'detail' ? null : focusSet) ?? 'needs' as PaneId, folded, setFolded, tab: tab ?? (agent && agent.state !== 'setup' ? 'transcript' : 'overview') as Tab, setTab, page, setPage,
-    choose, actsOf, missionOf, paneOf, launched, still,
-    off: snap.down || (!!snap.synced && snap.now.getTime() - snap.synced.getTime() > 60_000),
+    choose, actsOf, missionOf, paneOf,
   }
 }
 type D = ReturnType<typeof useDesk>
@@ -537,12 +530,6 @@ function LastReply({ d }: { d: D }) {
   )
 }
 
-// Pin 21: no good poll for a minute; the panes dull and this line says since when.
-function Offline({ d }: { d: D }) {
-  if (!d.off) return null
-  return <div className="dk-off" role="status"><span className="c-f">offline</span> since {d.snap.synced ? time(d.snap.synced) : '—'}</div>
-}
-
 // NOW opens a session, BACKGROUND a run; AFK BATCH waits on the core route.
 function Launcher({ d }: { d: D }) {
   return (
@@ -578,20 +565,13 @@ function Ki({ w, size }: { w: WorkItem; size?: number }) {
   return <span className={`ki ${t.tone === 'f' ? stateClass('failed') : stateClass(w.state)}`} data-tag={t.tag} data-tone={t.tone}><KindIcon kind={w.kind} size={size} /></span>
 }
 
-// Motion signals ride on the row (item_405): data-uid/pane/state feed useRowMotion, --beat
-// paces the needs beacon, the pulse dot blinks once per new action of a moving agent.
-function Unit({ d, w, pane, child, lock, wired }: { d: D; w: WorkItem; pane: PaneId; child?: boolean; lock?: boolean; wired?: boolean }) {
+function Unit({ d, w, child }: { d: D; w: WorkItem; child?: boolean }) {
   const on = d.unit?.id === w.id
-  const a = w.state === 'working' ? agentOf(w, d.agents) : undefined
-  const act = a && (a.recent?.[a.recent.length - 1]?.ts ?? a.last_action ?? '')
-  const style = w.state === 'needs' ? ({ '--beat': beatOf(w.wait_s ?? undefined) } as CSSProperties) : undefined
   return (
-    <button type="button" className={`mrow unit ${w.state}${child ? ' child' : ''}${wired ? ' wired' : ''}${on ? ' on' : ''}`} aria-current={on || undefined} onClick={() => d.choose(w)}
-      data-uid={w.id} data-pane={pane} data-state={w.state} data-lock={lock || undefined} style={style}>
+    <button type="button" className={`mrow unit ${w.state}${child ? ' child' : ''}${on ? ' on' : ''}`} aria-current={on || undefined} onClick={() => d.choose(w)}>
       <Ki w={w} />
-      {a && <i key={act} className="dk-pd" data-pace={paceOf(a.last_activity_s ?? undefined)} aria-hidden="true" />}
       <span className="ti"><b>{w.title}</b><span className="sub">{w.project}{w.why && <><Sep />{w.why}</>}</span></span>
-      <span className="st">{w.state === 'sleeping' && w.resets_at && !isNaN(Date.parse(w.resets_at)) && <ResetRing at={w.resets_at} now={d.snap.now} />}{workWhen(w, d.snap.now)}</span>
+      <span className="st">{workWhen(w, d.snap.now)}</span>
     </button>
   )
 }
@@ -630,21 +610,15 @@ function Pane({ d, id, phone }: { d: D; id: PaneId; phone?: boolean }) {
       </Deck>
     )
   }
-  const groups = paneGroups(paneUnits(id, items))
-  // Pin 3 locks on the oldest waiting row of Needs you.
-  const lock = id === 'needs' ? groups.map((g) => g.item).filter((w) => w.state === 'needs')
-    .reduce<WorkItem | undefined>((o, w) => (!o || (w.wait_s ?? 0) > (o.wait_s ?? 0) ? w : o), undefined)?.id : undefined
   return (
-    <Deck n={n} title={PANE_TITLE[id]} cls={`p-${id}`} on={on} aside={<Tick n={items.length} />}>
+    <Deck n={n} title={PANE_TITLE[id]} cls={`p-${id}`} on={on} count={items.length}>
       <div className="mlist">
         {items.length === 0 && <div className="empty dim">{EMPTY[id]}</div>}
         {id === 'needs' && <MrLine items={items} />}
-        {groups.map((g) => (
+        {paneGroups(paneUnits(id, items)).map((g) => (
           <Fragment key={g.item.id}>
-            <Unit d={d} w={g.item} pane={id} lock={g.item.id === lock} />
-            {/* Pin 7 wires the selected unit to its child runs. TODO(item_405): other interactions
-                (agent to agent, agent to MR) need an interactions feed; only parent/child is wired. */}
-            {g.children.map((c) => <Unit key={c.id} d={d} w={c} pane={id} child wired={d.unit?.id === g.item.id} />)}
+            <Unit d={d} w={g.item} />
+            {g.children.map((c) => <Unit key={c.id} d={d} w={c} child />)}
           </Fragment>
         ))}
       </div>
@@ -704,7 +678,6 @@ function Overview({ d, w, a }: { d: D; w: WorkItem; a?: Agent }) {
       {a?.prompt && <Ask d={d} a={a} />}
       {w.kind === 'mission' && d.missionOf(w) && <MissionAsk d={d} m={d.missionOf(w)!} />}
       {d.tell && a?.kind === 'session' && <TellBox d={d} a={a} />}
-      {a && <ContextBar a={a} />}
       {a?.last_prompt && <div><div className="lbl"><span>Last prompt</span></div><div className="quote">{a.last_prompt}</div></div>}
       <div className="note dim">Context, commits and files arrive with the core fields ({CORE}).</div>
     </>
@@ -734,7 +707,7 @@ function MissionRuns({ m }: { m: Mission }) {
 function Body({ d, w, a }: { d: D; w: WorkItem; a?: Agent }) {
   if (d.tab === 'transcript') {
     return a
-      ? <AgentChat key={a.pid} snap={d.snap} refresh={d.refresh} target={{ pid: a.pid }} log={<Timeline d={d} a={a} term />} strip={<WorkStrip a={a} still={d.still} />} />
+      ? <AgentChat key={a.pid} snap={d.snap} refresh={d.refresh} target={{ pid: a.pid }} log={<Timeline d={d} a={a} term />} />
       : w.kind === 'mission'
         ? <AgentChat key={w.source.ref} snap={d.snap} refresh={d.refresh} target={{ mission: w.source.ref }} />
         : <div className="empty dim">{NO_TRANSCRIPT[w.kind]}</div>
@@ -761,8 +734,7 @@ function Detail({ d, w, phone }: { d: D; w: WorkItem; phone?: boolean }) {
   const fx: [string, string | undefined][] = [['project', w.project], ['account', a?.account], ['path', a?.cwd],
     ['started', a?.started_at ? time(new Date(a.started_at)) : w.since ? time(new Date(w.since)) : undefined]]
   const inner = (
-    // Keyed by unit: picking a row opens its card again (pin 13).
-    <div key={w.id} className={`mdet${phone ? ' ph' : ''}`}>
+    <div className={`mdet${phone ? ' ph' : ''}`}>
       {phone && pane && <button type="button" className="mback" onClick={() => d.setPage(false)}><span className="bk">◀ [{PANE_IDS.indexOf(pane) + 1}] {PANE_TITLE[pane]}</span></button>}
       <h2><Ki w={w} size={15} /> <span className="tt">{w.title}</span></h2>
       <div className="meta">{meta}</div>
@@ -794,19 +766,14 @@ function Detail({ d, w, phone }: { d: D; w: WorkItem; phone?: boolean }) {
 
 
 // ---- laptop ----
-function DeskLaptop({ d, still }: { d: D; still: boolean }) {
-  const root = useRef<HTMLDivElement>(null)
-  useRowMotion(root, still, d.launched)
-  // Pin 22: the gutter brightens with what moves and warms with what waits on you.
-  const live = { '--dk-live': Math.min(1, d.panes.moving.length / 6), '--dk-ask': Math.min(1, d.panes.needs.length / 4) } as CSSProperties
+function DeskLaptop({ d }: { d: D }) {
   return (
-    <div className={`desk dk m-lp${d.off ? ' stale' : ''}`} ref={root}>
+    <div className="desk dk m-lp">
       {/* No title bar: the nav pill names the page and each pane carries its count. */}
       <h1 className="sr-only">Desk</h1>
       <Launcher d={d} />
       <LastReply d={d} />
-      <Offline d={d} />
-      <div className="mgrid" style={live}>
+      <div className="mgrid">
         <div className="mpanes">{PANE_IDS.map((id) => <Pane key={id} d={d} id={id} />)}</div>
         {d.unit
           ? <Detail d={d} w={d.unit} />
@@ -820,14 +787,12 @@ const CHAT_ACTS = ['Answer', 'Allow', 'Message', 'Pause', 'Wrap', 'Clear', 'Stop
 
 // ---- phone: pane tabs, one pane, the detail as its own page ----
 const SHORT: Record<PaneId, string> = { needs: 'Needs', moving: 'Moving', idle: 'Idle', queued: 'Queued', done: 'Done' }
-function DeskPhone({ d, still }: { d: D; still: boolean }) {
-  const root = useRef<HTMLDivElement>(null)
-  useRowMotion(root, still, d.launched)
-  if (d.page && d.unit) return <div className="desk dk m-ph" ref={root}><Detail d={d} w={d.unit} phone /></div>
+function DeskPhone({ d }: { d: D }) {
+  if (d.page && d.unit) return <div className="desk dk m-ph"><Detail d={d} w={d.unit} phone /></div>
   // The phone opens on Needs you, or the pane picked by hand; never the pane of the remembered pick.
   const tab = d.paneTab
   return (
-    <div className="desk dk m-ph" ref={root}>
+    <div className="desk dk m-ph">
       <div className="mhead"><h1>Desk</h1><Summary p={d.panes} /></div>
       <div className="segs ptabs" role="tablist" aria-label="Panes">
         {PANE_IDS.map((id) => (
@@ -848,7 +813,7 @@ export function Desk({ snap, refresh }: { snap: Snapshot; refresh: () => Promise
   const lp = useMedia(LAPTOP)
   return (
     <>
-      {lp ? <DeskLaptop d={d} still={d.still} /> : <DeskPhone d={d} still={d.still} />}
+      {lp ? <DeskLaptop d={d} /> : <DeskPhone d={d} />}
       {d.sheet && <Sheet c={d.sheet} onClose={() => d.setSheet(null)} />}
     </>
   )

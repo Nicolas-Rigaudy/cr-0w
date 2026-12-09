@@ -113,8 +113,7 @@ export function ButlerRail({ snap, home = false }: { snap: Snapshot; home?: bool
     return (
       <aside className="b-rail folded" aria-label="CR-0W">
         <button type="button" className="rl-strip" onClick={fold} title="Open CR-0W" aria-expanded="false">
-          {/* Pin 23: keyed by mood so the diamond settles once on each change. */}
-          <i key={m.mood} className={`dia m-${m.mood}`} aria-hidden="true" />
+          <i className={`dia m-${m.mood}`} aria-hidden="true" />
           <span className="rl-vert">{label}</span>
           {b.busy && <i className="rl-busy" aria-label="CR-0W is answering" />}
         </button>
@@ -127,12 +126,11 @@ export function ButlerRail({ snap, home = false }: { snap: Snapshot; home?: bool
       <div className="rl-grip" {...grip} />
       <div className={home ? 'rl-hdr' : 'rl-hdr plain'}>
         <div className="rl-top">
-          <span className={`rl-mood m-${m.mood}`}><i key={m.mood} className="dia" aria-hidden="true" />{label}</span>
+          <span className={`rl-mood m-${m.mood}`}><i className="dia" aria-hidden="true" />{label}</span>
           <button type="button" className="rl-kbd" onClick={fold} title="Fold (Ctrl B)" aria-expanded="true">Fold</button>
         </div>
         {home && <HomeHud snap={snap} />}
       </div>
-      {/* TODO(item_405): pin 23 eyes on the selected Desk row; RailHead takes no look target yet. */}
       {!home && <RailHead mood={m.mood} working={working} asks={m.asks} />}
       {!home && <p className="rl-line"><b>cr-0w</b> › {lower(m.line)}<span className="cur" aria-hidden="true">▌</span></p>}
       <ButlerChat snap={snap} fold={fold} framed={home} />

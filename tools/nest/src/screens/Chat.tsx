@@ -72,8 +72,7 @@ function useTarget(snap: Snapshot, target: ChatTarget) {
   return { agent, mission, asks, slot }
 }
 
-// `strip` fills the free space of the control row (Desk work scene and vital line, item_405).
-export function Chat({ snap, refresh, target, log, strip }: { snap: Snapshot; refresh: () => Promise<void>; target: ChatTarget; log?: ReactNode; strip?: ReactNode }) {
+export function Chat({ snap, refresh, target, log }: { snap: Snapshot; refresh: () => Promise<void>; target: ChatTarget; log?: ReactNode }) {
   const act = useSource().actions
   const conv = useConversation(target)
   const { agent, mission, asks, slot } = useTarget(snap, target)
@@ -236,7 +235,7 @@ export function Chat({ snap, refresh, target, log, strip }: { snap: Snapshot; re
               <button type="button" className={`seg${tab === 'chat' ? ' on' : ''}`} aria-pressed={tab === 'chat'} onClick={() => setTab('chat')}>Chat</button>
               <button type="button" className={`seg${tab === 'side' ? ' on' : ''}`} aria-pressed={tab === 'side'} onClick={() => setTab('side')}>{screenable ? 'Terminal' : 'Log'}</button>
             </span>
-            <span className="f1">{strip}</span>
+            <span className="f1" />
             {agent?.kind === 'session' && <button type="button" className="btn" onClick={pause}>Pause</button>}
             {rituals}
             {stoppable && <button type="button" className="btn x" onClick={stop}>Stop</button>}
