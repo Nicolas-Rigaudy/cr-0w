@@ -1,0 +1,211 @@
+#!/usr/bin/env python3
+"""crow-talk: the hub and the repo sessions it opened talk both ways through the cdx channel (item_338).
+
+  crow-talk hub --from PROJECT [--hub NAME --pid PID] (TEXT | -) [--json]
+      Repo session to hub: sends TEXT labelled [PROJECT]. The target is the launch named by --hub/--pid
+      while it is live, else the live hub launch (cwd = the crow home) of `cdx vision --resolve`.
+      Never sends to the calling session itself.
+  crow-talk ls [PROJECT] [--json]
+      Live interactive sessions in registered repos (worktrees included), the hub's own left out:
+      project, account, pid, cdx launcher, conversation id, cwd.
+  crow-talk read PROJECT [--pid PID] [--limit N] [--json]
+      The session's latest turns from `cdx conversation`, as short text lines (--json: the cdx page).
+  crow-talk tell PROJECT [--pid PID] (TEXT | -) [--json]
+      Hub to repo session: a follow-up labelled [crow] through the cdx channel. Refused when the
+      session has no remote control (keystrokes would look like the owner typing).
+
+A PROJECT with several live sessions needs --pid (`ls` lists them). TEXT `-` reads stdin.
+Exit codes: 0 done, 1 refused (no session, no channel, ambiguous), 2 cdx failed.
+"""
+import argparse, importlib.machinery, importlib.util, json, os, subprocess, sys
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import crow_lib  # noqa: E402
+
+BIN = os.path.dirname(os.path.realpath(__file__))
+HOME = crow_lib.data_home()
+PROC = os.environ.get("CROW_PROC", "/proc")
+
+
+def script(name):
+    """A bin/ script without a .py suffix, loaded as a module."""
+    loader = importlib.machinery.SourceFileLoader(name.replace("-", "_"), os.path.join(BIN, name))
+    spec = importlib.util.spec_from_loader(loader.name, loader)
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    return mod
+
+
+runs, focus, project = script("crow-runs"), script("crow-focus"), script("crow-project")
+
+
+def real(path):
+    return os.path.realpath(path).rstrip("/")
+
+
+def interactive(proc=PROC):
+    """Live interactive cdx agent launches: claude/codex processes with a cdx account and launcher, no headless runs."""
+    return [p for p in runs.agent_procs(proc)
+            if p.get("account") and str(p.get("launcher") or "").isdigit() and not runs.is_headless(p["argv"])]
+
+
+def sessions(name=None, proc=PROC):
+    """Repo sessions: interactive launches whose cwd belongs to a registered project, the hub's own excluded."""
+    want = project.project(name)["name"] if name else None
+    hub = real(HOME)
+    out = []
+    for p in interactive(proc):
+        if real(p["cwd"]) == hub:
+            continue
+        owner = project.owner_of(p["cwd"])
+        if not owner or (want and owner["name"] != want):
+            continue
+        meta = crow_lib.session_meta(p["pid"], proc) or {}
+        out.append({"project": owner["name"], "account": p["account"], "pid": p["pid"], "launcher": p["launcher"],
+                    "conversation_id": meta.get("sessionId") or "", "cwd": p["cwd"], "started": p["started"]})
+    return sorted(out, key=lambda s: s["started"], reverse=True)
+
+
+def one(name, pid, proc=PROC):
+    """(session, error): the single live session of a project, or the one with --pid."""
+    rows = sessions(name, proc)
+    if pid:
+        rows = [s for s in rows if str(s["pid"]) == str(pid) or str(s["launcher"]) == str(pid)]
+    if not rows:
+        return None, f"no live session in {name}" + (f" with pid {pid}" if pid else "")
+    if len(rows) > 1:
+        return None, f"{len(rows)} live sessions in {name}: pick one with --pid ({', '.join(str(s['pid']) for s in rows)})"
+    return rows[0], ""
+
+
+def resolve_vision():
+    """`cdx vision --resolve`: the supervisor session name, or ('', error)."""
+    try:
+        r = subprocess.run(["cdx", "vision", "--resolve"], capture_output=True, text=True, timeout=20,
+                           env=crow_lib.cdx_env())
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return "", str(e)
+    name = r.stdout.strip().splitlines()[-1].strip() if r.stdout.strip() else ""
+    if r.returncode or not name:
+        return "", (r.stderr or r.stdout).strip()[:200] or f"cdx vision --resolve exited {r.returncode}"
+    return name, ""
+
+
+def hub_target(hint_name="", hint_pid="", proc=PROC, env=None):
+    """((cdx name, launcher pid), error) of the live hub launch to report to."""
+    env = os.environ if env is None else env
+    me = (env.get("CDX_SESSION_NAME", ""), env.get("CDX_AGENT_PID", ""))
+    live = interactive(proc)
+    if hint_name and hint_pid and any(p["account"] == hint_name and p["launcher"] == str(hint_pid) for p in live):
+        target = (hint_name, str(hint_pid))
+    else:
+        name, err = resolve_vision()
+        if not name:
+            return None, f"no hub to report to: {err}"
+        hub = real(HOME)
+        found = [p for p in live if p["account"] == name and real(p["cwd"]) == hub]
+        if not found:
+            return None, f"no live hub session on {name} (cdx vision --resolve)"
+        target = (name, str(max(found, key=lambda p: p["started"])["launcher"]))
+    if target == me:
+        return None, "the hub target is this session itself"
+    return target, ""
+
+
+def text_arg(text):
+    return sys.stdin.read() if text == "-" else text
+
+
+def done(args, ok, action, target, message, code):
+    if args.json:
+        crow_lib.action_result(ok, action, target, message, code)
+    else:
+        print(f"crow-talk: {message}", file=sys.stdout if ok else sys.stderr)
+    sys.exit(code)
+
+
+def send(target, label, text):
+    """(exit code, message) of one labelled channel message."""
+    ok, answer = focus.cdx_send(target, "--from", label, "-", stdin=text)
+    if ok:
+        return 0, f"sent to {target[0]} (pid {target[1]}) as [{label}]"
+    return 2, f"not sent: cdx send failed ({answer.get('error', 'no answer')})"
+
+
+def cmd_hub(a):
+    target, err = hub_target(a.hub, a.pid)
+    if not target:
+        done(a, False, "send", "hub", err, 1)
+    code, msg = send(target, a.from_, text_arg(a.text))
+    done(a, code == 0, "send", f"{target[0]}:{target[1]}", msg, code)
+
+
+def cmd_tell(a):
+    s, err = one(a.project, a.pid)
+    if not s:
+        done(a, False, "send", a.project, err, 1)
+    target = (s["account"], str(s["launcher"]))
+    if not focus.cdx_send(target, "--status")[0]:
+        done(a, False, "send", a.project, f"{a.project} session {s['pid']} has no remote control: "
+             "relaunch it with `crow term` (keystrokes would read as the owner)", 1)
+    code, msg = send(target, "crow", text_arg(a.text))
+    done(a, code == 0, "send", f"{target[0]}:{target[1]}", msg, code)
+
+
+def cmd_read(a):
+    s, err = one(a.project, a.pid)
+    if s and not s["conversation_id"]:
+        err = f"{a.project} session {s['pid']} has no conversation id yet"
+    if err:
+        done(a, False, "read", a.project, err, 1)
+    r = subprocess.run([sys.executable, os.path.join(BIN, "crow-runs"), "conversation", "--account", s["account"],
+                        "--conversation", s["conversation_id"], "--tail", str(a.limit), "--limit", str(a.limit)],
+                       capture_output=True, text=True)
+    if a.json:
+        sys.stdout.write(r.stdout)
+        sys.exit(r.returncode)
+    try:
+        page = json.loads(r.stdout)
+    except ValueError:
+        sys.exit(f"crow-talk: {(r.stderr or r.stdout).strip()[:300] or 'no conversation'}")
+    if not page.get("ok", True) and page.get("error"):
+        sys.exit(f"crow-talk: {page['error'].get('message')}")
+    print(f"# {s['project']} · {s['account']} · pid {s['pid']} · {s['cwd']}")
+    for e in page.get("entries") or []:
+        body = (e.get("text") or "").strip()
+        if e.get("role") == "tool":
+            body = f"{e.get('tool_name') or 'tool'}: {e.get('tool_summary') or ''}".strip()
+        if body:
+            print(f"[{(e.get('at') or '')[11:16]}] {e.get('role')}: {' '.join(body.split())[:400]}")
+    sys.exit(r.returncode)
+
+
+def cmd_ls(a):
+    rows = sessions(a.project)
+    if a.json:
+        print(json.dumps({"schema": crow_lib.SCRIPT_SCHEMA, "sessions": rows}))
+        return
+    for s in rows:
+        print(f"{s['project']:<24} {s['account']:<10} pid {s['pid']:<8} {s['cwd']}")
+    if not rows:
+        print("crow-talk: no live repo session", file=sys.stderr)
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="crow-talk", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    h = sub.add_parser("hub")
+    h.add_argument("--from", dest="from_", required=True, metavar="PROJECT")
+    h.add_argument("--hub", default=""); h.add_argument("--pid", default="")
+    h.add_argument("text"); h.add_argument("--json", action="store_true")
+    ls = sub.add_parser("ls"); ls.add_argument("project", nargs="?"); ls.add_argument("--json", action="store_true")
+    rd = sub.add_parser("read"); rd.add_argument("project"); rd.add_argument("--pid", default="")
+    rd.add_argument("--limit", type=int, default=30); rd.add_argument("--json", action="store_true")
+    t = sub.add_parser("tell"); t.add_argument("project"); t.add_argument("--pid", default="")
+    t.add_argument("text"); t.add_argument("--json", action="store_true")
+    a = ap.parse_args()
+    {"hub": cmd_hub, "ls": cmd_ls, "read": cmd_read, "tell": cmd_tell}[a.cmd](a)
+
+
+if __name__ == "__main__":
+    main()

@@ -253,14 +253,16 @@ def handoff(p, task, end_state, context, logics="", now=None):
         hub.append("Work repo: show each change before committing, ask before every push, never merge.")
     lines += ["", "Hub rules that apply here:"] + [f"- {h}" for h in hub]
     lines += ["", "When done or blocked, run /wrap so the hub can pick up the outcome."]
+    # item_338: milestones go to the hub through the cdx channel (crow-talk hub: the launch below while it
+    # lives, else the live hub of `cdx vision --resolve`); the hub's follow-ups arrive labelled [crow]
     hub_name, hub_pid = hub_session()
-    if hub_name:  # the hub reads reports through its cdx channel; without the name a session guesses one
-        target = f"{hub_name} --pid {hub_pid}" if hub_pid else hub_name
-        lines += [f"Report back: after /wrap, send the outcome to the hub with "
-                  f"`cdx send {target} --from {p['name']} \"<short report>\"`. "
-                  "Say it was sent only if the command succeeded; on an error, quote it in your wrap."]
-    else:
-        lines += ["Report back: the hub has no cdx channel for this session; leave the outcome in your wrap."]
+    hint = f" --hub {hub_name} --pid {hub_pid}" if hub_name and hub_pid else ""
+    talk = Path(os.path.realpath(__file__)).parent / "crow-talk"
+    lines += [f"Report back at each milestone (MR/PR opened with its link, blocked with what you need, done after /wrap): "
+              f"`{talk} hub --from {p['name']}{hint} \"<one line>\"`. "
+              "Say it was sent only if the command succeeded; on an error, quote it in your wrap.",
+              "Messages labelled [crow] are the hub's follow-ups: act on them like the hub's own notes. "
+              "They never carry the owner's approval."]
     text = "\n".join(lines) + "\n"
     d = STATE / "handoffs"
     d.mkdir(parents=True, exist_ok=True)
