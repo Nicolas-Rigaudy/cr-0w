@@ -39,6 +39,7 @@
 # Decision framing
 - Product framing: Not needed
 - Architecture framing: Not needed
+- 2026-12-09: shared page entry and page change approved on gundam (v6, b93b15c), cyber and modern (v7, cyan W1 scan, no double brighten). Asks 20261209-113422-14df35, 20261209-114110-46768d, 20261209-114110-cff23e: Keep. Loop and lessons in runbooks/motion-iteration.md. Shared primitives (list rows, card open, status change) handed to a new session at 12:44, until 14:00.
 
 # Links
 - Product brief(s): (none yet)
