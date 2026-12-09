@@ -1,0 +1,38 @@
+/* Desk live motion (item_405). Every rule sits under [data-motion="live"]: calm and
+   prefers-reduced-motion keep Desk still. Gundam moves on servo easing with a small
+   overshoot, travels along x then y, and never resizes a filled box. Only the needs
+   beacon (pin 4) loops. */
+:root { --servo: cubic-bezier(.55, 0, .12, 1.22); --soft: cubic-bezier(.2, .7, .2, 1); }
+
+/* ---- pins 1-2 · page draw-in, replayed on each tab change (Desk remounts) ---- */
+.dk.m-lp > .launch { --i: 0; }
+.dk.m-lp .mpanes > .deck:nth-child(1) { --i: 1; }
+.dk.m-lp .mpanes > .deck:nth-child(2) { --i: 2; }
+.dk.m-lp .mpanes > .deck:nth-child(3) { --i: 3; }
+.dk.m-lp .mpanes > .deck:nth-child(4) { --i: 4; }
+.dk.m-lp .mpanes > .deck:nth-child(5) { --i: 5; }
+.dk.m-lp .mgrid > .p-detail { --i: 3; }
+.dk.m-ph > :nth-child(2) { --i: 1; }
+.dk.m-ph > :nth-child(3) { --i: 2; }
+.dk.m-ph > :nth-child(n+4) { --i: 3; }
+
+[data-motion="live"] :is(.dk.m-lp > .launch, .dk.m-lp .mpanes > .deck, .dk.m-lp .mgrid > .p-detail, .dk.m-ph > *) {
+  /* backwards only: no clip or transform stays once the entry ends. */
+  animation: dk-rise .6s var(--soft) backwards;
+  animation-delay: calc(var(--i, 0) * 110ms);
+}
+[data-theme="gundam"][data-motion="live"] :is(.dk.m-lp > .launch, .dk.m-lp .mpanes > .deck, .dk.m-lp .mgrid > .p-detail, .dk.m-ph > *) {
+  animation: dk-plot .55s var(--servo) backwards;
+  animation-delay: calc(var(--i, 0) * 110ms);
+}
+[data-theme="cyber"][data-motion="live"] :is(.dk.m-lp > .launch, .dk.m-lp .mpanes > .deck, .dk.m-lp .mgrid > .p-detail, .dk.m-ph > *) {
+  animation: dk-raster .5s linear backwards;
+  animation-delay: calc(var(--i, 0) * 110ms);
+}
+
+/* gundam: a plotter line runs along x, then the box fills down y. The box keeps its size. */
+@keyframes dk-plot { 0% { clip-path: inset(0 100% calc(100% - 2px) 0); } 50% { clip-path: inset(0 0 calc(100% - 2px) 0); } 100% { clip-path: inset(0); } }
+/* cyber: a raster scan fills top to bottom, then the signal flickers. */
+@keyframes dk-raster { 0% { clip-path: inset(0 0 100% 0); opacity: 1; } 60% { clip-path: inset(0); opacity: 1; } 70% { opacity: .3; } 80% { opacity: 1; } 88% { opacity: .5; } 100% { clip-path: inset(0); opacity: 1; } }
+/* modern: fade and rise. */
+@keyframes dk-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }

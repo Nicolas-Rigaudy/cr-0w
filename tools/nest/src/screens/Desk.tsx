@@ -32,6 +32,7 @@ import {
 import { readDraft, useDraft, writeDraft } from '../ui/draft'
 import { useAction } from '../data/useAction'
 import { Sep } from '../ui/Sep'
+import { useMotion } from '../motion/desk'
 
 // Desk layout C (item_295): four deck panes (needs you, moving, queued, done) and a tabbed
 // detail, on the live actions of item_170. Every action goes through the confirm sheet,
@@ -811,6 +812,7 @@ function DeskPhone({ d }: { d: D }) {
 export function Desk({ snap, refresh }: { snap: Snapshot; refresh: () => Promise<void> }) {
   const d = useDesk(snap, refresh)
   const lp = useMedia(LAPTOP)
+  useMotion()
   return (
     <>
       {lp ? <DeskLaptop d={d} /> : <DeskPhone d={d} />}
