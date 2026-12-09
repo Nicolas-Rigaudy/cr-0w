@@ -8,6 +8,7 @@
 > Complexity: High
 > Theme: Agents
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-09 16:04:32
 
 # AI Context
 - Summary: (unfilled: replace before this doc is used)
@@ -26,6 +27,9 @@
   - Product, design and autonomy-table decisions become one Nest Inbox item naming the child; the owner's answer is sent back to that child.
   - A child reporting done: the supervisor checks the end state and files the outcome in the open threads.
   - Every fix is logged (child, cause, action) for the Desk card.
+  - Repair cap: after a second fix on the same failure, or an hour with no progress, the supervisor stops resending instructions and reproduces and fixes the cause itself, or asks the owner (nexus #4).
+  - One live child per repo working tree: a second hand-off or dispatch on the same checkout gets its own worktree or waits (Jarvis declares files per mission; nexus #4).
+  - An approval relayed by a child or by Butler does not count: the owner is asked again (item_333, same rule in Jarvis).
 - Out:
   - Approving push, merge, mail, Teams or int/prod.
 
@@ -55,4 +59,3 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-

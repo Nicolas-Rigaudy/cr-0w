@@ -8,6 +8,7 @@
 > Complexity: High
 > Theme: Agents
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-09 16:04:31
 
 # AI Context
 - Summary: (unfilled: replace before this doc is used)
@@ -25,6 +26,7 @@
   - Denied: push, merge, mail, Teams, int/prod infra, any approval on the owner's behalf (item_333 guard).
   - Account picked by hub rank in accounts.yaml with fresh quota (item_342); moves account on limit.
   - Runs Mon-Fri 09-19 and whenever the owner is active in Nest; restarts itself near 120k with a hand-off note (moves item_339 here).
+  - Persona is a short role prompt appended at start plus local/owner-prefs.md; no private memory, so a fresh restart keeps the same voice (Jarvis, nexus #4).
 - Out:
   - Event delivery (next slice).
   - Any owner-facing chat persona.
@@ -55,4 +57,3 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-

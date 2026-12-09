@@ -8,6 +8,7 @@
 > Complexity: Medium
 > Theme: Agents
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-09 16:04:31
 
 # AI Context
 - Summary: (unfilled: replace before this doc is used)
@@ -23,6 +24,8 @@
   - hub-feed hands each event to the supervisor agent in process; cdx vision only when the supervisor is down.
   - Exactly one consumer per event; the queue is kept while no consumer is up.
   - runbooks/hub-events.md triage table becomes the supervisor's playbook.
+  - The model only wakes on events: crow-core scripts do the watching (stall, finished, limit, missing receipt), as Jarvis's scheduled scripts do for Vision (nexus #3, #4).
+  - A message to a child carries no work by itself: every instruction updates the child's registry entry (last event), so nothing is tracked only in a chat (nexus #4).
 - Out:
   - What the supervisor does with an event (unblock slice).
 
@@ -51,4 +54,3 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-
