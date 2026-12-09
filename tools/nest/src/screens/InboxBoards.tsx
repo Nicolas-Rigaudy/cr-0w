@@ -226,6 +226,8 @@ function BoardZoom({ d, url, at, go, onClose, mark, select, pick, multi }: {
   }, [onClose])
   useArrows(d.letters.length > 1, (k) => to(n + k), true)
   return createPortal(
+    <>
+    <div className="imgv-scrim" onClick={onClose} aria-hidden="true" />
     <div className="imgv bz" role="dialog" aria-modal="true" aria-label={`Options, ${name(d, at)}`}>
       <div className="imgv-bar">
         <button type="button" className="btn imgv-x" onClick={onClose} aria-label="Close">✕</button>
@@ -267,7 +269,8 @@ function BoardZoom({ d, url, at, go, onClose, mark, select, pick, multi }: {
             onClick={() => void pick.approve()}>{pick.busy ? 'Sending…' : 'Approve'}</button>
         </div>
       )}
-    </div>,
+    </div>
+    </>,
     document.body,
   )
 }

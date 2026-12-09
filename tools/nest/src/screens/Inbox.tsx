@@ -589,24 +589,26 @@ function PromptBody({ i, why }: { i: I; why?: string }) {
 // captioned with its file name, each zoomed on its own.
 function Figures({ r }: { r: InboxItem }) {
   const src = useSource()
-  const [big, setBig] = useState<string>()
+  const [big, setBig] = useState<number>()
   if (!src.docUrl) return null
   const url = (a: string) => src.docUrl!(r.id, a)
   const name = (a: string) => a.split('/').pop() ?? a
+  const all = images(r)
+  const step = (k: 1 | -1) => setBig((i) => i === undefined ? i : (i + k + all.length) % all.length)
   return (
     <>
       <h3 className="sh">Figures</h3>
       <div className="figs">
         {images(r).map((a, n) => (
           <figure key={a} className="fig">
-            <button type="button" className="docimg" aria-label={`Zoom ${name(a)}`} onClick={() => setBig(a)}>
+            <button type="button" className="docimg" aria-label={`Zoom ${name(a)}`} onClick={() => setBig(n)}>
               <img src={url(a)} alt={name(a)} loading="lazy" />
             </button>
             <figcaption><b>{n + 1}</b> {name(a)}</figcaption>
           </figure>
         ))}
       </div>
-      {big && <ImageViewer src={url(big)} name={name(big)} onClose={() => setBig(undefined)} />}
+      {big !== undefined && all[big] && <ImageViewer src={url(all[big])} name={name(all[big])} step={step} pos={`${big + 1} / ${all.length}`} onClose={() => setBig(undefined)} />}
     </>
   )
 }
