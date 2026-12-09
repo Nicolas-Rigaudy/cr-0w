@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { feed, type Snapshot } from '../data/feed'
 import { fixtureSource } from '../data/fixtures'
-import { askDesignOf, isAskBoards } from '../data/inbox'
+import { askDesignOf, isAskBoards, isAskFigures } from '../data/inbox'
 import type { InboxItem } from '../data/types'
 import { DataContext } from '../data/useData'
 import { Inbox } from './Inbox'
@@ -44,6 +44,14 @@ describe('askDesignOf (item_350)', () => {
     const r = await row()
     expect(isAskBoards({ ...r, artifacts: r.artifacts.slice(0, 1) } as InboxItem)).toBe(false)
     expect(isAskBoards({ ...r, source: 'plan' } as InboxItem)).toBe(false)
+  })
+  it('reads images as figures of one plan when there are fewer options than images', async () => {
+    const r = await row()
+    expect(isAskBoards(r, 4)).toBe(true)
+    expect(isAskBoards(r, 2)).toBe(false)
+    expect(isAskFigures(r, 2)).toBe(true)
+    expect(isAskFigures(r, 4)).toBe(false)
+    expect(isAskFigures(r, 0)).toBe(false)
   })
 })
 

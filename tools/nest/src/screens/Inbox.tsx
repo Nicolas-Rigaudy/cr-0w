@@ -1,6 +1,6 @@
 import { createContext, Fragment, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ApiError } from '../data/api'
-import { answerOf, askDesignOf, designOf, docsOf, doneToday, readingText, type RowDoc, inboxTag, isAskBoards, isDesign, isFyi, kindOf, kindWord, KINDS, type AnswerRow, type InboxKind } from '../data/inbox'
+import { answerOf, askDesignOf, designOf, docsOf, doneToday, readingText, type RowDoc, inboxTag, isAskBoards, isAskFigures, images, isDesign, isFyi, kindOf, kindWord, KINDS, type AnswerRow, type InboxKind } from '../data/inbox'
 import { dispatchOf, type Agent, type AskAnswer, type LiveReply, type Mail, type MailThread } from '../data/live'
 import { promptOf, useMarkAnswered } from '../data/answered'
 import { agentOf } from '../data/deskPanes'
@@ -203,7 +203,7 @@ function useInbox(raw: Snapshot, refresh: () => Promise<void>) {
     ? { choices: plain.letters.map((l) => ({ id: l, label: plain.label(l) ?? `Option ${l}` })) }
     : q ? optionsOf(qs, q) : { choices: [] }
   // A crow ask with images shows them on the same stage (item_350), answered with its cards.
-  const design = plain ?? (q && isAsk(q) && isAskBoards(q) ? askDesignOf(q, opts.choices, opts.q?.recommended) : undefined)
+  const design = plain ?? (q && isAsk(q) && isAskBoards(q, opts.choices.length) ? askDesignOf(q, opts.choices, opts.q?.recommended) : undefined)
   const a = useAnswer(q, inbox, missions, refresh, design ? undefined : ua)
   // A board ask (item_392): select a card, comment per board, Approve. The reader
   // stays on the ask, now under Done today, with its decision.
@@ -554,6 +554,7 @@ function Body({ i }: { i: I }) {
       <h3 className="sh">Context</h3>
       <div className="body">{q && q.text !== r.ask ? `${r.ask}\n\n${q.text}` : r.ask}</div>
       <DocView key={r.id} r={r} cm={i.docMode ? i.cm : undefined} />
+      {isAskFigures(r, choices.length) && <Figures key={`f:${r.id}`} r={r} />}
       {i.cardMode && <Cards i={i} />}
       {!i.cardMode && choices.length > 0 && (
         <>
@@ -580,6 +581,32 @@ function PromptBody({ i, why }: { i: I; why?: string }) {
       <div className="body">{why ?? 'Waiting on you.'}</div>
       {agent && <PromptAnswer a={agent} who={agentName(agent)} busy={busy} onAnswer={(k) => answer(agent, k)} onAsk={(x) => ask(agent, x)} />}
       {error && <div className="err" role="alert">{error}</div>}
+    </>
+  )
+}
+
+// An ask with fewer options than images (one plan, several figures): every image in order,
+// captioned with its file name, each zoomed on its own.
+function Figures({ r }: { r: InboxItem }) {
+  const src = useSource()
+  const [big, setBig] = useState<string>()
+  if (!src.docUrl) return null
+  const url = (a: string) => src.docUrl!(r.id, a)
+  const name = (a: string) => a.split('/').pop() ?? a
+  return (
+    <>
+      <h3 className="sh">Figures</h3>
+      <div className="figs">
+        {images(r).map((a, n) => (
+          <figure key={a} className="fig">
+            <button type="button" className="docimg" aria-label={`Zoom ${name(a)}`} onClick={() => setBig(a)}>
+              <img src={url(a)} alt={name(a)} loading="lazy" />
+            </button>
+            <figcaption><b>{n + 1}</b> {name(a)}</figcaption>
+          </figure>
+        ))}
+      </div>
+      {big && <ImageViewer src={url(big)} name={name(big)} onClose={() => setBig(undefined)} />}
     </>
   )
 }
