@@ -1,0 +1,51 @@
+/* Page prototype (Motion Lab, Page view). Theme tokens come from the [data-theme] on .pp. */
+.pp-wrap { position: relative; }
+.pp-replay { position: absolute; top: -34px; right: 0; }
+.pp { position: relative; display: grid; gap: 12px; padding: 16px; min-height: 720px; overflow: hidden;
+  background: var(--bg); background-image: var(--bg-image); color: var(--fg); font-family: var(--font-body);
+  border: 1px solid var(--line); border-radius: 10px; }
+.pp h1, .pp h2 { font-family: var(--font-head); margin: 0; }
+.pp h1 { font-size: 22px; }
+.pp h2 { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); margin-bottom: 4px; }
+.pp-b { background: var(--panel-solid); border: 1px solid var(--line); border-radius: var(--r-card); clip-path: var(--clip-pn); padding: 10px 12px; min-width: 0; }
+.pp-head { display: flex; align-items: center; gap: 16px; }
+.pp-sp { flex: 1; }
+.pp-quota { width: 180px; }
+.pp-strip { padding: 4px 8px; }
+.pp-main { display: grid; grid-template-columns: minmax(0, 1fr) 340px 200px; gap: 12px; align-items: start; }
+.pp-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.pp-card { display: grid; gap: 6px; }
+.pp-ct { display: flex; align-items: center; gap: 8px; }
+.pp-ct b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pp-proj { margin-left: auto; font-family: var(--font-num); font-size: 11px; color: var(--dim); }
+.pp-doing { min-height: 22px; font-size: 12px; display: flex; align-items: center; }
+.pp-board { display: grid; gap: 2px; }
+.pp-rail { display: grid; gap: 10px; justify-items: center; }
+.pp-hero { width: 160px; height: 160px; }
+.pp-say { margin: 0; font-size: 12px; color: var(--c-n); text-align: center; }
+.pp-feed { width: 100%; font-size: 11px; }
+
+/* Focus option: everything that does not need you steps back. */
+.pp-dim { opacity: .38; filter: saturate(.4); transition: opacity .3s; }
+.pp-dim:hover { opacity: 1; filter: none; }
+
+/* Entry: each block arrives in order (--i), in its theme's language. */
+.pp .pp-b { animation-delay: calc(var(--i) * 110ms); animation-fill-mode: both; }
+.pp[data-theme="gundam"] .pp-b { animation-name: pp-plot; animation-duration: .55s; animation-timing-function: cubic-bezier(.55, 0, .12, 1.22); }
+.pp[data-theme="cyber"] .pp-b { animation-name: pp-raster; animation-duration: .5s; animation-timing-function: steps(1, end), linear; }
+.pp[data-theme="modern"] .pp-b { animation-name: pp-rise; animation-duration: .6s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+.pp.mx-still .pp-b { animation: none; }
+/* Gundam plots the outline along x, then y; the box never changes size. */
+@keyframes pp-plot { 0% { clip-path: inset(0 100% calc(100% - 2px) 0); } 50% { clip-path: inset(0 0 calc(100% - 2px) 0); } 100% { clip-path: inset(0); } }
+/* Cyber writes it in with a scan, then flickers on. */
+@keyframes pp-raster { 0% { clip-path: inset(0 0 100% 0); opacity: 1; } 60% { clip-path: inset(0); opacity: 1; } 70% { opacity: .3; } 80% { opacity: 1; } 88% { opacity: .5; } 100% { clip-path: inset(0); opacity: 1; } }
+/* Modern lays the sheet down. */
+@keyframes pp-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.pp[data-theme="gundam"] .pp-b, .pp[data-theme="cyber"] .pp-b { animation-fill-mode: backwards; }
+
+/* Focus lock: brackets close on the block that needs you after the page is in. */
+.pp-lock { position: relative; }
+.pp-lock::after { content: ''; position: absolute; inset: 0; pointer-events: none; border: 2px solid var(--c-n);
+  animation: pp-lockon .7s cubic-bezier(.55, 0, .12, 1.22) 1.2s both; }
+@keyframes pp-lockon { from { inset: -24px; opacity: 0; } to { inset: 0; opacity: 1; } }
+.pp.mx-still .pp-lock::after { animation: none; }

@@ -1427,3 +1427,52 @@ export const board: Draw = (g, w, h, t, s) => {
   }
   if (s.th === 'cyber') scanlines(g, w, h, s, t)
 }
+
+// Crew strip over the agent board: one node per agent; the newest post lights the link from its
+// author to whoever it addresses (the post it answers, or you on a mention).
+export const boardStrip: Draw = (g, w, h, t, s) => {
+  const T = t % BOARD_LEN
+  const ids = ['you', 'crow', 'run', 'jarvis', 'vision', 'ultron']
+  const x = (i: number) => 24 + i * ((w - 48) / (ids.length - 1)), y = h / 2 + 4
+  const pos: Record<string, P> = Object.fromEntries(ids.map((id, i) => [id, { x: x(i), y }]))
+  const tone = (id: string) => (id === 'you' ? s.need : id === 'crow' ? s.accent : id === 'run' ? s.work : id === 'ultron' ? s.fail : id === 'vision' ? s.done : s.quiet)
+  g.strokeStyle = rgba(s.line, 1); g.lineWidth = 1
+  g.beginPath(); g.moveTo(pos.you.x, y); g.lineTo(pos.ultron.x, y); g.stroke()
+  let lit = ''
+  for (const p of POSTS) {
+    const d = T - p.at
+    if (d < 0) continue
+    const to = p.you ? 'you' : p.re !== undefined ? POSTS[p.re].who : p.who === 'run' ? 'crow' : ''
+    if (!to) continue
+    const k = clamp(d / 0.7, 0, 1), fade = clamp(1 - (d - 0.7) / 3, 0, 1)
+    if (fade <= 0) continue
+    const a = pos[p.who], b = pos[to], up = -Math.min(14, Math.abs(b.x - a.x) * 0.25)
+    const c = p.you ? s.need : tone(p.who)
+    g.save(); g.strokeStyle = rgba(c, 0.3 + 0.7 * fade); g.lineWidth = 1.5
+    if (s.th === 'cyber') { g.shadowColor = rgba(c, 1); g.shadowBlur = 6 }
+    g.beginPath()
+    for (let i = 0; i <= 20; i++) {
+      const u = (i / 20) * (s.th === 'gundam' ? servo(k) : ease(k))
+      const px = a.x + (b.x - a.x) * u
+      const py = s.th === 'gundam' ? y + (u > 0 && u < 1 ? up : 0) : y + up * Math.sin(Math.PI * u)
+      i ? g.lineTo(px, py) : g.moveTo(px, py)
+    }
+    g.stroke(); g.restore()
+    if (d < 1.2) lit = to
+  }
+  ids.forEach((id) => {
+    const p = pos[id], c = tone(id), on = id === lit
+    const nm = id === 'you' ? 'you' : id === 'crow' ? 'CR' : AGENTS[id === 'run' ? 'run' : id].code
+    g.save()
+    if (s.th === 'gundam') { g.fillStyle = rgba(on ? c : s.panel, 1); g.fillRect(p.x - 5, y - 5, 10, 10); g.strokeStyle = rgba(c, 1); g.strokeRect(p.x - 4.5, y - 4.5, 9, 9) }
+    else {
+      if (s.th === 'cyber') { g.shadowColor = rgba(c, 1); g.shadowBlur = on ? 14 : 5 }
+      g.fillStyle = rgba(on ? c : s.th === 'modern' ? mixc(s.panel, c, 0.4) : s.bg, 1)
+      g.beginPath(); g.arc(p.x, y, 5 + (on ? 1.5 : 0), 0, Math.PI * 2); g.fill(); g.strokeStyle = rgba(c, 1); g.lineWidth = 1.2; g.stroke()
+    }
+    g.restore()
+    const lb = s.th === 'gundam' ? nm.toUpperCase() : nm
+    g.font = `8px ${s.num}`
+    text(g, lb, p.x - g.measureText(lb).width / 2, y - 10, s, c, 8)
+  })
+}

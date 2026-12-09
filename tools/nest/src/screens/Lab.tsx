@@ -6,6 +6,7 @@ import { AskFrame, Arrival, Beacon, Context, Drain, Heartbeat, Meter, Outcome, P
 import * as S from '../motion/scenes'
 import type { ThemeName } from '../motion/loop'
 import { Workspace } from '../motion/workspace'
+import { PageProto, type PageOpt } from '../motion/PageProto'
 
 interface Fx { id: string; name: string; signal: string; where: string; wide?: boolean; render: (still: boolean) => ReactNode }
 
@@ -109,6 +110,9 @@ const THEMES: ThemeName[] = ['cyber', 'gundam', 'modern']
 export function Lab() {
   const [mode, setMode] = useState<'all' | 'current'>('all')
   const [still, setStill] = useState(false)
+  const [view, setView] = useState<'catalog' | 'page'>('catalog')
+  const [opt, setOpt] = useState<PageOpt>('live')
+  const [pth, setPth] = useState<ThemeName>('gundam')
   const current = (document.documentElement.getAttribute('data-theme') ?? 'modern') as ThemeName
   const themes = mode === 'all' ? THEMES : [current]
   return (
@@ -117,12 +121,23 @@ export function Lab() {
         <h1>Motion Lab</h1>
         <p className="dim">Each effect carries one signal. Pick by id.</p>
         <div className="lab-tools">
+          <button className={`chip${view === 'catalog' ? ' on' : ''}`} onClick={() => setView('catalog')}>catalog</button>
+          <button className={`chip${view === 'page' ? ' on' : ''}`} onClick={() => setView('page')}>page</button>
+          <span className="dim">·</span>
           <button className={`chip${mode === 'all' ? ' on' : ''}`} onClick={() => setMode('all')}>3 themes</button>
           <button className={`chip${mode === 'current' ? ' on' : ''}`} onClick={() => setMode('current')}>current theme</button>
           <button className={`chip${still ? ' on' : ''}`} onClick={() => setStill((x) => !x)}>calm mode</button>
         </div>
+        {view === 'page' && (
+          <div className="lab-tools">
+            {(['calm', 'live', 'focus'] as PageOpt[]).map((o) => <button key={o} className={`chip${opt === o ? ' on' : ''}`} onClick={() => setOpt(o)}>{o}</button>)}
+            <span className="dim">·</span>
+            {THEMES.map((t) => <button key={t} className={`chip${pth === t ? ' on' : ''}`} onClick={() => setPth(t)}>{t}</button>)}
+          </div>
+        )}
       </header>
-      {GROUPS.map((g) => (
+      {view === 'page' && <section className="lab-group"><PageProto opt={opt} still={still} theme={pth} /></section>}
+      {view === 'catalog' && GROUPS.map((g) => (
         <section key={g.key} className="lab-group">
           <h2><b>{g.key}</b> {g.title}</h2>
           <p className="dim">{g.note}</p>
