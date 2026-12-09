@@ -4,7 +4,7 @@
 > Status: Ready
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 85%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -53,6 +53,8 @@
 
 # Notes
 - Generated locally by logics-manager.
+- 2026-12-09: gundam built from round D1 + E1 (theme tones, lit cells: 30% tint + 1 px outline, 12 px min cell, tick ruler). Contrast test now enforces gundam. Live as index-sfnQCjV_.js.
+- Left: the gundam Projects gantt bars (`--chart-bar`) still use the hatch; s5/s6 repeat work and orange (owner accepted D1 as is, so AC2 holds only to four series).
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
