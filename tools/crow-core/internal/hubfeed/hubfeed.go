@@ -3,6 +3,7 @@
 // Sources, both files under local/state:
 //   - runs-events.jsonl (crow-runs log_event): run finished, run signal, run stalled, run limit.
 //   - mrs.json (crow-mrs cache): a new review thread on an MR the owner authored.
+//   - sweep-findings.jsonl (bin/crow-sweep, item_385): one line per new supervisor sweep finding.
 //
 // Each pass reads what is new since its cursor, queues one event per change and delivers the
 // queue to the supervisor session `cdx vision --resolve` names (the hub, else its fallbacks),
@@ -34,6 +35,7 @@ const (
 	Limit       = "limit"
 	Review      = "review"
 	Batch       = "batch"
+	Sweep       = "sweep"
 )
 
 // Event is one queued hub message.
@@ -139,12 +141,13 @@ type Feed struct {
 
 // state is hub-feed.json. mrs.json is refreshed by the serve mrs section (crow-mrs json).
 type state struct {
-	RunsOffset int64          `json:"runs_offset"`
-	Reviews    map[string]int `json:"reviews"`
-	Queue      []Event        `json:"queue"`
-	Sent       []int64        `json:"sent"` // unix seconds of the messages of the last hour
-	LastTarget string         `json:"last_target,omitempty"`
-	LastError  string         `json:"last_error,omitempty"`
+	RunsOffset  int64          `json:"runs_offset"`
+	SweepOffset int64          `json:"sweep_offset"`
+	Reviews     map[string]int `json:"reviews"`
+	Queue       []Event        `json:"queue"`
+	Sent        []int64        `json:"sent"` // unix seconds of the messages of the last hour
+	LastTarget  string         `json:"last_target,omitempty"`
+	LastError   string         `json:"last_error,omitempty"`
 }
 
 // Report says what one pass did.
@@ -203,11 +206,16 @@ func (f Feed) Pass() (Report, error) {
 		return rep, err
 	}
 	st.RunsOffset = off
+	sweep, off, err := f.sweepEvents(st.SweepOffset)
+	if err != nil {
+		return rep, err
+	}
+	st.SweepOffset = off
 	reviews := f.reviewEvents(st.Reviews, now)
 	if first {
-		runs, reviews = nil, nil
+		runs, sweep, reviews = nil, nil, nil
 	}
-	for _, e := range append(runs, reviews...) {
+	for _, e := range slices.Concat(runs, sweep, reviews) {
 		if !slices.ContainsFunc(st.Queue, func(q Event) bool { return q.Key == e.Key }) {
 			st.Queue = append(st.Queue, e)
 			rep.Queued++
@@ -346,9 +354,34 @@ func str(m map[string]any, k string) string {
 	return ""
 }
 
-// runEvents reads runs-events.jsonl from off. A file shorter than off was replaced: read it whole.
+// runEvents reads runs-events.jsonl from off.
 func (f Feed) runEvents(off int64) ([]Event, int64, error) {
-	fh, err := os.Open(filepath.Join(f.StateDir, "runs-events.jsonl"))
+	return f.tail("runs-events.jsonl", off, func(line []byte) (Event, bool) {
+		var ev runEvent
+		if json.Unmarshal(line, &ev) != nil || ev.Data == nil {
+			return Event{}, false
+		}
+		return fromRun(ev)
+	})
+}
+
+// sweepEvents reads sweep-findings.jsonl from off: {key, project, text, at} per finding.
+func (f Feed) sweepEvents(off int64) ([]Event, int64, error) {
+	return f.tail("sweep-findings.jsonl", off, func(line []byte) (Event, bool) {
+		var e Event
+		if json.Unmarshal(line, &e) != nil || e.Key == "" || e.Text == "" {
+			return Event{}, false
+		}
+		e.Key, e.Kind = "sweep:"+e.Key, Sweep
+		e.Text = strings.TrimSpace(e.Text) + " " + Triage
+		return e, true
+	})
+}
+
+// tail reads the JSONL file name from off and maps each line. A file shorter than off was
+// replaced: read it whole.
+func (f Feed) tail(name string, off int64, conv func([]byte) (Event, bool)) ([]Event, int64, error) {
+	fh, err := os.Open(filepath.Join(f.StateDir, name))
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, 0, nil
 	}
@@ -373,11 +406,7 @@ func (f Feed) runEvents(off int64) ([]Event, int64, error) {
 			return out, off, err
 		}
 		off += int64(len(line))
-		var ev runEvent
-		if json.Unmarshal(bytes.TrimSpace(line), &ev) != nil || ev.Data == nil {
-			continue
-		}
-		if e, ok := fromRun(ev); ok {
+		if e, ok := conv(bytes.TrimSpace(line)); ok {
 			out = append(out, e)
 		}
 	}

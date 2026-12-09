@@ -50,6 +50,7 @@ scripts:
   - crow-sessions
   - crow_sidecar.py
   - crow-sprint
+  - crow-sweep
   - crow_sprint.py
   - crow-state
   - crow-talk
@@ -108,3 +109,4 @@ config:
   pending_settled_days: 14  # crow-tidy --apply purges settled rows older than this
   pending_sections: {}      # heading prefix -> kind, added to the English defaults
   pending_columns: {}       # table column name -> schema field, added to the English defaults
+  work_hours: "mon-fri 09:00-19:00"  # crow-sweep runs and reports in these hours (CROW_HUB_HOURS overrides)

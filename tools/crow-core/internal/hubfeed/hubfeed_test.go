@@ -252,3 +252,31 @@ func TestParseHours(t *testing.T) {
 		}
 	}
 }
+
+func appendSweep(t *testing.T, dir, key, text string) {
+	t.Helper()
+	b, _ := json.Marshal(map[string]any{"key": key, "project": "cr-0w", "text": text, "at": "2026-12-09T10:00:00"})
+	fh, err := os.OpenFile(filepath.Join(dir, "sweep-findings.jsonl"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer fh.Close()
+	fh.Write(append(b, '\n'))
+}
+
+func TestSweepFindingOneLabelledMessage(t *testing.T) {
+	f, out, _, _ := harness(t)
+	appendSweep(t, f.StateDir, "old", "history")
+	pass(t, f)
+	appendSweep(t, f.StateDir, "dead:r1", "cr-0w: run r1 died without finishing.")
+	appendSweep(t, f.StateDir, "", "no key is skipped")
+	pass(t, f)
+	pass(t, f)
+	if len(*out) != 1 {
+		t.Fatalf("want 1 message, got %v", *out)
+	}
+	m := (*out)[0]
+	if m.label != "crow-core:sweep" || !strings.HasPrefix(m.text, "cr-0w: run r1 died") || !strings.HasSuffix(m.text, Triage) {
+		t.Fatalf("message: %+v", m)
+	}
+}

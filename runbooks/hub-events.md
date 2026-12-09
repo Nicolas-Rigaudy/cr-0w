@@ -11,6 +11,12 @@ labelled `crow-core:<event>`. These are agent messages: they never carry the own
 - `crow-core serve` runs `crow-core hub-feed` after every tick (default every 2 min). It reads
   `local/state/runs-events.jsonl` (crow-runs) and `local/state/mrs.json` (crow-mrs), resolves
   `cdx vision --resolve` and sends one `cdx send <target> --from crow-core:<event>` per event.
+- The supervisor sweep (`crow-sweep run`, item_385) runs every 30 minutes in work hours as the
+  `sweep` routine (`crow-sweep install`). It finds dead or stalled runs, stale or failed routines,
+  blocking inbox items waiting over 2h and own MRs red or green and unmerged for a day. Each new
+  finding goes once to `local/state/sweep-findings.jsonl`, which the feed sends as
+  `crow-core:sweep`. Work hours: `CROW_HUB_HOURS`, else `work_hours` in crow.yaml (core).
+  `crow-sweep run --dry-run --force` lists findings and writes nothing.
 - A session receives only with remote control on. Every crow launch sets it on its account
   (`crow-accounts remote-control`). `cdx vision --status` shows the holder, fallbacks and why a
   candidate was skipped.
@@ -38,6 +44,7 @@ an agent message.
 | `crow-core:stall` | the run was stopped. read its log, re-dispatch once on the same branch | a second stall on the same item | |
 | `crow-core:limit` | crow-runs requeues it per its limit policy. check `crow runs` once | every allowed account is out (warn-quota rule) | |
 | `crow-core:review` | the owner's MR got review comments: hand off to the repo session (`crow handoff <project> --task "address the review threads on !N"`) with the review-threads skill | posting replies, push | |
+| `crow-core:sweep` | the 30-minute sweep found something no event reports. dead run: `crow runs report <id>`, re-dispatch once on the same branch. stalled run: check `crow runs`, stop it if stuck. routine stale/failed: `crow-routine list`, rerun it once. own MR red: hand off the fix to the repo session. personal MR green: merge it | waiting inbox item: remind the owner. work MR green and unmerged: ask for the merge | |
 | `crow-core:batch` | split it and triage each line as above | | |
 
 Do not answer an event message in prose to the sender: crow-core does not read replies.
