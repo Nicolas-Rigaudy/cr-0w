@@ -8,6 +8,7 @@
 > Complexity: Medium
 > Theme: Agents
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-09 13:58:06
 
 # AI Context
 - Summary: (unfilled: replace before this doc is used)
@@ -20,7 +21,7 @@
 
 # Scope
 - In:
-  - Enable `cdx config <hub account> handoff on` with a threshold chosen with the owner; hub launched in tmux.
+  - Enable `cdx config <hub account> handoff on` with a 120k-token threshold (owner OK 2026-12-09); hub launched in tmux.
   - The handoff request asks for the /wrap content; a hook or the next session copies the note into Open Threads and the vault.
   - crow-ctx cap and long-sessions runbook updated: fallback only.
 - Out:
@@ -50,4 +51,3 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-
