@@ -114,7 +114,7 @@ function line(area: DOMRect, horizontal: boolean, at: number, from: number, dela
   layer().appendChild(l)
   const s = horizontal ? 'scaleX' : 'scaleY'
   drop(l.animate([{ transform: `${s}(0)`, opacity: 0.9 }, { transform: `${s}(1)`, opacity: 0.7, offset: 0.45 }, { transform: `${s}(1)`, opacity: 0 }],
-    { duration: 900, delay, easing: SERVO, fill: 'backwards' }), l)
+    { duration: 700, delay, easing: SERVO, fill: 'backwards' }), l)
 }
 
 // A drafted frame on the overlay, at a piece's rect: plotted like the W1 box, then it hands over to the piece.
@@ -208,6 +208,28 @@ function rowSlots(pieces: HTMLElement[]): { slot: number[]; n: number } {
   return { slot, n: k + 1 }
 }
 
+// The part of a piece its scroll boxes and the viewport show, or null when none of it does.
+function shownRect(el: HTMLElement): DOMRect | null {
+  const r = el.getBoundingClientRect()
+  let l = Math.max(r.left, 0), t = Math.max(r.top, 0), rt = Math.min(r.right, innerWidth), b = Math.min(r.bottom, innerHeight)
+  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+    const cs = getComputedStyle(p)
+    if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue
+    const q = p.getBoundingClientRect()
+    l = Math.max(l, q.left); t = Math.max(t, q.top); rt = Math.min(rt, q.right); b = Math.min(b, q.bottom)
+  }
+  if (rt - l < 1 || b - t < 1) return null
+  // A box cut by a scroll edge keeps its own rect on the cut side only when most of it shows.
+  if ((rt - l) * (b - t) < r.width * r.height * 0.5) return null
+  return new DOMRect(l, t, rt - l, b - t)
+}
+
+// True when the piece is what shows at its centre (not under a card, a sheet or the rail).
+function onTop(el: HTMLElement, r: DOMRect): boolean {
+  const hit = document.elementsFromPoint(r.left + r.width / 2, r.top + Math.min(r.height / 2, 12)).find((e) => !e.closest('.mx-sys'))
+  return !!hit && (el.contains(hit) || hit.contains(el))
+}
+
 function enter(pieces: HTMLElement[], area: DOMRect, th: Th, at: number, root: HTMLElement) {
   if (!pieces.length) return
   written = new WeakMap()
@@ -219,22 +241,26 @@ function enter(pieces: HTMLElement[], area: DOMRect, th: Th, at: number, root: H
   if (th === 'gundam') {
     // Lab W1 pace: one row every ~170 ms, the whole page within ~1.9 s.
     const step = Math.min(170, 1900 / n)
-    const seen = new Set<string>()
+    const seen = new Map<string, number>()
+    let lines = 0
     pieces.forEach((el, i) => {
-      const r = el.getBoundingClientRect(), d = at + slot[i] * step
-      // Construction lines on the top rule and left rule of each panel, from its own corner,
-      // just before its box is plotted (Lab W1). Outer panels only: rows and cards inside a panel
-      // would cross boxes already drawn. Panels out of view get none.
-      const outer = !pieces.some((p) => p !== el && p.contains(el))
-      const inView = r.top >= area.top - 1 && r.top < Math.min(area.bottom, innerHeight) && r.left < innerWidth
-      if (outer && inView && r.width >= 160 && r.height >= 80 && seen.size < 16) {
-        const h = 'h' + Math.round(r.top / 4), v = 'v' + Math.round(r.left / 4)
-        if (!seen.has(h)) { seen.add(h); line(area, true, r.top, r.left, d) }
-        if (!seen.has(v)) { seen.add(v); line(area, false, r.left, r.top, d + 60) }
+      const d = at + slot[i] * step
+      // Lab W1: every box that shows gets its construction lines across the whole page, from its
+      // own corner, just before it is plotted. Only the part a scroll box shows counts, and a box
+      // under another one (a covered card) gets no lines or frame.
+      const r = shownRect(el)
+      if (r && r.width >= 40 && r.height >= 20 && onTop(el, r)) {
+        // Line priority: panels and large cards (160x60 and up) up to one level in; small boxes and deeper ones get a frame only.
+        // Lines belong to the layout phase: boxes plotted after it get their frame only.
+        const depth = pieces.filter((p) => p !== el && p.contains(el)).length
+        const ruled = r.width >= 160 && r.height >= 60 && depth <= 1
+        if (ruled && lines < 24 && d - at < 1100) {
+          const h = 'h' + Math.round(r.top / 4), v = 'v' + Math.round(r.left / 4)
+          if ((seen.get(h) ?? -1e9) < d - 500) { seen.set(h, d); lines++; line(area, true, r.top, r.left, d) }
+          if ((seen.get(v) ?? -1e9) < d - 500) { seen.set(v, d); lines++; line(area, false, r.left, r.top, d + 60) }
+        }
+        frame(r, d + 120)
       }
-      // Lab W1: the frame alone is plotted (top rule along x, then down along y), the fill
-      // comes in once the frame stands, then the content lights.
-      if (outer || r.width * r.height > 4000) frame(r, d + 120)
       el.animate([{ opacity: 0 }, { opacity: 0, offset: 0.55 }, { opacity: 1 }], { duration: 760, delay: d + 120, easing: 'linear', fill: 'backwards' })
       lightContent(el, th, d + 620, set)
     })
