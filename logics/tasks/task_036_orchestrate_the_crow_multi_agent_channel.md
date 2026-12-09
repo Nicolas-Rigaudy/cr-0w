@@ -4,7 +4,7 @@
 > Status: Ready
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 50%
+> Progress: 55%
 > Complexity: Medium
 > Theme: Implementation delivery
 > Reminder: Update status/understanding/confidence/progress and linked request/backlog references when you edit this doc.
@@ -27,7 +27,7 @@
 - [x] 5. 5. Hub session as the supervisor that receives events (needs 1, 2, 3).
 - [ ] 6. 6. Hub and repo sessions talk both ways (needs 1, 2).
 - [ ] 7. 7. Hub restarts itself through cdx automatic handoff.
-- [ ] 8. Hub picks inline work, a supervised repo session or a background run (item_344, needs 4).
+- [x] 8. Hub picks inline work, a supervised repo session or a background run (item_344, needs 4).
 - [ ] 9. Hub unblocks its child sessions and relays only owner decisions (item_345, needs 5, 6).
 - [ ] 5b. Supervisor sweep every 30 min in work hours feeds the hub (item_385, needs item_384 and 5).
 - [ ] 10. Several hub chats and Butler share one supervisor (item_346, needs 5, 9).
@@ -65,6 +65,7 @@
 - request-AC6 -> `item_338_hub_and_repo_sessions_talk_both_ways`. Proof deferred to slice closeout.
 - request-AC7 -> `item_339_hub_restarts_itself_through_cdx_automatic_handoff`. Proof deferred to slice closeout.
 - request-AC2 -> `item_342_account_picks_trust_only_fresh_quota`. Proof deferred to slice closeout.
+- request-AC8 -> `item_344_hub_picks_inline_work_a_supervised_repo_session_or_a_background_run`. Proof: implemented in cb1586d (`crow route`, dispatch refuses owner-gated prompts); validated with `python -m pytest -q tests/test_crow_route.py`.
 
 # Validation
 - (no validation recorded yet)
