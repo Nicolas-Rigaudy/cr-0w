@@ -4,7 +4,7 @@
 > Status: Done
 > Understanding: 95
 > Confidence: 90
-> Progress: 85%
+> Progress: 100%
 > Branch: merged to main (392b5da, 2026-12-09); sweep routine installed
 > Complexity: Medium
 > Theme: automation
@@ -62,6 +62,4 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-09T12:30:25.338590+00:00 | cdx | 68668459eade4e32bd8c6781a44f5f71 | supervisor sweep every 30 min (item_385) | running |  |  |
 | 2026-12-09T12:37:13+00:00 | cdx | 68668459eade4e32bd8c6781a44f5f71 | built on branch item-385-sweep | succeeded |  | crow-sweep, hub feed sweep source, tests pass (8 py, go hubfeed) |
-
