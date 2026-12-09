@@ -8,7 +8,7 @@
 > Complexity: Medium
 > Theme: Implementation delivery
 > Reminder: Update status/understanding/confidence/progress and linked request/backlog references when you edit this doc.
-> Indicators reviewed: 2026-12-08 13:06:15
+> Indicators reviewed: 2026-12-09 15:08:19
 
 # AI Context
 - Summary: (unfilled: replace before this doc is used)
@@ -28,9 +28,9 @@
 - [x] 6. 6. Hub and repo sessions talk both ways (needs 1, 2).
 - [ ] 7. 7. Hub restarts itself through cdx automatic handoff.
 - [x] 8. Hub picks inline work, a supervised repo session or a background run (item_344, needs 4).
-- [ ] 9. Hub unblocks its child sessions and relays only owner decisions (item_345, needs 5, 6).
+- [ ] 9. (moved to req_086 / item_414) Hub unblocks its child sessions and relays only owner decisions (item_345, needs 5, 6).
 - [x] 5b. Supervisor sweep every 30 min in work hours feeds the hub (item_385, needs item_384 and 5).
-- [ ] 10. Several hub chats and Butler share one supervisor (item_346, needs 5, 9).
+- [ ] 10. (moved to req_086 / items 411, 413, 415) Several hub chats and Butler share one supervisor (item_346, needs 5, 9).
 - [ ] 8. Each step runs in a fresh session from its backlog doc.
 - [ ] ADR 009 checkpoint: update affected Logics docs during each meaningful wave and leave the repo commit-ready.
 - [ ] Keep commit creation under operator control; do not force one commit per micro-step.

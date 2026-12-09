@@ -8,6 +8,7 @@
 > Complexity: Medium
 > Theme: Agents
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-09 15:08:19
 
 # AI Context
 - Summary: Any hub chat, and Butler, can see and talk to every child; one supervisor owns the events.
@@ -57,3 +58,5 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 
+# Superseded 2026-12-09
+- Owner moved supervision to Nest: replaced by req_086 (item_414 for 345, items 411/413/415 for 346). Do not build; item_417 closes this.

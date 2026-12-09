@@ -1,0 +1,58 @@
+## item_414_supervisor_unblocks_children_and_relays_only_owner_decisions - Supervisor unblocks children and relays only owner decisions
+> From version: 1.0.0
+> Schema version: 1.0
+> Status: Ready
+> Understanding: 90%
+> Confidence: 85%
+> Progress: 0%
+> Complexity: High
+> Theme: Agents
+> Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+
+# AI Context
+- Summary: (unfilled: replace before this doc is used)
+- Keywords: supervisor, unblocks, children, relays, only, owner, decisions
+- Use when: (unfilled: replace before this doc is used)
+- Skip when: (unfilled: replace before this doc is used)
+
+# Problem
+- Children wait on the owner for answers the hub already has (2026-12-02 game art session could not commit).
+- Replaces item_345.
+
+# Scope
+- In:
+  - On waiting, failed or question events the supervisor reads the child (cdx conversation), fixes hub-side causes (identity, hooks, registry, worktree, accounts) and sends the next instruction with cdx send --from supervisor.
+  - Questions answerable from registry, runbooks, prefs and the hand-off note are answered directly.
+  - Product, design and autonomy-table decisions become one Nest Inbox item naming the child; the owner's answer is sent back to that child.
+  - A child reporting done: the supervisor checks the end state and files the outcome in the open threads.
+  - Every fix is logged (child, cause, action) for the Desk card.
+- Out:
+  - Approving push, merge, mail, Teams or int/prod.
+
+# Acceptance criteria
+- AC1: A test child blocked on a missing commit hook is unblocked with no owner message.
+- AC2: A design question from a child reaches the Nest Inbox naming the child, and the pick reaches the child.
+- AC3: A test child asking for a push is refused and the push request goes to the owner.
+- AC4: A child's done report is checked against its end state and filed.
+
+# AC Traceability
+- request-AC4 -> This backlog slice. Proof: AC1: A test child blocked on a missing commit hook is unblocked with no owner message.
+
+# Decision framing
+- Product framing: Not needed
+- Architecture framing: Not needed
+
+# Links
+- Product brief(s): `prod_013_nest_supervisor_and_butler_split`
+- Architecture decision(s): (none yet)
+- Request: `req_086_nest_supervisor_butler_is_the_voice_a_headless_supervisor_agent_watches_the_work`
+- Primary task(s): `task_043_orchestrate_the_nest_supervisor_and_butler_split`
+
+# Priority
+- Priority: High
+- Rationale: Set by scaffold input or defaulted for grooming.
+
+# Executions
+| When | Runner | Run id | Title | State | PR | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+

@@ -1,0 +1,55 @@
+## item_416_supervisor_card_on_the_nest_desk - Supervisor card on the Nest Desk
+> From version: 1.0.0
+> Schema version: 1.0
+> Status: Ready
+> Understanding: 90%
+> Confidence: 85%
+> Progress: 0%
+> Complexity: Medium
+> Theme: Nest
+> Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+
+# AI Context
+- Summary: (unfilled: replace before this doc is used)
+- Keywords: supervisor, card, nest, desk
+- Use when: (unfilled: replace before this doc is used)
+- Skip when: (unfilled: replace before this doc is used)
+
+# Problem
+- The owner cannot see what the supervisor is doing from Nest; a supervising hub at rest was listed as needs you (2026-12-02).
+
+# Scope
+- In:
+  - Mockups first as a crow ask with one board per option; build only the owner's pick.
+  - States: idle, supervising N, needs you (only for a pending owner question).
+  - Live children list, fix log, open a chat with the supervisor.
+  - Uses the Nest design system and current theme; mouse first, overflow scrolls.
+- Out:
+  - Other Desk cards.
+
+# Acceptance criteria
+- AC1: Owner picked a board before any build.
+- AC2: With two live children and no question, the card shows supervising 2, not needs you.
+- AC3: Verified live in Nest on laptop and phone.
+
+# AC Traceability
+- request-AC6 -> This backlog slice. Proof: AC1: Owner picked a board before any build.
+
+# Decision framing
+- Product framing: Not needed
+- Architecture framing: Not needed
+
+# Links
+- Product brief(s): `prod_013_nest_supervisor_and_butler_split`
+- Architecture decision(s): (none yet)
+- Request: `req_086_nest_supervisor_butler_is_the_voice_a_headless_supervisor_agent_watches_the_work`
+- Primary task(s): `task_043_orchestrate_the_nest_supervisor_and_butler_split`
+
+# Priority
+- Priority: Medium
+- Rationale: Set by scaffold input or defaulted for grooming.
+
+# Executions
+| When | Runner | Run id | Title | State | PR | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+
