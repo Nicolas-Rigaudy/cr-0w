@@ -1,10 +1,10 @@
 ## item_405_motion_layer_desk - Motion layer on the Desk screen
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 80%
 > Complexity: Medium
 > Theme: nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -52,8 +52,12 @@
 # Notes
 - Dependencies: After items 401, 402 and 404. One screen at a time: Inbox waits for the owner's OK on Desk.
 - Execution order: 402, 401, 403 (parallel), 404, 405, 406.
+- Build (step 2): branch `desk-live`, four commits (page entry, rows, detail and session card, header and rail). Not landed yet: the run could not fetch origin to rebase before the push to main.
+- Frames: vault `CR-0W/Research/nest-motion/desk-live/built/` (`built-<theme>.png` sheets, script in `src/built.mjs`).
+- TODOs left in code: pin 17 context bar waits on item_297 (`context_tokens`); pin 7 wire covers parent/child only until an interactions feed exists; pin 23 rail eyes on the selected row (RailHead has no look target); Settings has no calm-motion control (localStorage `nest.motion=calm`).
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-09T09:22:17.831741+00:00 | cdx | 7bedf6683a10467c9586adb6e62c2372 | Desk live motion build (item_405) | running |  |  |
 
