@@ -1,6 +1,6 @@
 package mission
 
-// Run signals as inbox rows (item_336).
+// Run signals as inbox rows (item_336): questions only, the hub feed carries the rest.
 //
 // A background run writes blocked, question or warning lines to $CDX_SIGNAL_FILE (bin/crow-signal).
 // crow-runs polls cdx and stores each new one once in local/state/run-signals.jsonl
@@ -153,6 +153,9 @@ func (env Env) signalRows(all bool) ([]contract.InboxItem, error) {
 	}
 	out := []contract.InboxItem{}
 	for _, s := range ss {
+		if s.Level != "question" {
+			continue // only questions reach the inbox; blocked and warning go to the hub feed
+		}
 		if it := signalRow(s, hidden[s.key()]); all || it.State == "open" {
 			out = append(out, it)
 		}

@@ -22,8 +22,8 @@ func signalOpen(s *Server) map[string]string {
 	return out
 }
 
-// TestSignalRows: each stored run signal is an open inbox row (item_336); a question needs
-// input, a warning is fyi. Hiding one drops it and survives a reread.
+// TestSignalRows: a stored question signal is an open inbox row (item_336); a warning stays out
+// of the inbox (the hub feed carries it). Hiding one drops it and survives a reread.
 func TestSignalRows(t *testing.T) {
 	s, _, _ := actionServer(t)
 	dir := t.TempDir()
@@ -36,14 +36,13 @@ func TestSignalRows(t *testing.T) {
 		t.Fatal(err)
 	}
 	rows := signalOpen(s)
-	if rows["signal:abcdef1234:1"] != "needs-input|scratch: question: Keep the old flag?" ||
-		rows["signal:abcdef1234:2"] != "fyi|scratch: warning: tests slow" || len(rows) != 2 {
+	if rows["signal:abcdef1234:1"] != "needs-input|scratch: question: Keep the old flag?" || len(rows) != 1 {
 		t.Fatalf("rows %v", rows)
 	}
 	if w := do(t, s, post("/api/inbox/signal:abcdef1234:1/hide", "")); w.Code != 200 {
 		t.Fatalf("hide: %d %s", w.Code, w.Body)
 	}
-	if rows := signalOpen(s); len(rows) != 1 || rows["signal:abcdef1234:2"] == "" {
+	if rows := signalOpen(s); len(rows) != 0 {
 		t.Fatalf("open after hide %v", rows)
 	}
 	b, _ := os.ReadFile(filepath.Join(dir, "run-signals-hidden.json"))

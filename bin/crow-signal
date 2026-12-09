@@ -4,7 +4,8 @@
 Usage: crow-signal blocked|question|warning "short text"
 
 Appends one JSON line to $CDX_SIGNAL_FILE, the file cdx gives every run. crow-runs picks it up
-within one poll: blocked and question raise a desktop alert and an inbox row, warning an inbox row.
+within one poll: blocked and question raise a desktop alert, only question becomes an inbox row,
+and every level reaches the hub session (crow-core:signal).
 The run keeps going: nobody answers a signal back into the run.
 """
 import json
