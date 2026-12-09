@@ -6,7 +6,7 @@ import {
 } from '../data/usageView'
 import { useKeepQuery, useQuery } from '../router'
 import { Deck } from './Mrs'
-import { COLORS, DayChart, HBars, Legend } from './usageCharts'
+import { COLORS, S3, DayChart, HBars, Legend } from './usageCharts'
 
 // The ANALYSIS pane of the Usage page: the D/W/M period, one tab (one chart) at a time.
 
@@ -58,7 +58,7 @@ export function Analysis({ data, lim, now, period, setPeriod, phone }: AnalysisP
   else if (tab === 'day') body = <PerDay days={days} lim={lim} limits={data.limits} unit={unit} period={period} now={now} phone={phone} />
   else if (tab === 'project') body = <Split rows={sumGroups(days, (d) => d.by_project)} period={period} what="project" phone={phone} />
   else if (tab === 'model') body = <Split rows={sumGroups(days, (d) => d.by_model)} period={period} what="model" phone={phone} name={modelName} colors />
-  else if (tab === 'kind') body = <Split rows={sumGroups(days, (d) => d.by_kind)} period={period} what="kind" phone={phone} color="var(--c3)" />
+  else if (tab === 'kind') body = <Split rows={sumGroups(days, (d) => d.by_kind)} period={period} what="kind" phone={phone} color={S3} />
   else if (tab === 'session') body = <Sessions rows={bySession(sess)} period={period} phone={phone} />
   else body = <Sessions rows={topRuns(sess)} period={period} phone={phone} runs />
   return (

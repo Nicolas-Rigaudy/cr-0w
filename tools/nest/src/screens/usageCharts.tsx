@@ -1,11 +1,17 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { time } from '../format'
 import { cellsLabel, dow, niceMax, type Bar } from '../data/usageView'
 
 // Usage charts (item_227, board usage.html C): labelled axes, a legend under each chart,
-// the floor line, the projection dashed, direct value labels. Colours are --c1..--c4.
+// the floor line, the projection dashed, direct value labels. Colours are the theme's --s1..--s6;
+// gundam still sets --c1..--c4 until its redo, so --cN wins where it is defined.
 
-export const COLORS = ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)']
+export const COLORS = [1, 2, 3, 4, 5, 6].map((i) => `var(--c${i <= 4 ? i : i - 4}, var(--s${i}))`)
+export const S1 = COLORS[0]
+export const S2 = COLORS[1]
+export const S3 = COLORS[2]
+// A swatch or bar takes its colour as --sw; the theme's --s-fill/--s-edge shape the mark.
+const sw = (c: string) => ({ '--sw': c }) as CSSProperties
 const GRID = 'var(--u-grid)'
 
 // With fit, the viewBox width follows the measured width, so chart text keeps its CSS size
@@ -50,8 +56,8 @@ export function WindowChart({ w: w0, h, from, to, now, points, used, proj, floor
       ))}
       <line x1={L} x2={w - R} y1={Y(fl)} y2={Y(fl)} className="ufl" strokeDasharray="2 3" />
       <text x={L + 6} y={Y(fl) - 4} className="ufl-t">floor {floorLeft}% left</text>
-      <path d={`${path}L${nx},${Y(0)}L${X(from)},${Y(0)}Z`} fill="var(--c1)" opacity=".18" />
-      <path d={path} fill="none" stroke="var(--c1)" strokeWidth="2" />
+      <path d={`${path}L${nx},${Y(0)}L${X(from)},${Y(0)}Z`} fill={S1} opacity=".18" />
+      <path d={path} fill="none" stroke={S1} strokeWidth="2" />
       {proj !== null && (
         <>
           <line x1={nx} y1={Y(used)} x2={X(to)} y2={Y(proj)} stroke="var(--dim)" strokeWidth="2" strokeDasharray="5 4" />
@@ -59,7 +65,7 @@ export function WindowChart({ w: w0, h, from, to, now, points, used, proj, floor
         </>
       )}
       <line x1={nx} x2={nx} y1={T} y2={T + ih} stroke="var(--accent)" />
-      <circle cx={nx} cy={Y(used)} r="4" fill="var(--c1)" stroke="var(--bg)" strokeWidth="2" />
+      <circle cx={nx} cy={Y(used)} r="4" fill={S1} stroke="var(--bg)" strokeWidth="2" />
       <text x={nowLeft ? nx - 8 : nx + 8} y={Y(used) - 8} textAnchor={nowLeft ? 'end' : 'start'} className="vl">{used}% · now {time(now)}</text>
       <text x={L} y={T - 8} className="ax">% used</text>
     </svg>
@@ -118,7 +124,7 @@ export function DayChart({ w: w0, h, bars, fmt, axis, colors, pick, onPick, toda
           acc += s.value
           const y1 = Y(acc)
           const hh = Math.max(0, y0 - y1 - (k ? 1.5 : 0))
-          return hh > 0 ? <rect key={s.key} x={x} y={y1} width={bwi} height={hh} fill={colors[k % colors.length]} rx={k === b.stacks.length - 1 ? 2.5 : 1} /> : null
+          return hh > 0 ? <rect key={s.key} x={x} y={y1} width={bwi} height={hh} className="useg" fill={colors[k % colors.length]} stroke={colors[k % colors.length]} rx={k === b.stacks.length - 1 ? 2.5 : 1} /> : null
         })
         const cy = T + ih + 22
         const cl = cells?.[i]
@@ -156,7 +162,7 @@ function Cells({ x, y, w, cells, label }: { x: number; y: number; w: number; cel
         return (
           <g key={i}>
             <rect x={x0 + i * (cw + 2)} y={y} width={cw} height={9} className="ucell" />
-            <rect x={x0 + i * (cw + 2)} y={y + 9 - hh} width={cw} height={hh} fill={c >= 100 ? 'var(--c2)' : 'var(--c1)'} />
+            <rect x={x0 + i * (cw + 2)} y={y + 9 - hh} width={cw} height={hh} fill={c >= 100 ? S2 : S1} />
           </g>
         )
       })}
@@ -166,14 +172,14 @@ function Cells({ x, y, w, cells, label }: { x: number; y: number; w: number; cel
 }
 
 // Horizontal bars with direct value labels.
-export function HBars({ rows, color = 'var(--c1)', label = 90, fmt }: { rows: Array<[string, number, string?]>; color?: string; label?: number; fmt: (v: number) => string }) {
+export function HBars({ rows, color = S1, label = 90, fmt }: { rows: Array<[string, number, string?]>; color?: string; label?: number; fmt: (v: number) => string }) {
   const mx = Math.max(0, ...rows.map((r) => r[1])) || 1
   return (
     <div className="uhb" style={{ gridTemplateColumns: `${label}px 1fr 64px` }}>
       {rows.map(([k, v, c]) => (
         <div key={k} className="uhr">
           <span className="k" title={k}>{k}</span>
-          <span className="tr"><i style={{ width: `${(v / mx) * 100}%`, background: c ?? color }} /></span>
+          <span className="tr"><i style={{ width: `${(v / mx) * 100}%`, ...sw(c ?? color) }} /></span>
           <span className="v num">{fmt(v)}</span>
         </div>
       ))}
@@ -191,7 +197,7 @@ export function Spark({ values, floorLeft, label }: { values: Array<number | nul
   return (
     <svg className="usp" viewBox={`0 0 ${w} ${h}`} width={w} height={h} role="img" aria-label={label}>
       <line x1="0" x2={w} y1={fy} y2={fy} className="ufl" strokeDasharray="2 3" />
-      {line && <polyline points={line} fill="none" stroke="var(--c1)" strokeWidth="2" />}
+      {line && <polyline points={line} fill="none" stroke={S1} strokeWidth="2" />}
     </svg>
   )
 }
@@ -200,7 +206,7 @@ export function Legend({ items, note }: { items: Array<[string, string, ('box' |
   return (
     <div className="uleg">
       {items.map(([t, c, k]) => (
-        <span key={t} className={k === 'floor' ? 'c-f' : undefined}>{k === 'dash' ? <i className="ln" /> : k === 'floor' ? '┄ ' : <i style={{ background: c }} />}{t}</span>
+        <span key={t} className={k === 'floor' ? 'c-f' : undefined}>{k === 'dash' ? <i className="ln" /> : k === 'floor' ? '┄ ' : <i style={sw(c)} />}{t}</span>
       ))}
       {note && <span className="dim">{note}</span>}
     </div>

@@ -8,7 +8,7 @@ import { useTheme } from '../ui/theme'
 import { useMedia } from '../ui/useMedia'
 import { Deck } from './Mrs'
 import { Analysis } from './UsageAnalysis'
-import { dayTicks, hourTicks, Legend, Spark, WindowChart } from './usageCharts'
+import { dayTicks, hourTicks, Legend, S1, Spark, WindowChart } from './usageCharts'
 import { UsageG } from './UsageGundam'
 
 // Usage page (item_227, board usage.html option C): the account list with burn sparklines
@@ -154,7 +154,7 @@ function WeekChart({ lim, now, days, w, h, short }: { lim: UsageLimit; now: Date
   return <WindowChart w={w} h={h} title={`${lim.account} week`} from={wk.from} to={wk.to} now={now} points={wk.points} used={wk.used} proj={wk.proj} floorLeft={floorOf(lim)} ticks={dayTicks(wk.from, wk.to, short)} fit={short} />
 }
 
-const WIN_LEGEND: Array<[string, string, ('box' | 'dash' | 'floor')?]> = [['used', 'var(--c1)'], ['projected', '', 'dash'], ['floor', '', 'floor']]
+const WIN_LEGEND: Array<[string, string, ('box' | 'dash' | 'floor')?]> = [['used', S1], ['projected', '', 'dash'], ['floor', '', 'floor']]
 
 function WindowPane({ lim, now, days, phone }: { lim: UsageLimit; now: Date; days: Days; phone?: boolean }) {
   if (phone) {

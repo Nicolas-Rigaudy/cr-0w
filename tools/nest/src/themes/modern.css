@@ -67,6 +67,16 @@
   --chart-rest: color-mix(in srgb, var(--accent) 25%, transparent); --chart-rest-line: 0;
 }
 
+/* Series: usage charts, one colour per series (Mocha blue, peach, green, mauve, teal, yellow). */
+:root,
+[data-theme='modern'] {
+  --s1: #89b4fa; --s2: #fab387; --s3: #a6e3a1; --s4: #cba6f7; --s5: #94e2d5; --s6: #f9e2af; --s-other: #7f849c;
+  --s-fill: 1; --s-edge: 0px;
+}
+[data-theme='modern'][data-mode='light'] {
+  --s1: #1e66f5; --s2: #c24e0a; --s3: #2e7d1f; --s4: #8839ef; --s5: #0f7f74; --s6: #a8650d; --s-other: #6c6f85;
+}
+
 /* Light register, from the approved Projects boards (item_328, modern light). */
 [data-theme='modern'][data-mode='light'] {
   --bg: #dce0e8;

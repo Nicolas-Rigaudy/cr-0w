@@ -65,6 +65,15 @@
   --chart-rest: transparent; --chart-rest-line: 1px dashed color-mix(in srgb, var(--fg) 55%, transparent);
 }
 
+/* Series: usage charts as dim bars with a bright edge (colour pick 2026-12-09, option B bars). */
+[data-theme='cyber'] {
+  --s1: #3fb6c8; --s2: #d98a3a; --s3: #9a78e6; --s4: #3fae6a; --s5: #4f86e0; --s6: #d0609c; --s-other: #66767f;
+  --s-fill: 0.33; --s-edge: 1.5px;
+}
+[data-theme='cyber'][data-mode='light'] {
+  --s1: #00788a; --s2: #a85a00; --s3: #6a3fc8; --s4: #1f7a3e; --s5: #2858b8; --s6: #a8306c; --s-other: #6b7c84;
+}
+
 [data-theme='cyber'][data-mode='light'] { --bg-image: repeating-linear-gradient(0deg, rgba(0,120,138,.06) 0 1px, transparent 1px 3px), linear-gradient(rgba(0,120,138,.07) 1px, transparent 1px) 0 0 / 100% 24px;
   --bg: #d9e4e9;
   --fg: #0a1a22;
