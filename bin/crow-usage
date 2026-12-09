@@ -1038,10 +1038,12 @@ def reset_dt(text, now):
     return t.replace(year=now.year + 1) if t < now - dt.timedelta(days=200) else t
 
 
-def limit_rows(rows, policy):
-    """Claude cdx status rows as limits; in_policy is False for an account accounts.yaml does not list."""
+def limit_rows(rows, policy, freshness_limit=crow_lib.QUOTA_FRESHNESS_SECONDS):
+    """Claude cdx status rows as limits; in_policy is False for an account accounts.yaml does not list.
+    freshness (fresh, stale, auth_locked, unknown) and freshness_reason say how far the figures can be trusted."""
     return [{
         "account": r.get("session_name"),
+        **dict(zip(("freshness", "freshness_reason"), crow_lib.quota_freshness(r, limit=freshness_limit))),
         "remaining_5h_pct": r.get("remaining_5h_pct"),
         "reset_5h_at": r.get("reset_5h_at"),
         "remaining_week_pct": r.get("remaining_week_pct"),
@@ -1055,8 +1057,10 @@ def limit_line(lim):
     """One text line per account limit; an account outside the policy is tagged, never read as an error."""
     if not lim.get("in_policy", True):
         return f"{lim['account']:<8} not in policy"
+    fresh = lim.get("freshness")
+    tag = f"  [{fresh}: {lim['freshness_reason']}]" if fresh and fresh != "fresh" else ""
     return (f"{lim['account']:<8} 5h {lim['remaining_5h_pct']}% left (↻ {lim['reset_5h_at']})  "
-            f"week {lim['remaining_week_pct']}% left (↻ {lim['reset_week_at']})")
+            f"week {lim['remaining_week_pct']}% left (↻ {lim['reset_week_at']}){tag}")
 
 
 SAMPLE_FULL_S = 6 * 3600
@@ -1276,7 +1280,8 @@ def build(days):
     hist_dates = [(dt.date.today() - dt.timedelta(days=i)).isoformat() for i in reversed(range(HISTORY_DAYS))]
     history = [{"date": d, **(days.get(d) or store.get(d) or rollup([]))} for d in hist_dates]
     status = run_json(["cdx", "status", "--json"]) or {}
-    limits = burn_rates(limit_rows(status.get("rows", []), crow_lib.policy_names()))
+    limits = burn_rates(limit_rows(status.get("rows", []), crow_lib.policy_names(),
+                                   status.get("quota_freshness_seconds") or crow_lib.QUOTA_FRESHNESS_SECONDS))
     retro_dir = os.path.join(STATE, "retros")
     proposals = os.path.join(retro_dir, "proposals.md")
     pending = 0

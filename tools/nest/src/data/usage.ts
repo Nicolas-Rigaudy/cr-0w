@@ -51,6 +51,9 @@ export interface UsageLimit extends Limit {
   empty_at?: string | null
   // Room left under which dispatch skips the account (accounts.yaml min_room).
   min_room?: number
+  // How far cdx trusts the figures (crow-usage limit_rows): fresh, stale, auth_locked or unknown, with why.
+  freshness?: 'fresh' | 'stale' | 'auth_locked' | 'unknown' | null
+  freshness_reason?: string | null
 }
 
 export interface UsageSession extends Partial<TokenKinds> {

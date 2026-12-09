@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useSource } from '../data/useData'
 import type { UsageData, UsageLimit } from '../data/usage'
-import { cut, floorOf, localDay, periodLabel, resetText, tiles, tok, usd, weekOf, window5h, type Period } from '../data/usageView'
+import { cut, floorOf, freshnessLabel, localDay, periodLabel, resetText, tiles, tok, usd, weekOf, window5h, type Period } from '../data/usageView'
 import { time } from '../format'
 import { Link, useKeepQuery, useQuery, usagePath } from '../router'
 import { useTheme } from '../ui/theme'
@@ -113,9 +113,10 @@ export function UsageView({ data, account, now }: { data: UsageData; account?: s
 function AccountRow({ l, on, days, now }: { l: UsageLimit; on: boolean; days: Days; now: Date }) {
   const wk = weekOf(l, days, now)
   const vals = wk ? wk.points.map(([, v]) => v) : []
+  const fresh = freshnessLabel(l)
   return (
     <Link href={usagePath(l.account)} className={`urow${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined}>
-      <span className="ti"><b>{l.account}</b><span className="sub">5h {pct(l.remaining_5h_pct)} left · wk {pct(l.remaining_week_pct)}</span></span>
+      <span className="ti"><b>{l.account}</b><span className="sub">5h {pct(l.remaining_5h_pct)} left · wk {pct(l.remaining_week_pct)}{fresh ? <span className="dim" title={fresh}> · {fresh}</span> : null}</span></span>
       <span className="usw">
         <Spark values={vals} floorLeft={floorOf(l)} label={`${l.account}: week used ${vals.map((v) => pct(v ?? 0)).join(', ')}`} />
         <span className="dim">{typeof l.burn_5h_pct_per_h === 'number' && l.burn_5h_pct_per_h > 0 ? `${l.burn_5h_pct_per_h}%/h` : 'idle'}</span>
@@ -133,6 +134,7 @@ function Facts({ lim, phone }: { lim: UsageLimit; phone?: boolean }) {
         ['5h left', pct(lim.remaining_5h_pct)], ['Burn', burn], ['Empty at', empty],
         ['Resets', lim.reset_5h_at ? resetText(lim.reset_5h_at, time) : '–'], ['Week left', pct(lim.remaining_week_pct)],
         ['Week resets', lim.reset_week_at ? resetText(lim.reset_week_at, weekReset) : '–'],
+        ['Quota', freshnessLabel(lim) ?? (lim.freshness === 'fresh' ? 'fresh' : '–')],
       ]
   return <dl className="facts">{f.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
 }

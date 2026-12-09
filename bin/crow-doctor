@@ -60,7 +60,9 @@ def quota(default):
         return check("quota", "ok", f"no quota data ({type(e).__name__})")
     uses = [a for a in st["accounts"] if a["policy"] == "use" and a["used_5h_pct"] is not None]
     details = [f"{a['name']}: 5h {a['used_5h_pct']}% week {a['used_week_pct']}% used"
-               + (f", blocked: {a['blocked']}" if a["blocked"] else "") for a in st["accounts"]]
+               + (f", blocked: {a['blocked']}" if a["blocked"] else "")
+               + (f", {a['freshness']}: {a['freshness_reason']}" if a.get("freshness") not in (None, "fresh") else "")
+               for a in st["accounts"]]
     if not uses:
         return check("quota", "ok", "no quota data for the use accounts", details)
     if all(a["blocked"] or a["used_5h_pct"] >= crow_lib.AUTO_FALLBACK_PCT for a in uses):

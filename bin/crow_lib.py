@@ -512,6 +512,87 @@ def fresh_row(row, now):
     return out
 
 
+QUOTA_FRESHNESS_SECONDS = 600  # cdx's default `quota_freshness_seconds` when the envelope does not say
+
+
+def quota_freshness(row, now=None, limit=QUOTA_FRESHNESS_SECONDS):
+    """How far a cdx status row's quota figures can be trusted: (state, reason).
+
+    state is fresh, stale, auth_locked (a live session holds the account, a refresh cannot help) or unknown.
+    cdx's `quota_fresh` / `quota_reason` decide; a cdx without them falls back to the age of `updated_at`
+    against `limit` (cdx `quota_freshness_seconds`). A provider without quota (quota_fresh null) is unknown."""
+    from datetime import datetime
+    if not row:
+        return "unknown", "unknown to cdx"
+    if "quota_fresh" in row:
+        q = row["quota_fresh"]
+        if q is True:
+            return "fresh", None
+        if q is None:
+            return "unknown", "no quota windows"
+        reason = row.get("quota_reason") or "quota unavailable"
+        windows = (row.get("quota_windows") or {}).values()
+        if row.get("active") or any((w or {}).get("reason") == "auth_locked" for w in windows):
+            return "auth_locked", f"{reason}, a live session holds the account"
+        if row.get("remaining_5h_pct") is None and row.get("remaining_week_pct") is None:
+            return "unknown", reason
+        return "stale", reason
+    at = row.get("updated_at")
+    if not at:
+        return "unknown", "no reading time"
+    try:
+        then = datetime.fromisoformat(str(at).replace("Z", "+00:00"))
+        now = now or datetime.now().astimezone()
+        age = (now - then).total_seconds()
+    except (TypeError, ValueError):
+        return "unknown", "no reading time"
+    if age < limit:
+        return "fresh", None
+    reason = f"reading is {int(age // 60)} min old"
+    return ("auth_locked", f"{reason}, a live session holds the account") if row.get("active") else ("stale", reason)
+
+
+def quota_untrusted(row, now=None, limit=QUOTA_FRESHNESS_SECONDS):
+    """Why a pick must not trust this row's figures (stale, or cdx says unavailable), else None.
+    auth_locked is reported, not skipped: the account is in use and its reading cannot be refreshed."""
+    state, reason = quota_freshness(row, now, limit)
+    if state == "stale" or (state == "unknown" and (row or {}).get("quota_fresh") is False):
+        return f"quota {state}: {reason}"
+    return None
+
+
+def status_rows(mode=None):
+    """`cdx status --json` rows by account name plus the envelope's quota_freshness_seconds.
+    mode: None (default probes), "cached" or "fresh" (re-measure stale readings). ({}, limit) when cdx does not answer."""
+    try:
+        out = subprocess.run(["cdx", "status", *([f"--{mode}"] if mode else []), "--json"], check=False,
+                             capture_output=True, text=True, timeout=120 if mode == "fresh" else 30, env=cdx_env()).stdout
+        data = json.loads(out)
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return {}, QUOTA_FRESHNESS_SECONDS
+    rows = {r["session_name"]: r for r in data.get("rows") or [] if r.get("session_name")}
+    return rows, data.get("quota_freshness_seconds") or QUOTA_FRESHNESS_SECONDS
+
+
+def refresh_stale(rows, names, limit=QUOTA_FRESHNESS_SECONDS, fetch=None):
+    """Rows with stale readings of the accounts in `names` re-measured (`cdx status --fresh`).
+    auth_locked accounts are not refreshed. Accounts whose reading turned fresh carry `crow_refreshed: True`.
+    fetch: status_rows stand-in for tests. Returns (rows, limit)."""
+    stale = [n for n in names if quota_untrusted(rows.get(n), limit=limit)]
+    if not stale:
+        return rows, limit
+    new, new_limit = (fetch or status_rows)("fresh")
+    if not new:
+        return rows, limit
+    out = dict(rows)
+    for n, r in new.items():
+        r = dict(r)
+        if n in stale and quota_freshness(r, limit=new_limit)[0] == "fresh":
+            r["crow_refreshed"] = True
+        out[n] = r
+    return out, new_limit
+
+
 def minutes_to(iso, now):
     if not iso:
         return None
@@ -572,7 +653,7 @@ def limit_policy(context, left_min, has_target):
     return "wait", f"day run: reset in {left} but no account is free, waits"
 
 
-def pick_accounts(accts, rows, current, now, scope=None):
+def pick_accounts(accts, rows, current, now, scope=None, limit=QUOTA_FRESHNESS_SECONDS):
     """Every allowed account with its state and the targets crow may pick.
 
     scope (registry scope or `hub`): when any account carries a `scopes` map, an account without a rank
@@ -582,13 +663,18 @@ def pick_accounts(accts, rows, current, now, scope=None):
     accts: crow-accounts json entries; rows: cdx status rows by name. Returns
     {current, current_blocked, accounts[], auto_target, recommended}: auto_target needs no OK
     (policy use, or `fallback: auto` once every use account is blocked or past AUTO_FALLBACK_PCT);
-    recommended is the best unblocked account, ask-first included."""
+    recommended is the best unblocked account, ask-first included.
+    Each account carries freshness / freshness_reason (quota_freshness) and quota_skip: a stale or
+    unavailable reading is never picked (refresh_stale first); auth_locked stays pickable and says so."""
     out = []
     scoped = bool(scope) and any(a.get("scopes") for a in accts)
     for a in accts:
         if a["policy"] == "never":
             continue
-        row = fresh_row(rows.get(a["name"]), now)
+        raw = rows.get(a["name"])
+        fresh_state, fresh_why = quota_freshness(raw, now, limit) if raw else (None, None)
+        quota_skip = quota_untrusted(raw, now, limit) if raw else None
+        row = fresh_row(raw, now)
         rank, skip = 0, None
         left = min((row or {}).get("remaining_5h_pct") or 0, (row or {}).get("remaining_week_pct") or 0)
         if scoped:
@@ -604,6 +690,8 @@ def pick_accounts(accts, rows, current, now, scope=None):
             skip = f"{left}% left, under the {floor}% minimum"
         out.append({"name": a["name"], "policy": a["policy"], "fallback": a.get("fallback"),
                     "priority": a.get("priority") or 0, "rank": rank, "scope_skip": skip,
+                    "freshness": fresh_state, "freshness_reason": fresh_why, "quota_skip": quota_skip,
+                    "refreshed": bool((raw or {}).get("crow_refreshed")),
                     "current": a["name"] == current,
                     "blocked": hard_block(row) or cap_block(a, row, now),
                     "used_5h_pct": used_pct(row, "remaining_5h_pct"), "used_week_pct": used_pct(row, "remaining_week_pct"),
@@ -615,7 +703,7 @@ def pick_accounts(accts, rows, current, now, scope=None):
     uses_spent = all(a["blocked"] or (a["used_5h_pct"] or 0) >= AUTO_FALLBACK_PCT for a in uses)
     for a in out:
         a["auto_ok"] = a["policy"] == "use" or (a["fallback"] == "auto" and a["policy"] == "ask-first" and uses_spent)
-    usable = [a for a in out if not a["blocked"] and not a["current"] and not a["scope_skip"]]
+    usable = [a for a in out if not a["blocked"] and not a["current"] and not a["scope_skip"] and not a["quota_skip"]]
     usable.sort(key=lambda a: (a["policy"] != "use", a["rank"], not a["auto_ok"], -a["priority"],
                                -min(a["remaining_5h_pct"] or 0, a["remaining_week_pct"] or 0)))
     cur = next((a for a in out if a["current"]), None)
@@ -639,19 +727,18 @@ def policy_names(path=None):
 
 
 def account_state(current=None, cached=False, scope=None):
-    """pick_accounts on live data: crow-accounts json and `cdx status` (--cached for hooks)."""
+    """pick_accounts on live data: crow-accounts json and `cdx status` (--cached for hooks).
+    Live reads re-measure the allowed accounts whose reading is stale (refresh_stale); cached reads
+    never probe, so a stale account there is skipped with its reason."""
     from datetime import datetime
     bin_dir = os.path.dirname(os.path.realpath(__file__))
     accts = json.loads(subprocess.run([os.path.join(bin_dir, "crow-accounts"), "json"], check=False, capture_output=True,
                                       text=True, timeout=30).stdout)
     current = current or os.environ.get("CDX_SESSION_NAME") or os.environ.get("CROW_SESSION_ACCOUNT") or os.environ.get("CROW_ACCOUNT") or accts.get("default")
-    try:
-        out = subprocess.run(["cdx", "status", *(["--cached"] if cached else []), "--json"], check=False,
-                             capture_output=True, text=True, timeout=30, env=cdx_env()).stdout
-        rows = {r["session_name"]: r for r in json.loads(out).get("rows") or [] if r.get("session_name")}
-    except (OSError, ValueError, subprocess.TimeoutExpired):
-        rows = {}
-    return pick_accounts(accts["accounts"], rows, current, datetime.now().astimezone(), scope)
+    rows, limit = status_rows("cached" if cached else None)
+    if not cached:
+        rows, limit = refresh_stale(rows, [a["name"] for a in accts["accounts"] if a["policy"] != "never"], limit)
+    return pick_accounts(accts["accounts"], rows, current, datetime.now().astimezone(), scope, limit)
 
 
 def room(a):
@@ -675,7 +762,7 @@ def launch_pick(state, busy, default):
     scope rank or cdx priority."""
     skipped, ok = [], []
     for a in state["accounts"]:
-        why = a["blocked"] or a.get("scope_skip")
+        why = a["blocked"] or a.get("scope_skip") or a.get("quota_skip")
         if not why and a["policy"] == "use" and (a["used_5h_pct"] or 0) >= NEARLY_OUT_PCT:
             why = f"5h {a['used_5h_pct']}% used"
         (skipped.append({"name": a["name"], "why": why}) if why else ok.append(a))
@@ -696,8 +783,18 @@ def launch_pick(state, busy, default):
             (PICK_FACTORS[i] for i, (x, y) in enumerate(zip(parts(top), parts(nxt))) if x != y), "name")
     return {"account": top and top["name"], "ask": bool(top and not top["auto_ok"]),
             "busy": bool(top and top["name"] in busy), "room": top and room(top), "factor": factor,
+            "quota_note": top and pick_quota_note(top),
             "skipped": skipped + [{"name": n, "why": "live session"} for n in sorted(busy)
                                   if top and n != top["name"] and any(a["name"] == n for a in ok)]}
+
+
+def pick_quota_note(a):
+    """What the `crow: using` line says about the quota reading a pick relied on, else None (fresh)."""
+    if a.get("refreshed"):
+        return "quota refreshed before the pick"
+    if a.get("freshness") in ("auth_locked", "stale") and a.get("freshness_reason"):
+        return f"quota {a['freshness']}: {a['freshness_reason']}"
+    return None
 
 
 def live_sessions():

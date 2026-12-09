@@ -1411,11 +1411,16 @@ def pick_account(a):
             # ranks in accounts.yaml: the scope pick, as for an interactive launch (policy use only, no asking)
             p = crow_lib.launch_pick(st, set(), ACCOUNT)
             if p["account"] and not p["ask"]:
-                if p["account"] != ACCOUNT:
-                    print(f"crow: dispatching on {p['account']} (scope {scope}, decided by {p['factor']})", file=sys.stderr)
+                note = f"; {p['quota_note']}" if p.get("quota_note") else ""
+                if p["account"] != ACCOUNT or note:
+                    print(f"crow: dispatching on {p['account']} (scope {scope}, decided by {p['factor']}{note})", file=sys.stderr)
                 return p["account"]
     except Exception:  # no usable account data: dispatch as before, cdx still refuses a blocked account
         return ACCOUNT
+    cur = next((x for x in st["accounts"] if x["current"]), None)
+    if cur and not st["current_blocked"] and (cur.get("quota_skip") or crow_lib.pick_quota_note(cur)):
+        # the default account stays the target; say which reading that relies on (cdx still refuses a spent account)
+        print(f"crow: dispatching on {ACCOUNT} ({cur.get('quota_skip') or crow_lib.pick_quota_note(cur)})", file=sys.stderr)
     if not st["current_blocked"]:
         return ACCOUNT
     if st["auto_target"]:

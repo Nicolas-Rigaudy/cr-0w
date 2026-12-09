@@ -174,6 +174,14 @@ export function resetAt(s: string | null | undefined, now = new Date()): Date | 
 
 export const resetText = (s: string | null | undefined, fmt: (d: Date) => string) => { const d = resetAt(s); return d ? fmt(d) : '–' }
 
+// Quota freshness label for an account (item_342): null when cdx trusts the figures (or says nothing),
+// else the state and its reason, e.g. "stale: 5h measurement is 12 min old".
+export function freshnessLabel(l: Pick<UsageLimit, 'freshness' | 'freshness_reason'>): string | null {
+  if (!l.freshness || l.freshness === 'fresh') return null
+  const state = l.freshness === 'auth_locked' ? 'auth locked' : l.freshness
+  return l.freshness_reason ? `${state}: ${l.freshness_reason}` : state
+}
+
 // The 5h window of an account: start, reset, used now and used at reset at the current burn.
 export interface Window { from: Date; to: Date; used: number; proj: number | null }
 export function window5h(l: UsageLimit, now: Date): Window | null {

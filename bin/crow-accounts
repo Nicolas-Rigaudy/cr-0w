@@ -94,15 +94,6 @@ def find(cfg, name):
     return next((a for a in accounts(cfg) if a["name"] == name), None)
 
 
-def status_rows():
-    """cdx status rows by account name; empty when cdx does not answer."""
-    try:
-        r = subprocess.run(["cdx", "status", "--json"], capture_output=True, text=True, timeout=30, env=crow_lib.cdx_env())
-        return {x["session_name"]: x for x in json.loads(r.stdout).get("rows") or [] if x.get("session_name")}
-    except (OSError, ValueError, subprocess.TimeoutExpired):
-        return {}
-
-
 def ask(question):
     """y/N on the terminal; False without one."""
     try:
@@ -117,14 +108,15 @@ def ask(question):
 def pick(cfg, on_busy, scope=None, provider=None):
     from datetime import datetime
     default = cfg.get("default")
-    rows = status_rows()
+    rows, limit = crow_lib.status_rows()
     accts, other = accounts(cfg), []
     if provider:
         runs = {a["name"]: crow_lib.provider_of(a["name"], list(rows.values())) for a in accts}
         other = [{"name": a["name"], "why": f"runs {runs[a['name']]}"} for a in accts
                  if runs[a["name"]] != provider and a["policy"] != "never"]
         accts = [a for a in accts if runs[a["name"]] == provider]
-    st = crow_lib.pick_accounts(accts, rows, None, datetime.now().astimezone(), scope)
+    rows, limit = crow_lib.refresh_stale(rows, [a["name"] for a in accts if a["policy"] != "never"], limit)
+    st = crow_lib.pick_accounts(accts, rows, None, datetime.now().astimezone(), scope, limit)
     live = crow_lib.live_sessions()
     if on_busy == "fail":  # cdx refuses a second session without a terminal: a live account is no candidate
         other += [{"name": a["name"], "why": "live session"} for a in st["accounts"] if a["name"] in live]
@@ -140,8 +132,9 @@ def pick(cfg, on_busy, scope=None, provider=None):
     if p["ask"] and not (on_busy == "ask" and ask(f"crow: use ask-first account '{name}' ({p['room']}% left; {skipped})?")):
         sys.exit(f"crow: only ask-first account '{name}' is free ({p['room']}% left; {skipped}). "
                  f"With the owner's OK: CROW_ACCOUNT={name} crow ...")
-    if name != default or p["busy"] or scope:
+    if name != default or p["busy"] or scope or p.get("quota_note"):
         also = "; already has a live session" if p["busy"] else ""
+        also += f"; {p['quota_note']}" if p.get("quota_note") else ""
         sc = f", scope {scope}" if scope else ""
         print(f"crow: using '{name}' ({p['room']}% left{also}; decided by {p['factor']}{sc}; {skipped})", file=sys.stderr)
     print(name)

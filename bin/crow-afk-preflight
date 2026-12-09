@@ -41,7 +41,7 @@ if docker info >/dev/null 2>&1; then
 else warn "docker unavailable: jobs needing a database will pause"; fi
 command -v gh >/dev/null && { gh auth status >/dev/null 2>&1 && ok "gh logged in" || warn "gh not logged in"; }
 command -v glab >/dev/null && { glab auth status >/dev/null 2>&1 && ok "glab logged in" || warn "glab not logged in"; }
-command -v cdx >/dev/null && { echo "Accounts"; cdx status 2>/dev/null | grep -E '^\S+\s+(enabled|disabled)' | sed 's/^/        /'; }
+command -v cdx >/dev/null && { echo "Accounts (stale quota re-measured)"; cdx status --fresh 2>/dev/null | grep -E '^\S+\s+(enabled|disabled)' | sed 's/^/        /'; }
 
 here="$(dirname "$(readlink -f "$0")")"  # before any cd: $0 may be relative
 registry="${CROW_HOME:-$here/..}/local/projects.yaml"
