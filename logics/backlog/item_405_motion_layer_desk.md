@@ -21,6 +21,8 @@
 # Scope
 - In:
   - Map each picked effect to its real Desk signal, mock the screen first, then build.
+  - Motion level **live** (ask 20261209-003826-325b02). The Lab page mock is not Desk (owner: "random boxes put together"): read `tools/nest/src/screens/Desk*.tsx`, keep its layout and components, add motion only.
+  - Step 1 is an annotated 2D sketch (real Desk screenshot + pins: effect -> block -> signal), posted as a crow ask. Build only after the OK.
 - Out:
   - Inbox and other screens.
 
