@@ -3,10 +3,9 @@ import { time } from '../format'
 import { cellsLabel, dow, niceMax, type Bar } from '../data/usageView'
 
 // Usage charts (item_227, board usage.html C): labelled axes, a legend under each chart,
-// the floor line, the projection dashed, direct value labels. Colours are the theme's --s1..--s6;
-// gundam still sets --c1..--c4 until its redo, so --cN wins where it is defined.
+// the floor line, the projection dashed, direct value labels. Colours are the theme's --s1..--s6.
 
-export const COLORS = [1, 2, 3, 4, 5, 6].map((i) => `var(--c${i <= 4 ? i : i - 4}, var(--s${i}))`)
+export const COLORS = [1, 2, 3, 4, 5, 6].map((i) => `var(--s${i})`)
 export const S1 = COLORS[0]
 export const S2 = COLORS[1]
 export const S3 = COLORS[2]

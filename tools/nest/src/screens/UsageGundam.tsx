@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { CostDay, UsageData, UsageLimit, UsageSession } from '../data/usage'
 import {
   bars, bySession, cachePct, cellsLabel, cut, dayLimits, dayShort, dow, floorOf, limitAccounts, localDay, modelName, modelsOf, niceMax,
@@ -294,11 +294,19 @@ function GAnalysis({ data, lim, now, period, setPeriod, phone }: { data: UsageDa
   )
 }
 
-// Stack k is drawn as: hatch, outline, solid soft, dotted.
-const SWATCH = ['h', 'o', 's', 'd']
+// Stack k takes series colour k (--s1..--s6, then --s-other), drawn as lit cells:
+// a dim tint with a 1 px outline in the tone (req_085 round E).
+const sc = (k: number) => (k < 6 ? `var(--s${k + 1})` : 'var(--s-other)')
 
-function Swatch({ k }: { k: string }) {
-  return <i className={`ug-sw ${k}`} />
+function Swatch({ k }: { k: number }) {
+  return <i className="ug-sw" style={{ ['--sc' as string]: sc(k) }} />
+}
+
+// The value of one cell: the smallest 1-2-5 step that keeps a cell at least 12 px tall.
+function cellOf(mx: number, ih: number): number {
+  const min = (12 * mx) / Math.max(1, ih)
+  const e = 10 ** Math.floor(Math.log10(min || 1))
+  return [1, 2, 5, 10].map((m) => m * e).find((c) => c >= min) ?? 10 * e
 }
 
 function PerDay({ days, lim, limits, unit, now, phone }: { days: Days; lim?: UsageLimit; limits: UsageLimit[]; unit: Unit; now: Date; phone?: boolean }) {
@@ -314,7 +322,7 @@ function PerDay({ days, lim, limits, unit, now, phone }: { days: Days; lim?: Usa
   return (
     <>
       <div className="ug-leg">
-        {names.map((n, k) => <span key={n}><Swatch k={SWATCH[k % SWATCH.length]} />{n}</span>)}
+        {names.map((n, k) => <span key={n}><Swatch k={k} />{n}</span>)}
         {cells && <><span><i className="ug-bl full" />{phone ? 'full 5h' : 'full 5h window'}</span><span><i className="ug-bl" />{phone ? 'partial' : 'partial window'}</span></>}
         {unit === 'lim' && <span className="dim">100% = one account-week</span>}
       </div>
@@ -339,42 +347,45 @@ function DayFoot({ d, account }: { d: CostDay; account?: string }) {
   )
 }
 
-// Per day bars: stacks drawn hatch then outline, value labels, today in the accent with
-// reticle corners, the 5h windows as square blips under each day.
+// Per day bars: stacks as lit cells in the series colours, a tick ruler on the value axis,
+// value labels, today in the accent with reticle corners, the 5h windows as square blips.
 function GBars({ w: w0, h, bars: bs, fmt, pick, onPick, today, cells, fit }: {
   w: number; h: number; bars: Bar[]; fmt: (v: number) => string; pick: number; onPick: (i: number) => void; today: string
   cells?: Array<number[] | null | undefined>; fit?: boolean
 }) {
   const [ref, w] = useFit(w0, fit)
-  const hid = `ugh${useId().replace(/[^a-zA-Z0-9]/g, '')}`
   const C = cells ? 18 : 0
   const L = 48, R = 10, T = 24, B = 24 + C, iw = w - L - R, ih = h - T - B
   const mx = niceMax(1.12 * Math.max(0, ...bs.map((b) => b.total)))
   const bw = iw / Math.max(1, bs.length)
   const Y = (v: number) => T + ih * (1 - v / mx)
+  const cell = cellOf(mx, ih)
   const top = bs.reduce((m, b, i) => (b.total > (bs[m]?.total ?? -1) ? i : m), 0)
   const few = bs.length <= 10 && bw >= 36
   const step = bs.length > 14 ? Math.ceil(bs.length / 10) : 1
   return (
     <svg ref={ref} className="ug-ch ug-bars" viewBox={`0 0 ${w} ${h}`} height={fit ? h : undefined} role="img" aria-label={`per day, ${bs.length} days`}>
-      <defs>
-        <pattern id={hid} patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" className="hl" /></pattern>
-      </defs>
-      {[0, 0.5, 1].map((f) => <g key={f}><line x1={L} x2={w - R} y1={Y(mx * f)} y2={Y(mx * f)} className="gr" /><text x={L - 8} y={Y(mx * f) + 4} textAnchor="end">{fmt(mx * f)}</text></g>)}
+      {[0, 0.5, 1].map((f) => <g key={f}><line x1={L} x2={w - R} y1={Y(mx * f)} y2={Y(mx * f)} className="gr" /><text x={L - 10} y={Y(mx * f) + 4} textAnchor="end">{fmt(mx * f)}</text></g>)}
+      <line x1={L} x2={L} y1={Y(mx)} y2={Y(0)} className="ax" />
+      {[0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1].map((f) => <line key={f} x1={f % 0.5 === 0 ? L - 6 : L - 3} x2={L} y1={Y(mx * f)} y2={Y(mx * f)} className="tk" />)}
       <line x1={L} x2={w - R} y1={Y(0)} y2={Y(0)} className="ax" />
       {bs.map((b, i) => {
         const bwi = Math.min(48, bw * 0.55)
         const x = L + i * bw + (bw - bwi) / 2
         const isToday = b.date === today
+        // Cells are rounded on the running total, so the stack top matches the bar value.
         let acc = 0
-        const parts = b.stacks.map((s, k) => {
-          const y0 = Y(acc)
+        let n = 0
+        const parts = b.stacks.flatMap((s, k) => {
           acc += s.value
-          const hh = Math.max(0, y0 - Y(acc) - (k ? 2 : 0))
-          const kind = SWATCH[k % SWATCH.length]
-          return hh > 0.5 ? <rect key={s.key} x={x} y={Y(acc)} width={bwi} height={hh} className={`st ${kind}`} fill={kind === 'h' ? `url(#${hid})` : undefined} /> : null
+          const c = Math.max(0, Math.round(acc / cell) - n)
+          const out = Array.from({ length: c }, (_, j) => (
+            <rect key={`${s.key}-${j}`} x={x + 0.5} y={Y((n + j + 1) * cell) + 1.5} width={bwi - 1} height={Math.max(1, Y(0) - Y(cell) - 2)} className="st" style={{ ['--sc' as string]: sc(k) }} />
+          ))
+          n += c
+          return out
         })
-        const yt = Y(b.total)
+        const yt = n > 0 ? Math.min(Y(b.total), Y(n * cell)) : Y(b.total)
         const r = 8, g = 5
         return (
           <g key={b.date} className={`ug-bar${isToday ? ' today' : ''}${i === pick ? ' pk' : ''}`} onMouseEnter={() => onPick(i)} onClick={() => onPick(i)}>

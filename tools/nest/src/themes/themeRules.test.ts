@@ -73,17 +73,12 @@ function themeTokens(theme: string, mode: 'dark' | 'light'): Tokens {
   return { ...base, ...own, ...light }
 }
 
-// Series tokens: --s1..--s6 and --s-other. Gundam still maps --c1..--c4 on .usage until its palette redo.
-function seriesOf(theme: string, tk: Tokens): string[] {
-  if (theme === 'gundam') {
-    const u = tokensFor(cssOf('gundam'), ["[data-theme='gundam'] .usage"])
-    return ['--c1', '--c2', '--c3', '--c4'].filter((k) => u[k]).map((k) => resolve(tk, u[k]))
-  }
+// Series tokens: --s1..--s6 and --s-other.
+function seriesOf(_theme: string, tk: Tokens): string[] {
   return ['--s1', '--s2', '--s3', '--s4', '--s5', '--s6', '--s-other'].map((k) => resolve(tk, `var(${k})`))
 }
 
-// Gundam's palette is being redone separately (req_085 gundam redo): its misses are printed, not enforced.
-const KNOWN_SKIP = new Set<string>(['gundam'])
+const KNOWN_SKIP = new Set<string>()
 
 describe('theme contrast', () => {
   for (const theme of THEMES) for (const mode of ['dark', 'light'] as const) {
