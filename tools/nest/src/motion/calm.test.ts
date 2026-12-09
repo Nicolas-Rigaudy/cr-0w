@@ -5,8 +5,11 @@ async function load(stored: string | null, reduced = false) {
   vi.resetModules()
   const store = new Map<string, string>(stored ? [['nest.motion', stored]] : [])
   vi.stubGlobal('window', {})
+  vi.stubGlobal('document', { documentElement: { animate: () => null, dataset: {} }, addEventListener: () => {} })
   vi.stubGlobal('location', { search: '', reload: vi.fn() })
   vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) })
+  vi.stubGlobal('addEventListener', () => {})
+  vi.stubGlobal('MutationObserver', class { observe() {} disconnect() {} })
   vi.stubGlobal('matchMedia', () => ({ matches: reduced }))
   return { m: await import('./system'), store }
 }
@@ -20,9 +23,14 @@ describe('calm mode', () => {
     expect(m.motionChoice()).toBe('calm')
   })
 
-  it('is not offered on a browser without motion', async () => {
+  it('is on by default', async () => {
     const { m } = await load(null)
     expect(m.motionChoice()).toBe(null)
+    expect(m.motionOn()).toBe(true)
+  })
+
+  it('stays off when the system asks for reduced motion', async () => {
+    const { m } = await load(null, true)
     expect(m.motionOn()).toBe(false)
   })
 

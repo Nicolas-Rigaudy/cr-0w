@@ -3,7 +3,6 @@ import { errorLines, HOME, movePage, pendingCount, togglePage } from '../data/se
 import type { SettingsControl, SettingsView } from '../data/useSettings'
 import { Link } from '../router'
 import { MODES } from '../ui/theme'
-import { motionChoice } from '../motion/system'
 import { barText, href, motionHint, motionKey, MOTION_KEYS, pickMotion, LATER, MODE_HINTS, PAGE_HINTS, pageLabel, paneDirty, PANES, title, type PaneKey } from './Settings'
 
 // Settings in the gundam theme (item_304, design-system/settings): a Panes plate and the pane
@@ -73,11 +72,9 @@ function Look({ v, ctl, phone }: P & { phone?: boolean }) {
         <Row label="Hero" sub="What sits at the top of Home" chg={d.hero !== b.hero}>
           <Seg label="Hero" keys={known.heroes} on={d.hero} pick={(h) => ctl.edit((x) => ({ ...x, hero: h }))} />
         </Row>
-        {motionChoice() && (
-          <Row label="Motion" sub={motionHint(motionKey())}>
-            <Seg label="Motion" keys={MOTION_KEYS} on={motionKey()} pick={pickMotion} />
-          </Row>
-        )}
+        <Row label="Motion" sub={motionHint(motionKey())}>
+          <Seg label="Motion" keys={MOTION_KEYS} on={motionKey()} pick={pickMotion} />
+        </Row>
       </div>
     </>
   )

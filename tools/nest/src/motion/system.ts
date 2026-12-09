@@ -20,13 +20,13 @@ type Th = 'gundam' | 'cyber' | 'modern'
 // How long the old page takes to leave, per theme (matches the leave keyframes in system.css).
 const LEAVE: Record<Th, number> = { gundam: 320, cyber: 260, modern: 220 }
 
-// This browser's motion choice: 'preview' (on), 'calm' (off, set in Settings), or none (off, not offered).
+// This browser's motion choice: 'calm' (off, set in Settings), 'preview' or none (on, the default).
 export type MotionChoice = 'preview' | 'calm' | null
 function readChoice(): MotionChoice {
   try {
     const q = new URLSearchParams(location.search).get('motion')
     if (q === 'preview') localStorage.setItem(KEY, 'preview')
-    else if (q === 'off') localStorage.removeItem(KEY)
+    else if (q === 'off') localStorage.setItem(KEY, 'calm')
     const v = localStorage.getItem(KEY)
     return v === 'preview' || v === 'calm' ? v : null
   } catch { return null }
@@ -34,7 +34,8 @@ function readChoice(): MotionChoice {
 
 const choice: MotionChoice = typeof window !== 'undefined' ? readChoice() : null
 export const reducedMotion = () => typeof window !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
-const on = choice === 'preview' && !reducedMotion()
+// On by default where the browser can animate (not in a test DOM), unless calm or reduced motion.
+const on = typeof document !== 'undefined' && typeof document.documentElement.animate === 'function' && choice !== 'calm' && !reducedMotion()
 if (on) document.documentElement.dataset.motion = 'preview'
 export const motionOn = () => on
 export const motionChoice = () => choice

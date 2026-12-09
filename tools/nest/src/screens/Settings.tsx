@@ -168,22 +168,18 @@ function Look({ v, ctl }: { v: SettingsView; ctl: SettingsControl }) {
           </span>
         </SettingRow>
       </div>
-      {motionChoice() && (
-        <>
-          <div className="set-sl">Motion</div>
-          <div className="set-card">
-            <SettingRow label="Motion" hint={motionHint(motionKey())}>
-              <span className="seg set-seg" role="group" aria-label="Motion">
-                {MOTION_KEYS.map((k) => (
-                  <button key={k} type="button" className={motionKey() === k ? 'on' : ''} aria-pressed={motionKey() === k} onClick={() => pickMotion(k)}>
-                    {title(k)}
-                  </button>
-                ))}
-              </span>
-            </SettingRow>
-          </div>
-        </>
-      )}
+      <div className="set-sl">Motion</div>
+      <div className="set-card">
+        <SettingRow label="Motion" hint={motionHint(motionKey())}>
+          <span className="seg set-seg" role="group" aria-label="Motion">
+            {MOTION_KEYS.map((k) => (
+              <button key={k} type="button" className={motionKey() === k ? 'on' : ''} aria-pressed={motionKey() === k} onClick={() => pickMotion(k)}>
+                {title(k)}
+              </button>
+            ))}
+          </span>
+        </SettingRow>
+      </div>
     </>
   )
 }
