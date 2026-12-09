@@ -63,6 +63,7 @@ runbooks:
   - codex-download-relay
   - desktop-apps-hang
   - dispatch-background-runs
+  - hub-events
   - install-and-update
   - interrupted-sessions
   - jira-sprint
