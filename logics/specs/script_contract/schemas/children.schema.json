@@ -1,0 +1,48 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "crow/scripts/children.schema.json",
+ "title": "children",
+ "description": "crow-children json: the shared registry of child sessions (hand-offs) and background runs (dispatches) of every chat, newest first, live and finished of the last 7 days (item_411).",
+ "type": "object",
+ "required": [
+  "schema",
+  "live",
+  "children"
+ ],
+ "properties": {
+  "schema": {
+   "const": 1
+  },
+  "live": {
+   "type": "integer"
+  },
+  "children": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "kind",
+     "project",
+     "parent",
+     "task",
+     "end_state",
+     "account",
+     "state",
+     "live",
+     "last_event",
+     "created_at",
+     "updated_at"
+    ],
+    "properties": {
+     "kind": {
+      "enum": ["session", "run"]
+     },
+     "live": {
+      "type": "boolean"
+     }
+    }
+   }
+  }
+ }
+}

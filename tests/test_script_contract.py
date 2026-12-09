@@ -19,7 +19,7 @@ from schema_lite import Validator
 SPEC = REPO / "logics" / "specs" / "script_contract"
 SCHEMAS = SPEC / "schemas"
 FIX = SPEC / "fixtures"
-PAYLOADS = ["accounts", "checks", "mrs", "portfolio", "ready", "registry", "runs", "sessions", "today", "usage", "usage_summary"]
+PAYLOADS = ["accounts", "checks", "children", "mrs", "portfolio", "ready", "registry", "runs", "sessions", "today", "usage", "usage_summary"]
 
 STATUS = {"rows": [
     {"session_name": "main", "provider": "claude", "remaining_5h_pct": 80, "reset_5h_at": "Jan 1 12:00",

@@ -10,7 +10,7 @@ skill_lists: []
 runbooks: [core-service, mission-e2e-scratch]
 claude_hooks: []
 git_hooks: []
-core_sections: [sessions, dispatch, usage, projects, accounts, ready, portfolio, jobs]
+core_sections: [sessions, dispatch, usage, projects, accounts, ready, portfolio, jobs, children]
 core_routes:
   - GET /api/asks/{id}
   - POST /api/asks/{id}/answer

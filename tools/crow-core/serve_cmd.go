@@ -93,7 +93,7 @@ func serve(env mission.Env, cfg config.Config, stdout io.Writer) error {
 	defer stopBg()
 	go srv.Run(bg)
 	go srv.WatchButler(bg) // notices of the work the butler started (item_255)
-	var feed func() error // the hub event feed after every tick (item_337)
+	var feed func() error  // the hub event feed after every tick (item_337)
 	if hf, err := newHubFeed(cfg.Home, os.Getenv); err != nil {
 		log.Printf("hub feed off: %v", err)
 	} else if !hubFeedOff(os.Getenv) {
@@ -146,6 +146,7 @@ func startTicker(ctx context.Context, srv *api.Server, env mission.Env, engine s
 		after:   func(mission.TickReport) { go srv.Refresh("dispatch") },
 		observe: srv.ObserveOps,
 		feed:    feed,
+		settle:  func() { go srv.Refresh("children") }, // a finished child shows done within one tick (item_411)
 		logf:    log.Printf,
 	}
 	srv.SetKick(func() { go t.kick(ctx) })
@@ -223,6 +224,7 @@ var scripts = []script{
 	{"portfolio", 30 * time.Second, nil, []string{"crow-portfolio", "json"}},
 	{"accounts", 10 * time.Second, nil, []string{"crow-accounts", "json"}},
 	{"ready", 30 * time.Second, nil, []string{"crow-ready", "json"}},
+	{"children", 20 * time.Second, nil, []string{"crow-children", "json"}},
 }
 
 // costAudit feeds GET /api/usage: 35 days cover the M period.

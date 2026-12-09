@@ -28,6 +28,8 @@ scripts:
   - crow-open
   - crow-pending
   - crow_pending.py
+  - crow-children
+  - crow_children.py
   - crow_receipts.py
   - crow-project
   - crow-prompt

@@ -215,3 +215,17 @@ def test_over_cap_drops_max_parallel_and_keeps_the_cwd_guard(fake, capsys, monke
     with pytest.raises(SystemExit):
         cr.dispatch(args(over_cap=True, kind="task", permission=None))
     assert "cwd_busy" in capsys.readouterr().out
+
+
+# item_411 AC1: a dispatch appears in the children registry with its parent, task and end state.
+def test_dispatch_registers_a_child_with_parent_task_and_end_state(fake, capsys, monkeypatch):
+    monkeypatch.setattr(crow_lib, "ensure_mission", lambda *a: "20261209-demo")
+    monkeypatch.setenv("CROW_PARENT", "hub@42")
+    brief = fake.tmp / "brief.md"
+    brief.write_text("\n# Build the widget\n\nDetails.\n")
+    cr.dispatch(args(mission=None, json=False, kind="task", permission=None, prompt_file=str(brief),
+                     logics="item_9", end_state="Commits on a branch."))
+    (kid,) = json.loads((fake.tmp / "state" / "children.json").read_text())["children"].values()
+    assert kid["id"] == "abcdef0123456789" and kid["kind"] == "run" and kid["parent"] == "hub@42"
+    assert kid["task"] == "Build the widget" and kid["end_state"] == "Commits on a branch."
+    assert kid["logics"] == "item_9" and kid["account"] == "acct"

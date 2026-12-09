@@ -17,6 +17,7 @@
 # See
 #   crow deck [--theme t] control room: 5 tabs, 4 themes (? for keys); alias crow watch
 #   crow runs [--all]    background runs: status, task, commits so far
+#   crow children [--all] [--json]   child sessions and runs of every chat: parent, task, end state, state
 #   crow runs sessions [...]   sessions cut off by a usage limit (see crow-sessions)
 #   crow ls              list registered projects
 #   crow json            agents as JSON (for widgets)
@@ -251,7 +252,8 @@ case "$cmd" in
             pick_account "$(project_scope "$1")"
             # Headless: a session that exits at once prints a JSON error line (exit status, last pane lines).
             rc=0
-            line=$(python3 "$CROW_ENGINE/bin/crow_term.py" open --title "crow · $1 · $CROW_ACCOUNT" --set CROW_ACCOUNT="$CROW_ACCOUNT" \
+            child_set=(); [[ -n "${CROW_CHILD_ID:-}" ]] && child_set=(--set CROW_CHILD_ID="$CROW_CHILD_ID")
+            line=$(python3 "$CROW_ENGINE/bin/crow_term.py" open --title "crow · $1 · $CROW_ACCOUNT" --set CROW_ACCOUNT="$CROW_ACCOUNT" ${child_set[@]+"${child_set[@]}"} \
                    -- "$CROW_ENGINE/bin/crow" open ${model[@]+"${model[@]}"} --on-busy "$on_busy" "$@") || rc=$?
             if [[ $rc -ne 0 ]]; then
               [[ "$line" == "{"* ]] && printf '%s\n' "$line"
@@ -275,7 +277,14 @@ case "$cmd" in
             pick_account "$(project_scope "$1")"
             task="$("$CROW_ENGINE/bin/crow-project" handoff --for-cdx "$@")"
             end=""; prev=""; for a in "$@"; do [[ "$prev" == --end-state ]] && end="$a"; [[ "$a" == --end-state=* ]] && end="${a#--end-state=}"; prev="$a"; done
-            CROW_ACCOUNT="$CROW_ACCOUNT" CROW_ACCOUNT_PICKED=1 exec "$CROW_ENGINE/bin/crow" term ${model[@]+"${model[@]}"} --on-busy "$on_busy" "$1" --task "$task" --end-state "$end" ;;
+            raw=""; prev=""; for a in "$@"; do [[ "$prev" == --task ]] && raw="$a"; [[ "$a" == --task=* ]] && raw="${a#--task=}"; prev="$a"; done
+            # Shared registry of children (item_411): the session carries CROW_CHILD_ID so its state can be found.
+            child="$("$CROW_ENGINE/bin/crow-children" add --kind session --project "$1" --task "${raw:-$task}" \
+                      --end-state "$end" --account "$CROW_ACCOUNT" 2>/dev/null)" || child=""
+            rc=0
+            CROW_CHILD_ID="$child" CROW_ACCOUNT="$CROW_ACCOUNT" CROW_ACCOUNT_PICKED=1 "$CROW_ENGINE/bin/crow" term ${model[@]+"${model[@]}"} --on-busy "$on_busy" "$1" --task "$task" --end-state "$end" || rc=$?
+            [[ $rc -ne 0 && -n "$child" ]] && "$CROW_ENGINE/bin/crow-children" drop --id "$child" >/dev/null 2>&1
+            exit "$rc" ;;
   ls)       python3 -c "
 import yaml
 for p in yaml.safe_load(open('$REGISTRY'))['projects']:
@@ -294,6 +303,7 @@ for p in yaml.safe_load(open('$REGISTRY'))['projects']:
             esac ;;
   lock)     exec "$CROW_ENGINE/bin/crow-routine" lock "$@" ;;
   dispatch) exec "$CROW_ENGINE/bin/crow-runs" dispatch "$@" ;;
+  children) exec "$CROW_ENGINE/bin/crow-children" list "$@" ;;
   json)     exec "$CROW_ENGINE/bin/crow-runs" json "$@" ;;
   report)   exec "$CROW_ENGINE/bin/crow-runs" report "$@" ;;
   watch)    exec "$CROW_ENGINE/bin/crow" deck "$@" ;;   # alias of the deck (req_007)

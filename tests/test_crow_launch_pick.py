@@ -78,7 +78,8 @@ import json, os, sys
 argv = sys.argv[1:]
 with open(os.environ["FAKE_LOG"], "a") as f:
     f.write(json.dumps({"argv": argv, "account": os.environ.get("CROW_ACCOUNT"),
-                        "session": os.environ.get("CROW_SESSION_ACCOUNT")}) + "\n")
+                        "session": os.environ.get("CROW_SESSION_ACCOUNT"),
+                        "child": os.environ.get("CROW_CHILD_ID")}) + "\n")
 state = json.load(open(os.environ["FAKE_STATE"]))
 if argv[:1] == ["status"]:
     print(json.dumps({"rows": state["rows"]}))
@@ -161,6 +162,30 @@ def test_handoff_passes_task_and_end_state_to_cdx(hub, fake):
     task = argv[argv.index("--task") + 1]
     assert task.startswith("fix it\n\nHand-off from the crow hub") and "End state:" not in task
     assert argv[argv.index("--end-state") + 1] == "show the diff"
+
+
+# item_411 AC1: a hand-off appears in the children registry with its parent, task and end state,
+# and the session it opens carries the child id that ties it back to the entry.
+def test_handoff_records_a_child_and_passes_its_id(hub, fake):
+    env, set_state, launches = fake
+    set_state([row("main"), row("spare")], busy={"main"})
+    r = run(hub, "crow", "handoff", "demo", "--task", "fix it", "--end-state", "show the diff",
+            env={**env, "CROW_PARENT": "main@4242"})
+    assert r.returncode == 0, r.stderr
+    (kid,) = json.loads((hub[0] / "local/state/children.json").read_text())["children"].values()
+    assert (kid["kind"], kid["project"], kid["parent"], kid["task"], kid["end_state"], kid["account"]) == \
+        ("session", "demo", "main@4242", "fix it", "show the diff", "spare")
+    (call,) = launches()
+    assert call["child"] == kid["id"]
+
+
+def test_a_failed_handoff_leaves_no_child(hub, fake):
+    env, set_state, launches = fake
+    set_state([row("main", 0), row("spare", 0), row("shared", 80)])
+    r = run(hub, "crow", "handoff", "demo", "--task", "fix it", "--end-state", "show the diff", env=env)
+    assert r.returncode == 1
+    assert not (hub[0] / "local/state/children.json").exists() or \
+        json.loads((hub[0] / "local/state/children.json").read_text())["children"] == {}
 
 
 def test_an_explicit_account_wins(hub, fake):

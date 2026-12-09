@@ -1,0 +1,72 @@
+#!/usr/bin/env python3
+"""crow-children: the shared registry of child sessions and runs (item_411, bin/crow_children.py).
+
+Usage:
+  crow-children [list] [--all] [--json]    live children (--all: finished ones of the last 7 days too);
+                                           --json prints the document crow-core serves at /api/state/children
+  crow-children json                        same as `list --json`: every child, live or finished
+  crow-children refresh                     update states only (crow-core tick); prints how many are live
+  crow-children drop --id ID                 forget a child whose launch failed
+  crow-children add --kind session|run --project P --task T [--end-state E] [--account A]
+                    [--id ID] [--mission M] [--logics REF]
+                                            record a child; prints its id (crow handoff, crow-runs dispatch)
+"""
+import argparse
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import crow_children as cc  # noqa: E402
+
+
+def show(kids):
+    if not kids:
+        print("no children")
+        return
+    for c in kids:
+        task = (c.get("task") or "").splitlines()[0][:60] if c.get("task") else ""
+        print(f"{c['id'][:22]:<22} {c['kind']:<7} {c.get('state', ''):<8} {c.get('project', ''):<18} "
+              f"{c.get('account', ''):<8} from {c.get('parent', '')}  {task}")
+        if c.get("end_state"):
+            print(f"{'':<22} end state: {c['end_state'][:90]}")
+
+
+def main(argv):
+    ap = argparse.ArgumentParser(prog="crow-children", description="Child sessions and runs of every chat.")
+    ap.add_argument("cmd", nargs="?", default="list", choices=["list", "json", "refresh", "add", "drop"])
+    ap.add_argument("--all", action="store_true")
+    ap.add_argument("--json", action="store_true")
+    ap.add_argument("--kind", choices=cc.KINDS)
+    ap.add_argument("--project")
+    ap.add_argument("--task")
+    ap.add_argument("--end-state", default="")
+    ap.add_argument("--account", default="")
+    ap.add_argument("--id")
+    ap.add_argument("--mission", default="")
+    ap.add_argument("--logics", default="")
+    a = ap.parse_args(argv)
+    if a.cmd == "add":
+        if not (a.kind and a.project and a.task):
+            ap.error("add needs --kind, --project and --task")
+        e = cc.add(a.kind, a.project, a.task, a.end_state, a.account, child_id=a.id,
+                   mission=a.mission, logics=a.logics)
+        print(e["id"])
+        return 0
+    if a.cmd == "drop":
+        if not a.id:
+            ap.error("drop needs --id")
+        print(json.dumps({"ok": cc.drop(a.id)}))
+        return 0
+    doc = cc.refresh()
+    if a.cmd == "refresh":
+        print(json.dumps({"ok": True, "live": cc.payload(doc)["live"]}))
+    elif a.cmd == "json" or a.json:
+        print(json.dumps(cc.payload(doc)))
+    else:
+        show(cc.listing(doc, live_only=not a.all))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

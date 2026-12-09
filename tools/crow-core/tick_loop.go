@@ -73,6 +73,7 @@ type ticker struct {
 	after   func(mission.TickReport)            // a pass that started or finished runs
 	observe func() error                        // after every pass: the ops state log; nil skips it
 	feed    func() error                        // after every pass: the hub event feed; nil skips it
+	settle  func()                              // after every pass: sections that follow run states (children); nil skips it
 	logf    func(string, ...any)
 }
 
@@ -80,6 +81,9 @@ type ticker struct {
 // the tick was skipped.
 func (t *ticker) pass() {
 	_, _ = t.once()
+	if t.settle != nil {
+		t.settle()
+	}
 	if t.observe != nil {
 		if err := t.observe(); err != nil {
 			t.logf("ops state log: %v", err)

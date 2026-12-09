@@ -30,6 +30,7 @@ from pathlib import Path
 import yaml
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import crow_children  # noqa: E402
 import crow_lib  # noqa: E402
 import crow_receipts  # noqa: E402
 import crow_route  # noqa: E402
@@ -1523,6 +1524,29 @@ def retry(run_id, as_json, account=None):
     out(0, rec["run_id"], f"retried {rec['run_id'][:8]} as {res['run_id'][:8]}")
 
 
+def prompt_task(path, fallback):
+    """First non-empty line of a run's prompt, without Markdown heading marks: the task a child list shows."""
+    try:
+        with open(path) as fh:
+            for line in fh:
+                line = line.strip().lstrip("#").strip()
+                if line:
+                    return line[:200]
+    except (OSError, TypeError):
+        pass
+    return fallback
+
+
+def register_child(rec, a):
+    """Shared registry of children (item_411): a run appears with its parent chat, task and end state."""
+    try:
+        crow_children.add("run", rec["project"], prompt_task(a.prompt_file, a.label), a.end_state or "",
+                          rec["account"], child_id=rec["run_id"], state=STATE, label=a.label,
+                          logics=a.logics or "", mission=rec.get("mission") or rec.get("linked_mission") or "")
+    except (OSError, ValueError) as e:
+        print(f"crow-runs: children registry not updated: {e}", file=sys.stderr)
+
+
 def dispatch(a):
     if a.continue_run:  # cdx only knows full run ids; `crow runs` prints the 8-char prefix
         a.continue_run = parent_run(a.continue_run).get("run_id") or a.continue_run
@@ -1667,6 +1691,7 @@ def dispatch(a):
     with LEDGER.open("a") as f:
         f.write(json.dumps(rec) + "\n")
     record_run(rec, "running")
+    register_child(rec, a)
     if a.json:
         print(json.dumps({"ok": True, "run_id": rec["run_id"], "account": acct}))
     if a.mission:  # crow-core tick finishes mission runs and parks them on a limit: no notify, no requeue
