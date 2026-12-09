@@ -131,6 +131,8 @@ const MASK = { maskImage: 'linear-gradient(#000,#000), linear-gradient(#000,#000
 
 // One mask layer for the W1 plot (x along the top edge, then y).
 const W1_FRAME = 'color-mix(in srgb, var(--fg) 55%, transparent)'
+// W5 rows are framed boxes: a row in motion shows its frame, like the Lab pieces.
+const W5_FRAME = { outline: `1px solid ${W1_FRAME}`, outlineOffset: '-1px' }
 const PLOT = { maskImage: 'linear-gradient(#000,#000)', maskRepeat: 'no-repeat', maskPosition: '0 0' }
 
 // ---- page entry ----
@@ -392,7 +394,7 @@ function ghost(el: HTMLElement, r: DOMRect, ms: number) {
 // A row that keeps its order but shifts (W5 "the others make room", W2 moveTo on one axis).
 function shiftRow(el: HTMLElement, dx: number, dy: number, th: Th) {
   const from = `translate(${dx}px, ${dy}px)`
-  if (th === 'gundam') el.animate([{ transform: from, easing: SERVO }, { transform: 'none' }], { duration: 340, delay: 200, fill: 'backwards' })
+  if (th === 'gundam') el.animate([{ transform: from, ...W5_FRAME, easing: SERVO }, { transform: 'none', ...W5_FRAME }], { duration: 340, delay: 200, fill: 'backwards' })
   else if (th === 'cyber') {
     ghost(el, offsetRect(el, dx, dy), 520)
     el.animate([{ transform: from }, { transform: 'translateX(3px)', filter: 'brightness(1.8)', offset: 0.75 }, { transform: 'none', filter: 'none' }], { duration: 340, easing: 'cubic-bezier(.8, 0, .2, 1)', fill: 'backwards' })
@@ -402,10 +404,14 @@ function shiftRow(el: HTMLElement, dx: number, dy: number, th: Th) {
 // The row that jumps the queue (W5 mover).
 function liftRow(el: HTMLElement, dx: number, dy: number, th: Th) {
   const t = (x: number, y: number) => `translate(${x}px, ${y}px)`
-  if (th === 'gundam') el.animate([
-    { transform: t(dx, dy), easing: SERVO }, { transform: t(dx + CRANE, dy), offset: 0.25, easing: SERVO },
-    { transform: t(CRANE, 0), offset: 0.75, easing: SERVO }, { transform: 'none' },
-  ], { duration: 900, fill: 'backwards' })
+  if (th === 'gundam') {
+    // The mover is a solid framed part (W5 render): it rides over the list instead of through it.
+    const body = { ...W5_FRAME, backgroundColor: 'var(--panel-solid)', position: 'relative', zIndex: '2' }
+    el.animate([
+      { transform: t(dx, dy), ...body, easing: SERVO }, { transform: t(dx + CRANE, dy), ...body, offset: 0.25, easing: SERVO },
+      { transform: t(CRANE, 0), ...body, offset: 0.75, easing: SERVO }, { transform: 'none', ...body },
+    ], { duration: 900, fill: 'backwards' })
+  }
   else if (th === 'cyber') {
     ghost(el, offsetRect(el, dx, dy), 700)
     el.animate([
