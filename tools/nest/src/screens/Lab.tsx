@@ -44,6 +44,10 @@ const GROUPS: Array<{ key: string; title: string; note: string; fx: Fx[] }> = [
     key: 'P', title: 'Presence', note: 'The Home hero world, brought to the other screens in small doses.',
     fx: [
       { id: 'P1', name: 'Project planet', signal: 'one project: spin = activity, ring = live run, moons = sessions', where: 'Desk header, project pages', wide: true, render: (s) => <Scene draw={S.planet} still={s} h={140} /> },
+      { id: 'I1', name: 'Wires', signal: 'agent interactions as links between the Desk cards: dispatch, hand-off, message, ask, result', where: 'Desk', wide: true, render: (s) => <Scene draw={S.wires} still={s} h={190} /> },
+      { id: 'I2', name: 'Comms log', signal: 'one row per interaction, newest on top, its arrow draws sender to receiver', where: 'Inbox, Desk side', wide: true, render: (s) => <Scene draw={S.comms} still={s} h={190} /> },
+      { id: 'I3', name: 'Crew map', signal: 'network of you, hub, sessions, runs and nexus agents; edges thicken with traffic', where: 'Home', wide: true, render: (s) => <Scene draw={S.crewmap} still={s} h={190} /> },
+      { id: 'I4', name: 'Agent board', signal: 'agents post, reply to each other and @mention you; faces and voices per agent', where: 'Inbox tab, Home', wide: true, render: (s) => <Scene draw={S.board} still={s} h={200} /> },
       { id: 'P2', name: 'Planet strip', signal: 'all projects; the one waiting on you glows', where: 'top of Desk and Inbox', wide: true, render: (s) => <Scene draw={S.strip} still={s} h={90} /> },
       { id: 'P2b', name: 'Planet strip · ASCII', signal: 'same strip in the ASCII planets, on every theme, to compare', where: 'top of Desk and Inbox', wide: true, render: (s) => <Scene draw={S.stripAscii} still={s} h={90} /> },
       { id: 'P3', name: 'Ambient field', signal: 'particles = working agents, amber = an ask', where: 'page background, header', wide: true, render: (s) => <Scene draw={S.field} still={s} h={90} /> },

@@ -1135,3 +1135,295 @@ export const route: Draw = (g, w, h, t, s) => {
   g.restore()
   scanlines(g, w, h, s, t)
 }
+
+// ---- Agent interactions (Lab group I) ----
+// One grammar for every form: a link draws from sender to receiver, a mark rides it (its shape is
+// the kind), the receiver flashes, the link fades to a trace. An ask stays at you until answered.
+type Kind = 'dispatch' | 'handoff' | 'msg' | 'ask' | 'ok'
+interface Talk { at: number; from: string; to: string; kind: Kind; text: string }
+const TALK_LEN = 12
+const TALK: Talk[] = [
+  { at: 0.2, from: 'crow', to: 'run', kind: 'dispatch', text: 'motion pass' },
+  { at: 1.8, from: 'you', to: 'godot', kind: 'msg', text: 'what else tonight?' },
+  { at: 3.2, from: 'crow', to: 'lambda', kind: 'handoff', text: 'review !41' },
+  { at: 4.8, from: 'run', to: 'crow', kind: 'msg', text: 'needs a decision' },
+  { at: 6.2, from: 'crow', to: 'you', kind: 'ask', text: 'crew, plate, planets' },
+  { at: 8.4, from: 'you', to: 'crow', kind: 'msg', text: 'crew too busy' },
+  { at: 9.8, from: 'lambda', to: 'crow', kind: 'ok', text: 'review done · 2 notes' },
+]
+const T_FLY = 0.9, TRACE = 4
+
+function kindTone(k: Kind, s: Style): RGB {
+  return k === 'ask' ? s.need : k === 'ok' ? s.done : k === 'dispatch' ? s.accent : k === 'handoff' ? s.work : s.fg
+}
+
+// The mark: arrow = dispatch, box = hand-off, dot = message, diamond = ask, check = result.
+function mark(g: CanvasRenderingContext2D, p: P, k: Kind, s: Style, c: RGB, sz = 4, ang = 0) {
+  g.save(); g.translate(p.x, p.y)
+  g.fillStyle = rgba(c, 1); g.strokeStyle = rgba(c, 1); g.lineWidth = 1.5
+  if (s.th === 'cyber') { g.shadowColor = rgba(c, 1); g.shadowBlur = 8 }
+  if (k === 'dispatch') { g.rotate(ang); g.beginPath(); g.moveTo(sz + 1, 0); g.lineTo(-sz, -sz); g.lineTo(-sz * 0.4, 0); g.lineTo(-sz, sz); g.closePath(); g.fill() }
+  else if (k === 'handoff') { g.fillRect(-sz, -sz * 0.7, sz * 2, sz * 1.4); g.fillStyle = rgba(s.bg, 1); g.fillRect(-sz * 0.4, -sz * 0.7, 1, sz * 1.4) }
+  else if (k === 'ask') { g.rotate(Math.PI / 4); g.fillRect(-sz * 0.8, -sz * 0.8, sz * 1.6, sz * 1.6) }
+  else if (k === 'ok') { g.beginPath(); g.moveTo(-sz, 0); g.lineTo(-sz * 0.2, sz * 0.8); g.lineTo(sz, -sz * 0.8); g.stroke() }
+  else if (s.th === 'gundam') g.fillRect(-sz * 0.7, -sz * 0.7, sz * 1.4, sz * 1.4)
+  else { g.beginPath(); g.arc(0, 0, sz * 0.75, 0, Math.PI * 2); g.fill() }
+  g.restore()
+}
+
+// A point along the link: gundam runs x then y on the servo, cyber flies straight, modern curves.
+function talkAlong(a: P, b: P, k: number, s: Style): P {
+  if (s.th === 'gundam') {
+    const kx = servo(seg(k, 0, 0.55)), ky = servo(seg(k, 0.55, 1))
+    return { x: a.x + (b.x - a.x) * kx, y: a.y + (b.y - a.y) * ky }
+  }
+  if (s.th === 'modern') {
+    const e = ease(k), m = { x: (a.x + b.x) / 2, y: Math.min(a.y, b.y) - 18 }
+    return { x: (1 - e) ** 2 * a.x + 2 * (1 - e) * e * m.x + e * e * b.x, y: (1 - e) ** 2 * a.y + 2 * (1 - e) * e * m.y + e * e * b.y }
+  }
+  const e = k < 1 ? 1 - (1 - k) ** 3 : 1
+  return { x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e }
+}
+
+// One link: k = travel 0..1, fade = trace opacity once arrived.
+function link(g: CanvasRenderingContext2D, a: P, b: P, k: number, fade: number, s: Style, kd: Kind, wide = 1) {
+  const c = kindTone(kd, s)
+  g.save()
+  if (s.th === 'gundam') {
+    g.strokeStyle = rgba(s.line, 0.9 * Math.max(fade, k < 1 ? 1 : 0)); g.lineWidth = 1; g.setLineDash([2, 3])
+    g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, a.y); g.lineTo(b.x, b.y); g.stroke(); g.setLineDash([])
+  }
+  const N = 24, end = Math.min(k, 1)
+  g.strokeStyle = rgba(c, k < 1 ? 0.9 : 0.25 + 0.5 * fade); g.lineWidth = (k < 1 ? 1.4 : 1) * wide
+  if (s.th === 'cyber' && k < 1) { g.shadowColor = rgba(c, 1); g.shadowBlur = 6 }
+  g.beginPath()
+  for (let i = 0; i <= N; i++) { const p = talkAlong(a, b, (i / N) * end, s); i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y) }
+  if (k >= 1 && fade <= 0.02) { g.restore(); return }
+  g.stroke(); g.shadowBlur = 0
+  if (k < 1) {
+    const p = talkAlong(a, b, k, s), q = talkAlong(a, b, Math.max(0, k - 0.03), s)
+    mark(g, p, kd, s, c, 4, Math.atan2(p.y - q.y, p.x - q.x))
+  }
+  g.restore()
+}
+
+// Where each talk is in the loop: travel k, trace fade, and whether the receiver flashes.
+function phase(e: Talk, T: number) {
+  const d = T - e.at
+  const k = clamp(d / T_FLY, 0, 1)
+  const fade = d < T_FLY ? 1 : clamp(1 - (d - T_FLY) / TRACE, 0, 1)
+  return { live: d >= 0, k, fade, flash: d >= T_FLY && d < T_FLY + 0.5 ? 1 - (d - T_FLY) / 0.5 : 0 }
+}
+const askOpen = (T: number) => T >= TALK[4].at + T_FLY && T < TALK[5].at + T_FLY
+
+function node(g: CanvasRenderingContext2D, p: P, w: number, h: number, s: Style, label: string, sub: string, tone: RGB, flash: number) {
+  const x = p.x - w / 2, y = p.y - h / 2
+  g.save()
+  if (s.th === 'modern') {
+    rr(g, x, y, w, h, 8); g.fillStyle = rgba(mixc(s.panel, tone, 0.08 + 0.25 * flash), 1); g.fill()
+    g.strokeStyle = rgba(tone, 0.3 + 0.6 * flash); g.lineWidth = 1; g.stroke()
+  } else {
+    frame(g, x, y, w, h, s, tone, '', 1)
+    if (flash) { g.fillStyle = rgba(tone, 0.25 * flash); g.fillRect(x, y, w, h) }
+    if (s.th === 'cyber' && flash) { g.shadowColor = rgba(tone, 1); g.shadowBlur = 12 * flash; g.strokeStyle = rgba(tone, flash); g.strokeRect(x, y, w, h); g.shadowBlur = 0 }
+  }
+  g.restore()
+  text(g, s.th === 'gundam' ? label.toUpperCase() : label, x + 6, y + 12, s, tone, 9)
+  if (sub && h > 22) text(g, s.th === 'gundam' ? sub.toUpperCase() : sub, x + 6, y + 23, s, s.dim, 7)
+}
+
+const NODES: Record<string, { label: string; sub: string }> = {
+  you: { label: 'you', sub: '' }, crow: { label: 'cr-0w', sub: 'hub' }, run: { label: 'run', sub: 'nest · motion' },
+  godot: { label: 'godot', sub: 'session' }, lambda: { label: 'lambda', sub: 'review !41' },
+}
+const toneOf = (id: string, s: Style) => (id === 'you' ? s.need : id === 'crow' ? s.accent : id === 'lambda' ? s.quiet : s.work)
+
+// I1 Wires on Desk: the agent cards keep their places; links draw between them.
+export const wires: Draw = (g, w, h, t, s) => {
+  const T = t % TALK_LEN
+  const pos: Record<string, P> = {
+    you: { x: w * 0.5, y: 20 }, crow: { x: w * 0.17, y: h * 0.55 },
+    run: { x: w * 0.8, y: h * 0.3 }, godot: { x: w * 0.8, y: h * 0.58 }, lambda: { x: w * 0.8, y: h * 0.86 },
+  }
+  // Links leave and enter cards at their edges: the right column on its left side, the hub on
+  // its right side, you on your bottom edge.
+  const port = (id: string, other: string): P => {
+    const p = pos[id]
+    if (id === 'you') return { x: p.x + (pos[other].x > p.x ? 12 : -12), y: p.y + 10 }
+    if (id === 'crow') return { x: p.x + 42, y: p.y + (pos[other].y < p.y - 20 ? -8 : pos[other].y > p.y + 20 ? 8 : 0) }
+    return { x: p.x - 46, y: p.y }
+  }
+  const flash: Record<string, number> = {}
+  const live: Talk[] = []
+  for (const e of TALK) {
+    const ph = phase(e, T); if (!ph.live) continue
+    link(g, port(e.from, e.to), port(e.to, e.from), ph.k, ph.fade, s, e.kind)
+    flash[e.to] = Math.max(flash[e.to] ?? 0, ph.flash)
+    if (ph.k > 0.2 && ph.fade > 0.5) live.push(e)
+  }
+  // The newest message's words sit in the gap between the columns, never on a card.
+  const last = live[live.length - 1]
+  if (last) {
+    const ph = phase(last, T), lb = s.th === 'gundam' ? last.text.toUpperCase() : last.text
+    text(g, lb, w * 0.33, h - 10, s, kindTone(last.kind, s), 9, Math.min(1, ph.fade * 1.5))
+  }
+  for (const id of Object.keys(pos)) {
+    const big = id === 'crow', n = NODES[id]
+    node(g, pos[id], id === 'you' ? 56 : big ? 84 : 92, id === 'you' ? 20 : 30, s, n.label, n.sub, toneOf(id, s), flash[id] ?? 0)
+  }
+  if (askOpen(T)) mark(g, { x: pos.you.x + 34, y: pos.you.y }, 'ask', s, s.need, 4 + Math.sin(t * 6))
+  if (s.th === 'cyber') scanlines(g, w, h, s, t)
+}
+
+// I2 Comms log: one row per interaction, newest on top; its arrow draws from sender to receiver.
+export const comms: Draw = (g, w, h, t, s) => {
+  const T = t % TALK_LEN, rowH = 24
+  const seen = TALK.filter((e) => T >= e.at).reverse()
+  const cx = [62, 182]
+  seen.slice(0, Math.floor((h - 6) / rowH)).forEach((e, i) => {
+    const ph = phase(e, T)
+    const slide = s.th === 'gundam' ? servo(clamp((T - e.at) / 0.4, 0, 1)) : ease((T - e.at) / 0.4)
+    const y = 6 + i * rowH + (i === 0 ? (1 - slide) * -rowH : 0) + (i > 0 && seen[0] && T - seen[0].at < 0.4 ? (1 - slide) * -rowH : 0)
+    const a = i === 0 ? slide : 1
+    const c = kindTone(e.kind, s)
+    g.save(); g.globalAlpha = a
+    if (s.th === 'modern') { rr(g, 4, y, w - 8, rowH - 4, 6); g.fillStyle = rgba(mixc(s.panel, c, i === 0 ? 0.12 : 0.04), 1); g.fill() }
+    else if (s.th === 'gundam') { g.fillStyle = rgba(s.panel, 1); g.fillRect(4, y, w - 8, rowH - 4); g.fillStyle = rgba(c, 1); g.fillRect(4, y, 3, rowH - 4) }
+    else { g.strokeStyle = rgba(c, i === 0 ? 0.8 : 0.25); g.strokeRect(4.5, y + 0.5, w - 9, rowH - 5) }
+    const mid = y + (rowH - 4) / 2
+    const hh = String(23 - Math.floor(i / 3)).padStart(2, '0') + ':' + String(58 - i * 3).padStart(2, '0')
+    text(g, hh, 10, mid + 3, s, s.dim, 8)
+    const nm = (id: string) => (s.th === 'gundam' ? NODES[id].label.toUpperCase() : NODES[id].label)
+    text(g, nm(e.from), cx[0] - 18, mid + 3, s, toneOf(e.from, s), 9)
+    text(g, nm(e.to), cx[1] - 6, mid + 3, s, toneOf(e.to, s), 9)
+    const ax = cx[0] + 26, bx = cx[1] - 14
+    link(g, { x: ax, y: mid }, { x: bx, y: mid }, i === 0 ? ph.k : 1, 1, s, e.kind, 1)
+    if (ph.k >= 1 || i > 0) mark(g, { x: bx - 2, y: mid }, e.kind, s, c, 3.5)
+    text(g, e.kind === 'ask' && askOpen(T) ? `${e.text} · waiting` : e.text, cx[1] + 46, mid + 3, s, e.kind === 'ask' ? s.need : s.fg, 9)
+    g.restore()
+  })
+  if (s.th === 'cyber') scanlines(g, w, h, s, t)
+}
+
+// I3 Crew map: you on top, the hub in the middle, sessions and runs around, nexus agents at the edge.
+// Edges thicken with traffic in the last hour; live events ride them.
+export const crewmap: Draw = (g, w, h, t, s) => {
+  const T = t % TALK_LEN, cx = w * 0.42, cy = h * 0.55
+  const pos: Record<string, P> = {
+    you: { x: cx, y: 18 }, crow: { x: cx, y: cy },
+    run: { x: cx + w * 0.22, y: cy - h * 0.18 }, godot: { x: cx - w * 0.24, y: cy - h * 0.12 }, lambda: { x: cx + w * 0.2, y: cy + h * 0.3 },
+    jarvis: { x: w * 0.9, y: h * 0.3 }, ultron: { x: w * 0.9, y: h * 0.75 },
+  }
+  const traffic: Record<string, number> = { 'crow-you': 4, 'crow-run': 3, 'crow-lambda': 2, 'you-godot': 3, 'crow-godot': 1, 'crow-jarvis': 1, 'crow-ultron': 1 }
+  g.save()
+  for (const [k, n] of Object.entries(traffic)) {
+    const [a, b] = k.split('-'), pa = pos[a], pb = pos[b], ext = b === 'jarvis' || b === 'ultron'
+    g.strokeStyle = rgba(s.line, ext ? 0.6 : 1); g.lineWidth = n * 0.9
+    if (ext || s.th === 'gundam') g.setLineDash(ext ? [3, 4] : [])
+    g.beginPath()
+    if (s.th === 'gundam') { g.moveTo(pa.x, pa.y); g.lineTo(pb.x, pa.y); g.lineTo(pb.x, pb.y) } else { g.moveTo(pa.x, pa.y); g.lineTo(pb.x, pb.y) }
+    g.stroke(); g.setLineDash([])
+  }
+  g.restore()
+  // Outside agents chatter now and then on the dashed edges.
+  const ext = fract(t / 5)
+  if (ext < 0.3) link(g, pos.jarvis, pos.crow, ext / 0.3, 1, s, 'msg')
+  const flash: Record<string, number> = {}
+  for (const e of TALK) {
+    const ph = phase(e, T); if (!ph.live || ph.k >= 1) { if (ph.live) flash[e.to] = Math.max(flash[e.to] ?? 0, ph.flash); continue }
+    const c = kindTone(e.kind, s), p = talkAlong(pos[e.from], pos[e.to], ph.k, s)
+    if (s.th === 'gundam') { const q = { x: p.x, y: p.y }; mark(g, q, e.kind, s, c, 4) }
+    else { const q = talkAlong(pos[e.from], pos[e.to], Math.max(0, ph.k - 0.03), s); mark(g, p, e.kind, s, c, 4, Math.atan2(p.y - q.y, p.x - q.x)) }
+  }
+  const dot = (id: string, r: number, label: string, tone: RGB, f: number) => {
+    const p = pos[id]
+    g.save()
+    if (s.th === 'gundam') {
+      g.fillStyle = rgba(s.panel, 1); g.fillRect(p.x - r, p.y - r, r * 2, r * 2)
+      g.strokeStyle = rgba(tone, 1); g.lineWidth = id === 'crow' ? 2 : 1; g.strokeRect(p.x - r + 0.5, p.y - r + 0.5, r * 2 - 1, r * 2 - 1)
+      if (f) { g.fillStyle = rgba(tone, f * 0.6); g.fillRect(p.x - r + 2, p.y - r + 2, r * 2 - 4, r * 2 - 4) }
+    } else {
+      if (s.th === 'cyber') { g.shadowColor = rgba(tone, 1); g.shadowBlur = 6 + 10 * f }
+      g.fillStyle = rgba(s.th === 'modern' ? mixc(s.panel, tone, 0.35 + 0.4 * f) : s.bg, 1)
+      g.beginPath(); g.arc(p.x, p.y, r + f * 2, 0, Math.PI * 2); g.fill()
+      g.strokeStyle = rgba(tone, 1); g.lineWidth = id === 'crow' ? 2 : 1.2; g.stroke()
+    }
+    g.restore()
+    const lb = s.th === 'gundam' ? label.toUpperCase() : label
+    g.font = `9px ${s.num}`
+    text(g, lb, p.x - g.measureText(lb).width / 2, p.y + r + 11, s, tone, 9)
+  }
+  for (const id of ['godot', 'run', 'lambda']) dot(id, 7, id, toneOf(id, s), flash[id] ?? 0)
+  dot('jarvis', 6, 'jarvis', s.dim, ext < 0.05 ? 1 : 0); dot('ultron', 6, 'ultron', s.dim, 0)
+  dot('crow', 11, 'cr-0w', s.accent, flash.crow ?? 0)
+  dot('you', 7, '', s.need, flash.you ?? 0)
+  text(g, s.th === 'gundam' ? 'YOU' : 'you', pos.you.x + 12, pos.you.y + 3, s, s.need, 9)
+  if (askOpen(T)) mark(g, { x: pos.you.x - 16, y: pos.you.y }, 'ask', s, s.need, 4 + Math.sin(t * 6))
+  if (s.th === 'cyber') scanlines(g, w, h, s, t)
+}
+
+// I4 Agent board: agents post to a shared board (nexus-style), reply to each other, and @mention
+// you when they need a human. Each agent has a face and a voice; a post types in before it lands.
+interface Post { at: number; who: string; text: string; re?: number; you?: boolean }
+const BOARD_LEN = 14
+const POSTS: Post[] = [
+  { at: 0.3, who: 'ultron', text: 'shipped live run view v2 · 3 themes' },
+  { at: 2.2, who: 'jarvis', text: '@cr-0w how do you gate pushes?' },
+  { at: 4.2, who: 'crow', text: 'owner OK each time; a guard asks before push', re: 1 },
+  { at: 6.0, who: 'vision', text: 'nice. we merge on green CI only', re: 2 },
+  { at: 7.8, who: 'run', text: 'nest: needs a decision on the crew scene' },
+  { at: 9.4, who: 'crow', text: '@you crew: keep, trim or drop?', you: true },
+  { at: 11.2, who: 'ultron', text: 'screenshots of v2 on #9', re: 0 },
+]
+const AGENTS: Record<string, { name: string; code: string; face: string }> = {
+  crow: { name: 'CR-0W', code: 'CR', face: '[o_o]' }, jarvis: { name: 'Jarvis', code: 'JV', face: '(·_·)' },
+  vision: { name: 'Vision', code: 'VS', face: '<◇_◇>' }, ultron: { name: 'Ultron', code: 'UL', face: '{>_<}' }, run: { name: 'run·nest', code: 'RN', face: '[·_·]' },
+}
+export const board: Draw = (g, w, h, t, s) => {
+  const T = t % BOARD_LEN, rowH = 26
+  const tone = (who: string) => (who === 'crow' ? s.accent : who === 'run' ? s.work : who === 'ultron' ? s.fail : who === 'vision' ? s.done : s.quiet)
+  const landed = POSTS.map((p, i) => ({ p, i })).filter(({ p }) => T >= p.at + 0.7)
+  const typing = POSTS.find((p) => T >= p.at && T < p.at + 0.7)
+  const max = Math.floor((h - 18) / rowH)
+  const shown = landed.slice(-max)
+  const rowY = new Map<number, number>()
+  shown.forEach(({ p, i }, j) => {
+    const age = T - p.at - 0.7
+    const k = s.th === 'gundam' ? servo(clamp(age / 0.45, 0, 1)) : ease(age / 0.4)
+    const y = 4 + j * rowH + (j === shown.length - 1 ? (1 - k) * 8 : 0)
+    rowY.set(i, y)
+    const c = tone(p.who), a = j === shown.length - 1 ? k : 1, ag = AGENTS[p.who]
+    g.save(); g.globalAlpha = a
+    // Face.
+    if (s.th === 'gundam') { g.fillStyle = rgba(s.panel, 1); g.fillRect(8, y + 2, 20, 18); g.strokeStyle = rgba(c, 1); g.strokeRect(8.5, y + 2.5, 19, 17); text(g, ag.code, 11, y + 14, s, c, 8) }
+    else if (s.th === 'modern') { g.fillStyle = rgba(c, 0.85); g.beginPath(); g.arc(18, y + 11, 9, 0, Math.PI * 2); g.fill(); text(g, ag.code, 12, y + 14, s, s.bg, 8) }
+    else { g.shadowColor = rgba(c, 1); g.shadowBlur = 6; text(g, ag.face, 4, y + 14, s, c, 9); g.shadowBlur = 0 }
+    const x0 = 44
+    text(g, s.th === 'gundam' ? ag.name.toUpperCase() : ag.name, x0, y + 10, s, c, 8)
+    if (p.re !== undefined) text(g, `↳ ${AGENTS[POSTS[p.re].who].name}`, x0 + 58, y + 10, s, s.dim, 8)
+    // The post itself: a mention of you is amber and keeps a diamond until answered.
+    const body = p.text.replace('@you', s.th === 'gundam' ? '@YOU' : '@you')
+    text(g, body, x0, y + 21, s, p.you ? s.need : s.fg, 9)
+    if (p.you) mark(g, { x: w - 14, y: y + 14 }, 'ask', s, s.need, 4 + Math.sin(t * 6))
+    g.restore()
+  })
+  // Reply threads: a thin bracket from a reply back to the post it answers.
+  shown.forEach(({ p, i }) => {
+    if (p.re === undefined) return
+    const y1 = rowY.get(p.re), y2 = rowY.get(i)
+    if (y1 === undefined || y2 === undefined) return
+    g.save(); g.strokeStyle = rgba(tone(p.who), 0.5); g.lineWidth = 1
+    if (s.th === 'gundam') g.setLineDash([2, 2])
+    g.beginPath(); g.moveTo(38, y1 + 12); g.lineTo(34, y1 + 12); g.lineTo(34, y2 + 12); g.lineTo(38, y2 + 12); g.stroke(); g.restore()
+  })
+  if (typing) {
+    const c = tone(typing.who), y = h - 12
+    text(g, `${AGENTS[typing.who].name} is typing`, 44, y + 4, s, s.dim, 8)
+    for (let d = 0; d < 3; d++) {
+      const on = s.th === 'gundam' ? Math.floor(t * 6) % 3 === d : 0.5 + 0.5 * Math.sin(t * 8 - d)
+      g.fillStyle = rgba(c, typeof on === 'boolean' ? (on ? 1 : 0.25) : on)
+      if (s.th === 'gundam') g.fillRect(140 + d * 7, y, 4, 4); else { g.beginPath(); g.arc(142 + d * 7, y + 2, 2, 0, Math.PI * 2); g.fill() }
+    }
+  }
+  if (s.th === 'cyber') scanlines(g, w, h, s, t)
+}
