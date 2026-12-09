@@ -40,13 +40,13 @@ Landing rule (from the audit): work is done when it is on main, not when a branc
 - Goal: a background run says what it does, never stalls silently and never loses work.
 - Scope: `item_388_fix_the_three_failing_suite_tests_module_inventory_and_nest_inbox_fixtures` first → `item_391_unpushed_runs_wait_on_owner` → `item_336_run_signals_and_stalls_in_the_inbox` → `item_318_runs_post_progress_to_the_inbox_and_show_live_in_nest` → `item_148_run_conversation_poller_with_cursors_in_core` (45%) → `item_149_one_line_run_summaries_from_a_cheap_model_cached_per_cursor` → `item_150_deck_agents_panel_shows_the_run_summary_first_and_the_trail_on_a_key`; accounts: `item_342_account_picks_trust_only_fresh_quota` → `item_280_core_missions_pick_an_account_by_dispatch_policy` → `item_251_dispatch_slots_and_the_409_refusal_from_nest` (25%); engine upkeep: `item_390_complexity_ratchet_at_commit_flag_growth_and_duplicate_scripts_against_a_baseline`; cost: `item_394_shorter_agent_sessions_to_cut_tokens_per_reply`. Also `req_027_conversations_feed_for_core_deck_nest` (read any session live from Nest and the deck).
 - Exit signal: suite green; every run shows a live one-line summary, stalls land in the Inbox, unpushed work waits with a Push action.
-- Progress: 0/13 closed
+- Progress: 2/13 closed
 
 ## 0.12 - Supervising hub (Next)
 - Goal: the hub supervises its child sessions and relays only owner decisions.
 - Scope: `req_076_crow_agents_talk_through_cdx_channels_and_a_supervising_hub` via `task_036_orchestrate_the_crow_multi_agent_channel`: `item_337_hub_session_as_the_supervisor_that_receives_events` → `item_338_hub_and_repo_sessions_talk_both_ways` → `item_345_hub_unblocks_its_child_sessions_and_relays_only_owner_decisions` → `item_344_hub_picks_inline_work_a_supervised_repo_session_or_a_background_run` → `item_339_hub_restarts_itself_through_cdx_automatic_handoff` → `item_346_several_hub_chats_and_butler_share_one_supervisor`; watchers: `item_367_push_watchers_for_runs_mrs_quota_and_threads` → `item_385_supervisor_sweep_every_30_minutes_in_work_hours` → `item_320_follow_up_watch_list_for_things_the_owner_asks_crow_to_keep_an_eye_on`. Also `req_047_make_the_hub_rules_configurable_in_local_policy_yaml` (hub rules in one config file; owner: important).
 - Exit signal: `req_076_crow_agents_talk_through_cdx_channels_and_a_supervising_hub` Done.
-- Progress: 0/12 closed
+- Progress: 1/12 closed
 
 ## 0.13 - Autonomy (Next)
 - Goal: each mission kind has a contract and a dial; safe kinds run on their own under the hard rules.
@@ -72,7 +72,7 @@ Landing rule (from the audit): work is done when it is on main, not when a branc
   - `req_019_release_leverage_cdx_0_25_logics_2_24`: Use what cdx 0.25 and logics-manager 2.24 added
   - `req_085_nest_colour_readability`: Nest colour and readability pass
 - Exit signal: these requests Done or pulled into a numbered milestone.
-- Progress: 4/30 closed
+- Progress: 4/31 closed
 
 ## Later
 - Goal: parked until 0.9–0.16 close or the owner pulls one forward. Design kit, release path and tower parked here by the owner on 2026-12-08.
