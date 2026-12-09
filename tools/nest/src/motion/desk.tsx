@@ -1,8 +1,12 @@
 // Desk live motion (item_405): the approved 23-pin map built into the real Desk.
 // Every effect runs on a real signal of the feed. CSS keys each rule on
 // <html data-motion="live">, so prefers-reduced-motion and the calm setting keep Desk still.
-import { useLayoutEffect, useRef, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { useMedia } from '../ui/useMedia'
+import type { Agent } from '../data/live'
+import type { Draw } from './loop'
+import { Scene } from './Effects'
+import * as S from './scenes'
 import './desk.css'
 
 export const SERVO = 'cubic-bezier(.55,0,.12,1.22)'
@@ -127,6 +131,70 @@ export const paceOf = (s?: number): Pace => (s == null ? 'quiet' : s < 60 ? 'act
 
 // Pin 4: beacon period from the wait age; faster the longer it waits.
 export const beatOf = (wait?: number) => (wait == null || wait < 300 ? '2.4s' : wait < 1800 ? '1.6s' : '1s')
+
+// A burst: true for `ms` after the key changes (and on mount), so a scene plays once and holds.
+function useBurst(key: string, ms: number, still: boolean) {
+  const [on, setOn] = useState(!still)
+  useEffect(() => {
+    if (still) { setOn(false); return }
+    setOn(true)
+    const t = setTimeout(() => setOn(false), ms)
+    return () => clearTimeout(t)
+  }, [key, ms, still])
+  return on
+}
+
+// Pin 14: the work scene of the last action. A8 (think) when no tool ran for 30 seconds.
+export function sceneOf(action: string | null | undefined, quietS: number | null | undefined): [string, Draw] {
+  if (!action || (quietS ?? 0) >= 30) return ['think', S.think]
+  const tool = (/^([\w-]+)/.exec(action)?.[1] ?? '').toLowerCase()
+  if (tool.startsWith('web')) return ['web', S.web]
+  if (['read', 'grep', 'glob', 'ls'].includes(tool)) return ['read', S.read]
+  if (['edit', 'write', 'multiedit', 'notebookedit'].includes(tool)) return ['edit', S.edit]
+  if (tool === 'bash') {
+    if (/\b(test|vitest|pytest|jest)\b/.test(action)) return ['tests', S.tests]
+    if (/\bgit\b/.test(action)) return ['git', S.git]
+    return ['build', S.build]
+  }
+  return ['think', S.think]
+}
+
+// Pin 15: tool calls in the last minute, from the recent actions.
+export function callsPerMin(recent: { ts: string }[] | null | undefined, now: number) {
+  return (recent ?? []).filter((r) => { const t = Date.parse(r.ts); return !isNaN(t) && now - t < 60_000 }).length
+}
+
+// Pins 14 and 15 in the session card control row: the scene plays for a few seconds on each
+// new action, then holds its frame; the vital line goes flat once the agent stalls.
+export function WorkStrip({ a, still }: { a: Agent; still: boolean }) {
+  const key = `${a.recent?.[a.recent.length - 1]?.ts ?? ''}|${a.last_action ?? ''}`
+  const play = useBurst(key, 3200, still)
+  const [name, draw] = sceneOf(a.last_action, a.last_activity_s)
+  const stalled = paceOf(a.last_activity_s ?? undefined) === 'stalled' || a.state !== 'working'
+  const pace = stalled ? 0 : callsPerMin(a.recent, Date.now())
+  const vital = useMemo(() => S.ecg(pace), [pace])
+  return (
+    <span className="dk-strip" data-scene={name} title={`${name} · ${pace} tool calls a minute`}>
+      <span className="sc"><Scene key={name} draw={draw} still={!play} h={26} /></span>
+      <span className="vl"><Scene draw={vital} still={!play} h={26} /></span>
+    </span>
+  )
+}
+
+// Pin 17: context use to 150k with a mark at 120k. TODO(item_297): the core does not send
+// context_tokens yet; the bar shows only once the field arrives.
+export function ContextBar({ a }: { a: Agent }) {
+  const tokens = (a as Agent & { context_tokens?: number }).context_tokens
+  if (typeof tokens !== 'number') return null
+  const p = Math.min(1, tokens / 150_000)
+  return (
+    <div className={`dk-ctx${tokens >= 120_000 ? ' hi' : ''}`} role="meter" aria-label="Context" aria-valuemin={0} aria-valuemax={150000} aria-valuenow={tokens}>
+      <span className="lbl">Context</span>
+      <span className="bar"><i style={{ width: `${p * 100}%` }} /><b style={{ left: '80%' }} /></span>
+      <span className="num">{Math.round(tokens / 1000)}k</span>
+    </div>
+  )
+}
 
 // Pin 8: share of a 5 hour window still to drain before the reset.
 const WINDOW = 5 * 3600 * 1000

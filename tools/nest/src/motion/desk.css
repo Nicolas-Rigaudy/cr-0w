@@ -139,6 +139,44 @@
 @keyframes dk-flick { 0%, 40% { opacity: .2; } 20%, 60%, 100% { opacity: 1; } }
 @keyframes dk-plus { 0% { opacity: 0; } 15%, 70% { opacity: 1; } 100% { opacity: 0; } }
 
+/* ---- pin 13 · the card opens on each pick ---- */
+[data-motion="live"] .dk .p-detail .mdet { animation: dk-rise .45s var(--soft) backwards; }
+[data-theme="gundam"][data-motion="live"] .dk .p-detail .mdet { animation: dk-plot .5s var(--servo) backwards; }
+[data-theme="cyber"][data-motion="live"] .dk .p-detail .mdet { animation: dk-raster .4s linear backwards; }
+
+/* ---- pins 14-15 · work scene and vital line in the session card control row ---- */
+.dk .ctl > .f1:has(> .dk-strip) { display: flex; align-items: center; min-width: 0; padding: 0 8px; }
+.dk .dk-strip { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; height: 26px; }
+.dk .dk-strip .sc { flex: 0 0 96px; }
+.dk .dk-strip .vl { flex: 1 1 auto; min-width: 40px; max-width: 220px; }
+
+/* ---- pin 16 · ask frame: draws once around what waits on you, then holds ---- */
+.dk .mdet :is(.pq, .ask) { position: relative; }
+.dk .mdet :is(.pq, .ask)::after {
+  content: ''; position: absolute; inset: -1px; pointer-events: none;
+  border: 1px solid color-mix(in srgb, var(--c-n) 70%, transparent); border-radius: inherit;
+}
+[data-motion="live"] .dk .mdet :is(.pq, .ask)::after { animation: dk-rise .6s var(--soft) backwards; }
+[data-theme="gundam"][data-motion="live"] .dk .mdet :is(.pq, .ask)::after { animation: dk-plot .7s var(--servo) backwards; }
+[data-theme="cyber"][data-motion="live"] .dk .mdet :is(.pq, .ask)::after { box-shadow: 0 0 10px color-mix(in srgb, var(--c-n) 35%, transparent); animation: dk-raster .6s linear backwards; }
+
+/* ---- pin 17 · context bar (shows once the core sends context_tokens, item_297) ---- */
+.dk .dk-ctx { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.dk .dk-ctx .bar { position: relative; flex: 1; height: 6px; background: color-mix(in srgb, currentColor 14%, transparent); }
+.dk .dk-ctx .bar i { position: absolute; inset: 0 auto 0 0; background: var(--c-w); }
+.dk .dk-ctx.hi .bar i { background: var(--c-f); }
+.dk .dk-ctx .bar b { position: absolute; top: -2px; bottom: -2px; width: 1px; background: var(--c-n); }
+[data-motion="live"] .dk .dk-ctx .bar i { transition: width .8s var(--soft); }
+
+/* ---- pin 21 · gone stale: panes dull, the line says since when ---- */
+.dk .dk-off { font-size: 12px; padding: 2px 4px; }
+.dk.stale .mgrid { filter: grayscale(.85) brightness(.8); }
+[data-motion="live"] .dk .mgrid { transition: filter .8s ease; }
+[data-theme="gundam"][data-motion="live"] .dk .mgrid { transition: filter .6s steps(4); }
+[data-theme="cyber"] .dk .dk-off .c-f::before { content: 'NO CARRIER // '; }
+[data-motion="live"] .dk .dk-off { animation: dk-rise .4s var(--soft) backwards; }
+[data-theme="cyber"][data-motion="live"] .dk .dk-off { animation: dk-flick .5s linear; }
+
 /* ---- pin 22 · living gutter: brighter with moving work, warmer with asks ---- */
 [data-motion="live"] .dk .mgrid {
   background:

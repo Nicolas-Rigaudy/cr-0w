@@ -32,7 +32,7 @@ import {
 import { readDraft, useDraft, writeDraft } from '../ui/draft'
 import { useAction } from '../data/useAction'
 import { Sep } from '../ui/Sep'
-import { ResetRing, Tick, beatOf, paceOf, useMotion, useRowMotion } from '../motion/desk'
+import { ContextBar, ResetRing, Tick, WorkStrip, beatOf, paceOf, useMotion, useRowMotion } from '../motion/desk'
 import type { CSSProperties } from 'react'
 
 // Desk layout C (item_295): four deck panes (needs you, moving, queued, done) and a tabbed
@@ -112,6 +112,8 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
   const [opening, setOpening] = useState<string | null>(null)
   // When a launch from here last succeeded: its new row gets the packet trace (pin 11).
   const launched = useRef(0)
+  // Live motion level (item_405): still on reduced motion or the calm setting.
+  const still = useMotion()
 
   // The work feed (item_202) fills the panes; null on a core without it (live agents stand in).
   const work = workOf(snap.sections.work)
@@ -425,7 +427,8 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
     form, setForm, run, setRun, start, setStart, mode, setMode, task, setTask, launch, dispatch, open,
     send, settle, retell, answer, answerAsk, asking, said, busyOf,
     work, panes, unit, agent, focus, setFocus, paneTab: (focusSet === 'detail' ? null : focusSet) ?? 'needs' as PaneId, folded, setFolded, tab: tab ?? (agent && agent.state !== 'setup' ? 'transcript' : 'overview') as Tab, setTab, page, setPage,
-    choose, actsOf, missionOf, paneOf, launched,
+    choose, actsOf, missionOf, paneOf, launched, still,
+    off: snap.down || (!!snap.synced && snap.now.getTime() - snap.synced.getTime() > 60_000),
   }
 }
 type D = ReturnType<typeof useDesk>
@@ -532,6 +535,12 @@ function LastReply({ d }: { d: D }) {
       {last.p && last.state && <DeliveryLine state={last.state} onRetry={() => d.retell(last.p!)} />}
     </div>
   )
+}
+
+// Pin 21: no good poll for a minute; the panes dull and this line says since when.
+function Offline({ d }: { d: D }) {
+  if (!d.off) return null
+  return <div className="dk-off" role="status"><span className="c-f">offline</span> since {d.snap.synced ? time(d.snap.synced) : '—'}</div>
 }
 
 // NOW opens a session, BACKGROUND a run; AFK BATCH waits on the core route.
@@ -695,6 +704,7 @@ function Overview({ d, w, a }: { d: D; w: WorkItem; a?: Agent }) {
       {a?.prompt && <Ask d={d} a={a} />}
       {w.kind === 'mission' && d.missionOf(w) && <MissionAsk d={d} m={d.missionOf(w)!} />}
       {d.tell && a?.kind === 'session' && <TellBox d={d} a={a} />}
+      {a && <ContextBar a={a} />}
       {a?.last_prompt && <div><div className="lbl"><span>Last prompt</span></div><div className="quote">{a.last_prompt}</div></div>}
       <div className="note dim">Context, commits and files arrive with the core fields ({CORE}).</div>
     </>
@@ -724,7 +734,7 @@ function MissionRuns({ m }: { m: Mission }) {
 function Body({ d, w, a }: { d: D; w: WorkItem; a?: Agent }) {
   if (d.tab === 'transcript') {
     return a
-      ? <AgentChat key={a.pid} snap={d.snap} refresh={d.refresh} target={{ pid: a.pid }} log={<Timeline d={d} a={a} term />} />
+      ? <AgentChat key={a.pid} snap={d.snap} refresh={d.refresh} target={{ pid: a.pid }} log={<Timeline d={d} a={a} term />} strip={<WorkStrip a={a} still={d.still} />} />
       : w.kind === 'mission'
         ? <AgentChat key={w.source.ref} snap={d.snap} refresh={d.refresh} target={{ mission: w.source.ref }} />
         : <div className="empty dim">{NO_TRANSCRIPT[w.kind]}</div>
@@ -751,7 +761,8 @@ function Detail({ d, w, phone }: { d: D; w: WorkItem; phone?: boolean }) {
   const fx: [string, string | undefined][] = [['project', w.project], ['account', a?.account], ['path', a?.cwd],
     ['started', a?.started_at ? time(new Date(a.started_at)) : w.since ? time(new Date(w.since)) : undefined]]
   const inner = (
-    <div className={`mdet${phone ? ' ph' : ''}`}>
+    // Keyed by unit: picking a row opens its card again (pin 13).
+    <div key={w.id} className={`mdet${phone ? ' ph' : ''}`}>
       {phone && pane && <button type="button" className="mback" onClick={() => d.setPage(false)}><span className="bk">◀ [{PANE_IDS.indexOf(pane) + 1}] {PANE_TITLE[pane]}</span></button>}
       <h2><Ki w={w} size={15} /> <span className="tt">{w.title}</span></h2>
       <div className="meta">{meta}</div>
@@ -789,11 +800,12 @@ function DeskLaptop({ d, still }: { d: D; still: boolean }) {
   // Pin 22: the gutter brightens with what moves and warms with what waits on you.
   const live = { '--dk-live': Math.min(1, d.panes.moving.length / 6), '--dk-ask': Math.min(1, d.panes.needs.length / 4) } as CSSProperties
   return (
-    <div className="desk dk m-lp" ref={root}>
+    <div className={`desk dk m-lp${d.off ? ' stale' : ''}`} ref={root}>
       {/* No title bar: the nav pill names the page and each pane carries its count. */}
       <h1 className="sr-only">Desk</h1>
       <Launcher d={d} />
       <LastReply d={d} />
+      <Offline d={d} />
       <div className="mgrid" style={live}>
         <div className="mpanes">{PANE_IDS.map((id) => <Pane key={id} d={d} id={id} />)}</div>
         {d.unit
@@ -834,10 +846,9 @@ function DeskPhone({ d, still }: { d: D; still: boolean }) {
 export function Desk({ snap, refresh }: { snap: Snapshot; refresh: () => Promise<void> }) {
   const d = useDesk(snap, refresh)
   const lp = useMedia(LAPTOP)
-  const still = useMotion()
   return (
     <>
-      {lp ? <DeskLaptop d={d} still={still} /> : <DeskPhone d={d} still={still} />}
+      {lp ? <DeskLaptop d={d} still={d.still} /> : <DeskPhone d={d} still={d.still} />}
       {d.sheet && <Sheet c={d.sheet} onClose={() => d.setSheet(null)} />}
     </>
   )
