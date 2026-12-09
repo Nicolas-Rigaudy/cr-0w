@@ -1,10 +1,10 @@
 ## item_410_colour_mock_boards_per_theme_for_owner_pick - Colour mock boards per theme for owner pick
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 100%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -57,4 +57,5 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-09T09:04:37.331717+00:00 | cdx | c1afd98ad9b84c819f678439bab394c1 | Colour mock boards (item_410) | succeeded |  |  |
 
