@@ -4,7 +4,7 @@
 > Status: Ready
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 35%
+> Progress: 50%
 > Complexity: Medium
 > Theme: Implementation delivery
 > Reminder: Update status/understanding/confidence/progress and linked request/backlog references when you edit this doc.
@@ -24,7 +24,7 @@
 - [ ] 2. 2. Send to sessions through the cdx channel.
 - [x] 3. 3. Agent state from cdx agents.
 - [x] 4. 4. Run signals and stalls in the inbox.
-- [ ] 5. 5. Hub session as the supervisor that receives events (needs 1, 2, 3).
+- [x] 5. 5. Hub session as the supervisor that receives events (needs 1, 2, 3).
 - [ ] 6. 6. Hub and repo sessions talk both ways (needs 1, 2).
 - [ ] 7. 7. Hub restarts itself through cdx automatic handoff.
 - [ ] 8. Hub picks inline work, a supervised repo session or a background run (item_344, needs 4).
