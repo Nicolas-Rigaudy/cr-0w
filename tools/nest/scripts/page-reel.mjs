@@ -2,7 +2,9 @@
 // and page change (Desk to Inbox) per theme from fixtures, with the motion preview on. Frames come from
 // seeking the paused animations (30 fps). An animation the clock has passed is finished, as in real playback (its end handlers run, lines are removed), so slow screenshots do not stretch the timing.
 // Writes <out dir>/<clip>-<theme>.webp (animated), .gif and -timeline.json (checked by motion-check.mjs).
-// Usage: node scripts/page-reel.mjs <out dir> [--themes=gundam,cyber,modern] [--size=laptop|cover]
+// --clips=rows records list rows on Inbox once the entry is over: a row jumps to the top (rows-move), then a
+// new row arrives at the top (rows-new).
+// Usage: node scripts/page-reel.mjs <out dir> [--themes=gundam,cyber,modern] [--size=laptop|cover] [--clips=entry,change,rows]
 import { spawn, execFileSync } from 'node:child_process'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -13,6 +15,7 @@ if (!dir) throw new Error('usage: page-reel.mjs <out dir> [--themes=a,b] [--size
 const opt = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) ?? `=${d}`).split('=')[1]
 const THEMES = opt('themes', 'gundam,cyber,modern').split(',')
 const SIZE = opt('size', 'laptop')
+const CLIPS = opt('clips', 'entry,change').split(',')
 const [vw, vh, dpr] = SIZE === 'cover' ? [368, 812, 2] : [1440, 900, 1]
 const PORT = 4398, FPS = 30, HOLD = 1.0
 const root = new URL('..', import.meta.url).pathname
@@ -77,11 +80,26 @@ try {
     const ctx = await browser.newContext({ viewport: { width: vw, height: vh }, deviceScaleFactor: dpr })
     await ctx.addInitScript((t) => { localStorage.setItem('nest.theme', t); localStorage.setItem('nest.mode', 'dark'); localStorage.setItem('nest.motion', 'preview'); globalThis.__nestMotionHold = true }, theme)
     const page = await ctx.newPage()
-    await page.goto(`${base}/desk`)
-    await seekAll(page, `entry-${SIZE}-${theme}`)
-    await page.waitForTimeout(800)
-    await page.evaluate(() => { history.pushState(null, '', '/inbox'); dispatchEvent(new PopStateEvent('popstate')) })
-    await seekAll(page, `change-${SIZE}-${theme}`)
+    if (CLIPS.includes('entry') || CLIPS.includes('change')) {
+      await page.goto(`${base}/desk`)
+      await seekAll(page, `entry-${SIZE}-${theme}`)
+      await page.waitForTimeout(800)
+      await page.evaluate(() => { history.pushState(null, '', '/inbox'); dispatchEvent(new PopStateEvent('popstate')) })
+      await seekAll(page, `change-${SIZE}-${theme}`)
+    }
+    if (CLIPS.includes('rows')) {
+      await page.goto(`${base}/inbox`)
+      await page.waitForFunction(() => globalThis.__nestMotion, null, { timeout: 15000 })
+      await page.evaluate(() => { for (const a of globalThis.__nestMotion.anims) { if (Number.isFinite(a.effect?.getComputedTiming().endTime)) a.finish(); else a.play() } globalThis.__nestMotion = undefined })
+      await page.waitForTimeout(4500)
+      // The fourth open row jumps to the top of its list.
+      await page.evaluate(() => { const rows = [...document.querySelectorAll('#main .irow')]; const r = rows[3]; r.parentElement.insertBefore(r, rows[0]) })
+      await seekAll(page, `rows-move-${SIZE}-${theme}`)
+      await page.waitForTimeout(600)
+      // A new row arrives at the top.
+      await page.evaluate(() => { const first = document.querySelector('#main .irow'); const n = first.cloneNode(true); first.parentElement.insertBefore(n, first) })
+      await seekAll(page, `rows-new-${SIZE}-${theme}`)
+    }
     await ctx.close()
   }
 } finally { await browser.close(); server.kill(); rmSync(TMP, { recursive: true, force: true }) }

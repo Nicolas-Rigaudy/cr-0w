@@ -226,6 +226,7 @@ function enter(pieces: HTMLElement[], area: DOMRect, th: Th, at: number, root: H
   pieces.forEach((el) => written.set(el, performance.now() + at))
   lateUntil = performance.now() + at + 3500
   watchLate(root, th)
+  watchRows(root)
   const { slot, n } = rowSlots(pieces)
   const set = new Set(pieces)
   if (th === 'gundam') {
@@ -352,4 +353,140 @@ export function changePage(update: () => void) {
   if (!on || !entered || !vt) { update(); return }
   const t = vt.call(document, () => { changing = true; flushSync(update) })
   t.ready.then(() => handOver(false), () => undefined)
+}
+
+// ---- list rows ----
+// Lab W5 (reorder) and W1 (a piece drawn in), on any list of the page: a box with 3+ children. After the
+// page entry, a row that moves glides to its new slot in the theme's way (gundam: servo along one axis; the
+// row that jumps rides the crane, out to the side, along the column, back in), a new row is drawn in, and the
+// rows it pushes make room. Old slots come from the last snapshot (offsets, so scrolling does not move them).
+type Pos = { x: number; y: number }
+let slots = new WeakMap<Element, Pos>()
+let rowObs: MutationObserver | null = null
+// A list: 3+ boxes stacked down the page (a row of chips or a line of text is not one).
+function isList(el: Element): boolean {
+  const k = el.children
+  if (k.length < 3) return false
+  const a = k[0], b = k[1], c = k[2]
+  return a instanceof HTMLElement && b instanceof HTMLElement && c instanceof HTMLElement && a.offsetTop < b.offsetTop && b.offsetTop < c.offsetTop
+}
+
+function snapshot(root: Element) {
+  for (const p of root.querySelectorAll('*')) if (isList(p)) for (const c of p.children) if (c instanceof HTMLElement && !c.classList.contains('mx-row-ghost')) slots.set(c, { x: c.offsetLeft, y: c.offsetTop })
+}
+
+// The W5 crane step: one grid unit out to the side.
+const CRANE = 24
+
+// The ghost stays in the row's list so it keeps the row's look; fixed, so the list does not reflow.
+function ghost(el: HTMLElement, r: DOMRect, ms: number) {
+  const g = el.cloneNode(true) as HTMLElement
+  g.classList.add('mx-ws-ghost', 'mx-row-ghost')
+  g.setAttribute('aria-hidden', 'true')
+  Object.assign(g.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', margin: '0', pointerEvents: 'none', zIndex: '1' })
+  el.parentElement?.appendChild(g)
+  drop(g.animate([{ opacity: 0.7 }, { opacity: 0 }], { duration: ms, fill: 'backwards' }), g)
+}
+
+// A row that keeps its order but shifts (W5 "the others make room", W2 moveTo on one axis).
+function shiftRow(el: HTMLElement, dx: number, dy: number, th: Th) {
+  const from = `translate(${dx}px, ${dy}px)`
+  if (th === 'gundam') el.animate([{ transform: from, easing: SERVO }, { transform: 'none' }], { duration: 340, delay: 200, fill: 'backwards' })
+  else if (th === 'cyber') {
+    ghost(el, offsetRect(el, dx, dy), 520)
+    el.animate([{ transform: from }, { transform: 'translateX(3px)', filter: 'brightness(1.8)', offset: 0.75 }, { transform: 'none', filter: 'none' }], { duration: 340, easing: 'cubic-bezier(.8, 0, .2, 1)', fill: 'backwards' })
+  } else el.animate([{ transform: from }, { transform: 'none' }], { duration: 600, easing: SOFT, fill: 'backwards' })
+}
+
+// The row that jumps the queue (W5 mover).
+function liftRow(el: HTMLElement, dx: number, dy: number, th: Th) {
+  const t = (x: number, y: number) => `translate(${x}px, ${y}px)`
+  if (th === 'gundam') el.animate([
+    { transform: t(dx, dy), easing: SERVO }, { transform: t(dx + CRANE, dy), offset: 0.25, easing: SERVO },
+    { transform: t(CRANE, 0), offset: 0.75, easing: SERVO }, { transform: 'none' },
+  ], { duration: 900, fill: 'backwards' })
+  else if (th === 'cyber') {
+    ghost(el, offsetRect(el, dx, dy), 700)
+    el.animate([
+      { transform: t(dx, dy), opacity: 1 }, { transform: t(dx, dy), opacity: 0, offset: 0.3 }, { transform: 'none', opacity: 0, offset: 0.5 },
+      { transform: 'none', opacity: 1, offset: 0.6 }, { transform: 'none', opacity: 0.3, offset: 0.7 }, { transform: 'none', opacity: 1 },
+    ], { duration: 520, easing: 'linear', fill: 'backwards' })
+  } else el.animate([
+    { transform: t(dx, dy) }, { transform: `${t(dx / 2, dy / 2)} scale(1.03)`, boxShadow: '0 8px 24px rgba(0,0,0,.35)', offset: 0.5 }, { transform: 'none' },
+  ], { duration: 640, easing: SOFT, fill: 'backwards' })
+}
+
+const offsetRect = (el: HTMLElement, dx: number, dy: number) => { const r = el.getBoundingClientRect(); return new DOMRect(r.left + dx, r.top + dy, r.width, r.height) }
+
+// A new row, drawn as one W1 piece: gundam plots it x then y with the frame, then lights its content;
+// cyber writes it in bright with the flicker; modern rises. It waits for the rows that make room for it.
+function drawRow(el: HTMLElement, th: Th) {
+  const pieces = new Set([el])
+  if (th === 'gundam') {
+    const d = 360
+    el.animate([
+      { ...PLOT, maskSize: '0% 2px', easing: SERVO },
+      { ...PLOT, maskSize: '100% 2px', offset: 0.45, easing: SERVO },
+      { ...PLOT, maskSize: '100% 100%' },
+    ], { duration: 520, delay: d, fill: 'backwards' })
+    const FRAME = { outlineStyle: 'solid', outlineWidth: '1px', outlineOffset: '-1px' }
+    el.animate([
+      { ...FRAME, outlineColor: W1_FRAME, backgroundColor: 'transparent' },
+      { ...FRAME, outlineColor: W1_FRAME, backgroundColor: 'transparent', offset: 0.55 },
+      { ...FRAME, outlineColor: 'transparent' },
+    ], { duration: 760, delay: d, fill: 'backwards' })
+    lightContent(el, th, d + 440, pieces)
+  } else if (th === 'cyber') {
+    const d = 160
+    el.animate([
+      { ...MASK, maskSize: '100% 0%, 100% 0%', opacity: 0, filter: 'brightness(2.4)' },
+      { ...MASK, maskSize: '100% 100%, 100% 0%', opacity: 1, filter: 'brightness(2.4)', offset: 0.5 },
+      { opacity: 0.3, offset: 0.62 }, { opacity: 1, offset: 0.72 }, { opacity: 0.6, offset: 0.8 },
+      { opacity: 1, filter: 'none' },
+    ], { duration: 460, delay: d, easing: 'linear', fill: 'backwards' })
+    lightContent(el, th, d + 220, pieces)
+  } else {
+    const d = 180
+    el.animate([{ opacity: 0, transform: 'translateY(10px) scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 480, delay: d, easing: SOFT, fill: 'backwards' })
+    lightContent(el, th, d + 160, pieces)
+  }
+}
+
+function watchRows(root: HTMLElement) {
+  rowObs?.disconnect()
+  slots = new WeakMap()
+  const obs = new MutationObserver((recs) => {
+    if (changing || performance.now() < lateUntil || !root.isConnected) { snapshot(root); return }
+    const lists = new Set<Element>()
+    const real = (n: NodeList) => [...n].some((x) => !(x instanceof Element && x.classList.contains('mx-row-ghost')))
+    for (const r of recs) if (r.target instanceof Element && isList(r.target) && (real(r.addedNodes) || real(r.removedNodes))) lists.add(r.target)
+    const th = theme()
+    let any = false
+    for (const list of lists) {
+      const kids = [...list.children].filter((c): c is HTMLElement => c instanceof HTMLElement && !c.classList.contains('mx-row-ghost'))
+      // A list the page just built (no row seen before) is content, not a change.
+      if (!kids.some((c) => slots.has(c))) continue
+      const moved: Array<[HTMLElement, number, number]> = []
+      const fresh: HTMLElement[] = []
+      for (const c of kids) {
+        const was = slots.get(c)
+        if (!was) { fresh.push(c); continue }
+        const dx = was.x - c.offsetLeft, dy = was.y - c.offsetTop
+        if (Math.abs(dx) > 1 || Math.abs(dy) > 1) moved.push([c, dx, dy])
+      }
+      // The row that jumps more than one slot is the one whose priority changed.
+      const h = Math.max(1, ...kids.map((c) => c.offsetHeight))
+      const big = moved.reduce<[HTMLElement, number, number] | null>((m, x) => (Math.abs(x[2]) > Math.abs(m?.[2] ?? 0) ? x : m), null)
+      const jump = big && Math.abs(big[2]) > h * 1.5 ? big[0] : null
+      for (const [c, dx, dy] of moved) { if (c === jump) liftRow(c, dx, dy, th); else shiftRow(c, dx, dy, th) }
+      for (const c of fresh) drawRow(c, th)
+      any ||= moved.length + fresh.length > 0
+    }
+    snapshot(root)
+    if (any) handOver()
+  })
+  obs.observe(root, { childList: true, subtree: true })
+  rowObs = obs
+  // Rows are known once the entry is over.
+  window.setTimeout(() => snapshot(root), Math.max(0, lateUntil - performance.now()))
 }
