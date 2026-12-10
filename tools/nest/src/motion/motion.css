@@ -375,3 +375,6 @@
 .mx-ws-layer.th-modern .mx-ret .br { border-bottom-right-radius: 12px; }
 .mx-ws-layer.th-modern .mx-ret .lab { font: 600 11px var(--font-body); letter-spacing: 0; }
 .mx-ws-layer.th-modern:has(.mx-ret.locked) .mx-wb:not(.locked) { opacity: .45; transition: opacity .5s; }
+
+/* Desk (item_405): the pulse sits before a working row's time. */
+.mrow .st .mx-pulse { margin-right: 6px; vertical-align: middle; }

@@ -32,6 +32,8 @@ import {
 import { readDraft, useDraft, writeDraft } from '../ui/draft'
 import { useAction } from '../data/useAction'
 import { Sep } from '../ui/Sep'
+import { Pulse, type Pace } from '../motion/Effects'
+import { motionOn } from '../motion/system'
 
 // Desk layout C (item_295): four deck panes (needs you, moving, queued, done) and a tabbed
 // detail, on the live actions of item_170. Every action goes through the confirm sheet,
@@ -559,6 +561,13 @@ const EMPTY: Record<PaneId, string> = {
   needs: 'Nothing waits on you.', moving: 'Nothing runs.', idle: 'No session at its prompt.', queued: 'Nothing queued.', done: 'Nothing finished yet.',
 }
 
+// B1 pulse (item_405): a working session's pace from its last tool call. Fast within 30 s, slow up
+// to five minutes, flat past that.
+const paceOf = (a: Agent): Pace => {
+  const s = a.last_activity_s ?? 0
+  return s <= 30 ? 'active' : s <= 300 ? 'quiet' : 'stalled'
+}
+
 // Kind icon of a unit; data-tag carries its text tag for themes that show tags (gundam).
 function Ki({ w, size }: { w: WorkItem; size?: number }) {
   const t = deskTag(w)
@@ -567,11 +576,12 @@ function Ki({ w, size }: { w: WorkItem; size?: number }) {
 
 function Unit({ d, w, child }: { d: D; w: WorkItem; child?: boolean }) {
   const on = d.unit?.id === w.id
+  const a = agentOf(w, d.agents)
   return (
     <button type="button" className={`mrow unit ${w.state}${child ? ' child' : ''}${on ? ' on' : ''}`} aria-current={on || undefined} onClick={() => d.choose(w)}>
       <Ki w={w} />
       <span className="ti"><b>{w.title}</b><span className="sub">{w.project}{w.why && <><Sep />{w.why}</>}</span></span>
-      <span className="st">{workWhen(w, d.snap.now)}</span>
+      <span className="st">{a?.state === 'working' && motionOn() && <Pulse pace={paceOf(a)} still={false} />}{workWhen(w, d.snap.now)}</span>
     </button>
   )
 }
