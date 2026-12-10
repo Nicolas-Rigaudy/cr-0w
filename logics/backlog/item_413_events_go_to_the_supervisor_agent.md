@@ -1,20 +1,24 @@
 ## item_413_events_go_to_the_supervisor_agent - Events go to the supervisor agent
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
-> Understanding: 90%
-> Confidence: 85%
-> Progress: 0%
+> Status: In progress
+> Understanding: 95%
+> Confidence: 90%
+> Progress: 90%
 > Complexity: Medium
 > Theme: Agents
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
-> Indicators reviewed: 2026-12-09 16:23:33
+> Indicators reviewed: 2026-12-10 10:47:19
+> Owner: crow
 
 # AI Context
-- Summary: (unfilled: replace before this doc is used)
-- Keywords: events, supervisor, agent
-- Use when: (unfilled: replace before this doc is used)
-- Skip when: (unfilled: replace before this doc is used)
+- Summary: crow-core hub-feed hands each event to the supervisor agent in process, with cdx vision as the fallback; launch admission queues children on full accounts.
+- Keywords: events, supervisor, agent, hub-feed, launch admission, launch queue
+- Use when: changing how crow-core events reach a consumer, or how child launches are admitted.
+- Skip when: changing what the supervisor does with an event (item_414).
+
+# Branch
+- `item-413-events` (worktree `cr-0w.wt/item-413-events`). Not on main yet: this item stays In progress until it lands.
 
 # Problem
 - hub-feed sends events to the cdx vision target, a terminal session.
@@ -38,6 +42,11 @@
 
 # AC Traceability
 - request-AC3 -> This backlog slice. Proof: AC1: With no terminal hub open, a finished scratch run produces one event in the supervisor.
+- AC1 -> 0abbefb. Proof: `TestSupervisorTakesEventWithoutHub` (hubfeed) and `TestFeedDeliversToTheSupervisorOnce` (supervisor) in `go test ./...`.
+- AC2 -> 0abbefb. Proof: `TestSupervisorDownFallsBackToVision`; `TestConcurrentPassesSendOnce` and `TestStandalonePassYieldsToServe` keep one consumer.
+- AC3 -> 0abbefb. Proof: `TestEventWaitsForSupervisorStart` and `TestFeedDeliversToTheSupervisorOnce`.
+- AC4 -> 068ace9. Proof: `test_admission_refuses_past_two_live_or_75_pct`, `test_a_full_account_queues_the_dispatch`, `test_handoff_on_a_full_account_queues`, `test_drain_keeps_refused_launches_and_drops_the_rest` (pytest); `TestLaunchDrainSkipsWhileOneRuns` (Go).
+- Playbook and child events -> a1c5024. Proof: runbooks/hub-events.md, supervisor persona, `crow-children event` allowed in `TestSupervisorSettingsDenyPush`.
 
 # Decision framing
 - Product framing: Not needed
@@ -56,3 +65,4 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-10T09:18:23.606155+00:00 | cdx | d457711e26dd4635881651d95b8a024b | item_413 events to supervisor | running |  |  |
