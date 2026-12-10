@@ -117,42 +117,74 @@ export const web: Draw = (g, w, h, t, s) => {
   scanlines(g, w, h, s, t)
 }
 
-// Reading and searching files: a beam sweeps the pages, hits light up and drop into a list.
-export const read: Draw = (g, w, h, t, s) => {
-  const p = fract(t / 4), fx = 12, fy = 10, fw = Math.min(110, w * 0.45), fh = h - 20
-  for (let i = 3; i >= 1; i--) frame(g, fx + i * 5, fy - i * 2, fw, fh, s, s.line, '', 0.6)
-  frame(g, fx, fy, fw, fh, s, s.dim, 'RD-12')
-  const lh = 7, rows = Math.floor((fh - 14) / lh), beam = fy + 6 + p * (fh - 10)
-  const hits: number[] = []
-  for (let r = 0; r < rows; r++) {
-    const yy = fy + 7 + r * lh, ww = (0.3 + 0.6 * hash(r + 40)) * (fw - 14)
-    const hit = hash(r * 2.3 + 9) < 0.18, lit = hit && yy < beam
-    if (lit) hits.push(r)
-    g.fillStyle = lit ? rgba(s.accent, 0.95) : rgba(s.fg, 0.3)
-    g.fillRect(fx + 7, yy, ww, 2)
-  }
-  const gr = g.createLinearGradient(0, beam - 14, 0, beam + 2)
-  gr.addColorStop(0, rgba(s.work, 0)); gr.addColorStop(1, rgba(s.work, s.th === 'modern' ? 0.25 : 0.45))
-  g.fillStyle = gr; g.fillRect(fx, beam - 14, fw, 16)
-  g.fillStyle = rgba(s.work, 1); g.fillRect(fx - 2, beam, fw + 4, 1)
-  const lx = fx + fw + 26
-  text(g, `${hits.length} hits`, lx, fy + 9, s, s.fg, 10)
-  hits.slice(-5).forEach((r, i) => {
-    const a = i === Math.min(4, hits.length - 1) ? ease(fract(t * 2)) : 1
-    text(g, `src/${['router', 'cache', 'feed', 'live', 'api'][r % 5]}.ts:${10 + r * 7}`, lx, fy + 24 + i * 11, s, s.accent, 8, 0.4 + 0.6 * a)
-  })
-  scanlines(g, w, h, s, t)
+// Seeded variation (item_419): every work scene takes a seed from its tool call, so layout and
+// timing differ per call and stay put while that call lasts.
+const sh = (seed: number, i: number) => hash(i + seed * 13.37)
+
+// Fits a label into `px` of a 9px mono font, cut from the left (paths keep their tail).
+const fit = (t: string, px: number, size = 8) => {
+  const n = Math.max(4, Math.floor(px / (size * 0.62)))
+  return t.length <= n ? t : '…' + t.slice(t.length - n + 1)
 }
+const stem = (f: string) => (f.split('/').filter(Boolean).pop() ?? f).replace(/\.[^.]+$/, '')
+
+export interface ReadCtx { title?: string; hits?: string[]; count?: number | null; grep?: boolean; seed?: number; error?: boolean }
+
+// Reading and searching files: a beam sweeps the pages, hits light up and drop into a list.
+// With a tool call: the real file or pattern titles the list, the real hit count (Grep) or line
+// count (Read) shows once the call ends, and the hit rows are the real output lines.
+export function readScene(c: ReadCtx = {}): Draw {
+  const seed = c.seed ?? 0, rate = 0.12 + 0.14 * sh(seed, 1), base = 40 + Math.floor(sh(seed, 2) * 60)
+  const name = c.title ? stem(c.title) : ''
+  const fake = (r: number) => (name ? `${name}:${8 + r * (3 + Math.floor(sh(seed, 3) * 9))}` : `src/${['router', 'cache', 'feed', 'live', 'api'][r % 5]}.ts:${10 + r * 7}`)
+  return (g, w, h, t, s) => {
+    const p = fract(t / (3.4 + 1.4 * sh(seed, 4))), fx = 12, fy = 10, fw = Math.min(110, w * 0.45), fh = h - 20
+    const tone = c.error ? s.fail : s.dim
+    for (let i = 3; i >= 1; i--) frame(g, fx + i * 5, fy - i * 2, fw, fh, s, s.line, '', 0.6)
+    frame(g, fx, fy, fw, fh, s, tone, c.title ? 'RD-' + String(10 + Math.floor(sh(seed, 5) * 89)) : 'RD-12')
+    const lh = 7, rows = Math.floor((fh - 14) / lh), beam = fy + 6 + p * (fh - 10)
+    const hits: number[] = []
+    for (let r = 0; r < rows; r++) {
+      const yy = fy + 7 + r * lh, ww = (0.3 + 0.6 * hash(r + base)) * (fw - 14)
+      const hit = (c.title ? sh(seed, r * 2.3 + 9) : hash(r * 2.3 + 9)) < (c.title ? rate : 0.18), lit = hit && yy < beam
+      if (lit) hits.push(r)
+      g.fillStyle = lit ? rgba(c.error ? s.fail : s.accent, 0.95) : rgba(s.fg, 0.3)
+      g.fillRect(fx + 7, yy, ww, 2)
+    }
+    const gr = g.createLinearGradient(0, beam - 14, 0, beam + 2)
+    gr.addColorStop(0, rgba(s.work, 0)); gr.addColorStop(1, rgba(s.work, s.th === 'modern' ? 0.25 : 0.45))
+    g.fillStyle = gr; g.fillRect(fx, beam - 14, fw, 16)
+    g.fillStyle = rgba(s.work, 1); g.fillRect(fx - 2, beam, fw + 4, 1)
+    const lx = fx + fw + 26, room = w - lx - 6
+    let y0 = fy + 9
+    if (c.title) { text(g, fit(c.title, room, 9), lx, y0, s, s.work, 9); y0 += 13 }
+    const count = c.count != null ? `${c.count} ${c.grep ? (c.count === 1 ? 'hit' : 'hits') : 'lines'}` : `${hits.length} hits`
+    text(g, c.error ? 'error' : count, lx, y0, s, c.error ? s.fail : s.fg, 10)
+    const list = c.hits?.length ? c.hits : null
+    const shown = Math.max(1, Math.min(5, Math.floor((h - y0 - 8) / 11)))
+    hits.slice(-shown).forEach((r, i) => {
+      const a = i === Math.min(shown - 1, hits.length - 1) ? ease(fract(t * 2)) : 1
+      const label = list ? list[(hits.length - Math.min(shown, hits.length) + i) % list.length] : fake(r)
+      text(g, fit(label, room), lx, y0 + 15 + i * 11, s, s.accent, 8, 0.4 + 0.6 * a)
+    })
+    scanlines(g, w, h, s, t)
+  }
+}
+export const read = readScene()
 
 // Editing: a splice in an editor. The cursor travels to the line (gundam: along x then y, servo;
 // cyber: jumps with a ghost; modern: glides), the old line is struck and lifts out, the new one
 // types in, and the minimap on the right collects one change mark per edit.
 const FILES = ['src/live/feed.ts', 'src/cache.ts', 'src/router.tsx', 'bin/crow-runs', 'src/api/ask.ts']
-export const edit: Draw = (g, w, h, t, s) => {
-  const D = 5, p = fract(t / D), k = Math.floor(t / D)
+export interface EditCtx { file?: string; seed?: number; error?: boolean }
+// With a tool call: the real file titles the editor and the seed picks the line and the marks.
+export function editScene(c: EditCtx = {}): Draw {
+  const seed = c.seed ?? 0, off = Math.floor(sh(seed, 1) * 97), D = 4.2 + 1.6 * sh(seed, 2)
+  return (g, w, h, t, s) => {
+  const p = fract(t / D), k = Math.floor(t / D) + off
   const mw = 44, x = 10, y = 6, cw = w - 20 - mw - 8, ch = h - 12
-  frame(g, x, y, cw, ch, s, s.dim, 'ED-07')
-  text(g, FILES[k % FILES.length], x + 8, y + 11, s, s.work, 8)
+  frame(g, x, y, cw, ch, s, c.error ? s.fail : s.dim, c.file ? 'ED-' + String(10 + (off % 89)) : 'ED-07')
+  text(g, c.file ? fit(c.file, cw - 16) : FILES[k % FILES.length], x + 8, y + 11, s, c.error ? s.fail : s.work, 8)
   const lh = 8, top = y + 20, rows = Math.max(4, Math.floor((ch - 26) / lh))
   const tr = 1 + ((k * 3) % (rows - 2)), ty = top + tr * lh, gx = x + 22
   // Target row band: fixed size, only its strength changes.
@@ -217,29 +249,65 @@ export const edit: Draw = (g, w, h, t, s) => {
   text(g, `+${marks + (fresh > 0 ? 1 : 0)}`, mx + 6, my + ch - 14, s, s.done, 8)
   text(g, `−${marks + (fresh > 0 ? 1 : 0)}`, mx + 24, my + ch - 14, s, s.fail, 8)
   scanlines(g, w, h, s, t)
+  }
 }
+export const edit = editScene()
 
 // Tests: a test bench. Each row is a suite; the head moves cell to cell (gundam: a servo
 // carriage; cyber: a scan beam; modern: a soft ring). A failure gets a callout with its file.
 const SUITES = ['router', 'cache', 'feed', 'api']
-export const tests: Draw = (g, w, h, t, s) => {
-  const p = fract(t / 6), C = 12, R = SUITES.length, N = C * R, failAt = 1 * C + 5
-  const lx = 10, gx = 50, gy = 10, panel = 70
+// Suite labels from a test command: test file stems, the last segment of a go package, `./...`
+// as "all", else "unit". At most four, cut to seven characters.
+export function testSuites(cmd = ''): string[] {
+  const out: string[] = []
+  for (const m of cmd.matchAll(/(\S+?)(?:\.(?:test|spec))?\.(?:[jt]sx?|py|go|rs)\b/g)) out.push(stem(m[1]).replace(/^test_/, ''))
+  if (/\.\/\.\.\./.test(cmd)) out.push('all')
+  for (const m of cmd.matchAll(/\s\.\/((?:[\w-]+\/)*[\w-]+)(?=\s|$)/g)) out.push(m[1].split('/').pop()!)
+  const uniq = [...new Set(out.filter(Boolean))].slice(0, 4).map(x => x.slice(0, 7))
+  return uniq.length ? uniq : ['unit']
+}
+export interface TestsCtx {
+  total?: number; passed?: number; failed?: number; skipped?: number; failName?: string | null
+  suites?: string[]; seed?: number; pending?: boolean; error?: boolean
+}
+// With a tool call: one row per suite in the command, the real totals on the counters, failing
+// cells in proportion at seeded places and the first failing test on the callout. While the call
+// runs the bench loops with no failures and reads "running".
+export function testsScene(c: TestsCtx = {}): Draw {
+  const real = c.total != null && c.total > 0, seed = c.seed ?? 0
+  const names = c.suites?.length ? c.suites : real || c.pending ? ['unit'] : SUITES
+  const R = names.length
+  const C = real ? Math.max(6, Math.min(16, Math.ceil(c.total! / R))) : c.seed != null ? 10 + Math.floor(sh(seed, 1) * 5) : 12
+  const N = C * R
+  const fails = new Set<number>()
+  if (c.pending) { /* no verdict yet */ }
+  else if (real && c.failed) {
+    const nf = Math.max(1, Math.min(N - 1, Math.round((c.failed / c.total!) * N)))
+    for (let j = 0; fails.size < nf && j < N * 4; j++) fails.add(Math.floor(sh(seed, j * 3.7 + 11) * N))
+  } else if (!real && c.error) fails.add(Math.floor(sh(seed, 9) * N))
+  else if (!real && c.seed == null) fails.add(1 * C + 5)
+  const firstFail = fails.size ? Math.min(...fails) : -1
+  const label = c.failName ? stem(c.failName.split(/::| > /).pop() ?? c.failName) : 'cache.spec:42'
+  const secs = 2 + sh(seed, 2) * 6, D = c.seed == null ? 6 : 5 + sh(seed, 3) * 2
+  return (g, w, h, t, s) => {
+  const p = fract(t / D), lx = 10, gx = 50, gy = 10, panel = 70
   const cs = Math.min((w - gx - panel - 10 - (C - 1) * 3) / C, (h - 22 - (R - 1) * 4) / R), pitch = cs + 3
   const run = seg(p, 0, 0.82) * N, cur = Math.min(N - 1, Math.floor(run))
   const cell = (i: number): [number, number] => [gx + (i % C) * pitch, gy + Math.floor(i / C) * (cs + 4)]
   let ok = 0, ko = 0
   for (let r = 0; r < R; r++) {
-    const done = run >= (r + 1) * C, hasFail = failAt >= r * C && failAt < (r + 1) * C && run > failAt
-    text(g, SUITES[r], lx, gy + r * (cs + 4) + cs / 2 + 3, s, hasFail ? s.fail : done ? s.done : s.dim, 8)
+    const done = run >= (r + 1) * C
+    let hasFail = false
+    for (const f of fails) if (f >= r * C && f < (r + 1) * C && run > f) hasFail = true
+    text(g, names[r], lx, gy + r * (cs + 4) + cs / 2 + 3, s, hasFail ? s.fail : done ? s.done : s.dim, 8)
   }
   for (let i = 0; i < N; i++) {
-    const [cx, cy] = cell(i), on = i < run, bad = i === failAt
+    const [cx, cy] = cell(i), on = i < run, bad = fails.has(i)
     if (on) bad ? ko++ : ok++
-    const c = !on ? s.line : bad ? s.fail : s.done
-    g.fillStyle = rgba(c, on ? 0.85 : 0.45)
+    const col = !on ? s.line : bad ? s.fail : s.done
+    g.fillStyle = rgba(col, on ? 0.85 : 0.45)
     if (s.th === 'modern') { g.beginPath(); g.arc(cx + cs / 2, cy + cs / 2, cs / 2.6, 0, 7); g.fill() }
-    else if (s.th === 'cyber') { g.shadowColor = rgba(c, on ? 0.8 : 0); g.shadowBlur = on ? 5 : 0; g.fillRect(cx, cy, cs, cs); g.shadowBlur = 0 }
+    else if (s.th === 'cyber') { g.shadowColor = rgba(col, on ? 0.8 : 0); g.shadowBlur = on ? 5 : 0; g.fillRect(cx, cy, cs, cs); g.shadowBlur = 0 }
     else { g.fillRect(cx, cy, cs, cs); if (on && bad) { g.strokeStyle = rgba(s.bg, 1); g.lineWidth = 1.5; g.beginPath(); g.moveTo(cx + 2, cy + 2); g.lineTo(cx + cs - 2, cy + cs - 2); g.moveTo(cx + cs - 2, cy + 2); g.lineTo(cx + 2, cy + cs - 2); g.stroke(); g.lineWidth = 1 } }
   }
   // The head.
@@ -257,20 +325,28 @@ export const tests: Draw = (g, w, h, t, s) => {
       g.fillStyle = gr; g.fillRect(hx - 16, hy - 2, cs + 16, cs + 4); g.fillStyle = rgba(s.work, 1); g.fillRect(hx + cs + 1, hy - 3, 1, cs + 6)
     } else { g.strokeStyle = rgba(s.work, 0.9); g.lineWidth = 1.5; g.beginPath(); g.arc(hx + cs / 2, hy + cs / 2, cs / 2 + 1, 0, 7); g.stroke(); g.lineWidth = 1 }
   }
-  // Fault callout.
-  if (run > failAt + 1) {
-    const [fx, fy] = cell(failAt), a = Math.min(1, (run - failAt - 1) / 3), ex = gx + C * pitch + 6, ey = h - 12
+  // Fault callout on the first failing cell.
+  if (firstFail >= 0 && run > firstFail + 1) {
+    const [fx, fy] = cell(firstFail), a = Math.min(1, (run - firstFail - 1) / 3), ex = gx + C * pitch + 6, ey = h - 12
     g.strokeStyle = rgba(s.fail, 0.8 * a); if (s.th === 'gundam') g.setLineDash([3, 2])
     g.beginPath(); g.moveTo(fx + cs / 2, fy + cs); g.lineTo(fx + cs / 2, ey - 3); g.lineTo(ex, ey - 3); g.stroke(); g.setLineDash([])
-    text(g, 'cache.spec:42', ex + 2, ey, s, s.fail, 8, a * (s.th === 'cyber' ? 0.7 + 0.3 * Math.abs(Math.sin(t * 8)) : 1))
+    text(g, fit(label, w - ex - 4), ex + 2, ey, s, s.fail, 8, a * (s.th === 'cyber' ? 0.7 + 0.3 * Math.abs(Math.sin(t * 8)) : 1))
   }
+  // Counters: real totals scale with the run.
   const tx = gx + C * pitch + 10
-  g.font = `600 20px ${s.num}`; g.fillStyle = rgba(s.fg, 1); g.fillText(String(ok + ko), tx, gy + 18)
-  text(g, `/ ${N}`, tx, gy + 30, s, s.dim, 9)
-  text(g, `✓${ok}`, tx, gy + 44, s, s.done, 9)
-  if (ko) text(g, `✗${ko}`, tx + 30, gy + 44, s, s.fail, 9)
-  text(g, `${(seg(p, 0, 0.82) * 4.2).toFixed(1)}s`, tx, gy + 57, s, s.dim, 8)
+  const T = real ? c.total! : N, nf = fails.size
+  const okN = real ? Math.round((ok / Math.max(1, N - nf)) * (c.passed ?? 0)) : ok
+  const koN = real ? Math.round((ko / Math.max(1, nf)) * (c.failed ?? 0)) : ko
+  const doneN = real ? (p >= 0.82 ? T : Math.min(T, okN + koN)) : ok + ko
+  g.font = `600 20px ${s.num}`; g.fillStyle = rgba(s.fg, 1); g.fillText(String(doneN), tx, gy + 18)
+  text(g, `/ ${T}`, tx, gy + 30, s, s.dim, 9)
+  text(g, `✓${okN}`, tx, gy + 44, s, s.done, 9)
+  if (koN) text(g, `✗${koN}`, tx + 30, gy + 44, s, s.fail, 9)
+  if (c.skipped && p >= 0.82) text(g, `○${c.skipped}`, tx, gy + 57, s, s.dim, 8)
+  else text(g, c.pending ? 'running' : `${(seg(p, 0, 0.82) * (c.seed == null ? 4.2 : secs)).toFixed(1)}s`, tx, gy + 57, s, s.dim, 8)
+  }
 }
+export const tests = testsScene()
 
 function along(pts: Array<[number, number]>, k: number): [number, number] {
   const L: number[] = [0]
@@ -283,43 +359,145 @@ function along(pts: Array<[number, number]>, k: number): [number, number] {
 }
 
 // Git and MR: commits land on a branch, the pipeline stages fill, a pulse rides the merge.
-export const git: Draw = (g, w, h, t, s) => {
-  const p = fract(t / 6.5), my = h * 0.72, by = h * 0.36, x0 = 16, x1 = w * 0.22, x2 = w * 0.7, x3 = w - 16
+// With a tool call the beat follows the git subcommand: commit drops a node with the real
+// subject, push sends packets to origin, pull/fetch brings them back, rebase replays the branch,
+// merge rides the pulse, checkout/switch moves HEAD, log/status/diff sweep the graph, and
+// glab/gh (mr, pr, ci) run the pipeline with an MR card. An error paints the beat red.
+export type GitBeat = 'commit' | 'push' | 'pull' | 'rebase' | 'merge' | 'head' | 'inspect' | 'mr'
+export function gitBeat(sub = ''): GitBeat {
+  if (sub === 'commit' || sub === 'add' || sub === 'stash' || sub === 'cherry-pick') return 'commit'
+  if (sub === 'push') return 'push'
+  if (sub === 'pull' || sub === 'fetch' || sub === 'clone') return 'pull'
+  if (sub === 'rebase') return 'rebase'
+  if (sub === 'merge') return 'merge'
+  if (['checkout', 'switch', 'worktree', 'branch', 'reset', 'restore', 'tag'].includes(sub)) return 'head'
+  if (['log', 'status', 'diff', 'show', 'blame', 'cherry', 'rev-parse', 'ls-files', 'grep', 'reflog'].includes(sub)) return 'inspect'
+  return 'mr'
+}
+export interface GitCtx { sub?: string; label?: string; seed?: number; error?: boolean }
+export function gitScene(c: GitCtx = {}): Draw {
+  const beat = gitBeat(c.sub), seed = c.seed ?? 0, plain = c.seed == null
+  const nb = plain ? 4 : 2 + Math.floor(sh(seed, 1) * 3), fork = plain ? 0.22 : 0.16 + 0.12 * sh(seed, 2)
+  const D = plain ? 6.5 : 5 + 2 * sh(seed, 3)
+  const label = c.label ?? ''
+  return (g, w, h, t, s) => {
+  const p = fract(t / D), my = h * 0.72, by = h * 0.36, x0 = 16, x3 = w - 16
+  const hot = c.error ? s.fail : s.done
+  // Rebase moves the fork point right while the branch replays.
+  const rb = beat === 'rebase' ? (s.th === 'gundam' ? servo(seg(p, 0.3, 0.6)) : ease(seg(p, 0.3, 0.6))) : 0
+  const x1 = w * fork + rb * 26, x2 = w * 0.7
   const curve: Array<[number, number]> = []
-  for (let i = 0; i <= 12; i++) { const k = i / 12; curve.push([x1 + (x1 + 30 - x1) * k, my + (by - my) * ease(k)]) }
+  for (let i = 0; i <= 12; i++) { const k = i / 12; curve.push([x1 + 30 * k, my + (by - my) * ease(k)]) }
   curve.push([x2 - 30, by])
   for (let i = 0; i <= 12; i++) { const k = i / 12; curve.push([x2 - 30 + 30 * k, by + (my - by) * ease(k)]) }
+  const lifted = beat === 'rebase' ? Math.sin(Math.PI * seg(p, 0.2, 0.7)) * 10 : 0
   g.lineWidth = s.th === 'gundam' ? 2 : 1.5
   g.strokeStyle = rgba(s.dim, 0.7); g.beginPath(); g.moveTo(x0, my); g.lineTo(x3, my); g.stroke()
-  g.strokeStyle = rgba(s.work, 0.8); g.beginPath(); curve.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke()
-  const dot = (x: number, y: number, c: RGB, r = 3.2) => {
-    g.fillStyle = rgba(c, 1); g.beginPath()
+  const showTail = beat === 'merge' || beat === 'mr'
+  g.strokeStyle = rgba(c.error ? s.fail : s.work, 0.8); g.beginPath()
+  ;(showTail ? curve : curve.slice(0, 14)).forEach(([x, y], i) => (i ? g.lineTo(x, y - (i > 12 ? lifted : 0)) : g.moveTo(x, y))); g.stroke()
+  const dot = (x: number, y: number, col: RGB, r = 3.2) => {
+    g.fillStyle = rgba(col, 1); g.beginPath()
     if (s.th === 'gundam') g.rect(x - r, y - r, 2 * r, 2 * r); else g.arc(x, y, r, 0, 7)
     g.fill()
   }
-  for (let i = 0; i < 4; i++) dot(x0 + 6 + i * ((x1 - x0) / 4), my, s.dim)
-  const commits = Math.floor(seg(p, 0.02, 0.45) * 4)
-  for (let i = 0; i < commits; i++) dot(x1 + 40 + i * ((x2 - x1 - 80) / 3), by, s.work)
-  // Pipeline stages.
-  const stages = ['build', 'test', 'lint'], sw = 30, sx = x2 - 30 - stages.length * (sw + 4), sy = by - 30
-  stages.forEach((n, i) => {
-    const f = seg(p, 0.45 + i * 0.1, 0.55 + i * 0.1)
-    frame(g, sx + i * (sw + 4), sy, sw, 12, s, f >= 1 ? s.done : s.dim)
-    g.fillStyle = rgba(f >= 1 ? s.done : s.work, 0.5); g.fillRect(sx + i * (sw + 4) + 1, sy + 1, (sw - 2) * f, 10)
-    text(g, n, sx + i * (sw + 4) + 3, sy + 9, s, s.fg, 7)
-  })
-  const m = seg(p, 0.78, 0.95)
-  if (m > 0 && m < 1) { const [px, py] = along(curve.slice(13), m); g.shadowColor = rgba(s.done, 1); g.shadowBlur = 10; dot(px, py, s.done, 4); g.shadowBlur = 0 }
-  if (p > 0.95) dot(x2, my, s.done, 4)
-  text(g, p < 0.45 ? 'feat/cache' : p < 0.78 ? 'pipeline' : 'merge → main', x1 + 40, by + 14, s, s.work, 8)
+  const mainN = beat === 'rebase' && p > 0.3 ? 5 : 4
+  for (let i = 0; i < mainN; i++) dot(x0 + 6 + i * ((w * fork - x0) / 4), my, s.dim)
+  const bx = (i: number) => x1 + 40 + i * ((x2 - x1 - 80) / Math.max(1, nb - 1))
+  const tip: [number, number] = [bx(nb - 1), by]
+  let lab = label
+  if (beat === 'merge' || beat === 'mr') {
+    const commits = Math.floor(seg(p, 0.02, 0.45) * nb)
+    for (let i = 0; i < commits; i++) dot(bx(i), by, s.work)
+    if (beat === 'mr' || !plain) {
+      const stages = ['build', 'test', 'lint'], sw = 30, sx = x2 - 30 - stages.length * (sw + 4), sy = by - 30
+      stages.forEach((n, i) => {
+        const f = seg(p, 0.45 + i * 0.1, 0.55 + i * 0.1), bad = c.error && i === 1
+        frame(g, sx + i * (sw + 4), sy, sw, 12, s, f >= 1 ? (bad ? s.fail : s.done) : s.dim)
+        g.fillStyle = rgba(f >= 1 ? (bad ? s.fail : s.done) : s.work, 0.5); g.fillRect(sx + i * (sw + 4) + 1, sy + 1, (sw - 2) * f, 10)
+        text(g, n, sx + i * (sw + 4) + 3, sy + 9, s, s.fg, 7)
+      })
+    }
+    if (beat === 'mr' && !plain) {
+      const cw = Math.min(90, w - x2 - 4), cx = x3 - cw, cy = 6
+      frame(g, cx, cy, cw, 22, s, c.error ? s.fail : p > 0.78 ? s.done : s.work, '', 1)
+      text(g, 'MR', cx + 5, cy + 14, s, s.work, 8)
+      text(g, fit(label || 'review', cw - 26, 7), cx + 22, cy + 14, s, s.fg, 7)
+    }
+    if (!c.error) {
+      const m = seg(p, 0.78, 0.95)
+      if (m > 0 && m < 1) { const [px, py] = along(curve.slice(13), m); g.shadowColor = rgba(s.done, 1); g.shadowBlur = 10; dot(px, py, s.done, 4); g.shadowBlur = 0 }
+      if (p > 0.95) dot(x2, my, s.done, 4)
+    }
+    if (plain) lab = p < 0.45 ? 'feat/cache' : p < 0.78 ? 'pipeline' : 'merge → main'
+    else lab = lab || (beat === 'merge' ? 'merge → main' : 'pipeline')
+  } else {
+    // Branch commits stand still; the beat moves around them.
+    for (let i = 0; i < nb - (beat === 'commit' ? 1 : 0); i++) dot(bx(i), by - lifted, s.work)
+    if (beat === 'commit') {
+      const f = seg(p, 0.1, 0.4), e = s.th === 'gundam' ? servo(f) : ease(f)
+      if (f > 0) dot(tip[0], by - 26 * (1 - e), f >= 1 ? hot : s.work, f >= 1 && p < 0.6 ? 4.2 : 3.2)
+      if (f >= 1 && p < 0.7) { g.strokeStyle = rgba(hot, 1 - seg(p, 0.4, 0.7)); g.beginPath(); g.arc(tip[0], by, 4 + 14 * seg(p, 0.4, 0.7), 0, 7); g.stroke() }
+      lab = lab || 'commit'
+    } else if (beat === 'push' || beat === 'pull') {
+      const ow = 46, ox = x3 - ow, oy = 6
+      const inn = beat === 'pull', to: [number, number] = inn ? [x3 - 10, my] : [ox + ow / 2, oy + 16], from: [number, number] = inn ? [ox + ow / 2, oy + 16] : tip
+      let arrived = 0
+      for (let j = 0; j < 3; j++) {
+        const f = seg(p, 0.1 + j * 0.12, 0.45 + j * 0.12), e = s.th === 'gundam' ? servo(f) : ease(f)
+        if (f >= 1) { arrived++; continue }
+        if (f <= 0) continue
+        g.fillStyle = rgba(c.error ? s.fail : s.work, 1); g.fillRect(from[0] + (to[0] - from[0]) * e - 2, from[1] + (to[1] - from[1]) * e - 2, 4, 4)
+      }
+      frame(g, ox, oy, ow, 16, s, arrived === 3 ? hot : s.dim, '', 1)
+      text(g, 'origin', ox + 6, oy + 11, s, arrived === 3 ? hot : s.fg, 8)
+      if (inn && arrived === 3) dot(x3 - 10, my, hot, 3.6)
+      lab = lab || (inn ? 'origin → main' : 'push')
+    } else if (beat === 'rebase') {
+      if (p > 0.3) dot(x0 + 6 + 4 * ((w * fork - x0) / 4), my, c.error ? s.fail : s.accent)
+      lab = lab || 'rebase'
+    } else if (beat === 'head') {
+      const k = Math.floor(t / (D / 2)) % 2, f = seg(fract(t / (D / 2)), 0, 0.3), e = s.th === 'gundam' ? servo(f) : s.th === 'cyber' ? (f > 0.5 ? 1 : 0) : ease(f)
+      const A: [number, number] = [x0 + 6 + 3 * ((w * fork - x0) / 4), my], B = tip
+      const [fx, fy] = k ? A : B, [tx, ty] = k ? B : A
+      const hx = fx + (tx - fx) * e, hy = fy + (ty - fy) * e - 14
+      frame(g, hx - 14, hy - 9, 28, 11, s, c.error ? s.fail : s.accent, '', 1)
+      text(g, 'HEAD', hx - 11, hy, s, c.error ? s.fail : s.accent, 7)
+      lab = lab || 'checkout'
+    } else {
+      const sx = x0 + (x3 - x0) * seg(p, 0.05, 0.85)
+      const gr = g.createLinearGradient(sx - 30, 0, sx, 0); gr.addColorStop(0, rgba(s.work, 0)); gr.addColorStop(1, rgba(s.work, s.th === 'modern' ? 0.2 : 0.35))
+      g.fillStyle = gr; g.fillRect(sx - 30, 4, 30, h - 8)
+      g.fillStyle = rgba(c.error ? s.fail : s.work, 1); g.fillRect(sx, 4, 1, h - 8)
+      for (let i = 0; i < nb; i++) if (Math.abs(bx(i) - sx) < 10) dot(bx(i), by, s.accent, 4)
+      lab = lab || 'log'
+    }
+  }
+  text(g, fit(lab, Math.max(40, x2 - x1 - 40)), x1 + 40, by + 14, s, c.error ? s.fail : s.work, 8)
+  }
 }
+export const git = gitScene()
 
 // Build: a line of stations. Modules ride the conveyor through resolve, compile, bundle and
 // emit, change at each one, then land in the output stack (fixed cells light up in order)
 // while the artifact size counts. Gundam moves station to station on a servo and dwells.
 const STATIONS = ['resolve', 'compile', 'bundle', 'emit']
-export const build: Draw = (g, w, h, t, s) => {
-  const p = fract(t / 6.5), M = 12, ox = 14, stackW = 58, cy = h * 0.5
+const LINES: Array<[RegExp, string[]]> = [
+  [/\bgo (build|install|vet)\b/, ['deps', 'compile', 'link', 'emit']],
+  [/\bcargo\b/, ['fetch', 'check', 'codegen', 'link']],
+  [/\b(npm|pnpm|yarn|vite|tsc|esbuild)\b/, ['resolve', 'transform', 'bundle', 'emit']],
+  [/\bmake\b/, ['deps', 'compile', 'link', 'emit']],
+]
+export const buildStations = (cmd = '') => LINES.find(([re]) => re.test(cmd))?.[1] ?? STATIONS
+export interface BuildCtx { label?: string; command?: string; seed?: number; error?: boolean }
+// With a tool call: the stations follow the tool (go, cargo, npm), the label names the target and
+// the seed sets the module count and the artifact size. An error stops the line red at emit.
+export function buildScene(c: BuildCtx = {}): Draw {
+  const seed = c.seed ?? 0, ST = buildStations(c.command), M0 = c.command ? 9 + Math.floor(sh(seed, 1) * 7) : 12
+  const KB = c.command ? 120 + Math.floor(sh(seed, 2) * 900) : 412, lab = c.label ?? 'mod'
+  return (g, w, h, t, s) => {
+  const STATIONS = ST
+  const p = fract(t / 6.5), M = M0, ox = 14, stackW = 58, cy = h * 0.5
   const x0 = ox, x1 = w - stackW - 22, span = (x1 - x0) / STATIONS.length
   const stx = (i: number) => x0 + span * (i + 0.5)
   const tone = [s.dim, s.work, s.accent, s.done]
@@ -351,24 +529,60 @@ export const build: Draw = (g, w, h, t, s) => {
   STATIONS.forEach((n, i) => {
     const sx = stx(i) - span * 0.4, sw = span * 0.8
     frame(g, sx, cy - 30, sw, 22, s, busy[i] ? tone[i] : s.line, '', 1)
-    text(g, n, sx + 5, cy - 16, s, busy[i] ? s.fg : s.dim, 8)
+    g.font = `8px ${s.num}`
+    let nm = n
+    while (nm.length > 3 && g.measureText(nm).width > sw - 18) nm = nm.slice(0, -1)
+    text(g, nm, sx + 5, cy - 16, s, busy[i] ? s.fg : s.dim, 8)
     g.fillStyle = rgba(tone[i], busy[i] ? 1 : 0.2)
     if (s.th === 'modern') { g.beginPath(); g.arc(sx + sw - 7, cy - 19, 2.5, 0, 7); g.fill() } else g.fillRect(sx + sw - 9, cy - 21, 5, 5)
     if (s.th === 'gundam') text(g, `ST-${i + 1}`, sx + 5, cy - 34, s, s.dim, 7)
   })
   // Output stack: fixed cells.
   const sx0 = x1 + 10, cols = 3, csz = 12, done = p > 0.9
-  frame(g, sx0 - 4, cy - 34, stackW + 8, 60, s, done ? s.done : s.dim, '', 0.9)
+  frame(g, sx0 - 4, cy - 34, stackW + 8, 60, s, done ? (c.error ? s.fail : s.done) : s.dim, '', 0.9)
   if (s.th === 'gundam') text(g, 'DIST', sx0 - 4, cy - 38, s, s.dim, 7)
   for (let j = 0; j < M; j++) {
     const cx = sx0 + (j % cols) * (csz + 3) + 6, cyy = cy - 26 + Math.floor(j / cols) * (csz - 3 + 2)
     g.fillStyle = rgba(j < landed ? (done ? s.done : s.work) : s.line, j < landed ? 0.9 : 0.5)
     g.fillRect(cx, cyy, csz, csz - 5)
   }
-  text(g, `${Math.round((landed / M) * 412)} kB`, sx0, h - 8, s, done ? s.done : s.fg, 9)
-  text(g, `mod ${landed}/${M}`, x0, h - 8, s, s.dim, 8)
+  text(g, done && c.error ? 'exit 1' : `${Math.round((landed / M) * KB)} kB`, sx0, h - 8, s, done ? (c.error ? s.fail : s.done) : s.fg, 9)
+  text(g, `${fit(lab, (x1 - x0) * 0.6)} ${landed}/${M}`, x0, h - 8, s, s.dim, 8)
   scanlines(g, w, h, s, t)
+  }
 }
+export const build = buildScene()
+
+// Terminal: any other shell call. The command types in, its first output lines stream below,
+// a spinner turns while the call runs, and a failed call closes on a red frame and "exit 1".
+export interface TermCtx { command?: string; lines?: string[]; error?: boolean; pending?: boolean; seed?: number }
+export function terminalScene(c: TermCtx = {}): Draw {
+  const cmd = c.command ?? 'ls -la src/', seed = c.seed ?? 0
+  const out = c.lines?.length ? c.lines : c.command ? [] : ['drwxr-xr-x  data', 'drwxr-xr-x  motion', '-rw-r--r--  main.tsx']
+  const D = 4.5 + sh(seed, 1) * 1.5
+  return (g, w, h, t, s) => {
+    const p = fract(t / D), x = 10, y = 6, fw = w - 20, fh = h - 12
+    const typeEnd = 0.3, shown = c.pending ? 0 : Math.floor(seg(p, typeEnd, 0.8) * (out.length + 0.99))
+    const end = !c.pending && p > 0.8
+    frame(g, x, y, fw, fh, s, end && c.error ? s.fail : s.dim, 'TTY-' + String(1 + Math.floor(sh(seed, 2) * 8)))
+    const room = fw - 24, n = Math.floor(seg(p, 0, typeEnd) * (cmd.length + 1))
+    const cmdShown = fit(cmd.slice(0, n), room - 10, 9)
+    text(g, '$', x + 8, y + 14, s, s.work, 9)
+    text(g, cmdShown, x + 18, y + 14, s, s.fg, 9)
+    const typing = n <= cmd.length && p < typeEnd
+    if (typing || Math.floor(t * 3) % 2) { g.font = `9px ${s.num}`; const cw = g.measureText(cmdShown).width; g.fillStyle = rgba(s.fg, 1); g.fillRect(x + 19 + cw, y + 6, s.th === 'cyber' ? 5 : 1.5, 10) }
+    const lh = 10, rows = Math.max(1, Math.floor((fh - 34) / lh))
+    const vis = out.slice(0, shown).slice(-rows)
+    vis.forEach((l, i) => text(g, fit(l, room, 8), x + 8, y + 28 + i * lh, s, c.error && end ? s.fail : s.fg, 8, i === vis.length - 1 && !end ? 0.5 + 0.5 * fract(t * 4) : 0.75))
+    if (c.pending && p > typeEnd) {
+      const k = Math.floor(t * 8) % 4
+      text(g, ['|', '/', '-', '\\'][k] + ' running', x + 8, y + 28, s, s.work, 8)
+    }
+    if (end) text(g, c.error ? 'exit 1' : 'exit 0', x + fw - 44, y + fh - 6, s, c.error ? s.fail : s.done, 8)
+    scanlines(g, w, h, s, t)
+  }
+}
+export const terminal = terminalScene()
 
 // ---- Subagents (A7a-c): one shared sortie, four subagents go out, work and come back ----
 // Signals: how many are out, tool calls per subagent (and how recent), time out, which one is
@@ -619,29 +833,40 @@ export const radar: Draw = (g, w, h, t, s) => {
   scanlines(g, w, h, s, t)
 }
 
-// Thinking: a wave of sparks crosses a small network.
-export const think: Draw = (g, w, h, t, s) => {
-  const N = 26, P = [...Array(N)].map((_, i) => [14 + hash(i) * (w - 28), 10 + hash(i + 50) * (h - 20)])
-  const ox = w * 0.15, oy = h * 0.5, R = fract(t / 2.2) * (w * 0.95)
-  const glow = (x: number, y: number) => { const d = Math.hypot(x - ox, y - oy); return Math.max(0, 1 - Math.abs(d - R) / 55) }
-  g.strokeStyle = rgba(s.accent, 0.35 * (1 - R / w)); g.lineWidth = s.th === 'gundam' ? 2 : 1
-  if (s.th === 'gundam') g.setLineDash([6, 4])
-  g.beginPath(); g.arc(ox, oy, R, -1.2, 1.2); g.stroke(); g.setLineDash([])
-  for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) {
-    const d = Math.hypot(P[i][0] - P[j][0], P[i][1] - P[j][1])
-    if (d > 48) continue
-    const k = Math.min(glow(P[i][0], P[i][1]), glow(P[j][0], P[j][1]))
-    g.strokeStyle = rgba(k > 0.1 ? s.accent : s.line, 0.4 + 0.6 * k); g.lineWidth = 1 + k; g.beginPath(); g.moveTo(P[i][0], P[i][1]); g.lineTo(P[j][0], P[j][1]); g.stroke()
-  }
-  for (const [x, y] of P) {
-    const k = glow(x, y)
-    g.fillStyle = rgba(mixc(s.dim, s.accent, k), 0.5 + 0.5 * k)
-    if (s.th === 'cyber' && k > 0.2) { g.shadowColor = rgba(s.accent, 1); g.shadowBlur = 8 }
-    g.beginPath()
-    if (s.th === 'gundam') g.rect(x - 2 - k, y - 2 - k, 4 + 2 * k, 4 + 2 * k); else g.arc(x, y, 2 + 3 * k, 0, 7)
-    g.fill(); g.shadowBlur = 0
+// Thinking: a wave of sparks crosses a small network. The seed (from the turn) moves the nodes,
+// the wave's origin, its pace and its direction, so each turn thinks in its own shape.
+export function thinkScene(c: { seed?: number } = {}): Draw {
+  const seed = c.seed ?? 0, plain = c.seed == null
+  const N = plain ? 26 : 20 + Math.floor(sh(seed, 1) * 12)
+  const P = [...Array(N)].map((_, i) => plain ? [hash(i), hash(i + 50)] : [sh(seed, i + 3), sh(seed, i + 71)])
+  const back = !plain && sh(seed, 2) < 0.35, oyk = plain ? 0.5 : 0.25 + 0.5 * sh(seed, 4)
+  const per = plain ? 2.2 : 1.8 + 1.2 * sh(seed, 5), link = plain ? 48 : 40 + 18 * sh(seed, 6)
+  return (g, w, h, t, s) => {
+    const pts = P.map(([a, b]) => [14 + a * (w - 28), 10 + b * (h - 20)])
+    const ox = back ? w * 0.85 : w * 0.15, oy = h * oyk, R = fract(t / per) * (w * 0.95)
+    const glow = (x: number, y: number) => { const d = Math.hypot(x - ox, y - oy); return Math.max(0, 1 - Math.abs(d - R) / 55) }
+    g.strokeStyle = rgba(s.accent, 0.35 * (1 - R / w)); g.lineWidth = s.th === 'gundam' ? 2 : 1
+    if (s.th === 'gundam') g.setLineDash([6, 4])
+    g.beginPath(); if (back) g.arc(ox, oy, R, Math.PI - 1.2, Math.PI + 1.2); else g.arc(ox, oy, R, -1.2, 1.2)
+    g.stroke(); g.setLineDash([])
+    for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) {
+      const d = Math.hypot(pts[i][0] - pts[j][0], pts[i][1] - pts[j][1])
+      if (d > link) continue
+      const k = Math.min(glow(pts[i][0], pts[i][1]), glow(pts[j][0], pts[j][1]))
+      g.strokeStyle = rgba(k > 0.1 ? s.accent : s.line, 0.4 + 0.6 * k); g.lineWidth = 1 + k; g.beginPath(); g.moveTo(pts[i][0], pts[i][1]); g.lineTo(pts[j][0], pts[j][1]); g.stroke()
+    }
+    for (const [x, y] of pts) {
+      const k = glow(x, y)
+      g.fillStyle = rgba(mixc(s.dim, s.accent, k), 0.5 + 0.5 * k)
+      if (s.th === 'cyber' && k > 0.2) { g.shadowColor = rgba(s.accent, 1); g.shadowBlur = 8 }
+      g.beginPath()
+      if (s.th === 'gundam') g.rect(x - 2 - k, y - 2 - k, 4 + 2 * k, 4 + 2 * k); else g.arc(x, y, 2 + 3 * k, 0, 7)
+      g.fill(); g.shadowBlur = 0
+    }
+    g.lineWidth = 1
   }
 }
+export const think = thinkScene()
 
 // ---- Activity pulses ----
 

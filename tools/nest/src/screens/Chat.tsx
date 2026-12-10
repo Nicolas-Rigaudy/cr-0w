@@ -61,7 +61,7 @@ function Fold({ b }: { b: Extract<Block, { kind: 'tools' }> }) {
 // It leaves when the session goes idle.
 function LiveFold({ agent }: { agent?: Agent }) {
   const [open, setOpen] = useState(true)
-  const act = agent?.state === 'working' && motionOn() ? actScene(agent.last_action) : null
+  const act = agent?.state === 'working' && motionOn() ? actScene(agent.last_action, agent.last_tool) : null
   if (!act) return null
   return (
     <div className={`tf mx-now${open ? ' open' : ''}`}>

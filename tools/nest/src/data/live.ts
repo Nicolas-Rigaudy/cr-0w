@@ -23,6 +23,8 @@ export interface Agent {
   reset_at?: number | null
   started_at?: string | null
   last_action?: string | null
+  // The last tool call in full (item_419): drives the work scene on the live fold.
+  last_tool?: LastTool | null
   last_prompt?: string | null
   last_activity_s?: number | null
   projects?: Array<{ name: string; share_pct?: number }> | null
@@ -30,6 +32,22 @@ export interface Agent {
   prompt?: Prompt | null
   // tmux session holding a headless Nest session (item_188); attach opens a terminal on it.
   tmux?: string | null
+}
+
+// crow-runs last_tool: the last tool call with its arguments and, once it returned, a short result.
+export interface LastTool {
+  name: string
+  command?: string | null
+  file?: string | null
+  pattern?: string | null
+  description?: string | null
+  at?: string | null
+  result?: {
+    error: boolean
+    lines: number
+    head: string[]
+    counts?: { passed: number; failed: number; skipped: number; first_failed?: string | null } | null
+  } | null
 }
 
 // A finished turn left at the prompt (cdx idle_prompt): idle, not an ask (owner, 02/12).
