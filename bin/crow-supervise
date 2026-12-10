@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""crow-supervise: the supervisor's actions on children (item_414).
+
+  crow-supervise repair --id CHILD             fix hub-side causes in the child's tree, tell it to retry
+  crow-supervise answer --id CHILD --text T [--cause C]   send what the hub knows (owner-only grants refused)
+  crow-supervise ask --id CHILD --title T --question Q [--option L ...] [--recommend N]
+                                               one Nest Inbox ask naming the child; the answer goes to it
+  crow-supervise done --id CHILD               check a done report and file it in Open Threads
+  crow-supervise tick                          resume children whose usage window reset (crow-core tick)
+  crow-supervise fixes [--id CHILD]            the fix log (child, cause, action), newest last
+
+Exit codes: 0 ok, 1 error, 2 refused (owner-only action), 3 reopened (dirty tree),
+75 capped (stop resending: reproduce and fix the cause yourself, or ask the owner).
+"""
+import argparse
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import crow_supervise as cs  # noqa: E402
+
+
+def main(argv):
+    ap = argparse.ArgumentParser(prog="crow-supervise", description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("cmd", choices=("repair", "answer", "ask", "done", "tick", "fixes"))
+    ap.add_argument("--id")
+    ap.add_argument("--text", default="")
+    ap.add_argument("--cause", default="")
+    ap.add_argument("--title", default="")
+    ap.add_argument("--question", default="")
+    ap.add_argument("--option", action="append", default=[])
+    ap.add_argument("--recommend", type=int, default=0)
+    a = ap.parse_args(argv)
+    if a.cmd == "tick":
+        print(json.dumps(cs.tick()))
+        return 0
+    if a.cmd == "fixes":
+        for f in cs.fixes(child=a.id):
+            print(json.dumps(f))
+        return 0
+    if not a.id:
+        ap.error(f"{a.cmd} needs --id")
+    if a.cmd == "repair":
+        rc, out = cs.repair(a.id)
+    elif a.cmd == "answer":
+        if not a.text:
+            ap.error("answer needs --text")
+        rc, out = cs.answer(a.id, a.text, a.cause)
+    elif a.cmd == "ask":
+        if not (a.title and a.question):
+            ap.error("ask needs --title and --question")
+        rc, out = cs.ask(a.id, a.title, a.question, a.option, a.recommend)
+    else:
+        rc, out = cs.done(a.id)
+    print(json.dumps(out))
+    return rc
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

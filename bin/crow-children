@@ -61,12 +61,13 @@ def main(argv):
     ap.add_argument("--id")
     ap.add_argument("--mission", default="")
     ap.add_argument("--logics", default="")
+    ap.add_argument("--cwd", default="", help="the child's working tree (one live child per tree)")
     a = ap.parse_args(argv)
     if a.cmd == "add":
         if not (a.kind and a.project and a.task):
             ap.error("add needs --kind, --project and --task")
         e = cc.add(a.kind, a.project, a.task, a.end_state, a.account, child_id=a.id,
-                   mission=a.mission, logics=a.logics)
+                   mission=a.mission, logics=a.logics, cwd=a.cwd)
         print(e["id"])
         return 0
     if a.cmd == "drop":
@@ -81,7 +82,7 @@ def main(argv):
         print(json.dumps({"ok": ok}))
         return 0 if ok else 1
     if a.cmd == "admit":
-        why = cc.admit(a.account, a.used_pct)
+        why = cc.admit(a.account, a.used_pct, cwd=a.cwd or None)
         if why:
             print(why)
             return cc.QUEUED_EXIT

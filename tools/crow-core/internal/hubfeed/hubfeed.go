@@ -4,6 +4,7 @@
 //   - runs-events.jsonl (crow-runs log_event): run finished, run signal, run stalled, run limit.
 //   - mrs.json (crow-mrs cache): a new review thread on an MR the owner authored.
 //   - sweep-findings.jsonl (bin/crow-sweep, item_385): one line per new supervisor sweep finding.
+//   - child-events.jsonl (bin/crow_children.py, item_414): a child turned waiting, failed, limit or idle.
 //
 // Each pass reads what is new since its cursor, queues one event per change and delivers the
 // queue to one consumer (item_413): the in-process supervisor agent when it is up, else the
@@ -39,6 +40,7 @@ const (
 	Review      = "review"
 	Batch       = "batch"
 	Sweep       = "sweep"
+	Child       = "child"
 )
 
 // Event is one queued hub message.
@@ -170,6 +172,7 @@ type Feed struct {
 type state struct {
 	RunsOffset  int64          `json:"runs_offset"`
 	SweepOffset int64          `json:"sweep_offset"`
+	ChildOffset int64          `json:"child_offset"`
 	Reviews     map[string]int `json:"reviews"`
 	Queue       []Event        `json:"queue"`
 	Sent        []int64        `json:"sent"` // unix seconds of the messages of the last hour
@@ -244,11 +247,16 @@ func (f Feed) Pass() (Report, error) {
 		return rep, err
 	}
 	st.SweepOffset = off
+	kids, off, err := f.childEvents(st.ChildOffset)
+	if err != nil {
+		return rep, err
+	}
+	st.ChildOffset = off
 	reviews := f.reviewEvents(st.Reviews, now)
 	if first {
-		runs, sweep, reviews = nil, nil, nil
+		runs, sweep, kids, reviews = nil, nil, nil, nil
 	}
-	for _, e := range slices.Concat(runs, sweep, reviews) {
+	for _, e := range slices.Concat(runs, sweep, kids, reviews) {
 		if !slices.ContainsFunc(st.Queue, func(q Event) bool { return q.Key == e.Key }) {
 			st.Queue = append(st.Queue, e)
 			rep.Queued++
@@ -447,6 +455,23 @@ func (f Feed) sweepEvents(off int64) ([]Event, int64, error) {
 		}
 		e.Key, e.Kind = "sweep:"+e.Key, Sweep
 		e.Text = strings.TrimSpace(e.Text) + " " + Triage
+		return e, true
+	})
+}
+
+// ChildTriage closes a child event: the supervisor unblocks it with crow-supervise (item_414).
+const ChildTriage = "Unblock it with crow-supervise per runbooks/hub-events.md; owner-only actions still need the owner's OK."
+
+// childEvents reads child-events.jsonl (bin/crow_children.py, item_414) from off: one line per
+// child that turned waiting, failed, limit or idle.
+func (f Feed) childEvents(off int64) ([]Event, int64, error) {
+	return f.tail("child-events.jsonl", off, func(line []byte) (Event, bool) {
+		var e Event
+		if json.Unmarshal(line, &e) != nil || e.Key == "" || e.Text == "" {
+			return Event{}, false
+		}
+		e.Key, e.Kind = "child:"+e.Key, Child
+		e.Text = strings.TrimSpace(e.Text) + " " + ChildTriage
 		return e, true
 	})
 }

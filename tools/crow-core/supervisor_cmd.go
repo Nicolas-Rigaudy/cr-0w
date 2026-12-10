@@ -195,6 +195,7 @@ func supervisorArgs(claude, profile, model, mcpFile, settingsFile, persona, resu
 var supervisorVerbs = []string{
 	"cdx send", "cdx conversation",
 	"crow children", "crow-children event", "crow-children queue", // each instruction to a child is recorded (item_413)
+	"crow ask", "crow-supervise", // unblock children, relay owner decisions, file done reports (item_414)
 	"git config user.email", "git config user.name", "git config core.hooksPath",
 	"git worktree list", "git worktree prune", "git worktree repair",
 }

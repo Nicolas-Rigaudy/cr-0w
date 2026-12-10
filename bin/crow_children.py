@@ -196,20 +196,56 @@ def _refresh_session(entry, proc, env):
         if not pid:
             created = _parse(entry.get("created_at"))
             # a hand-off whose session never showed up in a day has ended
-            if created and datetime.now(timezone.utc) - created > timedelta(days=1):
+            if entry.get("state") != "limit" and created and datetime.now(timezone.utc) - created > timedelta(days=1):
                 return _set(entry, "ended", "session never started", live=False)
             return False
         entry["launch_pid"] = pid
         entry["updated_at"] = now_iso()
     pid = entry["launch_pid"]
     if not os.path.isdir(os.path.join(proc, str(pid))):
+        if entry.get("state") == "limit":
+            # cut by a usage limit: stays live until `crow-supervise tick` resumes it after the reset (item_414)
+            entry.pop("launch_pid", None)
+            entry.update(last_event=f"limit: ended, resumes after the reset ({now_iso()})", updated_at=now_iso())
+            return False
         return _set(entry, "ended", f"ended {now_iso()}", live=False)
+    if not entry.get("conversation_id"):
+        _, meta = crow_lib.launch_session(pid, proc)
+        if meta and meta.get("sessionId"):
+            entry["conversation_id"] = meta["sessionId"]
+            if meta.get("cwd") and not entry.get("cwd"):
+                entry["cwd"] = meta["cwd"]
     rec = crow_lib.cdx_agent_record(entry.get("account"), pid, env)
     if not rec:
         return False
+    if rec.get("cwd") and not entry.get("cwd"):
+        entry["cwd"] = rec["cwd"]
     state = SESSION_STATES.get(rec.get("state"), "working")
+    if state == "limit" and rec.get("reset_at"):
+        entry["reset_at"] = crow_lib.cdx_reset_epoch(rec.get("reset_at"))
     why = f": {rec['reason']}" if rec.get("reason") else ""
     return _set(entry, state, f"{state}{why} at {rec.get('updated_at') or now_iso()}")
+
+
+# Child states the supervisor acts on (item_414): each transition lands in child-events.jsonl,
+# which crow-core's hub feed reads like sweep findings.
+EVENT_STATES = ("waiting", "failed", "limit", "idle")
+
+
+def events_path(state=None):
+    return state_dir(state) / "child-events.jsonl"
+
+
+def emit_event(entry, state=None):
+    """Append one child event line {key, project, text, at} for the hub feed."""
+    line = {"key": f"{entry['id']}:{entry.get('state')}:{entry.get('updated_at')}",
+            "project": entry.get("project") or "",
+            "text": f"child {entry['id']} {entry.get('last_event')}; task: {entry.get('task') or '-'}",
+            "child": entry["id"], "state": entry.get("state"), "at": now_iso()}
+    p = events_path(state)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    with open(p, "a") as fh:
+        fh.write(json.dumps(line) + "\n")
 
 
 def refresh(state=None, proc="/proc", env=None):
@@ -226,7 +262,8 @@ def refresh(state=None, proc="/proc", env=None):
             if c.get("kind") == "run" and rows is not None:
                 _refresh_run(c, rows, stopped)
             elif c.get("kind") == "session":
-                _refresh_session(c, proc, env)
+                if _refresh_session(c, proc, env) and c.get("state") in EVENT_STATES:
+                    emit_event(c, state)
         for cid in [k for k, c in kids.items() if not c.get("live") and (_parse(c.get("updated_at")) or cutoff) < cutoff]:
             del kids[cid]
         out = json.loads(json.dumps(doc))
@@ -270,8 +307,23 @@ def used_5h(account):
     return crow_lib.used_pct(crow_lib.fresh_row(rows.get(account), datetime.now().astimezone()), "remaining_5h_pct")
 
 
-def admit(account, used_pct=None, state=None, max_live=MAX_LIVE, max_pct=MAX_PCT):
-    """Why a new child on account must wait, or None when it may start. used_pct=None reads cdx status."""
+def tree_owner(cwd, state=None):
+    """The live child already working in the checkout cwd (same real path), or None."""
+    if not cwd:
+        return None
+    want = os.path.realpath(cwd)
+    for c in read(state)["children"].values():
+        if c.get("live") and c.get("cwd") and os.path.realpath(c["cwd"]) == want:
+            return c
+    return None
+
+
+def admit(account, used_pct=None, state=None, max_live=MAX_LIVE, max_pct=MAX_PCT, cwd=None):
+    """Why a new child on account must wait, or None when it may start. used_pct=None reads cdx status.
+    cwd: one live child per working tree (item_414); a second one gets its own worktree or waits."""
+    owner = tree_owner(cwd, state)
+    if owner:
+        return f"child {owner['id']} already works in {cwd}: use a worktree or wait"
     if not account:
         return None
     live = live_on(account, state)

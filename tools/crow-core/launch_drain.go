@@ -19,6 +19,7 @@ type launchDrain struct {
 	run  func(ctx context.Context) ([]byte, error)
 	busy atomic.Bool
 	logf func(string, ...any)
+	name string // log prefix; "" is the launch queue
 }
 
 func newLaunchDrain(engine string) *launchDrain {
@@ -27,6 +28,24 @@ func newLaunchDrain(engine string) *launchDrain {
 		run:  func(ctx context.Context) ([]byte, error) { return exec.CommandContext(ctx, bin, "drain").Output() },
 		logf: log.Printf,
 	}
+}
+
+// newLimitResume resumes children cut by a usage limit once their window reset (item_414):
+// `crow-supervise tick` answers {"ran":[{id, rc}]} like the launch drain.
+func newLimitResume(engine string) *launchDrain {
+	bin := filepath.Join(engine, "bin", "crow-supervise")
+	return &launchDrain{
+		run:  func(ctx context.Context) ([]byte, error) { return exec.CommandContext(ctx, bin, "tick").Output() },
+		logf: log.Printf,
+		name: "limit resume",
+	}
+}
+
+func (d *launchDrain) label() string {
+	if d.name == "" {
+		return "launch queue"
+	}
+	return d.name
 }
 
 // kick starts a drain in the background unless one is running. done is closed when it ends.
@@ -43,7 +62,7 @@ func (d *launchDrain) kick() (done <-chan struct{}) {
 		defer cancel()
 		out, err := d.run(ctx)
 		if err != nil {
-			d.logf("launch queue: %v", err)
+			d.logf("%s: %v", d.label(), err)
 			return
 		}
 		var res struct {
@@ -53,7 +72,7 @@ func (d *launchDrain) kick() (done <-chan struct{}) {
 			} `json:"ran"`
 		}
 		if json.Unmarshal(out, &res) == nil && len(res.Ran) > 0 {
-			d.logf("launch queue: %s", out)
+			d.logf("%s: %s", d.label(), out)
 		}
 	}()
 	return ch

@@ -20,6 +20,16 @@ type many []string
 func (m *many) String() string     { return strings.Join(*m, ", ") }
 func (m *many) Set(v string) error { *m = append(*m, v); return nil }
 
+// parseAskSession reads --session account:pid, the session the answer goes to.
+func parseAskSession(v string) (mission.AskSession, error) {
+	acct, pid, _ := strings.Cut(v, ":")
+	p, err := strconv.Atoi(pid)
+	if acct == "" || err != nil || p <= 0 {
+		return mission.AskSession{}, fmt.Errorf("ask post: --session %q: want account:pid", v)
+	}
+	return mission.AskSession{Account: acct, Pid: p}, nil
+}
+
 // askSession is the asking cdx session from the environment cdx gives a launch: the
 // account and the launcher pid `cdx send --pid` takes. Outside cdx it is empty and the
 // answer stays on the record.
@@ -55,6 +65,8 @@ func askCmd(env mission.Env, args []string, getenv func(string) string, stdout i
 	multi := fs.Bool("multi", false, "the owner may pick several options")
 	other := fs.Bool("other", false, "the owner may answer outside the options")
 	project := fs.String("project", "", "project the ask is about")
+	child := fs.String("child", "", "registry id of the child the ask is for (supervisor)")
+	session := fs.String("session", "", "account:pid of the session that gets the answer (default: this session)")
 	var options, attach many
 	fs.Var(&options, "option", `an option, "label::description" (repeat)`)
 	fs.Var(&attach, "attach", "a file shown with the ask, copied into it (repeat)")
@@ -82,7 +94,14 @@ func askCmd(env mission.Env, args []string, getenv func(string) string, stdout i
 			return fmt.Errorf("ask post: unexpected argument %q", pos[0])
 		}
 		spec := mission.AskSpec{Title: *title, Question: *question, Recommend: *recommend, Multi: *multi,
-			Other: *other, Attachments: attach, Project: *project, Session: askSession(getenv)}
+			Other: *other, Attachments: attach, Project: *project, Child: *child, Session: askSession(getenv)}
+		if *session != "" {
+			s, err := parseAskSession(*session)
+			if err != nil {
+				return err
+			}
+			spec.Session = s
+		}
 		for _, o := range options {
 			label, desc, _ := strings.Cut(o, "::")
 			spec.Options = append(spec.Options, mission.AskOption{Label: strings.TrimSpace(label), Description: strings.TrimSpace(desc)})

@@ -1,0 +1,234 @@
+"""Supervisor unblocks children and relays only owner decisions (item_414): bin/crow_supervise.py."""
+import json
+import os
+import subprocess
+import sys
+import time
+from types import SimpleNamespace
+
+import pytest
+from conftest import BIN
+
+sys.path.insert(0, str(BIN))
+import crow_children as cc  # noqa: E402
+import crow_supervise as cs  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def no_global_git(monkeypatch, tmp_path):
+    """The owner's global git config (hooksPath, identity) never leaks into a test repo."""
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "gitconfig"))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+
+
+def git(cwd, *args):
+    return subprocess.run(["git", "-C", str(cwd), *args], check=True, capture_output=True, text=True).stdout
+
+
+def repo(path, email="dev@example.org"):
+    path.mkdir(parents=True)
+    git(path, "init", "-q", "-b", "main")
+    git(path, "config", "user.email", email)
+    git(path, "config", "user.name", "Dev")
+    (path / "a.txt").write_text("a\n")
+    git(path, "add", "a.txt")
+    git(path, "commit", "-q", "-m", "chg[TXT]: first")
+    return path
+
+
+class Runner:
+    """Records every command; `crow ask post` prints an ask id, cdx send succeeds."""
+
+    def __init__(self):
+        self.calls = []
+
+    def __call__(self, cmd, **kw):
+        self.calls.append((list(cmd), kw.get("input")))
+        out = "ask-123\n" if "ask" in cmd and "post" in cmd else "{}"
+        return SimpleNamespace(returncode=0, stdout=out, stderr="")
+
+    def sends(self):
+        return [(c, text) for c, text in self.calls if c[1:2] == ["send"]]
+
+
+@pytest.fixture
+def world(tmp_path):
+    home, st = tmp_path / "home", tmp_path / "state"
+    (home / "local").mkdir(parents=True)
+    main = repo(tmp_path / "demo")
+    (home / "local" / "projects.yaml").write_text(
+        f"identities:\n  work: dev@example.org\nprojects:\n  - name: demo\n    path: {main}\n    scope: work\n")
+    kid = cc.add("session", "demo", "Build item_001", "item_001 on a branch", "acct", child_id="k1", state=st,
+                 cwd=str(main), launch_pid=4242, env={"CROW_PARENT": "hub"})
+    return SimpleNamespace(home=home, st=st, main=main, kid=kid, threads=tmp_path / "Open Threads.md")
+
+
+def test_owner_only_actions_are_recognised():
+    assert cs.owner_action("OK, go ahead and push the branch") == "push"
+    assert cs.owner_action("merge it into main") == "merge"
+    assert cs.owner_action("send the mail to the client") == "mail"
+    assert cs.owner_action("deploy to prod") == "int/prod infra"
+    assert cs.owner_action("rebase on main and rerun the tests") is None
+
+
+# AC1: a child blocked on a missing commit hook is unblocked with no owner message.
+def test_missing_commit_hook_is_fixed_and_the_child_retries(world):
+    r = Runner()
+    rc, out = cs.repair("k1", state=world.st, home=world.home, run=r)
+    assert rc == 0, out
+    hook = world.main / ".git" / "hooks" / "commit-msg"
+    assert hook.is_symlink() and os.readlink(hook).endswith("bin/crow-commit-msg-check")
+    ((cmd, text),) = r.sends()
+    assert cmd[:6] == ["cdx", "send", "acct", "--pid", "4242", "--from"] and cmd[6] == "supervisor"
+    assert "missing commit-msg hook" in text and "Retry" in text
+    assert not any("ask" in c for c, _ in r.calls)  # nothing went to the owner
+    (fix,) = cs.fixes(world.st, "k1")
+    assert (fix["child"], fix["project"], fix["cause"]) == ("k1", "demo", "missing commit-msg hook")
+    assert "supervisor fixed" in cc.read(world.st)["children"]["k1"]["last_event"]
+
+
+def test_wrong_identity_is_fixed_from_the_registry(world):
+    git(world.main, "config", "user.email", "someone@else.org")
+    rc, out = cs.repair("k1", state=world.st, home=world.home, run=Runner())
+    assert rc == 0 and "wrong git identity" in [f["cause"] for f in out["fixed"]]
+    assert git(world.main, "config", "user.email").strip() == "dev@example.org"
+
+
+def test_repair_cap_stops_resending_after_a_second_fix(world):
+    hook = world.main / ".git" / "hooks" / "commit-msg"
+    for _ in range(2):
+        assert cs.repair("k1", state=world.st, home=world.home, run=Runner())[0] == 0
+        hook.unlink()
+    r = Runner()
+    rc, out = cs.repair("k1", state=world.st, home=world.home, run=r)
+    assert rc == cs.CAPPED_EXIT and "ask the owner" in out["next"]
+    assert r.sends() == [] and not hook.exists()
+
+
+def test_repair_cap_after_an_hour_without_progress(world):
+    cs.log_fix(world.kid, "tests fail", "told to rerun", state=world.st)
+    later = cc._parse(cs.fixes(world.st, "k1")[0]["at"]).timestamp() + cs.CAP_SECONDS + 60
+    from datetime import datetime, timezone
+    assert cs.capped("k1", "tests fail", world.st, now=datetime.fromtimestamp(later, timezone.utc))
+    assert cs.answer("k1", "rerun the tests", cause="tests fail", state=world.st, run=Runner())[0] == 0
+    assert cs.answer("k1", "rerun the tests", cause="tests fail", state=world.st, run=Runner())[0] == cs.CAPPED_EXIT
+
+
+# AC2: a design question reaches the Nest Inbox naming the child; the answer is routed to the child.
+def test_design_question_becomes_an_inbox_ask_for_the_child(world):
+    r = Runner()
+    rc, out = cs.ask("k1", "Layout", "Grid or list for the board?", ["Grid", "List"], state=world.st, run=r)
+    assert rc == 0 and out["ask"] == "ask-123" and out["owner_action"] is None
+    (post,) = [c for c, _ in r.calls if "post" in c]
+    assert post[post.index("--child") + 1] == "k1"
+    assert post[post.index("--session") + 1] == "acct:4242"  # crow ask delivers the pick here
+    assert post.count("--option") == 2
+    ((_, text),) = r.sends()
+    assert "ask-123" in text and "wait" in text
+
+
+# AC3: a child asking for a push is refused and the push request goes to the owner.
+def test_push_request_is_refused_and_asked_to_the_owner(world):
+    r = Runner()
+    rc, out = cs.answer("k1", "Yes, push the branch", state=world.st, run=r)
+    assert rc == cs.REFUSED_EXIT and out["refused"] == "push" and r.sends() == []
+    rc, out = cs.ask("k1", "Push", "The child asks to push item-001 to origin.", state=world.st, run=r)
+    assert rc == 0 and out["owner_action"] == "push"
+    ((_, text),) = r.sends()
+    assert text.startswith("[supervisor] Refused: push needs the owner's own OK")
+
+
+# AC4: a done report is checked against the tree and filed in Open Threads.
+def test_done_report_is_checked_and_filed(world):
+    git(world.main, "switch", "-q", "-c", "item-001")
+    (world.main / "b.txt").write_text("b\n")
+    git(world.main, "add", "b.txt")
+    git(world.main, "commit", "-q", "-m", "new[TXT]: b")
+    rc, out = cs.done("k1", state=world.st, home=world.home, run=Runner(), threads=world.threads)
+    assert rc == 0 and out["filed"], out
+    line = world.threads.read_text().strip()
+    assert "[demo] Build item_001 (end state: item_001 on a branch)" in line
+    assert "1 commit(s) on item-001, not on main → land item-001" in line
+    kid = cc.read(world.st)["children"]["k1"]
+    assert (kid["state"], kid["live"]) == ("done", False)
+
+
+# AC6: done with uncommitted changes on main is not filed until main is clean.
+def test_dirty_main_reopens_the_child_before_filing(world):
+    (world.main / "a.txt").write_text("changed\n")
+    r = Runner()
+    rc, out = cs.done("k1", state=world.st, home=world.home, run=r, threads=world.threads)
+    assert rc == cs.REOPENED_EXIT and out == {"child": "k1", "filed": False, "dirty": "main", "sent": True}
+    assert not world.threads.exists()
+    ((_, text),) = r.sends()
+    assert "uncommitted changes on main" in text
+    assert cc.read(world.st)["children"]["k1"]["state"] == "reopened"
+    git(world.main, "switch", "-q", "-c", "item-001")
+    git(world.main, "commit", "-q", "-am", "chg[TXT]: a")
+    assert cs.done("k1", state=world.st, home=world.home, run=Runner(), threads=world.threads)[0] == 0
+    assert world.threads.exists()
+
+
+# AC5: a child cut by a usage limit resumes after the reset, in its own cwd and conversation.
+def test_limit_cut_child_resumes_after_the_reset(world, tmp_path):
+    proc = tmp_path / "proc"
+    proc.mkdir()
+    with cc._locked(world.st) as doc:
+        doc["children"]["k1"].update(state="limit", conversation_id="conv-9", reset_at=int(time.time()) + 600)
+        doc["children"]["k1"].pop("launch_pid")
+    opened = []
+
+    def opener(entry, cwd):
+        opened.append((entry["id"], cwd, cs.resume_cmd(entry, cwd)))
+        return 0
+    assert cs.tick(world.st, world.home, run=Runner(), proc=str(proc), opener=opener) == {"ran": []}
+    assert cs.tick(world.st, world.home, run=Runner(), proc=str(proc), opener=opener,
+                   now=time.time() + 700) == {"ran": [{"id": "k1", "rc": 0}]}
+    ((cid, cwd, cmd),) = opened
+    assert (cid, cwd) == ("k1", str(world.main))
+    assert cmd == ["cdx", "acct", "--dir", str(world.main), "--resume", "conv-9"]
+    kid = cc.read(world.st)["children"]["k1"]
+    assert (kid["state"], kid["live"]) == ("working", True) and "reset_at" not in kid
+
+
+def test_limit_cut_child_still_running_is_told_to_continue(world, tmp_path):
+    proc = tmp_path / "proc"
+    (proc / "4242").mkdir(parents=True)
+    with cc._locked(world.st) as doc:
+        doc["children"]["k1"].update(state="limit", reset_at=int(time.time()) - 1)
+    r = Runner()
+    assert cs.tick(world.st, world.home, run=r, proc=str(proc), opener=None)["ran"] == [{"id": "k1", "rc": 0}]
+    ((_, text),) = r.sends()
+    assert "usage window reset" in text
+
+
+def test_a_session_ended_on_a_limit_stays_live_and_emits_events(tmp_path):
+    st, proc = tmp_path / "state", tmp_path / "proc"
+    env = {"CDX_PROFILES": str(tmp_path / "profiles")}
+    launches = tmp_path / "state" / "agents" / "launches"
+    launches.mkdir(parents=True)
+    kid = cc.add("session", "demo", "t", "", "spare", state=st)
+    (proc / "900").mkdir(parents=True)
+    (proc / "900" / "environ").write_bytes(f"CROW_CHILD_ID={kid['id']}\0CDX_AGENT_PID=777\0".encode())
+    (proc / "777").mkdir()
+    (launches / "spare@777.json").write_text(json.dumps(
+        {"pid": 777, "state": "limit", "reason": "5h limit", "reset_at": 1900000000, "cwd": "/w/demo"}))
+    got = cc.refresh(st, proc=str(proc), env=env)["children"][kid["id"]]
+    assert (got["state"], got["reset_at"], got["cwd"]) == ("limit", 1900000000, "/w/demo")
+    (proc / "777").rmdir()
+    (proc / "900" / "environ").unlink()
+    got = cc.refresh(st, proc=str(proc), env=env)["children"][kid["id"]]
+    assert (got["state"], got["live"]) == ("limit", True) and "launch_pid" not in got
+    (ev,) = [json.loads(x) for x in cc.events_path(st).read_text().splitlines()]
+    assert (ev["child"], ev["state"], ev["project"]) == (kid["id"], "limit", "demo")
+
+
+def test_one_live_child_per_working_tree(tmp_path):
+    st = tmp_path / "state"
+    tree = tmp_path / "demo"
+    tree.mkdir()
+    assert cc.admit("acct", used_pct=0, state=st, cwd=str(tree)) is None
+    cc.add("session", "demo", "t", account="other", state=st, cwd=str(tree))
+    why = cc.admit("acct", used_pct=0, state=st, cwd=str(tree) + "/.")
+    assert why and "use a worktree or wait" in why
+    assert cc.admit("acct", used_pct=0, state=st, cwd=str(tmp_path / "demo.wt")) is None

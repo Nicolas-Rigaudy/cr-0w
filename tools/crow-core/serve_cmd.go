@@ -173,6 +173,7 @@ func startTicker(ctx context.Context, srv *api.Server, env mission.Env, engine s
 		return
 	}
 	drain := newLaunchDrain(engine)
+	resume := newLimitResume(engine)
 	t := &ticker{
 		env:     env,
 		runner:  crowRuns{bin: filepath.Join(engine, "bin", "crow-runs")},
@@ -184,6 +185,7 @@ func startTicker(ctx context.Context, srv *api.Server, env mission.Env, engine s
 		settle: func() {
 			go srv.Refresh("children") // a finished child shows done within one tick (item_411)
 			drain.kick()               // queued launches start once their account has room (item_413)
+			resume.kick()              // limit-cut children resume once their window reset (item_414)
 		},
 		logf: log.Printf,
 	}
