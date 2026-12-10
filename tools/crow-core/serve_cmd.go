@@ -45,23 +45,33 @@ func serve(env mission.Env, cfg config.Config, stdout io.Writer) error {
 		return fmt.Errorf("core token: %w", err)
 	}
 	mods := api.LoadModules(cfg.Home, cfg.Engine)
+	bg, stopBg := context.WithCancel(context.Background())
+	defer stopBg()
+	// The supervisor agent (item_412): on in work hours, or while the owner uses Nest.
+	ctl, sm := startSupervisor(bg, cfg)
+	var ownerTouch func(time.Time)
+	if ctl != nil {
+		ownerTouch = ctl.Touch
+		defer sm.Close()
+	}
 	srv := api.New(api.Options{
-		Butler:    bm,
-		Env:       env,
-		Owner:     owner,
-		Nest:      cfg.Serve.Nest,
-		Sources:   append(sources(cfg), brickSources(cfg)...),
-		Costs:     scriptFetch(cfg.Engine, costAudit),
-		Modules:   mods,
-		Home:      cfg.Home,
-		Engine:    cfg.Engine,
-		Token:     func() string { return token },
-		Script:    scriptRunner(cfg.Engine),
-		ActionLog: filepath.Join(stateDir, api.ActionLogName),
-		StateDir:  stateDir,
-		Rituals:   config.NotePath(cfg, "rituals"),
-		Logf:      log.Printf,
-		NestBuild: []string{filepath.Join(cfg.Engine, "bin", "crow"), "nest", "build"},
+		OwnerTouch: ownerTouch,
+		Butler:     bm,
+		Env:        env,
+		Owner:      owner,
+		Nest:       cfg.Serve.Nest,
+		Sources:    append(sources(cfg), brickSources(cfg)...),
+		Costs:      scriptFetch(cfg.Engine, costAudit),
+		Modules:    mods,
+		Home:       cfg.Home,
+		Engine:     cfg.Engine,
+		Token:      func() string { return token },
+		Script:     scriptRunner(cfg.Engine),
+		ActionLog:  filepath.Join(stateDir, api.ActionLogName),
+		StateDir:   stateDir,
+		Rituals:    config.NotePath(cfg, "rituals"),
+		Logf:       log.Printf,
+		NestBuild:  []string{filepath.Join(cfg.Engine, "bin", "crow"), "nest", "build"},
 	})
 	tcp, err := net.Listen("tcp", cfg.Serve.Listen)
 	if err != nil {
@@ -89,8 +99,6 @@ func serve(env mission.Env, cfg config.Config, stdout io.Writer) error {
 	}
 	fmt.Fprintf(stdout, "crow-core serve: http://%s (owner %s, or the `crow core url` link), unix %s, nest %s\n",
 		tcp.Addr(), orNone(owner()), cfg.Serve.Socket, orNone(cfg.Serve.Nest))
-	bg, stopBg := context.WithCancel(context.Background())
-	defer stopBg()
 	go srv.Run(bg)
 	go srv.WatchButler(bg) // notices of the work the butler started (item_255)
 	var feed func() error  // the hub event feed after every tick (item_337)
@@ -109,6 +117,10 @@ func serve(env mission.Env, cfg config.Config, stdout io.Writer) error {
 	select {
 	case <-sig:
 	case err = <-errc:
+	}
+	// A restart lets the supervisor finish its turn (AC5); the unit's TimeoutStopSec covers it.
+	if ctl != nil && !ctl.Drain(context.Background(), supervisorDrain, time.Second) {
+		log.Printf("supervisor still busy after %s: stopping anyway", supervisorDrain)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -407,10 +419,13 @@ Environment=CROW_ENGINE=%s
 Environment=PATH=%s/.local/bin:/usr/local/bin:/usr/bin:/bin
 Restart=on-failure
 RestartSec=5
+# A stop waits for the supervisor's turn (item_412): SIGTERM reaches the core only, which drains first.
+KillMode=mixed
+TimeoutStopSec=%s
 
 [Install]
 WantedBy=default.target
-`, bin, cfg.Home, cfg.Engine, home)
+`, bin, cfg.Home, cfg.Engine, home, fmt.Sprint(int((supervisorDrain + time.Minute).Seconds())))
 }
 
 // realHome is the passwd home: cdx sandboxes HOME, systemd reads the real one.

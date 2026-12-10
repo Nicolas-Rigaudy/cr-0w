@@ -60,6 +60,8 @@ type Options struct {
 	Engine    string                   // CROW_ENGINE, holds the engine bin/
 	Token     func() string            // TCP login token (item_237); nil or empty turns it off
 	Logf      func(string, ...any)     // request log of non-GET /api calls (item_279); nil logs nothing
+	// OwnerTouch hears every non-GET /api call from Nest (the TCP listener): the owner is active (item_412).
+	OwnerTouch func(time.Time)
 	// NestBuild is the command that rebuilds Nest after a settings save (item_283); core
 	// appends --outDir <staging> --emptyOutDir. Nil turns rebuilds off.
 	NestBuild []string

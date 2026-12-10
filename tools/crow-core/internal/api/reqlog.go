@@ -35,13 +35,13 @@ func (w *statusWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 // logRequests logs method, path, status and duration of every non-GET /api request.
 // A nil logf logs nothing.
 func (s *Server) logRequests(trusted bool, next http.Handler) http.Handler {
-	logf := s.o.Logf
-	if logf == nil {
-		return next
-	}
+	logf, touch := s.o.Logf, s.o.OwnerTouch
 	via := "tcp"
 	if trusted {
-		via = "unix"
+		via, touch = "unix", nil
+	}
+	if logf == nil && touch == nil {
+		return next
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet || r.Method == http.MethodHead || !strings.HasPrefix(r.URL.Path, "/api/") {
@@ -49,6 +49,13 @@ func (s *Server) logRequests(trusted bool, next http.Handler) http.Handler {
 			return
 		}
 		start := s.o.Now()
+		if touch != nil {
+			touch(start)
+		}
+		if logf == nil {
+			next.ServeHTTP(w, r)
+			return
+		}
 		sw := &statusWriter{ResponseWriter: w}
 		next.ServeHTTP(sw, r)
 		code := sw.code
