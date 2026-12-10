@@ -1,14 +1,14 @@
 ## item_346_several_hub_chats_and_butler_share_one_supervisor - Several hub chats and Butler share one supervisor
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Obsolete
 > Understanding: 80
 > Confidence: 75
 > Progress: 0%
 > Complexity: Medium
 > Theme: Agents
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
-> Indicators reviewed: 2026-12-09 15:08:19
+> Indicators reviewed: 2026-12-10 15:33:45
 
 # AI Context
 - Summary: Any hub chat, and Butler, can see and talk to every child; one supervisor owns the events.
@@ -46,6 +46,7 @@
 - Architecture decision(s): (none yet)
 - Request: `req_076_crow_agents_talk_through_cdx_channels_and_a_supervising_hub`
 - Primary task(s): (none yet)
+- Superseded by: `item_417_terminal_hub_is_a_plain_chat`
 
 # Priority
 - Priority: Medium

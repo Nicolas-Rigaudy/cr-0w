@@ -8,7 +8,7 @@
 > Complexity: Medium
 > Theme: Agents
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
-> Indicators reviewed: 2026-12-09 13:58:06
+> Indicators reviewed: 2026-12-10 15:33:44
 
 # AI Context
 - Summary: (unfilled: replace before this doc is used)
@@ -39,6 +39,7 @@
   - `crow-ctx handoff-hook` files the note in the vault `Handoffs/`, keeps one `Hub handoff` line under `## Crow` in Open Threads, logs it and tells the new session to fold the note in. `crow-ctx handoff-file <note>` does it by hand.
   - CLAUDE.md tells the hub to answer the `cdx-handoff-*` request with the /wrap inventory. runbooks/long-sessions.md and crow-ctx mark the cap and the manual split as fallback.
   - Tests: `tests/test_crow_handoff.py` (11) and two hub launch tests in `tests/test_crow_launch_pick.py`; 43 pass with the launch suite, 165 with crow_lib/ctx/guard.
+- Withdrawn 2026-12-10 (item_417_terminal_hub_is_a_plain_chat): the hub no longer supervises, so the restart that kept the supervisor alive is withdrawn. The context handoff stays as plain-chat context hygiene, and the live trial below is no longer a supervision criterion.
 - AC2 (no work lost in a live trial): pending owner. The run cannot restart the live hub (rk1). Next `crow hub` launch applies the config; check the first handoff end to end.
 - Pending owner: `.claude/settings.json` is not writable from the run. Add the UserPromptSubmit hook `"$CLAUDE_PROJECT_DIR"/bin/crow-ctx handoff-hook` (timeout 10). Signal sent.
 - Pre-existing, unrelated: `tests/test_crow_modules.py::test_shared_fixture_cases` fails with or without this change (core config fixture).
@@ -61,4 +62,3 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-09T12:58:13.577480+00:00 | cdx | 452be41714a64f0fb044b82722671765 | hub restarts itself at 120k (item_339) | built |  | committed on main; live trial and settings.json hook left to the owner |
-

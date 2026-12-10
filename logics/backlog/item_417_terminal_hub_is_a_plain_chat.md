@@ -4,7 +4,7 @@
 > Status: Ready
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 90%
 > Complexity: Low
 > Theme: Agents
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -33,6 +33,10 @@
 
 # AC Traceability
 - request-AC7 -> This backlog slice. Proof: AC1: A terminal hub launch no longer changes where events go.
+- AC1: `crow hub` no longer calls `crow-accounts vision`; `crow-accounts vision` with no name sets only the cdx fallback. Commit 49805ad; tests `test_the_hub_passes_the_hub_scope`, `test_the_hub_keeps_the_default_without_scopes`, `test_vision_without_holder_sets_only_the_fallback`.
+- AC2: CLAUDE.md, runbooks/hub-events.md, hub-routing.md, sub-project-work.md and dispatch-background-runs.md name Butler and the supervisor agent as event consumers. Commit 49805ad.
+- AC3: item_345 withdrawn (superseded by item_414), item_346 withdrawn (superseded by this item), item_339 notes the withdrawn hub-restart part.
+- Branch: `item-417-plain-hub` (unmerged). Status stays In progress until the hub lands it on main.
 
 # Decision framing
 - Product framing: Not needed
@@ -51,4 +55,4 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-
+| 2026-12-10T14:30:26.265104+00:00 | cdx | 40a89d3264124857822058d5ec9a2bb3 | item_417 terminal hub plain chat | running |  |  |
