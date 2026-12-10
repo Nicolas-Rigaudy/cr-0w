@@ -8,6 +8,7 @@
 > Complexity: Medium
 > Theme: nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-10 16:02:19
 
 # AI Context
 - Summary: Put the picked effects on the Desk screen.
@@ -80,3 +81,4 @@ Status 2026-12-10:
 - E2 context bar still waits on item_297 (Ready, 15%). crow-runs already records `context_tokens` per session; the bar is not built.
 - A7c radar is unblocked: crow-runs reports `subagents_active` on agents (subagent transcripts written in the last 60 s). Not built yet.
 - Pipeline row: Inbox ask 20261210-143856-8ecbb1 sent with three boards (vault Research/nest-motion/pipeline-row/). Build waits on the answer.
+- Pipeline row answer (2026-12-10): CI tag on the Moving row with small stage dots, the tag stays in every state, stages shown on Desk. The proposed page was rejected. Next: one design pass for the pipeline page and the MR page together (design-notes).
