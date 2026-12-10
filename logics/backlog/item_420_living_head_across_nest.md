@@ -60,8 +60,8 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-10 | cr-0w session | f2d5962 | S1 chat morph | done | main | live |
-| 2026-12-10 | cr-0w session | a2501b2 | S2 needs you first | done | main | live |
-| 2026-12-10 | cr-0w session | 85873e9 | S4 small reactions | done | main | live |
-| 2026-12-10 | cr-0w session | d3f5dc3 | S3 app events | done | main | live as index-9vUfG1ev.js; the owner checks launch, run end, answered, mail, offline, rail, load and refresh live |
+| 2026-12-10 | cr-0w session | f2d5962 | S1 chat morph | succeeded | main | live |
+| 2026-12-10 | cr-0w session | a2501b2 | S2 needs you first | succeeded | main | live |
+| 2026-12-10 | cr-0w session | 85873e9 | S4 small reactions | succeeded | main | live |
+| 2026-12-10 | cr-0w session | d3f5dc3 | S3 app events | succeeded | main | live as index-9vUfG1ev.js; the owner checks launch, run end, answered, mail, offline, rail, load and refresh live |
 

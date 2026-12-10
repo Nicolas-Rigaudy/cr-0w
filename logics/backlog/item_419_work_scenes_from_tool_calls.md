@@ -72,4 +72,4 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-10 | cr-0w session | - | Work scenes from tool calls | Done | - | crow-runs last_tool, scene factories, terminal scene, git beats, seeded think |
+| 2026-12-10 | cr-0w session | - | Work scenes from tool calls | succeeded | - | crow-runs last_tool, scene factories, terminal scene, git beats, seeded think |
