@@ -194,6 +194,7 @@ func supervisorArgs(claude, profile, model, mcpFile, settingsFile, persona, resu
 // supervisorVerbs are what the supervisor runs besides the butler's read and delegate verbs.
 var supervisorVerbs = []string{
 	"cdx send", "cdx conversation",
+	"crow children", "crow-children event", "crow-children queue", // each instruction to a child is recorded (item_413)
 	"git config user.email", "git config user.name", "git config core.hooksPath",
 	"git worktree list", "git worktree prune", "git worktree repair",
 }
@@ -214,6 +215,9 @@ func supervisorSettings(home, engine, notes string, projects []string) map[strin
 	allow := p["allow"].([]string)
 	for _, v := range supervisorVerbs {
 		allow = append(allow, "Bash("+v+":*)")
+		if strings.HasPrefix(v, "crow-") {
+			allow = append(allow, "Bash("+filepath.Join(engine, "bin", v)+":*)", "Bash(bin/"+v+":*)")
+		}
 	}
 	for _, dir := range projects {
 		for _, t := range []string{"Edit", "Write"} {

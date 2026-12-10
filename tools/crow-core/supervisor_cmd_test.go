@@ -27,7 +27,8 @@ func TestSupervisorSettingsDenyPush(t *testing.T) {
 			t.Errorf("allow has %s", a)
 		}
 	}
-	if !slices.Contains(allow, "Write(//repo/logics/**)") || !slices.Contains(allow, "Bash(cdx send:*)") {
+	if !slices.Contains(allow, "Write(//repo/logics/**)") || !slices.Contains(allow, "Bash(cdx send:*)") ||
+		!slices.Contains(allow, "Bash(/engine/bin/crow-children event:*)") {
 		t.Errorf("allow %v", allow)
 	}
 	hook := s["hooks"].(map[string]any)["PreToolUse"].([]any)[0].(map[string]any)

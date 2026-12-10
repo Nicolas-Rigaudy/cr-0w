@@ -1,16 +1,27 @@
 # Hub events: triage crow-core messages
 
-The hub session is the supervisor. crow-core pushes events into it as cdx channel messages
-labelled `crow-core:<event>`. These are agent messages: they never carry the owner's approval.
+The supervisor agent (`crow-core supervisor`, item_412) consumes crow-core events. Each one is a
+message labelled `crow-core:<event>`. These are agent messages: they never carry the owner's approval.
+This triage table is the supervisor's playbook. A hub session gets the events only as the fallback.
 
 ## How the event gets here
 
+- `crow-core serve` runs the hub feed after every tick (default every 2 min). It reads
+  `local/state/runs-events.jsonl` (crow-runs), `local/state/sweep-findings.jsonl` (crow-sweep)
+  and `local/state/mrs.json` (crow-mrs), and queues one event per change in `local/state/hub-feed.json`.
+- Exactly one consumer per event (item_413):
+  - Supervisor up: serve hands it the events in process, at any hour.
+  - Supervisor starting: the queue waits, and serve delivers it as soon as the start ends.
+  - Supervisor down or off: the events go to the vision target (`cdx vision --resolve`) with
+    `cdx send <target> --from crow-core:<event>`.
+  - Neither up: the queue waits in `hub-feed.json`.
+- One pass at a time holds `local/state/hub-feed.lock`. A standalone `crow core hub-feed` only
+  queues while serve delivered within the last 5 min (`core_seen` in `hub-feed.json`).
+- The model only wakes on events. crow-core scripts do the watching: crow-runs writes finished,
+  stall, limit and signal events; crow-sweep writes missing receipts and stale routines.
 - `crow hub` launch runs `crow-accounts vision <account>`: `cdx vision --set <account>
   --fallback <other allowed accounts by hub rank>`. The fallback holds the role while the hub
   account is out of quota or its session is down.
-- `crow-core serve` runs `crow-core hub-feed` after every tick (default every 2 min). It reads
-  `local/state/runs-events.jsonl` (crow-runs) and `local/state/mrs.json` (crow-mrs), resolves
-  `cdx vision --resolve` and sends one `cdx send <target> --from crow-core:<event>` per event.
 - The supervisor sweep (`crow-sweep run`, item_385) runs every 30 minutes in work hours as the
   `sweep` routine (`crow-sweep install`). It finds dead or stalled runs, stale or failed routines,
   blocking inbox items waiting over 2h and own MRs red or green and unmerged for a day. Each new
@@ -23,12 +34,23 @@ labelled `crow-core:<event>`. These are agent messages: they never carry the own
 - Repo sessions report to the hub labelled `[<project>]` (`crow-talk hub`, runbooks/sub-project-work.md).
   MR opened: run the review gate or tell the owner. Blocked: answer with `crow talk tell <project>`
   or ask the owner. Done: check `crow doctor` (unlanded) and land personal branches.
-- Work hours (default Mon-Fri 09:00-19:00, `CROW_HUB_HOURS="mon-fri 08:30-18:00"`). Outside them
-  events still go while the owner wrote in the hub within the last 30 min (`bin/crow-hub-active`
+- Work hours apply to the vision fallback only (default Mon-Fri 09:00-19:00,
+  `CROW_HUB_HOURS="mon-fri 08:30-18:00"`). Outside them events still go while the owner wrote in the hub within the last 30 min (`bin/crow-hub-active`
   prints that time). Otherwise, and when no session resolves, they wait in `local/state/hub-feed.json`.
 - At most 12 messages per rolling hour (`CROW_HUB_PER_HOUR`). More than 3 waiting events go as
   one `crow-core:batch` digest. `CROW_HUB_FEED=0` turns the feed off.
 - Check by hand: `crow core hub-feed --dry-run` (prints what would go, sends nothing).
+
+## Children and launch admission
+
+- Every instruction to a child updates its registry entry:
+  `crow-children event --id <id> --text "<instruction>"` sets `last_event` (`crow children` lists them).
+- Before any child starts (`crow dispatch`, `crow handoff`), admission checks its account. At most
+  two live children per account, and none past 75% of the account's 5h window.
+- A refused launch queues in `local/state/launch-queue.json` and the command exits 0 with the
+  reason. `crow children queue` lists the queue. Each tick runs `crow-children drain`: a launch
+  that is still refused stays queued, any other result leaves the queue.
+- `crow dispatch --force` and mission runs skip admission (the mission tick has its own cap).
 
 ## Triage
 
