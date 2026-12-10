@@ -8,7 +8,7 @@
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
-> Indicators reviewed: 2026-12-10 16:01:56
+> Indicators reviewed: 2026-12-10 16:02:06
 
 # AI Context
 - Summary: The roaming GL head (item_405 step 8) becomes the system's presence in Nest: it builds pages, points at what needs the owner first, morphs into the rail chat head, and reacts to system events.
@@ -61,7 +61,7 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-10T15:24:01+01:00 | cr-0w session | f2d5962 | S1 chat morph | succeeded | main | live |
-| 2026-12-10T15:30:25+01:00 | cr-0w session | a2501b2 | S2 needs you first | succeeded | main | live |
-| 2026-12-10T15:49:04+01:00 | cr-0w session | 85873e9 | S4 small reactions | succeeded | main | live |
-| 2026-12-10T16:00:34+01:00 | cr-0w session | d3f5dc3 | S3 app events | succeeded | main | live as index-9vUfG1ev.js; the owner checks launch, run end, answered, mail, offline, rail, load and refresh live |
+| 2026-12-10T15:24:01+01:00 | cr-0w session | f2d5962 | S1 chat morph | succeeded |  | live |
+| 2026-12-10T15:30:25+01:00 | cr-0w session | a2501b2 | S2 needs you first | succeeded |  | live |
+| 2026-12-10T15:49:04+01:00 | cr-0w session | 85873e9 | S4 small reactions | succeeded |  | live |
+| 2026-12-10T16:00:34+01:00 | cr-0w session | d3f5dc3 | S3 app events | succeeded |  | live as index-9vUfG1ev.js; the owner checks launch, run end, answered, mail, offline, rail, load and refresh live |
