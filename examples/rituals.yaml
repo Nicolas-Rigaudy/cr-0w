@@ -1,7 +1,8 @@
 # Prepared rituals (bin/crow-ritual). Copy to local/rituals.yaml, set the times, then `crow-ritual install`.
 # Each ritual runs its hub skill headless and read only, at `at` on `days`, and saves the output under the
 # Rituals notes folder. Nothing is posted. Optional per ritual: skill (default: the name), args, account,
-# jitter (5m), retry (20m), grace (3h).
+# jitter (5m), retry (20m), grace (3h), min_5h / min_week (% left on the account, else the run is refused),
+# once_a_day (skip when today's output exists).
 rituals:
   brief:
     at: "08:00"

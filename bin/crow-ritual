@@ -30,7 +30,7 @@ PREPARED = ("Prepared run from a timer: read only. Do not write or edit any file
 
 
 def config(home=None):
-    """local/rituals.yaml as {name: spec}. Each spec: skill, args, at, days, account (all optional but at)."""
+    """local/rituals.yaml as {name: spec}. Each spec: skill, args, at, days, account, min_5h, min_week, once_a_day (all optional but at)."""
     import yaml
     path = os.path.join(home or crow_lib.data_home(), "local", "rituals.yaml")
     try:
@@ -84,12 +84,35 @@ def pick_account(spec):
     return acct
 
 
-def run(name, account=None, home=None):
+def room_short(spec, acct, rows=None):
+    """Why the ritual's own account is too low to run it, else None. Floors are % left: min_5h, min_week."""
+    if spec.get("min_5h") is None and spec.get("min_week") is None:
+        return None
+    if rows is None:
+        rows, _ = crow_lib.status_rows()
+    row = crow_lib.fresh_row(rows.get(acct), dt.datetime.now().astimezone())
+    if not row:
+        return f"{acct} unknown to cdx status"
+    for key, floor, label in (("remaining_5h_pct", spec.get("min_5h"), "5h"), ("remaining_week_pct", spec.get("min_week"), "week")):
+        left = row.get(key)
+        if floor is not None and left is not None and left < floor:
+            return f"{acct} has {left}% of its {label} window left, under the ritual's {floor}% minimum"
+    return None
+
+
+def run(name, account=None, home=None, rows=None):
     specs = config(home)
     if name not in specs:
         sys.exit(f"crow-ritual: unknown ritual '{name}' (local/rituals.yaml)")
     spec = specs[name]
+    if spec.get("once_a_day") and not account and out_path(name, home=home).exists():
+        print(f"{name}: already ran today ({out_path(name, home=home).name})")
+        return
     acct = account or pick_account(spec)
+    if not account:
+        short = room_short(spec, acct, rows)
+        if short:
+            sys.exit(f"crow-ritual: {name}: {short}")
     provider = crow_lib.provider_of(acct)
     args = " ".join(x for x in (spec.get("args", ""), PREPARED) if x)
     prompt = crow_lib.oneshot_prompt(provider, ENGINE, spec["skill"], args)

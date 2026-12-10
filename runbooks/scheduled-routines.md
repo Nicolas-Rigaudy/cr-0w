@@ -40,7 +40,7 @@ crow schedule add <name> (--at HH:MM [--days Mon..Fri] | --every 10m | --calenda
 
 ## Prepared rituals (`bin/crow-ritual`)
 Brief, daily, weekly and mgmt-weekly run headless before the owner needs them, read only, and save their output.
-1. Times live in `local/rituals.yaml` (template `examples/rituals.yaml`): `at`, `days`, optional `skill`, `args`, `account`, `jitter`, `retry`, `grace`.
+1. Times live in `local/rituals.yaml` (template `examples/rituals.yaml`): `at`, `days`, optional `skill`, `args`, `account`, `jitter`, `retry`, `grace`, `min_5h` / `min_week` (% left the account needs, else the run is refused and retried) and `once_a_day` (skip when today's output exists; `--account` bypasses both checks).
 2. `crow-ritual install` adds one routine per ritual (`ritual-<name>`, shared lock `ritual`, retry 20m). Run it again after changing a time.
 3. A run picks an account (`crow-accounts pick --scope hub`, or the ritual's `account`), runs the skill with the `ritual` sandbox kind (crow_lib: read tools, gather and forge read scripts, no Edit, Write or posting) and saves the final message as `<notes>/Rituals/<YYYY-MM-DD> <name>.md` with front matter `kind, skill, at, account, run_id, status: draft`. The receipt summary is the output's title.
 4. crow-core serves these files in the `reports` section (kind from the front matter, `prepared: true`). Nest reads them there.

@@ -96,3 +96,30 @@ def test_denials_read_from_result_envelope(tmp_path):
                    '{"tool_name":"Write","tool_input":{}}]}\n')
     assert mod.denials(str(log)) == ["x y", "Write"]
     assert mod.denials(str(tmp_path / "missing")) == []
+
+
+def test_room_floors_and_once_a_day(hub, tmp_path):
+    (hub[0] / "local" / "rituals.yaml").write_text(
+        'rituals:\n  brief: {at: "07:30", days: Mon..Fri, account: main, min_5h: 30, min_week: 10, once_a_day: true}\n')
+    mod = load()
+    spec = mod.config(str(hub[0]))["brief"]
+    row = {"remaining_5h_pct": 31, "remaining_week_pct": 10}
+    assert mod.room_short(spec, "main", {"main": row}) is None
+    assert "5h window" in mod.room_short(spec, "main", {"main": dict(row, remaining_5h_pct=29)})
+    assert "week window" in mod.room_short(spec, "main", {"main": dict(row, remaining_week_pct=9)})
+    assert "unknown" in mod.room_short(spec, "main", {})
+    assert mod.room_short({}, "main", {}) is None
+    env, log = _cdx(tmp_path)
+    os.environ.update(env)
+    try:
+        import pytest
+        with pytest.raises(SystemExit, match="5h window"):
+            mod.run("brief", home=str(hub[0]), rows={"main": dict(row, remaining_5h_pct=5)})
+        assert not log.exists()
+        p = mod.out_path("brief", home=str(hub[0]))
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text("done")
+        mod.run("brief", home=str(hub[0]), rows={"main": row})
+        assert not log.exists()
+    finally:
+        os.environ["PATH"] = os.environ["PATH"].split(":", 1)[1]
