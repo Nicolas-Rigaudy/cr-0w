@@ -6,11 +6,15 @@ import { CHARACTER, faceOf, HeadCtl, type Look } from './headCtl'
 import { watchActive } from './active'
 import { dockFor, isNight, lookAt, lookFor, nag, onCue, onReact, OWNER_IDLE_MS, RANK, restFor, slotFor, stopFor, takeSlot, topWant, type Cue, type Spot, type Want } from './roam'
 import { motionOn } from '../motion/system'
+import { onEvent, type AppEvent, type EvKind } from './events'
 import type { Mood } from './model'
 
 type RGB = [number, number, number]
 const W = 180, COLS = 236, FONT_PER_CW = 6.65 / 4
 const APPEAR_MS = 1100, MORPH_MS = 700, SLOT_WAIT_MS = 400, SMALL = 0.2, FLY_MS = 1500, HOLD_MS = 3600, BACK_MS = 1600, IDLE_MS = 50, BUSY_MS = 16, REST_CHECK_MS = 3000, METER_MS = 2200, FOLLOW_MS = 6000, NIGHT_LID = 0.5, NIGHT_DIM = 0.7
+const EV_FLY = 700, EV_HOLD = 1100, EV_BACK = 900, DOWN_DIM = 0.6
+// App events that fly the head to their target (item_420 S3); the rest act in place.
+const FLIES = new Set<EvKind>(['route', 'launch', 'dispatch', 'mr', 'answered'])
 const cssRgb = (name: string, fb: RGB): RGB => cssColour(getComputedStyle(document.documentElement).getPropertyValue(name), fb)
 const ease = (k: number) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2)
 
@@ -76,14 +80,15 @@ export function RoamHead({ mood, working, waits, docked, open, done }: { mood: M
   const box = useRef<HTMLDivElement>(null)
   const cv = useRef<HTMLCanvasElement>(null)
   const ring = useRef<HTMLDivElement>(null)
+  const tool = useRef<HTMLDivElement>(null)
   const [on, setOn] = useState(false)
   const cur = useRef({ mood, working, waits, open, done, hover: false, click: 0 })
   cur.current = { ...cur.current, mood, working, waits, open, done }
   const dock = useRef<(() => void) | null>(null)
 
   useLayoutEffect(() => {
-    const c = cv.current, el = box.current, rg = ring.current
-    if (!c || !el || !rg || !liveHeadOk()) return
+    const c = cv.current, el = box.current, rg = ring.current, tl = tool.current
+    if (!c || !el || !rg || !tl || !liveHeadOk()) return
     let gl: HeadGL | null = createHead(c, () => { gl = null; setOn(false) })
     if (!gl) return
     const ctl = new HeadCtl(CHARACTER.lively, 7, false)
@@ -105,11 +110,19 @@ export function RoamHead({ mood, working, waits, docked, open, done }: { mood: M
     let glance: { el: Element; until: number } | null = null
     let input = performance.now(), cursor: Spot | null = null, followUntil = 0
     const queue: Cue[] = [], timers: number[] = []
+    // App events (item_420 S3): one at a time, the latest wins; a cue visit cancels it.
+    const evTimers: number[] = []
+    let evOn = false, visiting = false, dimUntil = 0
     const go = (s: Spot, ms: number, size = 1) => { from = pos; to = s; ts = performance.now(); dur = ms; scFrom = sc; scTo = size }
     const later = (f: () => void, ms: number) => { timers.push(window.setTimeout(f, ms)) }
     const hush = () => rg.classList.remove('on')
+    const toolOff = () => { tl.className = 'mx-tool'; tl.removeAttribute('style'); tl.removeAttribute('data-t') }
+    // While an event plays the head lets clicks through: it never covers what the owner clicks.
+    const evStop = () => { evTimers.forEach(clearTimeout); evTimers.length = 0; evOn = false; toolOff(); el.style.pointerEvents = '' }
+    const evLater = (f: () => void, ms: number) => { evTimers.push(window.setTimeout(f, ms)) }
     const visit = (q: Cue) => {
       const t = performance.now()
+      evStop(); visiting = true
       // A visit counts as pointing at that want: the repeat starts from here.
       for (const w of wants(cur.current.waits)) if (w.el === q.el || w.el.contains(q.el)) nag.pointed(w.key, Date.now())
       busyUntil = t + FLY_MS + HOLD_MS
@@ -127,7 +140,7 @@ export function RoamHead({ mood, working, waits, docked, open, done }: { mood: M
         hush(); look = undefined; face = undefined
         const next = queue.shift()
         if (next) visit(next)
-        else { go(restSpot(H), BACK_MS); busyUntil = performance.now() + BACK_MS }
+        else { visiting = false; go(restSpot(H), BACK_MS); busyUntil = performance.now() + BACK_MS }
       }, FLY_MS + HOLD_MS)
       kick()
     }
@@ -137,7 +150,7 @@ export function RoamHead({ mood, working, waits, docked, open, done }: { mood: M
     dock.current = () => {
       if (docking) return
       docking = true
-      timers.forEach(clearTimeout); timers.length = 0; queue.length = 0
+      timers.forEach(clearTimeout); timers.length = 0; queue.length = 0; evStop()
       hush(); look = undefined; face = undefined; busyUntil = Infinity
       const since = performance.now()
       const aim = () => {
@@ -171,8 +184,58 @@ export function RoamHead({ mood, working, waits, docked, open, done }: { mood: M
     addEventListener('pointermove', moved, { passive: true })
     addEventListener('keydown', typed)
     const off = onCue((q) => {
-      if (performance.now() < busyUntil) { if (queue.length < 3) queue.push(q); return }
+      if (performance.now() < busyUntil && !evOn) { if (queue.length < 3) queue.push(q); return }
       visit(q)
+    })
+    // The tool drawn for an event: at a box on the page, or as a line from the head to it.
+    const toolAt = (name: string, r: { left: number; top: number; width: number; height: number }, text?: string) => {
+      Object.assign(tl.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` })
+      if (text) tl.dataset.t = text
+      tl.className = `mx-tool on t-${name}`
+    }
+    const head = () => ({ x: pos.x + (W * sc) / 2, y: pos.y + (H * sc) * 0.55 })
+    const wire = (r: DOMRect) => {
+      const h = head(), x = r.left + 8, y = r.top + r.height / 2
+      Object.assign(tl.style, { left: `${h.x}px`, top: `${h.y}px`, width: `${Math.hypot(x - h.x, y - h.y)}px`, height: '2px', transform: `rotate(${Math.atan2(y - h.y, x - h.x)}rad)` })
+      tl.className = 'mx-tool on t-wire'
+    }
+    const perform = (e: AppEvent, r: DOMRect | null, t: number) => {
+      const k = e.kind
+      if (k === 'route') ctl.nod(t)
+      else if (k === 'load' || k === 'mail') { if (e.el) glance = { el: e.el, until: t + EV_HOLD } }
+      else if (k === 'refresh') { const h = head(); toolAt('wrench', { left: h.x + W * 0.3, top: h.y - 30, width: 22, height: 22 }) }
+      else if (k === 'launch' && r) { wire(r); ctl.nod(t) }
+      else if (k === 'dispatch' && r) toolAt('stamp', r, 'RUN')
+      else if (k === 'run') {
+        if (e.ok === true) ctl.nod(t)
+        else if (e.ok === false) face = 'fail'
+        else if (r) toolAt('scan', r)
+      } else if (k === 'mr') { if (e.ok) ctl.present(t); else if (r) toolAt('weld', { left: r.left, top: r.top + r.height / 2 - 10, width: 20, height: 20 }); else ctl.nod(t) }
+      else if (k === 'answered' && r) toolAt('stamp', r, 'SENT')
+      else if (k === 'rail') glance = e.ok && e.el ? { el: e.el, until: Infinity } : null
+      else if (k === 'theme') toolAt('sweep', { left: 0, top: 0, width: 3, height: innerHeight })
+      else if (k === 'down') { face = 'fail'; dimUntil = t + EV_HOLD * 2 }
+    }
+    const offEv = onEvent((e) => {
+      const t = performance.now()
+      if (!motionOn() || docking || visiting) return
+      evStop(); look = undefined; face = undefined; glance = null
+      evOn = true; el.style.pointerEvents = 'none'
+      const b = e.el?.isConnected ? e.el.getBoundingClientRect() : null
+      const r = b && b.width > 0 && b.bottom > 0 && b.top < innerHeight ? b : null
+      const end = () => { toolOff(); face = undefined; evOn = false; el.style.pointerEvents = ''; kick() }
+      if (r && FLIES.has(e.kind)) {
+        go(stopFor('ask', r, W, H), EV_FLY)
+        busyUntil = t + EV_FLY + EV_HOLD + EV_BACK
+        evLater(() => { perform(e, e.el!.getBoundingClientRect(), performance.now()); kick() }, EV_FLY)
+        evLater(() => { end(); go(restSpot(H), EV_BACK) }, EV_FLY + EV_HOLD)
+      } else {
+        busyUntil = e.kind === 'rail' && e.ok ? Infinity : t + EV_HOLD
+        perform(e, r, t)
+        if (busyUntil !== Infinity) evLater(end, EV_HOLD)
+      }
+      if (e.kind === 'rail' && !e.ok) { busyUntil = 0; evOn = false; el.style.pointerEvents = '' }
+      kick()
     })
     // At rest: the top want first (fly to it when due, else look its way), then the rest spot,
     // which follows the Desk (a session starts or the last one ends).
@@ -201,7 +264,7 @@ export function RoamHead({ mood, working, waits, docked, open, done }: { mood: M
       const arc = Math.sin(Math.PI * e) * (docking ? -18 : -36), bob = docking ? 0 : Math.sin((t - t0) / 650) * 3
       el.style.transform = `translate(${pos.x}px, ${pos.y + arc + bob}px) scale(${sc})`
       const night = isNight(new Date()) && motionOn()
-      el.style.opacity = String(Math.min(1, (sc - SMALL) / 0.4) * (night ? NIGHT_DIM : 1))
+      el.style.opacity = String(Math.min(1, (sc - SMALL) / 0.4) * (night ? NIGHT_DIM : 1) * (t < dimUntil ? DOWN_DIM : 1))
       const s = cur.current
       if (s.click !== seenClick) { seenClick = s.click; ctl.wave(t) }
       const dt = last ? Math.min(t - last, 100) : 16
@@ -243,7 +306,7 @@ export function RoamHead({ mood, working, waits, docked, open, done }: { mood: M
     kick()
     return () => {
       dock.current = null
-      off(); offReact(); removeEventListener('pointermove', moved); removeEventListener('keydown', typed)
+      off(); offReact(); offEv(); evStop(); removeEventListener('pointermove', moved); removeEventListener('keydown', typed)
       timers.forEach(clearTimeout); clearInterval(watch); mo.disconnect(); act.stop()
       cancelAnimationFrame(raf); clearTimeout(timer)
       gl?.dispose(); gl = null
@@ -267,6 +330,7 @@ export function RoamHead({ mood, working, waits, docked, open, done }: { mood: M
   return createPortal(
     <>
       <div ref={ring} className="mx-ring" aria-hidden="true" />
+      <div ref={tool} className="mx-tool" aria-hidden="true" />
       <div ref={box} className={`mx-roam${on ? ' on' : ''}`} role="button" tabIndex={-1} title="Open CR-0W" aria-label="Open CR-0W"
         onClick={click} onPointerEnter={() => { cur.current.hover = true }} onPointerLeave={() => { cur.current.hover = false }}>
         <canvas ref={cv} />

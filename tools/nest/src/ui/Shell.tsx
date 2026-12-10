@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react'
 import { cue, mrGreen, quotaDrop, react } from '../hero/roam'
+import { useAppEvents } from '../hero/useAppEvents'
 import { countByState } from '../data/state'
 import { homeCounts, quotaCls, quotaOf } from '../data/home'
 import { mrsOf } from '../data/mrs'
@@ -112,6 +113,8 @@ export function Shell({ active, snap, scope, setScope, rail, badge, children }: 
   const path = usePath()
   const ready = !!snap
   useLayoutEffect(() => pageEntered(ready), [path, ready])
+  // App events (item_420 S3): snapshots, routes and theme switches drive the head and page effects.
+  useAppEvents(snap, path, theme)
   const pills = NAV.map((k) => TAB_OF.get(k)!).filter((t) => !hidden.has(t.key))
   // Roaming head (item_405 step 8): a new Inbox ask calls the head to the Inbox tab.
   // The first count seen (data loaded) is not an event.

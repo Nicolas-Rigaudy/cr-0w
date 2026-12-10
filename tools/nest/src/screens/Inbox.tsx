@@ -323,8 +323,8 @@ function DoneRow({ i, r }: { i: I; r: InboxItem }) {
       <span className="tm num">{at}</span>
     </>
   )
-  if (!opens) return <div className="irow done">{inner}</div>
-  return <button type="button" className={`irow done${on ? ' on' : ''}`} aria-pressed={on} onClick={() => { i.setSel(key); i.setOpen(true) }}>{inner}</button>
+  if (!opens) return <div className="irow done" data-id={r.id}>{inner}</div>
+  return <button type="button" className={`irow done${on ? ' on' : ''}`} data-id={r.id} aria-pressed={on} onClick={() => { i.setSel(key); i.setOpen(true) }}>{inner}</button>
 }
 
 function List({ i }: { i: I }) {

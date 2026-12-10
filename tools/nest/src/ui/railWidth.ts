@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { emit, fx } from '../hero/events'
+import { motionOn } from '../motion/system'
 
 // Butler rail width on laptop (item_256), remembered per device like nest.rail.
 export const RAIL_W_KEY = 'nest.railw'
@@ -65,6 +67,7 @@ export function useRailWidth(key = RAIL_W_KEY, def = RAIL_W) {
       e.currentTarget.setPointerCapture(e.pointerId)
       drag.current = { x0: e.clientX, w0: clampRail(w, winW()) }
       dragging(true)
+      if (motionOn()) emit({ kind: 'rail', el: e.currentTarget, ok: true })
     },
     onPointerMove: (e: PointerEvent<HTMLElement>) => {
       const d = drag.current
@@ -75,8 +78,10 @@ export function useRailWidth(key = RAIL_W_KEY, def = RAIL_W) {
       drag.current = null
       dragging(false)
       if (d) set(d.w0 + d.x0 - e.clientX)
+      // Rail resize (item_420 S3): the head lets go and the page settles in its new width.
+      if (d && motionOn()) { emit({ kind: 'rail', el: e.currentTarget }); fx(document.getElementById('main'), 'rail') }
     },
-    onPointerCancel: () => { drag.current = null; dragging(false) },
+    onPointerCancel: () => { drag.current = null; dragging(false); emit({ kind: 'rail' }) },
     onDoubleClick: () => set(def),
     onKeyDown: (e: KeyboardEvent<HTMLElement>) => {
       const dir = e.key === 'ArrowLeft' ? 1 : e.key === 'ArrowRight' ? -1 : 0
