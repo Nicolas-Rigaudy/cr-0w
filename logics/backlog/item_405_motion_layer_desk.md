@@ -76,3 +76,7 @@ One commit per effect, all under the calm setting (off for no-motion). Live afte
 8. Roaming head (rail folded): the real GL head mounted at body level, nothing behind it (no backing, glow or shadow). It flies to each new event and acts it out: failed run = fail face and brace, MR or ask needing you = points + ask tilt, Inbox ask = points at Inbox. Ring on the target row, no text. Hover = think, click = wave and open the rail chat. It moves only on a new event; between events it stays put: near the Moving block while sessions run, bottom right when nothing runs (owner 2026-12-10). Mock: tools/nest/.tmp/roam2-mock.mjs, vault desk-plan/hero-fold/roam3.webp.
 Deferred (no signal yet): E2 context bar waits on item_297 (context tokens per session). A7c radar waits on a subagent count per session (not recorded today).
 Follow-up (owner 2026-12-10, not in this plan): the Moving pane's CI pipeline row reads like a background run and opens empty. Mock a separate pipeline block or a pipeline icon/tag, and its detail, as an ask after step 8.
+Status 2026-12-10:
+- E2 context bar still waits on item_297 (Ready, 15%). crow-runs already records `context_tokens` per session; the bar is not built.
+- A7c radar is unblocked: crow-runs reports `subagents_active` on agents (subagent transcripts written in the last 60 s). Not built yet.
+- Pipeline row: Inbox ask 20261210-143856-8ecbb1 sent with three boards (vault Research/nest-motion/pipeline-row/). Build waits on the answer.
