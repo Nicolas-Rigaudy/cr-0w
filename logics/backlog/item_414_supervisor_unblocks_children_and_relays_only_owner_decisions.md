@@ -1,14 +1,15 @@
 ## item_414_supervisor_unblocks_children_and_relays_only_owner_decisions - Supervisor unblocks children and relays only owner decisions
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
-> Understanding: 90%
-> Confidence: 85%
-> Progress: 0%
+> Status: In progress
+> Understanding: 95%
+> Confidence: 90%
+> Progress: 90%
 > Complexity: High
 > Theme: Agents
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
-> Indicators reviewed: 2026-12-09 16:23:33
+> Indicators reviewed: 2026-12-10 11:15:45
+> Owner: crow
 
 # AI Context
 - Summary: (unfilled: replace before this doc is used)
@@ -45,6 +46,13 @@
 
 # AC Traceability
 - request-AC4 -> This backlog slice. Proof: AC1: A test child blocked on a missing commit hook is unblocked with no owner message.
+- Branch: `item-414-unblock` (not on main yet; land it, do not rebuild).
+- AC1: `crow-supervise repair` links the hook and tells the child to retry (b64524d; tests/test_crow_supervise.py hook repair).
+- AC2: `crow-supervise ask` posts `crow ask post --child --session` (b64524d); the answer goes to the child's session (528b644; TestChildAskNamesTheChildAndAnswersIt).
+- AC3: a push request is refused with exit 2 and sent to the owner (b64524d; push refusal test).
+- AC4: `crow-supervise done` checks the tree and files one Open Threads line (b64524d; done filed test).
+- AC5: `crow-supervise tick` resumes a limit-cut child in its cwd and conversation after the reset, run from crow-core settle (b64524d; resume tests).
+- AC6: a dirty main reopens the child (exit 3) and files it once main is clean (b64524d; dirty main test).
 
 # Decision framing
 - Product framing: Not needed
@@ -63,3 +71,4 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-10T10:02:24.306414+00:00 | cdx | 9112eb82f8544940af3be702e31ea2b1 | item_414 supervisor unblocks children | running |  |  |

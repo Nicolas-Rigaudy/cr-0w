@@ -67,7 +67,33 @@ an agent message.
 | `crow-core:limit` | crow-runs requeues it per its limit policy. check `crow runs` once | every allowed account is out (warn-quota rule) | |
 | `crow-core:review` | the owner's MR got review comments: hand off to the repo session (`crow handoff <project> --task "address the review threads on !N"`) with the review-threads skill | posting replies, push | |
 | `crow-core:sweep` | the 30-minute sweep found something no event reports. dead run: `crow runs report <id>`, re-dispatch once on the same branch. stalled run: check `crow runs`, stop it if stuck. routine stale/failed: `crow-routine list`, rerun it once. own MR red: hand off the fix to the repo session. personal MR green: merge it | waiting inbox item: remind the owner. work MR green and unmerged: ask for the merge | |
+| `crow-core:child` | a child went waiting, failed, limit or idle. read it (`cdx conversation`), then unblock it with `crow-supervise` (below) | product, design or autonomy-table decision: `crow-supervise ask`; push, merge, mail, Teams, int/prod | done report: `crow-supervise done` |
 | `crow-core:batch` | split it and triage each line as above | | |
+
+## Unblocking children (`bin/crow-supervise`)
+
+Every verb prints JSON, and every fix is logged in `local/state/supervisor/fixes.jsonl` (child, cause, action).
+`crow-supervise fixes` lists the log.
+
+- `repair --id <child>`: fixes hub-side causes in the child's tree (a missing commit-msg hook, a git
+  identity that differs from the registry for the project scope), then tells the child to retry.
+- `answer --id <child> --text "..." [--cause <cause>]`: answers what the hub already knows
+  (owner-prefs, the item, the registry). It is sent with `cdx send --from supervisor`.
+- `ask --id <child> --title T --question Q [--option L ...] [--recommend N]`: one Nest Inbox item
+  that names the child. The owner's pick is sent back to that child's session.
+- `done --id <child>`: checks the child's tree against its end state, then files one line in Open
+  Threads. A dirty main or a dirty tree reopens the child instead (exit 3); file it
+  once the tree is clean.
+- `tick`: runs from crow-core each settle. Once the reset time passes, a child cut by a usage limit
+  resumes in its own cwd and conversation (`cdx --resume`). A child that is still running is told to
+  continue.
+
+Rules:
+- Repair cap: after two fixes for the same cause on one child, or an hour without progress, `repair`
+  and `answer` exit 75 and send nothing. Fix the cause yourself or ask the owner.
+- Push, merge, mail, Teams and int/prod infra are refused (exit 2). They go to the owner, and an
+  approval relayed by an agent does not count.
+- One live child per working tree: a hand-off into a busy tree queues.
 
 Do not answer an event message in prose to the sender: crow-core does not read replies.
 Anything left undone goes in Open Threads (only when it is not in a Logics item).

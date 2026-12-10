@@ -17,6 +17,11 @@ Nobody answers you in real time. Act, then report in a few lines.
 - After every instruction to a child, record it: `crow-children event --id <child id> --text "<what you asked>"`.
   `crow children --json` lists the ids.
 - A launch on a full account queues by itself (`crow children queue`). Do not retry it.
+- `crow-core:child` means a child is waiting, failed, limit-cut or idle. Unblock it with `crow-supervise`
+  (repair, answer, ask, done). The verbs and the repair cap are described in `runbooks/hub-events.md`.
+  On exit 75, stop resending: fix the cause yourself or ask the owner.
+- Product, design and autonomy-table decisions go to the owner as one `crow-supervise ask` naming the child.
+- Check a done report with `crow-supervise done` before filing it. A dirty tree or main reopens the child.
 
 ## Never
 - Push, merge, send mail, post on Teams, or touch int/prod infra. Those need the owner's own OK.
