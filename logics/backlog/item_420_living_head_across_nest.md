@@ -22,14 +22,14 @@
 # Scope (one step = one commit, live on main, owner checks live)
 - S1 Chat morph: opening the rail, the head flies to the rail's head slot and grows to its size, then hands over to the rail head; closing, the rail head shrinks and flies out to the rest spot. One shared rect (rail head slot) read before the swap; no fade gap.
 - S2 Needs you first: an attention order: failed turn or blocked ask > open MR review > Inbox ask > anything else. At rest the head points at the top Needs-you row (Desk) or the Inbox tab (other screens) with a slow repeat (every 2 min while unanswered, stops once seen: hover or click on the target). Working face only when nothing waits on the owner.
-- S3 Page build: on route change the head sweeps across the new page; each section lands under a short scan line as it passes (sections fade in in its wake), then it returns to rest. Skipped on back-to-back changes within 1 s.
+- S3 Page build, deeper (owner 2026-12-10: "could be looked into deeper to have more animations on app events like this and more than just him sweeping across the screen"): first a concept list, sent as an Inbox ask before building: every app event (route change, section load, refresh, launch, dispatch, run start/end, MR open/merge, ask answered, mail in, rail resize, theme switch, error/offline) mapped to what the head does (tool gestures: places panels, welds a row, plugs a wire, stamps a badge, scans) and what the page does with it (sections assembled, rows dropped in, panels slid). Owner picks per event; then build the picked ones. Fast navigation never queues animations.
 - S4 System reactions (small gestures, no flight): run done green (nod), run failed (brace, already), MR merged / pipeline green (present), quota past 85% (glance at the meter), night hours (dims, eyes half closed), owner idle 2 min (follows the cursor with its eyes).
-- S5 Clicks on the head open the chat on the thing it points at (the needs-you item or ask), not a blank chat.
+- Click stays as today: it opens the butler chat (owner 2026-12-10).
 
 # Acceptance criteria
 - AC1: Chat open and close are one continuous motion, no frame without a head.
 - AC2: With an open needs-you item the head points at it at rest; with none it shows the working or idle face.
-- AC3: A page change plays the build sweep once; fast navigation never queues sweeps.
+- AC3: Concept ask sent; the picked event animations play live; fast navigation never queues them.
 - AC4: Each S4 event plays its gesture in the live app (test with forced data like the step 8 check script).
 - AC5: Reduced motion turns every one of these off.
 
@@ -48,7 +48,7 @@
 
 # Priority
 - Priority: Medium
-- Rationale: Owner ask on the live head. Order S1, S2, S5, S3, S4.
+- Rationale: Owner ask on the live head. Order S1, S2, S4, then the S3 concept ask and build.
 
 # Notes
 - Design notes: vault Research/nest-motion/design-notes.md (2026-12-10).
