@@ -1,10 +1,10 @@
 ## item_412_supervisor_agent_runs_in_crow_core - Supervisor agent runs in crow-core
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 90%
 > Complexity: High
 > Theme: Agents
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -41,6 +41,12 @@
 
 # AC Traceability
 - request-AC2 -> This backlog slice. Proof: AC1: crow-core starts the supervisor in work hours and stops it outside them unless the owner is active.
+- Branch `item-412-supervisor` (not merged): 3161110, 34ca469, 4784612, 989d180.
+- AC1: `supervisor.Controller` (hours from CROW_SUPERVISOR_HOURS, owner activity = non-GET /api over TCP); `TestStartsInHoursStopsOutsideUnlessOwnerActive`.
+- AC2: `supervisorSettings` denies `git push` with no ask and no prompt tool; `bin/crow-supervisor-guard` denies owner actions; `TestSupervisorSettingsDenyPush`, `tests/test_crow_supervisor_guard.py`.
+- AC3: butler Wrap/Fresh options carry the supervisor hand-off note `local/state/supervisor/handoff.md`; `TestSupervisorPromptsNameTheHandoffNote` plus the butler context-cap tests.
+- AC4: butler `moveOnLimit` with `crow-accounts pick --scope hub --skip`; `TestUsageLimitMovesToNextAccount`, `TestSupervisorPickHubRankedSkipsLimited`, `tests/test_crow_accounts_pick_provider.py`.
+- AC5: serve drains the supervisor turn before shutdown; unit gets `KillMode=mixed` and a longer `TimeoutStopSec` (needs `crow core install`); `TestDrainWaitsForTheTurn`.
 
 # Decision framing
 - Product framing: Not needed
@@ -59,3 +65,4 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-10T09:02:15.888693+00:00 | cdx | 03b1c2fc4a94469aa787feca1a449453 | item_412 supervisor in crow-core | running |  |  |

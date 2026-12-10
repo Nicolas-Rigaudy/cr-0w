@@ -93,6 +93,20 @@ def test_on_busy_fail_with_every_account_busy_says_why(pick):
     assert "cl: live session" in r.stderr
 
 
+def test_skip_leaves_out_an_account_that_hit_its_limit(pick):
+    # The supervisor moves on a usage limit (item_412): the next ranked account takes over.
+    r = pick(["cl", "cl2"], [row("cl", "claude"), row("cl2", "claude", 40)],
+             "pick", "--on-busy", "allow", "--provider", "claude", "--skip", "cl")
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.split()[-1] == "cl2"
+
+
+def test_skip_every_account_says_why(pick):
+    r = pick(["cl"], [row("cl", "claude")], "pick", "--on-busy", "allow", "--skip", "cl")
+    assert r.returncode != 0
+    assert "cl: hit its limit" in r.stderr
+
+
 def test_butler_pick_still_takes_a_busy_account(pick):
     # The butler drives claude -p, which a live cdx session does not block.
     r = pick(["cl"], [row("cl", "claude")], *butler_pick_args(), live=["cl"])

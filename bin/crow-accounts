@@ -24,6 +24,7 @@
                                    else the one with the most room; an ask-first pick asks on a terminal
                                    (fail: never ask); exits 1 with the reasons when none fits;
                                    --provider claude|codex keeps only accounts on that runner (the butler needs claude)
+                                  --skip a,b leaves out accounts that just hit their usage limit
   crow-accounts json               every account with its policy, memory mode and tier (mine | team),
                                    plus fallback/max_5h_pct/max_week_pct/free_5h_min when fallback is auto
 
@@ -110,14 +111,16 @@ def ask(question):
         return False
 
 
-def pick(cfg, on_busy, scope=None, provider=None):
+def pick(cfg, on_busy, scope=None, provider=None, skip=()):
     from datetime import datetime
     default = cfg.get("default")
     rows, limit = crow_lib.status_rows()
-    accts, other = accounts(cfg), []
+    accts = accounts(cfg)
+    other = [{"name": a["name"], "why": "hit its limit"} for a in accts if a["name"] in skip]
+    accts = [a for a in accts if a["name"] not in skip]
     if provider:
         runs = {a["name"]: crow_lib.provider_of(a["name"], list(rows.values())) for a in accts}
-        other = [{"name": a["name"], "why": f"runs {runs[a['name']]}"} for a in accts
+        other += [{"name": a["name"], "why": f"runs {runs[a['name']]}"} for a in accts
                  if runs[a["name"]] != provider and a["policy"] != "never"]
         accts = [a for a in accts if runs[a["name"]] == provider]
     rows, limit = crow_lib.refresh_stale(rows, [a["name"] for a in accts if a["policy"] != "never"], limit)
@@ -306,10 +309,12 @@ def main(argv):
         if why:
             sys.exit(f"crow: {why}")
     elif cmd == "pick":
-        rest, scope, busy, provider = argv[1:], None, "ask", None
-        while rest and rest[0] in ("--on-busy", "--scope", "--provider") and len(rest) >= 2:
+        rest, scope, busy, provider, skip = argv[1:], None, "ask", None, ()
+        while rest and rest[0] in ("--on-busy", "--scope", "--provider", "--skip") and len(rest) >= 2:
             if rest[0] == "--scope":
                 scope = rest[1]
+            elif rest[0] == "--skip":
+                skip = tuple(s for s in rest[1].split(",") if s)
             elif rest[0] == "--provider":
                 if rest[1] not in crow_lib.PROVIDERS:
                     break
@@ -321,7 +326,7 @@ def main(argv):
             rest = rest[2:]
         if rest:
             sys.exit(__doc__)
-        pick(cfg, busy, scope, provider)
+        pick(cfg, busy, scope, provider, skip)
     elif cmd == "scoped":  # exit 0 when any account has a scopes map
         sys.exit(0 if any(a["scopes"] for a in accounts(cfg)) else 1)
     elif cmd == "json":
