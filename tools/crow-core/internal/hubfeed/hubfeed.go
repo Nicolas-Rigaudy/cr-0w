@@ -6,8 +6,10 @@
 //   - sweep-findings.jsonl (bin/crow-sweep, item_385): one line per new supervisor sweep finding.
 //
 // Each pass reads what is new since its cursor, queues one event per change and delivers the
-// queue to the supervisor session `cdx vision --resolve` names (the hub, else its fallbacks),
-// one `cdx send --from crow-core:<event>` per event. Outside work hours the queue waits. A
+// queue to one consumer (item_413): the in-process supervisor agent when it is up, else the
+// session `cdx vision --resolve` names, one `cdx send --from crow-core:<event>` per event.
+// While the supervisor is starting the queue waits for it. Outside work hours the vision path
+// waits. A pass holds hub-feed.lock, so two passes never send the same event. A
 // pass sends at most PerHour messages per rolling hour; more than Burst queued events go as
 // one digest labelled crow-core:batch. State lives in hub-feed.json next to the sources.
 package hubfeed
@@ -24,6 +26,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -122,6 +125,25 @@ func (h Hours) Open(t time.Time) bool {
 	return slices.Contains(h.Days, t.Weekday()) && m >= h.Start && m < h.End
 }
 
+// AgentState is what the in-process supervisor can do with an event now.
+type AgentState int
+
+const (
+	AgentDown     AgentState = iota // not wanted or not configured: vision takes the event
+	AgentStarting                   // wanted, not up yet: the queue waits for it
+	AgentUp                         // takes events
+)
+
+// Agent is the supervisor agent in crow-core (item_413): the first consumer of every event.
+type Agent interface {
+	Status() AgentState
+	// Take hands one event to the supervisor as a message from label.
+	Take(label, text string) error
+}
+
+// CoreFresh is how long a serve pass with a supervisor keeps a standalone pass from delivering.
+const CoreFresh = 5 * time.Minute
+
 // Feed is one hub event feed.
 type Feed struct {
 	StateDir string // local/state: sources and hub-feed.json
@@ -129,6 +151,11 @@ type Feed struct {
 	Hours    Hours
 	PerHour  int // messages per rolling hour (default 12)
 	Burst    int // above this many queued events, one digest (default 3)
+	// Agent is the in-process supervisor; nil sends to the vision target only.
+	Agent Agent
+	// Standalone marks a pass outside crow-core serve: it only queues while a serve pass with
+	// a supervisor ran within CoreFresh, so each event has one consumer.
+	Standalone bool
 	// Resolve names the live supervisor session (`cdx vision --resolve`).
 	Resolve func() (string, error)
 	// Send delivers text to session as a message from label (`cdx send --from`).
@@ -148,6 +175,7 @@ type state struct {
 	Sent        []int64        `json:"sent"` // unix seconds of the messages of the last hour
 	LastTarget  string         `json:"last_target,omitempty"`
 	LastError   string         `json:"last_error,omitempty"`
+	CoreSeen    int64          `json:"core_seen,omitempty"` // unix seconds of the last serve pass with a supervisor
 }
 
 // Report says what one pass did.
@@ -195,6 +223,11 @@ func (f Feed) save(st state) error {
 // Pass collects new events and delivers what the hours and the rate allow. The first pass
 // (no state file) only sets the cursors: old history never floods the hub.
 func (f Feed) Pass() (Report, error) {
+	unlock, err := f.lock()
+	if err != nil {
+		return Report{}, err
+	}
+	defer unlock()
 	now := f.Now()
 	st, first, err := f.load()
 	if err != nil {
@@ -221,16 +254,31 @@ func (f Feed) Pass() (Report, error) {
 			rep.Queued++
 		}
 	}
+	if f.Agent != nil {
+		st.CoreSeen = now.Unix()
+	}
 	f.deliver(&st, &rep, now)
 	rep.Waiting = len(st.Queue)
 	return rep, f.save(st)
 }
 
+// lock takes hub-feed.lock for one pass: the serve loop and a CLI pass never share a queue.
+func (f Feed) lock() (func(), error) {
+	fh, err := os.OpenFile(filepath.Join(f.StateDir, "hub-feed.lock"), os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	if err := syscall.Flock(int(fh.Fd()), syscall.LOCK_EX); err != nil {
+		fh.Close()
+		return nil, err
+	}
+	return func() { fh.Close() }, nil
+}
+
 func (f Feed) deliver(st *state, rep *Report, now time.Time) {
 	hour := now.Add(-time.Hour).Unix()
 	st.Sent = slices.DeleteFunc(st.Sent, func(t int64) bool { return t <= hour })
-	switch {
-	case len(st.Queue) == 0:
+	if len(st.Queue) == 0 {
 		return
 	}
 	perHour := f.PerHour
@@ -238,12 +286,32 @@ func (f Feed) deliver(st *state, rep *Report, now time.Time) {
 		perHour = 12
 	}
 	room := perHour - len(st.Sent)
+	if f.Agent != nil {
+		switch f.Agent.Status() {
+		case AgentUp:
+			if room <= 0 {
+				rep.Held = "rate limit"
+				return
+			}
+			f.flush(st, rep, now, "supervisor", room, f.Agent.Take)
+			return
+		case AgentStarting:
+			rep.Held = "supervisor starting"
+			return
+		}
+	} else if f.Standalone && st.CoreSeen > 0 && now.Sub(time.Unix(st.CoreSeen, 0)) < CoreFresh {
+		rep.Held = "crow-core serve delivers the events"
+		return
+	}
 	open := f.Hours.Open(now)
 	if open && room <= 0 {
 		rep.Held = "rate limit"
 		return
 	}
-	target, err := f.Resolve()
+	target, err := "", error(nil)
+	if f.Resolve != nil {
+		target, err = f.Resolve()
+	}
 	if err != nil || target == "" {
 		rep.Held = "no supervisor session"
 		if !open {
@@ -262,13 +330,18 @@ func (f Feed) deliver(st *state, rep *Report, now time.Time) {
 		rep.Held = "rate limit"
 		return
 	}
+	f.flush(st, rep, now, target, room, func(lbl, text string) error { return f.Send(target, lbl, text) })
+}
+
+// flush hands the queue to one sink: one message per event, one digest above Burst or the room left.
+func (f Feed) flush(st *state, rep *Report, now time.Time, target string, room int, send func(label, text string) error) {
 	rep.Target, st.LastTarget = target, target
 	burst := f.Burst
 	if burst == 0 {
 		burst = 3
 	}
 	if len(st.Queue) > burst || len(st.Queue) > room {
-		if err := f.Send(target, label(Batch), digest(st.Queue)); err != nil {
+		if err := send(label(Batch), digest(st.Queue)); err != nil {
 			rep.Held, st.LastError = "send failed", err.Error()
 			return
 		}
@@ -280,7 +353,7 @@ func (f Feed) deliver(st *state, rep *Report, now time.Time) {
 	}
 	for len(st.Queue) > 0 {
 		e := st.Queue[0]
-		if err := f.Send(target, label(e.Kind), e.Text); err != nil {
+		if err := send(label(e.Kind), e.Text); err != nil {
 			rep.Held, st.LastError = "send failed", err.Error()
 			return
 		}

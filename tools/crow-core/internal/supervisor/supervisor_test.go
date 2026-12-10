@@ -14,13 +14,19 @@ type fakeAgent struct {
 	mu    sync.Mutex
 	st    butler.State
 	said  []string
+	from  []string // surface of each message
 	stops int
+	fail  error // Say fails: the launch broke
 }
 
 func (f *fakeAgent) Say(id, text, surface, view string) (butler.Msg, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.said = append(f.said, text)
+	f.from = append(f.from, surface)
+	if f.fail != nil {
+		return butler.Msg{}, f.fail
+	}
 	f.st.Running = true
 	return butler.Msg{}, nil
 }

@@ -44,7 +44,8 @@ func supervisorOff(getenv func(string) string) bool { return getenv("CROW_SUPERV
 
 // startSupervisor builds the supervisor and its controller and runs it until ctx ends.
 // It returns nil (logged) when the supervisor cannot run here.
-func startSupervisor(ctx context.Context, cfg config.Config) (*supervisor.Controller, *butler.Manager) {
+// started runs after each session start (serve hands it the waiting events).
+func startSupervisor(ctx context.Context, cfg config.Config, started func()) (*supervisor.Controller, *butler.Manager) {
 	if supervisorOff(os.Getenv) {
 		log.Printf("supervisor off (CROW_SUPERVISOR=off)")
 		return nil, nil
@@ -59,7 +60,7 @@ func startSupervisor(ctx context.Context, cfg config.Config) (*supervisor.Contro
 		log.Printf("supervisor off: %v", err)
 		return nil, nil
 	}
-	c := &supervisor.Controller{Agent: m, Hours: hours}
+	c := &supervisor.Controller{Agent: m, Hours: hours, Started: started}
 	go c.Run(ctx, time.Minute, log.Printf)
 	return c, m
 }

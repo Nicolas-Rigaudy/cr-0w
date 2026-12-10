@@ -30,11 +30,42 @@ type Controller struct {
 	Window time.Duration // owner activity keeps the supervisor up this long (default 30 min)
 	Now    func() time.Time
 	Open   string // opening turn of a session (default OpenPrompt)
+	// Started runs after a session starts: serve hands it the waiting events.
+	Started func()
 
 	mu     sync.Mutex
 	seen   time.Time // last owner activity in Nest
 	held   bool      // a core restart waits: start no turn
 	starts int       // launches in flight
+	failed bool      // the last start failed: events go to the vision fallback
+}
+
+// Status says what the supervisor can do with an event now (hubfeed.Agent).
+func (c *Controller) Status() hubfeed.AgentState {
+	want := c.Want(c.now())
+	c.mu.Lock()
+	held, failed := c.held, c.failed
+	c.mu.Unlock()
+	if !want || failed {
+		return hubfeed.AgentDown
+	}
+	if held {
+		return hubfeed.AgentStarting // a core restart waits: the queue survives it
+	}
+	st, err := c.Agent.State(Conv)
+	if err != nil {
+		return hubfeed.AgentDown
+	}
+	if st.Running {
+		return hubfeed.AgentUp
+	}
+	return hubfeed.AgentStarting
+}
+
+// Take hands one event to the supervisor; it reads "[<label>] text" (hubfeed.Agent).
+func (c *Controller) Take(label, text string) error {
+	_, err := c.Agent.Say(Conv, text, label, "")
+	return err
 }
 
 // Touch records owner activity in Nest.
@@ -85,7 +116,11 @@ func (c *Controller) Tick() (string, error) {
 		if open == "" {
 			open = OpenPrompt
 		}
-		if _, err := c.Agent.Say(Conv, open, "core", "start"); err != nil {
+		_, err := c.Agent.Say(Conv, open, "core", "start")
+		c.mu.Lock()
+		c.failed = err != nil
+		c.mu.Unlock()
+		if err != nil {
 			return "", fmt.Errorf("supervisor start: %w", err)
 		}
 		return "start", nil
@@ -108,6 +143,9 @@ func (c *Controller) Run(ctx context.Context, every time.Duration, logf func(str
 			logf("supervisor: %v", err)
 		} else if did != "" {
 			logf("supervisor: %s", did)
+			if did == "start" && c.Started != nil {
+				c.Started()
+			}
 		}
 		select {
 		case <-ctx.Done():
