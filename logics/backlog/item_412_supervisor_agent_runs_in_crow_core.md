@@ -1,10 +1,10 @@
 ## item_412_supervisor_agent_runs_in_crow_core - Supervisor agent runs in crow-core
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 90%
+> Progress: 100%
 > Complexity: High
 > Theme: Agents
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -65,4 +65,4 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-10T09:02:15.888693+00:00 | cdx | 03b1c2fc4a94469aa787feca1a449453 | item_412 supervisor in crow-core | running |  |  |
+| 2026-12-10T09:13:16.629216+00:00 | cdx | 03b1c2fc4a94469aa787feca1a449453 | item_412 supervisor in crow-core | succeeded |  |  |
