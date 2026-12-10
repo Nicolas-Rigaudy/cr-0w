@@ -8,6 +8,7 @@
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-10 16:01:55
 
 # AI Context
 - Summary: Nest work scenes (A8 live fold, Desk scenes) draw the real tool call: command, files, pattern, test counts, outcome, instead of fixed fake content.
@@ -72,4 +73,4 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-10 | cr-0w session | - | Work scenes from tool calls | succeeded | - | crow-runs last_tool, scene factories, terminal scene, git beats, seeded think |
+| 2026-12-10T15:19:30+01:00 | cr-0w session | 459d423 | Work scenes from tool calls | succeeded | - | crow-runs last_tool, scene factories, terminal scene, git beats, seeded think |
