@@ -51,3 +51,31 @@ export function takeSlot(maxAge = 1000, now = Date.now()): Box | null {
   slot = null
   return s && now - s.at <= maxAge ? s.r : null
 }
+
+// Needs you first (item_420 S2): what waits on the owner, most urgent first. A failed turn or a
+// blocked ask, then an MR to review, then an Inbox ask, then anything else in Needs you.
+export const RANK = { fail: 0, mr: 1, inbox: 2, other: 3 } as const
+export interface Want { kind: CueKind; rank: number; key: string }
+export function topWant<T extends Want>(ws: T[]): T | null {
+  let best: T | null = null
+  for (const w of ws) if (!best || w.rank < best.rank) best = w
+  return best
+}
+
+// The head points at a want once, then every REPEAT_MS while it stays unanswered; the owner
+// hovering or clicking the target marks it seen and the pointing stops. Kept across mounts.
+export const REPEAT_MS = 120_000
+export class Nag {
+  private last = new Map<string, number>()
+  private seen = new Set<string>()
+  due(key: string, now: number): boolean {
+    if (this.seen.has(key)) return false
+    const l = this.last.get(key)
+    if (l !== undefined && now - l < REPEAT_MS) return false
+    this.last.set(key, now)
+    return true
+  }
+  pointed(key: string, now: number) { this.last.set(key, now) }
+  see(key: string) { this.seen.add(key) }
+}
+export const nag = new Nag()

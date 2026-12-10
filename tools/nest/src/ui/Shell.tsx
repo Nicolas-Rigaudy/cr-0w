@@ -113,9 +113,11 @@ export function Shell({ active, snap, scope, setScope, rail, badge, children }: 
   useLayoutEffect(() => pageEntered(ready), [path, ready])
   const pills = NAV.map((k) => TAB_OF.get(k)!).filter((t) => !hidden.has(t.key))
   // Roaming head (item_405 step 8): a new Inbox ask calls the head to the Inbox tab.
-  const inboxN = b.inbox?.n ?? 0
+  // The first count seen (data loaded) is not an event.
+  const inboxN = snap ? b.inbox?.n ?? 0 : null
   const lastInbox = useRef<number | null>(null)
   useEffect(() => {
+    if (inboxN === null) return
     const prev = lastInbox.current
     lastInbox.current = inboxN
     if (prev !== null && inboxN > prev && motionOn()) cue('inbox', document.querySelector('.top .pills a[href="/inbox"]'))
@@ -132,7 +134,7 @@ export function Shell({ active, snap, scope, setScope, rail, badge, children }: 
           {pills.map((t) => (
             <Link key={t.key} href={t.path} resume={t.key !== active} className="pill" aria-current={t.key === active ? 'page' : undefined}>
               {t.label}
-              {b[t.key]?.n ? <span className={`badge-t num${b[t.key]!.failed ? ' f' : ''}`}><Roll value={b[t.key]!.n} on={motionOn()} /></span> : null}
+              {b[t.key]?.n ? <span className={`badge-t num${b[t.key]!.failed ? ' f' : ''}`} data-n={b[t.key]!.n}><Roll value={b[t.key]!.n} on={motionOn()} /></span> : null}
             </Link>
           ))}
         </nav>

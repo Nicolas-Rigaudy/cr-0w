@@ -46,3 +46,28 @@ describe('dock and leave', () => {
     expect(takeSlot(1000, 2500)).toBe(null)
   })
 })
+
+describe('needs you first', () => {
+  it('picks the most urgent want, first one on a tie', async () => {
+    const { topWant, RANK } = await import('./roam')
+    const ws = [
+      { kind: 'inbox' as const, rank: RANK.inbox, key: 'i' },
+      { kind: 'ask' as const, rank: RANK.mr, key: 'm' },
+      { kind: 'ask' as const, rank: RANK.other, key: 'o' },
+      { kind: 'ask' as const, rank: RANK.mr, key: 'm2' },
+    ]
+    expect(topWant(ws)?.key).toBe('m')
+    expect(topWant([])).toBe(null)
+  })
+  it('points once, again after the repeat, never once seen', async () => {
+    const { Nag, REPEAT_MS } = await import('./roam')
+    const n = new Nag()
+    expect(n.due('a', 0)).toBe(true)
+    expect(n.due('a', 1000)).toBe(false)
+    expect(n.due('a', REPEAT_MS)).toBe(true)
+    n.pointed('b', 0)
+    expect(n.due('b', 10)).toBe(false)
+    n.see('a')
+    expect(n.due('a', REPEAT_MS * 5)).toBe(false)
+  })
+})

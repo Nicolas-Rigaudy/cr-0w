@@ -120,7 +120,7 @@ export function ButlerRail({ snap, home = false }: { snap: Snapshot; home?: bool
   if (!b) return null
   const label = railLabel(m)
   const head = roam && (folded || morph)
-    ? <RoamHead key="roam" mood={m.mood} working={working} docked={!folded} open={open} done={() => setMorph(false)} />
+    ? <RoamHead key="roam" mood={m.mood} working={working} waits={m.mood === 'fail' || m.mood === 'ask' ? `${m.mood}:${m.asks}` : ''} docked={!folded} open={open} done={() => setMorph(false)} />
     : null
 
   if (folded) {

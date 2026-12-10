@@ -4,7 +4,7 @@ import { createHead, liveHeadOk, type HeadGL } from './gl/head'
 import { cssColour, readHeadPalette } from './gl/palette'
 import { CHARACTER, faceOf, HeadCtl, type Look } from './headCtl'
 import { watchActive } from './active'
-import { dockFor, lookFor, onCue, restFor, slotFor, stopFor, takeSlot, type Cue, type Spot } from './roam'
+import { dockFor, lookFor, nag, onCue, RANK, restFor, slotFor, stopFor, takeSlot, topWant, type Cue, type Spot, type Want } from './roam'
 import type { Mood } from './model'
 
 type RGB = [number, number, number]
@@ -26,6 +26,38 @@ function dockSpot(): Spot {
   return st ? dockFor(st.getBoundingClientRect(), W) : { x: innerWidth - W / 2, y: 64 }
 }
 
+// What waits on the owner right now (item_420 S2), read from the page: Needs you rows and the MR
+// line on the Desk, the Inbox tab badge, else the Desk tab when the rail mood says something waits.
+type Spotted = Want & { el: Element }
+function wants(waits: string): Spotted[] {
+  const out: Spotted[] = []
+  const needs = document.querySelector('.dk .p-needs')
+  needs?.querySelectorAll<HTMLElement>('.mrow.unit').forEach((el) => {
+    const failed = el.classList.contains('failed'), asks = !!el.querySelector('.mx-need')
+    const id = el.dataset.sess ?? el.dataset.run ?? el.textContent ?? ''
+    out.push({ kind: failed ? 'fail' : 'ask', rank: failed || asks ? RANK.fail : RANK.other, key: `row:${id}`, el })
+  })
+  const mr = needs?.querySelector('.mrsum')
+  if (mr) out.push({ kind: 'ask', rank: RANK.mr, key: `mr:${[...mr.querySelectorAll('a')].map((a) => a.getAttribute('href')).join(' ')}`, el: mr })
+  const inbox = document.querySelector('.top .pills a[href="/inbox"]')
+  const ib = inbox?.querySelector<HTMLElement>('.badge-t')?.dataset.n
+  if (inbox && ib) out.push({ kind: 'inbox', rank: RANK.inbox, key: `inbox:${ib}`, el: inbox })
+  const desk = document.querySelector('.top .pills a[href="/desk"]')
+  if (!needs && waits && desk) out.push({ kind: 'inbox', rank: RANK.other, key: `desk:${waits}`, el: desk })
+  return out
+}
+
+// Hover or click on a pointed target marks its current want seen.
+const seenKey = new WeakMap<Element, string>()
+function watchSeen(w: Spotted) {
+  const had = seenKey.has(w.el)
+  seenKey.set(w.el, w.key)
+  if (had) return
+  const see = () => { const k = seenKey.get(w.el); if (k) nag.see(k) }
+  w.el.addEventListener('pointerenter', see)
+  w.el.addEventListener('click', see)
+}
+
 // The open rail's head slot, once the rail head has laid out.
 const railSlot = () => {
   const r = document.querySelector('.b-rail:not(.folded) .rail-head')?.getBoundingClientRect()
@@ -39,13 +71,13 @@ const railSlot = () => {
 // (docked), it flies to the rail head slot and grows to its size, then hands over (done); when
 // the rail folds, it starts from the rail head's last box and flies out to rest. Without a slot
 // (first load) it comes out of the folded strip.
-export function RoamHead({ mood, working, docked, open, done }: { mood: Mood; working: boolean; docked: boolean; open: () => void; done: () => void }) {
+export function RoamHead({ mood, working, waits, docked, open, done }: { mood: Mood; working: boolean; waits: string; docked: boolean; open: () => void; done: () => void }) {
   const box = useRef<HTMLDivElement>(null)
   const cv = useRef<HTMLCanvasElement>(null)
   const ring = useRef<HTMLDivElement>(null)
   const [on, setOn] = useState(false)
-  const cur = useRef({ mood, working, open, done, hover: false, click: 0 })
-  cur.current = { ...cur.current, mood, working, open, done }
+  const cur = useRef({ mood, working, waits, open, done, hover: false, click: 0 })
+  cur.current = { ...cur.current, mood, working, waits, open, done }
   const dock = useRef<(() => void) | null>(null)
 
   useLayoutEffect(() => {
@@ -67,12 +99,15 @@ export function RoamHead({ mood, working, docked, open, done }: { mood: Mood; wo
     const start = slot ? slotFor(slot, W) : { ...dockSpot(), scale: SMALL }
     let pos: Spot = start, from = pos, to = pos, ts = 0, dur = 1, sc = start.scale, scFrom = sc, scTo = sc
     let look: Look | undefined, face: 'fail' | undefined, busyUntil = 0, docking = false
+    let restLook: Look | undefined, waiting = false
     const queue: Cue[] = [], timers: number[] = []
     const go = (s: Spot, ms: number, size = 1) => { from = pos; to = s; ts = performance.now(); dur = ms; scFrom = sc; scTo = size }
     const later = (f: () => void, ms: number) => { timers.push(window.setTimeout(f, ms)) }
     const hush = () => rg.classList.remove('on')
     const visit = (q: Cue) => {
       const t = performance.now()
+      // A visit counts as pointing at that want: the repeat starts from here.
+      for (const w of wants(cur.current.waits)) if (w.el === q.el || w.el.contains(q.el)) nag.pointed(w.key, Date.now())
       busyUntil = t + FLY_MS + HOLD_MS
       hush(); look = undefined; face = undefined
       go(stopFor(q.kind, q.el.getBoundingClientRect(), W, H), FLY_MS)
@@ -115,9 +150,19 @@ export function RoamHead({ mood, working, docked, open, done }: { mood: Mood; wo
       if (performance.now() < busyUntil) { if (queue.length < 3) queue.push(q); return }
       visit(q)
     })
-    // At rest it follows its spot when the Desk changes (a session starts or the last one ends).
+    // At rest: the top want first (fly to it when due, else look its way), then the rest spot,
+    // which follows the Desk (a session starts or the last one ends).
     const watch = window.setInterval(() => {
       if (performance.now() < busyUntil) return
+      const w = topWant(wants(cur.current.waits))
+      waiting = !!w
+      if (w) {
+        watchSeen(w)
+        if (nag.due(w.key, Date.now())) { visit({ kind: w.kind, el: w.el }); return }
+        const r = w.el.getBoundingClientRect(), hx = pos.x + W / 2, hy = pos.y + H / 2
+        restLook = { yaw: Math.max(-24, Math.min(24, (r.left + r.width / 2 - hx) / 24)), pitch: Math.max(-7, Math.min(7, (r.top + r.height / 2 - hy) / 40)) }
+      } else restLook = undefined
+      kick()
       const s = restSpot(H)
       if (Math.hypot(s.x - to.x, s.y - to.y) > 24) { go(s, BACK_MS); busyUntil = performance.now() + BACK_MS; kick() }
     }, REST_CHECK_MS)
@@ -136,9 +181,10 @@ export function RoamHead({ mood, working, docked, open, done }: { mood: Mood; wo
       if (s.click !== seenClick) { seenClick = s.click; ctl.wave(t) }
       const dt = last ? Math.min(t - last, 100) : 16
       last = t
-      const f = face ?? faceOf(s.mood, s.working)
+      // Working face only when nothing waits on the owner.
+      const f = face ?? (waiting && s.mood !== 'fail' ? 'idle' : faceOf(s.mood, s.working))
       const eye = f === 'fail' ? pal.fail : f === 'run' ? pal.run : undefined
-      const lk = flying ? { yaw: Math.sign(to.x - from.x) * 22, pitch: Math.sign(to.y - from.y) * 5 } : look
+      const lk = flying ? { yaw: Math.sign(to.x - from.x) * 22, pitch: Math.sign(to.y - from.y) * 5 } : look ?? restLook
       const { frame: fr, busy } = ctl.step({ t, dt, glances: [], face: f, eye, tip: pal.run, look: lk, hover: s.hover })
       gl.render(fr, t / 1000)
       return flying || busy
