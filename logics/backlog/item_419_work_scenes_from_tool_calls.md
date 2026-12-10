@@ -29,6 +29,7 @@
     - run (plain Bash): new terminal scene: the real command types in, then the real first output lines stream; red frame on error.
     - read/grep: the real file or pattern as the frame title, the real hit count (result lines) for Grep, hit rows seeded from the file name so each file looks different.
     - edit/git/build: the real file or command as label; seeded variation from it.
+  - Variation (owner 2026-12-10: "some animations could be a bit randomized like the thinking node graph wave thing could be different each time"): every scene takes a seed (hash of the tool call, or a fresh one per think turn), so layout, timing and shapes differ each time: think node graph (node count, positions, wave path), read hit rows, edit target line, git branch shape, build stages.
   - Lab page (`src/screens/Lab.tsx`) shows each scene with two sample tool calls.
 - Out:
   - Streaming live output while a command runs (the result only exists once the call ends).
@@ -38,8 +39,9 @@
 - AC1: `crow-runs` emits `last_tool` with input fields and the result (error, head, counts); unit tests cover vitest, pytest, go and a pending call.
 - AC2: Schema, script fixture and core fixtures carry `last_tool`; crow-core api tests pass.
 - AC3: In Nest, two different test commands give visibly different tests scenes (counts, suites, failure name); a plain command shows the terminal scene with its own command and output.
+- AC3b: Two think turns in a row draw different node graphs; the same tool call keeps the same seed while it lasts (no reshuffle each frame).
 - AC4: Without `last_tool` (old record), scenes fall back to today's look.
-- AC5: Owner recording ask (animated WebP + preview page) before it ships live, per the motion rule.
+- AC5: Ships live on main; the owner checks live (owner 2026-12-10: no recording needed).
 
 # AC Traceability
 - AC1 -> crow-runs tests. AC2 -> crow-core api tests. AC3/AC4 -> actionScene tests + Lab recording. AC5 -> Inbox ask id in design-notes.
