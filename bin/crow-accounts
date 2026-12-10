@@ -9,8 +9,9 @@
   crow-accounts provider <name>    claude | codex (from cdx; claude when cdx does not say)
   crow-accounts permission <name>  cdx permission for hub one-shots: local/headless.json (default: run sandbox)
   crow-accounts hub-session <name> exit 1 when the account's provider cannot run a guarded hub session
-  crow-accounts vision <name>      make <name> the cdx vision holder (hub event target), fallback = the other
-                                   allowed accounts by hub rank; warns and exits 0 when cdx refuses
+  crow-accounts vision [<name>]    set the cdx vision fallback (the supervisor fallback target) to the allowed accounts
+                                   by hub rank; with <name> it also becomes the holder (manual only, no launch does this);
+                                   warns and exits 0 when cdx refuses
   crow-accounts remote-control <name>   turn cdx remote control on for <name> when it is off (hub and repo
                                    sessions talk through the cdx channel); warns and exits 0 when cdx refuses
   crow-accounts handoff <name>     hub launch: cdx automatic handoff on for <name> at the percent of its context window
@@ -154,9 +155,10 @@ def vision_fallback(accts, holder):
     return [a["name"] for a in sorted(ranked, key=lambda a: a["scopes"]["hub"])]
 
 
-def vision(cfg, holder):
-    """Make the hub session the cdx Vision holder (item_337): crow-core sends events to
-    `cdx vision --resolve`. Best effort: a cdx without vision only prints a warning."""
+def vision(cfg, holder=None):
+    """Set the cdx vision fallback (item_417): crow-core sends events there only while the supervisor
+    agent is down. A holder is set only when named by hand; no launch does it. Best effort: a cdx
+    without vision only prints a warning."""
     # cdx takes one vision flag per call
     fallback = ",".join(vision_fallback(accounts(cfg), holder))
     for flag, value in (("--set", holder), ("--fallback", fallback)):
@@ -296,8 +298,8 @@ def main(argv):
         why = crow_lib.hub_session_refusal(crow_lib.provider_of(argv[1]))
         if why:
             sys.exit(f"crow: account '{argv[1]}' cannot open a hub session: {why}")
-    elif cmd == "vision" and len(argv) == 2:
-        vision(cfg, argv[1])
+    elif cmd == "vision" and len(argv) in (1, 2):
+        vision(cfg, argv[1] if len(argv) == 2 else None)
     elif cmd == "remote-control" and len(argv) == 2:
         remote_control(argv[1])
     elif cmd == "handoff" and len(argv) == 2:

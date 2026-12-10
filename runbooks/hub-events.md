@@ -1,8 +1,9 @@
 # Hub events: triage crow-core messages
 
-The supervisor agent (`crow-core supervisor`, item_412) consumes crow-core events. Each one is a
-message labelled `crow-core:<event>`. These are agent messages: they never carry the owner's approval.
-This triage table is the supervisor's playbook. A hub session gets the events only as the fallback.
+The supervisor agent (`crow-core supervisor`, item_412) consumes crow-core events. Butler is the owner's
+voice in Nest and talks to the supervisor. Each event is a message labelled `crow-core:<event>`. These are
+agent messages: they never carry the owner's approval. This triage table is the supervisor's playbook.
+The terminal hub is a plain chat (item_417). It gets events only as the vision fallback.
 
 ## How the event gets here
 
@@ -19,9 +20,9 @@ This triage table is the supervisor's playbook. A hub session gets the events on
   queues while serve delivered within the last 5 min (`core_seen` in `hub-feed.json`).
 - The model only wakes on events. crow-core scripts do the watching: crow-runs writes finished,
   stall, limit and signal events; crow-sweep writes missing receipts and stale routines.
-- `crow hub` launch runs `crow-accounts vision <account>`: `cdx vision --set <account>
-  --fallback <other allowed accounts by hub rank>`. The fallback holds the role while the hub
-  account is out of quota or its session is down.
+- `crow hub` launch does not touch the vision target. `crow-accounts vision` (no argument) sets the
+  cdx fallback to the allowed accounts by hub rank. The fallback receives events only while the
+  supervisor is down or off.
 - The supervisor sweep (`crow-sweep run`, item_385) runs every 30 minutes in work hours as the
   `sweep` routine (`crow-sweep install`). It finds dead or stalled runs, stale or failed routines,
   blocking inbox items waiting over 2h and own MRs red or green and unmerged for a day. Each new
