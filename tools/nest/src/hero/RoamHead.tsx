@@ -1,15 +1,15 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { createHead, liveHeadOk, type HeadGL } from './gl/head'
 import { cssColour, readHeadPalette } from './gl/palette'
 import { CHARACTER, faceOf, HeadCtl, type Look } from './headCtl'
 import { watchActive } from './active'
-import { dockFor, leave, lookFor, onCue, onLeave, restFor, stopFor, type Cue, type Spot } from './roam'
+import { dockFor, lookFor, onCue, restFor, slotFor, stopFor, takeSlot, type Cue, type Spot } from './roam'
 import type { Mood } from './model'
 
 type RGB = [number, number, number]
 const W = 180, COLS = 236, FONT_PER_CW = 6.65 / 4
-const APPEAR_MS = 1100, LEAVE_MS = 800, SMALL = 0.2, FLY_MS = 1500, HOLD_MS = 3600, BACK_MS = 1600, IDLE_MS = 50, BUSY_MS = 16, REST_CHECK_MS = 3000
+const APPEAR_MS = 1100, MORPH_MS = 700, SLOT_WAIT_MS = 400, SMALL = 0.2, FLY_MS = 1500, HOLD_MS = 3600, BACK_MS = 1600, IDLE_MS = 50, BUSY_MS = 16, REST_CHECK_MS = 3000
 const cssRgb = (name: string, fb: RGB): RGB => cssColour(getComputedStyle(document.documentElement).getPropertyValue(name), fb)
 const ease = (k: number) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2)
 
@@ -26,20 +26,29 @@ function dockSpot(): Spot {
   return st ? dockFor(st.getBoundingClientRect(), W) : { x: innerWidth - W / 2, y: 64 }
 }
 
+// The open rail's head slot, once the rail head has laid out.
+const railSlot = () => {
+  const r = document.querySelector('.b-rail:not(.folded) .rail-head')?.getBoundingClientRect()
+  return r && r.width > 0 && r.height > 0 ? r : null
+}
+
 // Roaming head (item_405 step 8, ask 20261210-084558-a38b30): with the rail folded, the live GL
 // head sits on the page with nothing behind it. A cue flies it to the row or link it is about,
 // with the matching gesture, and rings the target; then it goes back to rest. Hover makes it
-// think; a click waves, flies home into the rail strip and opens the chat. It comes out of the
-// strip when the rail folds and goes back into it when the rail opens.
-export function RoamHead({ mood, working, open }: { mood: Mood; working: boolean; open: () => void }) {
+// think; a click waves and opens the chat. Chat morph (item_420 S1): when the rail opens
+// (docked), it flies to the rail head slot and grows to its size, then hands over (done); when
+// the rail folds, it starts from the rail head's last box and flies out to rest. Without a slot
+// (first load) it comes out of the folded strip.
+export function RoamHead({ mood, working, docked, open, done }: { mood: Mood; working: boolean; docked: boolean; open: () => void; done: () => void }) {
   const box = useRef<HTMLDivElement>(null)
   const cv = useRef<HTMLCanvasElement>(null)
   const ring = useRef<HTMLDivElement>(null)
   const [on, setOn] = useState(false)
-  const cur = useRef({ mood, working, open, hover: false, click: 0 })
-  cur.current = { ...cur.current, mood, working, open }
+  const cur = useRef({ mood, working, open, done, hover: false, click: 0 })
+  cur.current = { ...cur.current, mood, working, open, done }
+  const dock = useRef<(() => void) | null>(null)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const c = cv.current, el = box.current, rg = ring.current
     if (!c || !el || !rg || !liveHeadOk()) return
     let gl: HeadGL | null = createHead(c, () => { gl = null; setOn(false) })
@@ -54,8 +63,10 @@ export function RoamHead({ mood, working, open }: { mood: Mood; working: boolean
     setOn(true)
 
     // Flight: from, to, start, length. A queue holds cues that land mid-flight.
-    let pos = dockSpot(), from = pos, to = pos, ts = 0, dur = 1, sc = SMALL, scFrom = sc, scTo = sc
-    let look: Look | undefined, face: 'fail' | undefined, busyUntil = 0
+    const slot = takeSlot()
+    const start = slot ? slotFor(slot, W) : { ...dockSpot(), scale: SMALL }
+    let pos: Spot = start, from = pos, to = pos, ts = 0, dur = 1, sc = start.scale, scFrom = sc, scTo = sc
+    let look: Look | undefined, face: 'fail' | undefined, busyUntil = 0, docking = false
     const queue: Cue[] = [], timers: number[] = []
     const go = (s: Spot, ms: number, size = 1) => { from = pos; to = s; ts = performance.now(); dur = ms; scFrom = sc; scTo = size }
     const later = (f: () => void, ms: number) => { timers.push(window.setTimeout(f, ms)) }
@@ -81,14 +92,25 @@ export function RoamHead({ mood, working, open }: { mood: Mood; working: boolean
       }, FLY_MS + HOLD_MS)
       kick()
     }
-    // Out of the strip on mount; back into it before the rail opens.
-    go(restSpot(H), APPEAR_MS); busyUntil = performance.now() + APPEAR_MS
-    const offLeave = onLeave((done) => {
+    // Out of the rail head slot (or the strip) on mount, to rest.
+    go(restSpot(H), slot ? MORPH_MS : APPEAR_MS); busyUntil = performance.now() + (slot ? MORPH_MS : APPEAR_MS)
+    // Into the open rail's head slot; the rail head takes over on landing.
+    dock.current = () => {
+      if (docking) return
+      docking = true
       timers.forEach(clearTimeout); timers.length = 0; queue.length = 0
       hush(); look = undefined; face = undefined; busyUntil = Infinity
-      go(dockSpot(), LEAVE_MS, SMALL); kick()
-      window.setTimeout(done, LEAVE_MS)
-    })
+      const since = performance.now()
+      const aim = () => {
+        const r = railSlot()
+        if (!r && performance.now() - since < SLOT_WAIT_MS) { requestAnimationFrame(aim); return }
+        if (!r) { cur.current.done(); return }
+        const s = slotFor(r, W)
+        go(s, MORPH_MS, s.scale); kick()
+        later(() => cur.current.done(), MORPH_MS)
+      }
+      requestAnimationFrame(aim)
+    }
     const off = onCue((q) => {
       if (performance.now() < busyUntil) { if (queue.length < 3) queue.push(q); return }
       visit(q)
@@ -107,7 +129,7 @@ export function RoamHead({ mood, working, open }: { mood: Mood; working: boolean
       const k = Math.min(1, (t - ts) / dur), e = ease(k), flying = k < 1
       pos = { x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e }
       sc = scFrom + (scTo - scFrom) * e
-      const arc = Math.sin(Math.PI * e) * -36, bob = Math.sin((t - t0) / 650) * 3
+      const arc = Math.sin(Math.PI * e) * (docking ? -18 : -36), bob = docking ? 0 : Math.sin((t - t0) / 650) * 3
       el.style.transform = `translate(${pos.x}px, ${pos.y + arc + bob}px) scale(${sc})`
       el.style.opacity = String(Math.min(1, (sc - SMALL) / 0.4))
       const s = cur.current
@@ -143,17 +165,26 @@ export function RoamHead({ mood, working, open }: { mood: Mood; working: boolean
     })
     kick()
     return () => {
-      off(); offLeave(); timers.forEach(clearTimeout); clearInterval(watch); mo.disconnect(); act.stop()
+      dock.current = null
+      off(); timers.forEach(clearTimeout); clearInterval(watch); mo.disconnect(); act.stop()
       cancelAnimationFrame(raf); clearTimeout(timer)
       gl?.dispose(); gl = null
       setOn(false)
     }
   }, [])
 
+  // Rail opened: fly in, or hand over at once when there is no live head.
+  useEffect(() => {
+    if (!docked) return
+    if (dock.current) dock.current()
+    else cur.current.done()
+  }, [docked])
+
   const click = () => {
+    if (docked) return
     cur.current.click++
     cur.current.hover = false
-    setTimeout(() => leave(cur.current.open), 600)
+    setTimeout(() => cur.current.open(), 600)
   }
   return createPortal(
     <>
