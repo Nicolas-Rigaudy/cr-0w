@@ -1,0 +1,68 @@
+## item_419_work_scenes_from_tool_calls - Work scenes from real tool-call details
+> From version: 1.0.0
+> Schema version: 1.0
+> Status: Ready
+> Understanding: 90%
+> Confidence: 85%
+> Progress: 0%
+> Complexity: Medium
+> Theme: General
+> Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+
+# AI Context
+- Summary: Nest work scenes (A8 live fold, Desk scenes) draw the real tool call: command, files, pattern, test counts, outcome, instead of fixed fake content.
+- Keywords: nest, motion, scenes, actionScene, last_action, crow-runs, tool_use, tool_result
+- Use when: changing what the work scenes show or what crow-runs exposes about the last tool call.
+- Skip when: changing the scene look only (scenes.ts styling per theme).
+
+# Problem
+- Owner (2026-12-10): "i like the run and tests animations but they're always the same, maybe they could be more dynamic based on what's happening getting info from tool calls".
+- Today the scenes draw fixed content: `read` shows invented `src/router.ts:10` hits and "RD-12", `tests` always fails at `cache.spec:42` on a 12x3 grid, a plain Bash command reuses the read scene.
+- `crow-runs` reads the full transcript but keeps only `last_action` = "Tool: description line" (`summarize_tool`). The tool input and the tool result are dropped. The chat conversation feed carries no inputs or outputs either ("Call recorded").
+
+# Scope
+- In:
+  - `bin/crow-runs` `read_transcript`: add `last_tool` to the agent record: `{name, command, file, pattern, description, at, result}`. `command` = `short_command` of the input, file/pattern as given. `result` = null while pending, else `{error: bool, lines: n, head: first 6 output lines (each cut to 120 chars), counts: {passed, failed, skipped} | null}` from the matching `tool_result` (tool_use_id). Counts parsed for vitest, jest, pytest, go test.
+  - `logics/specs/script_contract/schemas/runs.schema.json` + fixtures (runs.json), then core fixtures regenerated (`go test ./internal/api -run TestResponseFixtures -update` in tools/crow-core).
+  - nest `src/data/live.ts` type, `src/motion/actionScene.ts` takes `last_tool` (falls back to `last_action`), scenes become factories `(ctx) => Draw`:
+    - tests: grid size from the real total (capped), real passed/failed once the result is in, the real failing test name in the callout, suites from the command (file filter or package).
+    - run (plain Bash): new terminal scene: the real command types in, then the real first output lines stream; red frame on error.
+    - read/grep: the real file or pattern as the frame title, the real hit count (result lines) for Grep, hit rows seeded from the file name so each file looks different.
+    - edit/git/build: the real file or command as label; seeded variation from it.
+  - Lab page (`src/screens/Lab.tsx`) shows each scene with two sample tool calls.
+- Out:
+  - Streaming live output while a command runs (the result only exists once the call ends).
+  - Any new scene kind beyond the terminal one.
+
+# Acceptance criteria
+- AC1: `crow-runs` emits `last_tool` with input fields and the result (error, head, counts); unit tests cover vitest, pytest, go and a pending call.
+- AC2: Schema, script fixture and core fixtures carry `last_tool`; crow-core api tests pass.
+- AC3: In Nest, two different test commands give visibly different tests scenes (counts, suites, failure name); a plain command shows the terminal scene with its own command and output.
+- AC4: Without `last_tool` (old record), scenes fall back to today's look.
+- AC5: Owner recording ask (animated WebP + preview page) before it ships live, per the motion rule.
+
+# AC Traceability
+- AC1 -> crow-runs tests. AC2 -> crow-core api tests. AC3/AC4 -> actionScene tests + Lab recording. AC5 -> Inbox ask id in design-notes.
+
+# Decision framing
+- Product framing: Not needed
+- Architecture framing: Not needed
+
+# Links
+- Product brief(s): (none yet)
+- Architecture decision(s): (none yet)
+- Request: item_405 follow-up (motion layer on the Desk)
+- Primary task(s): (none yet)
+
+# Priority
+- Priority: Medium
+- Rationale: Owner ask on live motion; after item_405 closes.
+
+# Notes
+- Output head lines are private session data: Nest is tailnet only, same as the transcript.
+- Design notes: vault Research/nest-motion/design-notes.md (2026-12-10 entry).
+
+# Executions
+| When | Runner | Run id | Title | State | PR | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+
