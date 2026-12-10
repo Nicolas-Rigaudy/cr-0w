@@ -1,0 +1,44 @@
+{
+  "section": "children",
+  "version": "2afe13635b60c9b2",
+  "updated_at": "2026-11-10T09:00:00Z",
+  "data": {
+    "children": [
+      {
+        "account": "spare",
+        "created_at": "2026-12-09T15:13:00+00:00",
+        "end_state": "MR open with the fix",
+        "id": "h-20261209-151300-a1b2",
+        "kind": "session",
+        "last_event": "working at 2026-12-09T15:20:00+00:00",
+        "launch_pid": 5151,
+        "live": true,
+        "parent": "main@4242",
+        "parent_session": "00000000-0000-0000-0000-000000000000",
+        "project": "proj",
+        "state": "working",
+        "task": "Fix the login redirect",
+        "updated_at": "2026-12-09T15:20:00+00:00"
+      },
+      {
+        "account": "main",
+        "created_at": "2026-12-09T13:00:00+00:00",
+        "end_state": "item_001 closed on a branch",
+        "id": "run-1",
+        "kind": "run",
+        "label": "item-001",
+        "last_event": "done at 2026-12-09T14:00:00+00:00",
+        "live": false,
+        "logics": "item_001",
+        "parent": "main@4242",
+        "parent_session": null,
+        "project": "proj",
+        "state": "done",
+        "task": "Implement item_001",
+        "updated_at": "2026-12-09T14:05:00+00:00"
+      }
+    ],
+    "live": 1,
+    "schema": 1
+  }
+}

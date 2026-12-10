@@ -92,7 +92,7 @@ func newServer(t *testing.T) (*Server, string) {
 var scriptPayloads = []struct{ section, fixture string }{
 	{"sessions", "sessions"}, {"dispatch", "runs"}, {"usage", "usage"}, {"today", "today"},
 	{"mrs", "mrs"}, {"checks", "checks"}, {"projects", "registry"}, {"accounts", "accounts"},
-	{"ready", "ready"}, {"portfolio", "portfolio"},
+	{"ready", "ready"}, {"portfolio", "portfolio"}, {"children", "children"},
 }
 
 func scriptSources(t *testing.T) []Source {
@@ -191,6 +191,7 @@ func TestResponseFixtures(t *testing.T) {
 		"state-projects":      {path: "/api/state/projects"},
 		"state-work":          {path: "/api/state/work"},
 		"state-portfolio":     {path: "/api/state/portfolio"},
+		"state-children":      {path: "/api/state/children"},
 		"state-ops":           {path: "/api/state/ops?day=2026-11-10"},
 		"state-ops-week":      {path: "/api/state/ops?week=2026-W46"},
 		"error-ops-bad-week":  {path: "/api/state/ops?week=2026-46"},

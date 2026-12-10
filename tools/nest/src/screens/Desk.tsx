@@ -33,6 +33,8 @@ import { readDraft, useDraft, writeDraft } from '../ui/draft'
 import { useAction } from '../data/useAction'
 import { Sep } from '../ui/Sep'
 import { Pulse, type Pace } from '../motion/Effects'
+import { Wires } from '../motion/Wires'
+import { childrenOf } from '../motion/childLinks'
 import { motionOn } from '../motion/system'
 
 // Desk layout C (item_295): four deck panes (needs you, moving, queued, done) and a tabbed
@@ -604,7 +606,8 @@ function Unit({ d, w, child }: { d: D; w: WorkItem; child?: boolean }) {
   const a = agentOf(w, d.agents)
   const flash = useOutcome(w)
   return (
-    <button type="button" className={`mrow unit ${w.state}${child ? ' child' : ''}${on ? ' on' : ''}${flash}`} aria-current={on || undefined} onClick={() => d.choose(w)}>
+    <button type="button" className={`mrow unit ${w.state}${child ? ' child' : ''}${on ? ' on' : ''}${flash}`} aria-current={on || undefined} onClick={() => d.choose(w)}
+      data-sess={a?.session_id ?? undefined} data-run={w.kind === 'run' ? w.source.ref : undefined}>
       <Ki w={w} need={needKey(a)} />
       <span className="ti"><b>{w.title}</b><span className="sub">{w.project}{w.why && <><Sep />{w.why}</>}</span></span>
       <span className="st">{a?.state === 'working' && motionOn() && <Pulse pace={paceOf(a)} still={false} />}{workWhen(w, d.snap.now)}</span>
@@ -803,6 +806,7 @@ function Detail({ d, w, phone }: { d: D; w: WorkItem; phone?: boolean }) {
 
 // ---- laptop ----
 function DeskLaptop({ d }: { d: D }) {
+  const panes = useRef<HTMLDivElement>(null)
   return (
     <div className="desk dk m-lp">
       {/* No title bar: the nav pill names the page and each pane carries its count. */}
@@ -810,7 +814,10 @@ function DeskLaptop({ d }: { d: D }) {
       <Launcher d={d} />
       <LastReply d={d} />
       <div className="mgrid">
-        <div className="mpanes">{PANE_IDS.map((id) => <Pane key={id} d={d} id={id} />)}</div>
+        <div className="mpanes" ref={panes}>
+          {PANE_IDS.map((id) => <Pane key={id} d={d} id={id} />)}
+          {motionOn() && <Wires box={panes} children={childrenOf(d.snap.sections.children?.data)} />}
+        </div>
         {d.unit
           ? <Detail d={d} w={d.unit} />
           : <Deck n={PANE_IDS.length + 1} title="Detail" cls="p-detail"><div className="empty dim">Nothing on the desk. Launch a task above.</div></Deck>}

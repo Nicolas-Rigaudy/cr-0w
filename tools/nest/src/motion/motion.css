@@ -427,3 +427,23 @@
 .mx-now-t { animation: mx-now-in .35s ease-out; }
 .mx-now-sc { margin: 0 10px 8px 28px; }
 @keyframes mx-now-in { from { opacity: 0; transform: translateY(4px); } }
+
+/* ---- Desk I1: wires from a session to the runs it opened, packet per child event ---- */
+.dk .mpanes { position: relative; }
+.mx-wires { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.mx-wires svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.mx-wires path { fill: none; stroke: color-mix(in srgb, var(--c-w) 55%, transparent); stroke-width: 1.5; stroke-linejoin: round; }
+.mx-pk { position: absolute; left: 0; top: 0; width: 7px; height: 7px; border-radius: 50%; background: var(--c-w); offset-rotate: 0deg; animation: mx-pk-down .9s cubic-bezier(.4, 0, .2, 1) both; }
+.mx-pk.up { animation-name: mx-pk-up; }
+.mx-pk.s-done { background: var(--c-d); }
+.mx-pk.s-failed { background: var(--c-f); }
+@keyframes mx-pk-down { from { offset-distance: 0%; } to { offset-distance: 100%; opacity: .2; } }
+@keyframes mx-pk-up { from { offset-distance: 100%; } to { offset-distance: 0%; opacity: .2; } }
+@scope ([data-theme='gundam']) to ([data-theme]:not([data-theme='gundam'])) {
+  :scope .mx-wires path { stroke-linejoin: miter; stroke-dasharray: 6 2; }
+  :scope .mx-pk { border-radius: 0; animation-timing-function: cubic-bezier(.55, 0, .12, 1.22); }
+}
+@scope ([data-theme='cyber']) to ([data-theme]:not([data-theme='cyber'])) {
+  :scope .mx-wires path { filter: drop-shadow(0 0 2px var(--c-w)); }
+  :scope .mx-pk { border-radius: 0; box-shadow: 0 0 6px currentColor; color: var(--c-w); }
+}
