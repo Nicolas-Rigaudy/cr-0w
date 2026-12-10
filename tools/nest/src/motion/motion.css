@@ -401,3 +401,15 @@
   :scope .mx-need .mx-dkb .mx-b-br { animation: mx-dk-lock .9s cubic-bezier(.55, 0, .12, 1.22) both; }
 }
 @keyframes mx-dk-lock { from { transform: translate(var(--dx), var(--dy)); opacity: .3; } to { transform: none; opacity: 1; } }
+
+/* Desk G1/G2 outcome (item_405): a row that turns done or failed flashes once in its tone, then settles.
+   Gundam stamps it in steps, cyber flickers, modern fades. */
+.mrow.mx-flash-ok { --tone: var(--c-d); animation: mx-dk-flash 1.6s ease-out; }
+.mrow.mx-flash-fail { --tone: var(--c-f); animation: mx-dk-flash 1.6s ease-out; }
+@keyframes mx-dk-flash { from { background: color-mix(in srgb, var(--tone) 28%, transparent); box-shadow: inset 3px 0 0 var(--tone); } }
+@scope ([data-theme='gundam']) to ([data-theme]:not([data-theme='gundam'])) {
+  :scope .mrow.mx-flash-ok, :scope .mrow.mx-flash-fail { animation-timing-function: steps(4, end); }
+}
+@scope ([data-theme='cyber']) to ([data-theme]:not([data-theme='cyber'])) {
+  :scope .mrow.mx-flash-ok, :scope .mrow.mx-flash-fail { animation: mx-dk-flash 1.6s ease-out, mx-flick .5s steps(1); }
+}

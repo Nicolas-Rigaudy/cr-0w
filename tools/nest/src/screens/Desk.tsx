@@ -586,11 +586,25 @@ function Ki({ w, size, need }: { w: WorkItem; size?: number; need?: string }) {
 // so a new ask rings again.
 const needKey = (a?: Agent) => (a && agentNeeds(a) && motionOn() ? `n:${a.prompt?.id ?? a.state ?? ''}` : undefined)
 
+// G1/G2 outcome (item_405): a row whose state turns done or failed flashes once green or red. The last
+// state per row lives outside the row, so a row that moves to the Done pane still sees the change.
+const lastState = new Map<string, string>()
+function useOutcome(w: WorkItem): string {
+  const [flash, setFlash] = useState('')
+  useEffect(() => {
+    const prev = lastState.get(w.id)
+    lastState.set(w.id, w.state)
+    if (prev && prev !== w.state && (w.state === 'done' || w.state === 'failed') && motionOn()) setFlash(w.state === 'done' ? ' mx-flash-ok' : ' mx-flash-fail')
+  }, [w.id, w.state])
+  return flash
+}
+
 function Unit({ d, w, child }: { d: D; w: WorkItem; child?: boolean }) {
   const on = d.unit?.id === w.id
   const a = agentOf(w, d.agents)
+  const flash = useOutcome(w)
   return (
-    <button type="button" className={`mrow unit ${w.state}${child ? ' child' : ''}${on ? ' on' : ''}`} aria-current={on || undefined} onClick={() => d.choose(w)}>
+    <button type="button" className={`mrow unit ${w.state}${child ? ' child' : ''}${on ? ' on' : ''}${flash}`} aria-current={on || undefined} onClick={() => d.choose(w)}>
       <Ki w={w} need={needKey(a)} />
       <span className="ti"><b>{w.title}</b><span className="sub">{w.project}{w.why && <><Sep />{w.why}</>}</span></span>
       <span className="st">{a?.state === 'working' && motionOn() && <Pulse pace={paceOf(a)} still={false} />}{workWhen(w, d.snap.now)}</span>
