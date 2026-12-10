@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""crow-supervisor-guard: PreToolUse hook of the supervisor session (item_412).
+
+The supervisor runs unattended, so nothing it does waits on an Allow. It never acts on the
+owner's behalf: push, merge, mail, Teams and int/prod infra (crow_approval) are denied.
+It may repair a repo's setup (git identity, hooks path, worktrees), talk to the sessions it
+watches (`cdx send`, `cdx conversation`) and run the butler's launch and read verbs.
+It writes the hub's notes and any registered project's logics/ folder; other writes are denied.
+What the butler guard would ask the owner is denied here.
+
+Wired by crow-core in the supervisor's --settings layer; reads the hook event on stdin.
+"""
+import importlib.machinery, importlib.util, json, os, sys
+from pathlib import Path
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, HERE)
+import crow_approval  # noqa: E402
+import crow_lib  # noqa: E402
+
+_loader = importlib.machinery.SourceFileLoader("crow_butler_guard", os.path.join(HERE, "crow-butler-guard"))
+_spec = importlib.util.spec_from_loader("crow_butler_guard", _loader)
+butler = importlib.util.module_from_spec(_spec)
+_loader.exec_module(butler)
+
+# Git setup the supervisor repairs: identity, hooks path, worktrees.
+GIT_CONFIG_KEYS = {"user.email", "user.name", "core.hooksPath"}
+GIT_WORKTREE = {"list", "prune", "repair"}
+
+
+def _git_repair(args):
+    while args[:1] == ["-C"] and len(args) >= 2:
+        args = args[2:]
+    if args[:1] == ["config"]:
+        rest = [a for a in args[1:] if a not in ("--local", "--get")]
+        return bool(rest) and rest[0] in GIT_CONFIG_KEYS and len(rest) <= 2
+    if args[:1] == ["worktree"]:
+        return len(args) >= 2 and args[1] in GIT_WORKTREE
+    return False
+
+
+def _segment(words):
+    if words[:1] == ["rtk"]:
+        words = words[1:]
+    if not words:
+        return False
+    head, args = os.path.basename(words[0]), words[1:]
+    if head == "cdx":
+        return args[:1] in (["send"], ["conversation"], ["status"])
+    if head == "logics-manager":
+        return True
+    if head == "git" and _git_repair(args):
+        return True
+    return butler._segment_free(words)
+
+
+def supervisor_shell(cmd):
+    """True when every piece of cmd is a supervisor verb or a butler launch/read verb."""
+    if not cmd or any(c in cmd for c in "$`\n\r"):
+        return False
+    try:
+        segs = butler._segments(butler._words(butler.QUIET.sub("", cmd)))
+    except ValueError:
+        return False
+    return bool(segs) and all(_segment(s) for s in segs)
+
+
+def write_roots(home, reg):
+    out = butler.roots(home, reg)
+    for p in reg.get("projects") or []:
+        out.append((Path(p["path"]) / "logics").resolve())
+    return out
+
+
+def decide(event, home, reg):
+    """(decision, reason) or None when the settings decide."""
+    tool, inp = event.get("tool_name") or "", event.get("tool_input") or {}
+    action = crow_approval.approval_action(tool, inp)
+    if action:
+        return "deny", (f"The supervisor never does {action} work: it needs the owner's own OK. "
+                        f"Say what is ready in the hand-off note and stop (crow-supervisor-guard).")
+    if tool == "Bash":
+        cmd = inp.get("command", "")
+        if supervisor_shell(cmd) or butler.forge_read(cmd):
+            return "allow", "supervisor verb (crow-supervisor-guard)"
+        got = butler.bash_decision(cmd)
+        if got and got[0] == "ask":
+            return "deny", "Nobody answers an ask in an unattended session: " + got[1]
+        return got
+    if tool in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
+        raw = inp.get("file_path") or inp.get("notebook_path") or ""
+        if not raw:
+            return None
+        path = Path(raw if os.path.isabs(raw) else os.path.join(event.get("cwd") or home, raw)).resolve()
+        if any(path == r or r in path.parents for r in write_roots(home, reg)):
+            return None
+        return "deny", (f"{path} is outside the supervisor's notes (hub logics/, local/, the vault crow folder, "
+                        f"a project's logics/). Delegate code changes with `crow dispatch` or `crow handoff`.")
+    return None
+
+
+def main():
+    try:
+        event = json.load(sys.stdin)
+    except ValueError:
+        return
+    home = Path(crow_lib.data_home()).resolve()
+    got = decide(event, home, crow_lib.registry(str(home)))
+    if got:
+        print(json.dumps({"hookSpecificOutput": {
+            "hookEventName": "PreToolUse", "permissionDecision": got[0], "permissionDecisionReason": got[1]}}))
+
+
+if __name__ == "__main__":
+    main()
