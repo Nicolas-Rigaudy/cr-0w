@@ -54,7 +54,7 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-10T14:07:48.189490+00:00 | cdx | ff14eb5871a34946ada81c43c48411b7 | item_415 butler front desk | running |  |  |
+| 2026-12-10T14:28:31.621915+00:00 | cdx | ff14eb5871a34946ada81c43c48411b7 | item_415 butler front desk | succeeded |  |  |
 
 # Progress
 - Branch: `item-415-butler` (not merged; the item stays open until it lands on main).
