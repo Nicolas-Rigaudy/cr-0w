@@ -1,10 +1,10 @@
 ## item_420_living_head_across_nest - Living head across Nest
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
-> Understanding: 90%
-> Confidence: 85%
-> Progress: 0%
+> Status: Done
+> Understanding: 100%
+> Confidence: 95%
+> Progress: 100%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -34,7 +34,11 @@
 - AC5: Reduced motion turns every one of these off.
 
 # AC Traceability
-- AC1..AC5 -> roam.test.ts unit tests + live checks with .tmp scripts in tools/nest.
+- AC1 -> S1 f2d5962: head on screen at every 60 ms sample through open and fold (local/state/shots/item420/s1-*).
+- AC2 -> S2 a2501b2: attention order in roam.ts with unit tests; the head flies to the top needs-you row once, then turns its gaze toward it.
+- AC3 -> S3 d3f5dc3: concept ask 20261210-143107-30c32d (all 12 picked); events.ts diff + events.test.ts; the latest event wins, no queue. Dispatch, route and theme checked on a dev server (local/state/shots/item420/s3-check.mjs).
+- AC4 -> S4 85873e9: forced MR and quota data on a dev server fired present and the meter glance; night and idle checked by crop.
+- AC5 -> every gesture and page effect checks motionOn() and returns when reduced motion is set.
 
 # Decision framing
 - Product framing: Not needed
@@ -56,4 +60,8 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-10 | cr-0w session | f2d5962 | S1 chat morph | done | main | live |
+| 2026-12-10 | cr-0w session | a2501b2 | S2 needs you first | done | main | live |
+| 2026-12-10 | cr-0w session | 85873e9 | S4 small reactions | done | main | live |
+| 2026-12-10 | cr-0w session | d3f5dc3 | S3 app events | done | main | live as index-9vUfG1ev.js; the owner checks launch, run end, answered, mail, offline, rail, load and refresh live |
 
