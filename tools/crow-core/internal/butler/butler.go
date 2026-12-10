@@ -15,6 +15,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -119,6 +120,16 @@ type Options struct {
 	CtxCap int
 	// Threads is the open threads file the wrap writes and the fresh session reads.
 	Threads string
+	// Wrap and Fresh replace WrapPrompt and FreshPrompt (the supervisor writes its own hand-off note).
+	Wrap  func(ctx, cap int) string
+	Fresh func() string
+	// PickSkip picks the auto account outside skip, the accounts cut by a usage limit.
+	// Nil leaves the next pick to Pick.
+	PickSkip func(skip []string) (string, error)
+	// LimitHold is how long an account cut by a usage limit is skipped (default 5h).
+	LimitHold time.Duration
+	// Name is the agent named in transcript notes (default "butler").
+	Name string
 }
 
 // CtxCap is the default context cap of a butler session (item_254).
@@ -145,6 +156,12 @@ func New(o Options) *Manager {
 	if o.CtxCap <= 0 {
 		o.CtxCap = CtxCap
 	}
+	if o.LimitHold <= 0 {
+		o.LimitHold = 5 * time.Hour
+	}
+	if o.Name == "" {
+		o.Name = "butler"
+	}
 	return &Manager{o: o, convs: map[string]*conv{}}
 }
 
@@ -165,13 +182,16 @@ type conv struct {
 	queue    []turn
 	proc     *proc
 	timer    *time.Timer
-	chips    []Chip          // gathered from tool results during the turn
-	seed     bool            // next turn starts a fresh session: prefix the last turns
-	authFail bool            // the current turn failed on login
-	starts   map[string]bool // tool_use ids of this turn that start work (item_255)
-	asks     map[string]*Ask // open permission asks by id (item_253)
-	wrapping bool            // the running turn is the core wrap turn (item_254)
-	fresh    bool            // next turn opens the session after a wrap: read the threads first
+	chips    []Chip               // gathered from tool results during the turn
+	seed     bool                 // next turn starts a fresh session: prefix the last turns
+	authFail bool                 // the current turn failed on login
+	starts   map[string]bool      // tool_use ids of this turn that start work (item_255)
+	asks     map[string]*Ask      // open permission asks by id (item_253)
+	wrapping bool                 // the running turn is the core wrap turn (item_254)
+	fresh    bool                 // next turn opens the session after a wrap: read the threads first
+	last     turn                 // the turn sent last, sent again on the next account after a usage limit
+	limitHit bool                 // the current turn stopped on a usage limit
+	limited  map[string]time.Time // accounts cut by a usage limit, by when
 }
 
 type turn struct {
@@ -320,7 +340,7 @@ func (m *Manager) send(c *conv, t turn) error {
 		c.seed = false
 	}
 	if c.fresh {
-		text = FreshPrompt(m.o.Threads) + text
+		text = m.freshText() + text
 		c.fresh = false
 	}
 	line, _ := json.Marshal(map[string]any{"type": "user",
@@ -330,6 +350,7 @@ func (m *Manager) send(c *conv, t turn) error {
 		return err
 	}
 	c.busy = true
+	c.last = t
 	c.wrapping = t.wrap
 	c.partial.Reset()
 	c.chips = nil
@@ -377,10 +398,14 @@ func (m *Manager) start(c *conv) error {
 	}
 	account := c.want
 	if account == "" {
-		if m.o.Pick == nil {
+		pick := m.o.Pick
+		if skip := c.skipped(m.o.Now(), m.o.LimitHold); len(skip) > 0 && m.o.PickSkip != nil {
+			pick = func() (string, error) { return m.o.PickSkip(skip) }
+		}
+		if pick == nil {
 			return errors.New("no account: pick one")
 		}
-		a, err := m.o.Pick()
+		a, err := pick()
 		if err != nil {
 			return fmt.Errorf("auto account: %w", err)
 		}
@@ -524,6 +549,9 @@ func (m *Manager) handle(c *conv, ev event) {
 			if ev.Error == "authentication_failed" {
 				c.authFail = true
 			}
+			if ev.Error == "rate_limit" {
+				c.limitHit = true
+			}
 			c.partial.Reset()
 			return
 		}
@@ -570,6 +598,13 @@ func (m *Manager) handle(c *conv, ev event) {
 		}
 	case "result":
 		c.partial.Reset()
+		if ev.IsError && LimitText(ev.Result) {
+			c.limitHit = true
+		}
+		if c.limitHit {
+			m.moveOnLimit(c, now)
+			return
+		}
 		if ev.IsError {
 			c.note(now, m.errorNote(c, ev.Result, ev.Subtype))
 		}
@@ -604,10 +639,10 @@ func (m *Manager) handle(c *conv, ev event) {
 			c.meta.SessionID, c.meta.Ctx = "", 0
 			c.saveMeta()
 			c.seed, c.fresh = true, true
-			c.add(Msg{TS: now.Format(time.RFC3339), Role: "fresh", Text: "Fresh start: the butler wrapped its last session."})
+			c.add(Msg{TS: now.Format(time.RFC3339), Role: "fresh", Text: "Fresh start: the " + m.o.Name + " wrapped its last session."})
 		} else if c.meta.Ctx > m.o.CtxCap {
-			c.note(now, fmt.Sprintf("Context at %dk, past the %dk cap: the butler wraps and starts fresh.", c.meta.Ctx/1000, m.o.CtxCap/1000))
-			c.queue = append([]turn{{text: WrapPrompt(c.meta.Ctx, m.o.CtxCap, m.o.Threads), surface: "core", view: "wrap", wrap: true}}, c.queue...)
+			c.note(now, fmt.Sprintf("Context at %dk, past the %dk cap: the %s wraps and starts fresh.", c.meta.Ctx/1000, m.o.CtxCap/1000, m.o.Name))
+			c.queue = append([]turn{{text: m.wrapText(c.meta.Ctx), surface: "core", view: "wrap", wrap: true}}, c.queue...)
 		}
 		if len(c.queue) > 0 {
 			t := c.queue[0]
@@ -619,6 +654,125 @@ func (m *Manager) handle(c *conv, ev event) {
 		}
 		c.arm(m.o.Idle)
 	}
+}
+
+// LimitText reports whether a failed turn's result text is a usage limit.
+func LimitText(s string) bool {
+	s = strings.ToLower(s)
+	return strings.Contains(s, "usage limit") || strings.Contains(s, "limit reached") ||
+		(strings.Contains(s, "hit your") && strings.Contains(s, "limit"))
+}
+
+// moveOnLimit ends a turn cut by a usage limit. On an auto account the session moves: the
+// account is skipped for LimitHold and the cut turn runs again on the next pick, seeded from
+// the transcript. A pinned account drops its queue until the owner picks another. c.mu is held.
+func (m *Manager) moveOnLimit(c *conv, now time.Time) {
+	acct := orDefault(c.meta.Account, "?")
+	c.limitHit, c.authFail, c.wrapping = false, false, false
+	c.busy, c.chips = false, nil
+	c.stop()
+	if c.limited == nil {
+		c.limited = map[string]time.Time{}
+	}
+	c.limited[acct] = now
+	if c.want != "" {
+		c.queue = nil
+		c.note(now, m.o.Name+" hit the usage limit on account "+acct+": pick another account, then resend.")
+		return
+	}
+	c.meta.SessionID, c.meta.Ctx = "", 0
+	c.saveMeta()
+	c.seed = true
+	c.note(now, m.o.Name+" hit the usage limit on account "+acct+": moving to the next account.")
+	if err := m.send(c, c.last); err != nil {
+		c.queue = nil
+		c.note(now, m.o.Name+" could not move: "+err.Error())
+	}
+}
+
+// skipped lists the accounts cut by a usage limit within hold. c.mu is held.
+func (c *conv) skipped(now time.Time, hold time.Duration) []string {
+	var out []string
+	for a, at := range c.limited {
+		if now.Sub(at) < hold {
+			out = append(out, a)
+		} else {
+			delete(c.limited, a)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+func (m *Manager) wrapText(ctx int) string {
+	if m.o.Wrap != nil {
+		return m.o.Wrap(ctx, m.o.CtxCap)
+	}
+	return WrapPrompt(ctx, m.o.CtxCap, m.o.Threads)
+}
+
+func (m *Manager) freshText() string {
+	if m.o.Fresh != nil {
+		return m.o.Fresh()
+	}
+	return FreshPrompt(m.o.Threads)
+}
+
+// State is what a conversation is doing now.
+type State struct {
+	Running bool   // a process is up
+	Busy    bool   // a turn is running
+	Queued  int    // turns waiting
+	Account string // account of the live session
+}
+
+// State returns the conversation state.
+func (m *Manager) State(id string) (State, error) {
+	c, err := m.get(id)
+	if err != nil {
+		return State{}, err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return State{Running: c.proc != nil, Busy: c.busy, Queued: len(c.queue), Account: c.meta.Account}, nil
+}
+
+// Busy reports whether any conversation runs a turn.
+func (m *Manager) Busy() bool {
+	m.mu.Lock()
+	cs := make([]*conv, 0, len(m.convs))
+	for _, c := range m.convs {
+		cs = append(cs, c)
+	}
+	m.mu.Unlock()
+	for _, c := range cs {
+		c.mu.Lock()
+		b := c.busy
+		c.mu.Unlock()
+		if b {
+			return true
+		}
+	}
+	return false
+}
+
+// Stop ends the conversation's process when no turn runs or waits and reports whether it is
+// down. A running turn is never cut.
+func (m *Manager) Stop(id string) (bool, error) {
+	c, err := m.get(id)
+	if err != nil {
+		return false, err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.busy || len(c.queue) > 0 {
+		return false, nil
+	}
+	if c.timer != nil {
+		c.timer.Stop()
+	}
+	c.stop()
+	return true, nil
 }
 
 // errorNote is the note for a failed turn. A login failure names the account and the command
