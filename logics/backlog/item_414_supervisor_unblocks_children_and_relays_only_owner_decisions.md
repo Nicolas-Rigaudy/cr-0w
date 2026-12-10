@@ -1,10 +1,10 @@
 ## item_414_supervisor_unblocks_children_and_relays_only_owner_decisions - Supervisor unblocks children and relays only owner decisions
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 95%
 > Confidence: 90%
-> Progress: 90%
+> Progress: 100%
 > Complexity: High
 > Theme: Agents
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -72,4 +72,3 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-10T10:16:59.496328+00:00 | cdx | 9112eb82f8544940af3be702e31ea2b1 | item_414 supervisor unblocks children | succeeded |  |  |
-
