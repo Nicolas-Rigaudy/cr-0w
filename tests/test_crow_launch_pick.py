@@ -413,3 +413,12 @@ def test_handoff_takes_the_account_flag(hub, fake):
     assert r.returncode == 0, r.stderr
     assert "crow: using" not in r.stderr
     assert launches()[0]["argv"][0] == "main"
+
+
+def test_dispatch_no_queue_refuses_instead_of_queueing(hub, fake):
+    """crow-review-run tracks its own run id: a refused launch fails with the reason and queues nothing."""
+    env, set_state, launches = fake
+    set_state([row("main", 20)])
+    r = run(hub, "crow-runs", "dispatch", "demo", "review-9", "--prompt", "p", "--account", "main", "--no-queue", env=env)
+    assert r.returncode != 0 and "launch refused" in r.stderr and launches() == []
+    assert not (hub[0] / "local/state/launch-queue.json").exists()

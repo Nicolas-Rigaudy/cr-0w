@@ -412,7 +412,7 @@ def dispatch(project, label, prompt, model, power, cwd=None, continue_run=None, 
     kind picks the run's tool sandbox: review reads only, apply needs task (Edit, Write, git commit).
     With continue_run, cdx pins the parent's model and effort, so none are passed (and an isolated parent's
     sandbox: crow-runs isolates the continuation itself)."""
-    args = [str(BIN / "crow-runs"), "dispatch", project, label, "--prompt-file", str(prompt)]
+    args = [str(BIN / "crow-runs"), "dispatch", project, label, "--prompt-file", str(prompt), "--no-queue"]
     args += ["--kind", kind] + (["--continue-run", continue_run] if continue_run else ["--model", model, "--power", power])
     args += ["--permission", permission] if permission else []
     args += ["--cwd", str(cwd)] if cwd else []

@@ -1575,6 +1575,8 @@ def admit_or_queue(a, acct, argv=None):
     why = crow_children.admit(acct, state=STATE)
     if not why:
         return
+    if a.no_queue:  # the caller tracks its own run (crow-review-run): a refusal, not a queued launch
+        sys.exit(f"crow: launch refused: {why}")
     if os.environ.get("CROW_LAUNCH_QUEUED"):  # a drain re-run still refused: it stays queued
         print(f"crow: still queued: {why}", file=sys.stderr)
         sys.exit(crow_children.QUEUED_EXIT)
@@ -1899,6 +1901,7 @@ def main():
     d.add_argument("--dry-run", action="store_true", help="print the cdx command and env, start nothing")
     d.add_argument("--permission", choices=("review",), help="review: read only (Claude plan mode, Codex read-only sandbox)")
     d.add_argument("--force", action="store_true")
+    d.add_argument("--no-queue", action="store_true", help="refuse instead of queueing when launch admission says no")
     d.add_argument("--over-cap", action="store_true", help="start past the run cap (--max-parallel); the cwd guard still applies")
     d.add_argument("--logics", metavar="REF", help="Logics doc (item_074, req_019...) to record the run in; work repos record in their local logics/")
     d.add_argument("--resumes", metavar="RUN_ID", help="this run continues an interrupted one (hides it from the listing)")
