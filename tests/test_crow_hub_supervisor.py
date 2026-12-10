@@ -41,6 +41,15 @@ def test_vision_sets_holder_and_hub_ranked_fallback(hub, tmp_path):
     assert "vision --set second\nvision --fallback main" in log.read_text()
 
 
+def test_vision_without_holder_sets_only_the_fallback(hub, tmp_path):
+    (hub[0] / "local" / "accounts.yaml").write_text(ACCOUNTS)
+    env, log = fake_cdx(tmp_path)
+    r = run(hub, "crow-accounts", "vision", env=env)
+    assert r.returncode == 0, r.stderr
+    assert log.read_text().splitlines()[-1:] == ["vision --fallback main,second"]
+    assert "--set" not in log.read_text()
+
+
 def test_vision_refused_only_warns(hub, tmp_path):
     (hub[0] / "local" / "accounts.yaml").write_text(ACCOUNTS)
     env, _ = fake_cdx(tmp_path, code=2)

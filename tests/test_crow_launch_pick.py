@@ -344,8 +344,8 @@ def test_the_hub_passes_the_hub_scope(hub, fake, tmp_path):
     r = run(hub, "crow", "hub", env=env)
     assert r.returncode == 0, r.stderr
     calls = launches()
-    # the hub becomes the cdx vision holder before it starts (item_337)
-    assert calls[0]["argv"][:3] == ["vision", "--set", "spare"]
+    # a hub launch never touches the cdx vision target (item_417)
+    assert not any(c["argv"][0] == "vision" for c in calls)
     assert calls[-1]["argv"][0] == "spare" and "scope hub" in r.stderr
 
 
@@ -375,7 +375,7 @@ def test_the_hub_keeps_the_default_without_scopes(hub, fake):
     env, set_state, launches = fake
     set_state([row("main"), row("spare", 90)])
     assert run(hub, "crow", "hub", env=env).returncode == 0
-    assert [c["argv"][0] for c in launches()] == ["vision", "main"]
+    assert [c["argv"][0] for c in launches()] == ["main"]
 
 
 def test_the_hub_launch_turns_the_cdx_handoff_on(hub, fake):

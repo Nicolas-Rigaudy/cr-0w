@@ -1,14 +1,14 @@
 ## item_345_hub_unblocks_its_child_sessions_and_relays_only_owner_decisions - Hub unblocks its child sessions and relays only owner decisions
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Obsolete
 > Understanding: 80
 > Confidence: 75
 > Progress: 0%
 > Complexity: Medium
 > Theme: Agents
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
-> Indicators reviewed: 2026-12-09 15:08:18
+> Indicators reviewed: 2026-12-10 15:33:44
 
 # AI Context
 - Summary: The hub watches the repo sessions and runs it started, fixes what blocks them, answers what it can and passes only owner decisions to the owner.
@@ -48,6 +48,7 @@
 - Architecture decision(s): (none yet)
 - Request: `req_076_crow_agents_talk_through_cdx_channels_and_a_supervising_hub`
 - Primary task(s): (none yet)
+- Superseded by: `item_414_supervisor_unblocks_children_and_relays_only_owner_decisions`
 
 # Priority
 - Priority: Medium

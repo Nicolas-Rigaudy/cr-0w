@@ -34,7 +34,7 @@ talking to the owner (owner-prefs: no bare ids).
 
 ## A background run that hits a question
 The run raises a signal (`crow-signal question|blocked`, item_336) and keeps going on its safe default.
-The hub gets `crow-core:signal` (hub-events.md) and:
+The supervisor agent gets `crow-core:signal` (hub-events.md). A terminal hub gets it only as the fallback. The handler:
 1. Decides it from owner-prefs or the item: note the answer, re-dispatch with it in the prompt if the default was wrong.
 2. Needs back-and-forth in the repo: `crow handoff <project> --task "<the question>, continue on <branch>"`.
 3. Owner-only decision: AskUserQuestion (or `crow ask` for artifact-sized picks), then 1 or 2.
