@@ -264,6 +264,25 @@ func appendSweep(t *testing.T, dir, key, text string) {
 	fh.Write(append(b, '\n'))
 }
 
+func TestChildEventOneLabelledMessage(t *testing.T) {
+	f, out, _, _ := harness(t)
+	pass(t, f) // first pass sets the cursors
+	b, _ := json.Marshal(map[string]any{"key": "k1:waiting:t", "project": "demo", "child": "k1", "state": "waiting",
+		"text": "child k1 waiting: permission; task: Build item_001", "at": "2026-12-09T10:00:00"})
+	if err := os.WriteFile(filepath.Join(f.StateDir, "child-events.jsonl"), append(b, '\n'), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	pass(t, f)
+	pass(t, f)
+	if len(*out) != 1 {
+		t.Fatalf("want 1 message, got %v", *out)
+	}
+	m := (*out)[0]
+	if m.label != "crow-core:child" || !strings.HasPrefix(m.text, "child k1 waiting") || !strings.HasSuffix(m.text, ChildTriage) {
+		t.Fatalf("message: %+v", m)
+	}
+}
+
 func TestSweepFindingOneLabelledMessage(t *testing.T) {
 	f, out, _, _ := harness(t)
 	appendSweep(t, f.StateDir, "old", "history")

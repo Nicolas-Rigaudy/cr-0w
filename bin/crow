@@ -279,7 +279,9 @@ case "$cmd" in
             launch_opts "$@"; shift "$n"
             pick_account "$(project_scope "$1")"
             # Launch admission (item_413): a full account queues the hand-off; the crow-core tick opens it later.
-            rc=0; why="$("$CROW_ENGINE/bin/crow-children" admit --account "$CROW_ACCOUNT")" || rc=$?
+            # One live child per working tree (item_414): a busy checkout queues the hand-off too.
+            tree="$(project_path "$1" 2>/dev/null)" || tree=""
+            rc=0; why="$("$CROW_ENGINE/bin/crow-children" admit --account "$CROW_ACCOUNT" --cwd "$tree")" || rc=$?
             if [[ $rc -eq 75 ]]; then
               [[ -n "${CROW_LAUNCH_QUEUED:-}" ]] && { echo "crow: still queued: $why" >&2; exit 75; }
               q="$("$CROW_ENGINE/bin/crow-children" enqueue --kind session --project "$1" --account "$CROW_ACCOUNT" \
@@ -292,7 +294,7 @@ case "$cmd" in
             raw=""; prev=""; for a in "$@"; do [[ "$prev" == --task ]] && raw="$a"; [[ "$a" == --task=* ]] && raw="${a#--task=}"; prev="$a"; done
             # Shared registry of children (item_411): the session carries CROW_CHILD_ID so its state can be found.
             child="$("$CROW_ENGINE/bin/crow-children" add --kind session --project "$1" --task "${raw:-$task}" \
-                      --end-state "$end" --account "$CROW_ACCOUNT" 2>/dev/null)" || child=""
+                      --end-state "$end" --account "$CROW_ACCOUNT" --cwd "$tree" 2>/dev/null)" || child=""
             rc=0
             CROW_CHILD_ID="$child" CROW_ACCOUNT="$CROW_ACCOUNT" CROW_ACCOUNT_PICKED=1 "$CROW_ENGINE/bin/crow" term ${model[@]+"${model[@]}"} --on-busy "$on_busy" "$1" --task "$task" --end-state "$end" || rc=$?
             [[ $rc -ne 0 && -n "$child" ]] && "$CROW_ENGINE/bin/crow-children" drop --id "$child" >/dev/null 2>&1

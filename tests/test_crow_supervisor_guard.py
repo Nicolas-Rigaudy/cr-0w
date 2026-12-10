@@ -50,6 +50,9 @@ def test_mail_is_denied(guard, tool):
     "logics-manager flow progress item_1 --progress 50%",
     "crow runs list",
     "git log --oneline -5",
+    "crow-supervise repair --id h-1",
+    "/engine/bin/crow-supervise done --id h-1",
+    "crow ask post --title T --question Q --child h-1 --session acct:42",
 ])
 def test_supervisor_verbs_are_allowed(guard, cmd):
     assert guard("Bash", command=cmd) == "allow"

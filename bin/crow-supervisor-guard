@@ -47,7 +47,9 @@ def _segment(words):
     head, args = os.path.basename(words[0]), words[1:]
     if head == "cdx":
         return args[:1] in (["send"], ["conversation"], ["status"])
-    if head == "logics-manager":
+    if head in ("logics-manager", "crow-supervise"):
+        return True  # crow-supervise refuses owner-only grants itself (item_414)
+    if head == "crow" and args[:1] == ["ask"]:
         return True
     if head == "git" and _git_repair(args):
         return True
