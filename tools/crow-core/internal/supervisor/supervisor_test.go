@@ -121,3 +121,40 @@ func TestDrainWaitsForTheTurn(t *testing.T) {
 		t.Fatal("a turn past max reports not idle")
 	}
 }
+
+// A refused start backs off (2, 4, 8 ... 30 min) instead of writing to the thread every tick.
+func TestFailedStartBacksOff(t *testing.T) {
+	a := &fakeAgent{fail: context.DeadlineExceeded}
+	now := at(10, 0)
+	c := &Controller{Agent: a, Hours: hubfeed.DefaultHours, Now: func() time.Time { return now }}
+	tries := func() int { a.mu.Lock(); defer a.mu.Unlock(); return len(a.said) }
+	if _, err := c.Tick(); err == nil || tries() != 1 {
+		t.Fatalf("first try: %v %d", err, tries())
+	}
+	now = at(10, 1)
+	c.Tick()
+	if tries() != 1 {
+		t.Fatalf("retried inside the 2 min backoff: %d", tries())
+	}
+	now = at(10, 2)
+	c.Tick()
+	now = at(10, 5)
+	c.Tick()
+	if tries() != 2 {
+		t.Fatalf("second wait is 4 min: %d tries", tries())
+	}
+	for i := 0; i < 10; i++ {
+		c.Tick()
+		now = now.Add(c.wait)
+	}
+	if c.wait != maxWait {
+		t.Fatalf("wait caps at %v, got %v", maxWait, c.wait)
+	}
+	a.mu.Lock()
+	a.fail = nil
+	a.mu.Unlock()
+	now = now.Add(maxWait)
+	if did, _ := c.Tick(); did != "start" || c.wait != 0 || c.Status() == hubfeed.AgentDown {
+		t.Fatalf("success resets the backoff: %q wait=%v", did, c.wait)
+	}
+}

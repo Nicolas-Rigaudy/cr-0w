@@ -34,11 +34,20 @@ type Controller struct {
 	Started func()
 
 	mu     sync.Mutex
-	seen   time.Time // last owner activity in Nest
-	held   bool      // a core restart waits: start no turn
-	starts int       // launches in flight
-	failed bool      // the last start failed: events go to the vision fallback
+	seen   time.Time     // last owner activity in Nest
+	held   bool          // a core restart waits: start no turn
+	starts int           // launches in flight
+	failed bool          // the last start failed: events go to the vision fallback
+	retry  time.Time     // after a failed start, no new try before this
+	wait   time.Duration // current backoff; doubles per failed start, reset on success
 }
+
+// Backoff after a failed start: each try writes to the supervisor thread, so a refused
+// account (quota floor, limit) must not retry every tick.
+const (
+	firstWait = 2 * time.Minute
+	maxWait   = 30 * time.Minute
+)
 
 // Status says what the supervisor can do with an event now (hubfeed.Agent).
 func (c *Controller) Status() hubfeed.AgentState {
@@ -105,7 +114,7 @@ func (c *Controller) Tick() (string, error) {
 	switch {
 	case want && !st.Running && !st.Busy:
 		c.mu.Lock()
-		if c.held {
+		if c.held || c.now().Before(c.retry) {
 			c.mu.Unlock()
 			return "", nil
 		}
@@ -119,6 +128,12 @@ func (c *Controller) Tick() (string, error) {
 		_, err := c.Agent.Say(Conv, open, "core", "start")
 		c.mu.Lock()
 		c.failed = err != nil
+		if err != nil {
+			c.wait = min(max(c.wait*2, firstWait), maxWait)
+			c.retry = c.now().Add(c.wait)
+		} else {
+			c.wait, c.retry = 0, time.Time{}
+		}
 		c.mu.Unlock()
 		if err != nil {
 			return "", fmt.Errorf("supervisor start: %w", err)
