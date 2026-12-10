@@ -1,10 +1,10 @@
 ## item_419_work_scenes_from_tool_calls - Work scenes from real tool-call details
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
-> Understanding: 90%
-> Confidence: 85%
-> Progress: 0%
+> Status: Done
+> Understanding: 100%
+> Confidence: 95%
+> Progress: 100%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -45,7 +45,11 @@
 - AC5: Ships live on main; the owner checks live (owner 2026-12-10: no recording needed).
 
 # AC Traceability
-- AC1 -> crow-runs tests. AC2 -> crow-core api tests. AC3/AC4 -> actionScene tests + Lab recording. AC5 -> Inbox ask id in design-notes.
+- AC1 -> tests/test_crow_runs_last_tool.py (vitest, pytest, go, pending).
+- AC2 -> runs.schema.json + fixtures; test_script_contract.py; core fixtures regenerated (TestResponseFixtures).
+- AC3/AC3b -> actionScene.test.ts (last_tool block: suites, seeds, terminal); Lab rows A2-A9 show two calls per scene.
+- AC4 -> actionScene.test.ts fallback case (no last_tool keeps the last_action scenes).
+- AC5 -> on main, built, live on the tailnet; owner checks live.
 
 # Decision framing
 - Product framing: Not needed
@@ -68,4 +72,4 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-
+| 2026-12-10 | cr-0w session | - | Work scenes from tool calls | Done | - | crow-runs last_tool, scene factories, terminal scene, git beats, seeded think |

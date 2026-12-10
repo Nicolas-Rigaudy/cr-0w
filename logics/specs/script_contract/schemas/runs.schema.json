@@ -57,6 +57,7 @@
      "started_at",
      "last_activity_s",
      "last_action",
+     "last_tool",
      "context_tokens",
      "subagents_active",
      "recent",
@@ -70,6 +71,53 @@
      "prompt"
     ],
     "properties": {
+     "last_tool": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "description": "The last tool call (item_419): its input fields and, once it ended, its result (error, line count, first 6 lines, test counts for vitest, jest, pytest, go test). null when the turn ended on text.",
+      "required": [
+       "name",
+       "command",
+       "file",
+       "pattern",
+       "description",
+       "at",
+       "result"
+      ],
+      "properties": {
+       "result": {
+        "type": [
+         "object",
+         "null"
+        ],
+        "required": [
+         "error",
+         "lines",
+         "head",
+         "counts"
+        ],
+        "properties": {
+         "head": {
+          "type": "array"
+         },
+         "counts": {
+          "type": [
+           "object",
+           "null"
+          ],
+          "required": [
+           "passed",
+           "failed",
+           "skipped",
+           "first_failed"
+          ]
+         }
+        }
+       }
+      }
+     },
      "recent": {
       "type": [
        "array",

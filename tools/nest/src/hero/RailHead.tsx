@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createHead, liveHeadOk, type HeadGL } from './gl/head'
 import { cssColour, readHeadPalette } from './gl/palette'
 import { CHARACTER, faceOf, HeadCtl } from './headCtl'
 import { watchActive } from './active'
+import { keepSlot } from './roam'
 import type { Mood } from './model'
 
 type RGB = [number, number, number]
@@ -24,6 +25,12 @@ export function RailHead({ mood, working, asks }: { mood: Mood; working: boolean
   const [on, setOn] = useState(false)
   const cur = useRef({ mood, working, asks })
   cur.current = { mood, working, asks }
+
+  // Its last box, read before the rail folds it away: the roaming head starts from there (item_420 S1).
+  useLayoutEffect(() => {
+    const el = box.current
+    return () => { if (el?.classList.contains('on')) keepSlot(el.getBoundingClientRect()) }
+  }, [])
 
   useEffect(() => {
     const c = cv.current, el = box.current

@@ -11,7 +11,6 @@ import { time } from '../format'
 import { heroLiveOf, heroModel, type HeroModel } from '../hero/model'
 import { RailHead } from '../hero/RailHead'
 import { RoamHead } from '../hero/RoamHead'
-import { leave } from '../hero/roam'
 import { motionOn } from '../motion/system'
 import { Link, navigate } from '../router'
 import { enterSubmits, rowsOf } from './keys'
@@ -115,24 +114,36 @@ export function ButlerRail({ snap, home = false }: { snap: Snapshot; home?: bool
   const working = m.projects.some((p) => p.state === 'working')
   const grip = useRailWidth(home ? HOME_W_KEY : RAIL_W_KEY, home ? HOME_W : RAIL_W)
 
+  // Chat morph (item_420 S1): the roaming head stays on through the opening and grows into the
+  // rail head slot; the rail head shows once it lands.
+  // Set during render on the fold change, so the head never unmounts in between (Ctrl B too).
+  const [morph, setMorph] = useState(false)
+  const [was, setWas] = useState(folded)
+  const roam = !home && motionOn()
+  if (was !== folded) { setWas(folded); setMorph(!folded && roam) }
+  const open = () => { if (folded) fold() }
+
   if (!b) return null
   const label = railLabel(m)
+  const head = roam && (folded || morph)
+    ? <RoamHead key="roam" mood={m.mood} working={working} docked={!folded} open={open} done={() => setMorph(false)} />
+    : null
 
   if (folded) {
-    return (
+    return (<>
       <aside className="b-rail folded" aria-label="CR-0W">
-        <button type="button" className="rl-strip" onClick={() => leave(fold)} title="Open CR-0W" aria-expanded="false">
+        <button type="button" className="rl-strip" onClick={open} title="Open CR-0W" aria-expanded="false">
           <i className={`dia m-${m.mood}`} aria-hidden="true" />
           <span className="rl-vert">{label}</span>
           {b.busy && <i className="rl-busy" aria-label="CR-0W is answering" />}
         </button>
-        {!home && motionOn() && <RoamHead mood={m.mood} working={working} open={fold} />}
       </aside>
-    )
+      {head}
+    </>)
   }
 
-  return (
-    <aside className={`b-rail${home ? ' home-rail' : ''}`} aria-label="CR-0W">
+  return (<>
+    <aside className={`b-rail${home ? ' home-rail' : ''}${morph ? ' morph' : ''}`} aria-label="CR-0W">
       <div className="rl-grip" {...grip} />
       <div className={home ? 'rl-hdr' : 'rl-hdr plain'}>
         <div className="rl-top">
@@ -145,7 +156,8 @@ export function ButlerRail({ snap, home = false }: { snap: Snapshot; home?: bool
       {!home && <p className="rl-line"><b>cr-0w</b> › {lower(m.line)}<span className="cur" aria-hidden="true">▌</span></p>}
       <ButlerChat snap={snap} fold={fold} framed={home} />
     </aside>
-  )
+    {head}
+  </>)
 }
 
 // Clear starts a new conversation. The first click arms it for a few seconds, the second clears.

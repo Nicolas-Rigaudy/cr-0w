@@ -4,11 +4,34 @@
 import { useState, type ReactNode } from 'react'
 import { AskFrame, Arrival, Beacon, Context, Drain, Heartbeat, Meter, Outcome, Pulse, Scene, Stale, Ticker } from '../motion/Effects'
 import * as S from '../motion/scenes'
-import type { ThemeName } from '../motion/loop'
+import type { Draw, ThemeName } from '../motion/loop'
 import { Workspace } from '../motion/workspace'
 import { PageProto, type PageOpt } from '../motion/PageProto'
+import { actScene } from '../motion/actionScene'
+import type { LastTool } from '../data/live'
 
 interface Fx { id: string; name: string; signal: string; where: string; wide?: boolean; render: (still: boolean) => ReactNode }
+
+// Two sample tool calls per work scene (item_419): the scene draws each call, so the pair differs.
+const call = (name: string, o: Partial<LastTool>, res?: Partial<NonNullable<LastTool['result']>> | null): LastTool => ({
+  name, command: null, file: null, pattern: null, description: null, at: '2026-12-10T15:00:00Z', ...o,
+  result: res === null ? null : { error: false, lines: 3, head: [], counts: null, ...res },
+})
+const two = (a: [string, LastTool], b: [string, LastTool]) => [actScene(a[0], a[1])!.draw, actScene(b[0], b[1])!.draw]
+const SAMPLE: Record<string, Draw[]> = {
+  read: two(['Read: src/motion/scenes.ts', call('Read', { file: '/x/src/motion/scenes.ts' }, { lines: 1478 })],
+    ['Grep: last_tool', call('Grep', { pattern: 'last_tool' }, { lines: 4, head: ['bin/crow-runs:1379', 'src/data/live.ts:27', 'src/screens/Chat.tsx:64', 'runs.schema.json:88'] })]),
+  edit: two(['Edit: src/data/live.ts', call('Edit', { file: '/x/src/data/live.ts' })], ['Write: bin/crow-runs', call('Write', { file: '/x/bin/crow-runs', at: 'b' })]),
+  tests: two(['Bash: Run motion tests', call('Bash', { command: 'npx vitest run src/motion/scenes.test.ts src/a.test.ts' }, { counts: { passed: 44, failed: 1, skipped: 2, first_failed: 'src/a.test.ts > parses dates' } })],
+    ['Bash: Run api tests', call('Bash', { command: 'go test ./internal/api' }, { counts: { passed: 33, failed: 0, skipped: 0, first_failed: null } })]),
+  git: two(['Bash: Commit', call('Bash', { command: 'git commit -m "new[TS]: work scenes"' })], ['Bash: Push', call('Bash', { command: 'git push origin main' })]),
+  git2: two(['Bash: Rebase', call('Bash', { command: 'git rebase main' })], ['Bash: Open MR', call('Bash', { command: 'glab mr create --title "fix: cache"' })]),
+  build: two(['Bash: Build Nest', call('Bash', { command: 'npm run build' })], ['Bash: Build core', call('Bash', { command: 'go build -o bin/crow-core ./cmd/crow-core' }, { error: true, lines: 2, head: ['./main.go:12: undefined: x'] })]),
+  run: two(['Bash: List shots', call('Bash', { command: 'ls local/state/shots', description: 'List shots' }, { lines: 3, head: ['item405', 'item419', 'item420'] })],
+    ['Bash: Check URL', call('Bash', { command: 'curl -s nest.local | grep index-' }, null)]),
+  think: [S.thinkScene({ seed: 0.21 }), S.thinkScene({ seed: 0.77 })],
+}
+const Pair = ({ k, still }: { k: string; still: boolean }) => <div className="lab-col">{SAMPLE[k].map((d, i) => <Scene key={i} draw={d} still={still} />)}</div>
 
 const ECG_FAST = S.ecg(1.4), ECG_SLOW = S.ecg(0.4), ECG_FLAT = S.ecg(0)
 
@@ -26,19 +49,21 @@ const GROUPS: Array<{ key: string; title: string; note: string; fx: Fx[] }> = [
     ],
   },
   {
-    key: 'A', title: 'What the agent is doing', note: 'A scene per kind of work, from last_action. Shown on a Desk session card and in the rail.',
+    key: 'A', title: 'What the agent is doing', note: 'A scene per kind of work, drawn from the last tool call (two sample calls each). Shown on a Desk session card and in the rail.',
     fx: [
       { id: 'A1', name: 'Web holo screens', signal: 'web search / fetch', where: 'Desk card, rail', wide: true, render: (s) => <Scene draw={S.web} still={s} /> },
-      { id: 'A2', name: 'Scan beam', signal: 'read, grep, glob', where: 'Desk card, rail', wide: true, render: (s) => <Scene draw={S.read} still={s} /> },
-      { id: 'A3', name: 'Line swap', signal: 'edit, write', where: 'Desk card, rail', wide: true, render: (s) => <Scene draw={S.edit} still={s} /> },
-      { id: 'A4', name: 'Test grid', signal: 'test run (pass / fail count)', where: 'Desk card, Ops', wide: true, render: (s) => <Scene draw={S.tests} still={s} /> },
-      { id: 'A5', name: 'Branch and pipeline', signal: 'git, MR, CI', where: 'Desk card, MRs', wide: true, render: (s) => <Scene draw={S.git} still={s} /> },
-      { id: 'A6', name: 'Assembly', signal: 'build, install', where: 'Desk card', wide: true, render: (s) => <Scene draw={S.build} still={s} /> },
+      { id: 'A2', name: 'Scan beam', signal: 'read, grep, glob', where: 'Desk card, rail', wide: true, render: (s) => <Pair k="read" still={s} /> },
+      { id: 'A3', name: 'Line swap', signal: 'edit, write', where: 'Desk card, rail', wide: true, render: (s) => <Pair k="edit" still={s} /> },
+      { id: 'A4', name: 'Test grid', signal: 'test run (pass / fail count)', where: 'Desk card, Ops', wide: true, render: (s) => <Pair k="tests" still={s} /> },
+      { id: 'A5', name: 'Branch and pipeline', signal: 'git, MR, CI', where: 'Desk card, MRs', wide: true, render: (s) => <Pair k="git" still={s} /> },
+      { id: 'A5b', name: 'Branch beats', signal: 'git rebase, glab mr', where: 'Desk card, MRs', wide: true, render: (s) => <Pair k="git2" still={s} /> },
+      { id: 'A6', name: 'Assembly', signal: 'build, install', where: 'Desk card', wide: true, render: (s) => <Pair k="build" still={s} /> },
+      { id: 'A9', name: 'Terminal', signal: 'any other shell call: command, output, exit', where: 'Desk card, rail', wide: true, render: (s) => <Pair k="run" still={s} /> },
       { id: 'A7a', name: 'Squad roster', signal: 'subagents: count out, recent tool calls each, who is back (ok / failed)', where: 'Desk card, rail', wide: true, render: (s) => <Scene draw={S.squad} still={s} h={130} /> },
       { id: 'A7b', name: 'Sortie lanes', signal: 'subagents: time out, every tool call, return and outcome', where: 'Desk card', wide: true, render: (s) => <Scene draw={S.lanes} still={s} h={130} /> },
       { id: 'A7c', name: 'Contact radar', signal: 'subagents: count out, time out (range), tool call blink, return to centre', where: 'Desk card, rail', wide: true, render: (s) => <Scene draw={S.radar} still={s} h={130} /> },
       { id: 'A7d', name: 'Crew', signal: 'agents as drones: dispatch, messages, asks to you, results; runs in parallel', where: 'Desk header, Home', wide: true, render: (s) => <Scene draw={S.crew} still={s} h={210} /> },
-      { id: 'A8', name: 'Spark wave', signal: 'thinking (no tool for a while)', where: 'Desk card, rail', wide: true, render: (s) => <Scene draw={S.think} still={s} /> },
+      { id: 'A8', name: 'Spark wave', signal: 'thinking (no tool for a while)', where: 'Desk card, rail', wide: true, render: (s) => <Pair k="think" still={s} /> },
     ],
   },
   {

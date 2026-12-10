@@ -37,13 +37,17 @@ export function dockFor(strip: Box, w: number): Spot {
   return { x: strip.left + strip.width / 2 - w / 2, y: strip.top + 8 }
 }
 
-// Opening the rail lets the roaming head fly home first; without a head it opens at once.
-let leaver: ((done: () => void) => void) | null = null
-export function onLeave(f: (done: () => void) => void) {
-  leaver = f
-  return () => { if (leaver === f) leaver = null }
+// Chat morph (item_420 S1): the rail head slot is where the roaming head grows into when the rail
+// opens, and where it starts from when the rail folds. Transform origin is the top centre.
+export function slotFor(r: Box, w: number): Spot & { scale: number } {
+  return { x: r.left + r.width / 2 - w / 2, y: r.top, scale: r.width / w }
 }
-export function leave(done: () => void) {
-  if (leaver) leaver(done)
-  else done()
+
+// The rail head leaves its last box here as it unmounts; the roaming head starts from it if fresh.
+let slot: { r: Box; at: number } | null = null
+export function keepSlot(r: Box, at = Date.now()) { if (r.width > 0) slot = { r, at } }
+export function takeSlot(maxAge = 1000, now = Date.now()): Box | null {
+  const s = slot
+  slot = null
+  return s && now - s.at <= maxAge ? s.r : null
 }

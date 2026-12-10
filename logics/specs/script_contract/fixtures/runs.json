@@ -27,6 +27,27 @@
    "started_at": "2026-01-01T09:00:00+00:00",
    "last_activity_s": "last_activity_s",
    "last_action": "last_action",
+   "last_tool": {
+    "name": "Bash",
+    "command": "npx vitest run",
+    "file": null,
+    "pattern": null,
+    "description": "description",
+    "at": "2026-01-01T09:00:00+00:00",
+    "result": {
+     "error": true,
+     "lines": 2,
+     "head": [
+      "head"
+     ],
+     "counts": {
+      "passed": 1,
+      "failed": 1,
+      "skipped": 0,
+      "first_failed": "first_failed"
+     }
+    }
+   },
    "context_tokens": 1,
    "subagents_active": "subagents_active",
    "recent": [

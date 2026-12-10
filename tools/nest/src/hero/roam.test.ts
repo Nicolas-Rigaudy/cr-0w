@@ -32,16 +32,17 @@ describe('dock and leave', () => {
     const { dockFor } = await import('./roam')
     expect(dockFor({ left: 1400, top: 56, right: 1440, bottom: 900, width: 40, height: 844 }, 180)).toEqual({ x: 1330, y: 64 })
   })
-  it('leaves at once without a head, through the head otherwise', async () => {
-    const { leave, onLeave } = await import('./roam')
-    let n = 0
-    leave(() => n++)
-    expect(n).toBe(1)
-    const off = onLeave((done) => { n += 10; done() })
-    leave(() => n++)
-    expect(n).toBe(12)
-    off()
-    leave(() => n++)
-    expect(n).toBe(13)
+  it('grows into the rail head slot from its top centre', async () => {
+    const { slotFor } = await import('./roam')
+    expect(slotFor({ left: 1100, top: 80, right: 1440, bottom: 400, width: 340, height: 320 }, 180)).toEqual({ x: 1180, y: 80, scale: 340 / 180 })
+  })
+  it('starts from the last rail head box only while it is fresh', async () => {
+    const { keepSlot, takeSlot } = await import('./roam')
+    const r = { left: 1, top: 2, right: 3, bottom: 4, width: 2, height: 2 }
+    keepSlot(r, 1000)
+    expect(takeSlot(1000, 1500)).toEqual(r)
+    expect(takeSlot(1000, 1500)).toBe(null)
+    keepSlot(r, 1000)
+    expect(takeSlot(1000, 2500)).toBe(null)
   })
 })

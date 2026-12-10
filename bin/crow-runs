@@ -1036,6 +1036,79 @@ def summarize_tool(name, inp):
     return name
 
 
+ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
+HEAD_N, HEAD_W = 6, 120
+
+
+def tool_text(content):
+    """A tool_result's content as plain text: a string or a list of text blocks."""
+    if isinstance(content, list):
+        content = "\n".join(str(c.get("text", "")) for c in content if isinstance(c, dict) and c.get("type") == "text")
+    return ANSI.sub("", str(content or ""))
+
+
+COUNT_RE = {
+    # vitest "Tests  1 failed | 45 passed (46)", jest "Tests: 1 failed, 45 passed, 46 total", pytest "== 1 failed, 45 passed in 2s =="
+    "summary": re.compile(r"^\s*(?:Tests:?\s+|=+ )(.*?(?:passed|failed|skipped).*)$", re.M),
+    "n": re.compile(r"(\d+) (passed|failed|skipped|errors?)"),
+}
+FAIL_NAME = [
+    re.compile(r"^FAILED (\S+)", re.M),                      # pytest
+    re.compile(r"^\s*--- FAIL: (\S+)", re.M),               # go test -v
+    re.compile(r"^\s*(?:FAIL|×|✗)\s+(\S.*?)\s*(?:\d+ms)?$", re.M),  # vitest
+    re.compile(r"^\s*● (.+?)$", re.M),                       # jest
+]
+
+
+def test_counts(text):
+    """passed/failed/skipped and the first failing test of a vitest, jest, pytest or go test output; None otherwise."""
+    c = {"passed": 0, "failed": 0, "skipped": 0}
+    found = False
+    for line in COUNT_RE["summary"].findall(text):
+        if "Test Files" in line:
+            continue
+        for n, k in COUNT_RE["n"].findall(line):
+            k = "failed" if k.startswith("error") else k
+            c[k] += int(n)
+            found = True
+        if found:
+            break
+    if not found:
+        go = {k: len(re.findall(rf"^\s*--- {v}: ", text, re.M)) for k, v in (("passed", "PASS"), ("failed", "FAIL"), ("skipped", "SKIP"))}
+        if not any(go.values()):  # no -v: one line per package
+            go = {"passed": len(re.findall(r"^ok\s+\S+", text, re.M)), "failed": len(re.findall(r"^FAIL\s+\S+\s", text, re.M)), "skipped": 0}
+        if not any(go.values()):
+            return None
+        c = go
+    c["first_failed"] = None
+    if c["failed"]:
+        for rx in FAIL_NAME:
+            m = rx.search(text)
+            if m:
+                c["first_failed"] = m[1].strip()[:HEAD_W]
+                break
+    return c
+
+
+def tool_result(r):
+    """The outcome of a tool call for the work scenes: error flag, line count, first lines, test counts."""
+    text = tool_text(r.get("content"))
+    lines = [ln for ln in text.splitlines() if ln.strip()]
+    return {"error": bool(r.get("is_error")), "lines": len(lines), "head": [ln[:HEAD_W] for ln in lines[:HEAD_N]],
+            "counts": test_counts(text)}
+
+
+def tool_detail(c, ts, results):
+    """last_tool: the call's own input fields and, once it ended, its result (item_419)."""
+    inp = c.get("input") or {}
+    cmd = str(inp.get("command") or "").strip()
+    r = results.get(c.get("id"))
+    return {"name": c.get("name", "?"), "command": short_command(cmd)[:400] if cmd else None,
+            "file": inp.get("file_path") or inp.get("path") or inp.get("notebook_path"),
+            "pattern": inp.get("pattern") or inp.get("query") or inp.get("url"),
+            "description": inp.get("description"), "at": ts, "result": tool_result(r) if r else None}
+
+
 SAID_MAX = 2000  # chars of one assistant message kept for the deck and nest
 
 
@@ -1105,8 +1178,9 @@ def open_background(lines):
 
 def read_transcript(path):
     """Last action, whether it ended on plain text (= waiting on the user), context size."""
-    info = {"last_action": None, "ends_on_text": False, "context_tokens": None, "subagents_active": 0, "recent": [],
-            "last_prompt": None, "branch": None}
+    info = {"last_action": None, "last_tool": None, "ends_on_text": False, "context_tokens": None, "subagents_active": 0,
+            "recent": [], "last_prompt": None, "branch": None}
+    results = {}  # tool_use_id -> tool_result, met before their call when reading backwards
     if not path.exists():
         return info
     size = path.stat().st_size
@@ -1124,6 +1198,10 @@ def read_transcript(path):
         if info["branch"] is None and e.get("gitBranch"):
             info["branch"] = e["gitBranch"]
         msg =e.get("message") or {}
+        if e.get("type") == "user" and info["last_action"] is None and isinstance(msg.get("content"), list):
+            for c in msg["content"]:
+                if isinstance(c, dict) and c.get("type") == "tool_result" and c.get("tool_use_id"):
+                    results[c["tool_use_id"]] = c
         if e.get("type") == "assistant" and isinstance(msg.get("content"), list) and len(info["recent"]) < RECENT_N:
             for c in reversed(msg["content"]):
                 if c.get("type") == "tool_use":
@@ -1138,6 +1216,7 @@ def read_transcript(path):
                 for c in reversed(msg["content"]):
                     if c.get("type") == "tool_use":
                         info["last_action"] = summarize_tool(c.get("name", "?"), c.get("input") or {})
+                        info["last_tool"] = tool_detail(c, e.get("timestamp"), results)
                         break
                     if c.get("type") == "text" and c.get("text", "").strip():
                         info["last_action"] = "says: " + said(c["text"])
@@ -1297,7 +1376,7 @@ def collect(since="today", include_unledgered=False):
             "kind": kind, "provider": p["provider"], "pid": p["pid"], "account": account, "project": project_name(p["cwd"]),
             "cwd": p["cwd"], "session_id": sid, "state": state,
             "started_at": datetime.fromtimestamp(p["started"], timezone.utc).isoformat(timespec="seconds"),
-            "last_activity_s": int(idle), **{k: t.get(k) for k in ("last_action", "context_tokens", "subagents_active", "recent", "last_prompt")},
+            "last_activity_s": int(idle), **{k: t.get(k) for k in ("last_action", "last_tool", "context_tokens", "subagents_active", "recent", "last_prompt")},
             "run_id": None, "label": None, "title": (titles.get(sid) or {}).get("title"), "commits": [],
             "prompt": {k: prompt.get(k) for k in crow_lib.PROMPT_FIELDS} if prompt else None,
             "mission": transcript_mission(tpath) if tpath and kind == "session" else None,

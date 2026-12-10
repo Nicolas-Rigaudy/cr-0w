@@ -1,6 +1,6 @@
 {
   "section": "dispatch",
-  "version": "f58890809b809191",
+  "version": "6925341f702a0859",
   "updated_at": "2026-11-10T09:00:00Z",
   "data": {
     "agents": [
@@ -14,6 +14,27 @@
         "last_action": "last_action",
         "last_activity_s": "last_activity_s",
         "last_prompt": "last_prompt",
+        "last_tool": {
+          "at": "2026-01-01T09:00:00+00:00",
+          "command": "npx vitest run",
+          "description": "description",
+          "file": null,
+          "name": "Bash",
+          "pattern": null,
+          "result": {
+            "counts": {
+              "failed": 1,
+              "first_failed": "first_failed",
+              "passed": 1,
+              "skipped": 0
+            },
+            "error": true,
+            "head": [
+              "head"
+            ],
+            "lines": 2
+          }
+        },
         "multi_project": "multi_project",
         "pid": 1,
         "project": "project",
