@@ -420,3 +420,10 @@
 [data-motion='preview'][data-theme='gundam'] .acct .gb i { transition: width 1.1s steps(12, end), background-color .2s steps(1); }
 /* cyber: a quick snap */
 [data-motion='preview'][data-theme='cyber'] .acct .gb i { transition: width .5s cubic-bezier(.8, 0, .2, 1), background-color .2s steps(1); }
+
+/* ---- Desk A8: live fold row at the end of the chat ---- */
+.chat-cv .tf.mx-now .f1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mx-now-v { color: var(--c-w); text-transform: uppercase; font-weight: 700; margin-right: 6px; }
+.mx-now-t { animation: mx-now-in .35s ease-out; }
+.mx-now-sc { margin: 0 10px 8px 28px; }
+@keyframes mx-now-in { from { opacity: 0; transform: translateY(4px); } }

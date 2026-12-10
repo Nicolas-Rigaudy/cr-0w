@@ -19,6 +19,9 @@ import { RITUAL_LABEL, refused, sessionRitual, stopMissionRun, type Ritual } fro
 import { missionOfRun } from '../data/state'
 import { Terminal } from '../ui/Terminal'
 import { useDraft } from '../ui/draft'
+import { Scene } from '../motion/Effects'
+import { actScene } from '../motion/actionScene'
+import { motionOn } from '../motion/system'
 
 // Phone chat of one session, run or mission (item_177, boards chat-cover and
 // chat-cover-ask): every word of the conversation, tool calls folded to one line,
@@ -49,6 +52,25 @@ function Fold({ b }: { b: Extract<Block, { kind: 'tools' }> }) {
           ))}
         </ol>
       )}
+    </div>
+  )
+}
+
+// A8 (item_405): while the session works, the transcript ends on an open fold row titled with what
+// it does now (verb + file from last_action) and that work's scene inline, on the chat background.
+// It leaves when the session goes idle.
+function LiveFold({ agent }: { agent?: Agent }) {
+  const [open, setOpen] = useState(true)
+  const act = agent?.state === 'working' && motionOn() ? actScene(agent.last_action) : null
+  if (!act) return null
+  return (
+    <div className={`tf mx-now${open ? ' open' : ''}`}>
+      <button type="button" className="tfh" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span aria-hidden="true">{open ? '▾' : '▸'}</span>
+        <span key={act.verb + act.detail} className="f1 mx-now-t"><span className="mx-now-v">{act.verb}</span>{act.detail}</span>
+        <span>live</span>
+      </button>
+      {open && <div className="mx-now-sc"><Scene draw={act.draw} still={false} h={120} /></div>}
     </div>
   )
 }
@@ -284,6 +306,7 @@ export function Chat({ snap, refresh, target, log }: { snap: Snapshot; refresh: 
             <DeliveryLine state={state} onRetry={() => retry(p)} />
           </Fragment>
         ))}
+        <LiveFold agent={agent} />
       </div>
       {prompt?.questions?.length && agent ? (
         <AskDock key={prompt.id} id={prompt.id} who={slot || 'Session'} questions={prompt.questions} busy={busy} onSend={(a) => void sendAsk(a)} onCancel={() => void allow('deny')} />
