@@ -83,6 +83,35 @@ func TestPostAskIsAnInboxRow(t *testing.T) {
 	}
 }
 
+func TestChildAskNamesTheChildAndAnswersIt(t *testing.T) {
+	env, got := askEnv(t, nil)
+	child := AskSession{Account: "acct", Pid: 77}
+	a, err := env.PostAsk(AskSpec{Title: "Layout", Question: "Grid or list?", Child: "c-12", Session: child,
+		Options: []AskOption{{Label: "Grid"}, {Label: "List"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, err := env.Inbox(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, it := range items {
+		if it.ID == AskPrefix+a.ID {
+			found = strings.HasPrefix(it.Ask, "For child c-12: ")
+		}
+	}
+	if !found {
+		t.Fatalf("no row naming the child in %+v", items)
+	}
+	if _, err := env.AnswerAsk(a.ID, []string{"1"}, "nest"); err != nil {
+		t.Fatal(err)
+	}
+	if len(*got) != 1 || (*got)[0].s != child || !strings.Contains((*got)[0].text, "Grid") {
+		t.Fatalf("pick did not reach the child: %+v", *got)
+	}
+}
+
 func TestPostAskRefusesBadSpecs(t *testing.T) {
 	env, _ := askEnv(t, nil)
 	for _, s := range []AskSpec{
