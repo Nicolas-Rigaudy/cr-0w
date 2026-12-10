@@ -29,7 +29,7 @@ export function useThreadPick(threads: Thread[]): [Thread, (t: Thread) => void] 
 }
 
 // The supervisor's display name: one place, so a rename is one line.
-export const SUPERVISOR_NAME = 'Supervisor'
+export const SUPERVISOR_NAME = 'R4-VN'
 const threadName = (t: Thread) => (t.kind === 'butler' ? 'CR-0W' : SUPERVISOR_NAME)
 
 // The thread list: CR-0W, then the supervisor. Child sessions live on the Desk.
