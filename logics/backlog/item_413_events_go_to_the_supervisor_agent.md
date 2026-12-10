@@ -1,10 +1,10 @@
 ## item_413_events_go_to_the_supervisor_agent - Events go to the supervisor agent
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 95%
 > Confidence: 90%
-> Progress: 90%
+> Progress: 100%
 > Complexity: Medium
 > Theme: Agents
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -66,4 +66,3 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-10T09:48:39.029790+00:00 | cdx | d457711e26dd4635881651d95b8a024b | item_413 events to supervisor | succeeded |  |  |
-
