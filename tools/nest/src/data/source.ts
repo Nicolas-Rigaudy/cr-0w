@@ -50,6 +50,9 @@ export interface DataSource {
   now(): Date
   // Butler chat (item_176). Absent: no rail, no sheet.
   butler?: ButlerApi
+  // The supervisor's conversation, read and replied to from the Butler chat (item_415).
+  // Absent: no supervisor thread.
+  supervisor?: ButlerApi
   // Brief card on Home (item_365). Absent: no sheet, no pin.
   brief?: BriefApi
   // Nest settings and the rebuild after a save (item_284). Absent: the Settings page says so.

@@ -6,10 +6,22 @@
 
 import { viewNow } from './view'
 
-export type ButlerRole = 'you' | 'crow' | 'tool' | 'note' | 'fresh'
+export type ButlerRole = 'you' | 'crow' | 'tool' | 'note' | 'fresh' | 'ask'
 export type Surface = 'nest' | 'phone'
 
 export interface ButlerChip { label: string; href: string }
+
+// A supervisor Inbox ask Butler announced once (item_415, core butler.InboxAsk). Options are
+// labels in Inbox order; recommend is 1-based, 0 = none. A big ask stays in the Inbox.
+export interface InboxAsk {
+  id: string
+  child?: string
+  project?: string
+  question: string
+  options?: string[]
+  recommend?: number
+  big?: boolean
+}
 
 export interface ButlerMsg {
   seq: number
@@ -19,6 +31,7 @@ export interface ButlerMsg {
   surface?: Surface
   account?: string
   chips?: ButlerChip[]
+  ask?: InboxAsk
 }
 
 // An open permission ask: the exact command, file or call, and when it is denied unanswered.

@@ -1138,6 +1138,26 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
   .rl-msg.ask .rl-who { margin-top: 0; color: var(--c-n); }
   .rl-msg.ask .rl-code { margin-top: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
   .rl-ask-btns { display: flex; gap: 8px; }
+  /* Front desk (item_415): the thread strip, the announced asks. */
+  .rl-threads { display: flex; gap: 6px; padding: 6px 14px; overflow-x: auto; flex: none; border-bottom: 1px solid var(--line); scrollbar-width: thin; }
+  .rl-thread {
+    display: inline-flex; align-items: center; gap: 6px; flex: none; max-width: 160px; padding: 3px 9px;
+    font: 600 10.5px var(--font-head); letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--sub); background: none; border: 1px solid var(--line); border-radius: 5px; cursor: pointer;
+  }
+  .rl-thread span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rl-thread:hover { color: var(--fg); }
+  .rl-thread.on { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+  .rl-thread .dot { width: 6px; height: 6px; border-radius: 50%; flex: none; background: var(--c-d); }
+  .rl-thread .dot.s-waiting { background: var(--c-n); }
+  .rl-thread .dot.s-working { background: var(--c-w); }
+  .rl-thread.k-supervisor .dot { background: var(--c-i); }
+  .rl-msg.agent .rl-who .dot { background: var(--c-i); }
+  .rl-q { margin: 4px 0 6px; overflow-wrap: anywhere; }
+  .rl-ask-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+  .rl-ask-opts .btn { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; text-align: left; white-space: normal; }
+  .rl-ask-opts .n { font-variant-numeric: tabular-nums; opacity: 0.75; }
+  .rl-ask-done { margin: 0; font-size: 11px; color: var(--sub); }
   .rl-code { display: block; margin-top: 4px; padding: 4px 6px; border-radius: 4px; background: rgba(127, 127, 127, 0.14); color: inherit; font: 11px/1.4 'Fira Code', ui-monospace, monospace; text-align: left; user-select: all; }
   .rl-who { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; font: 600 10.5px var(--font-head); letter-spacing: 0.1em; text-transform: uppercase; color: var(--sub); }
   .rl-who .nm { font-weight: inherit; }

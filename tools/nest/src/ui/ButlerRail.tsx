@@ -1,9 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { partialText } from '../data/conversation'
 import { isCommand, type ButlerAsk, type ButlerMsg } from '../data/butler'
+import { agentLine, threadsOf } from '../data/frontDesk'
 import { accountsOf } from '../data/live'
+import type { InboxItem } from '../data/types'
 import { useButler } from '../data/useButler'
-import type { Snapshot } from '../data/useData'
+import { useSource, type Snapshot } from '../data/useData'
+import { ChildThread, InboxAskMsg, SupervisorThread, ThreadList, useThreadPick, YouMsg } from './FrontDesk'
 import { time } from '../format'
 import { heroLiveOf, heroModel, type HeroModel } from '../hero/model'
 import { RailHead } from '../hero/RailHead'
@@ -80,12 +83,15 @@ function noteText(t: string) {
   return t.split('`').map((part, i) => (i % 2 ? <code key={i} className="rl-code">{part}</code> : part))
 }
 
-export function Msg({ m }: { m: ButlerMsg }) {
+export function Msg({ m, inbox }: { m: ButlerMsg; inbox?: InboxItem[] }) {
   if (m.role === 'tool') return <li className="rl-msg tool">{m.text}</li>
   if (m.role === 'note') return <li className="rl-msg note">{noteText(m.text)}</li>
   // A wrap past the context cap (item_254): one chat, a divider where the new session starts.
   if (m.role === 'fresh') return <li className="rl-msg fresh" role="separator"><span>fresh start · {time(m.ts)}</span></li>
+  // A supervisor ask Butler announced once (item_415).
+  if (m.role === 'ask' && m.ask) return <InboxAskMsg m={m} inbox={inbox} />
   const you = m.role === 'you'
+  if (you && agentLine(m.text)) return <YouMsg text={m.text} ts={m.ts} />
   return (
     <li className={`rl-msg ${you ? 'you' : 'cr'}`}>
       <span className="rl-who">{you ? '' : <i className="dot" aria-hidden="true" />}<b className="nm" data-n={you ? 'You' : 'CR-0W'}>{you ? 'you' : 'cr-0w'}</b><span className="ts"> · {time(m.ts)}</span></span>
@@ -161,8 +167,25 @@ function ClearChat({ clear, empty }: { clear: () => Promise<void>; empty: boolea
 }
 
 // The conversation and its input (the rail body). Framed (Home): a titled panel with Clear in
-// its header; otherwise Clear sits in the account row.
-export function ButlerChat({ snap, fold, close, framed = false }: { snap: Snapshot; fold?: () => void; close?: () => void; framed?: boolean }) {
+// its header; otherwise Clear sits in the account row. Above it, the thread list (item_415):
+// CR-0W first, the supervisor, then each live child; shown once there is more than CR-0W.
+export function ButlerChat(p: { snap: Snapshot; fold?: () => void; close?: () => void; framed?: boolean }) {
+  const src = useSource()
+  const threads = useMemo(() => threadsOf(p.snap.sections.children, !!src.supervisor), [p.snap.sections.children, src.supervisor])
+  const [at, pick] = useThreadPick(threads)
+  const list = threads.length > 1 ? <ThreadList threads={threads} at={at} pick={pick} /> : null
+  if (at.kind === 'butler') return <ButlerThread {...p} list={list} />
+  const body = (
+    <>
+      {list}
+      {at.kind === 'supervisor' ? <SupervisorThread key="supervisor" /> : <ChildThread key={at.id} t={at} />}
+    </>
+  )
+  if (!p.framed) return body
+  return <section className="hpn hh-chat" aria-label="Conversations"><div className="hpn-h">Conversations</div>{body}</section>
+}
+
+function ButlerThread({ snap, fold, close, framed = false, list }: { snap: Snapshot; fold?: () => void; close?: () => void; framed?: boolean; list: ReactNode }) {
   const b = useButler()
   const [text, setText] = useDraft('butler')
   const [acct, setAcct] = useState<string | null>(null)
@@ -192,9 +215,10 @@ export function ButlerChat({ snap, fold, close, framed = false }: { snap: Snapsh
   const empty = !b.messages.length && !b.busy
   const body = (
     <>
+      {list}
       <BriefPin />
       <ol className="rl-log" ref={log} aria-live="polite">
-        {b.messages.map((x) => <Msg key={x.seq} m={x} />)}
+        {b.messages.map((x) => <Msg key={x.seq} m={x} inbox={snap.inbox} />)}
         {b.asks.map((a) => <AskRow key={a.id} a={a} answer={b.answer} />)}
         {b.busy && (
           <li className="rl-msg cr typing">

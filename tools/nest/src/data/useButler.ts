@@ -24,8 +24,8 @@ const BUSY_MS = 1000
 const IDLE_MS = 15000
 
 // One conversation, polled by seq. Fast while a reply is on its way, slow when idle,
-// stopped while the page is hidden.
-function useButlerState(api: ButlerApi | undefined, conv: string): Butler | null {
+// stopped while the page is hidden. The supervisor thread (item_415) reads the same way.
+export function useButlerState(api: ButlerApi | undefined, conv: string): Butler | null {
   const [msgs, setMsgs] = useState<ButlerMsg[]>([])
   const [partial, setPartial] = useState('')
   const [busy, setBusy] = useState(false)
