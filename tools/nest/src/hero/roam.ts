@@ -79,3 +79,41 @@ export class Nag {
   see(key: string) { this.seen.add(key) }
 }
 export const nag = new Nag()
+
+// Small reactions (item_420 S4): the head answers in place, no flight. A run done green nods, an
+// MR merged or its pipeline turning green presents, a quota running low glances at its meter.
+export type ReactKind = 'nod' | 'present' | 'meter'
+export interface Reaction { kind: ReactKind; el?: Element | null }
+const rsubs = new Set<(r: Reaction) => void>()
+export const react = (kind: ReactKind, el?: Element | null) => rsubs.forEach((f) => f({ kind, el }))
+export const onReact = (f: (r: Reaction) => void) => { rsubs.add(f); return () => { rsubs.delete(f) } }
+
+// An MR merged today or one of the owner's pipelines turned green since the last look. The first
+// look only records what is there.
+export interface MrSeen { url: string; ref: string; pipeline: string }
+export function mrGreen(seen: Map<string, string>, mine: MrSeen[], merged: MrSeen[]): boolean {
+  const first = !seen.has('')
+  seen.set('', '1')
+  let hit = false
+  for (const m of mine) if (changed(seen, `p:${m.url || m.ref}`, m.pipeline) && m.pipeline === 'passed') hit = true
+  for (const m of merged) {
+    const k = `m:${m.url || m.ref}`
+    if (!seen.has(k)) { seen.set(k, '1'); if (!first) hit = true }
+  }
+  return hit
+}
+
+// Quota past 85% used: the first account whose 5h share left drops under 15 since the last look.
+export const QUOTA_LOW = 15
+export function quotaDrop(seen: Map<string, boolean>, accts: { account: string; h: number }[]): string | null {
+  let hit: string | null = null
+  for (const q of accts) if (changed(seen, q.account, q.h < QUOTA_LOW) && q.h < QUOTA_LOW) hit ??= q.account
+  return hit
+}
+
+// Night hours dim the head and half close its eyes; an owner idle 2 minutes gets watched.
+export const isNight = (d: Date) => d.getHours() >= 22 || d.getHours() < 7
+export const OWNER_IDLE_MS = 120_000
+// Eyes toward a point on screen, from the head's centre.
+export const lookAt = (px: number, py: number, hx: number, hy: number) =>
+  ({ yaw: Math.max(-24, Math.min(24, (px - hx) / 24)), pitch: Math.max(-7, Math.min(7, (py - hy) / 40)) })

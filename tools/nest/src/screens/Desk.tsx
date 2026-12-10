@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState, type RefObject } from 'react'
-import { changed, cue } from '../hero/roam'
+import { changed, cue, react } from '../hero/roam'
 import { deliveryOf, pendingOf, type Delivery, type Pending } from '../data/delivery'
 import { useConversation } from '../data/useConversation'
 import { DeliveryLine, useDeliveryClock } from '../ui/Delivery'
@@ -600,6 +600,7 @@ function useOutcome(w: WorkItem, row: RefObject<HTMLElement | null>): string {
     if (prev && prev !== w.state && (w.state === 'done' || w.state === 'failed') && motionOn()) {
       setFlash(w.state === 'done' ? ' mx-flash-ok' : ' mx-flash-fail')
       if (w.state === 'failed') cue('fail', row.current)
+      else react('nod', row.current)
     }
   }, [w.id, w.state])
   return flash

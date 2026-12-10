@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react'
-import { cue } from '../hero/roam'
+import { cue, mrGreen, quotaDrop, react } from '../hero/roam'
 import { countByState } from '../data/state'
 import { homeCounts, quotaCls, quotaOf } from '../data/home'
+import { mrsOf } from '../data/mrs'
 import { meterFill } from './meter'
 import { inboxBadge } from '../data/inbox'
 import type { Snapshot } from '../data/useData'
@@ -122,6 +123,18 @@ export function Shell({ active, snap, scope, setScope, rail, badge, children }: 
     lastInbox.current = inboxN
     if (prev !== null && inboxN > prev && motionOn()) cue('inbox', document.querySelector('.top .pills a[href="/inbox"]'))
   }, [inboxN])
+  // Small reactions (item_420 S4): an MR merged or its pipeline green presents; a quota past 85%
+  // used glances at its meter.
+  const mrSeen = useRef(new Map<string, string>())
+  const qSeen = useRef(new Map<string, boolean>())
+  useEffect(() => {
+    if (!snap) return
+    const on = motionOn()
+    const m = snap.sections.mrs?.data ? mrsOf(snap.sections.mrs, snap.now) : null
+    if (m && !m.off && mrGreen(mrSeen.current, m.mine, m.merged) && on) react('present')
+    const low = quotaDrop(qSeen.current, accts)
+    if (low && on) react('meter', document.querySelector(`.top .acct[title^="${CSS.escape(low)}:"] .gb`))
+  }, [snap])
   return (
     <div className={`app${rail ? ' has-rail' : ''}`}>
       <header className="top">

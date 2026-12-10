@@ -4,12 +4,13 @@ import { createHead, liveHeadOk, type HeadGL } from './gl/head'
 import { cssColour, readHeadPalette } from './gl/palette'
 import { CHARACTER, faceOf, HeadCtl, type Look } from './headCtl'
 import { watchActive } from './active'
-import { dockFor, lookFor, nag, onCue, RANK, restFor, slotFor, stopFor, takeSlot, topWant, type Cue, type Spot, type Want } from './roam'
+import { dockFor, isNight, lookAt, lookFor, nag, onCue, onReact, OWNER_IDLE_MS, RANK, restFor, slotFor, stopFor, takeSlot, topWant, type Cue, type Spot, type Want } from './roam'
+import { motionOn } from '../motion/system'
 import type { Mood } from './model'
 
 type RGB = [number, number, number]
 const W = 180, COLS = 236, FONT_PER_CW = 6.65 / 4
-const APPEAR_MS = 1100, MORPH_MS = 700, SLOT_WAIT_MS = 400, SMALL = 0.2, FLY_MS = 1500, HOLD_MS = 3600, BACK_MS = 1600, IDLE_MS = 50, BUSY_MS = 16, REST_CHECK_MS = 3000
+const APPEAR_MS = 1100, MORPH_MS = 700, SLOT_WAIT_MS = 400, SMALL = 0.2, FLY_MS = 1500, HOLD_MS = 3600, BACK_MS = 1600, IDLE_MS = 50, BUSY_MS = 16, REST_CHECK_MS = 3000, METER_MS = 2200, FOLLOW_MS = 6000, NIGHT_LID = 0.5, NIGHT_DIM = 0.7
 const cssRgb = (name: string, fb: RGB): RGB => cssColour(getComputedStyle(document.documentElement).getPropertyValue(name), fb)
 const ease = (k: number) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2)
 
@@ -100,6 +101,9 @@ export function RoamHead({ mood, working, waits, docked, open, done }: { mood: M
     let pos: Spot = start, from = pos, to = pos, ts = 0, dur = 1, sc = start.scale, scFrom = sc, scTo = sc
     let look: Look | undefined, face: 'fail' | undefined, busyUntil = 0, docking = false
     let restLook: Look | undefined, waiting = false
+    // Small reactions (item_420 S4): a look held for a while, the owner's last input and cursor.
+    let glance: { el: Element; until: number } | null = null
+    let input = performance.now(), cursor: Spot | null = null, followUntil = 0
     const queue: Cue[] = [], timers: number[] = []
     const go = (s: Spot, ms: number, size = 1) => { from = pos; to = s; ts = performance.now(); dur = ms; scFrom = sc; scTo = size }
     const later = (f: () => void, ms: number) => { timers.push(window.setTimeout(f, ms)) }
@@ -146,6 +150,26 @@ export function RoamHead({ mood, working, waits, docked, open, done }: { mood: M
       }
       requestAnimationFrame(aim)
     }
+    // Small reactions in place: skipped while it flies, visits or docks.
+    const offReact = onReact((r) => {
+      const t = performance.now()
+      if (!motionOn() || t < busyUntil) return
+      if (r.kind === 'nod') ctl.nod(t)
+      else if (r.kind === 'present') ctl.present(t)
+      else if (r.el) glance = { el: r.el, until: t + METER_MS }
+      kick()
+    })
+    // Owner idle 2 minutes: the eyes follow the cursor when it moves again, for a few seconds.
+    const moved = (e: PointerEvent) => {
+      const t = performance.now()
+      if (t - input > OWNER_IDLE_MS && motionOn()) followUntil = t + FOLLOW_MS
+      input = t
+      cursor = { x: e.clientX, y: e.clientY }
+      if (t < followUntil) kick()
+    }
+    const typed = () => { input = performance.now(); followUntil = 0 }
+    addEventListener('pointermove', moved, { passive: true })
+    addEventListener('keydown', typed)
     const off = onCue((q) => {
       if (performance.now() < busyUntil) { if (queue.length < 3) queue.push(q); return }
       visit(q)
@@ -160,7 +184,7 @@ export function RoamHead({ mood, working, waits, docked, open, done }: { mood: M
         watchSeen(w)
         if (nag.due(w.key, Date.now())) { visit({ kind: w.kind, el: w.el }); return }
         const r = w.el.getBoundingClientRect(), hx = pos.x + W / 2, hy = pos.y + H / 2
-        restLook = { yaw: Math.max(-24, Math.min(24, (r.left + r.width / 2 - hx) / 24)), pitch: Math.max(-7, Math.min(7, (r.top + r.height / 2 - hy) / 40)) }
+        restLook = lookAt(r.left + r.width / 2, r.top + r.height / 2, hx, hy)
       } else restLook = undefined
       kick()
       const s = restSpot(H)
@@ -176,7 +200,8 @@ export function RoamHead({ mood, working, waits, docked, open, done }: { mood: M
       sc = scFrom + (scTo - scFrom) * e
       const arc = Math.sin(Math.PI * e) * (docking ? -18 : -36), bob = docking ? 0 : Math.sin((t - t0) / 650) * 3
       el.style.transform = `translate(${pos.x}px, ${pos.y + arc + bob}px) scale(${sc})`
-      el.style.opacity = String(Math.min(1, (sc - SMALL) / 0.4))
+      const night = isNight(new Date()) && motionOn()
+      el.style.opacity = String(Math.min(1, (sc - SMALL) / 0.4) * (night ? NIGHT_DIM : 1))
       const s = cur.current
       if (s.click !== seenClick) { seenClick = s.click; ctl.wave(t) }
       const dt = last ? Math.min(t - last, 100) : 16
@@ -184,10 +209,16 @@ export function RoamHead({ mood, working, waits, docked, open, done }: { mood: M
       // Working face only when nothing waits on the owner.
       const f = face ?? (waiting && s.mood !== 'fail' ? 'idle' : faceOf(s.mood, s.working))
       const eye = f === 'fail' ? pal.fail : f === 'run' ? pal.run : undefined
-      const lk = flying ? { yaw: Math.sign(to.x - from.x) * 22, pitch: Math.sign(to.y - from.y) * 5 } : look ?? restLook
+      const hx = pos.x + W / 2, hy = pos.y + H / 2
+      if (glance && t > glance.until) glance = null
+      const gr = glance?.el.getBoundingClientRect()
+      const follow = t < followUntil && cursor ? lookAt(cursor.x, cursor.y, hx, hy) : undefined
+      const lk = flying ? { yaw: Math.sign(to.x - from.x) * 22, pitch: Math.sign(to.y - from.y) * 5 }
+        : look ?? (gr ? lookAt(gr.left + gr.width / 2, gr.top + gr.height / 2, hx, hy) : follow ?? restLook)
       const { frame: fr, busy } = ctl.step({ t, dt, glances: [], face: f, eye, tip: pal.run, look: lk, hover: s.hover })
+      if (night) fr.blink = Math.max(fr.blink, NIGHT_LID)
       gl.render(fr, t / 1000)
-      return flying || busy
+      return flying || busy || !!glance || t < followUntil
     }
     const kick = () => {
       if (!gl || raf) return
@@ -212,7 +243,8 @@ export function RoamHead({ mood, working, waits, docked, open, done }: { mood: M
     kick()
     return () => {
       dock.current = null
-      off(); timers.forEach(clearTimeout); clearInterval(watch); mo.disconnect(); act.stop()
+      off(); offReact(); removeEventListener('pointermove', moved); removeEventListener('keydown', typed)
+      timers.forEach(clearTimeout); clearInterval(watch); mo.disconnect(); act.stop()
       cancelAnimationFrame(raf); clearTimeout(timer)
       gl?.dispose(); gl = null
       setOn(false)

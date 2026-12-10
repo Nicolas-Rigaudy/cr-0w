@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { changed, cue, onCue, restFor, stopFor } from './roam'
+import { changed, cue, isNight, lookAt, mrGreen, onCue, onReact, quotaDrop, react, restFor, stopFor } from './roam'
 
 const box = (left: number, top: number, width: number, height: number) => ({ left, top, width, height, right: left + width, bottom: top + height })
 
@@ -69,5 +69,38 @@ describe('needs you first', () => {
     expect(n.due('b', 10)).toBe(false)
     n.see('a')
     expect(n.due('a', REPEAT_MS * 5)).toBe(false)
+  })
+})
+
+describe('small reactions', () => {
+  it('presents on a pipeline turning green or a new merge, not on the first look', () => {
+    const seen = new Map<string, string>()
+    const a = { url: 'u1', ref: '!1', pipeline: 'running' }
+    expect(mrGreen(seen, [a], [{ url: 'old', ref: '!0', pipeline: 'passed' }])).toBe(false)
+    expect(mrGreen(seen, [a], [])).toBe(false)
+    expect(mrGreen(seen, [{ ...a, pipeline: 'passed' }], [])).toBe(true)
+    expect(mrGreen(seen, [{ ...a, pipeline: 'passed' }], [])).toBe(false)
+    expect(mrGreen(seen, [], [{ url: 'u2', ref: '!2', pipeline: 'passed' }])).toBe(true)
+    expect(mrGreen(seen, [], [{ url: 'u2', ref: '!2', pipeline: 'passed' }])).toBe(false)
+  })
+  it('flags an account once when its quota drops under 15% left', () => {
+    const seen = new Map<string, boolean>()
+    expect(quotaDrop(seen, [{ account: 'a', h: 10 }])).toBe(null)
+    expect(quotaDrop(seen, [{ account: 'a', h: 40 }, { account: 'b', h: 50 }])).toBe(null)
+    expect(quotaDrop(seen, [{ account: 'a', h: 12 }, { account: 'b', h: 50 }])).toBe('a')
+    expect(quotaDrop(seen, [{ account: 'a', h: 8 }, { account: 'b', h: 50 }])).toBe(null)
+  })
+  it('sends reactions to listeners', () => {
+    const got: string[] = []
+    const off = onReact((r) => got.push(r.kind))
+    react('nod'); off(); react('present')
+    expect(got).toEqual(['nod'])
+  })
+  it('knows night hours and aims the eyes within bounds', () => {
+    expect(isNight(new Date(2026, 11, 10, 23))).toBe(true)
+    expect(isNight(new Date(2026, 11, 10, 6))).toBe(true)
+    expect(isNight(new Date(2026, 11, 10, 7))).toBe(false)
+    expect(lookAt(10000, 0, 0, 0).yaw).toBe(24)
+    expect(lookAt(0, -10000, 0, 0).pitch).toBe(-7)
   })
 })
