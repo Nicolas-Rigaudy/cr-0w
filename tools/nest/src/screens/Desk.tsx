@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import { deliveryOf, pendingOf, type Delivery, type Pending } from '../data/delivery'
 import { useConversation } from '../data/useConversation'
 import { DeliveryLine, useDeliveryClock } from '../ui/Delivery'
-import { accountsOf, agentSaid, dispatchOf, projectsOf, resumableOf, type Agent, type AskAnswer, type LiveReply, type Resumable } from '../data/live'
+import { accountsOf, agentNeeds, agentSaid, dispatchOf, projectsOf, resumableOf, type Agent, type AskAnswer, type LiveReply, type Resumable } from '../data/live'
 import { useSource, type Snapshot } from '../data/useData'
 import { ago, time, title } from '../format'
 import type { InboxVerb, Mission } from '../data/types'
@@ -569,17 +569,26 @@ const paceOf = (a: Agent): Pace => {
 }
 
 // Kind icon of a unit; data-tag carries its text tag for themes that show tags (gundam).
-function Ki({ w, size }: { w: WorkItem; size?: number }) {
+function Ki({ w, size, need }: { w: WorkItem; size?: number; need?: string }) {
   const t = deskTag(w)
-  return <span className={`ki ${t.tone === 'f' ? stateClass('failed') : stateClass(w.state)}`} data-tag={t.tag} data-tone={t.tone}><KindIcon kind={w.kind} size={size} /></span>
+  return (
+    <span key={need} className={`ki ${t.tone === 'f' ? stateClass('failed') : stateClass(w.state)}${need ? ' mx-need' : ''}`} data-tag={t.tag} data-tone={t.tone}>
+      <KindIcon kind={w.kind} size={size} />
+      {need && <span className="mx-dkb" aria-hidden><i className="mx-b-ring" /><i className="mx-b-ring mx-b-r2" /><i className="mx-b-br mx-tl" /><i className="mx-b-br mx-tr" /><i className="mx-b-br mx-bl" /><i className="mx-b-br mx-br" /></span>}
+    </span>
+  )
 }
+
+// C1 beacon (item_405): a row that needs you rings once, then holds a glow. The key is the open prompt,
+// so a new ask rings again.
+const needKey = (a?: Agent) => (a && agentNeeds(a) && motionOn() ? `n:${a.prompt?.id ?? a.state ?? ''}` : undefined)
 
 function Unit({ d, w, child }: { d: D; w: WorkItem; child?: boolean }) {
   const on = d.unit?.id === w.id
   const a = agentOf(w, d.agents)
   return (
     <button type="button" className={`mrow unit ${w.state}${child ? ' child' : ''}${on ? ' on' : ''}`} aria-current={on || undefined} onClick={() => d.choose(w)}>
-      <Ki w={w} />
+      <Ki w={w} need={needKey(a)} />
       <span className="ti"><b>{w.title}</b><span className="sub">{w.project}{w.why && <><Sep />{w.why}</>}</span></span>
       <span className="st">{a?.state === 'working' && motionOn() && <Pulse pace={paceOf(a)} still={false} />}{workWhen(w, d.snap.now)}</span>
     </button>
