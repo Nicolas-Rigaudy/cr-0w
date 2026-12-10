@@ -571,10 +571,13 @@ const paceOf = (a: Agent): Pace => {
 // Kind icon of a unit; data-tag carries its text tag for themes that show tags (gundam).
 function Ki({ w, size, need }: { w: WorkItem; size?: number; need?: string }) {
   const t = deskTag(w)
+  const ki = <span className={`ki ${t.tone === 'f' ? stateClass('failed') : stateClass(w.state)}`} data-tag={t.tag} data-tone={t.tone}><KindIcon kind={w.kind} size={size} /></span>
+  if (!need) return ki
+  // The beacon sits beside the badge, not in it: a theme's clipped badge would cut it.
   return (
-    <span key={need} className={`ki ${t.tone === 'f' ? stateClass('failed') : stateClass(w.state)}${need ? ' mx-need' : ''}`} data-tag={t.tag} data-tone={t.tone}>
-      <KindIcon kind={w.kind} size={size} />
-      {need && <span className="mx-dkb" aria-hidden><i className="mx-b-ring" /><i className="mx-b-ring mx-b-r2" /><i className="mx-b-br mx-tl" /><i className="mx-b-br mx-tr" /><i className="mx-b-br mx-bl" /><i className="mx-b-br mx-br" /></span>}
+    <span key={need} className="mx-need">
+      {ki}
+      <span className="mx-dkb" aria-hidden><i className="mx-b-ring" /><i className="mx-b-ring mx-b-r2" /><i className="mx-b-br mx-tl" /><i className="mx-b-br mx-tr" /><i className="mx-b-br mx-bl" /><i className="mx-b-br mx-br" /></span>
     </span>
   )
 }

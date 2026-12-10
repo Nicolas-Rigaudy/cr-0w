@@ -380,22 +380,24 @@
 .mrow .st .mx-pulse { margin-right: 6px; vertical-align: middle; }
 
 /* Desk C1 beacon (item_405): one ring around the row's badge, then a held glow. Gundam locks its
-   corner brackets instead. */
-.ki.mx-need { position: relative; animation: mx-dk-glow 2.4s ease-out both; }
-.mx-dkb { position: absolute; inset: -4px; pointer-events: none; border-radius: inherit; }
+   corner brackets instead. The wrapper holds the beacon outside the badge's own clip. */
+.mx-need { position: relative; display: inline-flex; flex: none; align-self: center; }
+.mx-need > .ki { animation: mx-dk-glow 2.4s ease-out both; }
+.mx-dkb { position: absolute; inset: -4px; pointer-events: none; }
 .mx-dkb i { position: absolute; }
-.ki .mx-dkb .mx-b-ring { inset: 4px; border-radius: inherit; animation: mx-dk-ring 2s ease-out both; }
-.ki .mx-dkb .mx-b-r2 { animation-delay: .6s; }
+.mx-need .mx-dkb .mx-b-ring { inset: 4px; border-radius: 6px; animation: mx-dk-ring 2s ease-out both; }
+.mx-need .mx-dkb .mx-b-r2 { animation-delay: .6s; }
 .mx-dkb .mx-b-br { width: 6px; height: 6px; }
 @keyframes mx-dk-ring { from { inset: 3px; opacity: .9; } to { inset: -8px; opacity: 0; } }
 @keyframes mx-dk-glow { from { box-shadow: 0 0 0 transparent; } to { box-shadow: 0 0 10px color-mix(in srgb, var(--c-n-fill, var(--c-n)) 55%, transparent); } }
 @scope ([data-theme='cyber']) to ([data-theme]:not([data-theme='cyber'])) {
-  :scope .ki .mx-dkb .mx-b-ring { border-radius: 0; transform: none; animation: mx-dk-ring 1.4s ease-out both; }
-  :scope .ki .mx-dkb .mx-b-r2 { display: block; animation-delay: .4s; }
+  :scope .mx-need > .ki { animation: none; filter: drop-shadow(0 0 5px var(--c-n-fill, var(--c-n))); }
+  :scope .mx-need .mx-dkb .mx-b-ring { border-radius: 0; transform: none; animation: mx-dk-ring 1.4s ease-out both; }
+  :scope .mx-need .mx-dkb .mx-b-r2 { display: block; animation-delay: .4s; }
 }
 @scope ([data-theme='gundam']) to ([data-theme]:not([data-theme='gundam'])) {
-  :scope .ki.mx-need { animation: none; }
-  :scope .ki .mx-dkb .mx-b-ring { display: none; }
-  :scope .mx-dkb .mx-b-br { animation: mx-dk-lock .9s cubic-bezier(.55, 0, .12, 1.22) both; }
+  :scope .mx-need > .ki { animation: none; }
+  :scope .mx-need .mx-dkb .mx-b-ring { display: none; }
+  :scope .mx-need .mx-dkb .mx-b-br { animation: mx-dk-lock .9s cubic-bezier(.55, 0, .12, 1.22) both; }
 }
 @keyframes mx-dk-lock { from { transform: translate(var(--dx), var(--dy)); opacity: .3; } to { transform: none; opacity: 1; } }
