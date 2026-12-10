@@ -63,3 +63,15 @@
 
 # Notes 2026-12-09
 - Desk live build v1 rejected and taken off main (kept on branch `desk-live-v1`). Restart under the motion design system (item_404): shared page motion first, then shared primitives, then Desk-specific effects one by one on a preview, live only after OK.
+
+# Build plan 2026-12-10 (owner approved the Desk map ask 20261209-151554-660734, A8 ask 20261209-154231-c86b9f, roaming head ask 20261210-084558-a38b30)
+One commit per effect, all under the calm setting (off for no-motion). Live after each step; one recording ask at the end.
+1. B1 pulse dot: a Moving row's status badge breathes while `state=working`; stops on idle. Signal: Agent.state.
+2. C1 beacon: a row that needs you (agentNeeds) sends one slow ring, then holds a steady glow; replays only when the prompt id changes.
+3. G1/G2 outcome: a row whose state turns done or failed flashes once green or red, then settles.
+4. E1 quota meter: header account meters ease to the new value instead of jumping.
+5. D1 ticker: header counters (Ops, Inbox badges) roll to the new number.
+6. A8 fold row: in the chat transcript, a working session shows an open `.tf` row titled verb + file from last_action, with the agent scene inline on the chat background (no card); it leaves on idle.
+7. I1 wires: a wire down the right edge of the list links a parent session to the children it opened (`children` section, item_411); a packet runs along it on each child event.
+8. Roaming head (rail folded): the real GL head mounted at body level, nothing behind it (no backing, glow or shadow). It flies to each new event and acts it out: failed run = fail face and brace, MR or ask needing you = points + ask tilt, Inbox ask = points at Inbox. Ring on the target row, no text. Hover = think, click = wave and open the rail chat. Parks bottom right. Mock: tools/nest/.tmp/roam2-mock.mjs, vault desk-plan/hero-fold/roam3.webp.
+Deferred (no signal yet): E2 context bar waits on item_297 (context tokens per session). A7c radar waits on a subagent count per session (not recorded today).
