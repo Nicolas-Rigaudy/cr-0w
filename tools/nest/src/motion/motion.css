@@ -413,3 +413,10 @@
 @scope ([data-theme='cyber']) to ([data-theme]:not([data-theme='cyber'])) {
   :scope .dk .mrow.mx-flash-ok, :scope .dk .mrow.mx-flash-fail { animation: mx-dk-flash 1.6s ease-out, mx-flick .5s steps(1); }
 }
+
+/* ---- Desk E1: header quota meters ease to the new value instead of jumping ---- */
+[data-motion='preview'] .acct .gb i { transition: width .9s cubic-bezier(.2, .8, .2, 1), background-color .4s; }
+/* gundam: the 12 cells light (or go dark) one after another on the servo */
+[data-motion='preview'][data-theme='gundam'] .acct .gb i { transition: width 1.1s steps(12, end), background-color .2s steps(1); }
+/* cyber: a quick snap */
+[data-motion='preview'][data-theme='cyber'] .acct .gb i { transition: width .5s cubic-bezier(.8, 0, .2, 1), background-color .2s steps(1); }
