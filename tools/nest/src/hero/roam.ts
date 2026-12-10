@@ -31,3 +31,19 @@ export function restFor(moving: Box | null, vw: number, vh: number, w: number, h
 
 // Where it looks when it arrives: toward the target, from the head's side.
 export const lookFor = (kind: CueKind) => (kind === 'inbox' ? { yaw: -8, pitch: -7 } : { yaw: -24, pitch: 2 })
+
+// The rail strip is the head's home: it comes out of it and goes back into it.
+export function dockFor(strip: Box, w: number): Spot {
+  return { x: strip.left + strip.width / 2 - w / 2, y: strip.top + 8 }
+}
+
+// Opening the rail lets the roaming head fly home first; without a head it opens at once.
+let leaver: ((done: () => void) => void) | null = null
+export function onLeave(f: (done: () => void) => void) {
+  leaver = f
+  return () => { if (leaver === f) leaver = null }
+}
+export function leave(done: () => void) {
+  if (leaver) leaver(done)
+  else done()
+}

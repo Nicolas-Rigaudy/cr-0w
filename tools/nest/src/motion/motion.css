@@ -449,7 +449,7 @@
 }
 
 /* Roaming head (item_405 step 8): the live head on the page with the rail folded, nothing behind it. */
-.mx-roam { position: fixed; left: 0; top: 0; width: 180px; z-index: 200; cursor: pointer; opacity: 0; transition: opacity .35s }
+.mx-roam { position: fixed; left: 0; top: 0; width: 180px; z-index: 200; cursor: pointer; opacity: 0; transform-origin: 50% 0 }
 [data-mode='dark'] .mx-roam { --head-ink: 2.4; --head-bloom: 1.2; --head-shell-lo: #45454e; --head-trim-lo: #3a3a42; --head-glass: #33374a }
 .mx-roam.on { opacity: 1 }
 .mx-roam canvas { position: absolute; top: 0; pointer-events: none }

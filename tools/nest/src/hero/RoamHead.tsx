@@ -4,12 +4,12 @@ import { createHead, liveHeadOk, type HeadGL } from './gl/head'
 import { cssColour, readHeadPalette } from './gl/palette'
 import { CHARACTER, faceOf, HeadCtl, type Look } from './headCtl'
 import { watchActive } from './active'
-import { lookFor, onCue, restFor, stopFor, type Cue, type Spot } from './roam'
+import { dockFor, leave, lookFor, onCue, onLeave, restFor, stopFor, type Cue, type Spot } from './roam'
 import type { Mood } from './model'
 
 type RGB = [number, number, number]
 const W = 180, COLS = 236, FONT_PER_CW = 6.65 / 4
-const FLY_MS = 1500, HOLD_MS = 3600, BACK_MS = 1600, IDLE_MS = 50, BUSY_MS = 16, REST_CHECK_MS = 3000
+const APPEAR_MS = 1100, LEAVE_MS = 800, SMALL = 0.2, FLY_MS = 1500, HOLD_MS = 3600, BACK_MS = 1600, IDLE_MS = 50, BUSY_MS = 16, REST_CHECK_MS = 3000
 const cssRgb = (name: string, fb: RGB): RGB => cssColour(getComputedStyle(document.documentElement).getPropertyValue(name), fb)
 const ease = (k: number) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2)
 
@@ -20,10 +20,17 @@ function restSpot(h: number): Spot {
   return restFor(live, innerWidth, innerHeight, W, h)
 }
 
+// Home: the folded rail strip it comes out of and goes back into.
+function dockSpot(): Spot {
+  const st = document.querySelector('.b-rail.folded .rl-strip')
+  return st ? dockFor(st.getBoundingClientRect(), W) : { x: innerWidth - W / 2, y: 64 }
+}
+
 // Roaming head (item_405 step 8, ask 20261210-084558-a38b30): with the rail folded, the live GL
 // head sits on the page with nothing behind it. A cue flies it to the row or link it is about,
 // with the matching gesture, and rings the target; then it goes back to rest. Hover makes it
-// think; a click waves and opens the rail chat.
+// think; a click waves, flies home into the rail strip and opens the chat. It comes out of the
+// strip when the rail folds and goes back into it when the rail opens.
 export function RoamHead({ mood, working, open }: { mood: Mood; working: boolean; open: () => void }) {
   const box = useRef<HTMLDivElement>(null)
   const cv = useRef<HTMLCanvasElement>(null)
@@ -47,17 +54,18 @@ export function RoamHead({ mood, working, open }: { mood: Mood; working: boolean
     setOn(true)
 
     // Flight: from, to, start, length. A queue holds cues that land mid-flight.
-    let pos = restSpot(H), from = pos, to = pos, ts = 0, dur = 1
+    let pos = dockSpot(), from = pos, to = pos, ts = 0, dur = 1, sc = SMALL, scFrom = sc, scTo = sc
     let look: Look | undefined, face: 'fail' | undefined, busyUntil = 0
-    const queue: Cue[] = []
-    const go = (s: Spot, ms: number) => { from = pos; to = s; ts = performance.now(); dur = ms }
+    const queue: Cue[] = [], timers: number[] = []
+    const go = (s: Spot, ms: number, size = 1) => { from = pos; to = s; ts = performance.now(); dur = ms; scFrom = sc; scTo = size }
+    const later = (f: () => void, ms: number) => { timers.push(window.setTimeout(f, ms)) }
     const hush = () => rg.classList.remove('on')
     const visit = (q: Cue) => {
       const t = performance.now()
       busyUntil = t + FLY_MS + HOLD_MS
       hush(); look = undefined; face = undefined
       go(stopFor(q.kind, q.el.getBoundingClientRect(), W, H), FLY_MS)
-      setTimeout(() => {
+      later(() => {
         const r = q.el.getBoundingClientRect(), now = performance.now()
         Object.assign(rg.style, { left: `${r.left - 3}px`, top: `${r.top - 3}px`, width: `${r.width + 6}px`, height: `${r.height + 6}px` })
         rg.className = `mx-ring on${q.kind === 'fail' ? ' f' : ''}`
@@ -65,7 +73,7 @@ export function RoamHead({ mood, working, open }: { mood: Mood; working: boolean
         if (q.kind === 'fail') face = 'fail'
         else { ctl.present(now); ctl.ask(now) }
       }, FLY_MS)
-      setTimeout(() => {
+      later(() => {
         hush(); look = undefined; face = undefined
         const next = queue.shift()
         if (next) visit(next)
@@ -73,6 +81,14 @@ export function RoamHead({ mood, working, open }: { mood: Mood; working: boolean
       }, FLY_MS + HOLD_MS)
       kick()
     }
+    // Out of the strip on mount; back into it before the rail opens.
+    go(restSpot(H), APPEAR_MS); busyUntil = performance.now() + APPEAR_MS
+    const offLeave = onLeave((done) => {
+      timers.forEach(clearTimeout); timers.length = 0; queue.length = 0
+      hush(); look = undefined; face = undefined; busyUntil = Infinity
+      go(dockSpot(), LEAVE_MS, SMALL); kick()
+      window.setTimeout(done, LEAVE_MS)
+    })
     const off = onCue((q) => {
       if (performance.now() < busyUntil) { if (queue.length < 3) queue.push(q); return }
       visit(q)
@@ -90,8 +106,10 @@ export function RoamHead({ mood, working, open }: { mood: Mood; working: boolean
       if (!gl || gl.lost()) return false
       const k = Math.min(1, (t - ts) / dur), e = ease(k), flying = k < 1
       pos = { x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e }
+      sc = scFrom + (scTo - scFrom) * e
       const arc = Math.sin(Math.PI * e) * -36, bob = Math.sin((t - t0) / 650) * 3
-      el.style.transform = `translate(${pos.x}px, ${pos.y + arc + bob}px)`
+      el.style.transform = `translate(${pos.x}px, ${pos.y + arc + bob}px) scale(${sc})`
+      el.style.opacity = String(Math.min(1, (sc - SMALL) / 0.4))
       const s = cur.current
       if (s.click !== seenClick) { seenClick = s.click; ctl.wave(t) }
       const dt = last ? Math.min(t - last, 100) : 16
@@ -125,7 +143,7 @@ export function RoamHead({ mood, working, open }: { mood: Mood; working: boolean
     })
     kick()
     return () => {
-      off(); clearInterval(watch); mo.disconnect(); act.stop()
+      off(); offLeave(); timers.forEach(clearTimeout); clearInterval(watch); mo.disconnect(); act.stop()
       cancelAnimationFrame(raf); clearTimeout(timer)
       gl?.dispose(); gl = null
       setOn(false)
@@ -135,7 +153,7 @@ export function RoamHead({ mood, working, open }: { mood: Mood; working: boolean
   const click = () => {
     cur.current.click++
     cur.current.hover = false
-    setTimeout(() => cur.current.open(), 800)
+    setTimeout(() => leave(cur.current.open), 600)
   }
   return createPortal(
     <>

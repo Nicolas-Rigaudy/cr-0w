@@ -26,3 +26,22 @@ describe('roaming head cues', () => {
     expect(restFor(null, 1440, 900, 100, 80)).toEqual({ x: 1332, y: 760 })
   })
 })
+
+describe('dock and leave', () => {
+  it('docks centred on the strip', async () => {
+    const { dockFor } = await import('./roam')
+    expect(dockFor({ left: 1400, top: 56, right: 1440, bottom: 900, width: 40, height: 844 }, 180)).toEqual({ x: 1330, y: 64 })
+  })
+  it('leaves at once without a head, through the head otherwise', async () => {
+    const { leave, onLeave } = await import('./roam')
+    let n = 0
+    leave(() => n++)
+    expect(n).toBe(1)
+    const off = onLeave((done) => { n += 10; done() })
+    leave(() => n++)
+    expect(n).toBe(12)
+    off()
+    leave(() => n++)
+    expect(n).toBe(13)
+  })
+})
