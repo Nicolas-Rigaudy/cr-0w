@@ -6,7 +6,7 @@ import { accountsOf } from '../data/live'
 import type { InboxItem } from '../data/types'
 import { useButler } from '../data/useButler'
 import { useSource, type Snapshot } from '../data/useData'
-import { ChildThread, InboxAskMsg, SupervisorThread, ThreadList, useThreadPick, YouMsg } from './FrontDesk'
+import { InboxAskMsg, SupervisorThread, ThreadList, useThreadPick, YouMsg } from './FrontDesk'
 import { time } from '../format'
 import { heroLiveOf, heroModel, type HeroModel } from '../hero/model'
 import { RailHead } from '../hero/RailHead'
@@ -180,17 +180,17 @@ function ClearChat({ clear, empty }: { clear: () => Promise<void>; empty: boolea
 
 // The conversation and its input (the rail body). Framed (Home): a titled panel with Clear in
 // its header; otherwise Clear sits in the account row. Above it, the thread list (item_415):
-// CR-0W first, the supervisor, then each live child; shown once there is more than CR-0W.
+// CR-0W first, then the supervisor; shown once there is more than CR-0W.
 export function ButlerChat(p: { snap: Snapshot; fold?: () => void; close?: () => void; framed?: boolean }) {
   const src = useSource()
-  const threads = useMemo(() => threadsOf(p.snap.sections.children, !!src.supervisor), [p.snap.sections.children, src.supervisor])
+  const threads = useMemo(() => threadsOf(!!src.supervisor), [src.supervisor])
   const [at, pick] = useThreadPick(threads)
   const list = threads.length > 1 ? <ThreadList threads={threads} at={at} pick={pick} /> : null
   if (at.kind === 'butler') return <ButlerThread {...p} list={list} />
   const body = (
     <>
       {list}
-      {at.kind === 'supervisor' ? <SupervisorThread key="supervisor" /> : <ChildThread key={at.id} t={at} />}
+      <SupervisorThread key="supervisor" />
     </>
   )
   if (!p.framed) return body

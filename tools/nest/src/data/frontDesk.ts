@@ -1,45 +1,16 @@
 // Butler is the front desk for the supervisor (item_415). The Butler chat lists one thread per
-// conversation: Butler first, then the supervisor (GET /api/supervisor, POST /api/supervisor/say),
-// then each live child of the shared registry (the children section, bin/crow_children.py).
-// A child thread reads the session conversation and replies with the owner's own words.
+// conversation: CR-0W first, then the supervisor (GET /api/supervisor, POST /api/supervisor/say).
 
 import type { ButlerApi, ButlerMsg, ButlerView, InboxAsk } from './butler'
-import type { SectionBody } from './types'
 
-export type Thread =
-  | { kind: 'butler' }
-  | { kind: 'supervisor' }
-  | { kind: 'child'; id: string; pid: number; name: string; title: string; state: string }
+export type Thread = { kind: 'butler' } | { kind: 'supervisor' }
 
-export const threadKey = (t: Thread) => (t.kind === 'child' ? `child:${t.id}` : t.kind)
+export const threadKey = (t: Thread) => t.kind
 
-interface RegistryChild {
-  id?: string
-  kind?: string
-  project?: string
-  task?: string
-  state?: string
-  live?: boolean
-  launch_pid?: number
-}
-
-// The live children with a launch to read: newest first, as the registry lists them. Two children
-// of one project carry their id so the names stay apart.
-export function childThreads(section: SectionBody | undefined): Thread[] {
-  const kids = ((section?.data as { children?: RegistryChild[] } | undefined)?.children ?? [])
-    .filter((c) => c.live && c.id && typeof c.launch_pid === 'number' && c.launch_pid > 0)
-  const count = new Map<string, number>()
-  for (const c of kids) count.set(c.project ?? '', (count.get(c.project ?? '') ?? 0) + 1)
-  return kids.map((c) => {
-    const base = c.project || c.id!
-    const name = (count.get(c.project ?? '') ?? 0) > 1 ? `${base} ${c.id}` : base
-    return { kind: 'child', id: c.id!, pid: c.launch_pid!, name, title: c.task ?? '', state: c.state ?? '' }
-  })
-}
-
-// The threads in sidebar order: Butler always first, the supervisor when the core has one.
-export function threadsOf(children: SectionBody | undefined, supervisor: boolean): Thread[] {
-  return [{ kind: 'butler' }, ...(supervisor ? [{ kind: 'supervisor' } as Thread] : []), ...childThreads(children)]
+// The threads in sidebar order: CR-0W always first, the supervisor when the core has one.
+// Child sessions stay on the Desk, never in the chat.
+export function threadsOf(supervisor: boolean): Thread[] {
+  return [{ kind: 'butler' }, ...(supervisor ? [{ kind: 'supervisor' } as Thread] : [])]
 }
 
 const LABEL_MAX = 64

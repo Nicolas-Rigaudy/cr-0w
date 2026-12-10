@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { agentLine, apiSupervisor, askButtons, childThreads, threadKey, threadsOf } from './frontDesk'
-import type { SectionBody } from './types'
+import { agentLine, apiSupervisor, askButtons, threadKey, threadsOf } from './frontDesk'
 
-const section = (children: unknown[]) => ({ data: { schema: 1, live: children.length, children } }) as unknown as SectionBody
 
 describe('agentLine', () => {
   it('reads the channel from attribute', () => {
@@ -32,19 +30,9 @@ describe('askButtons', () => {
 })
 
 describe('threads', () => {
-  const kids = section([
-    { id: 'k1', project: 'nest', task: 'theme', state: 'waiting', live: true, launch_pid: 11 },
-    { id: 'k2', project: 'nest', task: 'home', state: 'working', live: true, launch_pid: 12 },
-    { id: 'k3', project: 'lambda', live: true, launch_pid: 13 },
-    { id: 'k4', project: 'gone', live: false, launch_pid: 14 },
-    { id: 'k5', project: 'nopid', live: true },
-  ])
-  it('lists live children with a launch, names apart', () => {
-    expect(childThreads(kids).map((t) => t.kind === 'child' && t.name)).toEqual(['nest k1', 'nest k2', 'lambda'])
-  })
-  it('keeps Butler first, then the supervisor', () => {
-    expect(threadsOf(kids, true).map(threadKey)).toEqual(['butler', 'supervisor', 'child:k1', 'child:k2', 'child:k3'])
-    expect(threadsOf(undefined, false).map(threadKey)).toEqual(['butler'])
+  it('keeps CR-0W first, then the supervisor, and no child', () => {
+    expect(threadsOf(true).map(threadKey)).toEqual(['butler', 'supervisor'])
+    expect(threadsOf(false).map(threadKey)).toEqual(['butler'])
   })
 })
 
