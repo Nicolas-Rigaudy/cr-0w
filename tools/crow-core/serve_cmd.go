@@ -64,6 +64,7 @@ func serve(env mission.Env, cfg config.Config, stdout io.Writer) error {
 	srv := api.New(api.Options{
 		OwnerTouch: ownerTouch,
 		Butler:     bm,
+		Supervisor: sm, // nil when the supervisor is off
 		Env:        env,
 		Owner:      owner,
 		Nest:       cfg.Serve.Nest,
@@ -107,8 +108,9 @@ func serve(env mission.Env, cfg config.Config, stdout io.Writer) error {
 	fmt.Fprintf(stdout, "crow-core serve: http://%s (owner %s, or the `crow core url` link), unix %s, nest %s\n",
 		tcp.Addr(), orNone(owner()), cfg.Serve.Socket, orNone(cfg.Serve.Nest))
 	go srv.Run(bg)
-	go srv.WatchButler(bg) // notices of the work the butler started (item_255)
-	var feed func() error  // the hub event feed after every tick (item_337)
+	// Butler announces the supervisor's asks once; the supervisor watches runs (item_415).
+	go srv.AnnounceAsks(bg, 20*time.Second)
+	var feed func() error // the hub event feed after every tick (item_337)
 	if hf, err := newHubFeed(cfg.Home, os.Getenv); err != nil {
 		log.Printf("hub feed off: %v", err)
 	} else if !hubFeedOff(os.Getenv) {

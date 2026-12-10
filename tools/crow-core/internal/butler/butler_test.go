@@ -272,9 +272,8 @@ done
 	}
 }
 
-// item_255: a start tool's result adds a watch; a notice is a note plus a turn queued
-// behind the running one; a final state drops the watch, a question keeps it.
-func TestStartedWorkIsWatchedAndNoticesQueue(t *testing.T) {
+// item_415 AC3: work the butler starts is not watched; the supervisor owns run notices.
+func TestStartedWorkIsNotWatched(t *testing.T) {
 	var calls []launch
 	m := manager(t, fake(t, `[]`), &calls)
 	defer m.Close()
@@ -282,63 +281,43 @@ func TestStartedWorkIsWatchedAndNoticesQueue(t *testing.T) {
 		t.Fatal(err)
 	}
 	wait(t, m, "main", func(v View) bool { return len(crow(v)) == 1 && !v.Busy })
-	w := m.Watching()["main"]
-	if _, ok := w["mission:20261118-review-api-412"]; !ok || len(w) != 1 {
-		t.Fatalf("watch %+v", w)
-	}
-	c, _ := m.get("main")
-	c.mu.Lock()
-	c.meta.Watch["run:abcd1234"] = Watch{Added: "2026-12-01T10:00:00Z", State: "working"}
-	c.meta.Watch["run:eeee0000"] = Watch{Added: "2026-12-01T10:00:00Z", State: "working"}
-	c.mu.Unlock()
-
-	if _, err := m.Say("main", "slow one", "nest", ""); err != nil {
-		t.Fatal(err)
-	}
-	err := m.Update("main", nil, nil, []Notice{
-		{ID: "run:abcd1234", State: "done", Text: "run abcd1234 · api: done"},
-		{ID: "run:eeee0000", State: "needs", Text: "run eeee0000 · api: waits on you (asks Bash)"},
-	})
+	b, err := os.ReadFile(filepath.Join(m.o.Dir, "main", "meta.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	v := wait(t, m, "main", func(v View) bool { return len(crow(v)) == 3 && !v.Busy })
-	r := crow(v)
-	if !strings.Contains(r[1].Text, "slow one") || !strings.Contains(r[2].Text, "[core · notice] Work you started changed state") {
-		t.Fatalf("the notice runs after the owner's turn: %+v", r)
-	}
-	var note *Msg
-	for i := range v.Messages {
-		if v.Messages[i].Role == "note" {
-			note = &v.Messages[i]
-		}
-	}
-	if note == nil || note.Text != "run abcd1234 · api: done\nrun eeee0000 · api: waits on you (asks Bash)" {
-		t.Fatalf("note %+v", note)
-	}
-	w = m.Watching()["main"]
-	if _, ok := w["run:abcd1234"]; ok {
-		t.Fatalf("a done run stays watched: %+v", w)
-	}
-	if w["run:eeee0000"].State != "needs" {
-		t.Fatalf("a waiting run keeps its watch: %+v", w)
+	if strings.Contains(string(b), "watch") {
+		t.Fatalf("meta keeps a watch: %s", b)
 	}
 }
 
-func TestStartedIDs(t *testing.T) {
-	for in, want := range map[string]string{
-		`{"ok":true,"run_id":"57625bae40774400a8fab46ec5c9341f"}`:       "run:57625bae40774400a8fab46ec5c9341f",
-		"dispatched f7c1c40d  lambda  apply-251  run on rk1\nNEXT: ...": "run:f7c1c40d",
-		`{"id":"20261201-build-godot-es-6c0861c3da","state":"queued"}`:  "mission:20261201-build-godot-es-6c0861c3da",
-		`brief: run 57625bae done`:                                      "",
-	} {
-		if got := strings.Join(startedIDs(in), ","); got != want {
-			t.Errorf("%q: %q, want %q", in, got, want)
-		}
+// item_415 AC2: a supervisor ask is announced once, as one "ask" message, and the model
+// gets no turn for it.
+func TestAnnounceOnce(t *testing.T) {
+	var calls []launch
+	m := manager(t, fake(t, `[]`), &calls)
+	defer m.Close()
+	small := InboxAsk{ID: "a1", Child: "h-1", Question: "Rebase or merge?", Options: []string{"Rebase", "Merge"}, Recommend: 1}
+	big := InboxAsk{ID: "a2", Child: "h-2", Question: "Pick a board", Big: true}
+	if n, err := m.Announce("main", []InboxAsk{small, big}); err != nil || n != 2 {
+		t.Fatalf("first pass: %d %v", n, err)
 	}
-	if !startsWork("Bash", []byte(`{"command":"crow dispatch godot setup --prompt-file /tmp/p.md"}`)) ||
-		startsWork("Bash", []byte(`{"command":"crow runs"}`)) || !startsWork("mcp__core__dispatch_run", nil) ||
-		startsWork("mcp__core__brief", nil) {
-		t.Error("startsWork")
+	if n, _ := m.Announce("main", []InboxAsk{small, big}); n != 0 {
+		t.Fatalf("announced again: %d", n)
+	}
+	v, _ := m.Get("main", 0)
+	if len(v.Messages) != 2 || v.Busy || len(calls) != 0 {
+		t.Fatalf("view %+v, calls %+v", v, calls)
+	}
+	a := v.Messages[0]
+	if a.Role != "ask" || a.Ask == nil || a.Ask.ID != "a1" || a.Text != "h-1: Rebase or merge?" || len(a.Chips) != 0 {
+		t.Fatalf("small ask %+v", a)
+	}
+	if b := v.Messages[1]; b.Ask == nil || !b.Ask.Big || len(b.Chips) != 1 || b.Chips[0].Href != "/inbox" {
+		t.Fatalf("big ask %+v", b)
+	}
+	// a fresh manager over the same dir keeps the announced ids
+	m2 := New(m.o)
+	if n, _ := m2.Announce("main", []InboxAsk{small}); n != 0 {
+		t.Fatalf("announced again after a restart: %d", n)
 	}
 }

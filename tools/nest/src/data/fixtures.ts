@@ -44,6 +44,13 @@ const LIVE: LiveData = {
   ...stateLive, work: stateWork, mrs: stateMrs, reports: stateReports, jobs: stateJobs, portfolio: statePortfolio,
   today: { ...stateLive.today, week: stateWeek.week },
   checks: { ...stateLive.checks, rows: [...stateLive.checks.rows, ...stateWeek.checks] },
+  // item_415: two live children of the shared registry, each a thread in the Butler chat.
+  children: {
+    schema: 1, live: 2, children: [
+      { id: 'k-nest', kind: 'session', project: 'nest', task: 'build the home screen', state: 'waiting', live: true, launch_pid: 5151, account: 'work' },
+      { id: 'k-lambda', kind: 'session', project: 'lambda', task: 'fix timeout', state: 'working', live: true, launch_pid: 5252, account: 'work' },
+    ],
+  },
 }
 
 // In-memory live actions over the fixture sections: they check targets like core
@@ -454,6 +461,13 @@ const BUTLER_SEED: ButlerMsg[] = [
   { seq: 10, ts: '2026-11-09T14:40:00Z', role: 'you', text: 'what is left for today?', surface: 'nest' },
   { seq: 11, ts: '2026-11-09T14:40:00Z', role: 'crow', text: '**Three things this afternoon**\n\n1. The management weekly at 15:00, its prep is ready.\n2. Two reviews wait on you: `!226` and `!231`.\n3. Sprint planning prep is due at 17:30.\n\nThe reviews come first; both are small.', account: 'main',
     chips: [{ label: 'Open prep', href: '/agenda' }, { label: 'Open reviews', href: '/mrs' }] },
+  // item_415: supervisor asks announced once. A small one answers here, a big one opens the Inbox.
+  { seq: 12, ts: '2026-11-09T15:05:00Z', role: 'ask', text: 'k-nest: Which branch lands first: the home screen or the theme fix?',
+    ask: { id: '20261109-nest-merge-order', child: 'k-nest', project: 'nest', question: 'Which branch lands first: the home screen or the theme fix?',
+      options: ['Theme fix', 'Home screen', 'Hold both'], recommend: 2 } },
+  { seq: 13, ts: '2026-11-09T15:06:00Z', role: 'ask', text: 'k-nest: Desk: strip or Now block? Two layouts for the top of the Desk.',
+    ask: { id: '20261109-now-block', child: 'k-nest', project: 'cr-0w', question: 'Desk: strip or Now block? Two layouts for the top of the Desk.', options: ['Strip', 'Now block'], big: true },
+    chips: [{ label: 'Open inbox', href: '/inbox' }] },
 ]
 
 // A drawn stand-in for a mockup image: one hue per option, the file name as caption.
@@ -645,6 +659,7 @@ export function fixtureSource(missions: Mission[] = MISSIONS, inbox: InboxItem[]
     actions,
     now: () => now,
     butler: fixtureButler(now, BUTLER_SEED),
+    supervisor: fixtureButler(now),
     brief: fixtureBrief(now),
     settings: fixtureSettings(now, FIXTURE_KNOWN, { theme: keptTheme() }),
     ...(bricks && {

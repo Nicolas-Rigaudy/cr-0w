@@ -55,6 +55,9 @@ type Options struct {
 	StateDir  string                   // machine state dir (local/state): AFK jobs for ops; empty skips them
 	Rituals   string                   // saved ritual outputs (bin/crow-ritual, item_364); empty serves none
 	Butler    *butler.Manager          // butler chat (item_176); nil disables it
+	// Supervisor is the supervisor's conversation, read and replied to from the Butler
+	// sidebar (item_415); nil disables /api/supervisor.
+	Supervisor *butler.Manager
 	Modules   func() (*Modules, error) // brick switches (item_237); nil gates nothing
 	Home      string                   // CROW_HOME, passed to brick action scripts
 	Engine    string                   // CROW_ENGINE, holds the engine bin/
@@ -83,7 +86,6 @@ type Server struct {
 	// tickNow runs a tick now (start now); nil when serve runs no tick.
 	tickNow func()
 	build   builder         // Nest rebuilds (build.go)
-	watch   watcher         // butler notices (butler_watch.go)
 	closed  *closedSessions // sessions that left the scan, done for a day (closed.go)
 	forge   forgeCache      // forge part of the review screen per MR (review_cache.go)
 }
@@ -156,6 +158,7 @@ func (s *Server) Handler(trusted bool) http.Handler {
 	s.routeConversation(mux)
 	s.routeTerminal(mux)
 	s.routeButler(mux)
+	s.routeFrontDesk(mux)
 	s.routeModules(mux)
 	s.routeReview(mux)
 	s.routeItems(mux)

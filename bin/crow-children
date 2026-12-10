@@ -11,6 +11,9 @@ Usage:
                     [--id ID] [--mission M] [--logics REF]
                                             record a child; prints its id (crow handoff, crow-runs dispatch)
   crow-children event --id ID --text T      record an instruction sent to a child (its last_event)
+  crow-children send --id ID --text T --from LABEL [--json]
+                                            message a live child as an agent (cdx send --from LABEL)
+                                            and record it; the child reads no owner approval in it
   crow-children admit --account A [--used-pct N]
                                             launch admission (item_413): exit 0 when a child may start,
                                             75 with the reason when it must queue
@@ -47,8 +50,10 @@ def main(argv):
         argv, rest = argv[:i], argv[i + 1:]
     ap = argparse.ArgumentParser(prog="crow-children", description="Child sessions and runs of every chat.")
     ap.add_argument("cmd", nargs="?", default="list",
-                    choices=["list", "json", "refresh", "add", "drop", "event", "admit", "enqueue", "queue", "drain"])
+                    choices=["list", "json", "refresh", "add", "drop", "event", "send", "admit", "enqueue", "queue",
+                             "drain"])
     ap.add_argument("--text", default="")
+    ap.add_argument("--from", dest="label", default="")
     ap.add_argument("--why", default="")
     ap.add_argument("--used-pct", type=float)
     ap.add_argument("--all", action="store_true")
@@ -80,6 +85,16 @@ def main(argv):
             ap.error("event needs --id and --text")
         ok = cc.note_event(a.id, a.text)
         print(json.dumps({"ok": ok}))
+        return 0 if ok else 1
+    if a.cmd == "send":
+        if not (a.id and a.text.strip() and a.label):
+            ap.error("send needs --id, --text and --from")
+        ok, msg = cc.send_to(a.id, a.text, a.label)
+        if a.json:
+            print(json.dumps({"ok": True, "message": msg} if ok else
+                             {"ok": False, "error": {"code": "send_failed", "message": msg}}))
+        else:
+            print(msg)
         return 0 if ok else 1
     if a.cmd == "admit":
         why = cc.admit(a.account, a.used_pct, cwd=a.cwd or None)

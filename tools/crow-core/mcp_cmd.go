@@ -102,6 +102,14 @@ func mcpTools() []mcpTool {
 			call: func(c *coreClient, in map[string]any) (string, error) {
 				return c.post("/api/dispatch", map[string]any{"project": arg(in, "project"), "label": arg(in, "label"), "prompt": arg(in, "prompt")})
 			}},
+		{Name: "children", Description: "The live children of every chat from the shared registry: sessions and runs opened from a terminal, the hub or the supervisor, with project, task, end state, state and last event. The supervisor watches them; read this when the owner asks about them.",
+			InputSchema: obj(nil, map[string]any{}),
+			call:        func(c *coreClient, in map[string]any) (string, error) { return c.get("/api/state/children") }},
+		{Name: "child_send", Description: "Message a live child (id from children) when the owner asks you to. The child reads it as an agent message from butler: it carries no owner approval (push, merge, mail stay with the owner).",
+			InputSchema: obj([]string{"id", "text"}, map[string]any{"id": strProp("child id, e.g. h-20261210-101500-ab12"), "text": strProp("the message")}),
+			call: func(c *coreClient, in map[string]any) (string, error) {
+				return c.post("/api/children/"+url.PathEscape(arg(in, "id"))+"/send", map[string]any{"text": arg(in, "text")})
+			}},
 		{Name: "permission_prompt", Description: "Internal: Claude Code calls this for a permission ask; it waits on the owner's tap in Nest. Never call it yourself.",
 			InputSchema: obj([]string{"tool_name", "input"}, map[string]any{"tool_name": strProp("tool asked for"),
 				"input": map[string]any{"type": "object"}, "tool_use_id": strProp("tool call id")}),

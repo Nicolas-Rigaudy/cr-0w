@@ -143,6 +143,36 @@ def test_drain_keeps_refused_launches_and_drops_the_rest(tmp_path):
     assert [e["id"] for e in cc.queued(st)] == [again["id"]]
 
 
+# item_415 AC1: the front desk messages a live child through its launch, labelled as an agent.
+def test_send_to_a_live_child_records_the_message(tmp_path, monkeypatch):
+    monkeypatch.delenv("CROW_CDX", raising=False)
+    st, calls = tmp_path / "state", []
+
+    class Done:
+        returncode, stdout, stderr = 0, "{}", ""
+
+    def fake(cmd, input=None, **_):
+        calls.append((cmd, input))
+        return Done()
+    cc.add("session", "demo", "t", account="acct", child_id="k1", state=st, launch_pid=4242)
+    ok, msg = cc.send_to("k1", "status?\nmore", "butler", state=st, run=fake)
+    assert ok and msg == "sent to k1"
+    assert calls == [(["cdx", "send", "acct", "--pid", "4242", "--from", "butler", "-", "--json"], "status?\nmore")]
+    assert cc.read(st)["children"]["k1"]["last_event"].startswith("butler: status? (")
+    assert cc.send_to("nope", "x", "butler", state=st, run=fake) == (False, "unknown child nope")
+    doc = cc.read(st)
+    doc["children"]["k1"]["live"] = False
+    cc.path(st).write_text(json.dumps(doc))
+    assert cc.send_to("k1", "x", "butler", state=st, run=fake) == (False, "child k1 is not live")
+    assert len(calls) == 1
+
+
+def test_cli_send_refuses_an_unknown_child(hub):
+    r = run(hub, "crow-children", "send", "--id", "nope", "--text", "hi", "--from", "butler", "--json")
+    assert r.returncode == 1
+    assert json.loads(r.stdout.strip().splitlines()[-1])["ok"] is False
+
+
 def test_cli_admit_enqueue_queue_and_event(hub):
     st = hub[0] / "local" / "state"
     for i in range(2):

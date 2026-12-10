@@ -1,6 +1,7 @@
 import { apiBrief } from './brief'
 import { gateAnswerOf, type CoreAsk } from './askAnswer'
 import { apiButler } from './butler'
+import { apiSupervisor } from './frontDesk'
 import { conversationPath, pageQuery, type ConversationPage } from './conversation'
 import type { Actions, CancelReply, ItemPrompt, LiveReply, MailThread, Screen } from './live'
 import type { Modules } from './modules'
@@ -302,6 +303,7 @@ export function apiSource(base = '/api', get: Fetch = (i, init) => fetch(i, init
     actions: apiActions(base, get),
     now: () => new Date(),
     butler: apiButler(base, get),
+    supervisor: apiSupervisor(base, get),
     brief: apiBrief(base, get),
     settings: apiSettings(base, get),
     poll: 5000,
