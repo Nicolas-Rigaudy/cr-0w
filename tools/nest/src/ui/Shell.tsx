@@ -6,7 +6,8 @@ import { inboxBadge } from '../data/inbox'
 import type { Snapshot } from '../data/useData'
 import { ago, headerClock, time } from '../format'
 import { Link, usagePath, usePath } from '../router'
-import { pageEntered } from '../motion/system'
+import { motionOn, pageEntered } from '../motion/system'
+import { Roll } from '../motion/Effects'
 import '../motion/system.css'
 import { Glyph } from './Glyph'
 import { MORE_ICON, SCOPE_ICONS, SETTINGS_ICON, TabIcon, type Tab, type TabKey } from './icons'
@@ -122,7 +123,7 @@ export function Shell({ active, snap, scope, setScope, rail, badge, children }: 
           {pills.map((t) => (
             <Link key={t.key} href={t.path} resume={t.key !== active} className="pill" aria-current={t.key === active ? 'page' : undefined}>
               {t.label}
-              {b[t.key]?.n ? <span className={`badge-t num${b[t.key]!.failed ? ' f' : ''}`}>{b[t.key]!.n}</span> : null}
+              {b[t.key]?.n ? <span className={`badge-t num${b[t.key]!.failed ? ' f' : ''}`}><Roll value={b[t.key]!.n} on={motionOn()} /></span> : null}
             </Link>
           ))}
         </nav>

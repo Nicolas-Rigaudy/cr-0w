@@ -163,6 +163,39 @@ export function Ticker({ values, still, every = 2600, suffix = '', label = 'open
   )
 }
 
+// Live counter (Desk D1, header badges): the Ticker's value change on a plain number. The theme is
+// read at change time (the header can switch theme). gundam rolls drums, cyber decodes, modern eases.
+export function Roll({ value, on }: { value: number; on: boolean }) {
+  const prev = useRef(value)
+  const [shown, setShown] = useState(String(value))
+  const [th, setTh] = useState<ThemeName>('modern')
+  useEffect(() => {
+    const from = prev.current
+    prev.current = value
+    const to = String(value)
+    const t = (document.documentElement.dataset.theme as ThemeName) || 'modern'
+    setTh(t)
+    if (!on || from === value || t === 'gundam') { setShown(to); return }
+    let k = 0, id = 0
+    const step = () => {
+      k++
+      if (t === 'cyber') {
+        const fixed = Math.floor((k / 10) * to.length)
+        setShown(to.split('').map((c, i) => (i < fixed ? c : GLYPHS[Math.floor(Math.random() * GLYPHS.length)])).join(''))
+        if (k < 10) id = window.setTimeout(step, 40); else setShown(to)
+      } else {
+        const e = 1 - Math.pow(1 - k / 16, 3)
+        setShown(String(Math.round(from + (value - from) * e)))
+        if (k < 16) id = window.setTimeout(step, 25)
+      }
+    }
+    step()
+    return () => clearTimeout(id)
+  }, [value, on])
+  if (on && th === 'gundam') return <Odometer value={value} width={String(value).length} />
+  return <>{shown}</>
+}
+
 // ---- E · meters ----
 
 // Gundam gauges are a row of fixed cells that light up one after another: a filled box never
