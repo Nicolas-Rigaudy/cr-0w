@@ -123,15 +123,7 @@ def child_cwd(entry, home=None):
 
 def send(entry, text, run=subprocess.run):
     """One `cdx send --from supervisor` to the child's launch. (ok, error)."""
-    if not (entry.get("account") and entry.get("launch_pid")):
-        return False, "child has no live launch to send to"
-    cmd = [os.environ.get("CROW_CDX", "cdx"), "send", entry["account"], "--pid", str(entry["launch_pid"]),
-           "--from", LABEL, "-", "--json"]
-    try:
-        r = run(cmd, input=text, capture_output=True, text=True, timeout=20, check=False)
-    except (OSError, subprocess.SubprocessError) as e:
-        return False, str(e)
-    return r.returncode == 0, (r.stderr or r.stdout or "").strip()
+    return cc.send(entry, text, LABEL, run=run)
 
 
 def _git(cwd, *args):

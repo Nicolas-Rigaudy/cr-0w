@@ -291,6 +291,35 @@ def note_event(child_id, text, state=None):
     return True
 
 
+def send(entry, text, label, run=subprocess.run):
+    """One `cdx send --from <label>` to the child's launch, text on stdin. (ok, error).
+    The child reads an agent message: it carries no owner approval (item_415)."""
+    if not (entry.get("account") and entry.get("launch_pid")):
+        return False, "child has no live launch to send to"
+    cmd = [os.environ.get("CROW_CDX", "cdx"), "send", entry["account"], "--pid", str(entry["launch_pid"]),
+           "--from", label, "-", "--json"]
+    try:
+        r = run(cmd, input=text, capture_output=True, text=True, timeout=20, check=False)
+    except (OSError, subprocess.SubprocessError) as e:
+        return False, str(e)
+    return r.returncode == 0, (r.stderr or r.stdout or "").strip()
+
+
+def send_to(child_id, text, label, state=None, run=subprocess.run):
+    """Send text to a live child by id and record it on the child. (ok, message)."""
+    entry = read(state)["children"].get(child_id)
+    if not entry:
+        return False, f"unknown child {child_id}"
+    if not entry.get("live"):
+        return False, f"child {child_id} is not live"
+    ok, err = send(entry, text, label, run=run)
+    if not ok:
+        return False, err or "cdx send failed"
+    first = text.strip().splitlines()[0][:80] if text.strip() else ""
+    note_event(child_id, f"{label}: {first}", state)
+    return True, f"sent to {child_id}"
+
+
 # Launch admission (item_413): before a child starts on an account.
 MAX_LIVE = 2   # live children per account
 MAX_PCT = 75   # 5h window use past which no child starts
