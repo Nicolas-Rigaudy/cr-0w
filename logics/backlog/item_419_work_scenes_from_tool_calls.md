@@ -28,7 +28,8 @@
     - tests: grid size from the real total (capped), real passed/failed once the result is in, the real failing test name in the callout, suites from the command (file filter or package).
     - run (plain Bash): new terminal scene: the real command types in, then the real first output lines stream; red frame on error.
     - read/grep: the real file or pattern as the frame title, the real hit count (result lines) for Grep, hit rows seeded from the file name so each file looks different.
-    - edit/git/build: the real file or command as label; seeded variation from it.
+    - git (owner 2026-12-10: "same for the git animation it could change based on the git command"): one beat per subcommand: commit (a node lands on the branch, real subject), push (packets travel to the remote, real branch), pull/fetch (packets come in), rebase (commits lift and replay onto the new base), merge (branches join), checkout/switch/worktree (the head jumps branch), log/status/diff (a read-style sweep over the graph), glab/gh mr or pr (the MR card and pipeline stages). Error result paints the beat red.
+  - edit/build: the real file or command as label; seeded variation from it.
   - Variation (owner 2026-12-10: "some animations could be a bit randomized like the thinking node graph wave thing could be different each time"): every scene takes a seed (hash of the tool call, or a fresh one per think turn), so layout, timing and shapes differ each time: think node graph (node count, positions, wave path), read hit rows, edit target line, git branch shape, build stages.
   - Lab page (`src/screens/Lab.tsx`) shows each scene with two sample tool calls.
 - Out:
