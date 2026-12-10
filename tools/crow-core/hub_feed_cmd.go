@@ -54,6 +54,7 @@ func hubFeedCmd(home string, args []string, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
+	f.Standalone = true // a live serve with a supervisor stays the one consumer
 	if dry {
 		tmp, err := os.MkdirTemp("", "hub-feed-dry")
 		if err != nil {

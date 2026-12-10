@@ -1,0 +1,60 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"log"
+	"os/exec"
+	"path/filepath"
+	"sync/atomic"
+	"time"
+)
+
+// launchDrainTimeout bounds one drain of the launch queue (item_413).
+const launchDrainTimeout = 15 * time.Minute
+
+// launchDrain re-runs the queued launches once per tick: those still refused stay queued.
+// A drain still running skips the next one.
+type launchDrain struct {
+	run  func(ctx context.Context) ([]byte, error)
+	busy atomic.Bool
+	logf func(string, ...any)
+}
+
+func newLaunchDrain(engine string) *launchDrain {
+	bin := filepath.Join(engine, "bin", "crow-children")
+	return &launchDrain{
+		run:  func(ctx context.Context) ([]byte, error) { return exec.CommandContext(ctx, bin, "drain").Output() },
+		logf: log.Printf,
+	}
+}
+
+// kick starts a drain in the background unless one is running. done is closed when it ends.
+func (d *launchDrain) kick() (done <-chan struct{}) {
+	ch := make(chan struct{})
+	if !d.busy.CompareAndSwap(false, true) {
+		close(ch)
+		return ch
+	}
+	go func() {
+		defer close(ch)
+		defer d.busy.Store(false)
+		ctx, cancel := context.WithTimeout(context.Background(), launchDrainTimeout)
+		defer cancel()
+		out, err := d.run(ctx)
+		if err != nil {
+			d.logf("launch queue: %v", err)
+			return
+		}
+		var res struct {
+			Ran []struct {
+				ID string `json:"id"`
+				RC int    `json:"rc"`
+			} `json:"ran"`
+		}
+		if json.Unmarshal(out, &res) == nil && len(res.Ran) > 0 {
+			d.logf("launch queue: %s", out)
+		}
+	}()
+	return ch
+}

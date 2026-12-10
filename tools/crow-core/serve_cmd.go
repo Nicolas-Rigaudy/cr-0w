@@ -48,7 +48,14 @@ func serve(env mission.Env, cfg config.Config, stdout io.Writer) error {
 	bg, stopBg := context.WithCancel(context.Background())
 	defer stopBg()
 	// The supervisor agent (item_412): on in work hours, or while the owner uses Nest.
-	ctl, sm := startSupervisor(bg, cfg)
+	// Each start wakes a feed pass so the waiting events reach it at once (item_413).
+	started := make(chan struct{}, 1)
+	ctl, sm := startSupervisor(bg, cfg, func() {
+		select {
+		case started <- struct{}{}:
+		default:
+		}
+	})
 	var ownerTouch func(time.Time)
 	if ctl != nil {
 		ownerTouch = ctl.Touch
@@ -105,7 +112,22 @@ func serve(env mission.Env, cfg config.Config, stdout io.Writer) error {
 	if hf, err := newHubFeed(cfg.Home, os.Getenv); err != nil {
 		log.Printf("hub feed off: %v", err)
 	} else if !hubFeedOff(os.Getenv) {
+		if ctl != nil {
+			hf.Agent = ctl // the supervisor takes each event; vision only while it is down
+		}
 		feed = func() error { _, err := hf.Pass(); return err }
+		go func() {
+			for {
+				select {
+				case <-bg.Done():
+					return
+				case <-started:
+					if err := feed(); err != nil {
+						log.Printf("hub feed: %v", err)
+					}
+				}
+			}
+		}()
 	}
 	startTicker(bg, srv, env, cfg.Engine, feed)
 	errc := make(chan error, 2)
@@ -150,6 +172,7 @@ func startTicker(ctx context.Context, srv *api.Server, env mission.Env, engine s
 		log.Printf("tick off: no engine checkout (CROW_ENGINE) to find crow-runs")
 		return
 	}
+	drain := newLaunchDrain(engine)
 	t := &ticker{
 		env:     env,
 		runner:  crowRuns{bin: filepath.Join(engine, "bin", "crow-runs")},
@@ -158,8 +181,11 @@ func startTicker(ctx context.Context, srv *api.Server, env mission.Env, engine s
 		after:   func(mission.TickReport) { go srv.Refresh("dispatch") },
 		observe: srv.ObserveOps,
 		feed:    feed,
-		settle:  func() { go srv.Refresh("children") }, // a finished child shows done within one tick (item_411)
-		logf:    log.Printf,
+		settle: func() {
+			go srv.Refresh("children") // a finished child shows done within one tick (item_411)
+			drain.kick()               // queued launches start once their account has room (item_413)
+		},
+		logf: log.Printf,
 	}
 	srv.SetKick(func() { go t.kick(ctx) })
 	log.Printf("tick every %s, first in %s", every, min(firstTickDelay, every))

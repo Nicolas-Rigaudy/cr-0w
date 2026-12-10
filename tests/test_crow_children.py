@@ -100,3 +100,64 @@ def test_list_json_and_core_section_match(hub, cdx):
     assert json.loads(a.stdout) == json.loads(b.stdout)
     assert json.loads(b.stdout)["children"][0]["id"] == "run-1"
     assert "run-1" in run(hub, "crow", "children").stdout
+
+
+# item_413: every instruction to a child lands in its registry entry.
+def test_an_instruction_updates_last_event(tmp_path):
+    st = tmp_path / "state"
+    cc.add("run", "demo", "t", child_id="run-1", state=st)
+    assert cc.note_event("run-1", "told to rebase", state=st)
+    assert cc.read(st)["children"]["run-1"]["last_event"].startswith("told to rebase (")
+    assert not cc.note_event("nope", "x", state=st)
+
+
+# item_413 AC4: two live children or past 75% of the 5h window refuses the launch.
+def test_admission_refuses_past_two_live_or_75_pct(tmp_path):
+    st = tmp_path / "state"
+    assert cc.admit("main", used_pct=10, state=st) is None
+    cc.add("run", "demo", "t", account="main", child_id="a", state=st)
+    cc.add("run", "demo", "t", account="other", child_id="b", state=st)
+    assert cc.admit("main", used_pct=10, state=st) is None
+    cc.add("session", "demo", "t", account="main", child_id="c", state=st)
+    assert "2 live children" in cc.admit("main", used_pct=10, state=st)
+    assert cc.admit("other", used_pct=75, state=st) is None
+    assert "76% of its 5h window" in cc.admit("other", used_pct=76, state=st)
+
+
+def test_drain_keeps_refused_launches_and_drops_the_rest(tmp_path):
+    st = tmp_path / "state"
+    ok = cc.enqueue("run", "demo", "main", ["ok"], "full", state=st)
+    again = cc.enqueue("run", "demo", "main", ["again"], "full", state=st)
+    seen = []
+
+    class Done:
+        def __init__(self, rc):
+            self.returncode = rc
+
+    def fake(argv, env=None, **_):
+        seen.append((argv[0], env["CROW_LAUNCH_QUEUED"]))
+        return Done(0 if argv == ["ok"] else cc.QUEUED_EXIT)
+    ran = cc.drain(st, run=fake)
+    assert ran == [{"id": ok["id"], "rc": 0}, {"id": again["id"], "rc": cc.QUEUED_EXIT}]
+    assert seen == [("ok", ok["id"]), ("again", again["id"])]
+    assert [e["id"] for e in cc.queued(st)] == [again["id"]]
+
+
+def test_cli_admit_enqueue_queue_and_event(hub):
+    st = hub[0] / "local" / "state"
+    for i in range(2):
+        cc.add("run", "demo", "t", account="main", child_id=f"r{i}", state=st)
+    r = run(hub, "crow-children", "admit", "--account", "main", "--used-pct", "10")
+    assert r.returncode == cc.QUEUED_EXIT and "live children" in r.stdout
+    assert run(hub, "crow-children", "admit", "--account", "spare", "--used-pct", "10").returncode == 0
+    r = run(hub, "crow-children", "enqueue", "--kind", "run", "--project", "demo", "--account", "main",
+            "--why", "full", "--", "true")
+    assert r.returncode == 0, r.stderr
+    qid = r.stdout.strip()
+    q = json.loads(run(hub, "crow", "children", "queue", "--json").stdout)["queued"]
+    assert [e["id"] for e in q] == [qid] and q[0]["argv"] == ["true"]
+    assert run(hub, "crow", "children", "event", "--id", "r0", "--text", "go on").returncode == 0
+    assert cc.read(st)["children"]["r0"]["last_event"].startswith("go on")
+    d = run(hub, "crow-children", "drain")
+    assert json.loads(d.stdout)["ran"] == [{"id": qid, "rc": 0}]
+    assert cc.queued(st) == []

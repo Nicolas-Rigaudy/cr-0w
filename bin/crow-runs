@@ -1521,6 +1521,8 @@ def retry(run_id, as_json, account=None):
     if not res.get("ok"):
         err = res.get("error") or {}
         out(1, rec["run_id"], f"retry failed: {err.get('message') if isinstance(err, dict) else err}")
+    if res.get("queued"):
+        out(0, rec["run_id"], f"retry of {rec['run_id'][:8]} queued ({res['queue_id']}): {res['why']}")
     out(0, rec["run_id"], f"retried {rec['run_id'][:8]} as {res['run_id'][:8]}")
 
 
@@ -1547,6 +1549,46 @@ def register_child(rec, a):
         print(f"crow-runs: children registry not updated: {e}", file=sys.stderr)
 
 
+def queued_argv(a, argv):
+    """argv of this dispatch for the launch queue, its prompt file copied (a caller's temp file is gone later)."""
+    argv = list(argv)
+    if not a.prompt_file:
+        return argv
+    try:
+        text = Path(a.prompt_file).read_text()
+    except OSError:
+        return argv
+    PROMPTS.mkdir(parents=True, exist_ok=True)
+    keep = PROMPTS / f"queued-{a.project}-{a.label}-{time.strftime('%Y%m%d-%H%M%S')}.md".replace("/", "_")
+    keep.write_text(text)
+    for i, x in enumerate(argv):
+        if x == "--prompt-file" and i + 1 < len(argv):
+            argv[i + 1] = str(keep)
+        elif x.startswith("--prompt-file="):
+            argv[i] = f"--prompt-file={keep}"
+    return argv
+
+
+def admit_or_queue(a, acct, argv=None):
+    """Launch admission (item_413): at most crow_children.MAX_LIVE live children per account and none past
+    MAX_PCT of its 5h window. A refused launch joins the launch queue the crow-core tick drains."""
+    why = crow_children.admit(acct, state=STATE)
+    if not why:
+        return
+    if a.no_queue:  # the caller tracks its own run (crow-review-run): a refusal, not a queued launch
+        sys.exit(f"crow: launch refused: {why}")
+    if os.environ.get("CROW_LAUNCH_QUEUED"):  # a drain re-run still refused: it stays queued
+        print(f"crow: still queued: {why}", file=sys.stderr)
+        sys.exit(crow_children.QUEUED_EXIT)
+    cmd = [sys.executable, os.path.realpath(__file__), *queued_argv(a, sys.argv[1:] if argv is None else argv)]
+    e = crow_children.enqueue("run", a.project, acct, cmd, why, state=STATE)
+    if a.json:
+        print(json.dumps({"ok": True, "queued": True, "queue_id": e["id"], "why": why}))
+    else:
+        print(f"queued {e['id']}: {why}; it starts when the account has room (crow children queue)")
+    sys.exit(0)
+
+
 def dispatch(a):
     if a.continue_run:  # cdx only knows full run ids; `crow runs` prints the 8-char prefix
         a.continue_run = parent_run(a.continue_run).get("run_id") or a.continue_run
@@ -1562,6 +1604,8 @@ def dispatch(a):
         acct = crow_lib.isolation_account(acct, rows)
     if subprocess.run([str(HOME / "bin/crow-accounts"), "require", acct]).returncode:
         sys.exit(1)
+    if not (a.force or a.mission or a.dry_run):  # mission runs keep the crow-core tick's own cap
+        admit_or_queue(a, acct)
     cwd = p["path"]
     if a.cwd:  # a worktree of the project (<path>.wt/...), never another folder
         cwd = os.path.realpath(a.cwd)
@@ -1857,6 +1901,7 @@ def main():
     d.add_argument("--dry-run", action="store_true", help="print the cdx command and env, start nothing")
     d.add_argument("--permission", choices=("review",), help="review: read only (Claude plan mode, Codex read-only sandbox)")
     d.add_argument("--force", action="store_true")
+    d.add_argument("--no-queue", action="store_true", help="refuse instead of queueing when launch admission says no")
     d.add_argument("--over-cap", action="store_true", help="start past the run cap (--max-parallel); the cwd guard still applies")
     d.add_argument("--logics", metavar="REF", help="Logics doc (item_074, req_019...) to record the run in; work repos record in their local logics/")
     d.add_argument("--resumes", metavar="RUN_ID", help="this run continues an interrupted one (hides it from the listing)")

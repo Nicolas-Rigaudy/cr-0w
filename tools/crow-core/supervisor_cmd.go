@@ -44,7 +44,8 @@ func supervisorOff(getenv func(string) string) bool { return getenv("CROW_SUPERV
 
 // startSupervisor builds the supervisor and its controller and runs it until ctx ends.
 // It returns nil (logged) when the supervisor cannot run here.
-func startSupervisor(ctx context.Context, cfg config.Config) (*supervisor.Controller, *butler.Manager) {
+// started runs after each session start (serve hands it the waiting events).
+func startSupervisor(ctx context.Context, cfg config.Config, started func()) (*supervisor.Controller, *butler.Manager) {
 	if supervisorOff(os.Getenv) {
 		log.Printf("supervisor off (CROW_SUPERVISOR=off)")
 		return nil, nil
@@ -59,7 +60,7 @@ func startSupervisor(ctx context.Context, cfg config.Config) (*supervisor.Contro
 		log.Printf("supervisor off: %v", err)
 		return nil, nil
 	}
-	c := &supervisor.Controller{Agent: m, Hours: hours}
+	c := &supervisor.Controller{Agent: m, Hours: hours, Started: started}
 	go c.Run(ctx, time.Minute, log.Printf)
 	return c, m
 }
@@ -193,6 +194,7 @@ func supervisorArgs(claude, profile, model, mcpFile, settingsFile, persona, resu
 // supervisorVerbs are what the supervisor runs besides the butler's read and delegate verbs.
 var supervisorVerbs = []string{
 	"cdx send", "cdx conversation",
+	"crow children", "crow-children event", "crow-children queue", // each instruction to a child is recorded (item_413)
 	"git config user.email", "git config user.name", "git config core.hooksPath",
 	"git worktree list", "git worktree prune", "git worktree repair",
 }
@@ -213,6 +215,9 @@ func supervisorSettings(home, engine, notes string, projects []string) map[strin
 	allow := p["allow"].([]string)
 	for _, v := range supervisorVerbs {
 		allow = append(allow, "Bash("+v+":*)")
+		if strings.HasPrefix(v, "crow-") {
+			allow = append(allow, "Bash("+filepath.Join(engine, "bin", v)+":*)", "Bash(bin/"+v+":*)")
+		}
 	}
 	for _, dir := range projects {
 		for _, t := range []string{"Edit", "Write"} {

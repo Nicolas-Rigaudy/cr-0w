@@ -10,6 +10,14 @@ Usage:
   crow-children add --kind session|run --project P --task T [--end-state E] [--account A]
                     [--id ID] [--mission M] [--logics REF]
                                             record a child; prints its id (crow handoff, crow-runs dispatch)
+  crow-children event --id ID --text T      record an instruction sent to a child (its last_event)
+  crow-children admit --account A [--used-pct N]
+                                            launch admission (item_413): exit 0 when a child may start,
+                                            75 with the reason when it must queue
+  crow-children enqueue --kind K --project P --account A --why W -- CMD...
+                                            queue a refused launch; prints its queue id
+  crow-children queue [--json]              the queued launches
+  crow-children drain                       re-run the queued launches that now fit (crow-core tick)
 """
 import argparse
 import json
@@ -33,8 +41,16 @@ def show(kids):
 
 
 def main(argv):
+    rest = []
+    if "--" in argv:
+        i = argv.index("--")
+        argv, rest = argv[:i], argv[i + 1:]
     ap = argparse.ArgumentParser(prog="crow-children", description="Child sessions and runs of every chat.")
-    ap.add_argument("cmd", nargs="?", default="list", choices=["list", "json", "refresh", "add", "drop"])
+    ap.add_argument("cmd", nargs="?", default="list",
+                    choices=["list", "json", "refresh", "add", "drop", "event", "admit", "enqueue", "queue", "drain"])
+    ap.add_argument("--text", default="")
+    ap.add_argument("--why", default="")
+    ap.add_argument("--used-pct", type=float)
     ap.add_argument("--all", action="store_true")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--kind", choices=cc.KINDS)
@@ -57,6 +73,35 @@ def main(argv):
         if not a.id:
             ap.error("drop needs --id")
         print(json.dumps({"ok": cc.drop(a.id)}))
+        return 0
+    if a.cmd == "event":
+        if not (a.id and a.text):
+            ap.error("event needs --id and --text")
+        ok = cc.note_event(a.id, a.text)
+        print(json.dumps({"ok": ok}))
+        return 0 if ok else 1
+    if a.cmd == "admit":
+        why = cc.admit(a.account, a.used_pct)
+        if why:
+            print(why)
+            return cc.QUEUED_EXIT
+        return 0
+    if a.cmd == "enqueue":
+        if not (a.kind and a.project and a.why and rest):
+            ap.error("enqueue needs --kind, --project, --why and -- CMD")
+        print(cc.enqueue(a.kind, a.project, a.account, rest, a.why)["id"])
+        return 0
+    if a.cmd == "queue":
+        items = cc.queued()
+        if a.json:
+            print(json.dumps({"queued": items}))
+        for e in [] if a.json else items:
+            print(f"{e['id']:<22} {e['kind']:<7} {e['project']:<18} {e['account']:<8} {e['why']}")
+        if not items and not a.json:
+            print("no queued launches")
+        return 0
+    if a.cmd == "drain":
+        print(json.dumps({"ok": True, "ran": cc.drain()}))
         return 0
     doc = cc.refresh()
     if a.cmd == "refresh":

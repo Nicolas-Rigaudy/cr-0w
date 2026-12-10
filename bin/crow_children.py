@@ -11,6 +11,11 @@ States come from what cdx already records:
   CROW_CHILD_ID the hand-off sets in the session's environment; `ended` once the
   launch process is gone.
 Finished children stay listed for KEEP_DAYS, then leave the file.
+
+Launch admission (item_413): no child starts on an account with MAX_LIVE live children or past
+MAX_PCT of its 5h window. A refused launch goes to <state>/launch-queue.json; the crow-core
+tick drains it (`crow-children drain`). Every instruction to a child updates its last_event
+(`crow-children event`).
 """
 import contextlib
 import fcntl
@@ -237,3 +242,107 @@ def payload(doc):
     """The JSON both `crow children --json` and crow-core serve."""
     kids = listing(doc, live_only=False)
     return {"schema": SCHEMA, "live": sum(1 for c in kids if c.get("live")), "children": kids}
+
+
+def note_event(child_id, text, state=None):
+    """Record an instruction or event on a child (last_event). False when the id is unknown."""
+    with _locked(state) as doc:
+        entry = doc["children"].get(child_id)
+        if not entry:
+            return False
+        entry.update(last_event=f"{text} ({now_iso()})", updated_at=now_iso())
+    return True
+
+
+# Launch admission (item_413): before a child starts on an account.
+MAX_LIVE = 2   # live children per account
+MAX_PCT = 75   # 5h window use past which no child starts
+QUEUED_EXIT = 75  # a queued launch refused again exits with this code (EX_TEMPFAIL)
+
+
+def live_on(account, state=None):
+    return sum(1 for c in read(state)["children"].values() if c.get("live") and c.get("account") == account)
+
+
+def used_5h(account):
+    """5h window use of account from the cached cdx status, None when unknown."""
+    rows, _ = crow_lib.status_rows("cached")
+    return crow_lib.used_pct(crow_lib.fresh_row(rows.get(account), datetime.now().astimezone()), "remaining_5h_pct")
+
+
+def admit(account, used_pct=None, state=None, max_live=MAX_LIVE, max_pct=MAX_PCT):
+    """Why a new child on account must wait, or None when it may start. used_pct=None reads cdx status."""
+    if not account:
+        return None
+    live = live_on(account, state)
+    if live >= max_live:
+        return f"{account} already runs {live} live children (max {max_live})"
+    pct = used_5h(account) if used_pct is None else used_pct
+    if pct is not None and pct > max_pct:
+        return f"{account} is at {pct:g}% of its 5h window (max {max_pct}%)"
+    return None
+
+
+def queue_path(state=None):
+    return state_dir(state) / "launch-queue.json"
+
+
+@contextlib.contextmanager
+def _queue(state=None):
+    """The launch queue under its lock, written back when changed."""
+    p = queue_path(state)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    with open(p.with_suffix(".lock"), "w") as lk:
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        try:
+            items = json.loads(p.read_text())
+        except (OSError, ValueError):
+            items = []
+        items = items if isinstance(items, list) else []
+        before = json.dumps(items)
+        yield items
+        if json.dumps(items) != before:
+            tmp = p.with_suffix(".tmp")
+            tmp.write_text(json.dumps(items, indent=1) + "\n")
+            tmp.replace(p)
+
+
+def enqueue(kind, project, account, argv, why, cwd=None, state=None):
+    """Queue a refused launch; drain() re-runs argv. Returns the entry."""
+    entry = {"id": "q-" + datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + secrets.token_hex(2),
+             "kind": kind, "project": project, "account": account or "", "argv": list(argv),
+             "cwd": str(cwd or os.getcwd()), "why": why, "queued_at": now_iso()}
+    with _queue(state) as items:
+        items.append(entry)
+    return entry
+
+
+def queued(state=None):
+    with _queue(state) as items:
+        return list(items)
+
+
+def drain(state=None, run=subprocess.run):
+    """Re-run each queued launch in order: exit 0 leaves the queue, QUEUED_EXIT stays (still refused),
+    any other exit leaves it as failed. Returns [{id, rc}]; [] while another drain runs."""
+    out = []
+    p = queue_path(state)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    # The drain lock keeps one drain at a time; the queue lock is only held to read and to remove.
+    with open(p.with_name("launch-drain.lock"), "w") as lk:
+        try:
+            fcntl.flock(lk, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return out
+        for e in queued(state):
+            env = {**os.environ, "CROW_LAUNCH_QUEUED": e["id"]}
+            try:
+                rc = run(e["argv"], cwd=e.get("cwd") or None, env=env, check=False,
+                         capture_output=True, text=True, timeout=600).returncode
+            except (OSError, subprocess.TimeoutExpired):
+                rc = -1
+            out.append({"id": e["id"], "rc": rc})
+            if rc != QUEUED_EXIT:
+                with _queue(state) as items:
+                    items[:] = [i for i in items if i.get("id") != e["id"]]
+    return out
