@@ -447,3 +447,19 @@
   :scope .mx-wires path { filter: drop-shadow(0 0 2px var(--c-w)); }
   :scope .mx-pk { border-radius: 0; box-shadow: 0 0 6px currentColor; color: var(--c-w); }
 }
+
+/* Roaming head (item_405 step 8): the live head on the page with the rail folded, nothing behind it. */
+.mx-roam { position: fixed; left: 0; top: 0; width: 180px; z-index: 200; cursor: pointer; opacity: 0; transition: opacity .35s }
+[data-mode='dark'] .mx-roam { --head-ink: 2.4; --head-bloom: 1.2; --head-shell-lo: #45454e; --head-trim-lo: #3a3a42; --head-glass: #33374a }
+.mx-roam.on { opacity: 1 }
+.mx-roam canvas { position: absolute; top: 0; pointer-events: none }
+.mx-ring { position: fixed; z-index: 199; border: 2px solid var(--c-n, #ffd23f); border-radius: 8px; opacity: 0; transition: opacity .3s; pointer-events: none }
+.mx-ring.f { border-color: var(--c-f, #ff2e63) }
+.mx-ring.on { opacity: .9 }
+@scope ([data-theme='gundam']) to ([data-theme]:not([data-theme='gundam'])) {
+  .mx-ring { border-radius: 0; border-style: dashed }
+}
+@scope ([data-theme='cyber']) to ([data-theme]:not([data-theme='cyber'])) {
+  .mx-ring { border-radius: 0; box-shadow: 0 0 10px var(--c-n, #ffd23f) }
+  .mx-ring.f { box-shadow: 0 0 10px var(--c-f, #ff2e63) }
+}

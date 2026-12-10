@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react'
+import { cue } from '../hero/roam'
 import { countByState } from '../data/state'
 import { homeCounts, quotaCls, quotaOf } from '../data/home'
 import { meterFill } from './meter'
@@ -111,6 +112,14 @@ export function Shell({ active, snap, scope, setScope, rail, badge, children }: 
   const ready = !!snap
   useLayoutEffect(() => pageEntered(ready), [path, ready])
   const pills = NAV.map((k) => TAB_OF.get(k)!).filter((t) => !hidden.has(t.key))
+  // Roaming head (item_405 step 8): a new Inbox ask calls the head to the Inbox tab.
+  const inboxN = b.inbox?.n ?? 0
+  const lastInbox = useRef<number | null>(null)
+  useEffect(() => {
+    const prev = lastInbox.current
+    lastInbox.current = inboxN
+    if (prev !== null && inboxN > prev && motionOn()) cue('inbox', document.querySelector('.top .pills a[href="/inbox"]'))
+  }, [inboxN])
   return (
     <div className={`app${rail ? ' has-rail' : ''}`}>
       <header className="top">

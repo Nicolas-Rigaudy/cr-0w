@@ -71,6 +71,7 @@ export class HeadCtl {
   nod(t: number) { this.nodAt = t }
   present(t: number) { this.presentAt = t; this.nodAt = t }
   ask(t: number) { this.askAt = t }
+  wave(t: number) { this.waveAt = t }
 
   private setPose(to: Pose, t: number, side = 1) {
     if (to === this.pose.to && side === this.pose.side[1]) return

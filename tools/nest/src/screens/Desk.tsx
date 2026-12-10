@@ -1,4 +1,5 @@
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState, type RefObject } from 'react'
+import { changed, cue } from '../hero/roam'
 import { deliveryOf, pendingOf, type Delivery, type Pending } from '../data/delivery'
 import { useConversation } from '../data/useConversation'
 import { DeliveryLine, useDeliveryClock } from '../ui/Delivery'
@@ -591,24 +592,36 @@ const needKey = (a?: Agent) => (a && agentNeeds(a) && motionOn() ? `n:${a.prompt
 // G1/G2 outcome (item_405): a row whose state turns done or failed flashes once green or red. The last
 // state per row lives outside the row, so a row that moves to the Done pane still sees the change.
 const lastState = new Map<string, string>()
-function useOutcome(w: WorkItem): string {
+function useOutcome(w: WorkItem, row: RefObject<HTMLElement | null>): string {
   const [flash, setFlash] = useState('')
   useEffect(() => {
     const prev = lastState.get(w.id)
     lastState.set(w.id, w.state)
-    if (prev && prev !== w.state && (w.state === 'done' || w.state === 'failed') && motionOn()) setFlash(w.state === 'done' ? ' mx-flash-ok' : ' mx-flash-fail')
+    if (prev && prev !== w.state && (w.state === 'done' || w.state === 'failed') && motionOn()) {
+      setFlash(w.state === 'done' ? ' mx-flash-ok' : ' mx-flash-fail')
+      if (w.state === 'failed') cue('fail', row.current)
+    }
   }, [w.id, w.state])
   return flash
+}
+
+// Roaming head (item_405 step 8): a row that starts needing you calls the head over.
+const lastNeed = new Map<string, string | undefined>()
+function useNeedCue(id: string, need: string | undefined, row: RefObject<HTMLElement | null>) {
+  useEffect(() => { if (changed(lastNeed, id, need) && need) cue('ask', row.current) }, [id, need])
 }
 
 function Unit({ d, w, child }: { d: D; w: WorkItem; child?: boolean }) {
   const on = d.unit?.id === w.id
   const a = agentOf(w, d.agents)
-  const flash = useOutcome(w)
+  const row = useRef<HTMLButtonElement>(null)
+  const flash = useOutcome(w, row)
+  const need = needKey(a)
+  useNeedCue(w.id, need, row)
   return (
-    <button type="button" className={`mrow unit ${w.state}${child ? ' child' : ''}${on ? ' on' : ''}${flash}`} aria-current={on || undefined} onClick={() => d.choose(w)}
+    <button ref={row} type="button" className={`mrow unit ${w.state}${child ? ' child' : ''}${on ? ' on' : ''}${flash}`} aria-current={on || undefined} onClick={() => d.choose(w)}
       data-sess={a?.session_id ?? undefined} data-run={w.kind === 'run' ? w.source.ref : undefined}>
-      <Ki w={w} need={needKey(a)} />
+      <Ki w={w} need={need} />
       <span className="ti"><b>{w.title}</b><span className="sub">{w.project}{w.why && <><Sep />{w.why}</>}</span></span>
       <span className="st">{a?.state === 'working' && motionOn() && <Pulse pace={paceOf(a)} still={false} />}{workWhen(w, d.snap.now)}</span>
     </button>
@@ -616,11 +629,21 @@ function Unit({ d, w, child }: { d: D; w: WorkItem; child?: boolean }) {
 }
 
 // Needs you lists its MRs as one line (item_312): each ref opens the MR on the tab that acts on it.
+const seenMrs = new Set<string>()
+let mrsSeen = false
 function MrLine({ items }: { items: WorkItem[] }) {
   const s = mrSummaryOf(items)
+  const line = useRef<HTMLDivElement>(null)
+  const hrefs = s ? s.groups.flatMap((g) => g.links.map((l) => l.href)) : []
+  useEffect(() => {
+    const fresh = hrefs.filter((h) => !seenMrs.has(h))
+    fresh.forEach((h) => seenMrs.add(h))
+    if (mrsSeen && fresh.length && motionOn()) cue('ask', line.current?.querySelector(`a[href="${CSS.escape(fresh[0])}"]`) ?? line.current)
+    mrsSeen = true
+  }, [hrefs.join(' ')])
   if (!s) return null
   return (
-    <div className="mrow mrsum">
+    <div ref={line} className="mrow mrsum">
       <span className={`ki ${stateClass('needs')}`} data-tag="REVW" data-tone="t"><KindIcon kind="mr" /></span>
       <span className="ti"><b>{s.n} MR{s.n > 1 ? 's' : ''} need you</b>
         <span className="mrrefs">

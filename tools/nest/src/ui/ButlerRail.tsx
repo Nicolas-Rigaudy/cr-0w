@@ -7,7 +7,9 @@ import type { Snapshot } from '../data/useData'
 import { time } from '../format'
 import { heroLiveOf, heroModel, type HeroModel } from '../hero/model'
 import { RailHead } from '../hero/RailHead'
-import { Link, navigate } from '../router'
+import { RoamHead } from '../hero/RoamHead'
+import { motionOn } from '../motion/system'
+import { Link, navigate, usePath } from '../router'
 import { enterSubmits, rowsOf } from './keys'
 import { HomeHud } from './HomeHud'
 import { BriefPin } from './Brief'
@@ -104,6 +106,7 @@ export function ButlerRail({ snap, home = false }: { snap: Snapshot; home?: bool
   const [folded, fold] = useFold(home ? HOME_FOLD_KEY : FOLD_KEY, false)
   const m = useMemo(() => heroModel(snap.missions, snap.inbox, heroLiveOf(snap.sections), snap.now), [snap])
   const working = m.projects.some((p) => p.state === 'working')
+  const path = usePath()
   const grip = useRailWidth(home ? HOME_W_KEY : RAIL_W_KEY, home ? HOME_W : RAIL_W)
 
   if (!b) return null
@@ -117,6 +120,7 @@ export function ButlerRail({ snap, home = false }: { snap: Snapshot; home?: bool
           <span className="rl-vert">{label}</span>
           {b.busy && <i className="rl-busy" aria-label="CR-0W is answering" />}
         </button>
+        {!home && path.startsWith('/desk') && motionOn() && <RoamHead mood={m.mood} working={working} open={fold} />}
       </aside>
     )
   }

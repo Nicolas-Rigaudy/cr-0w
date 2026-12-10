@@ -1,0 +1,150 @@
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { createHead, liveHeadOk, type HeadGL } from './gl/head'
+import { cssColour, readHeadPalette } from './gl/palette'
+import { CHARACTER, faceOf, HeadCtl, type Look } from './headCtl'
+import { watchActive } from './active'
+import { lookFor, onCue, restFor, stopFor, type Cue, type Spot } from './roam'
+import type { Mood } from './model'
+
+type RGB = [number, number, number]
+const W = 180, COLS = 236, FONT_PER_CW = 6.65 / 4
+const FLY_MS = 1500, HOLD_MS = 3600, BACK_MS = 1600, IDLE_MS = 50, BUSY_MS = 16, REST_CHECK_MS = 3000
+const cssRgb = (name: string, fb: RGB): RGB => cssColour(getComputedStyle(document.documentElement).getPropertyValue(name), fb)
+const ease = (k: number) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2)
+
+// The rest spot: by the Moving block while a session works on the Desk, else bottom right.
+function restSpot(h: number): Spot {
+  const mv = document.querySelector('.dk .p-moving')
+  const live = mv?.querySelector('.mx-pulse') ? mv.getBoundingClientRect() : null
+  return restFor(live, innerWidth, innerHeight, W, h)
+}
+
+// Roaming head (item_405 step 8, ask 20261210-084558-a38b30): with the rail folded, the live GL
+// head sits on the page with nothing behind it. A cue flies it to the row or link it is about,
+// with the matching gesture, and rings the target; then it goes back to rest. Hover makes it
+// think; a click waves and opens the rail chat.
+export function RoamHead({ mood, working, open }: { mood: Mood; working: boolean; open: () => void }) {
+  const box = useRef<HTMLDivElement>(null)
+  const cv = useRef<HTMLCanvasElement>(null)
+  const ring = useRef<HTMLDivElement>(null)
+  const [on, setOn] = useState(false)
+  const cur = useRef({ mood, working, open, hover: false, click: 0 })
+  cur.current = { ...cur.current, mood, working, open }
+
+  useEffect(() => {
+    const c = cv.current, el = box.current, rg = ring.current
+    if (!c || !el || !rg || !liveHeadOk()) return
+    let gl: HeadGL | null = createHead(c, () => { gl = null; setOn(false) })
+    if (!gl) return
+    const ctl = new HeadCtl(CHARACTER.lively, 7, false)
+    let pal = { fail: cssRgb('--c-f', [255, 46, 99]), run: cssRgb('--c-w', [46, 242, 255]) }
+    gl.palette(readHeadPalette(el))
+    const L = gl.layout({ cw: W / COLS, ch: ((W / COLS) * 7) / 4, font: (W / COLS) * FONT_PER_CW, dpr: devicePixelRatio || 1 })
+    c.style.width = `${L.w}px`; c.style.height = `${L.h}px`; c.style.left = `${-L.ox}px`
+    el.style.height = `${L.h}px`
+    const H = L.h
+    setOn(true)
+
+    // Flight: from, to, start, length. A queue holds cues that land mid-flight.
+    let pos = restSpot(H), from = pos, to = pos, ts = 0, dur = 1
+    let look: Look | undefined, face: 'fail' | undefined, busyUntil = 0
+    const queue: Cue[] = []
+    const go = (s: Spot, ms: number) => { from = pos; to = s; ts = performance.now(); dur = ms }
+    const hush = () => rg.classList.remove('on')
+    const visit = (q: Cue) => {
+      const t = performance.now()
+      busyUntil = t + FLY_MS + HOLD_MS
+      hush(); look = undefined; face = undefined
+      go(stopFor(q.kind, q.el.getBoundingClientRect(), W, H), FLY_MS)
+      setTimeout(() => {
+        const r = q.el.getBoundingClientRect(), now = performance.now()
+        Object.assign(rg.style, { left: `${r.left - 3}px`, top: `${r.top - 3}px`, width: `${r.width + 6}px`, height: `${r.height + 6}px` })
+        rg.className = `mx-ring on${q.kind === 'fail' ? ' f' : ''}`
+        look = lookFor(q.kind)
+        if (q.kind === 'fail') face = 'fail'
+        else { ctl.present(now); ctl.ask(now) }
+      }, FLY_MS)
+      setTimeout(() => {
+        hush(); look = undefined; face = undefined
+        const next = queue.shift()
+        if (next) visit(next)
+        else { go(restSpot(H), BACK_MS); busyUntil = performance.now() + BACK_MS }
+      }, FLY_MS + HOLD_MS)
+      kick()
+    }
+    const off = onCue((q) => {
+      if (performance.now() < busyUntil) { if (queue.length < 3) queue.push(q); return }
+      visit(q)
+    })
+    // At rest it follows its spot when the Desk changes (a session starts or the last one ends).
+    const watch = window.setInterval(() => {
+      if (performance.now() < busyUntil) return
+      const s = restSpot(H)
+      if (Math.hypot(s.x - to.x, s.y - to.y) > 24) { go(s, BACK_MS); busyUntil = performance.now() + BACK_MS; kick() }
+    }, REST_CHECK_MS)
+
+    let raf = 0, timer = 0, last = 0, seenClick = 0
+    const t0 = performance.now()
+    const frame = (t: number) => {
+      if (!gl || gl.lost()) return false
+      const k = Math.min(1, (t - ts) / dur), e = ease(k), flying = k < 1
+      pos = { x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e }
+      const arc = Math.sin(Math.PI * e) * -36, bob = Math.sin((t - t0) / 650) * 3
+      el.style.transform = `translate(${pos.x}px, ${pos.y + arc + bob}px)`
+      const s = cur.current
+      if (s.click !== seenClick) { seenClick = s.click; ctl.wave(t) }
+      const dt = last ? Math.min(t - last, 100) : 16
+      last = t
+      const f = face ?? faceOf(s.mood, s.working)
+      const eye = f === 'fail' ? pal.fail : f === 'run' ? pal.run : undefined
+      const lk = flying ? { yaw: Math.sign(to.x - from.x) * 22, pitch: Math.sign(to.y - from.y) * 5 } : look
+      const { frame: fr, busy } = ctl.step({ t, dt, glances: [], face: f, eye, tip: pal.run, look: lk, hover: s.hover })
+      gl.render(fr, t / 1000)
+      return flying || busy
+    }
+    const kick = () => {
+      if (!gl || raf) return
+      if (timer) { clearTimeout(timer); timer = 0 }
+      raf = requestAnimationFrame((t) => {
+        raf = 0
+        if (!act.on()) { frame(t); last = 0; return }
+        const busy = frame(t)
+        timer = window.setTimeout(() => { timer = 0; kick() }, busy ? BUSY_MS : IDLE_MS)
+      })
+    }
+    const mo = new MutationObserver(() => {
+      pal = { fail: cssRgb('--c-f', pal.fail), run: cssRgb('--c-w', pal.run) }
+      gl?.palette(readHeadPalette(el))
+      kick()
+    })
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-mode'] })
+    const act = watchActive(el, (a) => {
+      if (a) { kick(); return }
+      cancelAnimationFrame(raf); clearTimeout(timer); raf = 0; timer = 0; last = 0
+    })
+    kick()
+    return () => {
+      off(); clearInterval(watch); mo.disconnect(); act.stop()
+      cancelAnimationFrame(raf); clearTimeout(timer)
+      gl?.dispose(); gl = null
+      setOn(false)
+    }
+  }, [])
+
+  const click = () => {
+    cur.current.click++
+    cur.current.hover = false
+    setTimeout(() => cur.current.open(), 800)
+  }
+  return createPortal(
+    <>
+      <div ref={ring} className="mx-ring" aria-hidden="true" />
+      <div ref={box} className={`mx-roam${on ? ' on' : ''}`} role="button" tabIndex={-1} title="Open CR-0W" aria-label="Open CR-0W"
+        onClick={click} onPointerEnter={() => { cur.current.hover = true }} onPointerLeave={() => { cur.current.hover = false }}>
+        <canvas ref={cv} />
+      </div>
+    </>,
+    document.body,
+  )
+}
