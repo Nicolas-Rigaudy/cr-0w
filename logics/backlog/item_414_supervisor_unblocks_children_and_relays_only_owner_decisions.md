@@ -71,4 +71,5 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-10T10:02:24.306414+00:00 | cdx | 9112eb82f8544940af3be702e31ea2b1 | item_414 supervisor unblocks children | running |  |  |
+| 2026-12-10T10:16:59.496328+00:00 | cdx | 9112eb82f8544940af3be702e31ea2b1 | item_414 supervisor unblocks children | succeeded |  |  |
+
