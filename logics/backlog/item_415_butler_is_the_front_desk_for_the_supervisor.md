@@ -1,10 +1,10 @@
 ## item_415_butler_is_the_front_desk_for_the_supervisor - Butler is the front desk for the supervisor
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 100%
 > Complexity: Medium
 > Theme: Agents
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -62,4 +62,3 @@
 - AC2: `butler.Announce` with an announced-id set, polled by `AnnounceAsks`; small asks render numbered buttons (0 = recommendation), big ones link to the Inbox. Tests: `TestAnnounceOnce`, `TestAnnounceSupervisorAsksOnce`, `TestDeskAskSize`.
 - AC3: Butler run watching removed (`butler_watch.go` deleted). Test: `TestStartedWorkIsNotWatched`.
 - Open: Nest typecheck, tests and `audit:scroll` not run in the build session (dependency install refused there); run them before merge. Thread strip placement (horizontal, above the chat) is a candidate for an owner board pick.
-

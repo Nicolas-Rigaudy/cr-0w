@@ -1,10 +1,10 @@
 ## item_417_terminal_hub_is_a_plain_chat - Terminal hub is a plain chat
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 90%
+> Progress: 100%
 > Complexity: Low
 > Theme: Agents
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -56,4 +56,3 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-10T14:34:24.122896+00:00 | cdx | 40a89d3264124857822058d5ec9a2bb3 | item_417 terminal hub plain chat | succeeded |  |  |
-
