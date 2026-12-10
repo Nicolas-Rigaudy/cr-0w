@@ -18,6 +18,8 @@
 #   crow deck [--theme t] control room: 5 tabs, 4 themes (? for keys); alias crow watch
 #   crow runs [--all]    background runs: status, task, commits so far
 #   crow children [--all] [--json]   child sessions and runs of every chat: parent, task, end state, state
+#   crow children queue|drain        launches waiting for room on their account (item_413)
+#   crow children event --id ID --text T   record an instruction sent to a child
 #   crow runs sessions [...]   sessions cut off by a usage limit (see crow-sessions)
 #   crow ls              list registered projects
 #   crow json            agents as JSON (for widgets)
@@ -273,8 +275,18 @@ case "$cmd" in
   talk)     exec "$CROW_ENGINE/bin/crow-talk" "$@" ;;
   route)    exec python3 "$CROW_ENGINE/bin/crow-route" "$@" ;;
   handoff)  # Pick before writing the note: a refusal leaves no orphan note.
+            orig=("$@")
             launch_opts "$@"; shift "$n"
             pick_account "$(project_scope "$1")"
+            # Launch admission (item_413): a full account queues the hand-off; the crow-core tick opens it later.
+            rc=0; why="$("$CROW_ENGINE/bin/crow-children" admit --account "$CROW_ACCOUNT")" || rc=$?
+            if [[ $rc -eq 75 ]]; then
+              [[ -n "${CROW_LAUNCH_QUEUED:-}" ]] && { echo "crow: still queued: $why" >&2; exit 75; }
+              q="$("$CROW_ENGINE/bin/crow-children" enqueue --kind session --project "$1" --account "$CROW_ACCOUNT" \
+                   --why "$why" -- env CROW_HOME="$CROW_HOME" "$CROW_ENGINE/bin/crow" handoff "${orig[@]}")" || exit 1
+              echo "crow: hand-off queued ($q): $why; it opens when the account has room (crow children queue)" >&2
+              exit 0
+            fi
             task="$("$CROW_ENGINE/bin/crow-project" handoff --for-cdx "$@")"
             end=""; prev=""; for a in "$@"; do [[ "$prev" == --end-state ]] && end="$a"; [[ "$a" == --end-state=* ]] && end="${a#--end-state=}"; prev="$a"; done
             raw=""; prev=""; for a in "$@"; do [[ "$prev" == --task ]] && raw="$a"; [[ "$a" == --task=* ]] && raw="${a#--task=}"; prev="$a"; done
@@ -303,7 +315,10 @@ for p in yaml.safe_load(open('$REGISTRY'))['projects']:
             esac ;;
   lock)     exec "$CROW_ENGINE/bin/crow-routine" lock "$@" ;;
   dispatch) exec "$CROW_ENGINE/bin/crow-runs" dispatch "$@" ;;
-  children) exec "$CROW_ENGINE/bin/crow-children" list "$@" ;;
+  children) case "${1:-}" in
+              list|json|refresh|event|queue|drain) exec "$CROW_ENGINE/bin/crow-children" "$@" ;;
+              *) exec "$CROW_ENGINE/bin/crow-children" list "$@" ;;
+            esac ;;
   json)     exec "$CROW_ENGINE/bin/crow-runs" json "$@" ;;
   report)   exec "$CROW_ENGINE/bin/crow-runs" report "$@" ;;
   watch)    exec "$CROW_ENGINE/bin/crow" deck "$@" ;;   # alias of the deck (req_007)

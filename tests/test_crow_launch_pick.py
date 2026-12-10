@@ -179,6 +179,28 @@ def test_handoff_records_a_child_and_passes_its_id(hub, fake):
     assert call["child"] == kid["id"]
 
 
+# item_413 AC4: a hand-off on an account past 75% of its 5h window, or with two live children, queues.
+@pytest.mark.parametrize("left5, live", [(20, 0), (80, 2)])
+def test_handoff_on_a_full_account_queues(hub, fake, left5, live):
+    env, set_state, launches = fake
+    set_state([row("main", left5)])
+    st = hub[0] / "local/state"
+    for i in range(live):
+        r = run(hub, "crow-children", "add", "--kind", "run", "--project", "demo", "--task", "t",
+                "--account", "main", env=env)
+        assert r.returncode == 0, r.stderr
+    r = run(hub, "crow", "handoff", "demo", "--task", "fix it", "--end-state", "show the diff", env=env)
+    assert r.returncode == 0, r.stderr
+    assert "hand-off queued" in r.stderr and launches() == []
+    (q,) = json.loads((st / "launch-queue.json").read_text())
+    assert (q["kind"], q["project"], q["account"]) == ("session", "demo", "main")
+    assert q["argv"][-6:] == ["handoff", "demo", "--task", "fix it", "--end-state", "show the diff"]
+    # The drain re-runs it; still refused, it exits 75 and stays queued.
+    r = run(hub, "crow-children", "drain", env=env)
+    assert json.loads(r.stdout)["ran"] == [{"id": q["id"], "rc": 75}]
+    assert len(json.loads((st / "launch-queue.json").read_text())) == 1
+
+
 def test_a_failed_handoff_leaves_no_child(hub, fake):
     env, set_state, launches = fake
     set_state([row("main", 0), row("spare", 0), row("shared", 80)])

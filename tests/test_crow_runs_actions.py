@@ -192,7 +192,7 @@ def test_dispatch_hub_runs_in_the_hub(cr, monkeypatch, capsys):
     assert cmd[cmd.index("--label") + 1] == "hub/t"
 
 
-def test_dispatch_under_a_service_runs_in_its_own_scope(cr, monkeypatch):
+def test_dispatch_under_a_service_runs_in_its_own_scope(cr, monkeypatch, tmp_path):
     """Under crow-core (INVOCATION_ID set) the cdx worker and the notifier get their own scope: a core restart kills its cgroup."""
     import argparse
     import shutil
@@ -205,6 +205,8 @@ def test_dispatch_under_a_service_runs_in_its_own_scope(cr, monkeypatch):
     monkeypatch.setattr(cr, "running_runs", list)
     monkeypatch.setattr(cr, "sh", lambda *a, **k: "")
     monkeypatch.setattr(cr.crow_lib, "provider_of", lambda acct, status=None: "claude")
+    monkeypatch.setattr(cr.crow_children, "used_5h", lambda acct: None)
+    monkeypatch.setattr(cr, "STATE", tmp_path / "state")
 
     def run(cmd, *a, **k):
         calls.append(cmd)

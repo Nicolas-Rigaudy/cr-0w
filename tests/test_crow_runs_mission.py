@@ -37,6 +37,9 @@ def fake(tmp_path, monkeypatch):
     monkeypatch.setattr(cr, "running_runs", list)
     monkeypatch.setattr(cr, "pick_account", lambda a: "acct")
     monkeypatch.setattr(crow_lib, "provider_of", lambda acct, status=None: "claude")
+    monkeypatch.setattr(cr.crow_children, "used_5h", lambda acct: None)  # no real cdx status in tests
+    monkeypatch.setattr(cr, "PROMPTS", tmp_path / "prompts")
+    monkeypatch.delenv("CROW_LAUNCH_QUEUED", raising=False)
     return types.SimpleNamespace(calls=calls, popen=popen, reply=reply, tmp=tmp_path)
 
 
@@ -229,3 +232,31 @@ def test_dispatch_registers_a_child_with_parent_task_and_end_state(fake, capsys,
     assert kid["id"] == "abcdef0123456789" and kid["kind"] == "run" and kid["parent"] == "hub@42"
     assert kid["task"] == "Build the widget" and kid["end_state"] == "Commits on a branch."
     assert kid["logics"] == "item_9" and kid["account"] == "acct"
+
+
+# item_413 AC4: an account with two live children, or past 75% of its 5h window, queues the launch.
+@pytest.mark.parametrize("live, pct", [(2, 10.0), (0, 80.0)])
+def test_a_full_account_queues_the_dispatch(fake, capsys, monkeypatch, live, pct):
+    st = fake.tmp / "state"
+    for i in range(live):
+        cr.crow_children.add("run", "demo", "t", account="acct", child_id=f"live-{i}", state=st)
+    monkeypatch.setattr(cr.crow_children, "used_5h", lambda acct: pct)
+    brief = fake.tmp / "brief.md"
+    brief.write_text("# Task\n")
+    monkeypatch.setattr(cr.sys, "argv", ["crow-runs", "dispatch", "demo", "x", "--prompt-file", str(brief)])
+    with pytest.raises(SystemExit) as e:
+        cr.dispatch(args(mission=None, kind="task", permission=None, prompt_file=str(brief)))
+    assert e.value.code == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["queued"] is True
+    assert not any(c["cmd"][:2] == ["cdx", "run"] for c in fake.calls)
+    (q,) = cr.crow_children.queued(st)
+    assert q["id"] == out["queue_id"] and q["account"] == "acct"
+    kept = q["argv"][q["argv"].index("--prompt-file") + 1]
+    assert kept != str(brief) and open(kept).read() == "# Task\n"
+    # A drain re-run that is still refused stays queued.
+    monkeypatch.setenv("CROW_LAUNCH_QUEUED", q["id"])
+    with pytest.raises(SystemExit) as e:
+        cr.dispatch(args(mission=None, kind="task", permission=None, prompt_file=str(brief)))
+    assert e.value.code == cr.crow_children.QUEUED_EXIT
+    assert len(cr.crow_children.queued(st)) == 1

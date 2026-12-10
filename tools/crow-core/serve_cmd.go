@@ -172,6 +172,7 @@ func startTicker(ctx context.Context, srv *api.Server, env mission.Env, engine s
 		log.Printf("tick off: no engine checkout (CROW_ENGINE) to find crow-runs")
 		return
 	}
+	drain := newLaunchDrain(engine)
 	t := &ticker{
 		env:     env,
 		runner:  crowRuns{bin: filepath.Join(engine, "bin", "crow-runs")},
@@ -180,8 +181,11 @@ func startTicker(ctx context.Context, srv *api.Server, env mission.Env, engine s
 		after:   func(mission.TickReport) { go srv.Refresh("dispatch") },
 		observe: srv.ObserveOps,
 		feed:    feed,
-		settle:  func() { go srv.Refresh("children") }, // a finished child shows done within one tick (item_411)
-		logf:    log.Printf,
+		settle: func() {
+			go srv.Refresh("children") // a finished child shows done within one tick (item_411)
+			drain.kick()               // queued launches start once their account has room (item_413)
+		},
+		logf: log.Printf,
 	}
 	srv.SetKick(func() { go t.kick(ctx) })
 	log.Printf("tick every %s, first in %s", every, min(firstTickDelay, every))
