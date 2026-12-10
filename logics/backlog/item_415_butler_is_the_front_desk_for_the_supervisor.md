@@ -54,3 +54,12 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-10T14:07:48.189490+00:00 | cdx | ff14eb5871a34946ada81c43c48411b7 | item_415 butler front desk | running |  |  |
+
+# Progress
+- Branch: `item-415-butler` (not merged; the item stays open until it lands on main).
+- AC1: core `GET /api/state/children` + `POST /api/children/{id}/send` (`crow-children send`), MCP tools `children` / `child_send`; Nest thread per live child. Tests: `TestChildSend`, `test_send_to_a_live_child_records_the_message`.
+- AC2: `butler.Announce` with an announced-id set, polled by `AnnounceAsks`; small asks render numbered buttons (0 = recommendation), big ones link to the Inbox. Tests: `TestAnnounceOnce`, `TestAnnounceSupervisorAsksOnce`, `TestDeskAskSize`.
+- AC3: Butler run watching removed (`butler_watch.go` deleted). Test: `TestStartedWorkIsNotWatched`.
+- Open: Nest typecheck, tests and `audit:scroll` not run in the build session (dependency install refused there); run them before merge. Thread strip placement (horizontal, above the chat) is a candidate for an owner board pick.
+
