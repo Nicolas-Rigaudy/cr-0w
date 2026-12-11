@@ -1,12 +1,46 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 )
+
+// TestOwnerOrderWiring runs the real bin/crow_approval.py and writes the action log line
+// an owner order leaves (item_421 AC1, AC4, AC5).
+func TestOwnerOrderWiring(t *testing.T) {
+	if _, err := exec.LookPath("python3"); err != nil {
+		t.Skip("python3 not found")
+	}
+	engine, _ := filepath.Abs("../..")
+	order := ownerOrder(engine)
+	for cmd, want := range map[string]bool{
+		"glab ci retry 4512": true, "ls ; cat a": true,
+		"git push origin main": false, "glab mr merge 3": false, "ls ; rm x": false,
+	} {
+		in, _ := json.Marshal(map[string]string{"command": cmd})
+		if got := order("Bash", in); got != want {
+			t.Errorf("%q: %v, want %v", cmd, got, want)
+		}
+	}
+	path := filepath.Join(t.TempDir(), "actions.jsonl")
+	actedLog(path)("main", "Bash", "glab ci retry 4512", "retry the failed job")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ev map[string]any
+	if err := json.Unmarshal(raw, &ev); err != nil {
+		t.Fatal(err)
+	}
+	if ev["action"] != "butler_order" || ev["target"] != "glab ci retry 4512" || ev["text"] != "retry the failed job" || ev["actor"] != "owner" {
+		t.Fatalf("log %v", ev)
+	}
+}
 
 // fakeAccounts writes engine/bin/crow-accounts that logs its args, then runs body.
 func fakeAccounts(t *testing.T, body string) (engine, log string) {

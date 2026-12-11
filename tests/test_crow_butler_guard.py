@@ -93,6 +93,7 @@ FREE = [
     "git log --oneline -5", "git -C /src/repo show eefacd7 --stat", "git diff HEAD~1", "git status",
     "git branch --show-current", "git branch -a", "git branch --list 'feat/*'", "git --no-pager log -1",
     "cd tools/crow-core && git log -3", "git log 2>&1", "ls x 2>/dev/null",
+    "ls local/state ; cat CLAUDE.md", "git status ; git log -1 ; wc -l a",
 ]
 
 # Owner's Allow stays: writes, chained writes, risky flags, foreign env.
@@ -106,6 +107,7 @@ GATED = [
     "LD_PRELOAD=/x.so cat a", "CROW_ACCOUNT=../x crow handoff a", "crow handoff $(git push)",
     "/opt/evil/crow handoff x", "bin/crow-mail send", "aws s3 rm s3://int-bucket --recursive",
     "terraform apply", "env HOME=/home/owner glab mr create --fill", "curl -X POST https://x",
+    "ls ; rm -rf x", "cat a ; git commit -am x",
 ]
 
 

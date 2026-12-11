@@ -7,19 +7,24 @@ package main
 // session's (user, project and local settings, item_421) plus the core tools and its notes.
 
 import (
+	"bytes"
+	"context"
 	"crypto/sha256"
 	_ "embed"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
+	"crow-core/internal/api"
 	"crow-core/internal/butler"
 	"crow-core/internal/config"
 
@@ -37,7 +42,7 @@ var butlerPickArgs = []string{"pick", "--on-busy", "allow", "--provider", "claud
 
 // butlerManager builds the manager, or nil (logged) when claude or the cdx profiles are
 // missing: the rest of the core serves without the butler.
-func butlerManager(cfg config.Config) (*butler.Manager, error) {
+func butlerManager(cfg config.Config, actionLog string) (*butler.Manager, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return nil, err
@@ -124,7 +129,37 @@ func butlerManager(cfg config.Config) (*butler.Manager, error) {
 	if notes != "" {
 		threads = filepath.Join(notes, "Open Threads.md")
 	}
-	return butler.New(butler.Options{Dir: state, Launch: launch, Pick: butlerPick(cfg.Engine), LoginHint: hint, Gen: butlerGen, Threads: threads}), nil
+	return butler.New(butler.Options{Dir: state, Launch: launch, Pick: butlerPick(cfg.Engine), LoginHint: hint, Gen: butlerGen, Threads: threads,
+		Order: ownerOrder(cfg.Engine), Acted: actedLog(actionLog)}), nil
+}
+
+// ownerOrder asks bin/crow_approval.py whether the owner's typed order covers a call
+// (item_421): exit 0 runs it with no tap; any other outcome keeps the ask.
+func ownerOrder(engine string) func(string, json.RawMessage) bool {
+	script := filepath.Join(engine, "bin", "crow_approval.py")
+	return func(tool string, input json.RawMessage) bool {
+		ev, err := json.Marshal(map[string]any{"tool_name": tool, "tool_input": input})
+		if err != nil {
+			return false
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, "python3", script, "order")
+		cmd.Stdin = bytes.NewReader(ev)
+		return cmd.Run() == nil
+	}
+}
+
+// actedLog records a call run on the owner's order in the core action log with the
+// owner message it acted on (item_421 AC5).
+func actedLog(path string) func(conv, tool, text, order string) {
+	return func(conv, tool, text, order string) {
+		ev := api.LiveAction{TS: time.Now().UTC().Format(time.RFC3339), Actor: "owner", Surface: "butler",
+			Action: "butler_order", Target: text, Text: order, OK: true, Message: tool + " in butler conversation " + conv}
+		if err := api.LogAction(path, ev); err != nil {
+			log.Printf("butler order log: %v", err)
+		}
+	}
 }
 
 // butlerRealHomeEnv points the tools the butler's shell runs at their config in the real home.

@@ -218,3 +218,49 @@ def test_agent_guard_install_is_idempotent_and_keeps_settings(tmp_path):
     assert json.loads((claude / "settings.json.bak-agent-guard").read_text()) == keep
     assert ag.install(["acc"], profiles=tmp_path) == [("acc", "present")]
     assert ag.install(["nope"], profiles=tmp_path) == [("nope", "no claude profile")]
+
+
+def _bash(cmd):
+    return {"command": cmd}
+
+
+@pytest.mark.parametrize("cmd", [
+    "glab ci retry 4512",
+    "glab ci retry 4512 ; glab ci status",
+    "gh run rerun 99 --failed && gh run view 99",
+    "glab mr note 12 -m 'done'",
+    "gh api -X POST repos/o/r/issues/3/comments -f body=ok",
+    "crow runs retry ab12",
+    "systemctl --user restart crow-core",
+    "ls ; cat README.md",
+])
+def test_owner_order_covers_forge_actions_and_reads(cmd):
+    assert ca.owner_order("Bash", _bash(cmd)) is True
+
+
+@pytest.mark.parametrize("tool,cmd", [
+    ("Bash", "git push origin main"),
+    ("Bash", "glab ci retry 1 ; git push"),
+    ("Bash", "glab mr merge 12"),
+    ("Bash", "terraform apply"),
+    ("Bash", "ls ; rm -rf x"),
+    ("Bash", "git commit -m x"),
+    ("Bash", "glab mr create --fill"),
+    ("Bash", "gh api -X DELETE repos/o/r"),
+    ("Bash", "glab ci retry $(cat id)"),
+    ("Bash", "crow runs retry ab12 > out"),
+    ("Bash", "systemctl restart sshd"),
+    ("mcp__gmail__send_message", None),
+    ("mcp__atlassian__createJiraIssue", None),
+])
+def test_owner_order_keeps_the_tap_for_everything_else(tool, cmd):
+    assert ca.owner_order(tool, _bash(cmd) if cmd else {}) is False
+
+
+def test_owner_order_cli():
+    import subprocess
+
+    def order(cmd):
+        return subprocess.run([sys.executable, str(BIN / "crow_approval.py"), "order"], text=True,
+                              input=json.dumps({"tool_name": "Bash", "tool_input": _bash(cmd)})).returncode
+    assert (order("glab ci retry 4"), order("git push")) == (0, 1)
