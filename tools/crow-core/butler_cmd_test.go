@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -45,7 +46,7 @@ func TestButlerPickWithNoClaudeAccountSaysWhy(t *testing.T) {
 
 func TestButlerRunsAsHubSession(t *testing.T) {
 	args := strings.Join(butlerArgs("claude", "/p", "opus", "/m.json", "/s.json", "/persona.md", ""), " ")
-	for _, want := range []string{"--permission-mode default", "--permission-prompt-tool mcp__core__permission_prompt", "--settings /s.json", "--setting-sources project,local",
+	for _, want := range []string{"--permission-mode default", "--permission-prompt-tool mcp__core__permission_prompt", "--settings /s.json", "--setting-sources user,project,local",
 		"--append-system-prompt-file /persona.md", "CROW_TERMINAL=headless"} {
 		if !strings.Contains(args, want) {
 			t.Fatalf("args miss %q: %s", want, args)
@@ -69,17 +70,34 @@ func TestButlerRealHomeEnvPinsCdx(t *testing.T) {
 	}
 }
 
-func TestButlerSettingsFreeLaunchAndStatusVerbs(t *testing.T) {
-	allow := strings.Join(butlerSettings("/hub", "/eng", "")["permissions"].(map[string]any)["allow"].([]string), "\n")
-	for _, want := range []string{"Bash(crow handoff:*)", "Bash(bin/crow open:*)", "Bash(crow mission:*)",
-		"Bash(cdx status:*)", "Bash(journalctl --user:*)", "Bash(systemctl --user is-active:*)"} {
-		if !strings.Contains(allow, want) {
-			t.Fatalf("allow misses %s", want)
+// normalSession is how `crow` launches a normal cr-0w session through cdx: claude with its
+// default setting sources and permission mode, and no --settings layer.
+var normalSession = struct{ sources, mode string }{"user,project,local", "default"}
+
+// AC0 (item_421): the butler loads the same settings as a normal cr-0w session, and its own layer
+// adds no shell or connector rule: a call prompts in the butler only where it prompts there.
+func TestButlerPermissionsMatchANormalSession(t *testing.T) {
+	args := butlerArgs("claude", "/p", "opus", "/m.json", "/s.json", "/persona.md", "")
+	flag := func(name string) string {
+		i := slices.Index(args, name)
+		if i < 0 || i+1 >= len(args) {
+			t.Fatalf("args miss %s: %v", name, args)
 		}
+		return args[i+1]
 	}
-	for _, gone := range []string{"Bash(systemctl --user:*)", "Bash(cdx:*)", "Bash(rm"} {
-		if strings.Contains(allow, gone) {
-			t.Fatalf("allow holds %s", gone)
+	if got := flag("--setting-sources"); got != normalSession.sources {
+		t.Fatalf("setting sources %q, a normal session loads %q", got, normalSession.sources)
+	}
+	if got := flag("--permission-mode"); got != normalSession.mode {
+		t.Fatalf("permission mode %q, a normal session runs %q", got, normalSession.mode)
+	}
+	p := butlerSettings("/hub", "/eng", "/vault/CR-0W")["permissions"].(map[string]any)
+	if _, ok := p["ask"]; ok {
+		t.Fatalf("butler layer keeps an ask list: %v", p["ask"])
+	}
+	for _, a := range p["allow"].([]string) {
+		if strings.HasPrefix(a, "Bash(") || strings.HasPrefix(a, "mcp__claude_ai_") || strings.HasPrefix(a, "mcp__atlassian") {
+			t.Fatalf("butler layer allows %s beyond a normal session", a)
 		}
 	}
 }
@@ -88,42 +106,10 @@ func TestButlerSettingsWriteOnlyItsNotes(t *testing.T) {
 	s := butlerSettings("/hub", "/eng", "/vault/CR-0W")
 	p := s["permissions"].(map[string]any)
 	allow := strings.Join(p["allow"].([]string), "\n")
-	for _, want := range []string{"Edit(//hub/logics/**)", "Write(//vault/CR-0W/**)", "Bash(crow dispatch:*)",
-		"Bash(/eng/bin/crow-forge-read:*)", "mcp__core__*", "Read"} {
+	for _, want := range []string{"Edit(//hub/logics/**)", "Write(//hub/local/**)", "Write(//vault/CR-0W/**)", "mcp__core__*"} {
 		if !strings.Contains(allow, want) {
 			t.Fatalf("allow misses %s", want)
 		}
-	}
-	if strings.Contains(allow, "Bash(git push") || strings.Contains(allow, "send_message") {
-		t.Fatal("allow holds a write verb")
-	}
-	for _, want := range []string{"Bash(glab ci trace:*)", "Bash(glab ci view:*)", "Bash(glab ci get:*)",
-		"Bash(glab ci list:*)", "Bash(gh run view:*)", "Bash(gh pr checks:*)"} {
-		if !strings.Contains(allow, want) {
-			t.Fatalf("allow misses forge read %s", want)
-		}
-	}
-	// A bare `glab ci` prefix would let retry, cancel and run through; API calls go through the guard.
-	for _, gone := range []string{"Bash(glab ci:*)", "Bash(glab api", "Bash(gh api", "Bash(glab mr note",
-		"Bash(glab ci retry", "Bash(gh run rerun"} {
-		if strings.Contains(allow, gone) {
-			t.Fatalf("allow holds %s", gone)
-		}
-	}
-	ask := strings.Join(p["ask"].([]string), "\n")
-	if !strings.Contains(ask, "Bash(git push:*)") || !strings.Contains(ask, "send_message") {
-		t.Fatal("push and mail sends are not asked")
-	}
-	for _, want := range []string{"Bash(glab mr update:*)", "Bash(glab mr note:*)", "Bash(glab mr approve:*)",
-		"Bash(glab ci retry:*)", "Bash(glab ci cancel:*)", "Bash(glab ci run:*)", "Bash(gh run rerun:*)",
-		"Bash(gh run cancel:*)"} {
-		if !strings.Contains(ask, want) {
-			t.Fatalf("ask misses %s", want)
-		}
-	}
-	// An ask rule would override the guard's allow for API GETs.
-	if strings.Contains(ask, "api:") {
-		t.Fatal("ask holds an api rule")
 	}
 	deny := strings.Join(p["deny"].([]string), "\n")
 	if !strings.Contains(deny, "Bash(git merge:*)") || strings.Contains(deny, "git push") {
