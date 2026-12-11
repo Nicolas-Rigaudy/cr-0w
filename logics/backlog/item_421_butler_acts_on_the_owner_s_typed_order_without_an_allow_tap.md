@@ -1,10 +1,10 @@
 ## item_421_butler_acts_on_the_owner_s_typed_order_without_an_allow_tap - Butler acts on the owner's typed order without an Allow tap
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
-> Understanding: 85
-> Confidence: 75
-> Progress: 0%
+> Status: In progress
+> Understanding: 90
+> Confidence: 80
+> Progress: 85%
 > Complexity: medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -66,6 +66,7 @@
 # Notes
 - Generated locally by logics-manager.
 - Builds on item_253 (Allow/Deny from Nest) and item_333 (agent messages carry no approval).
+- Built on branch `item-421-butler-perms` (not on main yet): AC0 in e0beb11, AC1-AC5 in 96b4ccc. Core decides on the running turn's surface (`Manager.Permission`); `bin/crow_approval.py order` names the calls an order covers; `actions.jsonl` gets a `butler_order` line. AC6 (live Nest check) is open until the branch lands and crow-core restarts.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
