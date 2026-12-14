@@ -61,7 +61,8 @@ def by_name(checks):
 def test_draft_file_defaults_and_refusals(tmp_path):
     d = M.load_draft(draft_file(tmp_path))
     assert (d["mode"], d["signature"], d["cc"], d["attachments"]) == ("all", "auto", [], [])
-    for bad in ({"message_id": ""}, {"html": "<div>x</div>"}, {"mode": "forward"}, {"signature": "maybe"},
+    for bad in ({"message_id": ""}, {"html": "<div>x</div>"}, {"mode": "forward"}, {"mode": "bcc"},
+                {"signature": "maybe"},
                 {"cc": ["not an address"]}, {"attachments": "a.pdf"}):
         with pytest.raises(M.Refused):
             M.load_draft(draft_file(tmp_path, **bad))
@@ -210,7 +211,7 @@ class FakeGraph:
         method, url = req.get_method(), req.full_url
         data = json.loads(req.data) if req.data else None
         self.calls.append((method, url.split("/v1.0")[1], data))
-        if method == "POST" and url.endswith("/createReplyAll"):
+        if method == "POST" and (url.endswith("/createReplyAll") or url.endswith("/createForward")):
             value = {"id": "D1", "body": {"content": self.body}}
         elif method == "PATCH":
             self.body = data["body"]["content"]
@@ -246,6 +247,32 @@ def test_graph_creates_reply_all_then_one_body_update_and_never_sends(tmp_path, 
     assert not any("send" in p.lower() for p in paths)
     assert 'id="crow-reply"' in fake.body
 
+
+
+def test_graph_forward_sets_the_recipients_and_keeps_the_body(tmp_path, cfg):
+    fake = FakeGraph()
+
+    class Ctx:
+        def __init__(self, r):
+            self.r = r
+
+        def __enter__(self):
+            return self.r
+
+        def __exit__(self, *a):
+            return False
+
+    g = M.GraphBackend({**cfg, "draft_backend": "graph"}, token="t", opener=lambda req, timeout: Ctx(fake(req, timeout)))
+    path = draft_file(tmp_path, mode="forward", to=["boss@corp.test"], signature="none")
+    out = M.cmd_save(path, cfg, g)
+    assert out["ok"], out["checks"]
+    assert any(c[1].endswith("/createForward") for c in fake.calls)
+    patch = next(c[2] for c in fake.calls if c[0] == "PATCH")
+    assert patch["toRecipients"] == [{"emailAddress": {"address": "boss@corp.test"}}]
+    assert 'id="crow-reply"' in fake.body and "quoted" in fake.body
+    assert not any("send" in c[1].lower() for c in fake.calls)
+    with pytest.raises(M.Refused):
+        M.ConnectorBackend(cfg).write(M.load_draft(path), "<p>x</p>")
 
 
 def test_graph_new_mail_with_a_large_attachment_uses_an_upload_session(tmp_path, cfg):

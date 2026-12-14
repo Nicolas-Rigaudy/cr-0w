@@ -13,10 +13,11 @@ Config: local/mail.yaml (docs/mail.example.yaml). draft_backend: graph | com | c
   com        classic Outlook from WSL through bin/crow-mail-draft-com.ps1 (fixed action list, no Send)
   connector  writes a request in local/state/mail/connector/ for a hub session with the M365 connector;
              that session writes the readback and runs `check`
-Draft file (YAML or JSON): message_id, store_id (com, optional), mode (all | sender, default all),
+Draft file (YAML or JSON): message_id, store_id (com, optional), mode (all | sender | forward, default all),
   html or text, signature (auto | internal | external | none, default auto), cc [addresses], attachments [paths],
   recipients [addresses] (connector backend with signature auto: it cannot read the original message).
 New mail (graph backend only): to [addresses] and subject instead of message_id; mode is ignored.
+Forward (graph backend only): message_id, mode: forward and to [addresses]; the original attachments come along.
   Graph attachments over 3 MB go through an upload session (150 MB max per file).
 Signature lines in local/mail.yaml are text, or {image: PATH, width: PX, alt: TEXT} for an inline image
   (PATH relative to the data home); the image goes in as an inline attachment.
@@ -153,7 +154,12 @@ def load_draft(path):
     if not isinstance(data, dict):
         raise Refused("draft file must be a mapping")
     data.setdefault("to", [])
-    if data.get("message_id") is not None or not data["to"]:
+    if data.get("mode") == "forward":
+        if not isinstance(data.get("message_id"), str) or not data["message_id"].strip():
+            raise Refused("a forward needs the message_id of the mail to forward")
+        if not isinstance(data["to"], list) or not data["to"]:
+            raise Refused("a forward needs to: [addresses]")
+    elif data.get("message_id") is not None or not data["to"]:
         if not isinstance(data.get("message_id"), str) or not data["message_id"].strip():
             raise Refused("message_id is required (or to: and subject: for a new mail)")
         if data["to"]:
@@ -170,8 +176,8 @@ def load_draft(path):
     data.setdefault("signature", "auto")
     data.setdefault("cc", [])
     data.setdefault("attachments", [])
-    if data["mode"] not in ("all", "sender"):
-        raise Refused("mode must be all or sender")
+    if data["mode"] not in ("all", "sender", "forward"):
+        raise Refused("mode must be all, sender or forward")
     if data["signature"] not in SIGNATURES:
         raise Refused("signature must be one of: " + ", ".join(SIGNATURES))
     if not all(isinstance(data[k], list) for k in ("cc", "attachments")):
@@ -352,8 +358,8 @@ class ComBackend:
             Path(path).unlink(missing_ok=True)
 
     def recipients(self, draft):
-        if draft.get("new"):
-            raise Refused("new mail drafts need the graph backend")
+        if draft.get("new") or draft["mode"] == "forward":
+            raise Refused("new mail and forward drafts need the graph backend")
         source = self.call("body", entry_id=draft["message_id"], store_id=draft.get("store_id"))
         rows = [source.get("from") or {}, *source.get("to", []), *source.get("cc", [])]
         if draft["mode"] == "sender":
@@ -405,7 +411,7 @@ class GraphBackend:
             raise BackendError(f"Graph {method} failed: {e}", write)
 
     def recipients(self, draft):
-        if draft.get("new"):
+        if draft.get("new") or draft["mode"] == "forward":
             return list(draft["to"]) + list(draft["cc"])
         m = self.request("GET", f"/me/messages/{draft['message_id']}?$select=from,toRecipients,ccRecipients")
         rows = [m.get("from") or {}] + ([] if draft["mode"] == "sender" else (m.get("toRecipients") or []) + (m.get("ccRecipients") or []))
@@ -472,7 +478,7 @@ class GraphBackend:
             return self.write_new(draft, html_body)
         mid = draft["message_id"]
         source_text = self.request("GET", f"/me/messages/{mid}?$select=body", headers={"Prefer": 'outlook.body-content-type="text"'})
-        verb = "createReplyAll" if draft["mode"] == "all" else "createReply"
+        verb = {"all": "createReplyAll", "sender": "createReply", "forward": "createForward"}[draft["mode"]]
         created = self.request("POST", f"/me/messages/{mid}/{verb}", {}, write=True)
         did = created["id"]
         try:
@@ -481,6 +487,8 @@ class GraphBackend:
             match = re.search(r"<body\b[^>]*>", current, re.I)
             content = current[:match.end()] + fragment + current[match.end():] if match else fragment + current
             patch = {"body": {"contentType": "html", "content": content}}
+            if draft["mode"] == "forward":
+                patch["toRecipients"] = [{"emailAddress": {"address": a}} for a in draft["to"]]
             if draft["cc"]:
                 patch["ccRecipients"] = (created.get("ccRecipients") or []) + [{"emailAddress": {"address": a}} for a in draft["cc"]]
             self.request("PATCH", f"/me/messages/{did}", patch, write=True)
@@ -519,8 +527,8 @@ class ConnectorBackend:
         return draft.get("recipients")
 
     def write(self, draft, html_body):
-        if draft.get("new"):
-            raise Refused("new mail drafts need the graph backend")
+        if draft.get("new") or draft["mode"] == "forward":
+            raise Refused("new mail and forward drafts need the graph backend")
         directory = state_dir(self.cfg) / "connector"
         directory.mkdir(parents=True, exist_ok=True, mode=0o700)
         stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
