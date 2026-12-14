@@ -50,19 +50,24 @@ def row(i, c):
     it = {"key": i["key"], "summary": f.get("summary") or "", "status": st.get("name") or "",
           "category": (st.get("statusCategory") or {}).get("key") or "", "labels": f.get("labels") or [],
           "type": (f.get("issuetype") or {}).get("name") or "", "priority": (f.get("priority") or {}).get("name") or ""}
+    if "assignee" in f:
+        it["assignee"] = (f.get("assignee") or {}).get("displayName") or ""
+    for k in ("resolutiondate", "updated"):
+        if f.get(k):
+            it[k] = f[k][:10]
     it["project"] = project_of(it, c.get("projects"), c.get("default_project") or "")
     if c.get("site"):
         it["url"] = f"{c['site'].rstrip('/')}/browse/{i['key']}"
     return it
 
 
-def fetch(c, token, opener=urllib.request.urlopen):
-    """Tickets of the config JQL, in Jira order, minus the skip_status ones."""
+def fetch(c, token, opener=urllib.request.urlopen, jql=None, fields=FIELDS, limit=None):
+    """Tickets of the config JQL (or jql), in Jira order, minus the skip_status ones. Read only (GET search)."""
     auth = "Basic " + base64.b64encode(f"{c['user']}:{token}".encode()).decode()
     base = f"https://api.atlassian.com/ex/jira/{c['cloud_id']}/rest/api/3/search/jql"
     out, nxt = [], None
     while True:
-        p = {"jql": c.get("jql") or JQL, "maxResults": 100, "fields": FIELDS}
+        p = {"jql": jql or c.get("jql") or JQL, "maxResults": 100, "fields": fields}
         if nxt:
             p["nextPageToken"] = nxt
         req = urllib.request.Request(f"{base}?{urllib.parse.urlencode(p)}",
@@ -71,10 +76,27 @@ def fetch(c, token, opener=urllib.request.urlopen):
             body = json.load(r)
         out += body.get("issues") or []
         nxt = body.get("nextPageToken")
-        if not nxt or body.get("isLast"):
+        if not nxt or body.get("isLast") or (limit and len(out) >= limit):
             break
+    if jql:
+        return [row(i, c) for i in out][:limit]
     skip = set(c.get("skip_status") or [])
     return [t for t in (row(i, c) for i in out) if t["status"] not in skip]
+
+
+def search(jql, home=None, limit=100, lookup=crow_lib.secret_lookup, fetcher=fetch):
+    """Tickets of any JQL with their assignee, uncached: {"tickets": [...]} or {"error": ...}.
+    Lets a sandboxed run (crow-gather weekly) read the team's tickets without the token."""
+    c = conf(home)
+    if c is None:
+        return {"error": "not configured (local/jira.yaml)"}
+    token = lookup(c.get("keyring") or "crow-jira", c.get("user"))
+    if not token:
+        return {"error": f"no token in the keyring (service {c.get('keyring') or 'crow-jira'})"}
+    try:
+        return {"tickets": fetcher(c, token, jql=jql, fields=FIELDS + ",assignee,resolutiondate,updated", limit=limit)}
+    except Exception as e:  # noqa: BLE001 - Jira down or refused: say why
+        return {"error": str(e)[:200]}
 
 
 def tickets(home=None, refresh=False, now=None, lookup=crow_lib.secret_lookup, fetcher=fetch):

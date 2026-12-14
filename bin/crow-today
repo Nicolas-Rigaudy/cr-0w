@@ -9,6 +9,9 @@
                        --json prints {schema, ok, action, target, message, code}; exit 0 ok, 1 refused, 2 error
   crow-today thread ID [--json]  print the mail's thread, newest first (sender, date, plain body);
                        --json prints {schema, ok, subject, messages: [{at, from, address, to, cc, body, draft}]}; deleted and junk mail left out
+  crow-today mail SINCE [LIMIT]  inbox and sent mail received or sent since SINCE (YYYY-MM-DD) as JSON
+                       {schema, ok, mail: [{id, at, folder, from, to, subject, preview}]}; bots and meeting replies left out.
+                       Read only: a timer run (weekly) reads the week's mail through it without the token
   crow-today draft ID [--all] [--file PATH] [--json] < text   save a reply draft via crow-mail-draft (graph,
                        signature from local/mail.yaml, checks run); never sends. Text from PATH or stdin;
                        --json prints the action result (code 1 when a check fails)
@@ -166,6 +169,41 @@ def important(tok, me, days=3, limit=5):
                     "categories": m.get("categories") or [], "webLink": m.get("webLink", "")})
     out.sort(key=lambda m: (not m["high"], not m["unread"]))
     return out[:limit], answered
+
+
+def week_mail(tok, since, limit=150):
+    """Inbox and sent messages since a date, newest first, without bots or meeting replies."""
+    out = []
+    for folder, field in (("inbox", "receivedDateTime"), ("sentitems", "sentDateTime")):
+        q = urllib.parse.urlencode({"$filter": f"{field} ge {since}T00:00:00Z",
+                                    "$select": f"id,subject,from,toRecipients,{field},bodyPreview",
+                                    "$orderby": f"{field} desc", "$top": str(limit)})
+        for m in get(tok, f"/me/mailFolders/{folder}/messages?" + q)["value"]:
+            a = (m.get("from") or {}).get("emailAddress") or {}
+            if m.get("@odata.type", "").endswith("eventMessage") or RSVP.match(m.get("subject") or "") \
+                    or BOT.search(a.get("address", "")):
+                continue
+            out.append({"id": m["id"], "at": m.get(field, ""), "folder": folder,
+                        "from": a.get("name") or a.get("address", ""),
+                        "to": [r["emailAddress"].get("name") or r["emailAddress"].get("address", "")
+                               for r in m.get("toRecipients", [])][:5],
+                        "subject": m.get("subject") or "", "preview": " ".join((m.get("bodyPreview") or "").split())[:240]})
+    out.sort(key=lambda m: m["at"], reverse=True)
+    return out[:limit]
+
+
+def mail_json(c, since, limit=150):
+    try:
+        dt.date.fromisoformat(since)
+        tok = access(c)
+        print(json.dumps({"schema": crow_lib.SCRIPT_SCHEMA, "ok": True, "mail": week_mail(tok, since, limit)}))
+        return 0
+    except SystemExit as e:
+        msg = str(e.code) if e.code not in (None, 0, 1, 2) else "not signed in (crow-today login)"
+    except Exception as e:  # noqa: BLE001 - Graph down, bad date: say why
+        msg = str(e)[:200]
+    print(json.dumps({"schema": crow_lib.SCRIPT_SCHEMA, "ok": False, "error": msg}))
+    return 1
 
 
 MARKED = os.path.join(HOME, "local", "state", "today-marked.json")
@@ -417,6 +455,10 @@ def main():
     TZ = c.get("timezone", TZ)
     if a[:1] == ["login"]:
         return login(c)
+    if a[:1] == ["mail"]:
+        if len(a) < 2:
+            sys.exit(__doc__)
+        sys.exit(mail_json(c, a[1], int(a[2]) if len(a) > 2 else 150))
     if a[:1] in (["done"], ["snooze"], ["thread"], ["draft"]) and len(a) < 2:
         sys.exit(__doc__)
     if a[:1] in (["done"], ["snooze"]):

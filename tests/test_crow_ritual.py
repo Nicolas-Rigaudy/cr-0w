@@ -123,3 +123,41 @@ def test_room_floors_and_once_a_day(hub, tmp_path):
         assert not log.exists()
     finally:
         os.environ["PATH"] = os.environ["PATH"].split(":", 1)[1]
+
+
+WRITING_RITUALS = """\
+rituals:
+  weekly:
+    at: "14:00"
+    days: Thu
+    account: main
+    writes: [local/state/shots, {slides}]
+    commands: [bin/crow-today thread, /opt/render/shell]
+    budget: 6
+    timeout_min: 40
+"""
+
+
+def test_a_writing_ritual_may_edit_its_folders_run_its_commands_and_post_one_ask(hub, tmp_path):
+    slides = tmp_path / "slides"
+    (hub[0] / "local" / "rituals.yaml").write_text(WRITING_RITUALS.format(slides=json.dumps(str(slides))))
+    env, log = _cdx(tmp_path, text="# Week W51\\n\\n- rollup written")
+    r = run(hub, "crow-ritual", "run", "weekly", env=env)
+    assert r.returncode == 0, r.stderr
+    args = log.read_text().splitlines()
+    prompt = args[args.index("--prompt") + 1]
+    shots = str(hub[0] / "local" / "state" / "shots")
+    assert "Write files only under:" in prompt and shots in prompt and str(slides) in prompt
+    assert "crow ask post" in prompt and "Do not send mail" in prompt and "read only" not in prompt
+    assert args[args.index("--budget") + 1] == "6" and args[args.index("--timeout-seconds") + 1] == "2400"
+    extra = args[args.index("--extra-args") + 1]
+    assert f"--add-dir {shots}" in extra and slides.is_dir()
+    sandbox = json.loads(Path(extra.split("--settings ")[1].split()[0]).read_text())
+    allow, deny = sandbox["permissions"]["allow"], sandbox["permissions"]["deny"]
+    assert f"Write(/{os.path.realpath(slides)}/**)" in allow and f"Edit(/{os.path.realpath(shots)}/**)" in allow
+    assert "Write" not in allow and "Edit" not in allow
+    for c in ("bin/crow-today thread", f"{BIN}/crow-today thread", "/opt/render/shell", "crow ask post"):
+        assert f"Bash({c}:*)" in allow, c
+    assert not any(a.startswith("Bash(bin/crow-today draft") for a in allow)
+    for d in ("Bash(git push:*)", "Bash(curl:*)", "WebFetch"):
+        assert d in deny

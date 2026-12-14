@@ -2,7 +2,9 @@
 # Each ritual runs its hub skill headless and read only, at `at` on `days`, and saves the output under the
 # Rituals notes folder. Nothing is posted. Optional per ritual: skill (default: the name), args, account,
 # jitter (5m), retry (20m), grace (3h), min_5h / min_week (% left on the account, else the run is refused),
-# once_a_day (skip when today's output exists).
+# once_a_day (skip when today's output exists), budget (USD), timeout_min.
+# A ritual that makes its own files lists writes (folders: a notes kind such as rollups, a hub-relative or an
+# absolute path) and commands (extra Bash prefixes, e.g. a renderer). It may then post one `crow ask post`.
 rituals:
   brief:
     at: "08:00"
@@ -14,6 +16,11 @@ rituals:
   weekly:
     at: "09:00"
     days: Fri
+    writes: [rollups, local/state/shots, "/abs/path/to/slides folder"]
+    commands: [bin/crow-confluence search, bin/crow-today thread, bin/crow-cost-audit,
+               /abs/path/to/chrome-headless-shell]
+    budget: 6
+    timeout_min: 40
   mgmt-weekly:
     at: "08:00"
     days: Mon

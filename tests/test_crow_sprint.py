@@ -85,3 +85,25 @@ def test_failure_keeps_last_tickets_and_names_the_error(tmp_path):
     assert out["tickets"] == [{"key": "CD-1"}] and "401" in out["error"]
     again = crow_sprint.tickets(home, now=9001, lookup=lambda s, u: "", fetcher=boom)
     assert "no token" in again["error"] and again["tickets"] == [{"key": "CD-1"}]
+
+
+def test_search_reads_any_jql_with_the_assignee_and_says_why_it_failed(tmp_path):
+    home = tmp_path
+    (home / "local").mkdir()
+    (home / "local" / "jira.yaml").write_text("cloud_id: c1\nuser: me@x\n")
+    seen = {}
+
+    def fetcher(c, token, jql=None, fields=None, limit=None):
+        seen.update(jql=jql, fields=fields, token=token)
+        return [crow_sprint.row({"key": "CD-9", "fields": {"summary": "s", "assignee": {"displayName": "Ana"},
+                                                             "resolutiondate": "2026-12-10T09:00:00.000+0100"}}, c)]
+
+    out = crow_sprint.search("project = CD", str(home), lookup=lambda s, u: "tok", fetcher=fetcher)
+    assert out["tickets"][0]["assignee"] == "Ana" and out["tickets"][0]["resolutiondate"] == "2026-12-10"
+    assert seen["jql"] == "project = CD" and "assignee" in seen["fields"] and seen["token"] == "tok"
+    assert "no token" in crow_sprint.search("x", str(home), lookup=lambda s, u: "", fetcher=fetcher)["error"]
+
+    def boom(*a, **k):
+        raise OSError("401")
+    assert crow_sprint.search("x", str(home), lookup=lambda s, u: "tok", fetcher=boom) == {"error": "401"}
+    assert "not configured" in crow_sprint.search("x", str(tmp_path / "none"))["error"]

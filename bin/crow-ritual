@@ -8,6 +8,10 @@
 
 A run is read only (crow_lib RUN_SANDBOX["ritual"]): the model returns the output as its final message and this
 script writes it as `<notes>/Rituals/<YYYY-MM-DD> <name>.md` with front matter (kind, at, account, run_id, status).
+A ritual that makes files of its own (the weekly: rollup, slide, note) lists them in local/rituals.yaml:
+`writes` (folders it may edit: a notes kind such as `rollups`, a path relative to the hub, or an absolute path)
+and `commands` (extra Bash prefixes, e.g. its renderer; a `bin/` script is allowed by both path forms). Such a run
+may also post one `crow ask post` for the owner; sends, Teams, Confluence edits, commits and pushes stay refused.
 The last stdout line is a one-line summary: crow-routine exec keeps it as the receipt summary. Exit 1 on a failed
 run, so the routine retries. Nothing is posted: drafts wait for the owner's approval in Nest or in a session.
 """
@@ -27,10 +31,39 @@ BIN = os.path.join(ENGINE, "bin")
 PREPARED = ("Prepared run from a timer: read only. Do not write or edit any file, do not post, do not ask questions. "
             "Return the whole output as your final message, in Markdown, starting with a `# ` title line. "
             "A source you cannot reach (Confluence, Jira, mail, Teams) goes on one `Missing:` line.")
+WRITING = ("Prepared run from a timer, no owner present. Do every step the skill lists, renders and the Inbox ask included: no owner present is no reason to skip one. Write files only under: {dirs}. Run each allowed command alone with absolute paths (no `cd ... &&`). Do not send mail, post on "
+           "Teams, edit Confluence, commit or push. Do not ask questions in the chat and do not wait for an answer: "
+           "the one question allowed is a `crow ask post` (Inbox), then end the run without `crow ask wait`. "
+           "A source you cannot reach (Confluence, Jira, mail, Teams) goes on one `Missing:` line. Return a short "
+           "summary as your final message, in Markdown, starting with a `# ` title line.")
+ASK = ["crow ask post", "bin/crow ask post", os.path.join(BIN, "crow") + " ask post"]
+
+
+def writes_of(spec, home=None):
+    """The ritual's write folders as absolute paths: a notes kind (rollups), a hub-relative or an absolute path."""
+    root = home or crow_lib.data_home()
+    out = []
+    for w in spec.get("writes") or []:
+        w = str(w)
+        if w in crow_lib.NOTES:
+            out.append(str(crow_lib.crow_path(w, home=home)))
+        else:
+            out.append(os.path.normpath(os.path.join(root, os.path.expanduser(w))))
+    return out
+
+
+def commands_of(spec):
+    """The ritual's extra Bash prefixes, each `bin/` script in both path forms, plus `crow ask post` when it writes."""
+    out = []
+    for c in spec.get("commands") or []:
+        c = str(c)
+        out += [c, os.path.join(ENGINE, c)] if c.startswith("bin/") else [c]
+    return out + (ASK if spec.get("writes") else [])
 
 
 def config(home=None):
-    """local/rituals.yaml as {name: spec}. Each spec: skill, args, at, days, account, min_5h, min_week, once_a_day (all optional but at)."""
+    """local/rituals.yaml as {name: spec}. Each spec: skill, args, at, days, account, min_5h, min_week, once_a_day,
+    writes, commands, budget (USD), timeout_min (all optional but at)."""
     import yaml
     path = os.path.join(home or crow_lib.data_home(), "local", "rituals.yaml")
     try:
@@ -114,9 +147,15 @@ def run(name, account=None, home=None, rows=None):
         if short:
             sys.exit(f"crow-ritual: {name}: {short}")
     provider = crow_lib.provider_of(acct)
-    args = " ".join(x for x in (spec.get("args", ""), PREPARED) if x)
+    dirs = writes_of(spec, home)
+    for d in dirs:
+        os.makedirs(d, exist_ok=True)
+    rule = WRITING.format(dirs=", ".join(dirs)) if dirs else PREPARED
+    args = " ".join(x for x in (spec.get("args", ""), rule) if x)
     prompt = crow_lib.oneshot_prompt(provider, ENGINE, spec["skill"], args)
-    flags, extra = crow_lib.run_flags("ritual", provider)
+    env = dict(os.environ, **({"CROW_RITUAL_TIMEOUT_MIN": str(spec["timeout_min"])} if spec.get("timeout_min") else {}))
+    flags, extra = crow_lib.run_flags("ritual", provider, env=env, budget=spec.get("budget"),
+                                      write_dir=dirs or None, bash=commands_of(spec) or None)
     perm = subprocess.run([os.path.join(BIN, "crow-accounts"), "permission", acct],
                           capture_output=True, text=True, check=False).stdout.strip() or "default"
     cwd = home or crow_lib.data_home()

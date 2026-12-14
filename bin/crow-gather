@@ -4,7 +4,7 @@
 Usage: crow-gather brief|daily|weekly [--json] [--since DATE]
 
 The brief, daily and weekly skills read this through one `!` block instead of spending
-tool turns on files and scripts. Tracker and mail calls (MCP) stay in the model.
+tool turns on files and scripts. weekly also reads the team's Jira tickets and the week's mail (keyring tokens, read only).
 Every source is capped; a source that fails becomes {"error": "..."} and the rest still runs.
 Keys that an off brick lists under gather.<routine> in its manifest are not collected and
 are absent; "modules" lists the on bricks (crow.yaml).
@@ -366,10 +366,33 @@ def daily(state, vault, since):
     }
 
 
+def team_jira(project, monday):
+    """The team's tickets this week: done since Monday, and in review or awaiting release. Read in this
+    process with the keyring token (crow_sprint.search), so a sandboxed weekly run needs no token or MCP."""
+    if OFFLINE:
+        return {"skipped": "offline"}
+    if not project:
+        return {"error": "no Jira project in local/context.md"}
+    import crow_sprint
+    out = {}
+    for key, jql in (("done", f'project = {project} AND statusCategory = Done AND resolved >= "{monday}"'),
+                     ("review", f'project = {project} AND status in ("Merge Review", "Pending Release / Demo") '
+                                f'AND updated >= "{monday}"')):
+        r = crow_sprint.search(jql + " ORDER BY assignee", limit=100)
+        if r.get("error"):
+            return {"error": r["error"]}
+        out[key] = [{k: t.get(k) for k in ("key", "assignee", "status", "summary")} for t in r["tickets"]]
+    return out
+
+
 def weekly(state, since):
     monday = since or TODAY - dt.timedelta(TODAY.weekday())
     year, week, _ = TODAY.isocalendar()
+    tracker = tracker_ids()
+    shots = crow_lib.machine_dir(str(ROOT)) / "shots"
     sources = gather({
+        "jira": lambda: team_jira(tracker.get("jira_project"), monday.isoformat()),
+        "mail": lambda: run([str(BIN / "crow-today"), "mail", monday.isoformat(), "80"], timeout=60, as_json=True),
         "activity": lambda: run([str(BIN / "crow-activity"), "--since", monday.isoformat(),
                                  "--scope", "all", "--limit", "50"], 30000, 240),
         "notes": lambda: run([str(BIN / "crow-notes"), "--since", monday.isoformat()], as_json=True),
@@ -378,13 +401,15 @@ def weekly(state, since):
     return {
         "monday": monday.isoformat(),
         "iso_week": f"{year}-W{week:02d}",
-        "tracker": tracker_ids(),
+        "tracker": tracker,
         **sources,
         "activity_logs": lazy("activity_logs", lambda: activity_logs(state, monday, 3000)),
         "decisions": lazy("decisions", lambda: decisions_since(state, monday)),
         "carry_over": lazy("carry_over", lambda: threads(state, width=200)),
         "targets": {"rollup": str(crow_lib.rollup_path(f"{year}-W{week:02d}", registry(), ROOT)),
-                    "previous_rollup": str(prev[-1]) if prev else None},
+                    "previous_rollup": str(prev[-1]) if prev else None,
+                    "slide_dir": str(shots / f"weekly-w{week:02d}"),
+                    "previous_slide": str(shots / f"weekly-w{week - 1:02d}" / "slide.html") if week > 1 else None},
     }
 
 
