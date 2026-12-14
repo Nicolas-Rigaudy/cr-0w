@@ -120,7 +120,7 @@ func Apply(v *View, e contract.Event, kinds Kinds) error {
 		if !contract.CanMove(d.From, d.To) {
 			return fmt.Errorf("%s: illegal move %s -> %s (from %s: %v)", e.Mission, d.From, d.To, d.From, contract.Moves[d.From])
 		}
-		m.State, m.Reason = d.To, ""
+		m.State, m.Reason, m.Held = d.To, "", ""
 		if d.To == "failed" && d.Reason != nil {
 			m.Reason = *d.Reason
 		}
@@ -203,6 +203,13 @@ func Apply(v *View, e contract.Event, kinds Kinds) error {
 			m.OverCap = true
 		}
 	case *contract.IncidentData:
+		if d.Cause == contract.DispatchRefused {
+			m.Held = d.Cause
+			if d.Detail != nil && strings.TrimSpace(*d.Detail) != "" {
+				m.Held = strings.TrimSpace(*d.Detail)
+			}
+			break
+		}
 		m.Incident = d.Cause
 		if d.Detail != nil && strings.TrimSpace(*d.Detail) != "" {
 			m.Incident = strings.TrimSpace(*d.Detail)

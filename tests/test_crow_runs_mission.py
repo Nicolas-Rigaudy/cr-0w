@@ -326,3 +326,32 @@ def test_a_mission_worktree_run_starts_in_its_own_worktree(fake, capsys, monkeyp
     made.clear()
     cr.dispatch(args(kind="task", permission=None, worktree="20261214-plan-x"))
     assert not made
+
+
+def test_account_outside_the_policy_is_a_coded_refusal(fake, monkeypatch, capsys):
+    """item_280: an account the dispatch policy refuses starts nothing; the tick gets no_allowed_account."""
+    real = cr.subprocess.run
+
+    def run(cmd, **kw):
+        if "require" in cmd:
+            return types.SimpleNamespace(returncode=1, stdout="",
+                                         stderr="crow: account 'acct' is not allowed (policy never, see local/accounts.yaml)")
+        return real(cmd, **kw)
+    monkeypatch.setattr(cr.subprocess, "run", run)
+    with pytest.raises(SystemExit):
+        cr.dispatch(args())
+    out = json.loads(capsys.readouterr().out)
+    assert out["error"]["code"] == "no_allowed_account" and "policy never" in out["error"]["message"]
+    assert not any(c["cmd"][:2] == ["cdx", "run"] for c in fake.calls) and not cr.LEDGER.exists()
+
+
+def test_no_free_allowed_account_is_a_coded_refusal(monkeypatch, capsys):
+    """item_280: the default out and no account crow may use alone: the mission stays queued with the reason."""
+    monkeypatch.setattr(cr, "REG", {"projects": [{"name": "demo", "path": "/x"}]})
+    monkeypatch.setattr(crow_lib, "account_state", lambda *a, **k: {
+        "accounts": [{"name": cr.ACCOUNT, "current": True}], "current_blocked": "5h 100%",
+        "auto_target": None, "recommended": "spare"})
+    with pytest.raises(SystemExit):
+        cr.pick_account(args())
+    out = json.loads(capsys.readouterr().out)
+    assert out["error"]["code"] == "no_allowed_account" and "needs the owner's OK" in out["error"]["message"]

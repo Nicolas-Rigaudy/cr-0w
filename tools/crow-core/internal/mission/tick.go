@@ -182,6 +182,14 @@ func (env Env) Tick(r Runner, maxRuns int) (TickReport, error) {
 			if !overCap {
 				full = why
 			}
+			if m.Held != err.Error() {
+				// Kept on the record (Mission.Held) for Nest and `crow mission show`; once per new reason.
+				detail := err.Error()
+				ts := env.Now().Format(time.RFC3339)
+				if aerr := env.append(m.ID, "core", "incident", ts, contract.IncidentData{Cause: contract.DispatchRefused, Detail: &detail}); aerr != nil {
+					return rep, aerr
+				}
+			}
 			rep.Held = append(rep.Held, TickLine{Mission: m.ID, State: m.State, Detail: why})
 			continue
 		}

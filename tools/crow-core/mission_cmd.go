@@ -179,5 +179,11 @@ func printMission(w io.Writer, m contract.Mission, asJSON bool) error {
 	fmt.Fprintf(w, "  autonomy  %s, gates [%s]\n", m.Autonomy, strings.Join(m.Gates, ", "))
 	fmt.Fprintf(w, "  budget    %d min, $%.2f, %d resumes\n", m.Budget.TimeMin, m.Budget.BudgetUSD, m.Budget.Resumes)
 	fmt.Fprintf(w, "  runs      %d, version %d\n", len(m.Runs), m.Version)
+	if m.Held != "" {
+		fmt.Fprintf(w, "  held      %s\n", m.Held)
+	}
+	if m.Incident != "" {
+		fmt.Fprintf(w, "  incident  %s\n", m.Incident)
+	}
 	return nil
 }

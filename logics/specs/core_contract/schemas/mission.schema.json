@@ -42,6 +42,7 @@
     "linked": {"type": "boolean", "description": "Set in the missions section: the mission groups a handoff or a dispatch and has no core run. Absent otherwise."},
     "reason": {"type": "string", "description": "Why the mission failed, from the move to failed. Absent otherwise."},
     "incident": {"type": "string", "description": "Detail of the last incident since the last move to queued, in core's words. Absent otherwise."},
+    "held": {"type": "string", "description": "Why the tick could not start this queued mission (dispatch refused, e.g. no allowed account with quota). Cleared by the next state move. Absent otherwise."},
     "feed_state": {"type": "string", "description": "State the work feed derives for a linked mission (done once its handoff or dispatch work ended). Set by the missions section and the mission detail only."},
     "feed_why": {"type": "string", "description": "Why the work feed gives that state to a linked mission. Set with feed_state only."},
     "position": {"type": "integer", "minimum": 1, "description": "Queue place the owner gave (1 = next). Absent for a mission never moved: it queues after the placed ones, oldest first."},

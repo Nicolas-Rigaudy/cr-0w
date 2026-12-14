@@ -31,7 +31,8 @@ def test_every_kind_pins_model_id_effort_budget_timeout():
         assert opt(args, "--power")
         assert float(opt(args, "--budget")) > 0
         assert int(opt(args, "--timeout-seconds")) > 0
-        assert env == crow_lib.HEADLESS_ENV
+        shared = {crow_lib.SHARED_ENV: "1"} if crow_lib.shared_checkout(kind) else {}  # item_431: rituals share the checkout
+        assert env == {**crow_lib.HEADLESS_ENV, **shared}
 
 
 def test_alias_maps_to_exact_id():

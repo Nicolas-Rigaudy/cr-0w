@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -176,7 +177,7 @@ func TestTickCapsAdmission(t *testing.T) {
 	if show(t, env, ids[2]).State != "queued" {
 		t.Error("third mission left queued state")
 	}
-	// A refused dispatch leaves the mission queued with no event.
+	// A refused dispatch leaves the mission queued, its reason on the record (Held).
 	r.ends["r1"] = ended("stopped", 1)
 	r.refuse = &DispatchError{Code: "too_many_runs", Message: "2 runs already"}
 	rep, err = env.Tick(r, 2)
@@ -301,5 +302,44 @@ func TestDispatchForWritableKind(t *testing.T) {
 	// item_431: a plan run starts in the mission's own worktree, as its brief states.
 	if d.Worktree != "x" {
 		t.Errorf("plan dispatch worktree = %q, want the mission id", d.Worktree)
+	}
+}
+
+// item_280: a dispatch refused for want of an allowed account keeps the mission queued with
+// the reason on the record (Mission.Held), written once per new reason and cleared by the start.
+func TestTickRefusedDispatchKeepsTheReason(t *testing.T) {
+	env, root := newEnv(t)
+	m, err := env.New(research("Compare push providers for the Android app."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := &fakeRunner{ends: map[string]RunState{}, refuse: &DispatchError{Code: "no_allowed_account", Message: "main is out (5h 100%). No allowed account is free; wait for the reset."}}
+	for range 2 {
+		if _, err := env.Tick(r, 2); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := show(t, env, m.ID)
+	if got.State != "queued" || !strings.Contains(got.Held, "no_allowed_account: main is out") || got.Incident != "" {
+		t.Fatalf("mission = %+v", got)
+	}
+	b, _ := os.ReadFile(filepath.Join(root, m.ID, "events.jsonl"))
+	if n := strings.Count(string(b), `"cause":"dispatch_refused"`); n != 1 {
+		t.Errorf("dispatch_refused incidents = %d, want 1 (one per new reason)", n)
+	}
+	r.refuse = nil
+	if _, err := env.Tick(r, 2); err != nil {
+		t.Fatal(err)
+	}
+	if got := show(t, env, m.ID); got.State != "running" || got.Held != "" {
+		t.Errorf("after the start: state %s, held %q", got.State, got.Held)
+	}
+}
+
+// item_280: the core never names an account. crow-runs picks it from the dispatch policy
+// (cdx --policy, accounts.yaml fallback) and scope ranks, and refuses one outside it.
+func TestDispatchNamesNoAccount(t *testing.T) {
+	if _, ok := reflect.TypeOf(Dispatch{}).FieldByName("Account"); ok {
+		t.Fatal("Dispatch carries an account: the tick would bypass the dispatch policy")
 	}
 }

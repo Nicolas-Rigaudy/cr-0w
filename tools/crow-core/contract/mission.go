@@ -44,6 +44,9 @@ type Mission struct {
 	// Incident is the detail of the last incident since the last move to queued: what
 	// went wrong, in core's words. Absent otherwise.
 	Incident string `json:"incident,omitempty"`
+	// Held says why the tick could not start a queued mission (dispatch refused: no allowed
+	// account with quota, busy checkout). Cleared by the next state move.
+	Held string `json:"held,omitempty"`
 	// FeedState and FeedWhy are the state the work feed derives for a linked mission:
 	// done once its handoff or dispatch work has ended, while the record stays running.
 	// Only the missions section and the mission detail set them.
@@ -251,6 +254,10 @@ type ActionData struct {
 	// Position is the new queue place of a queue action (1 = next).
 	Position *int `json:"position,omitempty"`
 }
+
+// DispatchRefused is the incident cause of a queued mission the tick could not start: the
+// projection keeps it as Mission.Held, never as Incident.
+const DispatchRefused = "dispatch_refused"
 
 type IncidentData struct {
 	Cause  string  `json:"cause"`

@@ -80,6 +80,9 @@ When relaunching an interrupted run, add `--resumes <run_id>` so the old run is 
   When `local/accounts.yaml` has `scopes`, dispatch picks by the project's registry scope instead: usable now, then
   the account's rank for that scope, then cdx priority, then room (same pick as `crow-accounts pick --scope <scope>`,
   which prints the deciding factor). An ask-first pick is never taken unasked. `--failover` is on every run.
+  Core missions take the same pick: the tick names no account. A refusal (an account outside the policy, or none
+  free) is `no_allowed_account` in `--json`; the mission stays queued and its reason shows as `held` in
+  `crow mission show` and as the queued row's reason in Nest.
   Two medium runs launched together can exhaust a session window in about 90 seconds. Stagger them if the window was recently used.
 - **Permission**: `permission` in `local/headless.json` picks `default` (also when the file is absent) or `full` for
   every headless launch (runbooks/claude-and-codex.md). `--permission review` and isolated runs keep their own mode.

@@ -1,10 +1,10 @@
 ## item_280_core_missions_pick_an_account_by_dispatch_policy - Core missions pick an account by dispatch policy
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
-> Understanding: 75%
-> Confidence: 70%
-> Progress: 0%
+> Status: Done
+> Understanding: 95%
+> Confidence: 90%
+> Progress: 100%
 > Complexity: Low
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -44,5 +44,11 @@
 | --- | --- | --- | --- | --- | --- | --- |
 
 # AC Traceability
-- request-AC1 -> This backlog slice. Proof deferred to slice closeout.
-- request-AC2 -> This backlog slice. Proof deferred to slice closeout.
+- AC1 -> `crow-runs dispatch <project> --mission ... --dry-run` picks the rank-1 account for the hub (personal) and a work project, by scope rank; the tick passes no account (`pick_account` in bin/crow-runs).
+- AC2 -> `TestDispatchNamesNoAccount` (go), `test_account_outside_the_policy_is_a_coded_refusal` and `test_no_free_allowed_account_is_a_coded_refusal` (tests/test_crow_runs_mission.py).
+- AC3 -> `TestTickRefusedDispatchKeepsTheReason`: a refusal is a `dispatch_refused` incident, projected as `Mission.held` (schema), shown by `crow mission show` (`held` line) and as the queued work row's `why` in Nest.
+
+# Notes
+- Run 33329c47 (2026-11-25) got the rank-2 account from crow-runs' own pick, before the scope ranks put the default first (2026-11-26). The tick never chose an account: it hands the pick to crow-runs, which already reads cdx `--policy` with the accounts.yaml fallback.
+- What changed: refusals (`crow-accounts require`, no free allowed account) are a coded `no_allowed_account` JSON error instead of plain text, and the tick keeps the reason on the record, once per new reason, cleared by the next state move.
+- `--failover` stays as is (out of scope); cdx moves only to accounts its policy allows.

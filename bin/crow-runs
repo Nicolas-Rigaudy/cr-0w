@@ -1508,9 +1508,9 @@ def pick_account(a):
         print(f"crow: {ACCOUNT} is out ({st['current_blocked']}); dispatching on {st['auto_target']}", file=sys.stderr)
         return st["auto_target"]
     rec = st["recommended"]
-    sys.exit(f"crow: {ACCOUNT} is out ({st['current_blocked']}). " +
-             (f"{rec} is free but needs the owner's OK: rerun with --account {rec} once given."
-              if rec else "No allowed account is free; wait for the reset."))
+    dispatch_fail(a, "no_allowed_account", f"{ACCOUNT} is out ({st['current_blocked']}). " +
+                  (f"{rec} is free but needs the owner's OK: rerun with --account {rec} once given."
+                   if rec else "No allowed account is free; wait for the reset."))
 
 
 def isolation_refusal(a, acct, cwd, rows):
@@ -1531,7 +1531,7 @@ def parent_run(run_id):
 
 def dispatch_fail(a, code, message):
     """End a dispatch that started nothing: an error JSON on stdout with --json, else the message on stderr."""
-    if a.json:
+    if getattr(a, "json", False):
         print(json.dumps({"ok": False, "error": {"code": code, "message": message}}))
         sys.exit(1)
     sys.exit(f"crow: {message}")
@@ -1713,8 +1713,9 @@ def dispatch(a):
     acct = pick_account(a)
     if a.isolate and not a.account and not a.continue_run:
         acct = crow_lib.isolation_account(acct, rows)
-    if subprocess.run([str(HOME / "bin/crow-accounts"), "require", acct]).returncode:
-        sys.exit(1)
+    req = subprocess.run([str(HOME / "bin/crow-accounts"), "require", acct], capture_output=True, text=True)
+    if req.returncode:  # outside the dispatch policy (never, unknown): nothing starts, the reason goes back
+        dispatch_fail(a, "no_allowed_account", (req.stderr.strip() or f"account {acct} is not allowed").removeprefix("crow: "))
     if not (a.force or a.mission or a.dry_run):  # mission runs keep the crow-core tick's own cap
         admit_or_queue(a, acct)
     cwd = p["path"]

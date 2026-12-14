@@ -397,6 +397,10 @@ func (b *builder) mission(m contract.Mission) contract.WorkItem {
 		it.Since = m.Runs[n-1].Started
 	}
 	switch st {
+	case "queued":
+		if m.Held != "" {
+			it.Why = oneLineWhy(m.Held)
+		}
 	case "needs":
 		from := m.Updated
 		if r := asked(m.ID, b.in.Inbox); r != nil {
