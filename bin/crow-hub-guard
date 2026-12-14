@@ -25,7 +25,7 @@ import crow_lib  # noqa: E402
 HOME = Path(crow_lib.data_home())
 
 WRITE = re.compile(
-    r"\bgit\b[^|;&\n]*?\s(commit|push|rebase|merge|cherry-pick|am)\b"
+    r"\bgit\b[^|;&\n]*?\s(commit|push|rebase|merge|cherry-pick|am)(?![\w-])"
     r"|\bgh\s+pr\s+(create|merge)\b|\bglab\s+mr\s+(create|merge)\b"
 )
 XDG_OPEN = re.compile(r"(^|[;&|(\n])\s*(env\s+)?(\w+=\S*\s+)*xdg-open\b")

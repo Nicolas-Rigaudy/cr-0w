@@ -177,6 +177,7 @@ def test_guard_asks_before_repo_writes_from_the_hub(hub, repos):
 def test_guard_lets_reads_hub_commits_and_forgeless_folders_through(hub, repos):
     home, work, _ = repos
     assert guard(hub, bash(home, f"git -C {work} log --oneline")) is None
+    assert guard(hub, bash(home, "git merge-base --is-ancestor abc origin/main && git commit-graph verify", cwd=work)) is None
     assert guard(hub, bash(home, "git commit -m 'chg[MD]: x'")) is None
     assert guard(hub, bash(home, f"git -C {home.parent / 'notes'} commit -m x")) is None
     assert guard(hub, bash(home, f"git -C {home.parent / 'old'} push")) is None

@@ -64,6 +64,8 @@ def test_owner_only_actions():
     assert ca.approval_action("mcp__m365__teams_post_message", {}) == "teams"
     assert ca.approval_action("mcp__claude_ai_Gmail__create_draft", {}) is None
     assert ca.approval_action("Bash", {"command": "git status && git commit -m x"}) is None
+    assert ca.approval_action("Bash", {"command": "git merge-base --is-ancestor a origin/main"}) is None
+    assert ca.approval_action("Bash", {"command": "git merge --ff-only feat"}) == "merge"
     assert ca.approval_action("Edit", {"file_path": "/a"}) is None
 
 
