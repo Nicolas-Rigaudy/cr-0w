@@ -39,6 +39,7 @@ type Dispatch struct {
 	ContinueRun                         string // cdx --continue-run of this run (same account and sandbox)
 	OverCap                             bool   // the owner started it now: past the run cap
 	Resumes                             string // a cold run that resumes this run (crow-runs ledger chain)
+	Worktree                            string // run in <repo>.wt/<Worktree> on branch mission/<Worktree> (kinds with worktree: true)
 }
 
 // Started is what crow-runs reports for a dispatched run.
@@ -204,6 +205,9 @@ func dispatchFor(m contract.Mission, k *contract.Kind, dir, label, prompt string
 	}
 	if k.Permission != nil && (*k.Permission == "read-only" || *k.Permission == "review") {
 		d.Kind = "review"
+	}
+	if k.Worktree != nil && *k.Worktree {
+		d.Worktree = m.ID // the brief names <repo>.wt/<mission id>: the run starts there, not in the main checkout
 	}
 	return d
 }

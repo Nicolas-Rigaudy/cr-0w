@@ -37,6 +37,12 @@ Use when the user wants work done in project repos without opening a session the
 - **Two runs in one repo:** dispatch refuses a second run in a checkout where one is working. Give the second its own
   worktree (`git worktree add -b <branch> <repo>.wt/<branch> HEAD`, symlink `node_modules` when the run needs it) and
   pass `--cwd`; merge the branch after. Never `--force` two runs into one tree.
+- **Runs that only read the checkout** (weekly, mgmt-weekly, brief, rollups: outputs go to the vault or
+  `local/state/`) take `--shared-checkout` (kind `ritual` has it by default). They start beside a run that holds the
+  checkout, and no run counts them as holding it. They may not commit or move the checkout: Claude deny rules
+  (`crow_lib.SHARED_DENY`) plus `CROW_SHARED_CHECKOUT=1` in their env, which `bin/crow-precommit-check` refuses.
+- **Mission runs** of a kind with `worktree: true` (plan, build, design, repair, review-fix) get `--worktree <mission id>`
+  from the tick: they run in `<repo>.wt/<mission id>` on branch `mission/<mission id>`, created from main when missing.
 - **Gate before dispatch:** a run can only commit when the repo's gate is green on main. Run it from the hub first;
   a red main stops every run at its first commit.
 - **Tools a step needs:** the kind's allowlist is `RUN_SANDBOX` in `bin/crow_lib.py`. If a step needs a command it lacks

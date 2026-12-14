@@ -260,3 +260,69 @@ def test_a_full_account_queues_the_dispatch(fake, capsys, monkeypatch, live, pct
         cr.dispatch(args(mission=None, kind="task", permission=None, prompt_file=str(brief)))
     assert e.value.code == cr.crow_children.QUEUED_EXIT
     assert len(cr.crow_children.queued(st)) == 1
+
+
+# item_431 AC1: a run that only reads the checkout starts while another run holds it.
+def test_a_shared_checkout_run_starts_beside_a_run_holding_the_checkout(fake, capsys, monkeypatch):
+    monkeypatch.setattr(cr, "running_runs", lambda: [{"cwd": str(fake.tmp), "run_id": "busy"}])
+    cr.dispatch(args(mission=None, kind="task", permission=None, shared_checkout=True))
+    assert json.loads(capsys.readouterr().out)["ok"] is True
+    rec = json.loads(cr.LEDGER.read_text().splitlines()[-1])
+    assert rec["checkout"] == "shared"
+    cdx = next(c for c in fake.calls if c["cmd"][:2] == ["cdx", "run"])
+    assert cdx["env"][crow_lib.SHARED_ENV] == "1"  # the pre-commit guard sees it
+    # A ritual run shares the checkout by default.
+    fake.calls.clear()
+    cr.dispatch(args(mission=None, kind="ritual", permission=None))
+    assert json.loads(capsys.readouterr().out)["ok"] is True
+    # The shared run does not hold the checkout either: a task run may start beside it.
+    monkeypatch.setattr(cr, "running_runs", lambda: [{"cwd": str(fake.tmp), "run_id": "abcdef0123456789"}])
+    cr.dispatch(args(mission=None, kind="task", permission=None))
+    assert json.loads(capsys.readouterr().out)["ok"] is True
+
+
+# item_431 AC2: a shared run may not commit (Claude deny rules and the pre-commit hook).
+def test_a_shared_checkout_run_is_refused_a_commit(tmp_path):
+    deny = crow_lib.sandbox_settings("task", shared=True)["permissions"]["deny"]
+    assert "Bash(git commit:*)" in deny and "Bash(rtk git commit:*)" in deny
+    assert "Bash(git commit:*)" not in crow_lib.sandbox_settings("task")["permissions"]["deny"]
+    repo = tmp_path / "r"
+    repo.mkdir()
+    env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t",
+           "GIT_COMMITTER_EMAIL": "t@t"}
+    import subprocess
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    os.symlink(BIN / "crow-precommit-check", repo / ".git" / "hooks" / "pre-commit")
+    (repo / "f").write_text("x\n")
+    subprocess.run(["git", "-C", str(repo), "add", "f"], check=True)
+    r = subprocess.run(["git", "-C", str(repo), "commit", "-qm", "new[TXT]: f"], capture_output=True, text=True,
+                       env={**env, crow_lib.SHARED_ENV: "1"})
+    assert r.returncode != 0 and "shares the checkout" in r.stderr
+    r = subprocess.run(["git", "-C", str(repo), "commit", "-qm", "new[TXT]: f"], capture_output=True, text=True,
+                       env={k: v for k, v in env.items() if k != crow_lib.SHARED_ENV})
+    assert r.returncode == 0, r.stderr
+
+
+def test_a_mission_worktree_run_starts_in_its_own_worktree(fake, capsys, monkeypatch):
+    made = []
+    real = cr.subprocess.run
+
+    def run(cmd, **kw):
+        if cmd[:4] == ["git", "-C", str(fake.tmp), "worktree"]:
+            os.makedirs(cmd[cmd.index("-b") + 2] if "-b" in cmd else cmd[4])
+            made.append(cmd)
+        if cmd[:4] == ["git", "-C", str(fake.tmp), "rev-parse"]:
+            return types.SimpleNamespace(returncode=1, stdout="", stderr="")
+        return real(cmd, **kw)
+    monkeypatch.setattr(cr.subprocess, "run", run)
+    (fake.tmp / ".git").mkdir()  # a repo project
+    cr.dispatch(args(kind="task", permission=None, worktree="20261214-plan-x"))
+    assert json.loads(capsys.readouterr().out)["ok"] is True
+    wt = f"{fake.tmp}.wt/20261214-plan-x"
+    assert made and made[0][-4:] == ["-b", "mission/20261214-plan-x", wt, "main"]
+    cdx = next(c for c in fake.calls if c["cmd"][:2] == ["cdx", "run"])["cmd"]
+    assert cdx[cdx.index("--cwd") + 1] == os.path.realpath(wt)
+    # A second run of the same mission reuses the worktree.
+    made.clear()
+    cr.dispatch(args(kind="task", permission=None, worktree="20261214-plan-x"))
+    assert not made

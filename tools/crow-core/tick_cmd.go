@@ -30,6 +30,9 @@ func (c crowRuns) Dispatch(d mission.Dispatch) (mission.Started, error) {
 	if d.Permission != "" {
 		args = append(args, "--permission", d.Permission)
 	}
+	if d.Worktree != "" {
+		args = append(args, "--worktree", d.Worktree)
+	}
 	if d.WriteDir != "" {
 		args = append(args, "--write-dir", d.WriteDir)
 	}

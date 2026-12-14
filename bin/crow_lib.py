@@ -820,8 +820,10 @@ RUN_KINDS = {
     "retro": {"model": "sonnet", "power": "low", "budget": 2.0, "timeout_min": 45},
     "oneshot": {"model": "sonnet", "power": "medium", "budget": 3.0, "timeout_min": 20},
     # ritual: a prepared brief, daily or weekly from a timer (bin/crow-ritual). Read only; the script saves the output.
-    "ritual": {"model": "sonnet", "power": "medium", "budget": 3.0, "timeout_min": 20},
+    "ritual": {"model": "sonnet", "power": "medium", "budget": 3.0, "timeout_min": 20, "checkout": "shared"},
 }
+# "checkout": "shared": the kind only reads the checkout (its outputs go to the vault or local/state), so it
+# starts beside a run that holds it and may not commit or move it (SHARED_DENY, SHARED_ENV, item_431).
 # "isolate": the kind may run under `cdx run --isolate-workspace` (rw tree, or ro for review). retro and oneshot
 # read host data (transcripts, vault) and never isolate.
 # crow kinds that map to a cdx --kind (cdx knows assistant|code-review|retro; the rest keep its default).
@@ -888,6 +890,17 @@ RUN_SANDBOX["mech"] = RUN_SANDBOX["task"]  # same tree access as task; only the 
 _DENY_BASH = ["git push", "gh pr create", "gh pr merge", "gh pr comment", "gh issue", "gh api", "glab mr create",
               "glab mr merge", "glab mr note", "glab api", "curl", "wget"]
 RUN_DENY = [f"Bash({p}:*)" for c in _DENY_BASH for p in (c, f"rtk {c}")] + ["WebFetch"]
+# A shared-checkout run never changes the checkout's git state: another run holds it (item_431).
+_SHARED_DENY_GIT = ["git commit", "git rebase", "git switch", "git checkout", "git restore", "git stash",
+                    "git reset", "git merge", "git cherry-pick", "git worktree", "git push"]
+SHARED_DENY = [f"Bash({p}:*)" for c in _SHARED_DENY_GIT for p in (c, f"rtk {c}")]
+# Set in a shared-checkout run's environment: bin/crow-precommit-check refuses its commits (any provider).
+SHARED_ENV = "CROW_SHARED_CHECKOUT"
+
+
+def shared_checkout(kind, flag=False):
+    """True when a run of this kind (or one dispatched with --shared-checkout) only reads its checkout."""
+    return bool(flag) or RUN_KINDS.get(kind, {}).get("checkout") == "shared"
 # Env names a run never inherits: forge, cloud and other credentials. The provider login is cdx's own.
 CREDENTIAL_ENV = re.compile(r"TOKEN|SECRET|PASSW|CREDENTIAL|API_?KEY|ACCESS_KEY|PRIVATE_KEY|^AWS_|^SSH_AUTH_SOCK$|"
                             r"^AZURE_CLIENT|^GOOGLE_APPLICATION_CREDENTIALS$")
@@ -920,16 +933,18 @@ def _dirs(write_dir):
     return [] if not write_dir else [write_dir] if isinstance(write_dir, (str, os.PathLike)) else list(write_dir)
 
 
-def sandbox_settings(kind, write_dir=None, bash=None):
+def sandbox_settings(kind, write_dir=None, bash=None, shared=False):
     """Claude settings for a sandboxed run of this kind: its allow rules and the shared denials.
     With write_dir (one folder or a list), edits are also allowed under those folders (a mission run's own
-    folder, a ritual's output folders). bash adds Bash prefixes for this run only (a ritual's own commands)."""
+    folder, a ritual's output folders). bash adds Bash prefixes for this run only (a ritual's own commands).
+    shared (a shared-checkout run) denies the git commands that commit or move the checkout."""
     allow = sandbox_allow(kind) + [r for d in _dirs(write_dir) for r in write_dir_allow(d)]
     allow += [f"Bash({c}:*)" for c in bash or [] if f"Bash({c}:*)" not in allow]
-    return {"permissions": {"allow": allow, "deny": list(RUN_DENY)}}
+    deny = list(RUN_DENY) + ([r for r in SHARED_DENY if r not in RUN_DENY] if shared else [])
+    return {"permissions": {"allow": allow, "deny": deny}}
 
 
-def sandbox_args(kind, state=None, write_dir=None, bash=None):
+def sandbox_args(kind, state=None, write_dir=None, bash=None, shared=False):
     """Claude CLI arguments for a sandboxed run of this kind: --settings with the allowlist and denials, no MCP
     server it does not list. The rules go in files under <state>/run-sandbox/: cdx caps --extra-args at
     CDX_EXTRA_ARGS_MAX characters and the lists are longer. With write_dir, the run may also edit under that
@@ -939,11 +954,11 @@ def sandbox_args(kind, state=None, write_dir=None, bash=None):
     d = Path(state or machine_dir()) / "run-sandbox"
     d.mkdir(parents=True, exist_ok=True)
     dirs = [os.path.realpath(x) for x in _dirs(write_dir)]
-    name = kind
+    name = kind + ("-shared" if shared else "")
     if dirs or bash:
         name += "-" + hashlib.sha256("\0".join(dirs + ["--"] + list(bash or [])).encode()).hexdigest()[:10]
     f = d / f"{name}.json"
-    f.write_text(json.dumps(sandbox_settings(kind, dirs, bash), indent=1) + "\n")
+    f.write_text(json.dumps(sandbox_settings(kind, dirs, bash, shared), indent=1) + "\n")
     args = ["--strict-mcp-config", "--settings", str(f)]
     for x in dirs:
         args += ["--add-dir", x]
@@ -975,18 +990,20 @@ def model_id(model):
 
 
 def run_flags(kind, provider="claude", model=None, power=None, continue_run=None, env=None, budget=None, state=None,
-              write_dir=None, bash=None):
+              write_dir=None, bash=None, shared=False):
     """cdx run arguments and environment every headless launch carries.
     With continue_run, cdx pins the parent's model, effort and account, so none of them nor --failover is passed.
     --failover moves a run stopped by a usage limit to another allowed account. cdx run has no --fallback-model
     flag: the fallback model is a per-account setting (`cdx set <account> --fallback-model M`).
     budget (USD) overrides the kind's budget for this run; Claude only.
     write_dir lets the run edit files under that folder (or list of folders) too, bash adds command prefixes
-    for this run (Claude only, see sandbox_args).
+    for this run (Claude only, see sandbox_args). shared marks a shared-checkout run: no commit, and
+    SHARED_ENV in its environment for the pre-commit guard.
     A Claude run, fresh or continued, carries the kind's sandbox (sandbox_args) through --extra-args: since
     cdx 0.26.11 --continue-run accepts a --settings that only sets permissions."""
     env = os.environ if env is None else env
     k = RUN_KINDS[kind]
+    shared = shared_checkout(kind, shared)
     budget = float(budget if budget is not None else env.get(f"CROW_{kind.upper()}_BUDGET") or k["budget"])
     timeout = int(env.get(f"CROW_{kind.upper()}_TIMEOUT_MIN") or k["timeout_min"])
     args = []
@@ -998,11 +1015,12 @@ def run_flags(kind, provider="claude", model=None, power=None, continue_run=None
         args += ["--kind", CDX_KINDS[kind]]
     if provider == "claude":  # cdx measures spend from Claude usage; Codex budgets fail as unverifiable without model evidence
         args += ["--budget", f"{budget:g}"]
-        extra = shlex.join(sandbox_args(kind, state, write_dir, bash))
+        extra = shlex.join(sandbox_args(kind, state, write_dir, bash, shared))
         if len(extra) > CDX_EXTRA_ARGS_MAX:
             raise ValueError(f"sandbox args for {kind} exceed cdx's {CDX_EXTRA_ARGS_MAX}-character --extra-args cap")
         args += ["--extra-args", extra]
-    return args, (dict(HEADLESS_ENV) if provider == "claude" else {})
+    env_out = dict(HEADLESS_ENV) if provider == "claude" else {}
+    return args, ({**env_out, SHARED_ENV: "1"} if shared else env_out)
 
 
 RUN_FOOTER = ("\n\n---\nRun budget: one scope per run (one bug or one acceptance-criteria group). "

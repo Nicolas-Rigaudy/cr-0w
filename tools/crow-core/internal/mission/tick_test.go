@@ -298,4 +298,8 @@ func TestDispatchForWritableKind(t *testing.T) {
 	if d.Kind != "task" || d.Permission != "" || d.WriteDir != "/m/x" {
 		t.Errorf("dispatch = %+v", d)
 	}
+	// item_431: a plan run starts in the mission's own worktree, as its brief states.
+	if d.Worktree != "x" {
+		t.Errorf("plan dispatch worktree = %q, want the mission id", d.Worktree)
+	}
 }

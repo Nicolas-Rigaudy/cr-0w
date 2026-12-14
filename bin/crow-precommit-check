@@ -4,6 +4,12 @@
 # Patterns come from local/prepush-deny.txt plus local/prepush-deny.<repo-dir-name>.txt (same as crow-prepush-check).
 # Install: ln -s <crow>/bin/crow-precommit-check <repo>/.git/hooks/pre-commit
 set -u
+# A shared-checkout run (crow-runs, item_431) reads a checkout another run holds: it never commits there.
+if [ -n "${CROW_SHARED_CHECKOUT:-}" ]; then
+  echo "crow-precommit-check: refused: this run shares the checkout (CROW_SHARED_CHECKOUT) and may not commit." >&2
+  echo "Write outputs to the vault or local/state; code changes need a task run in a worktree." >&2
+  exit 1
+fi
 # git brick off in crow.yaml: the hook passes (crow-modules require exits 2)
 "$(dirname "$(readlink -f "$0")")/crow-modules" require scripts "$(basename "$(readlink -f "$0")")" 2>/dev/null; [ $? -eq 2 ] && exit 0
 main="$(dirname "$(realpath "$(git rev-parse --git-common-dir)")")"   # main checkout, so a linked worktree finds local/

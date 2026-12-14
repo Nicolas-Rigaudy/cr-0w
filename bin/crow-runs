@@ -1648,6 +1648,38 @@ def queued_argv(a, argv):
     return argv
 
 
+def checkout_holders(cwd, runs):
+    """Labels of the running runs that hold cwd for writing: a review or shared-checkout run only reads it."""
+    recs = {r.get("run_id"): r for r in ledger()}
+    out = []
+    for x in runs:
+        if x.get("cwd") != cwd:
+            continue
+        r = recs.get(x.get("run_id"), {})
+        if r.get("checkout") == "shared" or r.get("permission") == "review":
+            continue
+        out.append(r.get("label") or x.get("label") or (x.get("run_id") or "")[:8])
+    return out
+
+
+def mission_worktree(repo, name, a):
+    """<repo>.wt/<name> on branch mission/<name>, created from main when missing (item_431)."""
+    wt = f"{repo}.wt/{name}"
+    if os.path.isdir(wt):
+        return wt
+    if a.dry_run:
+        return repo  # nothing is created on a dry run; the command shows the main checkout
+    branch = f"mission/{name}"
+    has = subprocess.run(["git", "-C", repo, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}"],
+                         capture_output=True).returncode == 0
+    cmd = ["git", "-C", repo, "worktree", "add", wt, branch] if has else \
+          ["git", "-C", repo, "worktree", "add", "-b", branch, wt, "main"]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode:
+        dispatch_fail(a, "worktree_failed", f"git worktree add {wt}: {(r.stderr or r.stdout).strip()[:300]}")
+    return wt
+
+
 def admit_or_queue(a, acct, argv=None):
     """Launch admission (item_413): at most crow_children.MAX_LIVE live children per account and none past
     MAX_PCT of its 5h window. A refused launch joins the launch queue the crow-core tick drains."""
@@ -1686,6 +1718,8 @@ def dispatch(a):
     if not (a.force or a.mission or a.dry_run):  # mission runs keep the crow-core tick's own cap
         admit_or_queue(a, acct)
     cwd = p["path"]
+    if getattr(a, "worktree", None) and not a.cwd and crow_lib.project_layout(p) != "folder":
+        a.cwd = mission_worktree(p["path"], a.worktree, a)  # a mission's own worktree, as its brief states
     if a.cwd:  # a worktree of the project (<path>.wt/...), never another folder
         cwd = os.path.realpath(a.cwd)
         if not cwd.startswith(os.path.realpath(p["path"]) + ".wt/") or not os.path.isdir(cwd):
@@ -1727,8 +1761,11 @@ def dispatch(a):
     runs = running_runs()
     # A review run cannot write in its cwd (plan mode, or the review allowlist on Claude), so it may share it.
     read_only = a.permission == "review" or (a.kind == "review" and provider == "claude")
-    if any(x["cwd"] == cwd for x in runs) and not a.force and not read_only:
-        dispatch_fail(a, "cwd_busy", f"a run is already working in {cwd}; --force to override")
+    # A shared-checkout run (weekly, brief, rollups) writes only to the vault or local/state and may not commit.
+    a.shared = crow_lib.shared_checkout(a.kind, getattr(a, "shared_checkout", False))
+    if not (a.force or read_only or a.shared) and (holders := checkout_holders(cwd, runs)):
+        dispatch_fail(a, "cwd_busy", f"a run is already working in {cwd} ({', '.join(holders)}); a run that only "
+                      "reads the checkout takes --shared-checkout, --force to override")
     src = ["--prompt-file", a.prompt_file] if a.prompt_file else ["--prompt", a.prompt]
     # The prompt cdx reads (on the host, so an isolated run gets it too): the kind's stop-and-report footer
     # plus the agent-message rule (crow_lib.run_brief) and, for Codex, which does not load CLAUDE.md, the read-first list.
@@ -1748,7 +1785,7 @@ def dispatch(a):
     state = crow_lib.isolated_state_dir(cwd) if a.isolate else STATE
     over = {f"CROW_{a.kind.upper()}_TIMEOUT_MIN": str(a.timeout_min)} if a.timeout_min else {}
     flags, env = crow_lib.run_flags(a.kind, provider, a.model, a.power, a.continue_run, env={**os.environ, **over},
-                                    budget=a.budget, state=state, write_dir=a.write_dir)
+                                    budget=a.budget, state=state, write_dir=a.write_dir, shared=a.shared)
     if a.isolate:  # cdx failover could land on a full-login account, which refuses isolation; requeue moves it
         flags = [f for f in flags if f != "--failover"]
         # cdx allowlists toolchains under Path.home(); a crow session's HOME is the cdx profile home, which
@@ -1789,6 +1826,8 @@ def dispatch(a):
         rec["pinned"] = True
     if a.isolate:
         rec["isolated"] = True
+    if a.shared:
+        rec["checkout"] = "shared"
     if a.logics:
         rec["logics_ref"] = a.logics
     if a.mission:
@@ -1985,6 +2024,10 @@ def main():
     d.add_argument("--logics", metavar="REF", help="Logics doc (item_074, req_019...) to record the run in; work repos record in their local logics/")
     d.add_argument("--resumes", metavar="RUN_ID", help="this run continues an interrupted one (hides it from the listing)")
     d.add_argument("--cwd", help="run in this worktree of the project (<path>.wt/...) instead of the main checkout")
+    d.add_argument("--worktree", metavar="NAME", help="run in <path>.wt/NAME on branch mission/NAME, created from main "
+                   "when missing (mission kinds with a worktree)")
+    d.add_argument("--shared-checkout", action="store_true", help="the run only reads the checkout (outputs to the vault "
+                   "or local/state): it starts beside a run that holds it and may not commit (default for ritual runs)")
     d.add_argument("--account", help="run on this account (an ask-first account needs the owner's OK first)")
     d.add_argument("--isolate", action="store_true", help="run in cdx's OS sandbox (--isolate-workspace): no credentials, "
                    "no git push, public internet minus LAN; crow commits the diff after the run. Kinds: task (rw), review (ro)")
