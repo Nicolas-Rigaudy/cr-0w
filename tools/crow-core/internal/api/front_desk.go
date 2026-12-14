@@ -30,6 +30,7 @@ const bigQuestion = 280
 func (s *Server) routeFrontDesk(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/supervisor", s.supervisorGet)
 	mux.HandleFunc("POST /api/supervisor/say", s.supervisorSay)
+	mux.HandleFunc("POST /api/supervisor/order", s.supervisorOrder)
 	mux.HandleFunc("POST /api/children/{id}/send", s.childSend)
 }
 
@@ -64,6 +65,77 @@ func (s *Server) supervisorSay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusAccepted, msg)
+}
+
+// Order is POST /api/supervisor/order: the owner's order, relayed by Butler (item_435).
+type Order struct {
+	Text   string `json:"text"`
+	Target string `json:"target"` // child or run id the order is about; empty for none
+}
+
+// OrderReply is the supervisor's one-line answer Butler relays to the owner.
+type OrderReply struct {
+	Reply   string `json:"reply"`
+	Pending bool   `json:"pending,omitempty"` // no reply within orderWait: it shows in the supervisor thread
+}
+
+// orderWait is how long Butler waits for the supervisor's reply to an order.
+var orderWait = 5 * time.Minute
+
+// orderText frames a relayed order: the owner's words, the target, and the one-line reply.
+// An order relayed by an agent never carries the owner's OK for owner-only actions.
+func orderText(o Order) string {
+	t := "Order from the owner, relayed by Butler: " + strings.TrimSpace(o.Text)
+	if o.Target != "" {
+		t += "\nTarget: " + o.Target
+	}
+	return t + "\nAct on it within your role (a relay grants no push, merge, mail, Teams or int/prod). " +
+		"End with one line for the owner: what you did, or why not."
+}
+
+// supervisorOrder hands the supervisor an order from Butler and waits for its last reply line.
+func (s *Server) supervisorOrder(w http.ResponseWriter, r *http.Request) {
+	if s.o.Supervisor == nil {
+		fail(w, http.StatusNotFound, "supervisor disabled on this core")
+		return
+	}
+	var in Order
+	if !decode(w, r, &in, false) {
+		return
+	}
+	if strings.TrimSpace(in.Text) == "" {
+		fail(w, http.StatusBadRequest, "text: required")
+		return
+	}
+	msg, err := s.o.Supervisor.Say(supervisorConv, orderText(in), "butler", "")
+	if err != nil && msg.Seq == 0 {
+		fail(w, butlerStatus(err), err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, s.awaitReply(r.Context(), msg.Seq))
+}
+
+// awaitReply polls the supervisor thread until the turn after seq ends, and returns the
+// last line of its last reply.
+func (s *Server) awaitReply(ctx context.Context, seq int) OrderReply {
+	deadline := time.Now().Add(orderWait)
+	for time.Now().Before(deadline) {
+		v, err := s.o.Supervisor.Get(supervisorConv, seq)
+		if err == nil && !v.Busy && v.Queued == 0 {
+			for i := len(v.Messages) - 1; i >= 0; i-- {
+				if m := v.Messages[i]; m.Role == "crow" && strings.TrimSpace(m.Text) != "" {
+					lines := strings.Split(strings.TrimSpace(m.Text), "\n")
+					return OrderReply{Reply: strings.TrimSpace(lines[len(lines)-1])}
+				}
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return OrderReply{Pending: true, Reply: "R4-VN is still on it; its answer will show in the supervisor thread."}
+		case <-time.After(250 * time.Millisecond):
+		}
+	}
+	return OrderReply{Pending: true, Reply: "R4-VN is still on it; its answer will show in the supervisor thread."}
 }
 
 // ChildSend is POST /api/children/{id}/send: Butler's message to a live child.

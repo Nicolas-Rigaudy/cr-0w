@@ -1,10 +1,10 @@
 ## item_435_supervisor_fixes_hub_side_blockers_and_takes_butler_orders - R4-VN fixes hub-side blockers itself and takes the owner's orders through Butler
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
-> Understanding: 80
-> Confidence: 70
-> Progress: 0%
+> Status: Done
+> Understanding: 95
+> Confidence: 90
+> Progress: 100%
 > Complexity: medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -33,6 +33,16 @@
 - AC2: A test run whose `--isolate` sandbox fails is re-dispatched without it.
 - AC3: Butler sends R4-VN "relaunch run X" and R4-VN does it; the chat shows the result line.
 - AC4: The same cause failing twice reaches the owner as one Butler line, not a retry loop.
+
+# AC Traceability
+- AC1: `crow-supervise fix-run` (bin/crow_supervise.py `fix_run`) creates `<repo>.wt/<item>` and runs `crow-runs retry --cwd`; test `test_missing_worktree_is_created_and_the_run_retried`.
+- AC2: bwrap / uid map / CAP_SETFCAP reports retry with `crow-runs retry --no-isolate`; test `test_sandbox_failure_retries_without_isolate`.
+- AC3: Butler MCP tool `supervisor_order` → `POST /api/supervisor/order` frames the order, waits for R4-VN's turn and returns its last line; test `TestSupervisorOrderRelaysTheReply`.
+- AC4: the same cause in the run's resume chain posts one `crow ask post --child <run>` (Butler announces it) and exits 75; a third call sends nothing; test `test_same_cause_twice_asks_the_owner_once`.
+
+# Notes
+- A refused `git worktree add` counts as a missing worktree. Other missing allowlist entries are not fixed automatically: `fix-run` exits 1 with no cause and R4-VN reads the report.
+- Persona and `runbooks/hub-events.md` name `fix-run` for failed runs and the order format.
 
 # Links
 - Request: `req_088_every_agent_knows_the_cr_0w_workflow_in_every_project` (AC8), `req_087_see_core_decisions_quota_blockers_and_a_fuller_queue` (Case 8)

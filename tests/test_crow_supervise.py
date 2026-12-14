@@ -232,3 +232,76 @@ def test_one_live_child_per_working_tree(tmp_path):
     why = cc.admit("acct", used_pct=0, state=st, cwd=str(tree) + "/.")
     assert why and "use a worktree or wait" in why
     assert cc.admit("acct", used_pct=0, state=st, cwd=str(tmp_path / "demo.wt")) is None
+
+
+# -- fix-run (item_435) ----------------------------------------------------------------------------
+
+class RetryRunner(Runner):
+    """`crow-runs retry` answers ok; `crow ask post` prints an ask id."""
+
+    def __call__(self, cmd, **kw):
+        self.calls.append((list(cmd), kw.get("input")))
+        if "retry" in cmd:
+            return SimpleNamespace(returncode=0, stdout=json.dumps({"ok": True, "message": "retried r1 as r2"}), stderr="")
+        out = "ask-9\n" if "ask" in cmd and "post" in cmd else "{}"
+        return SimpleNamespace(returncode=0, stdout=out, stderr="")
+
+    def retries(self):
+        return [c for c, _ in self.calls if "retry" in c]
+
+
+def ledger(world, *recs):
+    p = world.home / "local" / "state" / "runs.jsonl"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    with open(p, "a") as fh:
+        for r in recs:
+            fh.write(json.dumps({"project": "demo", "label": "Build item_001", "logics_ref": "item_001", **r}) + "\n")
+
+
+# AC1: a run refused `git worktree add` is re-dispatched in a new worktree, no owner message.
+def test_missing_worktree_is_created_and_the_run_retried(world):
+    ledger(world, {"run_id": "run-aaaa1111"})
+    r = RetryRunner()
+    rc, out = cs.fix_run("run-aaaa", state=world.st, home=world.home, run=r,
+                         report="Permission denied: git worktree add is not in the allowlist")
+    assert rc == 0, out
+    wt = world.main.parent / "demo.wt" / "item-001"
+    assert (wt / ".git").is_file()
+    (cmd,) = r.retries()
+    assert cmd[cmd.index("--cwd") + 1] == str(wt) and "--no-isolate" not in cmd
+    assert not any("post" in c for c, _ in r.calls)
+    (fix,) = cs.fixes(world.st, "run-aaaa1111")
+    assert fix["cause"] == "missing worktree" and str(wt) in fix["action"]
+
+
+# AC2: an isolated run whose sandbox fails to start is re-dispatched without --isolate.
+def test_sandbox_failure_retries_without_isolate(world):
+    ledger(world, {"run_id": "run-bbbb2222", "isolated": True, "cwd": str(world.main)})
+    r = RetryRunner()
+    rc, out = cs.fix_run("run-bbbb2222", state=world.st, home=world.home, run=r,
+                         report="bwrap: setting up uid map: uid 0 without CAP_SETFCAP")
+    assert rc == 0 and out["cause"] == "sandbox start failure"
+    (cmd,) = r.retries()
+    assert "--no-isolate" in cmd and "--cwd" not in cmd
+
+
+# AC4: the same cause again in the run's chain sends one owner line, never a third retry.
+def test_same_cause_twice_asks_the_owner_once(world):
+    ledger(world, {"run_id": "run-cccc3333", "isolated": True},
+           {"run_id": "run-dddd4444", "isolated": True, "resumes": "run-cccc3333"})
+    bwrap = "bwrap: uid map failed"
+    assert cs.fix_run("run-cccc3333", state=world.st, home=world.home, run=RetryRunner(), report=bwrap)[0] == 0
+    r = RetryRunner()
+    rc, out = cs.fix_run("run-dddd4444", state=world.st, home=world.home, run=r, report=bwrap)
+    assert rc == cs.CAPPED_EXIT and r.retries() == []
+    (post,) = [c for c, _ in r.calls if "post" in c]
+    assert post[post.index("--child") + 1] == "run-dddd4444" and "--session" not in post
+    r2 = RetryRunner()
+    assert cs.fix_run("run-dddd4444", state=world.st, home=world.home, run=r2, report=bwrap)[0] == cs.CAPPED_EXIT
+    assert r2.calls == []
+
+
+def test_unknown_cause_is_left_to_the_supervisor(world):
+    ledger(world, {"run_id": "run-eeee5555", "cwd": str(world.main)})
+    rc, out = cs.fix_run("run-eeee5555", state=world.st, home=world.home, run=RetryRunner(), report="tests failed")
+    assert rc == 1 and out["cause"] is None

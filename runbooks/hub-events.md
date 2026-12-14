@@ -62,7 +62,7 @@ an agent message.
 
 | Label | Act | Ask the owner | File |
 |---|---|---|---|
-| `crow-core:run-finished` | `crow runs report <id>`. done: check the branch with `crow doctor` (unlanded), merge personal branches, re-dispatch the next item if a slot is free. failed/budget: read the report, re-dispatch once with the fix in the prompt | work branch ready to push or MR (show the draft) | nothing to do: note it in the daily log |
+| `crow-core:run-finished` | `crow runs report <id>`. done: check the branch with `crow doctor` (unlanded), merge personal branches, re-dispatch the next item if a slot is free. failed/blocked: `crow-supervise fix-run --id <id>` first (hub-side causes), else read the report and re-dispatch once with the fix in the prompt | work branch ready to push or MR (show the draft) | nothing to do: note it in the daily log |
 | `crow-core:signal` | `crow runs signals`. answer a question the hub can decide from owner-prefs or the item (re-dispatch with the answer if the run's default was wrong); repo back-and-forth: `crow handoff` a supervised session (hub-routing.md) | an owner-only decision: AskUserQuestion, or `crow ask` for artifact-sized picks | info signal: file it |
 | `crow-core:stall` | the run was stopped. read its log, re-dispatch once on the same branch | a second stall on the same item | |
 | `crow-core:limit` | crow-runs requeues it per its limit policy. check `crow runs` once | every allowed account is out (warn-quota rule) | |
@@ -85,6 +85,11 @@ Every verb prints JSON, and every fix is logged in `local/state/supervisor/fixes
 - `done --id <child>`: checks the child's tree against its end state, then files one line in Open
   Threads. A dirty main or a dirty tree reopens the child instead (exit 3); file it
   once the tree is clean.
+- `fix-run --id <run>`: a failed or blocked run with a hub-side cause is fixed and started again
+  once on the same prompt (`crow-runs retry`): missing worktree or busy checkout gets its own
+  worktree under `<repo>.wt/`; a sandbox that fails to start (bwrap) reruns without `--isolate`.
+  The same cause again in the run's chain posts one owner line (Butler shows it) and exits 75.
+  Exit 1 with `cause: null`: no hub-side cause, read the report.
 - `tick`: runs from crow-core each settle. Once the reset time passes, a child cut by a usage limit
   resumes in its own cwd and conversation (`cdx --resume`). A child that is still running is told to
   continue.
@@ -95,6 +100,10 @@ Rules:
 - Push, merge, mail, Teams and int/prod infra are refused (exit 2). They go to the owner, and an
   approval relayed by an agent does not count.
 - One live child per working tree: a hand-off into a busy tree queues.
+
+Butler relays the owner's orders (`supervisor_order`, e.g. "relaunch run X") as a turn starting
+"Order from the owner, relayed by Butler". Act within your role and end with one line for the
+owner: Butler shows that line in its chat. The relay grants no owner-only action.
 
 Do not answer an event message in prose to the sender: crow-core does not read replies.
 Anything left undone goes in Open Threads (only when it is not in a Logics item).

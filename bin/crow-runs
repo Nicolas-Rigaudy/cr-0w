@@ -1554,9 +1554,9 @@ def keep_prompt(run_id, a):
     return str(f)
 
 
-def retry_args(rec, account=None):
+def retry_args(rec, account=None, cwd=None, isolate=None):
     """`crow-runs dispatch` arguments that start rec's run again on its prompt, or (None, why).
-    account replaces the run's own account."""
+    account replaces the run's own account; cwd its working tree; isolate=False drops --isolate."""
     src = next((f for f in (rec.get("prompt_copy"), rec.get("prompt_file")) if f and Path(f).is_file()), None)
     if not src:
         return None, "no prompt file left to restart from"
@@ -1565,16 +1565,16 @@ def retry_args(rec, account=None):
     for flag, key in (("--account", "account"), ("--model", "model"), ("--power", "power"), ("--logics", "logics_ref")):
         if (v := account if key == "account" and account else rec.get(key)):
             args += [flag, v]
-    if rec.get("cwd") and os.path.isdir(rec["cwd"]):
-        args += ["--cwd", rec["cwd"]]
+    if (where := cwd or rec.get("cwd")) and os.path.isdir(where):
+        args += ["--cwd", where]
     if rec.get("permission") == "review":
         args += ["--permission", "review"]
-    if rec.get("isolated"):
+    if rec.get("isolated") and isolate is not False:
         args.append("--isolate")
     return args, ""
 
 
-def retry(run_id, as_json, account=None):
+def retry(run_id, as_json, account=None, cwd=None, isolate=None):
     """Start a finished run again on the same prompt, project, account and worktree (--resumes hides the old one)."""
     def out(code, target, msg):
         if as_json:
@@ -1589,7 +1589,7 @@ def retry(run_id, as_json, account=None):
     rec = recs[-1]
     if any(r.get("run_id") == rec["run_id"] for r in running_runs()):
         out(1, rec["run_id"], f"run {rec['run_id'][:8]} is still running")
-    args, why = retry_args(rec, account)
+    args, why = retry_args(rec, account, cwd, isolate)
     if not args:
         out(1, rec["run_id"], f"cannot retry {rec['run_id'][:8]}: {why}")
     r = subprocess.run([sys.executable, os.path.realpath(__file__), *args, "--json"], capture_output=True, text=True)
@@ -2008,6 +2008,8 @@ def main():
     rp = sub.add_parser("retry", help="start a finished run again on its prompt, account and worktree")
     rp.add_argument("run_id")
     rp.add_argument("--account", help="start it on this account instead of the run's own")
+    rp.add_argument("--cwd", help="start it in this working tree instead of the run's own")
+    rp.add_argument("--no-isolate", action="store_true", help="start it without the OS sandbox (the sandbox failed to start)")
     rp.add_argument("--json", action="store_true", help="print {schema, ok, action, target, message, code}; exit 0 started, 1 refused")
     dp = sub.add_parser("dismiss", help="mark a finished run dismissed: out of needs, kept in history")
     dp.add_argument("run_id")
@@ -2039,7 +2041,7 @@ def main():
     elif a.cmd == "stop":
         stop(a.run_id, a.json)
     elif a.cmd == "retry":
-        retry(a.run_id, a.json, a.account)
+        retry(a.run_id, a.json, a.account, a.cwd, False if a.no_isolate else None)
     elif a.cmd == "dismiss":
         dismiss(a.run_id, a.json)
     elif a.cmd == "state":

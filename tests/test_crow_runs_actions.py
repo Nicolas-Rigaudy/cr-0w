@@ -348,6 +348,18 @@ def test_retry_args_take_a_picked_account(cr, tmp_path):
     assert args[i:i + 2] == ["--account", "other"] and args.count("--account") == 1
 
 
+def test_retry_args_move_the_run_out_of_the_sandbox_and_tree(cr, tmp_path):
+    p = tmp_path / "kept.md"
+    p.write_text("x")
+    wt = tmp_path / "wt"
+    wt.mkdir()
+    rec = {"run_id": "abcd1234ef", "project": "hub", "label": "fix", "prompt_copy": str(p), "isolated": True,
+           "cwd": str(tmp_path)}
+    assert "--isolate" in cr.retry_args(rec)[0]
+    args, _ = cr.retry_args(rec, cwd=str(wt), isolate=False)
+    assert "--isolate" not in args and args[args.index("--cwd") + 1] == str(wt)
+
+
 def test_retry_args_refuse_without_prompt(cr):
     args, why = cr.retry_args({"run_id": "x", "project": "hub", "label": "l", "prompt_file": "/gone.md"})
     assert args is None and "no prompt" in why

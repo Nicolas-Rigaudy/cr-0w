@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"net/http"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -116,5 +117,34 @@ func TestSupervisorThread(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &v); err != nil || v.Conv != "supervisor" || len(v.Messages) == 0 ||
 		v.Messages[0].Text != "hold the merge" {
 		t.Fatalf("view %s", w.Body)
+	}
+}
+
+// item_435 AC3: Butler relays an order; the supervisor acts and its last line comes back.
+func TestSupervisorOrderRelaysTheReply(t *testing.T) {
+	s, _, _ := liveServer(t, nil)
+	dir := t.TempDir()
+	got := filepath.Join(dir, "order.txt")
+	script := "#!/bin/sh\necho '{\"type\":\"system\",\"subtype\":\"init\",\"session_id\":\"S\",\"tools\":[]}'\n" +
+		"while read l; do echo \"$l\" >> " + got + "; echo '{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"Checked the run.\\nRelaunched run 3e76a299 as 9f00aa11.\"}]}}'; echo '{\"type\":\"result\",\"subtype\":\"success\"}'; done\n"
+	s.o.Supervisor = butler.New(butler.Options{Dir: dir, Name: "supervisor",
+		Pick:   func() (string, error) { return "main", nil },
+		Launch: func(string, string) (*exec.Cmd, error) { return exec.Command("sh", "-c", script), nil }})
+	defer s.o.Supervisor.Close()
+	w := do(t, s, post("/api/supervisor/order", `{"text":"relaunch run 3e76a299","target":"3e76a299"}`))
+	var out OrderReply
+	if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil || w.Code != 200 {
+		t.Fatalf("order: %d %s", w.Code, w.Body)
+	}
+	if out.Pending || out.Reply != "Relaunched run 3e76a299 as 9f00aa11." {
+		t.Fatalf("reply %+v", out)
+	}
+	b, _ := os.ReadFile(got)
+	if !strings.Contains(string(b), "relaunch run 3e76a299") || !strings.Contains(string(b), "Target: 3e76a299") ||
+		!strings.Contains(string(b), "grants no push") {
+		t.Fatalf("order text %s", b)
+	}
+	if w := do(t, s, post("/api/supervisor/order", `{"text":" "}`)); w.Code != 400 {
+		t.Fatalf("empty: %d", w.Code)
 	}
 }

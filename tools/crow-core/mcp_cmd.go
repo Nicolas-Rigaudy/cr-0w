@@ -110,6 +110,16 @@ func mcpTools() []mcpTool {
 			call: func(c *coreClient, in map[string]any) (string, error) {
 				return c.post("/api/children/"+url.PathEscape(arg(in, "id"))+"/send", map[string]any{"text": arg(in, "text")})
 			}},
+		{Name: "supervisor_order", Description: "Hand R4-VN, the supervisor, an order when the owner asks for supervisor work (e.g. 'relaunch run 3e76a299', 'fix that run'). Give the owner's words and the child or run id. Waits for R4-VN's one-line reply: relay it as is. The order carries no owner approval for push, merge, mail, Teams or int/prod.",
+			InputSchema: obj([]string{"text"}, map[string]any{"text": strProp("the owner's order, in their words"),
+				"target": strProp("child or run id the order is about, if any")}),
+			call: func(c *coreClient, in map[string]any) (string, error) {
+				if os.Getenv(butler.ConvEnv) == "supervisor" {
+					return "", fmt.Errorf("supervisor_order is Butler's tool: you are the supervisor, act directly")
+				}
+				b, _ := json.Marshal(map[string]any{"text": arg(in, "text"), "target": arg(in, "target")})
+				return c.doWith(c.long, "POST", "/api/supervisor/order", b)
+			}},
 		{Name: "permission_prompt", Description: "Internal: Claude Code calls this for a permission ask; it waits on the owner's tap in Nest. Never call it yourself.",
 			InputSchema: obj([]string{"tool_name", "input"}, map[string]any{"tool_name": strProp("tool asked for"),
 				"input": map[string]any{"type": "object"}, "tool_use_id": strProp("tool call id")}),

@@ -243,6 +243,137 @@ def ask(child_id, title, question, options=(), recommend=0, state=None, run=subp
                               **({} if ok else {"error": err})}
 
 
+# -- fix-run ---------------------------------------------------------------------------------------
+
+# Hub-side causes of a failed or blocked run, the text that names each one in its report, and the fix.
+RUN_CAUSES = (
+    ("sandbox start failure", re.compile(r"bwrap|uid map|CAP_SETFCAP|sandbox (failed|could not|did not) start", re.I)),
+    ("busy checkout", re.compile(r"cwd_busy|already working in", re.I)),
+    ("missing worktree", re.compile(r"git worktree add|needs --cwd|not a worktree marker|worktree .*(missing|does not exist)", re.I)),
+)
+
+
+def runs_ledger(home=None):
+    """Run records by id (later lines with the same id merge into the first, like crow-runs)."""
+    p = crow_lib.machine_dir(home) / "runs.jsonl"
+    runs = {}
+    for line in (p.read_text().splitlines() if p.is_file() else []):
+        try:
+            r = json.loads(line) if line.strip() else None
+        except ValueError:
+            continue
+        if isinstance(r, dict) and r.get("run_id"):
+            runs.setdefault(r["run_id"], {}).update(r)
+    return runs
+
+
+def run_chain(rec, runs):
+    """The run and every run it resumes or continues, newest first."""
+    chain, seen = [], set()
+    while rec and rec["run_id"] not in seen:
+        seen.add(rec["run_id"])
+        chain.append(rec["run_id"])
+        prev = rec.get("resumes") or rec.get("continues") or ""
+        rec = next((r for k, r in runs.items() if prev and k.startswith(prev)), None)
+    return chain
+
+
+def run_cause(rec, text):
+    """The hub-side cause of a run's failure, else None. A worktree that vanished counts as missing."""
+    for cause, rx in RUN_CAUSES:
+        if rx.search(text or ""):
+            return cause
+    if rec.get("cwd") and not os.path.isdir(rec["cwd"]):
+        return "missing worktree"
+    return None
+
+
+def slug(text):
+    return re.sub(r"[^a-z0-9]+", "-", (text or "run").lower()).strip("-")[:40] or "run"
+
+
+def make_worktree(rec, home=None):
+    """A worktree for the run under <repo>.wt/, on its own branch. Returns its path."""
+    repo = project_row(rec.get("project"), home).get("path") or ""
+    if not repo or not os.path.isdir(repo):
+        raise RuntimeError(f"no registered checkout for project {rec.get('project')!r}")
+    branch = slug(rec.get("logics_ref") or rec.get("label"))
+    path = Path(f"{repo.rstrip('/')}.wt") / branch
+    if (path / ".git").exists():
+        return str(path)
+    has = _git(repo, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}") is not None
+    r = subprocess.run(["git", "-C", repo, "worktree", "add",
+                        *([str(path), branch] if has else ["-b", branch, str(path), "HEAD"])],
+                       capture_output=True, text=True, check=False)
+    if r.returncode:
+        raise RuntimeError(f"git worktree add failed: {r.stderr.strip()}")
+    return str(path)
+
+
+def runs_bin():
+    return os.environ.get("CROW_RUNS_BIN", str(Path(crow_lib.ENGINE) / "bin" / "crow-runs"))
+
+
+def run_report(run_id, run=subprocess.run):
+    r = run([runs_bin(), "report", run_id], capture_output=True, text=True, timeout=60, check=False)
+    return f"{r.stdout}\n{r.stderr}"
+
+
+def fix_run(run_id, state=None, home=None, run=subprocess.run, report=None):
+    """Fix a failed or blocked run's hub-side cause and start it again once on the same prompt.
+    The same cause failing again in the run's chain goes to the owner as one Butler line."""
+    runs = runs_ledger(home)
+    recs = [r for k, r in runs.items() if run_id and k.startswith(run_id)]
+    if len(recs) != 1:
+        return 1, {"run": run_id, "error": f"{len(recs)} runs match {run_id!r}"}
+    rec = recs[0]
+    rid = rec["run_id"]
+    text = report if report is not None else run_report(rid, run)
+    cause = run_cause(rec, text)
+    entry = {"id": rid, "project": rec.get("project") or ""}
+    if not cause:
+        return 1, {"run": rid, "cause": None,
+                   "next": "no hub-side cause found: read the report, answer or ask the owner"}
+    chain = set(run_chain(rec, runs))
+    done = [f for f in fixes(state) if f.get("child") in chain and f.get("cause") == cause]
+    if done:
+        out = {"run": rid, "cause": cause, "capped": f"'{cause}' came back after a fix",
+               "next": "the owner decides: one line went to Butler"}
+        if any(f.get("action", "").startswith("asked the owner") for f in done):
+            return CAPPED_EXIT, out
+        crow = [os.environ.get("CROW_BIN", str(Path(crow_lib.ENGINE) / "bin" / "crow")), "ask", "post",
+                "--title", f"Run {rid[:8]} blocked twice",
+                "--question", f"{rec.get('label') or rid[:8]} failed twice on {cause}; the fix did not hold. "
+                              f"Tell Butler 'relaunch run {rid[:8]}' to try again, or leave it.",
+                "--child", rid, "--project", rec.get("project") or ""]
+        r = run(crow, capture_output=True, text=True, timeout=30, check=False)
+        if r.returncode != 0:
+            return 1, {**out, "error": (r.stderr or r.stdout).strip()}
+        log_fix(entry, cause, "asked the owner (ask " + (r.stdout.strip().split() or ["?"])[0] + ")", state)
+        return CAPPED_EXIT, out
+    cmd = [runs_bin(), "retry", rid, "--json"]
+    if cause == "sandbox start failure":
+        cmd.append("--no-isolate")
+        action = "re-dispatched without --isolate"
+    else:
+        try:
+            wt = make_worktree(rec, home)
+        except RuntimeError as e:
+            return 1, {"run": rid, "cause": cause, "error": str(e)}
+        cmd += ["--cwd", wt]
+        action = f"re-dispatched in worktree {wt}"
+    r = run(cmd, capture_output=True, text=True, timeout=120, check=False)
+    try:
+        res = json.loads((r.stdout or "").strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        res = {"ok": r.returncode == 0, "message": (r.stderr or r.stdout).strip()[:200]}
+    if not res.get("ok"):
+        return 1, {"run": rid, "cause": cause, "error": res.get("message") or "retry refused"}
+    fix = log_fix(entry, cause, action, state)
+    cc.note_event(rid, f"supervisor fixed {cause}: {action}", state)
+    return 0, {"run": rid, "cause": cause, "fixed": fix, "retry": res.get("message") or ""}
+
+
 # -- done ------------------------------------------------------------------------------------------
 
 MAIN = ("main", "master")
