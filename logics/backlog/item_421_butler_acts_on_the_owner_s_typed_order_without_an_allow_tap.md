@@ -1,10 +1,10 @@
 ## item_421_butler_acts_on_the_owner_s_typed_order_without_an_allow_tap - Butler acts on the owner's typed order without an Allow tap
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
-> Understanding: 95
-> Confidence: 90
-> Progress: 90%
+> Status: Done
+> Understanding: 100
+> Confidence: 100
+> Progress: 100%
 > Complexity: medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -76,3 +76,4 @@
 | 2026-12-11T09:54:59.505627+00:00 | cdx | 53f6685d70084cf99cb32aa4f175762b | item-421-butler-perms | succeeded |  |  |
 | 2026-12-11T09:14:55.511841+00:00 | cdx | 3e76a2996a25429589ce3475f62d6b3c | item-421-butler-perms | succeeded |  |  |
 - 2026-12-14: AC6 failed live: butler still asked for `date; python3 --version; git log`. Cause: every cdx account runs normal sessions with permission `full` (bypass); the butler ran `default` with an order-verb list, so any call outside the list asked. Fix: the butler runs `bypassPermissions` (`butler.OwnerMode`) like a normal session. Core writes whose turn runs to `<conv dir>/turn` (`CROW_BUTLER_TURN`); `crow-butler-guard` (matcher `*`) asks on core and agent turns for every non-read call. Hook asks (hub guard) still reach Nest on owner turns. The `crow_approval.py order` list is removed. Owner-turn tool calls log `butler_order` from the stream. Go and Python tests pass (199). AC6 asked again.
+- 2026-12-14: AC6 passed: the owner confirmed in Nest chat that butler ran the order with no tap.
