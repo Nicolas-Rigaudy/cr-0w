@@ -2,9 +2,9 @@
 > From version: 1.0.0
 > Schema version: 1.0
 > Status: In progress
-> Understanding: 90
-> Confidence: 80
-> Progress: 85%
+> Understanding: 95
+> Confidence: 90
+> Progress: 90%
 > Complexity: medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -67,11 +67,12 @@
 - Generated locally by logics-manager.
 - Builds on item_253 (Allow/Deny from Nest) and item_333 (agent messages carry no approval).
 - Built on branch `item-421-butler-perms` (not on main yet): AC0 in e0beb11, AC1-AC5 in 96b4ccc. Core decides on the running turn's surface (`Manager.Permission`); `bin/crow_approval.py order` names the calls an order covers; `actions.jsonl` gets a `butler_order` line. AC6 (live Nest check) is open until the branch lands and crow-core restarts.
+- 2026-12-14: checked AC0-AC5 on the branch: go test (butler, api, root) and tests/test_crow_approval.py, test_crow_butler_guard.py pass (178). The supervisor's manager has no Order hook, so agent and core turns keep the tap. Fixed the stale "Still asked" line in runbooks/core-service.md. `internal/config` TestModulesMatchTheSharedFixtures fails on main too (unrelated). Merged to main, crow-core restarted. AC6 asked of the owner.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-11T09:56:24.906869+00:00 | cdx | 4faccaf6121d4c77a9016b35992b7de3 | item-421-butler-perms | running |  |  |
+| 2026-12-11T10:08:08.713460+00:00 | cdx | 4faccaf6121d4c77a9016b35992b7de3 | item-421-butler-perms | succeeded |  |  |
 | 2026-12-11T09:54:59.505627+00:00 | cdx | 53f6685d70084cf99cb32aa4f175762b | item-421-butler-perms | succeeded |  |  |
 | 2026-12-11T09:14:55.511841+00:00 | cdx | 3e76a2996a25429589ce3475f62d6b3c | item-421-butler-perms | succeeded |  |  |
 
