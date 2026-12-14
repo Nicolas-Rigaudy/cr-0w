@@ -20,9 +20,11 @@
 - Root cause (checked 08/12): the Pipeline tab (tools/nest/src/screens/MrsGundam.tsx Pipeline()) renders r.jobs, r.failure, r.pipeline_id. Only fixtures (tools/nest/fixtures/states/mrs.json) set them; bin/crow-mrs passes the head_pipeline status only. Every live MR shows "No pipeline details." (seen on !260 running, !263 failed). The ✕/◌ badge works because it only needs the status.
 - The fetch exists: bin/crow-forge-read pipeline <iid> returns the latest pipeline and its jobs (stage, status, failure_reason). Nothing in the live feed calls it.
 - needsYou (tools/nest/src/data/mrs.ts) classification is fine; item_382 (160fe33) already split red-pipeline MRs into their own desk row.
+- Merge pipelines are invisible (added 10/12): pipelines that run on main after a merge or push have no MR, so no feed shows them. cr-0w is the case in point: .github/workflows/ci.yml runs on push to main (GitHub origin), local/projects.yaml says `forge: none`, and a red main pipeline shows nowhere in Nest.
 
 # Scope
 - In: bin/crow-mrs adds jobs, failure (first failed job) and pipeline_id to live rows, at least for the owner's own MRs, refreshed while a pipeline runs (60 s cache); reason label on desk and MRs-tab rows ("pipeline failed: <job>", "N threads open").
+- In: merge pipelines, i.e. the latest default-branch pipeline per registered project with CI (GitLab and GitHub, incl. repos marked `forge: none` that have a remote and a workflow), with jobs and the failed job, shown in the pipeline view; a failed one raises a needs-you row ("main pipeline failed: <job>").
 - Out: classification rules (item_382), pipeline retry actions.
 
 # Acceptance criteria
@@ -31,6 +33,7 @@
 - AC3: Every needs-you row shows its reason on the desk and MRs tab; a pipeline reason names the failed job.
 - AC4: A test fails when a live row (not a fixture) reaches the Pipeline tab without jobs.
 - AC5: Live check on the tailnet URL after build, on a running and a failed MR.
+- AC6: Merge pipelines show in the pipeline view per project; a failed main pipeline in cr-0w (GitHub Actions) appears with its failed job and raises a needs-you row on the desk.
 
 # AC Traceability
 - request-AC1 -> This backlog slice. Proof: bounded delivery slice.

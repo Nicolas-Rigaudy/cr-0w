@@ -17,6 +17,15 @@ Agreed with the owner on 2026-12-01 (item_325). Re-ordered on 2026-12-08 after a
 Landing rule (from the audit): work is done when it is on main, not when a branch closes the doc. Three builds were lost that way (`inbox-board-pick`, `item-220`, `item-301-review-tab`).
 
 # Milestones
+## 0.8 - Unblock the owner (Now, first)
+- Goal: agents stop needing the owner behind them: Butler acts on typed orders, R4-VN fixes hub-side blockers, queued work starts, rituals run unattended.
+- Why first (owner, 2026-12-11): Butler and R4-VN were unusable without constant taps; a weekly run, two missions and three queued hand-offs stalled the same morning.
+- Scope, in order: `item_421_butler_acts_on_the_owner_s_typed_order_without_an_allow_tap` (85%, built on branch `item-421-butler-perms`: delete `go.work`, merge, restart crow-core, live check) → `item_435_supervisor_fixes_hub_side_blockers_and_takes_butler_orders` → `item_438_background_weekly_run_gets_its_vault_writes_and_jira_and_mail_reads` (due 2026-12-17 14:00) → `item_437_launch_queue_keeps_queued_hand_offs_until_they_start` → `item_436_child_reports_go_to_the_supervisor_and_sessions_are_titled_by_task` → `item_431_base_only_runs_share_the_checkout` → `item_280_core_missions_pick_an_account_by_dispatch_policy` → `item_422_dispatch_prompts_carry_owner_prefs` → `item_426_which_kind_when_guide`; then the rest of `req_088_every_agent_knows_the_cr_0w_workflow_in_every_project`: `item_427_shared_agent_contract` → `item_429_repo_baseline_check_in_doctor` → `item_432_guard_against_raw_cdx_launches` → `item_430_per_project_rule_fixes` → `item_425_agent_role_cards` → `item_434_model_per_role_in_routing` → `item_423_nest_shows_every_plan_question` → `item_424_rule_map_vault_note` → `item_428_shared_reviewer_and_verifier_agents` → `item_433_live_check_both_directions`.
+- Then, after the Desk/Ops design picks (`req_087_see_core_decisions_quota_blockers_and_a_fuller_queue`): `item_416_supervisor_card_on_the_nest_desk` → `item_292_mission_rows_and_ops_badge_open_the_mission` → `item_251_dispatch_slots_and_the_409_refusal_from_nest` → `item_383_mr_rows_say_why_they_need_you_and_name_the_failed_job`.
+- Paused by this milestone: motion items `item_401`–`item_404` (`item_405_motion_layer_desk` only finishes), tower, design kit, release path, personal mail and budget, `item_207_nest_hero_marketing_reel`.
+- Exit signal: a typed order runs with no tap; a blocked run is fixed by R4-VN; the 2026-12-17 weekly reaches the Inbox unattended.
+- Progress: 0/23 closed
+
 ## 0.9 - Finish what's started (Now)
 - Goal: nothing started stays half done; every In progress item lands on main or is re-planned.
 - Scope, with why each is not done yet:
@@ -72,6 +81,7 @@ Landing rule (from the audit): work is done when it is on main, not when a branc
 - Scope: projects board and queue (`req_075_nest_projects_page_portfolio_roadmap_and_start`, `req_080_manage_the_work_queue_from_the_nest_projects_board`), MRs flow (`req_071_nest_mrs_review_flow_and_visible_session_starts`), butler polish (`req_069_nest_butler_chat_polish_and_failure_clarity`, `req_068_a_full_work_day_from_nest_without_a_terminal`), Desk and Ops (`req_070_desk_and_ops_handle_missions_runs_and_queues`), theme (`req_072_nest_gundam_theme_with_system_light_and_dark`), daily automation (`req_079_daily_automation_prepared_rituals_nest_buttons_push_watchers_evening_card`), `req_083_nest_answers_every_action_at_once`, `req_084_confluence_local_index`, `req_073_nest_shows_what_needs_doing_per_project_unfinished_work_included`, `req_057_nest_on_the_laptop_replaces_the_owner_s_terminals`, and the Nest bundle budget (`item_185`). Started here: `task_020_orchestrate_nest_going_live_on_the_core_api` 75%, `task_023_orchestrate_nest_laptop_parity` 70%, `task_019_orchestrate_the_nest_home_design_pass` 65%, `task_038_orchestrate_daily_automation_in_nest` 35%, `item_118`, `item_286`, `item_292`, `item_064`, `item_179`, `item_180`, `item_366`, `item_323`, `item_086`, `item_099`; also `item_302_shared_page_shell_and_deck_components_for_every_nest_page` and `item_294_core_snooze_route_for_threads_and_checks_agenda_snooze_button`.
   - `req_019_release_leverage_cdx_0_25_logics_2_24`: Use what cdx 0.25 and logics-manager 2.24 added
   - `req_085_nest_colour_readability`: Nest colour and readability pass
+  - `req_087_see_core_decisions_quota_blockers_and_a_fuller_queue`: See core decisions and quota blockers, and keep the queue full
 - Exit signal: these requests Done or pulled into a numbered milestone.
 - Progress: 4/31 closed
 

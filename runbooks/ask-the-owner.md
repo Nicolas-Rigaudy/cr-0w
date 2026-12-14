@@ -3,7 +3,8 @@
 For artifact-sized questions or choices that need a long answer. Small questions stay in AskUserQuestion.
 
 ## Which tool
-- AskUserQuestion: a quick question in the terminal, four options or fewer, nothing to look at.
+- AskUserQuestion: one short question, three options or fewer, nothing to look at. The Inbox cuts
+  long question text, so a list of items to decide goes in a questionnaire doc (doc mode below).
 - `crow ask`: anything with a file to look at (renders, mockups, slides, reports, plans), a long
   answer, more than four options, or the owner away from the terminal (Nest on the phone).
 - Nest is up when `systemctl --user is-active --quiet crow-core` succeeds. When it is down, fall back

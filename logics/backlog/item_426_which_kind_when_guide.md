@@ -1,7 +1,7 @@
 ## item_426_which_kind_when_guide - Which kind when: one guide for missions, background runs and sessions
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Draft
+> Status: Ready
 > Understanding: 85%
 > Confidence: 80%
 > Progress: 0%

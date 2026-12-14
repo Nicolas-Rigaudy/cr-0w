@@ -20,6 +20,9 @@
 - Seven roles with stated rights and a default model.
 - One guide says when to use a mission, a background run or a session, and Butler follows it.
 - A run that only uses the cr-0w checkout as a base does not block other cr-0w work.
+- Child reports to the hub (`crow talk`, Inbox answers to a child's ask aside) go to R4-VN, which acts on hub-side causes or relays to Butler. Never to whichever cr-0w session holds the vision target (2026-12-11: the elec mail session got the weekly and audit reports).
+- Butler is the owner's single chat and can hand R4-VN an order; R4-VN fixes hub-side blockers itself (worktree, re-dispatch without `--isolate`, queue), see req_087 Case 8.
+- A session's title names its task, not the files it touched (the elec mail session shows as "ask-the-owner.md, owner-prefs.md").
 
 # Context
 - Report: vault `CR-0W/Research/workflow-audit/Workflow audit.md` (links, rules per agent, 12 gaps, roles, which kind when).
@@ -34,6 +37,9 @@
 - AC4: No raw cdx launch from a crow session; every child unit has a run id.
 - AC5: A weekly run starts while another run holds the cr-0w checkout.
 - AC6: Role cards exist and routing passes each role's default model.
+- AC7: A child's `crow talk` report reaches R4-VN, never a hub or other cr-0w session; Butler shows the owner a one-line digest.
+- AC8: Butler passes an owner order to R4-VN and R4-VN acts on it; a blocked run with a hub-side cause is fixed and re-dispatched without the owner.
+- AC9: Desk titles a session from its task or hand-off, not from the files it touched.
 
 # Backlog
 - `item_422_dispatch_prompts_carry_owner_prefs`: Background run prompts carry the owner-prefs path

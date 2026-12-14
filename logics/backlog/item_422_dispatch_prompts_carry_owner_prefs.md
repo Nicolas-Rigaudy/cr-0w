@@ -1,7 +1,7 @@
 ## item_422_dispatch_prompts_carry_owner_prefs - Background run prompts carry the owner-prefs path
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Draft
+> Status: Ready
 > Understanding: 85%
 > Confidence: 80%
 > Progress: 0%
