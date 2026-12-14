@@ -32,7 +32,10 @@ The terminal hub is a plain chat (item_417). It gets events only as the vision f
 - A session receives only with remote control on. Every crow launch sets it on its account
   (`crow-accounts remote-control`). `cdx vision --status` shows the holder, fallbacks and why a
   candidate was skipped.
-- Repo sessions report to the hub labelled `[<project>]` (`crow-talk hub`, runbooks/sub-project-work.md).
+- Repo sessions report with `crow-talk hub` (runbooks/sub-project-work.md). While crow-core serves, the
+  report joins its feed as `crow-core:report`: the supervisor takes it and Butler shows the owner one line;
+  the vision target gets it only while the supervisor is down, at any hour. With crow-core down it is
+  sent directly, labelled `[<project>]`.
   MR opened: run the review gate or tell the owner. Blocked: answer with `crow talk tell <project>`
   or ask the owner. Done: check `crow doctor` (unlanded) and land personal branches.
 - Work hours apply to the vision fallback only (default Mon-Fri 09:00-19:00,
@@ -70,6 +73,7 @@ an agent message.
 | `crow-core:review` | the owner's MR got review comments: hand off to the repo session (`crow handoff <project> --task "address the review threads on !N"`) with the review-threads skill | posting replies, push | |
 | `crow-core:sweep` | the 30-minute sweep found something no event reports. dead run: `crow runs report <id>`, re-dispatch once on the same branch. stalled run: check `crow runs`, stop it if stuck. routine stale/failed: `crow-routine list`, rerun it once. own MR red: hand off the fix to the repo session. personal MR green: merge it | waiting inbox item: remind the owner. work MR green and unmerged: ask for the merge | |
 | `crow-core:child` | a child went waiting, failed, limit or idle. read it (`cdx conversation`), then unblock it with `crow-supervise` (below) | product, design or autonomy-table decision: `crow-supervise ask`; push, merge, mail, Teams, int/prod | done report: `crow-supervise done` |
+| `crow-core:report` | a child sent `crow talk hub` ("Report from <project>: ..."); Butler already showed the owner one line. done: `crow-supervise done` on that child. MR opened: run the review gate. blocked: answer with `crow talk tell <project>` or `crow-supervise answer` | an owner-only decision in the report | info: file it |
 | `crow-core:batch` | split it and triage each line as above | | |
 
 ## Unblocking children (`bin/crow-supervise`)

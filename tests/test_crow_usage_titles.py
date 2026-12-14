@@ -45,11 +45,25 @@ def stored(hub):
     return json.loads((hub[0] / "local/state/session-titles.json").read_text())
 
 
-def test_fallback_names_project_and_main_files(hub, tmp_path):
-    session(hub, "a", [user("quick question about tests"), edit("/w/bin/crow-usage"), edit("/w/bin/crow-usage", 2),
-                       edit("/w/tests/t.py")])
+def test_fallback_names_the_work_before_touched_files(hub, tmp_path):
+    session(hub, "a", [user("draft the supplier mail"), edit("/w/notes/ask-the-owner.md"),
+                       edit("/w/notes/ask-the-owner.md", 2), edit("/w/notes/owner-prefs.md")])
     s = sessions(hub, titles_env(hub, tmp_path))["a"]
-    assert s["title"] == "proj: crow-usage, t.py"
+    assert s["title"] == "proj: draft the supplier mail"
+
+
+def test_fallback_and_titler_take_the_hand_off_task_first(hub, tmp_path):
+    state = hub[0] / "local/state"
+    state.mkdir(parents=True, exist_ok=True)
+    (state / "children.json").write_text(json.dumps({"schema": 1, "children": {"h-1": {
+        "id": "h-1", "kind": "session", "conversation_id": "a", "task": "Draft the weekly mail to the team"}}}))
+    session(hub, "a", [user("read the hand-off note"), edit("/w/notes/ask-the-owner.md")])
+    env = titles_env(hub, tmp_path)
+    assert sessions(hub, env)["a"]["title"] == "proj: Draft the weekly mail to the team"
+    r = run(hub, "crow-usage", "--titles", env={**env, "CROW_TITLES_OFF": ""})
+    assert r.returncode == 0, r.stderr
+    assert "Hand-off task (the session's purpose, name it after this): Draft the weekly mail" in (
+        tmp_path / "last-input").read_text()
 
 
 def test_fallback_without_edits_uses_first_prompt(hub, tmp_path):

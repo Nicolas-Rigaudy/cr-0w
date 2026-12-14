@@ -21,6 +21,9 @@ const supervisorConv = "supervisor"
 // butlerConv is Butler's own conversation, where the asks are announced.
 const butlerConv = "main"
 
+// ButlerConv is Butler's own conversation, where serve posts its notes.
+const ButlerConv = butlerConv
+
 // childLabel is the --from label of the messages Butler sends to children.
 const childLabel = "butler"
 

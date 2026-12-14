@@ -358,3 +358,17 @@ func TestOwnerModeWritesTheTurnFile(t *testing.T) {
 		t.Fatalf("env misses %s: %v", TurnEnv, env)
 	}
 }
+
+// item_436: a child report is one note line in Butler's thread, with no model turn.
+func TestNotePostsOneLineWithoutTurn(t *testing.T) {
+	var calls []launch
+	m := manager(t, fake(t, `[]`), &calls)
+	defer m.Close()
+	if err := m.Note("main", "demo reported: done"); err != nil {
+		t.Fatal(err)
+	}
+	v, _ := m.Get("main", 0)
+	if len(v.Messages) != 1 || v.Messages[0].Role != "note" || v.Messages[0].Text != "demo reported: done" || len(calls) != 0 {
+		t.Fatalf("view %+v, calls %+v", v, calls)
+	}
+}

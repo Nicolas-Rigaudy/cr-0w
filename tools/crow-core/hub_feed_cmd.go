@@ -87,7 +87,7 @@ func hubFeedCmd(home string, args []string, stdout io.Writer) error {
 
 // copyFeedState copies the feed's sources and state into a scratch dir for a dry run.
 func copyFeedState(from, to string) error {
-	for _, name := range []string{"runs-events.jsonl", "sweep-findings.jsonl", "mrs.json", "hub-feed.json"} {
+	for _, name := range []string{"runs-events.jsonl", "sweep-findings.jsonl", "child-events.jsonl", "child-reports.jsonl", "mrs.json", "hub-feed.json"} {
 		b, err := os.ReadFile(from + "/" + name)
 		if os.IsNotExist(err) {
 			continue
@@ -100,4 +100,24 @@ func copyFeedState(from, to string) error {
 		}
 	}
 	return nil
+}
+
+// reportLine is Butler's one-line digest of a child report: the project and the report's first line.
+func reportLine(e hubfeed.Event) string {
+	text := e.Text
+	if _, rest, ok := strings.Cut(text, ": "); ok && strings.HasPrefix(text, "Report from ") {
+		text = rest
+	}
+	if i := strings.IndexByte(text, '\n'); i >= 0 {
+		text = text[:i]
+	}
+	text = strings.TrimSpace(text)
+	if r := []rune(text); len(r) > 140 {
+		text = string(r[:139]) + "…"
+	}
+	who := e.Project
+	if who == "" {
+		who = "A child session"
+	}
+	return who + " reported: " + text
 }

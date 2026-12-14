@@ -41,6 +41,7 @@ const (
 	Batch       = "batch"
 	Sweep       = "sweep"
 	Child       = "child"
+	ChildReport = "report"
 )
 
 // Event is one queued hub message.
@@ -158,6 +159,8 @@ type Feed struct {
 	// Standalone marks a pass outside crow-core serve: it only queues while a serve pass with
 	// a supervisor ran within CoreFresh, so each event has one consumer.
 	Standalone bool
+	// Notify sees each child report once it is delivered (Butler's one-line digest, item_436).
+	Notify func(Event)
 	// Resolve names the live supervisor session (`cdx vision --resolve`).
 	Resolve func() (string, error)
 	// Send delivers text to session as a message from label (`cdx send --from`).
@@ -170,15 +173,16 @@ type Feed struct {
 
 // state is hub-feed.json. mrs.json is refreshed by the serve mrs section (crow-mrs json).
 type state struct {
-	RunsOffset  int64          `json:"runs_offset"`
-	SweepOffset int64          `json:"sweep_offset"`
-	ChildOffset int64          `json:"child_offset"`
-	Reviews     map[string]int `json:"reviews"`
-	Queue       []Event        `json:"queue"`
-	Sent        []int64        `json:"sent"` // unix seconds of the messages of the last hour
-	LastTarget  string         `json:"last_target,omitempty"`
-	LastError   string         `json:"last_error,omitempty"`
-	CoreSeen    int64          `json:"core_seen,omitempty"` // unix seconds of the last serve pass with a supervisor
+	RunsOffset   int64          `json:"runs_offset"`
+	SweepOffset  int64          `json:"sweep_offset"`
+	ChildOffset  int64          `json:"child_offset"`
+	ReportOffset int64          `json:"report_offset"`
+	Reviews      map[string]int `json:"reviews"`
+	Queue        []Event        `json:"queue"`
+	Sent         []int64        `json:"sent"` // unix seconds of the messages of the last hour
+	LastTarget   string         `json:"last_target,omitempty"`
+	LastError    string         `json:"last_error,omitempty"`
+	CoreSeen     int64          `json:"core_seen,omitempty"` // unix seconds of the last serve pass with a supervisor
 }
 
 // Report says what one pass did.
@@ -252,11 +256,16 @@ func (f Feed) Pass() (Report, error) {
 		return rep, err
 	}
 	st.ChildOffset = off
+	reports, off, err := f.reportEvents(st.ReportOffset)
+	if err != nil {
+		return rep, err
+	}
+	st.ReportOffset = off
 	reviews := f.reviewEvents(st.Reviews, now)
 	if first {
 		runs, sweep, kids, reviews = nil, nil, nil, nil
 	}
-	for _, e := range slices.Concat(runs, sweep, kids, reviews) {
+	for _, e := range slices.Concat(reports, runs, sweep, kids, reviews) {
 		if !slices.ContainsFunc(st.Queue, func(q Event) bool { return q.Key == e.Key }) {
 			st.Queue = append(st.Queue, e)
 			rep.Queued++
@@ -331,7 +340,22 @@ func (f Feed) deliver(st *state, rep *Report, now time.Time) {
 		return
 	}
 	if !open && !f.ownerActive(target, now) {
+		// A child report answers a hub hand-off: it goes now, the rest waits for work hours.
+		var reports, rest []Event
+		for _, e := range st.Queue {
+			if e.Kind == ChildReport {
+				reports = append(reports, e)
+			} else {
+				rest = append(rest, e)
+			}
+		}
 		rep.Held = "outside work hours"
+		if len(reports) == 0 || room <= 0 {
+			return
+		}
+		st.Queue = reports
+		f.flush(st, rep, now, target, room, func(lbl, text string) error { return f.Send(target, lbl, text) })
+		st.Queue = append(st.Queue, rest...)
 		return
 	}
 	if room <= 0 {
@@ -355,6 +379,7 @@ func (f Feed) flush(st *state, rep *Report, now time.Time, target string, room i
 		}
 		st.Sent = append(st.Sent, now.Unix())
 		rep.Sent = append(rep.Sent, label(Batch))
+		f.notify(st.Queue...)
 		st.Queue = nil
 		st.LastError = ""
 		return
@@ -367,6 +392,7 @@ func (f Feed) flush(st *state, rep *Report, now time.Time, target string, room i
 		}
 		st.Sent = append(st.Sent, now.Unix())
 		rep.Sent = append(rep.Sent, label(e.Kind))
+		f.notify(e)
 		st.Queue = st.Queue[1:]
 	}
 	st.LastError = ""
@@ -474,6 +500,36 @@ func (f Feed) childEvents(off int64) ([]Event, int64, error) {
 		e.Text = strings.TrimSpace(e.Text) + " " + ChildTriage
 		return e, true
 	})
+}
+
+// reportEvents reads child-reports.jsonl (`crow talk hub` while crow-core serves, item_436) from
+// off: one line per report a child session sends to the hub.
+func (f Feed) reportEvents(off int64) ([]Event, int64, error) {
+	return f.tail("child-reports.jsonl", off, func(line []byte) (Event, bool) {
+		var e Event
+		if json.Unmarshal(line, &e) != nil || e.Key == "" || strings.TrimSpace(e.Text) == "" {
+			return Event{}, false
+		}
+		e.Key, e.Kind = "report:"+e.Key, ChildReport
+		from := e.Project
+		if from == "" {
+			from = "a child session"
+		}
+		e.Text = "Report from " + from + ": " + strings.TrimSpace(e.Text)
+		return e, true
+	})
+}
+
+// notify hands delivered child reports to Notify.
+func (f Feed) notify(es ...Event) {
+	if f.Notify == nil {
+		return
+	}
+	for _, e := range es {
+		if e.Kind == ChildReport {
+			f.Notify(e)
+		}
+	}
 }
 
 // tail reads the JSONL file name from off and maps each line. A file shorter than off was

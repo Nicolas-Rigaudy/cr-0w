@@ -415,17 +415,38 @@ def dir_project(meta):
     return os.path.basename(meta.get("cwd") or "") or "?"
 
 
+def handoff_tasks():
+    """Session id -> hand-off task, from the children registry (a hand-off session is named by its task)."""
+    path = os.path.join(STATE, "children.json")
+    try:
+        return _handoff_tasks(path, os.stat(path).st_mtime_ns)
+    except OSError:
+        return {}
+
+
+@functools.lru_cache(maxsize=2)
+def _handoff_tasks(path, _mtime):
+    try:
+        with open(path, encoding="utf-8") as fh:
+            rows = json.load(fh).get("children") or {}
+    except (OSError, json.JSONDecodeError, AttributeError):
+        return {}
+    rows = rows.values() if isinstance(rows, dict) else rows
+    return {r["conversation_id"]: r.get("task") for r in rows
+            if isinstance(r, dict) and r.get("conversation_id") and r.get("task")}
+
+
 def fallback_title(meta):
-    """Readable title without a model: project, then the files edited most (else the first prompt,
-    else the branch), so two sessions in one repo stay tellable apart."""
+    """Readable title without a model: project, then the hand-off task, else the first prompt, else
+    the files edited most, else the branch. Touched files come last: they name the tools, not the work."""
     project = dir_project(meta)
+    lead = meta.get("task") or (meta.get("prompts") or [None])[0]
+    if lead:
+        return clip(f"{project}: {lead}" if project != "?" else lead, 48)
     files = sorted((meta.get("files") or {}).items(), key=lambda kv: (-kv[1], kv[0]))[:2]
     if files:
         return f"{project}: " + ", ".join(clip(f, 28) for f, _ in files)
-    first = (meta.get("prompts") or [None])[0]
     branch = meta.get("branch")
-    if first:
-        return clip(f"{project}: {first}" if project != "?" else first, 48)
     if branch and branch not in ("main", "master", "HEAD"):
         return f"{project} ({branch})"
     return None
@@ -449,6 +470,8 @@ def title_context(meta):
     last = os.path.basename(meta.get("last_cwd") or "")
     if last and last != dir_project(meta):
         lines.append(f"Moved to project: {last}")
+    if meta.get("task"):
+        lines.append(f"Hand-off task (the session's purpose, name it after this): {clip(meta['task'], 240)}")
     files = sorted((meta.get("files") or {}).items(), key=lambda kv: (-kv[1], kv[0]))[:5]
     if files:
         lines.append("Most edited files: " + ", ".join(f"{f} ({n})" for f, n in files))
@@ -483,7 +506,8 @@ def session_title(sid, meta, account, titles):
         return t
     if have.get("source") != "prompt" and have.get("title"):
         return have["title"]
-    t = fallback_title(meta)
+    task = handoff_tasks().get(sid)
+    t = fallback_title({**meta, "task": task} if task else meta)
     if not t:
         return None
     if have.get("title") != t:
@@ -573,7 +597,9 @@ def generate_titles():
         if todo and (titles.get("_failed_at") or "") > (dt.datetime.now() - dt.timedelta(minutes=30)).isoformat():
             return 0  # the command failed recently (auth, limit): wait before trying again
         home = title_home() if todo else None
+        tasks = handoff_tasks() if todo else {}
         for _, sid, meta in sorted(todo, reverse=True)[:TITLES_PER_RUN]:
+            meta = {**meta, "task": tasks.get(sid)}
             if budget_left(titles) <= 0:
                 break  # daily cap reached: placeholders stay readable, resume tomorrow
             title = ask_title(meta, home)

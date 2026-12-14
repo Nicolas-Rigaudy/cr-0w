@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"crow-core/internal/hubfeed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -116,6 +117,13 @@ func serve(env mission.Env, cfg config.Config, stdout io.Writer) error {
 	} else if !hubFeedOff(os.Getenv) {
 		if ctl != nil {
 			hf.Agent = ctl // the supervisor takes each event; vision only while it is down
+		}
+		if bm != nil {
+			hf.Notify = func(e hubfeed.Event) { // the owner sees each child report as one Butler line
+				if err := bm.Note(api.ButlerConv, reportLine(e)); err != nil {
+					log.Printf("butler report note: %v", err)
+				}
+			}
 		}
 		feed = func() error { _, err := hf.Pass(); return err }
 		go func() {

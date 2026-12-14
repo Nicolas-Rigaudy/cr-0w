@@ -2,9 +2,11 @@
 """crow-talk: the hub and the repo sessions it opened talk both ways through the cdx channel (item_338).
 
   crow-talk hub --from PROJECT [--hub NAME --pid PID] (TEXT | -) [--json]
-      Repo session to hub: sends TEXT labelled [PROJECT]. The target is the launch named by --hub/--pid
-      while it is live, else the live hub launch (cwd = the crow home) of `cdx vision --resolve`.
-      Never sends to the calling session itself.
+      Repo session to hub. While crow-core serves (hub-feed.json core_seen under 5 min old), the
+      report joins its feed (child-reports.jsonl): the supervisor takes it and Butler shows one line,
+      the vision target only while the supervisor is down (item_436). Otherwise it is sent labelled
+      [PROJECT] to the launch named by --hub/--pid while it is live, else the live hub launch
+      (cwd = the crow home) of `cdx vision --resolve`. Never sends to the calling session itself.
   crow-talk ls [PROJECT] [--json]
       Live interactive sessions in registered repos (worktrees included), the hub's own left out:
       project, account, pid, cdx launcher, conversation id, cwd.
@@ -17,7 +19,7 @@
 A PROJECT with several live sessions needs --pid (`ls` lists them). TEXT `-` reads stdin.
 Exit codes: 0 done, 1 refused (no session, no channel, ambiguous), 2 cdx failed.
 """
-import argparse, importlib.machinery, importlib.util, json, os, subprocess, sys
+import argparse, datetime as dt, importlib.machinery, importlib.util, json, os, subprocess, sys, time, uuid
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import crow_lib  # noqa: E402
@@ -25,6 +27,8 @@ import crow_lib  # noqa: E402
 BIN = os.path.dirname(os.path.realpath(__file__))
 HOME = crow_lib.data_home()
 PROC = os.environ.get("CROW_PROC", "/proc")
+STATE = os.path.join(HOME, "local", "state")
+CORE_FRESH = 300  # seconds: hubfeed.CoreFresh
 
 
 def script(name):
@@ -132,11 +136,36 @@ def send(target, label, text):
     return 2, f"not sent: cdx send failed ({answer.get('error', 'no answer')})"
 
 
+def core_serving(state=STATE, now=None):
+    """crow-core serve ran a feed pass with a supervisor within CORE_FRESH: it delivers reports."""
+    try:
+        with open(os.path.join(state, "hub-feed.json"), encoding="utf-8") as fh:
+            seen = json.load(fh).get("core_seen") or 0
+    except (OSError, ValueError, AttributeError):
+        return False
+    return 0 <= (now or time.time()) - seen < CORE_FRESH
+
+
+def queue_report(project, text, state=STATE):
+    """Append one report to child-reports.jsonl for the crow-core feed; returns its key."""
+    key = f"{project}:{uuid.uuid4().hex[:12]}"
+    row = {"key": key, "project": project, "text": text,
+           "at": dt.datetime.now().astimezone().isoformat(timespec="seconds")}
+    os.makedirs(state, exist_ok=True)
+    with open(os.path.join(state, "child-reports.jsonl"), "a", encoding="utf-8") as fh:
+        fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+    return key
+
+
 def cmd_hub(a):
+    text = text_arg(a.text)
+    if core_serving():
+        key = queue_report(a.from_, text)
+        done(a, True, "send", "supervisor", f"queued for the supervisor (crow-core feed, {key})", 0)
     target, err = hub_target(a.hub, a.pid)
     if not target:
         done(a, False, "send", "hub", err, 1)
-    code, msg = send(target, a.from_, text_arg(a.text))
+    code, msg = send(target, a.from_, text)
     done(a, code == 0, "send", f"{target[0]}:{target[1]}", msg, code)
 
 

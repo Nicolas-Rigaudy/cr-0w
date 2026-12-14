@@ -876,6 +876,18 @@ func (m *Manager) Announce(id string, asks []InboxAsk) (int, error) {
 	return n, nil
 }
 
+// Note posts one note line in conversation id without a model turn (a child's report, item_436).
+func (m *Manager) Note(id, text string) error {
+	c, err := m.get(id)
+	if err != nil {
+		return err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.note(m.o.Now(), text)
+	return nil
+}
+
 // WrapPrompt is the core turn that closes a session past the cap: the butler writes what
 // is still open where the fresh session reads it.
 func WrapPrompt(ctx, cap int, threads string) string {

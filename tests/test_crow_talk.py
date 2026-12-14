@@ -3,6 +3,7 @@ No test reaches a live session: every cdx call goes to the fake, which logs argv
 import json
 import os
 import stat
+import time
 
 import pytest
 import yaml
@@ -196,3 +197,30 @@ def test_remote_control_refusal_is_a_warning_not_a_failure(world, tmp_path):
             env={**w["env"], "PATH": f"{bad}:/usr/bin:/bin"})
     assert r.returncode == 0
     assert "warning: cdx set ghost --remote-control on refused: unknown account" in r.stderr
+
+
+# item_436 AC1: crow-core serves: the report joins its feed for the supervisor, never a hub session.
+def test_report_joins_the_core_feed_while_the_core_serves(world):
+    w = world
+    agent(w, 100, "acct1", 90, w["home"], 1000)
+    state = w["home"] / "local/state"
+    state.mkdir(parents=True, exist_ok=True)
+    (state / "hub-feed.json").write_text(json.dumps({"core_seen": int(time.time()) - 30}))
+    r = talk(w, "hub", "--from", "side", "--hub", "acct1", "--pid", "90", "done: weekly drafted")
+    assert r.returncode == 0, r.stderr
+    assert "queued for the supervisor" in r.stdout
+    assert sent(w) == ""
+    row = json.loads((state / "child-reports.jsonl").read_text().splitlines()[0])
+    assert row["project"] == "side" and row["text"] == "done: weekly drafted" and row["key"].startswith("side:")
+
+
+# item_436 AC2: the core is down (stale core_seen): the report still goes straight to the hub.
+def test_report_is_sent_directly_when_the_core_is_down(world):
+    w = world
+    agent(w, 100, "acct1", 90, w["home"], 1000)
+    state = w["home"] / "local/state"
+    state.mkdir(parents=True, exist_ok=True)
+    (state / "hub-feed.json").write_text(json.dumps({"core_seen": int(time.time()) - 3600}))
+    r = talk(w, "hub", "--from", "side", "--hub", "acct1", "--pid", "90", "done")
+    assert r.returncode == 0, r.stderr
+    assert "done" in sent(w) and not (state / "child-reports.jsonl").exists()
