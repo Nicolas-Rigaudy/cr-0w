@@ -36,6 +36,18 @@ attachments: [deck.pptx]
 ```
 Attachments over 3 MB go through an upload session. The mailbox caps a whole message near 35 MB: the upload fails past that point and leaves a partial draft (delete it with `delete-draft`). For a heavy deck, send a copy with photos re-encoded as JPEG (`bin/crow-pptx-slim SRC DST`, then compare renders) or a link.
 
+## Forward (graph backend)
+"Forward the mail with the contract" means a forward of the original message: its attachments and thread travel with it. Do not rebuild it as a new mail with the file re-attached.
+```yaml
+message_id: <id of the mail to forward>
+mode: forward
+to: [someone@example.com]
+signature: internal
+html: |
+  <p>Hello,</p>
+```
+The draft is created with `createForward`, keeps the original subject (`FW: ...`) and attachments, and gets `to:` set in the same body update.
+
 ## Checks after the write
 | Check | Fails when |
 | --- | --- |
@@ -51,6 +63,7 @@ Classic Outlook `ReplyAll()` inserts the owner's automatic signature. The COM br
 `save` writes `local/state/mail/connector/<stamp>.json` with the HTML, the tool to call and the readback path. A hub session creates the draft with the connector, adds `inline_images` as inline attachments with their `cid`, writes the readback JSON (`draft_id, html, body_text, attachments, is_draft, sent`) and runs `bin/crow-mail-draft check <draft file> --readback <readback>`. `signature: auto` needs a `recipients:` list in the draft file here.
 
 ## Rules
+- Owner review comes first: write the draft as a vault note, post it with `crow ask post --attach <note> --title <subject>` (doc mode, one ask per mail), and save it to the mailbox only after the owner approves it in the Inbox. Never ask the owner to open the note in Obsidian.
 - A write whose answer is lost is reported `uncertain: true` and never retried. Look in Drafts before a new attempt.
 - `delete-draft <id>` refuses anything outside the Drafts folder.
 - Proofs land in `local/state/mail/drafts/` (expected values, readback, checks).
