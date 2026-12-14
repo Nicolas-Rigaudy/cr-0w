@@ -48,7 +48,7 @@ def args(**kw):
             "kind": "review", "model": "opus", "power": "medium", "continue_run": None, "account": None,
             "isolate": False, "cwd": None, "permission": "review", "force": False, "budget": 5.0, "dry_run": False,
             "context": None, "logics": None, "resumes": None, "mission": "20261109-research-x", "timeout_min": 60,
-            "json": True, "write_dir": None, "end_state": None}
+            "json": True, "write_dir": None, "end_state": None, "no_queue": False}
     return types.SimpleNamespace(**{**base, **kw})
 
 

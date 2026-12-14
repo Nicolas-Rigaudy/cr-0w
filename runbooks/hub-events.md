@@ -50,7 +50,8 @@ The terminal hub is a plain chat (item_417). It gets events only as the vision f
   two live children per account, and none past 75% of the account's 5h window.
 - A refused launch queues in `local/state/launch-queue.json` and the command exits 0 with the
   reason. `crow children queue` lists the queue. Each tick runs `crow-children drain`: a launch
-  that is still refused stays queued, any other result leaves the queue.
+  that is still refused stays queued, a start leaves the queue, and a failed start becomes a failed child
+  with the queue id, the rc and the stderr tail. That child sends `crow-core:child` and shows in Nest.
 - `crow dispatch --force` and mission runs skip admission (the mission tick has its own cap).
 
 ## Triage

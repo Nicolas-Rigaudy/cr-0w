@@ -403,9 +403,26 @@ def queued(state=None):
         return list(items)
 
 
+def fail_queued(e, rc, err, state=None):
+    """Record a queued launch whose re-run failed (item_437): a failed, not live child keyed by the queue id,
+    with rc and the stderr tail, plus a child event so Nest's feed and the supervisor see the reason."""
+    tail = " ".join((err or "").strip().splitlines()[-3:])[-300:] or "no output"
+    ts = now_iso()
+    entry = {"id": e["id"], "kind": e.get("kind") if e.get("kind") in KINDS else "session",
+             "project": e.get("project") or "", "task": e.get("why") or "", "end_state": "",
+             "account": e.get("account") or "", "cwd": e.get("cwd") or "", "state": "failed", "live": False,
+             "last_event": f"queued launch failed (rc {rc}): {tail}", "created_at": e.get("queued_at") or ts,
+             "updated_at": ts}
+    with _locked(state) as doc:
+        doc["children"][entry["id"]] = entry
+    emit_event(entry, state)
+    return entry
+
+
 def drain(state=None, run=subprocess.run):
     """Re-run each queued launch in order: exit 0 leaves the queue, QUEUED_EXIT stays (still refused),
-    any other exit leaves it as failed. Returns [{id, rc}]; [] while another drain runs."""
+    any other exit leaves it as a failed child with its reason (fail_queued).
+    Returns [{id, rc[, why]}]; [] while another drain runs."""
     out = []
     p = queue_path(state)
     p.parent.mkdir(parents=True, exist_ok=True)
@@ -418,11 +435,15 @@ def drain(state=None, run=subprocess.run):
         for e in queued(state):
             env = {**os.environ, "CROW_LAUNCH_QUEUED": e["id"]}
             try:
-                rc = run(e["argv"], cwd=e.get("cwd") or None, env=env, check=False,
-                         capture_output=True, text=True, timeout=600).returncode
-            except (OSError, subprocess.TimeoutExpired):
-                rc = -1
-            out.append({"id": e["id"], "rc": rc})
+                r = run(e["argv"], cwd=e.get("cwd") or None, env=env, check=False,
+                        capture_output=True, text=True, timeout=600)
+                rc, err = r.returncode, (getattr(r, "stderr", "") or "") + (getattr(r, "stdout", "") or "")
+            except (OSError, subprocess.TimeoutExpired) as x:
+                rc, err = -1, str(x)
+            row = {"id": e["id"], "rc": rc}
+            if rc not in (0, QUEUED_EXIT):
+                row["why"] = fail_queued(e, rc, err, state)["last_event"]
+            out.append(row)
             if rc != QUEUED_EXIT:
                 with _queue(state) as items:
                     items[:] = [i for i in items if i.get("id") != e["id"]]

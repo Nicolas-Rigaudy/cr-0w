@@ -1,10 +1,10 @@
 ## item_437_launch_queue_keeps_queued_hand_offs_until_they_start - The launch queue keeps queued hand-offs until they start
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
-> Understanding: 65
-> Confidence: 60
-> Progress: 0%
+> Status: Done
+> Understanding: 85
+> Confidence: 80
+> Progress: 100%
 > Complexity: small
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -29,6 +29,14 @@
 # Acceptance criteria
 - AC1: Two hand-offs queued behind a busy checkout both start, in order, once it frees.
 - AC2: A queued hand-off that fails to launch leaves a logged reason visible in Nest.
+
+# AC Traceability
+- AC1: a re-run still refused by `admit` exits 75 and stays queued. The queue drains each core tick (`settle` → `crow-children drain`), so the queue entries start in order: the first one takes the tree when it frees, and the second waits for it. Test `test_queued_hand_offs_start_in_order_and_a_failure_keeps_its_reason`. A replay of a queued `crow handoff` under the core's environment, behind a busy checkout, exited 75 (2026-12-14).
+- AC2: `crow_children.fail_queued` records a failed re-run as a failed, not live child keyed by the queue id. Its last event holds the rc and the stderr tail, and a child event carries it to the hub feed (Nest) and the supervisor. The drain JSON in the core log carries it as `why`. Same test.
+
+# Notes
+- 2026-12-11 the core log shows rc 1 for all three entries about a minute after they were queued. The drain threw away stderr, so the exact cause is lost. The 75 path works today, so the rc 1 came after admission or from the launch itself. The next failure now keeps its reason.
+- The test fixture in `tests/test_crow_runs_mission.py` was missing `no_queue`. That broke 2 tests on main before this change.
 
 # Links
 - Request: `req_087_see_core_decisions_quota_blockers_and_a_fuller_queue` (Case 8)

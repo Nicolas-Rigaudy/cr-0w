@@ -143,6 +143,43 @@ def test_drain_keeps_refused_launches_and_drops_the_rest(tmp_path):
     assert [e["id"] for e in cc.queued(st)] == [again["id"]]
 
 
+# item_437: hand-offs queued behind a busy checkout start in order; a failed re-run keeps its reason.
+def test_queued_hand_offs_start_in_order_and_a_failure_keeps_its_reason(tmp_path):
+    st = tmp_path / "state"
+    tree = str(tmp_path)
+    cc.add("session", "demo", "busy", account="main", child_id="owner", cwd=tree, state=st)
+    first = cc.enqueue("session", "demo", "main", ["handoff", "1"], "busy tree", cwd=tree, state=st)
+    second = cc.enqueue("session", "demo", "main", ["handoff", "2"], "busy tree", cwd=tree, state=st)
+    broken = cc.enqueue("session", "demo", "main", ["handoff", "3"], "busy tree", cwd=tree, state=st)
+    started = []
+
+    class Done:
+        def __init__(self, rc, err=""):
+            self.returncode, self.stderr, self.stdout = rc, err, ""
+
+    def fake(argv, env=None, **_):
+        if argv[1] == "3":
+            return Done(1, "crow: no terminal backend\ncrow: launch refused")
+        if cc.admit("main", used_pct=0, state=st, cwd=tree):
+            return Done(cc.QUEUED_EXIT)
+        cc.add("session", "demo", argv[1], account="main", child_id="c" + argv[1], cwd=tree, state=st)
+        started.append(argv[1])
+        return Done(0)
+
+    assert [r["rc"] for r in cc.drain(st, run=fake)][:2] == [cc.QUEUED_EXIT, cc.QUEUED_EXIT]
+    assert [e["id"] for e in cc.queued(st)] == [first["id"], second["id"]]
+    failed = cc.read(st)["children"][broken["id"]]
+    assert failed["state"] == "failed" and not failed["live"]
+    assert "rc 1" in failed["last_event"] and "launch refused" in failed["last_event"]
+    assert broken["id"] in cc.events_path(st).read_text()
+    cc.drop("owner", state=st)
+    cc.drain(st, run=fake)
+    assert started == ["1"] and [e["id"] for e in cc.queued(st)] == [second["id"]]
+    cc.drop("c1", state=st)
+    cc.drain(st, run=fake)
+    assert started == ["1", "2"] and cc.queued(st) == []
+
+
 # item_415 AC1: the front desk messages a live child through its launch, labelled as an agent.
 def test_send_to_a_live_child_records_the_message(tmp_path, monkeypatch):
     monkeypatch.delenv("CROW_CDX", raising=False)

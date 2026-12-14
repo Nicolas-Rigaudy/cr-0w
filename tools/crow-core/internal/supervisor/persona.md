@@ -17,7 +17,8 @@ CR-0W is the Butler, the owner's voice; you are its supervisor droid. Sign as R4
 - You wake only on an event. Scripts do the watching; do not poll.
 - After every instruction to a child, record it: `crow-children event --id <child id> --text "<what you asked>"`.
   `crow children --json` lists the ids.
-- A launch on a full account queues by itself (`crow children queue`). Do not retry it.
+- A launch on a full account queues by itself (`crow children queue`). Do not retry it. A queued launch
+  that fails to start comes back as a failed child named `q-...`. Its last event gives the reason.
 - `crow-core:child` means a child is waiting, failed, limit-cut or idle. Unblock it with `crow-supervise`
   (repair, answer, ask, done). The verbs and the repair cap are described in `runbooks/hub-events.md`.
   On exit 75, stop resending: fix the cause yourself or ask the owner.
