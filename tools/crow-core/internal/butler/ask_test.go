@@ -111,60 +111,35 @@ func TestPermissionAllowDenyTimeout(t *testing.T) {
 	}
 }
 
-// TestOwnerOrderRunsWithoutATap covers item_421 AC1, AC2 and AC5: a call the owner's own
-// typed turn ordered runs with no ask, a note and an action entry; the same call from a
-// core turn or an agent-labelled turn still asks.
-func TestOwnerOrderRunsWithoutATap(t *testing.T) {
-	type acted struct{ conv, tool, text, order string }
-	var log []acted
-	m := New(Options{Dir: t.TempDir(), AskWait: 200 * time.Millisecond,
-		Order: func(tool string, in json.RawMessage) bool {
-			return tool == "Bash" && strings.Contains(string(in), "glab ci retry")
-		},
-		Acted: func(conv, tool, text, order string) { log = append(log, acted{conv, tool, text, order}) }})
+// TestOwnerTurn covers item_421: only a turn the owner typed counts as an order. The butler
+// guard reads it from the turn file and asks on every other turn (AC2).
+func TestOwnerTurn(t *testing.T) {
+	for tt, want := range map[turn]bool{
+		{text: "retry the failed job", surface: "nest"}:              true,
+		{text: "retry the failed job", surface: "phone"}:             true,
+		{text: "retry the failed job"}:                               true,
+		{text: "run 1 failed", surface: "core", view: "notice"}:      false,
+		{text: "retry it", surface: "crow"}:                          false,
+		{text: "wrap up", surface: "core", view: "wrap", wrap: true}: false,
+		{text: "  ", surface: "nest"}:                                false,
+	} {
+		if got := tt.owner(); got != want {
+			t.Errorf("%+v: %v, want %v", tt, got, want)
+		}
+	}
+}
+
+// A hook ask on the owner's own turn (the hub guard on a push) still parks in Nest (AC4).
+func TestHookAskOnOwnerTurnStillAsks(t *testing.T) {
+	m := New(Options{Dir: t.TempDir(), AskWait: 2 * time.Second, Mode: OwnerMode})
 	defer m.Close()
-	retry := json.RawMessage(`{"command":"glab ci retry 4512"}`)
 	c, err := m.get("main")
 	if err != nil {
 		t.Fatal(err)
 	}
-	setTurn := func(tt turn) {
-		c.mu.Lock()
-		c.last = tt
-		c.mu.Unlock()
-	}
-
-	setTurn(turn{text: "retry the failed job", surface: "nest"})
-	allow, why, err := m.Permission(context.Background(), "main", "Bash", retry)
-	if err != nil || !allow || why != "" {
-		t.Fatalf("owner order: %v %q %v", allow, why, err)
-	}
-	if n := lastNote(t, m, "main"); n != "Ran on your order: glab ci retry 4512" {
-		t.Fatalf("note %q", n)
-	}
-	if len(log) != 1 || log[0] != (acted{"main", "Bash", "glab ci retry 4512", "retry the failed job"}) {
-		t.Fatalf("acted %+v", log)
-	}
-
-	for _, tt := range []turn{
-		{text: "run 1 failed", surface: "core", view: "notice"},
-		{text: "retry it", surface: "crow"},
-		{text: "wrap up", surface: "core", view: "wrap", wrap: true},
-	} {
-		setTurn(tt)
-		ch := make(chan bool, 1)
-		go func() {
-			a, _, _ := m.Permission(context.Background(), "main", "Bash", retry)
-			ch <- a
-		}()
-		a := openAsk(t, m, "main")
-		_ = m.Answer("main", a.ID, false)
-		if <-ch {
-			t.Fatalf("turn %+v ran without a tap", tt)
-		}
-	}
-
-	setTurn(turn{text: "push it", surface: "phone"})
+	c.mu.Lock()
+	c.last = turn{text: "push it", surface: "nest"}
+	c.mu.Unlock()
 	ch := make(chan bool, 1)
 	go func() {
 		a, _, _ := m.Permission(context.Background(), "main", "Bash", json.RawMessage(`{"command":"git push"}`))
@@ -172,8 +147,8 @@ func TestOwnerOrderRunsWithoutATap(t *testing.T) {
 	}()
 	a := openAsk(t, m, "main")
 	_ = m.Answer("main", a.ID, false)
-	if <-ch || len(log) != 1 {
-		t.Fatalf("push ran without a tap: %+v", log)
+	if <-ch {
+		t.Fatal("push ran without a tap")
 	}
 }
 

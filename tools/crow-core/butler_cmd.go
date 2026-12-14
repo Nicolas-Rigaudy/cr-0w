@@ -7,8 +7,6 @@ package main
 // session's (user, project and local settings, item_421) plus the core tools and its notes.
 
 import (
-	"bytes"
-	"context"
 	"crypto/sha256"
 	_ "embed"
 	"encoding/hex"
@@ -113,7 +111,7 @@ func butlerManager(cfg config.Config, actionLog string) (*butler.Manager, error)
 		if err := writeLaunchFiles(); err != nil {
 			return nil, err
 		}
-		args := butlerArgs(claude, profile, model, mcpFile, settingsFile, persona, resume)
+		args := butlerArgs(claude, profile, model, mcpFile, settingsFile, persona, resume, butler.OwnerMode)
 		// glab, gh and cdx keep their config in the real home, not the profile: crow handoff
 		// and cdx status find the accounts without an `env HOME=` prefix.
 		forge := butlerRealHomeEnv(home)
@@ -130,24 +128,7 @@ func butlerManager(cfg config.Config, actionLog string) (*butler.Manager, error)
 		threads = filepath.Join(notes, "Open Threads.md")
 	}
 	return butler.New(butler.Options{Dir: state, Launch: launch, Pick: butlerPick(cfg.Engine), LoginHint: hint, Gen: butlerGen, Threads: threads,
-		Order: ownerOrder(cfg.Engine), Acted: actedLog(actionLog)}), nil
-}
-
-// ownerOrder asks bin/crow_approval.py whether the owner's typed order covers a call
-// (item_421): exit 0 runs it with no tap; any other outcome keeps the ask.
-func ownerOrder(engine string) func(string, json.RawMessage) bool {
-	script := filepath.Join(engine, "bin", "crow_approval.py")
-	return func(tool string, input json.RawMessage) bool {
-		ev, err := json.Marshal(map[string]any{"tool_name": tool, "tool_input": input})
-		if err != nil {
-			return false
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		cmd := exec.CommandContext(ctx, "python3", script, "order")
-		cmd.Stdin = bytes.NewReader(ev)
-		return cmd.Run() == nil
-	}
+		Mode: butler.OwnerMode, Acted: actedLog(actionLog)}), nil
 }
 
 // actedLog records a call run on the owner's order in the core action log with the
@@ -201,7 +182,7 @@ const butlerGen = "hub-1"
 
 // butlerArgs is the `env` command line: the account's profile as HOME (so the account
 // shows in the launch args, AC7), then claude with the settings layer; asks go to core (item_253).
-func butlerArgs(claude, profile, model, mcpFile, settingsFile, persona, resume string) []string {
+func butlerArgs(claude, profile, model, mcpFile, settingsFile, persona, resume, mode string) []string {
 	args := []string{
 		"-u", "CLAUDE_CONFIG_DIR", "-u", "CLAUDE_CODE_OAUTH_TOKEN", "-u", "ANTHROPIC_API_KEY",
 		"HOME=" + profile, "CLAUDE_CODE_DISABLE_AUTO_MEMORY=1", "CROW_TERMINAL=headless",
@@ -210,7 +191,7 @@ func butlerArgs(claude, profile, model, mcpFile, settingsFile, persona, resume s
 		"--model", model,
 		"--mcp-config", mcpFile,
 		"--settings", settingsFile,
-		"--permission-mode", butler.PermissionMode,
+		"--permission-mode", mode,
 		"--permission-prompt-tool", butler.PromptTool,
 		"--setting-sources", normalSettingSources,
 		"--append-system-prompt-file", persona,
@@ -236,7 +217,7 @@ func butlerSettings(home, engine, notes string) map[string]any {
 	return map[string]any{
 		"permissions": map[string]any{"allow": allow, "deny": deny},
 		"hooks": map[string]any{"PreToolUse": []any{map[string]any{
-			"matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash",
+			"matcher": "*",
 			"hooks":   []any{map[string]any{"type": "command", "command": guard, "timeout": 10}},
 		}}},
 	}

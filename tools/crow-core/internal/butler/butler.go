@@ -25,10 +25,18 @@ import (
 // settings layer and a hook bound what those may touch (item_252).
 const ToolPrefix = "mcp__core__"
 
-// PermissionMode is the only mode a butler process may run in. What its settings neither
-// allow nor deny goes to the permission prompt tool (PromptTool), which asks the owner in
-// Nest (item_253); without that tool the process refuses it.
+// PermissionMode is the default mode a process runs in (the supervisor). What its settings
+// neither allow nor deny goes to the permission prompt tool, or is refused without one.
 const PermissionMode = "default"
+
+// OwnerMode is the butler's mode: the one cdx gives a normal session (permission `full`), so
+// the owner's order runs as it would in a terminal (item_421). Hook asks still reach the
+// prompt tool: the hub guard's, and the butler guard's on core and agent turns (TurnEnv).
+const OwnerMode = "bypassPermissions"
+
+// TurnEnv names the file that says whose turn is running: "owner" or "other". The butler
+// guard asks on every non-read call when it is not the owner's.
+const TurnEnv = "CROW_BUTLER_TURN"
 
 // PromptTool answers the butler's permission asks through core (ask.go).
 const PromptTool = ToolPrefix + "permission_prompt"
@@ -38,13 +46,13 @@ const ConvEnv = "CROW_BUTLER_CONV"
 
 // Msg is one transcript line.
 type Msg struct {
-	Seq     int    `json:"seq"`
-	TS      string `json:"ts"`
-	Role    string `json:"role"` // you, crow, tool, note, clear, fresh
-	Text    string `json:"text"`
-	Surface string `json:"surface,omitempty"`
-	Account string `json:"account,omitempty"`
-	Chips   []Chip `json:"chips,omitempty"`
+	Seq     int       `json:"seq"`
+	TS      string    `json:"ts"`
+	Role    string    `json:"role"` // you, crow, tool, note, clear, fresh
+	Text    string    `json:"text"`
+	Surface string    `json:"surface,omitempty"`
+	Account string    `json:"account,omitempty"`
+	Chips   []Chip    `json:"chips,omitempty"`
 	Ask     *InboxAsk `json:"ask,omitempty"` // role "ask": a supervisor Inbox ask (item_415)
 }
 
@@ -114,8 +122,8 @@ type Options struct {
 	Gen string
 	// AskWait is how long a permission ask waits on the owner (default AskWait).
 	AskWait time.Duration
-	// Order tells whether the owner's typed order covers a call (item_421). nil: every call asks.
-	Order func(tool string, input json.RawMessage) bool
+	// Mode is the permission mode the process must start in (default PermissionMode).
+	Mode string
 	// Acted records a call run on the owner's order with the message it acted on (item_421).
 	Acted func(conv, tool, text, order string)
 	// CtxCap is the context size past which the butler wraps and starts fresh (default CtxCap).
@@ -352,6 +360,11 @@ func (m *Manager) send(c *conv, t turn) error {
 	}
 	c.busy = true
 	c.last = t
+	who := "other"
+	if t.owner() {
+		who = "owner"
+	}
+	writeAtomic(filepath.Join(c.dir, "turn"), []byte(who))
 	c.wrapping = t.wrap
 	c.partial.Reset()
 	c.chips = nil
@@ -427,6 +440,9 @@ func (m *Manager) start(c *conv) error {
 		cmd.Env = os.Environ()
 	}
 	cmd.Env = append(cmd.Env, ConvEnv+"="+c.id) // the MCP server reads it for permission asks
+	if m.mode() == OwnerMode {
+		cmd.Env = append(cmd.Env, TurnEnv+"="+filepath.Join(c.dir, "turn")) // the butler guard reads whose turn runs
+	}
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return err
@@ -526,8 +542,8 @@ func (m *Manager) handle(c *conv, ev event) {
 		c.meta.SessionID = ev.SessionID
 		c.meta.Tools = ev.Tools
 		c.saveMeta()
-		if ev.PermissionMode != "" && ev.PermissionMode != PermissionMode {
-			c.note(now, "butler refused: it started in permission mode "+ev.PermissionMode+", not "+PermissionMode)
+		if want := m.mode(); ev.PermissionMode != "" && ev.PermissionMode != want {
+			c.note(now, "butler refused: it started in permission mode "+ev.PermissionMode+", not "+want)
 			c.busy = false
 			c.queue = nil
 			c.stop()
@@ -574,6 +590,9 @@ func (m *Manager) handle(c *conv, ev event) {
 				}
 			case "tool_use":
 				c.add(Msg{TS: now.Format(time.RFC3339), Role: "tool", Text: toolLine(b.Name, b.Input)})
+				if m.o.Acted != nil && c.last.owner() && !strings.HasPrefix(b.Name, ToolPrefix) {
+					m.o.Acted(c.id, b.Name, AskText(b.Name, b.Input), c.last.text)
+				}
 			}
 		}
 	case "user":

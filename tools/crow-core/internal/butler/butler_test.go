@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -319,5 +320,41 @@ func TestAnnounceOnce(t *testing.T) {
 	m2 := New(m.o)
 	if n, _ := m2.Announce("main", []InboxAsk{small}); n != 0 {
 		t.Fatalf("announced again after a restart: %d", n)
+	}
+}
+
+// The butler runs in the normal session's mode and tells its guard whose turn runs (item_421).
+func TestOwnerModeWritesTheTurnFile(t *testing.T) {
+	script := fake(t, `["mcp__core__brief","Bash"],"permissionMode":"bypassPermissions"`)
+	dir := t.TempDir()
+	var env []string
+	m := New(Options{Dir: dir, Mode: OwnerMode, Pick: func() (string, error) { return "auto1", nil },
+		Launch: func(account, resume string) (*exec.Cmd, error) {
+			cmd := exec.Command(script, account)
+			cmd.Env = []string{"PATH=" + os.Getenv("PATH")}
+			return cmd, nil
+		}})
+	defer m.Close()
+	turnFile := filepath.Join(dir, "main", "turn")
+	for _, tc := range []struct{ text, surface, want string }{
+		{"retry the failed job", "nest", "owner"},
+		{"run 1 failed", "core", "other"},
+	} {
+		if _, err := m.Say("main", tc.text, tc.surface, ""); err != nil {
+			t.Fatal(err)
+		}
+		v := wait(t, m, "main", func(v View) bool { return !v.Busy && len(crow(v)) > 0 && strings.Contains(crow(v)[len(crow(v))-1].Text, tc.text) })
+		if got, _ := os.ReadFile(turnFile); string(got) != tc.want {
+			t.Fatalf("%s turn: file %q, want %q (view %+v)", tc.surface, got, tc.want, v)
+		}
+	}
+	c, _ := m.get("main")
+	c.mu.Lock()
+	if c.proc != nil {
+		env = c.proc.cmd.Env
+	}
+	c.mu.Unlock()
+	if !slices.Contains(env, TurnEnv+"="+turnFile) {
+		t.Fatalf("env misses %s: %v", TurnEnv, env)
 	}
 }

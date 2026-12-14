@@ -3,30 +3,16 @@ package main
 import (
 	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+
+	"crow-core/internal/butler"
 )
 
-// TestOwnerOrderWiring runs the real bin/crow_approval.py and writes the action log line
-// an owner order leaves (item_421 AC1, AC4, AC5).
-func TestOwnerOrderWiring(t *testing.T) {
-	if _, err := exec.LookPath("python3"); err != nil {
-		t.Skip("python3 not found")
-	}
-	engine, _ := filepath.Abs("../..")
-	order := ownerOrder(engine)
-	for cmd, want := range map[string]bool{
-		"glab ci retry 4512": true, "ls ; cat a": true,
-		"git push origin main": false, "glab mr merge 3": false, "ls ; rm x": false,
-	} {
-		in, _ := json.Marshal(map[string]string{"command": cmd})
-		if got := order("Bash", in); got != want {
-			t.Errorf("%q: %v, want %v", cmd, got, want)
-		}
-	}
+// TestActedLog writes the action log line a call run on the owner's turn leaves (item_421 AC5).
+func TestActedLog(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "actions.jsonl")
 	actedLog(path)("main", "Bash", "glab ci retry 4512", "retry the failed job")
 	raw, err := os.ReadFile(path)
@@ -79,8 +65,8 @@ func TestButlerPickWithNoClaudeAccountSaysWhy(t *testing.T) {
 }
 
 func TestButlerRunsAsHubSession(t *testing.T) {
-	args := strings.Join(butlerArgs("claude", "/p", "opus", "/m.json", "/s.json", "/persona.md", ""), " ")
-	for _, want := range []string{"--permission-mode default", "--permission-prompt-tool mcp__core__permission_prompt", "--settings /s.json", "--setting-sources user,project,local",
+	args := strings.Join(butlerArgs("claude", "/p", "opus", "/m.json", "/s.json", "/persona.md", "", butler.OwnerMode), " ")
+	for _, want := range []string{"--permission-mode bypassPermissions", "--permission-prompt-tool mcp__core__permission_prompt", "--settings /s.json", "--setting-sources user,project,local",
 		"--append-system-prompt-file /persona.md", "CROW_TERMINAL=headless"} {
 		if !strings.Contains(args, want) {
 			t.Fatalf("args miss %q: %s", want, args)
@@ -105,13 +91,14 @@ func TestButlerRealHomeEnvPinsCdx(t *testing.T) {
 }
 
 // normalSession is how `crow` launches a normal cr-0w session through cdx: claude with its
-// default setting sources and permission mode, and no --settings layer.
-var normalSession = struct{ sources, mode string }{"user,project,local", "default"}
+// default setting sources, in the mode cdx permission `full` gives (bypass), with no --settings layer.
+var normalSession = struct{ sources, mode string }{"user,project,local", "bypassPermissions"}
 
-// AC0 (item_421): the butler loads the same settings as a normal cr-0w session, and its own layer
-// adds no shell or connector rule: a call prompts in the butler only where it prompts there.
+// AC0 (item_421): the butler loads the same settings and runs in the same mode as a normal
+// cr-0w session, and its own layer adds no shell or connector rule. What asks there (the hub
+// guard's hook asks) asks in the butler, in Nest.
 func TestButlerPermissionsMatchANormalSession(t *testing.T) {
-	args := butlerArgs("claude", "/p", "opus", "/m.json", "/s.json", "/persona.md", "")
+	args := butlerArgs("claude", "/p", "opus", "/m.json", "/s.json", "/persona.md", "", butler.OwnerMode)
 	flag := func(name string) string {
 		i := slices.Index(args, name)
 		if i < 0 || i+1 >= len(args) {
@@ -150,7 +137,7 @@ func TestButlerSettingsWriteOnlyItsNotes(t *testing.T) {
 		t.Fatal("merge not denied, or push still denied")
 	}
 	hook := s["hooks"].(map[string]any)["PreToolUse"].([]any)[0].(map[string]any)
-	if m := hook["matcher"].(string); !strings.Contains(m, "Bash") || !strings.Contains(m, "Edit") {
+	if m := hook["matcher"].(string); m != "*" { // every tool: the guard asks on core and agent turns
 		t.Fatalf("guard matcher %q", m)
 	}
 	if cmd := hook["hooks"].([]any)[0].(map[string]any)["command"].(string); cmd != "CROW_HOME='/hub' '/eng/bin/crow-butler-guard'" {

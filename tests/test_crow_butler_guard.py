@@ -140,3 +140,42 @@ def test_forge_read_runs_freely(hub, command):
 @pytest.mark.parametrize("command", WRITES)
 def test_write_still_asks(hub, command):
     assert decide(hub, command) is None
+
+
+def decide_turn(hub, tmp_path, who, tool, inp):
+    turn = tmp_path / "turn"
+    if who is not None:
+        turn.write_text(who)
+    out = run(hub, "crow-butler-guard", input=json.dumps({"tool_name": tool, "tool_input": inp}),
+              env={"CROW_BUTLER_TURN": str(turn)})
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout)["hookSpecificOutput"]["permissionDecision"] if out.stdout.strip() else None
+
+
+# item_421: the butler runs in a normal session's mode. On the owner's turn nothing asks here
+# (the hub guard's own hook still does); on a core or agent turn every call but a read asks.
+@pytest.mark.parametrize("command", ["date; python3 --version", "glab ci retry 4512", "find . -delete", "git commit -m x"])
+def test_owner_turn_runs_like_a_normal_session(hub, tmp_path, command):
+    assert decide_turn(hub, tmp_path, "owner", "Bash", {"command": command}) in (None, "allow")
+
+
+@pytest.mark.parametrize("who", ["other", None])
+@pytest.mark.parametrize("command", ["glab ci retry 4512", "date; python3 --version", "git push", "find . -delete"])
+def test_other_turn_asks(hub, tmp_path, who, command):
+    assert decide_turn(hub, tmp_path, who, "Bash", {"command": command}) == "ask"
+
+
+@pytest.mark.parametrize("tool", ["mcp__claude_ai_Gmail__send_message", "WebFetch", "mcp__atlassian__createJiraIssue"])
+def test_other_turn_asks_for_any_tool(hub, tmp_path, tool):
+    assert decide_turn(hub, tmp_path, "other", tool, {}) == "ask"
+    assert decide_turn(hub, tmp_path, "owner", tool, {}) is None
+
+
+@pytest.mark.parametrize("tool,inp", [("Read", {"file_path": "/x"}), ("mcp__core__brief", {}),
+                                      ("Bash", {"command": "git status"})])
+def test_other_turn_keeps_reads(hub, tmp_path, tool, inp):
+    assert decide_turn(hub, tmp_path, "other", tool, inp) in (None, "allow")
+
+
+def test_no_turn_env_keeps_the_settings_decision(hub):
+    assert decide(hub, "glab ci retry 4512") is None

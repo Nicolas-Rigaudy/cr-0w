@@ -184,7 +184,7 @@ func accountPick(engine string, args, skip []string) func() (string, error) {
 // supervisorArgs is the butler command line without the permission prompt tool: nobody
 // answers an ask, so what the settings do not allow is refused.
 func supervisorArgs(claude, profile, model, mcpFile, settingsFile, persona, resume string) []string {
-	args := butlerArgs(claude, profile, model, mcpFile, settingsFile, persona, resume)
+	args := butlerArgs(claude, profile, model, mcpFile, settingsFile, persona, resume, butler.PermissionMode)
 	if i := slices.Index(args, "--permission-prompt-tool"); i >= 0 {
 		args = slices.Delete(args, i, i+2)
 	}

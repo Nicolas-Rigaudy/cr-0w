@@ -299,25 +299,55 @@ def _git_args_sub(args):
     return args[0] if args else ""
 
 
+# Tools a core or agent turn runs without the owner: reads and the core tools.
+READ_TOOLS = {"Read", "Grep", "Glob", "LS", "TodoWrite", "Task", "Agent", "ToolSearch", "Skill"}
+
+
+def owner_turn():
+    """None outside the butler (no TURN_ENV: the supervisor), else whether the owner typed the
+    running turn. A missing or unreadable file counts as not the owner's."""
+    path = os.environ.get("CROW_BUTLER_TURN")
+    if not path:
+        return None
+    try:
+        return Path(path).read_text().strip() == "owner"
+    except OSError:
+        return False
+
+
+def decide(event):
+    """The hook decision as (decision, reason), or None. The butler runs in the mode of a normal
+    session: on the owner's turn only the write guard applies; on a core or agent turn every call
+    but a read, a core tool, a free shell verb or a notes write asks the owner (item_421)."""
+    tool = event.get("tool_name") or ""
+    inp = event.get("tool_input") or {}
+    owner = owner_turn()
+    if tool in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
+        home = Path(crow_lib.data_home()).resolve()
+        why = verdict(event, home, crow_lib.registry(str(home)))
+        return ("deny", why) if why else None
+    if tool == "Bash":
+        got = bash_decision(inp.get("command", ""))
+        if owner is None or (got and got[0] == "allow"):
+            return got
+        if owner:
+            return None
+        return "ask", "not the owner's turn: the owner decides (crow-butler-guard)"
+    if owner is False and not tool.startswith("mcp__core__") and tool not in READ_TOOLS:
+        return "ask", "not the owner's turn: the owner decides (crow-butler-guard)"
+    return None
+
+
 def main():
     try:
         event = json.load(sys.stdin)
     except ValueError:
         return
-    if event.get("tool_name") == "Bash":
-        got = bash_decision((event.get("tool_input") or {}).get("command", ""))
-        if got:
-            print(json.dumps({"hookSpecificOutput": {
-                "hookEventName": "PreToolUse", "permissionDecision": got[0],
-                "permissionDecisionReason": got[1]}}))
-        return
-    if event.get("tool_name") not in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
-        return
-    home = Path(crow_lib.data_home()).resolve()
-    why = verdict(event, home, crow_lib.registry(str(home)))
-    if why:
+    got = decide(event)
+    if got:
         print(json.dumps({"hookSpecificOutput": {
-            "hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": why}}))
+            "hookEventName": "PreToolUse", "permissionDecision": got[0],
+            "permissionDecisionReason": got[1]}}))
 
 
 if __name__ == "__main__":

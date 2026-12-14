@@ -41,16 +41,6 @@ func (m *Manager) Permission(ctx context.Context, id, tool string, input json.Ra
 	if err != nil {
 		return false, "", err
 	}
-	if order, ok := m.ownerOrder(c, tool, input); ok {
-		text := AskText(tool, input)
-		c.mu.Lock()
-		c.note(m.o.Now(), "Ran on your order: "+text)
-		c.mu.Unlock()
-		if m.o.Acted != nil {
-			m.o.Acted(id, tool, text, order)
-		}
-		return true, "", nil
-	}
 	wait := m.o.AskWait
 	if wait <= 0 {
 		wait = AskWait
@@ -95,19 +85,17 @@ func (m *Manager) Permission(ctx context.Context, id, tool string, input json.Ra
 // (wraps, notices, starts) and agent labels are not orders.
 var ownerSurfaces = map[string]bool{"": true, "nest": true, "phone": true}
 
-// ownerOrder returns the owner's message when the running turn is the owner's own and the
-// order check covers the call (item_421).
-func (m *Manager) ownerOrder(c *conv, tool string, input json.RawMessage) (string, bool) {
-	if m.o.Order == nil {
-		return "", false
+// owner tells whether the owner typed this turn (item_421).
+func (t turn) owner() bool {
+	return !t.wrap && ownerSurfaces[t.surface] && strings.TrimSpace(t.text) != ""
+}
+
+// mode is the permission mode the process must start in.
+func (m *Manager) mode() string {
+	if m.o.Mode != "" {
+		return m.o.Mode
 	}
-	c.mu.Lock()
-	t := c.last
-	c.mu.Unlock()
-	if t.wrap || !ownerSurfaces[t.surface] || strings.TrimSpace(t.text) == "" {
-		return "", false
-	}
-	return t.text, m.o.Order(tool, input)
+	return PermissionMode
 }
 
 // Answer settles an open ask.
