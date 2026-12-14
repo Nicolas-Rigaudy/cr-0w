@@ -114,6 +114,10 @@ type Options struct {
 	Gen string
 	// AskWait is how long a permission ask waits on the owner (default AskWait).
 	AskWait time.Duration
+	// Order tells whether the owner's typed order covers a call (item_421). nil: every call asks.
+	Order func(tool string, input json.RawMessage) bool
+	// Acted records a call run on the owner's order with the message it acted on (item_421).
+	Acted func(conv, tool, text, order string)
 	// CtxCap is the context size past which the butler wraps and starts fresh (default CtxCap).
 	CtxCap int
 	// Threads is the open threads file the wrap writes and the fresh session reads.

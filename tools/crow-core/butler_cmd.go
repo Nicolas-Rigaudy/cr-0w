@@ -3,23 +3,28 @@ package main
 // The butler launcher (item_176, req_032, item_252): one `claude -p` stream-json process
 // per conversation, on the account the owner picked (its cdx profile home). It runs as a
 // hub session: the hub checkout is its folder (CLAUDE.md, hooks and skills load), the core
-// MCP server and the account's connectors are its tools, and a settings layer bounds them:
-// reads anywhere, read-only shell verbs, delegation verbs, writes to its own notes only.
+// MCP server and the account's connectors are its tools. Its permissions are a normal cr-0w
+// session's (user, project and local settings, item_421) plus the core tools and its notes.
 
 import (
+	"bytes"
+	"context"
 	"crypto/sha256"
 	_ "embed"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
+	"crow-core/internal/api"
 	"crow-core/internal/butler"
 	"crow-core/internal/config"
 
@@ -37,7 +42,7 @@ var butlerPickArgs = []string{"pick", "--on-busy", "allow", "--provider", "claud
 
 // butlerManager builds the manager, or nil (logged) when claude or the cdx profiles are
 // missing: the rest of the core serves without the butler.
-func butlerManager(cfg config.Config) (*butler.Manager, error) {
+func butlerManager(cfg config.Config, actionLog string) (*butler.Manager, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return nil, err
@@ -124,7 +129,37 @@ func butlerManager(cfg config.Config) (*butler.Manager, error) {
 	if notes != "" {
 		threads = filepath.Join(notes, "Open Threads.md")
 	}
-	return butler.New(butler.Options{Dir: state, Launch: launch, Pick: butlerPick(cfg.Engine), LoginHint: hint, Gen: butlerGen, Threads: threads}), nil
+	return butler.New(butler.Options{Dir: state, Launch: launch, Pick: butlerPick(cfg.Engine), LoginHint: hint, Gen: butlerGen, Threads: threads,
+		Order: ownerOrder(cfg.Engine), Acted: actedLog(actionLog)}), nil
+}
+
+// ownerOrder asks bin/crow_approval.py whether the owner's typed order covers a call
+// (item_421): exit 0 runs it with no tap; any other outcome keeps the ask.
+func ownerOrder(engine string) func(string, json.RawMessage) bool {
+	script := filepath.Join(engine, "bin", "crow_approval.py")
+	return func(tool string, input json.RawMessage) bool {
+		ev, err := json.Marshal(map[string]any{"tool_name": tool, "tool_input": input})
+		if err != nil {
+			return false
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, "python3", script, "order")
+		cmd.Stdin = bytes.NewReader(ev)
+		return cmd.Run() == nil
+	}
+}
+
+// actedLog records a call run on the owner's order in the core action log with the
+// owner message it acted on (item_421 AC5).
+func actedLog(path string) func(conv, tool, text, order string) {
+	return func(conv, tool, text, order string) {
+		ev := api.LiveAction{TS: time.Now().UTC().Format(time.RFC3339), Actor: "owner", Surface: "butler",
+			Action: "butler_order", Target: text, Text: order, OK: true, Message: tool + " in butler conversation " + conv}
+		if err := api.LogAction(path, ev); err != nil {
+			log.Printf("butler order log: %v", err)
+		}
+	}
 }
 
 // butlerRealHomeEnv points the tools the butler's shell runs at their config in the real home.
@@ -177,7 +212,7 @@ func butlerArgs(claude, profile, model, mcpFile, settingsFile, persona, resume s
 		"--settings", settingsFile,
 		"--permission-mode", butler.PermissionMode,
 		"--permission-prompt-tool", butler.PromptTool,
-		"--setting-sources", "project,local",
+		"--setting-sources", normalSettingSources,
 		"--append-system-prompt-file", persona,
 	}
 	if resume != "" {
@@ -186,9 +221,44 @@ func butlerArgs(claude, profile, model, mcpFile, settingsFile, persona, resume s
 	return args
 }
 
-// butlerReadVerbs are the shell commands the butler runs freely: crow state, forge and
-// Logics reads, git reads. Anything else in the shell is asked of the owner in Nest (item_253).
-var butlerReadVerbs = []string{
+// normalSettingSources are the settings a normal cr-0w session loads (Claude's default):
+// the account's user settings, the hub's project settings and its local settings (item_421).
+const normalSettingSources = "user,project,local"
+
+// butlerSettings is the --settings layer on top of a normal session's: the core tools, writes
+// to its own notes, the write guard that names the delegate path for a repo file (AC3), and
+// the merges refused. Every other call is decided as in a normal cr-0w session; what would
+// prompt there goes to Nest (item_253, item_421).
+func butlerSettings(home, engine, notes string) map[string]any {
+	allow := append([]string{butler.ToolPrefix + "*"}, notesWrites(home, notes)...)
+	deny := []string{"Bash(git merge:*)", "Bash(glab mr merge:*)", "Bash(gh pr merge:*)"}
+	guard := "CROW_HOME=" + shellQuote(home) + " " + shellQuote(filepath.Join(engine, "bin", "crow-butler-guard"))
+	return map[string]any{
+		"permissions": map[string]any{"allow": allow, "deny": deny},
+		"hooks": map[string]any{"PreToolUse": []any{map[string]any{
+			"matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash",
+			"hooks":   []any{map[string]any{"type": "command", "command": guard, "timeout": 10}},
+		}}},
+	}
+}
+
+// notesWrites allows Edit and Write under the hub's logics/ and local/ and the vault crow folder.
+func notesWrites(home, notes string) []string {
+	var out []string
+	for _, root := range []string{filepath.Join(home, "logics"), filepath.Join(home, "local"), notes} {
+		if root == "" {
+			continue
+		}
+		for _, t := range []string{"Edit", "Write"} {
+			out = append(out, t+"(/"+root+"/**)")
+		}
+	}
+	return out
+}
+
+// hubReadVerbs are the shell commands the supervisor runs freely: crow state, forge and
+// Logics reads, git reads.
+var hubReadVerbs = []string{
 	"crow runs", "crow report", "crow ls", "crow json", "crow doctor", "crow usage", "crow activity",
 	"crow notes", "crow note", "crow mission list", "crow mission show", "crow inbox list", "crow inbox show",
 	"crow projects", "crow modules", "crow version", "crow work", "crow core dump",
@@ -203,63 +273,21 @@ var butlerReadVerbs = []string{
 	"cdx status", "journalctl --user", "systemctl --user status", "systemctl --user is-active",
 }
 
-// butlerDelegateVerbs start work elsewhere: a run, a repo session, a mission.
-var butlerDelegateVerbs = []string{
+// hubDelegateVerbs start work elsewhere: a run, a repo session, a mission.
+var hubDelegateVerbs = []string{
 	"crow dispatch", "crow handoff", "crow term", "crow open", "crow mission", "crow runs stop",
 	"git add", "git commit", // hub commits; crow-hub-guard asks (refused here) for a registered repo
 }
 
-// butlerReadTools are the connector tools the butler reads with (mail, calendar, Jira,
+// hubReadTools are the connector tools the supervisor reads with (mail, calendar, Jira,
 // Confluence). Their write tools stay refused.
-var butlerReadTools = []string{
+var hubReadTools = []string{
 	"mcp__claude_ai_Gmail__search_threads", "mcp__claude_ai_Gmail__get_thread", "mcp__claude_ai_Gmail__get_message",
 	"mcp__claude_ai_Google_Calendar__list_events", "mcp__claude_ai_Google_Calendar__get_event",
 	"mcp__claude_ai_Google_Calendar__search_events", "mcp__claude_ai_Google_Calendar__list_calendars",
 	"mcp__atlassian__getJiraIssue", "mcp__atlassian__searchJiraIssuesUsingJql", "mcp__atlassian__search",
 	"mcp__atlassian__fetch", "mcp__atlassian__getConfluencePage", "mcp__atlassian__searchConfluenceUsingCql",
 	"mcp__atlassian__getAccessibleAtlassianResources",
-}
-
-// butlerSettings is the --settings layer: what the butler may do without asking, and the
-// write guard that names the delegate path for a repo file (AC3).
-func butlerSettings(home, engine, notes string) map[string]any {
-	allow := []string{"Read", "Grep", "Glob", "ToolSearch", "TodoWrite", butler.ToolPrefix + "*"}
-	for _, v := range append(append([]string{}, butlerReadVerbs...), butlerDelegateVerbs...) {
-		allow = append(allow, "Bash("+v+":*)")
-		if strings.HasPrefix(v, "crow") {
-			allow = append(allow, "Bash("+filepath.Join(engine, "bin", v)+":*)", "Bash(bin/"+v+":*)")
-		}
-	}
-	allow = append(allow, butlerReadTools...)
-	for _, root := range []string{filepath.Join(home, "logics"), filepath.Join(home, "local"), notes} {
-		if root == "" {
-			continue
-		}
-		for _, t := range []string{"Edit", "Write"} {
-			allow = append(allow, t+"(/"+root+"/**)")
-		}
-	}
-	// Ask: the owner sees the exact call in Nest and taps Allow or Deny (item_253). Forge
-	// reads behind `env HOME=` and `glab api`/`gh api` GETs are allowed by the guard hook;
-	// an ask rule here would override it, so API writes reach the prompt as unlisted calls.
-	ask := []string{
-		"Bash(git push:*)", "Bash(git rebase:*)", "Bash(git reset:*)",
-		"Bash(glab mr create:*)", "Bash(gh pr create:*)",
-		"Bash(glab mr update:*)", "Bash(glab mr note:*)", "Bash(glab mr approve:*)",
-		"Bash(gh pr comment:*)", "Bash(gh pr review:*)", "Bash(gh pr edit:*)",
-		"Bash(glab ci retry:*)", "Bash(glab ci cancel:*)", "Bash(glab ci run:*)", "Bash(glab ci delete:*)",
-		"Bash(gh run rerun:*)", "Bash(gh run cancel:*)", "Bash(gh workflow run:*)",
-		"mcp__claude_ai_Gmail__send_message", "mcp__claude_ai_Gmail__reply", "mcp__claude_ai_Gmail__forward",
-	}
-	deny := []string{"Bash(git merge:*)", "Bash(glab mr merge:*)", "Bash(gh pr merge:*)"}
-	guard := "CROW_HOME=" + shellQuote(home) + " " + shellQuote(filepath.Join(engine, "bin", "crow-butler-guard"))
-	return map[string]any{
-		"permissions": map[string]any{"allow": allow, "ask": ask, "deny": deny},
-		"hooks": map[string]any{"PreToolUse": []any{map[string]any{
-			"matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash",
-			"hooks":   []any{map[string]any{"type": "command", "command": guard, "timeout": 10}},
-		}}},
-	}
 }
 
 // butlerReadDirs are the folders the butler's shell reads besides the hub: every

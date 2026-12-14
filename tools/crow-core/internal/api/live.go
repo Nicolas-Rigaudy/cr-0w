@@ -796,7 +796,11 @@ var logMu sync.Mutex
 
 // logAction appends ev to the action log. Lines are never rewritten.
 func (s *Server) logAction(ev LiveAction) error {
-	p := s.o.ActionLog
+	return LogAction(s.o.ActionLog, ev)
+}
+
+// LogAction appends ev to the action log at p (the butler's owner orders use it, item_421).
+func LogAction(p string, ev LiveAction) error {
 	if p == "" {
 		return errors.New("no action log path")
 	}

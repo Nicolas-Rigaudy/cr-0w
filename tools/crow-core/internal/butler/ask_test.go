@@ -111,6 +111,72 @@ func TestPermissionAllowDenyTimeout(t *testing.T) {
 	}
 }
 
+// TestOwnerOrderRunsWithoutATap covers item_421 AC1, AC2 and AC5: a call the owner's own
+// typed turn ordered runs with no ask, a note and an action entry; the same call from a
+// core turn or an agent-labelled turn still asks.
+func TestOwnerOrderRunsWithoutATap(t *testing.T) {
+	type acted struct{ conv, tool, text, order string }
+	var log []acted
+	m := New(Options{Dir: t.TempDir(), AskWait: 200 * time.Millisecond,
+		Order: func(tool string, in json.RawMessage) bool {
+			return tool == "Bash" && strings.Contains(string(in), "glab ci retry")
+		},
+		Acted: func(conv, tool, text, order string) { log = append(log, acted{conv, tool, text, order}) }})
+	defer m.Close()
+	retry := json.RawMessage(`{"command":"glab ci retry 4512"}`)
+	c, err := m.get("main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	setTurn := func(tt turn) {
+		c.mu.Lock()
+		c.last = tt
+		c.mu.Unlock()
+	}
+
+	setTurn(turn{text: "retry the failed job", surface: "nest"})
+	allow, why, err := m.Permission(context.Background(), "main", "Bash", retry)
+	if err != nil || !allow || why != "" {
+		t.Fatalf("owner order: %v %q %v", allow, why, err)
+	}
+	if n := lastNote(t, m, "main"); n != "Ran on your order: glab ci retry 4512" {
+		t.Fatalf("note %q", n)
+	}
+	if len(log) != 1 || log[0] != (acted{"main", "Bash", "glab ci retry 4512", "retry the failed job"}) {
+		t.Fatalf("acted %+v", log)
+	}
+
+	for _, tt := range []turn{
+		{text: "run 1 failed", surface: "core", view: "notice"},
+		{text: "retry it", surface: "crow"},
+		{text: "wrap up", surface: "core", view: "wrap", wrap: true},
+	} {
+		setTurn(tt)
+		ch := make(chan bool, 1)
+		go func() {
+			a, _, _ := m.Permission(context.Background(), "main", "Bash", retry)
+			ch <- a
+		}()
+		a := openAsk(t, m, "main")
+		_ = m.Answer("main", a.ID, false)
+		if <-ch {
+			t.Fatalf("turn %+v ran without a tap", tt)
+		}
+	}
+
+	setTurn(turn{text: "push it", surface: "phone"})
+	ch := make(chan bool, 1)
+	go func() {
+		a, _, _ := m.Permission(context.Background(), "main", "Bash", json.RawMessage(`{"command":"git push"}`))
+		ch <- a
+	}()
+	a := openAsk(t, m, "main")
+	_ = m.Answer("main", a.ID, false)
+	if <-ch || len(log) != 1 {
+		t.Fatalf("push ran without a tap: %+v", log)
+	}
+}
+
 func TestAskText(t *testing.T) {
 	for in, want := range map[[2]string]string{
 		{"Bash", `{"command":"ls -la"}`}:                     "ls -la",

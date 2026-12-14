@@ -33,13 +33,13 @@ const unitName = "crow-core.service"
 // serve proxies to, and the unix socket for local clients.
 func serve(env mission.Env, cfg config.Config, stdout io.Writer) error {
 	owner := ownerLogin(cfg.Serve.Owner)
-	bm, err := butlerManager(cfg)
+	stateDir := filepath.Dir(env.Store.Root())
+	bm, err := butlerManager(cfg, filepath.Join(stateDir, api.ActionLogName))
 	if err != nil {
 		log.Printf("butler disabled: %v", err)
 	} else {
 		defer bm.Close()
 	}
-	stateDir := filepath.Dir(env.Store.Root())
 	token, err := api.EnsureToken(stateDir)
 	if err != nil {
 		return fmt.Errorf("core token: %w", err)

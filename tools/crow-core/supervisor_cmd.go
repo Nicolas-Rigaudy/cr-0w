@@ -213,13 +213,15 @@ var supervisorDeny = []string{
 func supervisorSettings(home, engine, notes string, projects []string) map[string]any {
 	s := butlerSettings(home, engine, notes)
 	p := s["permissions"].(map[string]any)
-	allow := p["allow"].([]string)
-	for _, v := range supervisorVerbs {
+	allow := append([]string{"Read", "Grep", "Glob", "ToolSearch", "TodoWrite"}, p["allow"].([]string)...)
+	verbs := append(append(append([]string{}, hubReadVerbs...), hubDelegateVerbs...), supervisorVerbs...)
+	for _, v := range verbs {
 		allow = append(allow, "Bash("+v+":*)")
-		if strings.HasPrefix(v, "crow-") {
+		if strings.HasPrefix(v, "crow") {
 			allow = append(allow, "Bash("+filepath.Join(engine, "bin", v)+":*)", "Bash(bin/"+v+":*)")
 		}
 	}
+	allow = append(allow, hubReadTools...)
 	for _, dir := range projects {
 		for _, t := range []string{"Edit", "Write"} {
 			allow = append(allow, t+"(/"+filepath.Join(dir, "logics")+"/**)")
