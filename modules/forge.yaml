@@ -21,7 +21,8 @@ core_routes:
   - POST /api/reviews/commit
 apps: []
 integrations: []
-gather: {}
+gather:
+  brief: [mrs]
 doctor:
   needs_any: [glab, gh]
 nest:

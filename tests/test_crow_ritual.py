@@ -45,6 +45,9 @@ def test_run_saves_the_output_with_front_matter_and_prints_a_summary(hub, tmp_pa
     args = log.read_text().splitlines()
     prompt = args[args.index("--prompt") + 1]
     assert prompt.startswith("/brief ") and "read only" in prompt and "do not post" in prompt
+    assert "no pipes" in prompt and "Skip the skill's crow-log step" in prompt
+    logged = "\n".join(p.read_text() for p in (hub[0] / "local" / "state").rglob("activity/*.md"))
+    assert "[hub] brief (prepared)" in logged
     sandbox = json.loads(Path(args[args.index("--extra-args") + 1].split("--settings ")[1].split()[0]).read_text())
     allow = sandbox["permissions"]["allow"]
     assert "Write" not in allow and "Edit" not in allow and "Bash(bin/crow-gather:*)" in allow
