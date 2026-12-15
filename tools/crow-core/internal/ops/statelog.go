@@ -238,8 +238,8 @@ func Merge(o contract.Ops, lines []Line, now time.Time) contract.Ops {
 	return o
 }
 
-// logSpans cuts one lane's lines into spans within [start, end). A terminal line ends the
-// span before it and gives it its state; the last open line runs until now.
+// logSpans cuts one lane's lines into spans within [start, end). A terminal line only ends
+// the span before it, which keeps its own state (an overnight idle lane stays idle); the last open line runs until now.
 func logSpans(ls []Line, now, start, end time.Time) []span {
 	var out []span
 	for i, x := range ls {
@@ -251,9 +251,6 @@ func logSpans(ls []Line, now, start, end time.Time) []span {
 		st := x.State
 		if i+1 < len(ls) {
 			to, _ = parseTime(ls[i+1].TS)
-			if terminal(ls[i+1].State) {
-				st = ls[i+1].State
-			}
 		}
 		from, to = from.In(start.Location()), to.In(start.Location())
 		if from.Before(start) {

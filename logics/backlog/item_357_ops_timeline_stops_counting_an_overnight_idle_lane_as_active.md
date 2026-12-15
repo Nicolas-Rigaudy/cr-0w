@@ -1,10 +1,10 @@
 ## item_357_ops_timeline_stops_counting_an_overnight_idle_lane_as_active - Ops timeline stops counting an overnight idle lane as active
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 85
 > Confidence: 80
-> Progress: 0%
+> Progress: 100%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -52,3 +52,5 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 
+
+- 2026-12-15: logSpans keeps each span's own state, a terminal line only ends it (statelog.go, Go test TestLogSpansOvernightIdleStaysIdle). AC2 is served by crow-core from the log, so it shows once the running core is rebuilt; not checked on the live page in this run.

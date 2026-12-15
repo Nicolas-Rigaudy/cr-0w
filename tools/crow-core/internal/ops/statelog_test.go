@@ -140,7 +140,7 @@ func TestMergeOverPastDay(t *testing.T) {
 	want := []contract.OpsSpan{
 		{State: "working", Start: at9(8, 0), End: at9(8, 20)},
 		{State: "waiting", Start: at9(8, 20), End: at9(9, 0)},
-		{State: "done", Start: at9(9, 0), End: at9(9, 10)},
+		{State: "working", Start: at9(9, 0), End: at9(9, 10)},
 	}
 	if !reflect.DeepEqual(got.Spans, want) {
 		t.Fatalf("spans = %+v\nwant %+v", got.Spans, want)
@@ -199,4 +199,21 @@ func TestMergeLoggedOnlyLane(t *testing.T) {
 
 func at9(h, m int) string {
 	return time.Date(2026, 11, 9, h, m, 0, 0, zone).Format(time.RFC3339)
+}
+
+// item_357: the gap before a terminal line keeps its own state, so a lane idle overnight and
+// ended at 09:50 counts no active time before its morning activity.
+func TestLogSpansOvernightIdleStaysIdle(t *testing.T) {
+	ls := []Line{
+		line("s1", "working", 18, 0, 8), line("s1", "idle", 18, 30, 8),
+		line("s1", "working", 9, 30, 9), line("s1", "done", 9, 50, 9),
+	}
+	start := time.Date(2026, 11, 9, 0, 0, 0, 0, zone)
+	sp := logSpans(ls, now, start, start.Add(24*time.Hour))
+	if len(sp) != 2 || sp[0].state != "idle" || sp[1].state != "working" {
+		t.Fatalf("spans = %+v", sp)
+	}
+	if sp[0].start != start || sp[0].end.Hour() != 9 {
+		t.Errorf("idle span = %+v", sp[0])
+	}
 }
