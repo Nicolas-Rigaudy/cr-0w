@@ -52,10 +52,11 @@
 - Rationale: Default until groomed.
 
 # Notes
-- Skipped 2026-12-15 (day run): what is left needs the owner: gundam gantt bar colours and the s5/s6 repeat (owner accepted D1 as is, so AC2 holds to four series).
+- Set aside 2026-12-15 (day run): what was left needed the owner: gundam gantt bar colours and the s5/s6 repeat (owner accepted D1 as is, so AC2 holds to four series).
 - Generated locally by logics-manager.
 - 2026-12-09: gundam built from round D1 + E1 (theme tones, lit cells: 30% tint + 1 px outline, 12 px min cell, tick ruler). Contrast test now enforces gundam. Live as index-sfnQCjV_.js.
 - Left: the gundam Projects gantt bars (`--chart-bar`) still use the hatch; s5/s6 repeat work and orange (owner accepted D1 as is, so AC2 holds only to four series).
+- Owner pick 2026-12-15 (ask 20261215-154252-5d5cd7, boards in vault `CR-0W/Research/nest-colour/gantt-bars/`): keep the hatch on the gundam gantt and progress bars. A single-series bar is not told apart from other series, so AC1 holds. With D1 accepted (four series), nothing is left to build: close once the run confirms AC1 by grep and AC2 at four series.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
