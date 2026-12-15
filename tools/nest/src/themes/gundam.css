@@ -476,13 +476,13 @@
 /* Rows: text tag 52, title 15 over sub 13, mono meta; a line between rows; selected = acc-soft. */
 [data-theme='gundam'] .dk .mlist { gap: 0; }
 [data-theme='gundam'] .dk .mrow, [data-theme='gundam'] .dk.m-ph .mrow {
-  display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 0 12px; align-items: center;
+  display: grid; grid-template-columns: 22px 52px minmax(0, 1fr) auto; gap: 0 12px; align-items: center;
   min-height: 52px; padding: 6px 8px; border: 0; border-top: 1px solid var(--line); background: none; font-family: var(--font-body);
 }
 [data-theme='gundam'] .dk .mlist > .mrow:first-child { border-top: 0; }
 [data-theme='gundam'] .dk .mrow:hover { background: var(--row); }
 [data-theme='gundam'] .dk .mrow.on, [data-theme='gundam'] .dk.m-ph .mrow.on { background: var(--accent-soft); }
-[data-theme='gundam'] .dk .mrow.child { padding-left: 24px; grid-template-columns: 52px minmax(0, 1fr) auto; }
+[data-theme='gundam'] .dk .mrow.child { padding-left: 24px; grid-template-columns: 22px 52px minmax(0, 1fr) auto; }
 [data-theme='gundam'] .dk .mrow .ti b { font: 600 15px / 1.3 var(--font-body); color: var(--fg); overflow: hidden; text-overflow: ellipsis; }
 [data-theme='gundam'] .dk .mrow .ti .sub { font: 400 13px / 1.35 var(--font-body); color: var(--sub); overflow: hidden; text-overflow: ellipsis; }
 [data-theme='gundam'] .dk .mrow .st { font: 400 12px var(--font-num); color: var(--sub); }
@@ -503,6 +503,11 @@
 [data-theme='gundam'] .dk .ki[data-tone='w'] { background: var(--c-w); }
 [data-theme='gundam'] .dk .ki[data-tone='i'] { background: var(--c-i); }
 [data-theme='gundam'] .dk .ki[data-tone='d'] { background: var(--c-d); }
+
+/* Kind column (item_446): outlined kind icon before the text tag, kind word in the sub line, legend under the first pane head. */
+[data-theme='gundam'] .dk .mrow .kc { display: inline-flex; width: 22px; height: 22px; }
+[data-theme='gundam'] .dk .kw { font: 600 13px var(--font-num); }
+[data-theme='gundam'] .dk .klegend { gap: 4px 16px; padding: 4px 8px 8px; font: 400 12px var(--font-num); color: var(--sub); }
 
 /* Detail: header (title 24, tag, object controls on the right), facts, tabs, content. */
 [data-theme='gundam'] .dk .mdet { gap: 12px; padding: 4px 0; }
@@ -564,7 +569,7 @@
 [data-theme='gundam'] .dk.m-ph .ptabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
 [data-theme='gundam'] .dk.m-ph .ptabs .seg { text-align: center; padding: 8px 4px; min-height: 28px; }
 [data-theme='gundam'] .dk.m-ph .deck { margin-top: 0; padding: 8px 12px 4px; }
-[data-theme='gundam'] .dk.m-ph .mrow { min-height: 56px; grid-template-columns: 48px minmax(0, 1fr) auto; }
+[data-theme='gundam'] .dk.m-ph .mrow { min-height: 56px; grid-template-columns: 22px 48px minmax(0, 1fr) auto; }
 [data-theme='gundam'] .dk.m-ph .mrow .ki[data-tag] { width: 48px; }
 [data-theme='gundam'] .dk.m-ph .lrow { flex-wrap: wrap; }
 [data-theme='gundam'] .dk.m-ph .lrow .field { flex: 1 1 100%; height: 44px; }

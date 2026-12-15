@@ -603,6 +603,23 @@ function Ki({ w, size, need }: { w: WorkItem; size?: number; need?: string }) {
   )
 }
 
+// Kind column (item_446): one outlined icon per kind. A parked session is a session; an MR shows a dot.
+type UnitKind = 'session' | 'run' | 'mission'
+const KINDS: UnitKind[] = ['session', 'run', 'mission']
+const unitKind = (k: WorkItem['kind']): UnitKind | null => (k === 'parked' ? 'session' : k === 'mr' ? null : k)
+function Kc({ kind }: { kind: WorkItem['kind'] }) {
+  const k = unitKind(kind)
+  return <span className={`kc k-${k ?? 'mr'}`} aria-hidden>{k ? <KindIcon kind={k} size={12} /> : <i className="dot" />}</span>
+}
+// The kind word that opens the sub line, in the colour of its kind.
+function Kw({ kind }: { kind: WorkItem['kind'] }) {
+  const k = unitKind(kind)
+  return k ? <span className={`kw k-${k}`}>{KIND_LABEL[k]}</span> : null
+}
+function KindLegend() {
+  return <div className="klegend" aria-label="Kinds">{KINDS.map((k) => <span key={k}><Kc kind={k} />{KIND_LABEL[k]}</span>)}</div>
+}
+
 // C1 beacon (item_405): a row that needs you rings once, then holds a glow. The key is the open prompt,
 // so a new ask rings again.
 const needKey = (a?: Agent) => (a && agentNeeds(a) && motionOn() ? `n:${a.prompt?.id ?? a.state ?? ''}` : undefined)
@@ -640,8 +657,9 @@ function Unit({ d, w, child }: { d: D; w: WorkItem; child?: boolean }) {
   return (
     <button ref={row} type="button" className={`mrow unit ${w.state}${child ? ' child' : ''}${on ? ' on' : ''}${flash}`} aria-current={on || undefined} onClick={() => d.choose(w)}
       data-sess={a?.session_id ?? undefined} data-run={w.kind === 'run' ? w.source.ref : undefined}>
+      <Kc kind={w.kind} />
       <Ki w={w} need={need} />
-      <span className="ti"><b>{w.title}</b><span className="sub">{w.project}{w.why && <><Sep />{w.why}</>}</span></span>
+      <span className="ti"><b>{w.title}</b><span className="sub"><Kw kind={w.kind} />{w.project}{w.why && <><Sep />{w.why}</>}</span></span>
       <span className="st">{a?.state === 'working' && motionOn() && <Pulse pace={paceOf(a)} still={false} />}{workWhen(w, d.snap.now)}</span>
     </button>
   )
@@ -663,6 +681,7 @@ function MrLine({ items }: { items: WorkItem[] }) {
   if (!s) return null
   return (
     <div ref={line} className="mrow mrsum">
+      <Kc kind="mr" />
       <span className={`ki ${stateClass('needs')}`} data-tag="REVW" data-tone="t"><KindIcon kind="mr" /></span>
       <span className="ti"><b>{s.n} MR{s.n > 1 ? 's' : ''} need you</b>
         <span className="mrrefs">
@@ -693,6 +712,7 @@ function Pane({ d, id, phone }: { d: D; id: PaneId; phone?: boolean }) {
   }
   return (
     <Deck n={n} title={PANE_TITLE[id]} cls={`p-${id}`} on={on} count={items.length}>
+      {(phone || id === PANE_IDS[0]) && <KindLegend />}
       <div className="mlist">
         {items.length === 0 && <div className="empty dim">{EMPTY[id]}</div>}
         {id === 'needs' && <MrLine items={items} />}

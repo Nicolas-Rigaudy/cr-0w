@@ -161,6 +161,21 @@ describe('Desk layout C (item_295)', () => {
     expect(tabOn('?pane=done')).toBe('Done')
   })
 
+  it('marks every row with its kind icon and word, with a legend, laptop and phone (item_446)', async () => {
+    for (const w of [1300, 400]) {
+      const h = await html(w)
+      expect(h).toContain('<div class="klegend" aria-label="Kinds">')
+      expect(h.match(/class="klegend"/g)).toHaveLength(1)
+      for (const [k, word] of [['session', 'Session'], ['run', 'Run'], ['mission', 'Mission']]) {
+        expect(h).toContain(`<span class="kc k-${k}" aria-hidden="true">`)
+        expect(h).toMatch(new RegExp(`class="kc k-${k}" aria-hidden="true">.*?</span>${word}</span>`))
+      }
+      expect(h).toContain('<span class="kc k-mr" aria-hidden="true"><i class="dot"></i></span>')
+    }
+    const h = await html(1300, '?pane=moving')
+    for (const k of ['session', 'run']) expect(h).toMatch(new RegExp(`<span class="kw k-${k}">${k === 'run' ? 'Run' : 'Session'}</span>`))
+  })
+
   it('opens the detail as its own page on the phone, with a back button', async () => {
     const src = fixtureSource()
     const s = await snapshot(src)
