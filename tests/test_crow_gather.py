@@ -60,6 +60,7 @@ def test_brief_keeps_me_and_waiting_with_stale_flag(hub):
     assert threads["Me"] == ["0d [backend] fix the seed", "STALE 20d [toy] polish the readme"]
     assert threads["Waiting"] == ["STALE 20d [work] vendor answer"]
     assert threads["_skipped_counts"] == {"Crow": 1}
+    assert [r["line"].split("] ", 2)[-1] for r in data["stale_threads"]][:1] == ["polish the readme"]
     assert data["activity"] == {"skipped": "offline"}
     assert data["checks"] == {"skipped": "offline"}
     assert data["targets"]["activity_log"].startswith("bin/crow-log")

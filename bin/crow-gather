@@ -28,6 +28,7 @@ import yaml  # noqa: E402
 BIN = Path(__file__).resolve().parent
 import crow_lib  # noqa: E402
 import crow_pending  # noqa: E402
+import crow_threads  # noqa: E402
 ROOT = Path(crow_lib.data_home())
 LOCAL = ROOT / "local"
 # AC: the JSON stays under 15k tokens. ~3.5 chars per token for this mixed EN/FR text.
@@ -335,6 +336,7 @@ def brief(state, vault, apply=True):
         "today_priorities": today_md if dated else None,
         "afk": lazy("afk", lambda: afk(state)),
         "open_threads": lazy("open_threads", lambda: threads(state, {"Me", "Waiting"})),
+        "stale_threads": lazy("stale_threads", lambda: crow_threads.ask_today(note("threads"))),
         "pending": lazy("pending", pending),
         "status": lazy("status", lambda: read(note("status"), 4000)),
         **sources,

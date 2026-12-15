@@ -24,8 +24,9 @@ One `AskUserQuestion` call, one question per topic, each self-contained: the top
 | A meeting or call | `bin/crow-note "<text>" --section meetings` |
 | A blocker | `bin/crow-note "<text> #blocage" --section eod` |
 | A project fact | the project note under `10 Work`, appended as one bullet |
-| A new open item | `Open Threads.md`, one line `- [ ] YYYY-MM-DD [project] text → next step` under `## Me`, `## Crow` or `## Waiting` (Waiting starts with the person) |
+| A new open item | `Open Threads.md`, one line `- [ ] YYYY-MM-DD [project] text → next step` under `## Me`, `## Crow` or `## Waiting` (Waiting starts with the person). Not for work with a Logics item: link the item instead |
 | An open item now finished | remove its line from `Open Threads.md` and run `bin/crow-log "[project] done: text"` |
+| An open item dropped or settled | `bin/crow-threads close "<unique text>" --reason "<why>"` (moves it to `Closed Threads.md`) |
 | "Not touched" / skipped | nothing |
 
 Rules: never write a status note into `Open Threads.md`; write in the language of the note (French in the vault), short and declarative. Never edit outside the agreed sections, never rewrite existing lines, never touch another person's content. Tags: #team #naval #blocage #decision #demo (extend only when asked).
