@@ -13,8 +13,10 @@ export type AnswerRow =
   | { key: string; kind: 'prompt'; at?: string; item: WorkItem }
   | { key: string; kind: 'mail'; at?: undefined; item: Mail }
 
-export const isAsk = (r: InboxItem) => r.state === 'open' && r.type !== 'fyi'
-export const isFyi = (r: InboxItem) => r.state === 'open' && r.type === 'fyi'
+// Run signals live on their run (Desk, Ops), never in the Inbox (item_457).
+export const isSignal = (r: InboxItem) => r.source === 'signal'
+export const isAsk = (r: InboxItem) => r.state === 'open' && r.type !== 'fyi' && !isSignal(r)
+export const isFyi = (r: InboxItem) => r.state === 'open' && r.type === 'fyi' && !isSignal(r)
 // A session or run waiting on a prompt or choice. MRs waiting on a review stay on Desk
 // and MRs. A mission joins only through its inbox question (an ask); a mission waiting
 // on the owner without one (a review, say) stays on Desk.
@@ -169,7 +171,6 @@ export function inboxBadge(s: Snapshot): { n: number } {
 export function inboxTag(r: AnswerRow): { tag: string; tone: TagTone } {
   if (r.kind === 'mail') return { tag: 'MAIL', tone: 'n' }
   if (r.kind === 'prompt') return deskTag(r.item)
-  if (r.item.source === 'signal') return { tag: 'SGNL', tone: 'n' }
   switch (kindOfItem(r.item)) {
     case 'review': return { tag: isDesign(r.item) ? 'REVW' : 'DOC', tone: 't' }
     case 'decision': return { tag: 'PICK', tone: 'n' }

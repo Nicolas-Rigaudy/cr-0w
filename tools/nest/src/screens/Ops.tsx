@@ -6,6 +6,7 @@ import {
 } from '../data/ops'
 import { useAction, type ActionSpec } from '../data/useAction'
 import { useSource, type Snapshot } from '../data/useData'
+import { RunSignals, signalTag } from '../ui/RunSignals'
 import { Link, navigate, useKeepQuery, useQuery } from '../router'
 import { Sheet, type Confirm } from '../ui/Sheet'
 import { LAPTOP, useMedia } from '../ui/useMedia'
@@ -730,6 +731,7 @@ function Day({ lanes, queue, day, today, now, scale, dispatch, onOpen }: { lanes
                 <button type="button" className="ops-name" onClick={() => onOpen(l)} title={l.title}>
                   <span className="ops-glyph" aria-label={l.kind === 'interactive' ? 'session' : 'run'}>{GLYPH[l.kind]}</span>
                   <span className="ops-lt">{l.title}</span>
+                  {l.signal?.open && <span className={`ops-sig tool c-${l.signal.level === 'question' || l.signal.level === 'blocked' ? 'n' : 't'}`} title={`${l.signal.level}: ${l.signal.text}`}>{signalTag(l.signal)}</span>}
                 </button>
                 <div className="ops-track" onClick={() => onOpen(l)}>
                   {grid}
@@ -888,6 +890,7 @@ function LaneSheet({ lane, now, pid, onClose }: { lane: OpsLane; now: Date; pid?
         {shown === 'run' && <>
           <dl className="props">{props.map(([k, v]) => [<dt key={`${k}-t`}>{k}</dt>, <dd key={`${k}-d`}>{v}</dd>])}</dl>
           {rid && rep === undefined && <div className="sub">Loading the run report…</div>}
+          {rep && <RunSignals signals={rep.signals} label={rep.label || lane.title} />}
           {rep && <><div className="sub">Run report · {rep.status}</div><div className="quote">{rep.report || 'No report.'}</div></>}
           {rid && rep === null && <div className="sub">No run report for this run.</div>}
         </>}

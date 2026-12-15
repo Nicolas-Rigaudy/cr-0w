@@ -2478,3 +2478,11 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
 
 /* Chat morph (item_420 S1): the roaming head flies into the slot; the rail head shows once it lands. */
 .b-rail.morph .rail-head { visibility: hidden; }
+
+/* item_457: run signals live on their run (Desk, Ops), never in the Inbox. */
+.run-signals { display: grid; gap: 6px; margin: 0 0 10px; }
+.run-signals .lbl { display: flex; justify-content: space-between; gap: 8px; }
+.run-signal { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.run-signal .quote { flex: 1 0 100%; }
+.run-signal.closed { opacity: .6; }
+.ops-sig { margin-left: 6px; }

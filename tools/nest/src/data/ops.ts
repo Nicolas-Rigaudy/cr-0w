@@ -21,7 +21,11 @@ export interface OpsLane {
   runs: number
   // The lane's working directory when known (item_273).
   cwd?: string
+  // Last signal of the lane's runs (item_457); older cores omit it.
+  signal?: RunSignal
 }
+// A line a run wrote with crow-signal (item_457). Signals live on the run, never in the Inbox.
+export interface RunSignal { run: string; index: number; level: string; text: string; at: string; open: boolean }
 export interface OpsQueued { kind: 'mission' | 'routine' | 'afk'; id: string; project?: string; title: string; next?: string; paused?: boolean; over_cap?: boolean }
 export interface OpsTotal { by: 'project' | 'kind'; name: string; lanes: number; active_s: number; wait_s: number; stuck: number; failed: number; cost_usd: number; tokens: number }
 export interface Ops { day?: string; week?: string; days: string[]; lanes: OpsLane[]; queue: OpsQueued[]; totals: OpsTotal[] }
@@ -46,6 +50,8 @@ export interface RunReport {
   model?: string
   prompt?: string
   end_state?: string
+  // The run's signals, oldest first, full text (item_457); absent when none.
+  signals?: RunSignal[]
   // Older cores omit it; null for live, mission and non-git runs.
   diffstat?: DiffStat | null
 }

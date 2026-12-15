@@ -9,6 +9,7 @@ import { ago, time, title } from '../format'
 import type { InboxVerb, Mission } from '../data/types'
 import type { RunReport } from '../data/ops'
 import { CANCELLABLE, LABEL, missionOfRun } from '../data/state'
+import { RunSignals } from '../ui/RunSignals'
 import { Link, navigate, useKeepQuery, useQuery } from '../router'
 import { Sheet, type Confirm } from '../ui/Sheet'
 import { cancelMission, RITUAL_LABEL, sessionRitual, stopMissionRun, type Ritual } from '../ui/missionSheets'
@@ -759,6 +760,7 @@ function Facts({ d, w, a }: { d: D; w: WorkItem; a?: Agent }) {
         <div><dt>Item</dt><dd>{items.length > 1 ? items.join(', ') : (item ?? '—')}</dd></div>
         {end && <div><dt>End state</dt><dd>{end}</dd></div>}
       </dl>
+      {w.kind === 'run' && <RunSignals signals={rep?.signals} label={rep?.label || w.title} report={`/ops?run=${encodeURIComponent(w.source.ref)}`} />}
       {w.kind === 'run' && rep?.report && <div><div className="lbl"><span>Report</span></div><div className="quote">{rep.report}</div></div>}
     </>
   )

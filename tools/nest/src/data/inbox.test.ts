@@ -20,12 +20,13 @@ const work = (id: string, state: WorkItem['state'], since?: string, extra: Parti
 const mail = (id: string): Mail => ({ id, subject: id })
 
 describe('toAnswer', () => {
-  // item_457: an fyi report and a closed run signal never wait on the owner.
+  // item_457: an fyi report and a run signal, open or closed, never wait on the owner.
   it('holds only rows that wait on an answer', () => {
     const rows = toAnswer([
       ask('q', '2026-12-15T10:00:00Z'),
       ask('f', '2026-12-15T10:00:00Z', { type: 'fyi' }),
       ask('signal:run1:1', '2026-12-15T10:00:00Z', { type: 'needs-input', source: 'signal', state: 'answered' } as Partial<InboxItem>),
+      ask('signal:run2:1', '2026-12-15T10:00:00Z', { type: 'needs-input', source: 'signal' } as Partial<InboxItem>),
     ], null, [])
     expect(rows.map((r) => r.key)).toEqual(['q:q'])
   })
@@ -151,7 +152,6 @@ describe('inboxTag (item_304)', () => {
     expect(inboxTag(ask({ type: 'choice', source: 'mockup', artifacts: ['a.png', 'b.png'] }))).toEqual({ tag: 'REVW', tone: 't' })
     expect(inboxTag(ask({ type: 'needs-input' }))).toEqual({ tag: 'ASK', tone: 'n' })
     expect(inboxTag(ask({ type: 'choice', source: 'afk', kind: 'afk' }))).toEqual({ tag: 'PICK', tone: 'n' })
-    expect(inboxTag(ask({ type: 'needs-input', source: 'signal', kind: 'signal' }))).toEqual({ tag: 'SGNL', tone: 'n' })
     expect(inboxTag({ key: 'm', kind: 'mail', item: {} } as unknown as AnswerRow)).toEqual({ tag: 'MAIL', tone: 'n' })
   })
 })

@@ -8,6 +8,7 @@ import {
 } from '../data/ops'
 import type { Snapshot } from '../data/useData'
 import { POLICY, accountLabel, accountLanes, type AccountLane, type HeldMission } from '../data/accountLanes'
+import { RunSignals } from '../ui/RunSignals'
 import { Link, navigate } from '../router'
 import { Sep } from '../ui/Sep'
 import { Sheet, type Confirm } from '../ui/Sheet'
@@ -124,7 +125,7 @@ export function OpsG({ snap, refresh }: { snap: Snapshot; refresh?: () => Promis
   }
   const report = (l: OpsLane) => runId(l) && (
     rep === undefined ? <div className="og-empty">Loading the run report…</div>
-      : rep ? <pre className="og-rep">{rep.report || 'No report.'}</pre>
+      : rep ? <><RunSignals signals={rep.signals} label={rep.label || l.title} /><pre className="og-rep">{rep.report || 'No report.'}</pre></>
         : <div className="og-empty">No run report for this run.</div>
   )
 
