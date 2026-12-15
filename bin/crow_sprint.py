@@ -95,7 +95,7 @@ def search(jql, home=None, limit=100, lookup=crow_lib.secret_lookup, fetcher=fet
         return {"error": f"no token in the keyring (service {c.get('keyring') or 'crow-jira'})"}
     try:
         return {"tickets": fetcher(c, token, jql=jql, fields=FIELDS + ",assignee,resolutiondate,updated", limit=limit)}
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - Jira down or refused: say why
         return {"error": str(e)[:200]}
 
 
@@ -119,7 +119,7 @@ def tickets(home=None, refresh=False, now=None, lookup=crow_lib.secret_lookup, f
             raise RuntimeError(f"no token in the keyring (service {c.get('keyring') or 'crow-jira'})")
         out = {"fetched_at": datetime.fromtimestamp(now, UTC).isoformat(timespec="seconds"),
                "fetched_epoch": now, "tickets": fetcher(c, token)}
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - Jira down or refused: keep the last tickets, say why
         out = {**{k: cached[k] for k in ("fetched_at", "fetched_epoch", "tickets") if k in cached},
                "error": str(e)[:200]}
         out.setdefault("tickets", [])

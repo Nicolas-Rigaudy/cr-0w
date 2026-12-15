@@ -223,7 +223,7 @@ def sync(home=None, full=False, now=None, lookup=crow_lib.secret_lookup, opener=
                 pages[e["id"]] = e
         for pid, e in pages.items():
             e["path"] = ancestors(pages, pid)
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - token missing, HTTP error or network down: keep the mirror, say why
         state.update({"error": str(e)[:300], "error_at": _iso(now)})
         _write_json(d / "sync.json", state)
         return {"configured": True, **state}

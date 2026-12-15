@@ -1764,7 +1764,7 @@ def exit_if_off(script, home=None, engine=None):
     """Hook entry: exit 0 at once when the brick owning this bin/ script is off. A broken loader never blocks a hook."""
     try:
         off = not brick_on(brick_of("scripts", os.path.basename(script), engine, home), home, engine)
-    except Exception:
+    except Exception:  # noqa: BLE001 - a broken crow.yaml or manifest leaves the hook running as before
         off = False
     if off:
         sys.exit(0)
@@ -1776,7 +1776,7 @@ def refuse_if_off(script, home=None, engine=None):
     try:
         brick = brick_of("scripts", os.path.basename(script), engine, home)
         off = not brick_on(brick, home, engine)
-    except Exception:
+    except Exception:  # noqa: BLE001
         off = False
     if off:
         print(off_message(brick), file=sys.stderr)
