@@ -55,3 +55,6 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 
+
+# Notes (lane c 2026-12-15)
+- Skipped: owner deferred it (2026-11-25) and it spans a Go route, thread snooze storage (only crow-checks snooze exists) and an Agenda button with page tests. Needs a scoped session, not a lane slice.
