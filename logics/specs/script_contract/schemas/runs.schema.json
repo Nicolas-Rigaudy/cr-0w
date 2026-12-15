@@ -188,6 +188,13 @@
        "options"
       ],
       "properties": {
+       "agent_origin": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "Label of the agent whose message asked for the action (item_333); the owner answers in the session."
+       },
        "options": {
         "type": "array",
         "items": {

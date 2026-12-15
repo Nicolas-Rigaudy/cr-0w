@@ -39,6 +39,7 @@ export function PromptAnswer({ a, who, busy, onAnswer, onAsk }: {
               <button type="button" key={o.key} className={`btn${o.key === 'allow' ? ' p' : ' x'}`} disabled={busy} onClick={() => onAnswer(o.key)}>{o.label}</button>
             ))}
         </div>
+        {p.agent_origin && <div className="sm">asked by agent [{p.agent_origin}]: answer in the session.</div>}
         {p.work_approval && <div className="sm">Work repo {p.work_approval}: give it on the exact text in approvals.</div>}
       </div>
     </div>

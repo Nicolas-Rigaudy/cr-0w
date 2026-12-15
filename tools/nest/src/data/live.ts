@@ -77,6 +77,8 @@ export interface Prompt {
   detail: string
   description?: string | null
   work_approval?: string | null
+  // Label of the agent whose message asked for this action (item_333); the owner answers in the session.
+  agent_origin?: string | null
   options: Array<{ key: 'allow' | 'deny'; label: string }>
   // AskUserQuestion (item_193): the questions in order; deny is Cancel, answers go through ask().
   questions?: Question[] | null

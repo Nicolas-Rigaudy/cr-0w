@@ -1,10 +1,10 @@
 ## item_347_nest_shows_which_agent_asked_for_a_permission_prompt - Nest shows which agent asked for a permission prompt
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 85%
 > Confidence: 80%
-> Progress: 25%
+> Progress: 100%
 > Complexity: Small
 > Theme: Agents
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -60,3 +60,6 @@
 
 # Audit 2026-12-08
 - Progress set to 25%. Built: bin/crow-prompt writes agent_origin (920b2c0, item_333); 021c180 plan. Left: Nest card does not show 'asked by agent', no deny-only rendering
+
+# Landed 2026-12-15
+- agent_origin in PROMPT_FIELDS and runs schema (live.go passes the prompt map through); 'asked by agent [label]: answer in the session.' on the Desk/Inbox prompt and the Chat prompt; fixture and PromptAnswer test. Mock not drawn: one text line in the existing small style. Deny-only was already set by crow-prompt.

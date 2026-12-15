@@ -327,6 +327,7 @@ export function Chat({ snap, refresh, target, log }: { snap: Snapshot; refresh: 
         <div className="ask" role="group" aria-label={`Permission asked by ${name}`}>
           <div className="who"><span className="c-n">◆ {slot || 'Session'} waits on you</span></div>
           <div className="aq"><span className="c-n">{prompt.tool}</span> <code>{prompt.detail}</code></div>
+          {prompt.agent_origin && <div className="sm">asked by agent [{prompt.agent_origin}]: answer in the session.</div>}
           <div className="gb">
             {prompt.work_approval
               ? <button type="button" className="btn p" disabled>Open in approvals</button>

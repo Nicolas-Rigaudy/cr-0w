@@ -50,3 +50,6 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 
+
+# Notes (lane c)
+- 2026-12-15: skipped. Needs a timer, question prep, a Nest card with answer filing and a learnings card: more than one lane run, and the card layout is a design pick.

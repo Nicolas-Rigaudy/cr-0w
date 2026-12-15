@@ -1312,7 +1312,7 @@ SCRIPT_SCHEMA = 1  # "schema" of every deck/core script JSON output (logics/spec
 ACTION_SCHEMA = 1  # logics/specs/script_contract/schemas/action.schema.json
 
 
-PROMPT_FIELDS = ("id", "tool", "detail", "description", "work_approval", "options", "questions")
+PROMPT_FIELDS = ("id", "tool", "detail", "description", "work_approval", "agent_origin", "options", "questions")
 
 
 def proc_env(pid, proc="/proc"):
