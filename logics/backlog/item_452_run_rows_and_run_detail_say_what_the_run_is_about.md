@@ -1,10 +1,10 @@
 ## item_452_run_rows_and_run_detail_say_what_the_run_is_about - Run rows and run detail say what the run is about
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 100%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -52,6 +52,8 @@
 - Rationale: Default until groomed.
 
 # Notes
+- Built 2026-12-15 on branch mission/lane-g. Core: work feed `sub` (mission end state, else first prompt line from the ledger prompt copy), run report `model`, `prompt`, `end_state`. Nest: row sub line, run detail (account, model, item, end state, report), Open mission shows only when a run exists. Dispatch warns on a bare label without an end state.
+- Screenshots skipped (AC3). Detail fields load after render, so tests cover the pure parts and the row.
 - Generated locally by logics-manager.
 
 # Executions

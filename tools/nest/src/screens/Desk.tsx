@@ -7,6 +7,7 @@ import { accountsOf, agentNeeds, agentSaid, dispatchOf, projectsOf, resumableOf,
 import { useSource, type Snapshot } from '../data/useData'
 import { ago, time, title } from '../format'
 import type { InboxVerb, Mission } from '../data/types'
+import type { RunReport } from '../data/ops'
 import { CANCELLABLE, LABEL, missionOfRun } from '../data/state'
 import { Link, navigate, useKeepQuery, useQuery } from '../router'
 import { Sheet, type Confirm } from '../ui/Sheet'
@@ -27,7 +28,7 @@ import { isCommand } from '../data/butler'
 import { setPicked } from '../data/view'
 import { deskPick, readPick, savePick } from '../data/deskPick'
 import {
-  PANE_IDS, PANE_TITLE, agentOf, agentUnit, deskTag, itemRef, mrSummaryOf, paneGroups, panesOf, paneUnits, summaryOf, unitOfAgent,
+  PANE_IDS, PANE_TITLE, agentOf, agentUnit, deskTag, itemRef, itemRefs, mrSummaryOf, paneGroups, panesOf, paneUnits, summaryOf, unitOfAgent,
   type PaneId, type Panes,
 } from '../data/deskPanes'
 import { readDraft, useDraft, writeDraft } from '../ui/draft'
@@ -364,7 +365,8 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
     }
     const m = missionOf(w)
     if (m) {
-      out.push({ label: 'Open mission', run: () => navigate(`/ops?run=${encodeURIComponent(m.runs[m.runs.length - 1]?.run ?? m.id)}`) })
+      const rid = lastRunOf(m, w, work)
+      if (rid) out.push({ label: 'Open mission', run: () => navigate(`/ops?run=${encodeURIComponent(rid)}`) })
       if (!a && CANCELLABLE.includes(m.state)) out.push({ label: 'Cancel', x: true, run: () => cancel(m) })
     }
     return out.filter((x, i) => out.findIndex((y) => y.label === x.label) === i)
@@ -432,6 +434,16 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
   }
 }
 type D = ReturnType<typeof useDesk>
+
+// The run the Ops page opens for a mission: its own last run, else the run of the linked work (the row itself or the
+// latest run row of the mission). undefined when it has none: the button is not shown (item_452).
+export function lastRunOf(m: Mission, w: WorkItem, work: WorkItem[] | null): string | undefined {
+  const own = m.runs[m.runs.length - 1]?.run
+  if (own) return own
+  if (w.kind === 'run') return w.source.ref
+  const runs = (work ?? []).filter((x) => x.kind === 'run' && x.mission === m.id)
+  return runs.sort((x, y) => (y.since ?? '').localeCompare(x.since ?? ''))[0]?.source.ref
+}
 
 // ---- shared pieces ----
 function TellBox({ d, a }: { d: D; a: Agent }) {
@@ -660,7 +672,7 @@ function Unit({ d, w, child }: { d: D; w: WorkItem; child?: boolean }) {
       data-sess={a?.session_id ?? undefined} data-run={w.kind === 'run' ? w.source.ref : undefined}>
       <Kc kind={w.kind} />
       <Ki w={w} need={need} />
-      <span className="ti"><b>{w.title}</b><span className="sub"><Kw kind={w.kind} />{w.project}{w.why && <><Sep />{w.why}</>}</span></span>
+      <span className="ti"><b>{w.title}</b><span className="sub"><Kw kind={w.kind} />{w.project}{w.sub && <><Sep />{w.sub}</>}{w.why && <><Sep />{w.why}</>}</span></span>
       <span className="st">{a?.state === 'working' && motionOn() && <Pulse pace={paceOf(a)} still={false} />}{workWhen(w, d.snap.now)}</span>
     </button>
   )
@@ -732,16 +744,39 @@ function Pane({ d, id, phone }: { d: D; id: PaneId; phone?: boolean }) {
 function Facts({ d, w, a }: { d: D; w: WorkItem; a?: Agent }) {
   const f = d.finished.find((x) => x.run_id === w.source.ref)
   const m = d.missionOf(w)
-  const item = itemRef(w.title) ?? itemRef(a?.label) ?? itemRef(a?.last_prompt) ?? itemRef(m?.goal)
+  const rep = useRunReport(w)
+  const items = itemRefs(rep?.prompt)
+  const item = itemRef(w.title) ?? itemRef(a?.label) ?? itemRef(a?.last_prompt) ?? itemRef(m?.goal) ?? items[0]
+  const end = rep?.end_state || m?.end_state
   return (
-    <dl className="facts">
-      <div><dt>State</dt><dd className={stateClass(w.state)}>{a?.state === 'setup' ? said(a) : LABEL[w.state]}</dd></div>
-      <div><dt>When</dt><dd>{workWhen(w, d.snap.now) || '—'}</dd></div>
-      <div><dt>Account</dt><dd>{a?.account ?? f?.account ?? '—'}</dd></div>
-      <div><dt>Last action</dt><dd>{a?.last_action ?? '—'}</dd></div>
-      <div><dt>Item</dt><dd>{item ?? '—'}</dd></div>
-    </dl>
+    <>
+      <dl className="facts">
+        <div><dt>State</dt><dd className={stateClass(w.state)}>{a?.state === 'setup' ? said(a) : LABEL[w.state]}</dd></div>
+        <div><dt>When</dt><dd>{workWhen(w, d.snap.now) || '—'}</dd></div>
+        <div><dt>Account</dt><dd>{a?.account ?? f?.account ?? rep?.account ?? '—'}</dd></div>
+        {rep?.model && <div><dt>Model</dt><dd>{rep.model}</dd></div>}
+        <div><dt>Last action</dt><dd>{a?.last_action ?? '—'}</dd></div>
+        <div><dt>Item</dt><dd>{items.length > 1 ? items.join(', ') : (item ?? '—')}</dd></div>
+        {end && <div><dt>End state</dt><dd>{end}</dd></div>}
+      </dl>
+      {w.kind === 'run' && rep?.report && <div><div className="lbl"><span>Report</span></div><div className="quote">{rep.report}</div></div>}
+    </>
   )
+}
+
+// The run report of a run row (ledger record, prompt copy, final message), undefined while loading or when none.
+function useRunReport(w: WorkItem): RunReport | undefined {
+  const src = useSource()
+  const id = w.kind === 'run' ? w.source.ref : ''
+  const [rep, setRep] = useState<RunReport | undefined>()
+  useEffect(() => {
+    setRep(undefined)
+    if (!id) return
+    let on = true
+    src.run(id).then((r) => { if (on) setRep(r) }, () => {})
+    return () => { on = false }
+  }, [src, id, w.state])
+  return rep
 }
 
 const MISSION_VERB: Partial<Record<InboxVerb, string>> = { go: 'Approve', dig: 'Send note', no: 'Reject', ok: 'OK', msg: 'Send note' }

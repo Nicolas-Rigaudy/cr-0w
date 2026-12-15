@@ -22,6 +22,9 @@
     "item": {"type": ["string", "null"], "description": "Logics ref of the run."},
     "mission": {"type": ["string", "null"]},
     "report": {"type": "string", "description": "The run's final message, empty when unknown."},
+    "model": {"type": "string", "description": "Model the run was dispatched with, absent when unknown."},
+    "prompt": {"type": "string", "description": "The run's prompt copy, absent when gone."},
+    "end_state": {"type": "string", "description": "End state of the run's mission, absent when it has none."},
     "diffstat": {
       "description": "git diff --numstat <start sha>...HEAD in the run's cwd, stored when a crow-runs run ends. Null for live runs, mission runs and runs without a git cwd.",
       "type": ["object", "null"],

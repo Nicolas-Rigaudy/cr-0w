@@ -16,6 +16,8 @@ export interface WorkItem {
   state: UiState
   since?: string
   why?: string
+  // What a run is about: its mission's end state, else the first line of its prompt.
+  sub?: string
   // Seconds the item has waited on the owner (needs only).
   wait_s?: number
   // Usage limit reset, RFC 3339 (sleeping only).

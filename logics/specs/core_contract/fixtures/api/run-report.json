@@ -14,6 +14,7 @@
   "item": "item_001_x",
   "mission": null,
   "report": "",
+  "model": "opus",
   "diffstat": {
     "base": "abc1234",
     "files": 2,

@@ -50,19 +50,19 @@ type Options struct {
 	Sources   []Source      // sections outside the store, refreshed in the background
 	Costs     Fetch         // cost audit GET /api/usage serves (not a state section); nil serves none
 	Now       func() time.Time
-	Script    Script                   // runs the bin/ scripts of the live actions (live.go); nil refuses them
-	ActionLog string                   // core action log the live actions append to
-	StateDir  string                   // machine state dir (local/state): AFK jobs for ops; empty skips them
-	Rituals   string                   // saved ritual outputs (bin/crow-ritual, item_364); empty serves none
-	Butler    *butler.Manager          // butler chat (item_176); nil disables it
+	Script    Script          // runs the bin/ scripts of the live actions (live.go); nil refuses them
+	ActionLog string          // core action log the live actions append to
+	StateDir  string          // machine state dir (local/state): AFK jobs for ops; empty skips them
+	Rituals   string          // saved ritual outputs (bin/crow-ritual, item_364); empty serves none
+	Butler    *butler.Manager // butler chat (item_176); nil disables it
 	// Supervisor is the supervisor's conversation, read and replied to from the Butler
 	// sidebar (item_415); nil disables /api/supervisor.
 	Supervisor *butler.Manager
-	Modules   func() (*Modules, error) // brick switches (item_237); nil gates nothing
-	Home      string                   // CROW_HOME, passed to brick action scripts
-	Engine    string                   // CROW_ENGINE, holds the engine bin/
-	Token     func() string            // TCP login token (item_237); nil or empty turns it off
-	Logf      func(string, ...any)     // request log of non-GET /api calls (item_279); nil logs nothing
+	Modules    func() (*Modules, error) // brick switches (item_237); nil gates nothing
+	Home       string                   // CROW_HOME, passed to brick action scripts
+	Engine     string                   // CROW_ENGINE, holds the engine bin/
+	Token      func() string            // TCP login token (item_237); nil or empty turns it off
+	Logf       func(string, ...any)     // request log of non-GET /api calls (item_279); nil logs nothing
 	// OwnerTouch hears every non-GET /api call from Nest (the TCP listener): the owner is active (item_412).
 	OwnerTouch func(time.Time)
 	// NestBuild is the command that rebuilds Nest after a settings save (item_283); core
@@ -80,6 +80,7 @@ type Server struct {
 		data    map[string]any
 	}
 	ext   map[string]*ext
+	notes runNotes // ledger records of the runs, for the Sub line of a run row
 	order []string // every section, in response order
 	// opsLog is the ops state log under StateDir, nil without one.
 	opsLog *ops.Log

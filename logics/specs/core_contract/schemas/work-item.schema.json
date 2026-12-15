@@ -16,6 +16,7 @@
     "wait_s": {"type": "integer", "minimum": 0, "description": "Seconds a needs item has waited on the owner."},
     "resets_at": {"type": "string", "format": "date-time", "description": "When a sleeping item's usage limit resets."},
     "why": {"type": "string", "description": "What makes the state, in a few words."},
+    "sub": {"type": "string", "description": "What a run is about: the end state of its mission, else the first line of its prompt."},
     "mission": {"type": "string", "description": "Mission the work belongs to."},
     "source": {
       "type": "object",

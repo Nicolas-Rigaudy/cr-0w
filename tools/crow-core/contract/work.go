@@ -16,7 +16,9 @@ type WorkItem struct {
 	// ResetsAt is when a sleeping item's usage limit resets, RFC 3339.
 	ResetsAt string `json:"resets_at,omitempty"`
 	// Why says what makes the state, in a few words (waiting on a prompt, red pipeline).
-	Why     string     `json:"why,omitempty"`
+	Why string `json:"why,omitempty"`
+	// Sub says what a run is about: the end state of its mission, else the first line of its prompt.
+	Sub     string     `json:"sub,omitempty"`
 	Mission string     `json:"mission,omitempty"` // mission id when the work belongs to one
 	Source  WorkSource `json:"source"`
 }

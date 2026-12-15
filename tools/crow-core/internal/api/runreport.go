@@ -29,6 +29,10 @@ type ledgerRecord struct {
 	Account   string `json:"account"`
 	LogicsRef string `json:"logics_ref"`
 	Mission   string `json:"mission"`
+	// Model, PromptCopy and LinkedMission say what the run was asked (item_452).
+	Model         string `json:"model"`
+	PromptCopy    string `json:"prompt_copy"`
+	LinkedMission string `json:"linked_mission"`
 	// DiffStat comes from a later record with the same run id that crow-runs appends
 	// when the run ends.
 	DiffStat *contract.DiffStat `json:"diffstat"`
@@ -155,6 +159,13 @@ func (s *Server) dispatchReport(x ledgerRecord) contract.RunReport {
 				d.Branch = &b
 			}
 		}
+	}
+	d.Model, d.Prompt = x.Model, readPrompt(x.PromptCopy)
+	if d.Mission == nil {
+		d.Mission = ptr(x.LinkedMission)
+	}
+	if m := s.missionByID(first(x.Mission, x.LinkedMission)); m != nil {
+		d.EndState = m.EndState
 	}
 	if s.o.Script != nil {
 		if out, err := s.o.Script(nil, "crow-runs", "final", x.RunID); err == nil {

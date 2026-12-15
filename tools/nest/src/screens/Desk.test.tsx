@@ -3,7 +3,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { feed, type Snapshot } from '../data/feed'
 import { fixtureSource } from '../data/fixtures'
 import { DataContext } from '../data/useData'
-import { Desk } from './Desk'
+import { Desk, lastRunOf } from './Desk'
+import type { WorkItem } from '../data/work'
+import type { Mission } from '../data/types'
+import { itemRefs } from '../data/deskPanes'
 
 const snapshot = async (src: ReturnType<typeof fixtureSource>): Promise<Snapshot> => {
   const box: { s?: Snapshot } = {}
@@ -215,5 +218,31 @@ describe('Needs you MR line (item_312)', () => {
       expect(html).toMatch(/href="\/mrs\?mr=\w+&amp;tab=(review|threads|overview)"/)
       expect(html).not.toContain('Open MR')
     }
+  })
+})
+
+describe('Run rows say what the run is about (item_452)', () => {
+  it('shows the end state on the row sub line', async () => {
+    const src = fixtureSource()
+    const s = await snapshot(src)
+    at(1300, '')
+    const h = renderToStaticMarkup(<DataContext.Provider value={src}><Desk snap={s} refresh={refresh} /></DataContext.Provider>)
+    expect(h).toContain('Nightly build passes on the clean checkout')
+  })
+
+  it('names every item a prompt mentions once', () => {
+    expect(itemRefs('Build item_452, then item_297 and item_452; see req_070')).toEqual(['item_452', 'item_297', 'req_070'])
+    expect(itemRefs(undefined)).toEqual([])
+  })
+
+  it('Open mission targets a run, or nothing when the mission has none', () => {
+    const w = (id: string, kind: WorkItem['kind'], since: string, mission = 'm1'): WorkItem =>
+      ({ id: `${kind}:${id}`, kind, project: 'p', state: 'done', title: id, since, mission, source: { section: 'dispatch', ref: id } })
+    const own = { id: 'm1', runs: [{ run: 'r-own' }] } as unknown as Mission
+    const linked = { id: 'm1', runs: [] } as unknown as Mission
+    expect(lastRunOf(own, w('x', 'mission', ''), [])).toBe('r-own')
+    expect(lastRunOf(linked, w('r1', 'run', ''), [])).toBe('r1')
+    expect(lastRunOf(linked, w('m1', 'mission', ''), [w('r1', 'run', '2026-01-01'), w('r2', 'run', '2026-01-02'), w('r3', 'run', '2026-01-03', 'm2')])).toBe('r2')
+    expect(lastRunOf(linked, w('m1', 'mission', ''), null)).toBeUndefined()
   })
 })

@@ -101,6 +101,9 @@ export const unitOfAgent = (p: Panes, a: Agent): WorkItem | undefined =>
 // The Logics ref a title or label names (item_226, task_033, req_070).
 export const itemRef = (s: string | null | undefined) => /\b(item|task|req)_\d+/.exec(s ?? '')?.[0]
 
+// Every Logics ref a text names, first seen first, at most six.
+export const itemRefs = (s: string | null | undefined) => [...new Set(Array.from((s ?? '').matchAll(/\b(?:item|task|req)_\d+/g), (m) => m[0]))].slice(0, 6)
+
 export const summaryOf = (p: Panes) => ({ needs: p.needs.length, moving: p.moving.length, idle: p.idle.length, queued: p.queued.length, done: p.done.length })
 
 // Text tag of a Desk row (design-system C-01): four caps letters and a state tone.

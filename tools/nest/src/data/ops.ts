@@ -42,6 +42,10 @@ export interface RunReport {
   item: string | null
   mission: string | null
   report: string
+  // What the run was asked; older cores omit them.
+  model?: string
+  prompt?: string
+  end_state?: string
   // Older cores omit it; null for live, mission and non-git runs.
   diffstat?: DiffStat | null
 }

@@ -1700,7 +1700,19 @@ def admit_or_queue(a, acct, argv=None):
     sys.exit(0)
 
 
+BARE_LABEL = re.compile(r"^(lane|run|job|task|test|tmp)?[-_ ]?[a-z]?\d*$", re.I)
+
+
+def bare_label_warning(a):
+    """A label like "lane-d2" with no end state says nothing on a Desk row: the warning text, else ''."""
+    if a.end_state or a.mission or a.logics or not BARE_LABEL.match(a.label or ""):
+        return ""
+    return f'crow: warning: label "{a.label}" says nothing about the run; add --end-state "what done looks like" (the Desk row shows it)'
+
+
 def dispatch(a):
+    if warn := bare_label_warning(a):
+        print(warn, file=sys.stderr)
     if a.continue_run:  # cdx only knows full run ids; `crow runs` prints the 8-char prefix
         a.continue_run = parent_run(a.continue_run).get("run_id") or a.continue_run
     if a.continue_run and parent_run(a.continue_run).get("isolated"):

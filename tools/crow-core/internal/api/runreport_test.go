@@ -66,3 +66,34 @@ func TestRunReport(t *testing.T) {
 		t.Errorf("ambiguous prefix: %d", code)
 	}
 }
+
+// A run says what it is about (item_452): its report carries the model, the prompt copy and
+// the end state of its mission; its work row carries the end state, else the first prompt line.
+func TestRunSaysWhatItIsAbout(t *testing.T) {
+	s, _ := newServer(t)
+	dir := t.TempDir()
+	prompt := filepath.Join(dir, "p.md")
+	writeFile(t, prompt, []byte("\nBuild the run rows.\nSecond line.\n"))
+	f, err := os.OpenFile(filepath.Join(s.o.StateDir, RunsLedger), os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.WriteString(`{"run_id":"aa11bb22cc33","project":"crow","label":"lane-x","started_at":"2026-01-01T07:00:00+00:00","model":"sonnet","prompt_copy":"` + prompt + `"}` + "\n")
+	f.Close()
+	code, d := runAnswer(t, s, "aa11bb")
+	if code != 200 || d.Model != "sonnet" || d.Prompt != "Build the run rows.\nSecond line." {
+		t.Fatalf("%d %+v", code, d)
+	}
+	items := []contract.WorkItem{
+		{Kind: contract.WorkRun, Mission: "m1", Source: contract.WorkSource{Ref: "aa11bb22cc33"}},
+		{Kind: contract.WorkRun, Source: contract.WorkSource{Ref: "aa11bb22cc33"}},
+		{Kind: contract.WorkRun, Source: contract.WorkSource{Ref: "unknown"}},
+		{Kind: contract.WorkSession, Mission: "m1"},
+	}
+	s.withSubs(items, []contract.Mission{{ID: "m1", EndState: "Rows say the end state."}})
+	got := []string{items[0].Sub, items[1].Sub, items[2].Sub, items[3].Sub}
+	want := []string{"Rows say the end state.", "Build the run rows.", "", ""}
+	if !slices.Equal(got, want) {
+		t.Errorf("subs %q, want %q", got, want)
+	}
+}
