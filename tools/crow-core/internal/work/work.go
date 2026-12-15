@@ -572,9 +572,9 @@ func (b *builder) mr(m map[string]any) contract.WorkItem {
 		it.State, it.Why = "needs", "review asked"
 		it.WaitS = secs(int64(b.age(first(str(m, "created"), str(m, "updated"))) / time.Second))
 	case mine && str(m, "pipeline") == "failed":
-		it.State, it.Why = "failed", "red pipeline"
+		it.State, it.Why = "failed", pipelineWhy(m)
 	case mine && open > 0:
-		it.State, it.Why = "needs", fmt.Sprintf("%d open threads", open)
+		it.State, it.Why = "needs", threadsWhy(open)
 		it.WaitS = secs(int64(b.age(str(m, "updated")) / time.Second))
 	case str(m, "pipeline") == "running":
 		it.State, it.Why = "working", "pipeline running"
@@ -594,6 +594,25 @@ func (b *builder) mr(m map[string]any) contract.WorkItem {
 		it.Mission = b.onBranch(it.Project, str(m, "branch"))
 	}
 	return it
+}
+
+// pipelineWhy names the first failed job of a red pipeline (crow-mrs jobs), a job allowed to fail skipped.
+func pipelineWhy(m map[string]any) string {
+	jobs, _ := m["jobs"].([]any)
+	for _, j := range jobs {
+		job, _ := j.(map[string]any)
+		if allowed, _ := job["allowed"].(bool); str(job, "state") == "failed" && !allowed && str(job, "name") != "" {
+			return "pipeline failed: " + str(job, "name")
+		}
+	}
+	return "pipeline failed"
+}
+
+func threadsWhy(n int) string {
+	if n == 1 {
+		return "1 thread open"
+	}
+	return fmt.Sprintf("%d threads open", n)
 }
 
 // finishedState maps a finished dispatch run status (crow-runs run_state).

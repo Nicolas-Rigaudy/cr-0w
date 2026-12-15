@@ -21,7 +21,7 @@ describe('Desk work list (item_204 option A)', () => {
     expect(html.match(/class="wrail"/g)).toHaveLength(1)
     expect(html).not.toContain('<b>Docs</b>')
     expect(html).toContain('<b>night job</b>')
-    expect(html).toContain('<span class="c-f">red pipeline</span>')
+    expect(html).toContain('<span class="c-f">pipeline failed: test</span>')
   })
 
   it('says so when nothing is on the desk', () => {

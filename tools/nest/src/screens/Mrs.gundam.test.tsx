@@ -50,7 +50,7 @@ describe('MRs in gundam (item_304, design-system/mrs)', () => {
     expect(h).toContain('data-tone="w">RUN')
     expect(h).toContain('data-tone="d">MRGD')
     expect(h).toContain('data-tone="x">BRCH')
-    expect(h).toContain('api, CI failed, 2 open threads')
+    expect(h).toContain('api, pipeline failed: test, 2 threads open')
     expect(h).toContain('api, waiting on review')
     expect(h).toContain('Open MR')
     expect(h).not.toContain('!245')

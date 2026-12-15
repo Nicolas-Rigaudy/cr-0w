@@ -79,7 +79,7 @@ describe('desk row tags (item_304)', () => {
     expect(t('session:1', 'needs', 'asks AskUserQuestion')).toEqual({ tag: 'ASK', tone: 'n' })
     expect(t('session:1', 'needs', 'asks Bash')).toEqual({ tag: 'BASH', tone: 'n' })
     expect(t('mission:m', 'needs', 'choice')).toEqual({ tag: 'PICK', tone: 'n' })
-    expect(t('mr:1', 'needs', '2 open threads')).toEqual({ tag: 'REVW', tone: 't' })
+    expect(t('mr:1', 'needs', '2 threads open')).toEqual({ tag: 'REVW', tone: 't' })
     expect(t('session:1', 'working').tag).toBe('LIVE')
     expect(t('run:a', 'working').tag).toBe('RUN')
     expect(t('parked:c', 'sleeping')).toEqual({ tag: 'HOLD', tone: 'q' })
@@ -92,7 +92,7 @@ describe('desk row tags (item_304)', () => {
 
 describe('needs you MR line (item_312)', () => {
   const mr = (ref: string, state: WorkItem['state'], why: string) => w(`mr:${ref}`, state, { title: `${ref} Some title`, why, source: { section: 'mrs', ref: `https://forge/${ref}` } })
-  const items = [w('session:1', 'needs'), mr('!245', 'needs', 'review asked'), mr('!251', 'needs', '2 open threads'), mr('!253', 'needs', 'review asked'), mr('#9', 'failed', 'red pipeline')]
+  const items = [w('session:1', 'needs'), mr('!245', 'needs', 'review asked'), mr('!251', 'needs', '2 threads open'), mr('!253', 'needs', 'review asked'), mr('#9', 'failed', 'pipeline failed: test')]
 
   it('sums the MRs by what they wait on, each ref linking to its tab', () => {
     expect(mrSummaryOf(items)).toEqual({
@@ -112,8 +112,8 @@ describe('needs you MR line (item_312)', () => {
   })
 
   it('shows a red pipeline as its own failed row, never in the need-you line, even with open threads (item_382)', () => {
-    const red = mr('!263', 'failed', 'red pipeline')
-    const p = panesOf([red, mr('!251', 'needs', '3 open threads')], [], [])
+    const red = mr('!263', 'failed', 'pipeline failed: test')
+    const p = panesOf([red, mr('!251', 'needs', '3 threads open')], [], [])
     expect(flatOf(p, false).map((x) => x.id)).toEqual(['mr:!263'])
     expect(deskTag(red)).toEqual({ tag: 'PIPE', tone: 'f' })
     expect(mrSummaryOf(p.needs)?.groups.flatMap((g) => g.links.map((l) => l.ref))).toEqual(['!251'])

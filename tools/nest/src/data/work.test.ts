@@ -58,7 +58,7 @@ describe('work feed (item_204)', () => {
 
   it('shows an own MR with a red pipeline as failed', async () => {
     const w = workOf((await snapshot()).sections.work)!
-    const mr = w.find((x) => x.kind === 'mr' && x.why === 'red pipeline')!
+    const mr = w.find((x) => x.kind === 'mr' && x.why === 'pipeline failed: test')!
     expect(mr.state).toBe('failed')
     expect(deskWork(w).find((g) => g.item.id === mr.id)).toBeDefined()
   })

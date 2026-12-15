@@ -7,7 +7,8 @@ import type { SectionBody } from './types'
 export type Pipeline = 'passed' | 'failed' | 'running' | 'none'
 export type MrRole = 'AUTHOR' | 'REVIEWER' | 'ASSIGNEE' | ''
 
-export interface MrJob { name: string; state: Pipeline | 'skipped' | 'manual'; duration?: string }
+// One pipeline job (crow-mrs jobs): allowed marks a job that may fail, reason the forge's failure reason.
+export interface MrJob { name: string; state: Pipeline | 'skipped' | 'manual'; duration?: string; stage?: string; allowed?: boolean; reason?: string }
 export interface MrReply { author: string; at: string; body: string }
 export interface MrThread {
   id?: string; path?: string; line?: number; author: string; at: string; body: string; resolved: boolean
@@ -40,12 +41,13 @@ export interface Mr {
   url: string
   threads_open: number
   threads_resolved: number
-  // Not in crow-mrs yet.
-  approvals?: { given: number; required: number }
-  reviewers?: string[]
+  // Pipeline details (crow-mrs, item_383): the head pipeline id (GitLab), its jobs and the first failure line.
   pipeline_id?: number
   jobs?: MrJob[]
   failure?: string
+  // Not in crow-mrs yet.
+  approvals?: { given: number; required: number }
+  reviewers?: string[]
   threads?: MrThread[]
   merged_at?: string
   // A peer review ended on this head (crow-review-run act): out of To review until the author pushes.
@@ -166,10 +168,20 @@ export function mrsTag(m: Mr): { tag: string; tone: MrTone } {
 export const JOB_TAG: Record<MrJob['state'], string> = { passed: 'PASS', failed: 'FAIL', running: 'RUN', none: 'NEXT', skipped: 'SKIP', manual: 'HOLD' }
 
 const CI_SAY: Record<Pipeline, string> = { passed: 'CI passed', failed: 'CI failed', running: 'CI running', none: '' }
+// The first failed job that may not fail, from the live jobs.
+export const failedJob = (m: Mr) => m.jobs?.find((j) => j.state === 'failed' && !j.allowed)?.name ?? ''
+// Why an MR needs the owner (item_383): the red pipeline and its job, then the open threads.
+export function mrReason(m: Mr): string[] {
+  const out: string[] = []
+  if (m.pipeline === 'failed') out.push(failedJob(m) ? `pipeline failed: ${failedJob(m)}` : 'pipeline failed')
+  if (m.threads_open) out.push(`${m.threads_open} thread${m.threads_open > 1 ? 's' : ''} open`)
+  return out
+}
 // The row sub line: project, then the author on review rows, then what holds the MR.
 export function mrSub(m: Mr, merged?: string): string {
   if (m.merged_at) return [m.name, merged && `merged ${merged}`].filter(Boolean).join(', ')
-  const threads = m.threads_open ? `${m.threads_open} open thread${m.threads_open > 1 ? 's' : ''}` : ''
+  const threads = m.threads_open ? `${m.threads_open} thread${m.threads_open > 1 ? 's' : ''} open` : ''
+  if (needsYou(m)) return [m.name, m.draft && 'draft', ...mrReason(m)].filter(Boolean).join(', ')
   if (m.role !== 'AUTHOR' && m.rereview && !m.reviewed) return [m.name, m.author, 'pushed since your review', threads].filter(Boolean).join(', ')
   if (m.role !== 'AUTHOR' && m.reviewed) return [m.name, m.author, m.reviewed.as === 'approved' ? 'approved' : 'waiting on the author'].join(', ')
   if (m.role !== 'AUTHOR') return [m.name, m.author, m.draft ? 'draft' : CI_SAY[m.pipeline], threads].filter(Boolean).join(', ')
@@ -193,7 +205,7 @@ export function whereOf(m: Mr, hm: (iso: string) => string): MrWhere {
   }
   const steps = MINE_STEPS
   if (m.draft) return { steps, at: 0, say: 'Draft. Mark it ready to ask for a review.', you: true }
-  if (m.pipeline === 'failed') return { steps, at: 1, say: 'CI failed. Fix it before review.', you: true }
+  if (m.pipeline === 'failed') return { steps, at: 1, say: `CI failed${failedJob(m) ? ` on ${failedJob(m)}` : ''}. Fix it before review.`, you: true }
   if (m.pipeline === 'running') return { steps, at: 1, say: 'CI is running.', you: false }
   if (m.threads_open) return { steps, at: 3, say: `${m.threads_open} open thread${m.threads_open > 1 ? 's' : ''} to answer.`, you: true }
   if (m.approvals && m.approvals.required && m.approvals.given >= m.approvals.required) return { steps, at: 4, say: 'Approved. Ready to merge.', you: true }

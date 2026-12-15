@@ -1,0 +1,45 @@
+{
+ "project": "demo",
+ "name": "demo-service",
+ "scope": "",
+ "forge": "gitlab",
+ "repo": "grp/demo-service",
+ "number": 5,
+ "ref": "!5",
+ "title": "typed ids",
+ "author": "me",
+ "role": "AUTHOR",
+ "draft": false,
+ "pipeline": "failed",
+ "updated": "2026-10-29T10:00:00Z",
+ "created": "2026-10-28T10:00:00Z",
+ "branch": "feat/ids",
+ "target": "main",
+ "url": "https://x/5",
+ "head": "",
+ "threads_open": 1,
+ "threads_resolved": 1,
+ "jobs": [
+  {
+   "name": "build",
+   "stage": "build",
+   "state": "passed",
+   "duration": "0:30"
+  },
+  {
+   "name": "lint",
+   "stage": "check",
+   "state": "failed",
+   "allowed": true
+  },
+  {
+   "name": "test",
+   "stage": "test",
+   "state": "failed",
+   "duration": "1:15",
+   "reason": "script_failure"
+  }
+ ],
+ "failure": "test (test): script failure",
+ "pipeline_id": 880
+}
