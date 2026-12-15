@@ -204,6 +204,33 @@ def test_send_to_a_live_child_records_the_message(tmp_path, monkeypatch):
     assert len(calls) == 1
 
 
+# item_449 AC2 + AC3: a session started from core is reachable by child_send, then turns ended with its launch.
+def test_a_session_started_from_core_takes_child_send_then_ends(tmp_path, monkeypatch):
+    monkeypatch.delenv("CROW_CDX", raising=False)
+    st, proc, calls = tmp_path / "state", tmp_path / "proc", []
+    env = {"CDX_PROFILES": str(tmp_path / "profiles")}
+    (tmp_path / "state" / "agents" / "launches").mkdir(parents=True)
+    kid = cc.add("session", "demo", "live session", account="acct", state=st, env={"CROW_PARENT": "butler"})
+    assert kid["parent"] == "butler"
+    (proc / "900").mkdir(parents=True)
+    (proc / "900" / "environ").write_bytes(f"CROW_CHILD_ID={kid['id']}\0CDX_AGENT_PID=777\0".encode())
+    (proc / "777").mkdir()
+    got = cc.refresh(st, proc=str(proc), env=env)["children"][kid["id"]]
+    assert (got["launch_pid"], got["live"]) == (777, True)
+
+    class Done:
+        returncode, stdout, stderr = 0, "{}", ""
+
+    def fake(cmd, input=None, **_):
+        calls.append((cmd, input))
+        return Done()
+    assert cc.send_to(kid["id"], "status?", "butler", state=st, run=fake)[0]
+    assert calls == [(["cdx", "send", "acct", "--pid", "777", "--from", "butler", "-", "--json"], "status?")]
+    (proc / "777").rmdir()
+    got = cc.refresh(st, proc=str(proc), env=env)["children"][kid["id"]]
+    assert (got["state"], got["live"]) == ("ended", False)
+
+
 def test_cli_send_refuses_an_unknown_child(hub):
     r = run(hub, "crow-children", "send", "--id", "nope", "--text", "hi", "--from", "butler", "--json")
     assert r.returncode == 1
