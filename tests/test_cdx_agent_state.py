@@ -66,7 +66,7 @@ def fake_proc(tmp_path, pid, launcher, account="main"):
 
 def collect(monkeypatch, tmp_path, procs):
     monkeypatch.setattr(cr, "agent_procs", lambda: procs)
-    monkeypatch.setattr(cr.crow_term, "tmux_sessions_by_pid", lambda: {})
+    monkeypatch.setattr(cr.crow_term, "tmux_sessions_by_pid", dict)
     monkeypatch.setattr(cr.crow_term, "tmux_session_for", lambda pid, panes: None)
     monkeypatch.setattr(cr.crow_lib, "pending_prompt", lambda pid, meta: None)
     return {a["pid"]: a for a in cr.collect()["agents"]}
@@ -94,7 +94,7 @@ def test_without_record_the_proc_guess_stays(monkeypatch, tmp_path, profiles):
 def test_open_prompt_beats_cdx_done(monkeypatch, tmp_path, profiles):
     record(profiles, "main", 500, "done")
     monkeypatch.setattr(cr, "agent_procs", lambda: [fake_proc(tmp_path, 903, 500)])
-    monkeypatch.setattr(cr.crow_term, "tmux_sessions_by_pid", lambda: {})
+    monkeypatch.setattr(cr.crow_term, "tmux_sessions_by_pid", dict)
     monkeypatch.setattr(cr.crow_term, "tmux_session_for", lambda pid, panes: None)
     monkeypatch.setattr(cr.crow_lib, "pending_prompt", lambda pid, meta: {"tool": "Bash"})
     assert cr.collect()["agents"][0]["state"] == "waiting"
