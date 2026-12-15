@@ -94,10 +94,11 @@ export interface InboxItem {
   mission: string
   kind: string
   project: string
-  type: 'choice' | 'approval' | 'review' | 'fyi' | 'needs-input'
+  type: 'choice' | 'approval' | 'review' | 'fyi' | 'needs-input' | 'followup'
   // ask: a crow ask from any session (item_348), id "ask/<ask id>", no mission.
   // signal: a background run's blocked, question or warning line (item_336), id "signal:<run>:<n>".
-  source: 'plan' | 'report' | 'mockup' | 'questions' | 'ask' | 'afk' | 'signal'
+  // followup: a waiting item of crow-pending (item_238), id "followup:<source>:<id>", no verb.
+  source: 'plan' | 'report' | 'mockup' | 'questions' | 'ask' | 'afk' | 'signal' | 'followup'
   version: number
   file: string
   ask: string
@@ -109,6 +110,18 @@ export interface InboxItem {
   answered: string | null
   // The first decision of a crow-compare spec among the artifacts (item_211).
   compare?: Compare
+  // Set on a followup row: who it waits on, the due date, the source line.
+  followup?: Followup
+}
+
+export interface Followup {
+  who: string
+  expected: string | null
+  due: string | null
+  overdue_days: number | null
+  since: string
+  origin: string
+  answer: string
 }
 
 export interface Compare {

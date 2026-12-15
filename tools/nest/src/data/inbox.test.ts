@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { feed, type Snapshot } from './feed'
 import { fixtureSource } from './fixtures'
-import { answerOf, docsOf, inboxBadge, inboxTag, readingText, toAnswer, type AnswerRow } from './inbox'
+import { answerOf, docsOf, followupTag, followupWhen, inboxBadge, inboxTag, readingText, toAnswer, waitingOn, type AnswerRow } from './inbox'
+import { openInbox } from './state'
 import type { Mail } from './live'
 import { scopeSnapshot } from './scope'
 import type { InboxItem } from './types'
@@ -175,5 +176,27 @@ describe('docsOf / readingText (item_354)', () => {
   })
   it('drops the crow block and collapses blank runs', () => {
     expect(readingText('# T\n\n\n\nbody\n```crow\n{"q":1}\n```\nend')).toBe('# T\n\nbody\nend')
+  })
+})
+
+// item_238: follow-ups from crow-pending wait on someone else, most overdue first.
+describe('follow-ups', () => {
+  const fu = (id: string, overdue: number | null, due: string | null, extra: Partial<InboxItem> = {}) =>
+    ask(id, '2026-12-01T00:00:00+01:00', {
+      type: 'followup', source: 'followup', mission: '', verbs: [],
+      followup: { who: 'Alex', expected: null, due, overdue_days: overdue, since: '2026-12-01', origin: 'threads:9', answer: 'edit or remove the source line' },
+      ...extra,
+    } as Partial<InboxItem>)
+  const rows = [fu('followup:threads:a', 14, '2026-12-01'), ask('q', '2026-12-15T10:00:00Z'), fu('followup:threads:b', null, '2026-12-20'), fu('followup:threads:c', null, null)]
+
+  it('never waits in To answer, the badge or the open asks', () => {
+    expect(toAnswer(rows, null, []).map((r) => r.key)).toEqual(['q:q'])
+    expect(openInbox(rows).map((r) => r.id)).toEqual(['q'])
+  })
+  it('keeps core order and says when each is due', () => {
+    expect(waitingOn(rows).map((r) => r.id)).toEqual(['followup:threads:a', 'followup:threads:b', 'followup:threads:c'])
+    expect(waitingOn(rows).map(followupWhen)).toEqual(['14 days late', 'due 2026-12-20', 'since 2026-12-01'])
+    expect(followupTag(rows[0])).toEqual({ tag: 'WAIT', tone: 'n' })
+    expect(followupTag(rows[2])).toEqual({ tag: 'WAIT', tone: 'q' })
   })
 })

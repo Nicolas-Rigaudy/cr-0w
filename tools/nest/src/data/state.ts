@@ -40,8 +40,9 @@ export function countByState(missions: Mission[], inbox: InboxItem[]) {
   return counts
 }
 
+// Open rows the owner answers. Follow-ups wait on someone else (item_238) and stay out.
 export function openInbox(inbox: InboxItem[]) {
-  return inbox.filter((r) => r.state === 'open')
+  return inbox.filter((r) => r.state === 'open' && r.source !== 'followup')
 }
 
 // The running mission a live run belongs to. Stopping such a run goes through the mission

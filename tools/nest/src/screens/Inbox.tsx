@@ -1,6 +1,6 @@
 import { createContext, Fragment, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ApiError } from '../data/api'
-import { answerOf, askDesignOf, designOf, docsOf, doneToday, readingText, type RowDoc, inboxTag, isAskBoards, isAskFigures, images, isDesign, kindOf, kindWord, KINDS, type AnswerRow, type InboxKind } from '../data/inbox'
+import { answerOf, askDesignOf, designOf, docsOf, doneToday, followupTag, followupWhen, readingText, waitingOn, type RowDoc, inboxTag, isAskBoards, isAskFigures, images, isDesign, kindOf, kindWord, KINDS, type AnswerRow, type InboxKind } from '../data/inbox'
 import { dispatchOf, type Agent, type AskAnswer, type LiveReply, type Mail, type MailThread } from '../data/live'
 import { promptOf, useMarkAnswered } from '../data/answered'
 import { agentOf } from '../data/deskPanes'
@@ -191,7 +191,9 @@ function useInbox(raw: Snapshot, refresh: () => Promise<void>) {
   const done = filter === 'all' ? doneToday(inbox, snap.now) : []
   // An answered crow ask stays readable (item_381): its done row opens it, read only.
   const decided: AnswerRow[] = done.filter((r) => r.source === 'ask').map((r) => ({ key: `q:${r.id}`, kind: 'ask', at: r.answered!, item: r }))
-  const count = (k: InboxKind) => rows.filter((r) => kindOf(r) === k).length
+  // Follow-ups wait on someone else (item_238): their own list, most overdue first.
+  const waiting = waitingOn(inbox)
+  const count = (k: InboxKind) => k === 'followup' ? waiting.length : rows.filter((r) => kindOf(r) === k).length
   const [sel, setSelRaw] = useState<string | undefined>(linked ?? shown[0]?.key)
   const picked = shown.find((r) => r.key === sel) ?? decided.find((r) => r.key === sel) ?? shown[0]
   const q = picked?.kind === 'ask' ? picked.item : undefined
@@ -283,7 +285,7 @@ function useInbox(raw: Snapshot, refresh: () => Promise<void>) {
     ask: (ag: Agent, answers: AskAnswer[]) => reply(ag, (id) => act.ask(ag.pid, id, answers)),
   }
   const said = picked?.kind === 'mail' ? ua.error(mailId(picked.item.id)) : ''
-  return { said, prompt, filter, setFilter, rows, shown, done, decided, boards, pick, count, sel: picked?.key, setSel, picked, q, a, design, opts, chosen, setChoice, cardMode, cards, answer, review, docMode, docRoute, cm, docSend, open, setOpen, step, missions, line, hide, flag, mail, sheet, setSheet }
+  return { said, prompt, filter, setFilter, rows, shown, waiting, done, decided, boards, pick, count, sel: picked?.key, setSel, picked, q, a, design, opts, chosen, setChoice, cardMode, cards, answer, review, docMode, docRoute, cm, docSend, open, setOpen, step, missions, line, hide, flag, mail, sheet, setSheet }
 }
 type I = ReturnType<typeof useInbox>
 
@@ -304,6 +306,20 @@ function Row({ i, r }: { i: I; r: AnswerRow }) {
       <span className="t"><b>{l.title}</b><span>{g ? joined(gSub(r, l)) : l.sub.join(' · ')}</span></span>
       {l.at && <span className="tm num">{l.at}</span>}
     </button>
+  )
+}
+
+// A follow-up (item_238) only lists: it is settled by editing its source line.
+function WaitRow({ r }: { r: InboxItem }) {
+  const g = useContext(Gd)
+  const when = followupWhen(r)
+  const sub = [r.project, ...(r.followup?.expected ? [`expects ${r.followup.expected}`] : []), ...(r.followup ? [r.followup.origin] : [])].filter(Boolean)
+  return (
+    <div className="irow wait" data-id={r.id} title={r.followup?.answer}>
+      <span className="ic k-followup" {...(g ? tagOf(followupTag(r)) : {})}><Icon k="followup" /></span>
+      <span className="t"><b>{r.ask}</b><span>{g ? joined(sub) : sub.join(' · ')}</span></span>
+      {when && <span className="tm num">{when}</span>}
+    </div>
   )
 }
 
@@ -337,8 +353,9 @@ function List({ i }: { i: I }) {
       </div>
       {show('followup') && (
         <>
-          <div className="grp c-q"><span>Waiting on others</span><span className="num">0</span></div>
-          <div className="sm empty">No follow-up tracked yet.</div>
+          <div className="grp c-q"><span>Waiting on others</span><span className="num">{i.waiting.length}</span></div>
+          <div className="alist">{i.waiting.map((r) => <WaitRow key={r.id} r={r} />)}</div>
+          {i.waiting.length === 0 && <div className="sm empty">No follow-up tracked yet.</div>}
         </>
       )}
       {i.done.length > 0 && (
@@ -1022,7 +1039,12 @@ function GList({ i }: { i: I }) {
           {i.shown.length === 0 && <div className="sm empty">Nothing to answer.</div>}
         </div>
       </Plate>
-      {show('followup') && <Plate title="Waiting on others" n={0} pc="I-02"><div className="sm empty">No follow-up tracked yet.</div></Plate>}
+      {show('followup') && (
+        <Plate title="Waiting on others" n={i.waiting.length} pc="I-02" side="Most overdue first">
+          <div className="alist">{i.waiting.map((r) => <WaitRow key={r.id} r={r} />)}</div>
+          {i.waiting.length === 0 && <div className="sm empty">No follow-up tracked yet.</div>}
+        </Plate>
+      )}
       {i.done.length > 0 && (
         <Plate title="Done today" n={i.done.length} pc="I-03"><div className="alist">{i.done.map((r) => <DoneRow key={r.id} i={i} r={r} />)}</div></Plate>
       )}
