@@ -14,6 +14,7 @@ scripts:
   - crow-check
   - crow-agent-guard
   - crow_approval.py
+  - crow_cdx_launch.py
   - crow-cdx-second
   - crow-ctx
   - crow-dealwatch

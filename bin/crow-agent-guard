@@ -7,7 +7,8 @@
 
 The hook asks the owner before a push, merge, int/prod infra change, mail or Teams send whose latest
 instruction is a labelled agent message (`cdx send --from`, see crow_approval). It prints nothing
-otherwise, so the session's own permission rules decide. The hub's crow-hub-guard runs the same check;
+otherwise, so the session's own permission rules decide. A raw cdx launch (`cdx run`, `cdx <account>`)
+is denied: agents start more work through `crow dispatch` or `crow handoff` (crow_cdx_launch, item_432). The hub's crow-hub-guard runs the same check;
 this one covers repo sessions, background runs and auto or bypass modes, from the profile settings.
 
 install backs up settings.json (settings.json.bak-agent-guard) before the first change and is idempotent.
@@ -22,6 +23,7 @@ from pathlib import Path
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, HERE)
 import crow_approval  # noqa: E402
+import crow_cdx_launch  # noqa: E402
 import crow_lib  # noqa: E402
 
 MATCHER = "Bash|mcp__.*([Mm]ail|[Oo]utlook|[Tt]eams|m365).*"
@@ -36,6 +38,10 @@ def hook(raw):
         return None
     if not isinstance(event, dict) or event.get("hook_event_name") not in (None, "PreToolUse"):
         return None
+    raw_cdx = crow_cdx_launch.decide(event)
+    if raw_cdx:
+        return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
+                                       "permissionDecisionReason": raw_cdx}}
     asked = crow_approval.agent_approval(event)
     if not asked:
         return None

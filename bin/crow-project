@@ -24,6 +24,7 @@ import yaml
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import crow_approval  # noqa: E402
+import crow_cdx_launch  # noqa: E402
 import crow_lib  # noqa: E402
 HOME = Path(crow_lib.data_home())
 REG = yaml.safe_load(open(HOME / "local/projects.yaml"))
@@ -248,6 +249,7 @@ def handoff(p, task, end_state, context, logics="", now=None):
     else:
         hub.append("Done means landed: merge the branch into main (and push) before closing the Logics doc; "
                    "a doc closed on an unmerged branch makes the hub build the work again.")
+    hub.append(crow_cdx_launch.RULE)
     hub.append(crow_approval.RULE)
     if p.get("scope") == "work":
         hub.append("Work repo: show each change before committing, ask before every push, never merge.")

@@ -1101,14 +1101,17 @@ def prefs_rule(home=None):
 
 def run_brief(kind, text):
     """The prompt a run gets: the brief, the kind's stop-and-report footer (kinds with a call_cap),
-    the owner-prefs line (item_422) and the agent-message rule (every kind, item_333)."""
+    the owner-prefs line (item_422), the starting-more-work rule (item_432) and the agent-message rule
+    (every kind, item_333)."""
     import crow_approval
+    import crow_cdx_launch
     cap = RUN_KINDS.get(kind, {}).get("call_cap")
     cap = int(os.environ.get(f"CROW_{kind.upper()}_CALL_CAP") or 0) or cap  # AFK nights raise it
     footer = RUN_FOOTER.format(cap=cap) if cap else "\n\n---\n"
     landing = "" if kind in ("review", "retro") else LANDING_RULE + "\n"  # read-only kinds land nothing
     signal = SIGNAL_RULE.format(bin=os.path.join(_ENGINE_BIN, "crow-signal")) + "\n"
-    return text.rstrip() + footer + landing + signal + prefs_rule() + crow_approval.RULE + "\n"
+    return (text.rstrip() + footer + landing + signal + prefs_rule() + crow_cdx_launch.RULE + "\n"
+            + crow_approval.RULE + "\n")
 
 
 def transcript_tokens(path):

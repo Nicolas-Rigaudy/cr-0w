@@ -7,7 +7,8 @@ A run does its usual work alone. This hook denies the shared risky list (share/r
 crow_risky): push, merge, forge and HTTP writes, mail, Teams, Jira, infra, destructive git, MCP writes,
 file writes outside the write roots (the run's worktree, its write folders, the hub, the vault crow folder)
 and removals outside the rm roots (the worktree and its write folders). A local git merge in a
-personal-scope repo stays allowed: runs land their own work on main there. It prints nothing otherwise.
+personal-scope repo stays allowed: runs land their own work on main there. A raw cdx launch
+is denied: child work goes through `crow dispatch` (crow_cdx_launch, item_432). It prints nothing otherwise.
 The run's settings also carry the list as deny rules; this hook catches the forms a prefix rule misses.
 """
 import argparse
@@ -17,6 +18,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import crow_cdx_launch  # noqa: E402
 import crow_risky  # noqa: E402
 
 FORGE_MERGE = re.compile(r"\bgh\s+pr\s+merge\b|\bglab\s+mr\s+merge\b")
@@ -33,6 +35,9 @@ def personal_merge(event, projects=None):
 
 def decide(event, write_roots, rm_roots, projects=None):
     """(decision, reason) or None."""
+    raw_cdx = crow_cdx_launch.decide(event)
+    if raw_cdx:
+        return "deny", raw_cdx
     tool, inp = event.get("tool_name") or "", event.get("tool_input") or {}
     got = crow_risky.action(tool, inp, event.get("cwd") or os.getcwd(), write_roots or None, rm_roots or None)
     if not got or (got == "merge" and personal_merge(event, projects)):
