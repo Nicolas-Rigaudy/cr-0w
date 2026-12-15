@@ -80,7 +80,8 @@ with open(os.environ["FAKE_LOG"], "a") as f:
     f.write(json.dumps({"argv": argv, "account": os.environ.get("CROW_ACCOUNT"),
                         "session": os.environ.get("CROW_SESSION_ACCOUNT"),
                         "child": os.environ.get("CROW_CHILD_ID"),
-                        "child_parent": os.environ.get("CROW_CHILD_PARENT")}) + "\n")
+                        "child_parent": os.environ.get("CROW_CHILD_PARENT"),
+                        "model": os.environ.get("ANTHROPIC_MODEL")}) + "\n")
 state = json.load(open(os.environ["FAKE_STATE"]))
 if argv[:1] == ["status"]:
     print(json.dumps({"rows": state["rows"]}))
@@ -163,6 +164,43 @@ def test_handoff_passes_task_and_end_state_to_cdx(hub, fake):
     task = argv[argv.index("--task") + 1]
     assert task.startswith("fix it\n\nHand-off from the crow hub") and "End state:" not in task
     assert argv[argv.index("--end-state") + 1] == "show the diff"
+
+
+# item_434 AC1: a hand-off launches on its role's default model, exact id, and says so; --model wins.
+@pytest.mark.parametrize("task,model,role", [
+    ("fix the crash in the sync loop", "claude-opus-5-5", "builder"),
+    ("rename the old flag in the config", "claude-sonnet-5-5", "builder"),
+    ("redesign the settings page", "claude-opus-5-5", "designer"),
+])
+def test_handoff_passes_the_role_default_model(hub, fake, task, model, role):
+    env, set_state, launches = fake
+    set_state([row("main"), row("spare")])
+    r = run(hub, "crow", "handoff", "demo", "--task", task, "--end-state", "show the diff", env=env)
+    assert r.returncode == 0, r.stderr
+    assert f"hand-off as {role} on {model}" in r.stderr
+    (call,) = launches()
+    assert call["model"] == model
+
+
+def test_handoff_model_flag_overrides_the_role_default(hub, fake):
+    env, set_state, launches = fake
+    set_state([row("main"), row("spare")])
+    r = run(hub, "crow", "handoff", "--model", "claude-haiku-5-5", "demo", "--task", "fix the crash",
+            "--end-state", "show the diff", env=env)
+    assert r.returncode == 0, r.stderr
+    assert "role default" not in r.stderr
+    (call,) = launches()
+    assert call["model"] == "claude-haiku-5-5"
+
+
+def test_handoff_on_a_codex_account_keeps_its_own_model(hub, fake):
+    env, set_state, launches = fake
+    set_state([{**row("main"), "provider": "codex"}, row("spare")])
+    r = run(hub, "crow", "handoff", "--account", "main", "demo", "--task", "fix the crash",
+            "--end-state", "show the diff", env=env)
+    assert r.returncode == 0, r.stderr
+    (call,) = launches()
+    assert call["model"] is None
 
 
 # item_411 AC1: a hand-off appears in the children registry with its parent, task and end state,

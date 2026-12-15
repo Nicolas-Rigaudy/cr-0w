@@ -1,10 +1,10 @@
 ## item_434_model_per_role_in_routing - Model per role in routing, then measured
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Draft
+> Status: In progress
 > Understanding: 85%
 > Confidence: 80%
-> Progress: 0%
+> Progress: 10%
 > Complexity: Medium
 > Theme: workflow
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -48,3 +48,9 @@
 
 # Notes
 - Dependencies: After 4.
+
+# Executions
+| When | Runner | Run id | Title | State | PR | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-15T21:41:47.144360+00:00 | cdx | 4d21f3718a504d529604020018f3adf0 | item-434-model-per-role | running |  |  |
+

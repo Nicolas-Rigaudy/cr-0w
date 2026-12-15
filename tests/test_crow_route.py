@@ -25,21 +25,21 @@ READY_ITEM = """## item_900_add_a_flag - Add a flag
 def test_lookup_stays_inline():
     r = cr.decide("what is the status of the deck runs?", project="deck")
     assert r["route"] == cr.INLINE
-    assert r["line"] == "Route: inline in the hub: lookup."
+    assert r["line"] == "Route: inline in the hub, chief of staff on claude-opus-5-5: lookup."
 
 
 def test_design_change_in_a_repo_goes_to_a_supervised_session():
     r = cr.decide("redesign the inbox layout of the deck", project="deck")
     assert r["route"] == cr.SESSION
-    assert r["line"].startswith("Route: supervised session in deck (crow handoff): ")
+    assert r["line"].startswith("Route: supervised session in deck (crow handoff), designer on claude-opus-5-5: ")
     assert "back-and-forth" in r["why"]
 
 
 def test_ready_backlog_item_goes_to_a_background_run():
     r = cr.decide("build item_900", project="deck", ref="item_900", ref_status="Ready")
     assert r["route"] == cr.BACKGROUND
-    assert r["line"] == ("Route: background run in deck on item_900: item_900 is Ready, "
-                         "no owner decision or owner-gated action expected.")
+    assert r["line"] == ("Route: background run in deck on item_900, builder (kind task) on claude-opus-5-5: "
+                         "item_900 is Ready, no owner decision or owner-gated action expected.")
 
 
 def test_the_three_samples_get_three_routes_each_in_one_line():
@@ -144,7 +144,7 @@ def test_cli_prints_one_line_per_route(reg):
 def test_crow_route_subcommand(reg):
     r = run(reg, "crow", "route", "build item_900 in deck")
     assert r.returncode == 0, r.stderr
-    assert r.stdout.startswith("Route: background run in deck on item_900")
+    assert r.stdout.startswith("Route: background run in deck on item_900, builder (kind task) on claude-opus-5-5")
 
 
 def test_cli_refuses_an_unknown_project(reg):
@@ -220,7 +220,7 @@ def test_three_sample_asks_name_the_kind_and_the_reason(ask, kw, route, why):
 
 def test_mission_line_names_the_start_command():
     assert cr.decide("write a plan for the deck offline mode", project="deck")["line"].startswith(
-        "Route: mission in deck (crow mission new): ")
+        "Route: mission in deck (crow mission new), planner (kind plan) on claude-opus-5-5: ")
 
 
 def test_a_plan_that_needs_a_push_is_not_a_mission():
@@ -232,3 +232,55 @@ def test_outward_asks_lets_a_personal_repo_merge():
     assert cr.outward_asks(text) == ["merge"]
     assert cr.outward_asks(text, personal=True) == []
     assert cr.outward_asks("Merge to main, then push it to main.", personal=True) == ["push"]
+
+
+# --- item_434: the route line names the role and its default model ----------------------------------------
+
+@pytest.mark.parametrize("ask,kw,role,kind,model", [
+    ("what is open in deck?", {"project": "deck"}, cr.CHIEF, "", "claude-opus-5-5"),
+    ("build item_900", {"project": "deck", "ref": "item_900", "ref_status": "Ready"}, cr.BUILDER, "task",
+     "claude-opus-5-5"),
+    ("rename the export flag in item_900", {"project": "deck", "ref": "item_900", "ref_status": "Ready"},
+     cr.BUILDER, "mech", "claude-sonnet-5-5"),
+    ("debug why the flag crashes in item_900", {"project": "deck", "ref": "item_900", "ref_status": "Ready"},
+     cr.BUILDER, "task", "claude-opus-5-5"),
+    ("clean the stale worktrees", {"project": "deck", "runbook": "repo-tidy"}, cr.BUILDER, "task", "claude-opus-5-5"),
+    ("write a plan for the deck offline mode", {"project": "deck"}, cr.PLANNER, "plan", "claude-opus-5-5"),
+    ("research the options for the hub search", {}, cr.PLANNER, "research", "claude-opus-5-5"),
+    ("write a report on last month's runs", {}, cr.PLANNER, "write", "claude-sonnet-5-5"),
+    ("redesign the inbox layout of the deck", {"project": "deck"}, cr.DESIGNER, "", "claude-opus-5-5"),
+    ("address the review threads on the deck MR", {"project": "deck"}, cr.REVIEWER, "", "claude-opus-5-5"),
+    ("self-review the deck MR", {"project": "deck", "personal": True}, cr.REVIEWER, "", "claude-sonnet-5-5"),
+    ("self-review the deck MR", {"project": "deck"}, cr.REVIEWER, "", "claude-opus-5-5"),
+    ("wire the new endpoint in deck", {"project": "deck"}, cr.BUILDER, "", "claude-sonnet-5-5"),
+    ("fix the sync bug in deck", {"project": "deck"}, cr.BUILDER, "", "claude-opus-5-5"),
+])
+def test_route_names_the_role_and_its_model(ask, kw, role, kind, model):
+    r = cr.decide(ask, **kw)
+    assert (r["role"], r["kind"], r["model"]) == (role, kind, model)
+    assert f", {role}" in r["line"] and f" on {model}: " in r["line"]
+
+
+def test_background_models_come_from_the_dispatch_kinds():
+    import crow_lib
+    for kind in ("task", "mech", "review"):
+        assert cr.crow_lib.model_id(crow_lib.RUN_KINDS[kind]["model"]).startswith("claude-")
+    r = cr.role_model(cr.BACKGROUND, "rename the flag")
+    assert r["model_id"] == crow_lib.model_id(crow_lib.RUN_KINDS["mech"]["model"])
+
+
+def test_mission_models_match_the_kind_files():
+    import re
+    from pathlib import Path
+    kinds = Path(BIN).parent / "logics" / "specs" / "req_037_run_contract" / "kinds"
+    for kind, model in cr.MISSION_MODELS.items():
+        m = re.search(r"model:\s*(\w+)", (kinds / f"{kind}.yaml").read_text())
+        assert m and m.group(1) == model, kind
+
+
+def test_cli_route_flag_prints_the_model_for_handoff(reg):
+    r = run(reg, "crow-route", "--route", "session", "--project", "deck", "--", "rename the flag")
+    assert r.returncode == 0, r.stderr
+    assert r.stdout == "claude-sonnet-5-5\tbuilder\n"
+    r = run(reg, "crow-route", "--json", "redesign the deck review page")
+    assert json.loads(r.stdout)["model"] == "claude-opus-5-5"

@@ -2,6 +2,7 @@
 """Pick where the hub runs one ask and print the one line it states (item_344).
 
 Usage: crow-route [--project P] [--logics REF] [--runbook NAME] [--json] "<ask>"
+       crow-route --route session [--project P] [--account A] "<task>"   role default model, for crow handoff
 
 Routes: inline in the hub (lookup, small fix, hub-owned work), a supervised repo session
 (`crow handoff`: repo work with back-and-forth or owner decisions), a background run (`crow dispatch`:
@@ -9,6 +10,7 @@ a Ready Logics item or a runbook, no owner decision, no push, merge, mail, Teams
 mission (`crow mission new`: a plan, research or a report, answered from the Inbox over time).
 The project comes from --project or the registry names and aliases the ask mentions; the Logics
 ref from --logics or the first id in the ask, its status from the project's logics/ folder.
+The line names the role and its default model, the exact id the route passes (item_434, runbooks/agent-roles.md).
 Read only: it starts nothing. Rules: runbooks/hub-routing.md.
 """
 import argparse
@@ -62,9 +64,20 @@ def main(argv):
     ap.add_argument("--logics", default="")
     ap.add_argument("--runbook", default="")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--route", choices=(crow_route.INLINE, crow_route.SESSION, crow_route.BACKGROUND,
+                                        crow_route.MISSION),
+                    help="print only `<model id>\\t<role>` for this route (crow handoff); nothing for a Codex --account")
+    ap.add_argument("--account", default="", help="with --route: the account the route launches on")
     a = ap.parse_args(argv)
     ask = " ".join(a.ask)
     p = find_project(a.project, ask, projects())
+    personal = bool(p and p.get("scope") == "personal")
+    if a.route:
+        if a.account and crow_lib.provider_of(a.account) != "claude":
+            return  # Codex accounts keep their own default model
+        who = crow_route.role_model(a.route, ask, personal)
+        print(json.dumps(who) if a.json else f"{who['model_id']}\t{who['role']}")
+        return
     ref = crow_route.logics_ref(a.logics or ask)
     status, branch = "", ""
     if ref:
@@ -80,7 +93,7 @@ def main(argv):
                           or Path(crow_lib.data_home(), "local", "runbooks", a.runbook + ".md").is_file()):
         sys.exit(f"crow-route: no runbook {a.runbook!r} under runbooks/ or local/runbooks/")
     res = crow_route.decide(ask, project=p["name"] if p else "", hub=bool(p and is_hub(p)), ref=ref,
-                            ref_status=status, runbook=a.runbook, unlanded_branch=branch)
+                            ref_status=status, runbook=a.runbook, unlanded_branch=branch, personal=personal)
     print(json.dumps(res) if a.json else res["line"])
 
 
