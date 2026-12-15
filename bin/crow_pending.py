@@ -16,6 +16,7 @@ decision, draft, file, paused, note, settled, other.
 """
 import datetime as dt
 import hashlib
+import json
 import os
 import re
 import tempfile
@@ -339,6 +340,13 @@ def brief(cfg, threads=None, today=None, width=160):
             for d in docs if not d["purge"] for it in d["items"] if it["kind"] == "settled"]
     if done:
         out["done_to_log"] = done
+    try:
+        import crow_threads
+        last = json.loads(crow_threads.state_file().read_text())
+        out["reconcile"] = {"at": last.get("at"), "dropped": last.get("dropped", []),
+                            "proposed": last.get("proposed", [])}
+    except (OSError, ValueError):
+        pass
     if errors:
         out["errors"] = errors
     return out

@@ -379,35 +379,84 @@ def fix_run(run_id, state=None, home=None, run=subprocess.run, report=None):
 MAIN = ("main", "master")
 
 
-def tree_state(cwd):
-    """{branch, dirty, ahead} of a checkout; None when it is not a git tree."""
-    branch = _git(cwd, "branch", "--show-current")
-    if branch is None:
+def tree_state(cwd, branch=None):
+    """{branch, dirty, ahead, pushed} of a checkout; None when it is not a git tree.
+
+    `branch` is the child's recorded branch: it is judged instead of the checked-out one.
+    ahead counts commits not in the base (origin main when present). pushed: the branch exists on origin."""
+    cur = _git(cwd, "branch", "--show-current")
+    if cur is None:
         return None
+    branch = branch or cur
     dirty = bool(_git(cwd, "status", "--porcelain"))
-    ahead = 0
+    ahead, pushed = 0, False
     if branch and branch not in MAIN:
-        base = next((m for m in MAIN if _git(cwd, "rev-parse", "--verify", "-q", m)), None)
+        base = next((m for m in ("origin/main", "origin/master", *MAIN)
+                     if _git(cwd, "rev-parse", "--verify", "-q", m)), None)
         cherry = _git(cwd, "cherry", base, branch) if base else None
         ahead = sum(1 for ln in (cherry or "").splitlines() if ln.startswith("+"))
-    return {"branch": branch, "dirty": dirty, "ahead": ahead}
+        pushed = bool(_git(cwd, "rev-parse", "--verify", "-q", f"origin/{branch}"))
+    return {"branch": branch, "dirty": dirty, "ahead": ahead, "pushed": pushed}
 
 
-def threads_line(entry, st, today=None):
+def mr_of(cwd, branch, run=subprocess.run):
+    """(number, state) of the MR/PR whose source is `branch`, or None when none or no forge CLI answers."""
+    for cmd, key in ((["glab", "mr", "list", "--all", "--source-branch", branch, "-F", "json"], "iid"),
+                     (["gh", "pr", "list", "--state", "all", "--head", branch, "--json", "number,state"], "number")):
+        try:
+            r = run(cmd, capture_output=True, text=True, timeout=30, check=False, cwd=cwd)
+            rows = json.loads(r.stdout or "[]") if r.returncode == 0 else []
+        except (OSError, ValueError, subprocess.SubprocessError):
+            continue
+        if rows and isinstance(rows[0], dict) and rows[0].get(key):
+            return rows[0][key], str(rows[0].get("state") or "").lower()
+    return None
+
+
+def first_sentence(text, limit=160):
+    text = " ".join((text or "").split())
+    m = re.search(r"(?<=[.!?])\s", text)
+    text = text[:m.start()] if m else text
+    return text if len(text) <= limit else text[:limit - 1].rstrip() + "…"
+
+
+def threads_line(entry, st, today=None, mr=None):
     today = today or datetime.now().strftime("%Y-%m-%d")
     where = st["branch"] or "detached"
-    landed = "landed on main" if where in MAIN else f"{st['ahead']} commit(s) on {where}, not on main"
-    nxt = "close it" if where in MAIN else f"land {where}"
+    if where in MAIN:
+        landed, nxt = "landed on main", "close it"
+    elif mr and mr[1] == "merged":
+        landed, nxt = f"MR !{mr[0]} merged", "close it"
+    elif mr:
+        landed, nxt = f"pushed to MR !{mr[0]}, not merged", f"get MR !{mr[0]} reviewed and merged"
+    else:
+        pushed = ", pushed" if st.get("pushed") else ""
+        landed, nxt = f"{st['ahead']} commit(s) on {where}{pushed}, not on main", f"land {where}"
     end = f" (end state: {entry['end_state']})" if entry.get("end_state") else ""
-    return f"- [ ] {today} [{entry.get('project') or '-'}] {entry.get('task') or entry['id']}{end}: " \
+    return f"- [ ] {today} [{entry.get('project') or '-'}] {first_sentence(entry.get('task') or entry['id'])}{end}: " \
            f"child {entry['id']} reports done, {landed} → {nxt}"
+
+
+def file_under_crow(body, line):
+    """Insert `line` at the end of the `## Crow` section (added when missing)."""
+    lines = body.split("\n") if body else []
+    start = next((i for i, ln in enumerate(lines) if ln.strip().lower() == "## crow"), None)
+    if start is None:
+        base = body.rstrip("\n")
+        return (base + "\n\n" if base else "") + "## Crow\n" + line + "\n"
+    end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
+    at = end
+    while at > start + 1 and not lines[at - 1].strip():
+        at -= 1
+    lines.insert(at, line)
+    return "\n".join(lines) if body.endswith("\n") else "\n".join(lines) + "\n"
 
 
 def done(child_id, state=None, home=None, run=subprocess.run, threads=None):
     """Check a done report against the tree; file it in Open Threads, or reopen on dirty work."""
     entry = child(child_id, state)
     cwd = child_cwd(entry, home)
-    st = tree_state(cwd) if cwd and os.path.isdir(cwd) else None
+    st = tree_state(cwd, entry.get("branch")) if cwd and os.path.isdir(cwd) else None
     if st is None:
         return 1, {"child": child_id, "error": f"no git tree at {cwd or '?'}"}
     main_path = project_row(entry.get("project"), home).get("path") or cwd
@@ -424,11 +473,12 @@ def done(child_id, state=None, home=None, run=subprocess.run, threads=None):
                 cc._set(e, "reopened", f"reopened: dirty {where} ({now_iso()})")
         return REOPENED_EXIT, {"child": child_id, "filed": False, "dirty": where, "sent": ok,
                                **({} if ok else {"error": err})}
-    line = threads_line(entry, st)
+    mr = mr_of(cwd, st["branch"], run) if st["branch"] not in MAIN and st["ahead"] else None
+    line = threads_line(entry, st, mr=mr)
     path = Path(threads) if threads else crow_lib.crow_path("threads", home=home)
     path.parent.mkdir(parents=True, exist_ok=True)
     body = path.read_text() if path.exists() else ""
-    path.write_text(body + ("" if not body or body.endswith("\n") else "\n") + line + "\n")
+    path.write_text(file_under_crow(body, line))
     with cc._locked(state) as doc:
         e = doc["children"].get(child_id)
         if e:
@@ -488,4 +538,9 @@ def tick(state=None, home=None, run=subprocess.run, now=None, proc="/proc", open
                     if not (pid and os.path.isdir(os.path.join(proc, str(pid)))):
                         e.pop("launch_pid", None)
                     cc._set(e, "working", f"resumed after the limit reset ({now_iso()})")
-    return {"ran": out}
+    try:
+        import crow_threads
+        dropped = crow_threads.daily(home)
+    except (OSError, ValueError, ImportError):  # the sweep never fails on the reconcile
+        dropped = None
+    return {"ran": out, **({"threads_dropped": dropped} if dropped is not None else {})}

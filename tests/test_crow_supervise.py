@@ -306,3 +306,29 @@ def test_unknown_cause_is_left_to_the_supervisor(world):
     ledger(world, {"run_id": "run-eeee5555", "cwd": str(world.main)})
     rc, out = cs.fix_run("run-eeee5555", state=world.st, home=world.home, run=RetryRunner(), report="tests failed")
     assert rc == 1 and out["cause"] is None
+
+
+# item_451 AC2: a done report on an open MR branch says so and files under ## Crow.
+def test_done_on_open_mr_files_under_crow_not_landed(world):
+    world.threads.write_text("## Me\n- [ ] 2026-12-01 [x] mine\n## Crow\n- [ ] 2026-12-01 [x] old\n## Waiting\n- [ ] 2026-12-01 [x] Bob: w\n")
+    git(world.main, "switch", "-q", "-c", "item-001")
+    (world.main / "b.txt").write_text("b\n")
+    git(world.main, "add", "b.txt")
+    git(world.main, "commit", "-q", "-m", "new[TXT]: b")
+
+    class MrRunner(Runner):
+        def __call__(self, cmd, **kw):
+            if cmd[0] == "glab":
+                return SimpleNamespace(returncode=0, stdout='[{"iid": 270, "state": "opened"}]', stderr="")
+            return super().__call__(cmd, **kw)
+
+    rc, out = cs.done("k1", state=world.st, home=world.home, run=MrRunner(), threads=world.threads)
+    assert rc == 0, out
+    text = world.threads.read_text()
+    crow, waiting = text.split("## Crow")[1].split("## Waiting")
+    assert "pushed to MR !270, not merged" in crow and "landed on main" not in text
+    assert "child k1" not in waiting
+
+
+def test_first_sentence_shortens_long_task():
+    assert cs.first_sentence("Audit deps. Then do many other long things\nover lines") == "Audit deps."
