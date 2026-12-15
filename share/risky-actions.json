@@ -1,5 +1,7 @@
 {
  "doc": "The one risky-action list (item_448). Background runs (crow_lib.sandbox_settings, bin/crow-run-guard), the supervisor (crow-core supervisorSettings, bin/crow-supervisor-guard) and the owner-approval check (crow_approval.approval_action) read it. Everything not listed is allowed in runs and the supervisor.",
+ "run_hook_prefixes": ["git merge"],
+ "run_hook_prefixes_doc": "Prefixes a run's static deny rules leave to bin/crow-run-guard: a local git merge is free in a personal-scope repo (approval matrix) and denied elsewhere. The supervisor keeps the deny rule.",
  "owner_only": ["push", "merge", "infra", "mail", "teams"],
  "bash_patterns": [
   ["push", "\\bgit\\b[^|;&\\n]*?\\spush(?![\\w-])"],

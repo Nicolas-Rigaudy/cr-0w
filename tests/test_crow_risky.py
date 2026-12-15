@@ -104,7 +104,8 @@ def test_deny_rules_come_from_the_one_file():
     for p in d["deny_prefixes"]:
         assert f"Bash({p}:*)" in rules and f"Bash(rtk {p}:*)" in rules
     assert set(d["deny_tools"]) <= set(rules)
-    assert crow_lib.RUN_DENY == rules
+    assert crow_lib.RUN_DENY == crow_risky.deny_rules(run=True)
+    assert "Bash(git merge:*)" in rules and "Bash(git merge:*)" not in crow_lib.RUN_DENY
     assert set(d["owner_only"]) <= {a for a, _ in d["bash_patterns"] + d["tool_patterns"]}
 
 
@@ -147,3 +148,23 @@ def test_run_guard_hook(hub, tmp_path):
     assert go("Bash", command="rm -rf /etc") == "deny"
     assert go("Write", file_path=str(wt / "a.py")) is None
     assert go("Write", file_path=str(tmp_path / "elsewhere.py")) == "deny"
+
+
+def test_run_guard_lets_runs_land_in_personal_repos():
+    import importlib.util
+    from importlib.machinery import SourceFileLoader
+    loader = SourceFileLoader("crow_run_guard", str(BIN / "crow-run-guard"))
+    guard = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+    loader.exec_module(guard)
+    projects = [{"path": "/home/me/mine", "scope": "personal"}, {"path": "/work/app", "scope": "work"}]
+
+    def go(cmd, cwd):
+        ev = {"tool_name": "Bash", "tool_input": {"command": cmd}, "cwd": cwd}
+        got = guard.decide(ev, [cwd], [cwd], projects)
+        return got[0] if got else None
+    assert go("git merge --ff-only item-1", "/home/me/mine") is None
+    assert go("git -C /home/me/mine merge --ff-only item-1", "/home/me/mine.wt/item-1") is None
+    assert go("git merge --ff-only item-1", "/work/app") == "deny"
+    assert go("git -C /work/app merge item-1", "/home/me/mine") == "deny"
+    assert go("gh pr merge 3", "/home/me/mine") == "deny"
+    assert go("git push", "/home/me/mine") == "deny"

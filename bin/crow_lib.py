@@ -892,7 +892,7 @@ RUN_SANDBOX["mech"] = RUN_SANDBOX["task"]  # same tree access as task; only the 
 # (crow_lib.RUN_DENY or run_deny()): a minimal engine (package install, crow update) has no share/ folder.
 def run_deny():
     import crow_risky
-    return crow_risky.deny_rules()
+    return crow_risky.deny_rules(run=True)
 
 
 def __getattr__(name):
