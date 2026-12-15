@@ -1,10 +1,10 @@
 ## item_446_desk_kind_column - Desk kind column with an icon and kind word
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
-> Understanding: 85%
-> Confidence: 80%
-> Progress: 0%
+> Status: In progress
+> Understanding: 95%
+> Confidence: 90%
+> Progress: 90%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -50,3 +50,7 @@
 
 # Notes
 - Dependencies: None.
+- Branch: `afk-kind-column` (not on main yet; close once landed).
+- Built: kind box (`.kc`) before the state tag, coloured kind word (`.kw`) opening the sub line, legend under the first pane head (laptop) or the shown pane (phone). Session lavender, Run blue, Mission yellow; a parked session counts as a session; MR rows show a dot.
+- The kind box column shows in gundam only. Cyber and modern already draw the kind icon in the state cell, so they get the word and legend only.
+- Tests: `src/screens/Desk.test.tsx` (item_446 case). Shots: `local/state/afk/shots/kind-column/` (gundam dark, laptop and phone). Kind colours above 7:1, legend grey about 5.3:1 on the pane.
