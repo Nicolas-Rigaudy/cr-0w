@@ -70,6 +70,7 @@ func (s *Server) runReport(w http.ResponseWriter, r *http.Request) {
 	}
 	if rec != nil {
 		d := s.dispatchReport(*rec)
+		d.Signals = s.runSignals()[d.Run]
 		reply(w, r, hash(d), d)
 		return
 	}
@@ -82,6 +83,7 @@ func (s *Server) runReport(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "no run")
 		return
 	}
+	d.Signals = s.runSignals()[d.Run]
 	reply(w, r, hash(d), d)
 }
 
@@ -200,6 +202,33 @@ func (s *Server) missionRunReport(id string) (contract.RunReport, bool, error) {
 		return d, true, nil
 	}
 	return contract.RunReport{}, false, nil
+}
+
+// runSignals is the stored run signals by run id; none when unreadable.
+func (s *Server) runSignals() map[string][]contract.RunSignal {
+	m, err := s.o.Env.RunSignals()
+	if err != nil {
+		return nil
+	}
+	return m
+}
+
+// withSignals sets on each lane the last signal of the runs folded into it.
+func withSignals(o contract.Ops, sig map[string][]contract.RunSignal) contract.Ops {
+	if len(sig) == 0 {
+		return o
+	}
+	for i := range o.Lanes {
+		var last *contract.RunSignal
+		for _, k := range append([]string{o.Lanes[i].ID}, o.Lanes[i].Keys...) {
+			if ss := sig[k]; len(ss) > 0 && (last == nil || ss[len(ss)-1].At > last.At) {
+				x := ss[len(ss)-1]
+				last = &x
+			}
+		}
+		o.Lanes[i].Signal = last
+	}
+	return o
 }
 
 func ptr(v string) *string {

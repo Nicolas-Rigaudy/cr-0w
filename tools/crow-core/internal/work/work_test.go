@@ -205,6 +205,31 @@ func TestAskingSessionNeeds(t *testing.T) {
 	}
 }
 
+// TestRunOpenQuestion (item_457): a live run whose last stored signal is an open question needs
+// the owner on Desk; a closed question or a warning leaves it working.
+func TestRunOpenQuestion(t *testing.T) {
+	run := func(id string) map[string]any {
+		return map[string]any{"kind": "run", "run_id": id, "state": "working", "label": id, "project": "cr-0w"}
+	}
+	at := now.Add(-10 * time.Minute).Format(time.RFC3339)
+	in := Input{Dispatch: map[string]any{"agents": []any{run("q1"), run("q2"), run("q3")}}, Now: now,
+		Signals: map[string][]contract.RunSignal{
+			"q1": {{Run: "q1", Level: "question", Text: "Keep the\n old flag?", At: at, Open: true}},
+			"q2": {{Run: "q2", Level: "question", Text: "answered", At: at, Open: false}},
+			"q3": {{Run: "q3", Level: "question", Text: "old", At: at, Open: true}, {Run: "q3", Level: "warning", Text: "slow", At: at, Open: true}},
+		}}
+	got := map[string]contract.WorkItem{}
+	for _, it := range Build(in) {
+		got[it.ID] = it
+	}
+	if q := got["run:q1"]; q.State != "needs" || q.Why != "question: Keep the old flag?" || q.WaitS == nil || *q.WaitS != 600 {
+		t.Errorf("open question: %+v", q)
+	}
+	if got["run:q2"].State != "working" || got["run:q3"].State != "working" {
+		t.Errorf("closed or warning: %+v %+v", got["run:q2"], got["run:q3"])
+	}
+}
+
 // A run crow-runs flags as stalled needs the owner and says why; a slow one keeps moving; an
 // active run shows its last signal; a stuck finished run names its reason (item_336).
 func TestRunStallAndSignal(t *testing.T) {

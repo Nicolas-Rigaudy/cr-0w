@@ -31,6 +31,8 @@ type Input struct {
 	Asking map[int]string
 	// Parent returns a process's parent pid (0 when unknown): it walks a session up to its launcher.
 	Parent func(pid int) int
+	// Signals holds the stored run signals by run id (item_457).
+	Signals map[string][]contract.RunSignal
 }
 
 // DoneFor keeps a done or cancelled mission in the feed this long after its last change.
@@ -194,7 +196,7 @@ func Build(in Input) []contract.WorkItem {
 			Since: agentSince(a), Source: contract.WorkSource{Section: "dispatch", Ref: ref},
 			Mission: b.linked(str(a, "mission"), str(a, "run_id"), str(a, "cwd")),
 		}
-		// A headless run never asks the owner: only a session can wait on you.
+		// A headless run never waits on a prompt: only a session can. A run asks through a question signal.
 		if str(a, "state") == "waiting" && kind == contract.WorkSession {
 			it.State, it.Why = "needs", "waiting on you"
 			if p, _ := a["prompt"].(map[string]any); p != nil {
@@ -213,6 +215,13 @@ func Build(in Input) []contract.WorkItem {
 				}
 			} else if sig := lastSignal(a); sig != "" {
 				it.Why = sig
+			}
+			// A run whose last signal is an open question needs the owner on Desk, never in the inbox (item_457).
+			if q := openQuestion(in.Signals[ref]); q != nil && it.State != "needs" {
+				it.State, it.Why = "needs", "question: "+strings.Join(strings.Fields(q.Text), " ")
+				if t, err := time.Parse(time.RFC3339, q.At); err == nil {
+					it.WaitS = secs(int64(in.Now.Sub(t).Seconds()))
+				}
 			}
 		}
 		// A session that finished its turn sits idle at its prompt: idle, never needs, and
@@ -707,6 +716,17 @@ func stallWhy(a map[string]any) string {
 }
 
 // lastSignal is the newest signal a run sent (crow-signal), as "<level> <HH:MM>: <text>", else "".
+// openQuestion is the run's last signal when it is an open question, else nil.
+func openQuestion(ss []contract.RunSignal) *contract.RunSignal {
+	if len(ss) == 0 {
+		return nil
+	}
+	if q := ss[len(ss)-1]; q.Open && q.Level == "question" {
+		return &q
+	}
+	return nil
+}
+
 func lastSignal(a map[string]any) string {
 	ss, _ := a["signals"].([]any)
 	if len(ss) == 0 {

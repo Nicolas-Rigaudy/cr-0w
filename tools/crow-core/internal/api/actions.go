@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 
 	"crow-core/contract"
@@ -338,6 +339,9 @@ func (s *Server) hide(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.act(w, http.StatusOK, func(env mission.Env) (any, error) {
+		if strings.HasPrefix(id, mission.SignalPrefix) {
+			return env.Hide(id, Surface) // a run signal is hidden from its run, outside the inbox
+		}
 		it, err := env.InboxShow(id)
 		if err != nil {
 			return nil, err

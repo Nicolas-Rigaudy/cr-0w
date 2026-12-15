@@ -13,23 +13,24 @@ type Ops struct {
 
 // OpsLane is one session, or a set of same-titled runs, across one day.
 type OpsLane struct {
-	ID      string    `json:"id"`  // session id, or the run id of the live run
-	Day     string    `json:"day"` // YYYY-MM-DD
-	Project string    `json:"project"`
-	Account string    `json:"account"`
-	Kind    string    `json:"kind"` // OpsKinds
-	Title   string    `json:"title"`
-	Model   string    `json:"model,omitempty"`
-	State   string    `json:"state"`    // OpsLaneStates: state at the end of the day, or now
-	Spans   []OpsSpan `json:"spans"`    // oldest first, inside the day
-	Keys    []string  `json:"keys"`     // session and run ids folded into the lane
-	ActiveS int64     `json:"active_s"` // seconds in working, stuck, failed and done spans
-	WaitS   int64     `json:"wait_s"`   // seconds in waiting spans
-	CostUSD float64   `json:"cost_usd"`
-	Tokens  int       `json:"tokens"`
-	Commits int       `json:"commits"`
-	Runs    int       `json:"runs"`          // runs or sessions folded into the lane
-	Cwd     string    `json:"cwd,omitempty"` // checkout of the live agent, when known
+	ID      string     `json:"id"`  // session id, or the run id of the live run
+	Day     string     `json:"day"` // YYYY-MM-DD
+	Project string     `json:"project"`
+	Account string     `json:"account"`
+	Kind    string     `json:"kind"` // OpsKinds
+	Title   string     `json:"title"`
+	Model   string     `json:"model,omitempty"`
+	State   string     `json:"state"`    // OpsLaneStates: state at the end of the day, or now
+	Spans   []OpsSpan  `json:"spans"`    // oldest first, inside the day
+	Keys    []string   `json:"keys"`     // session and run ids folded into the lane
+	ActiveS int64      `json:"active_s"` // seconds in working, stuck, failed and done spans
+	WaitS   int64      `json:"wait_s"`   // seconds in waiting spans
+	CostUSD float64    `json:"cost_usd"`
+	Tokens  int        `json:"tokens"`
+	Commits int        `json:"commits"`
+	Runs    int        `json:"runs"`             // runs or sessions folded into the lane
+	Cwd     string     `json:"cwd,omitempty"`    // checkout of the live agent, when known
+	Signal  *RunSignal `json:"signal,omitempty"` // last signal of the lane's runs (item_457)
 }
 
 // OpsSpan is one stretch of a lane in one state.

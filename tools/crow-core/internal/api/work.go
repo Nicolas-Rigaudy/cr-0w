@@ -59,7 +59,7 @@ func (s *Server) work() (Section, error) {
 	if err != nil {
 		return Section{}, err
 	}
-	in.Asking, in.Parent = s.openAsks(), procParent
+	in.Asking, in.Parent, in.Signals = s.openAsks(), procParent, s.runSignals()
 	items := s.closed.track(work.Build(in), in.Now, in.Dispatch != nil && !slices.ContainsFunc(stale, func(e string) bool { return strings.HasPrefix(e, "dispatch:") }))
 	s.withSubs(items, in.Missions)
 	sec := Section{Section: WorkSection, Data: items, UpdatedAt: updated, Version: hash(items)}

@@ -102,6 +102,9 @@ func (env Env) Note(ref, text, surface string) (NoteResult, error) {
 
 // Hide drops an open inbox row without answering it. The mission does not move.
 func (env Env) Hide(ref, surface string) (contract.InboxItem, error) {
+	if strings.HasPrefix(ref, SignalPrefix) {
+		return env.HideSignal(ref, surface) // signals live on their run, outside the inbox
+	}
 	it, err := env.findItem(ref, false)
 	if err != nil {
 		return it, err
@@ -119,9 +122,6 @@ func (env Env) Hide(ref, surface string) (contract.InboxItem, error) {
 	if it.Source == "afk" {
 		a, err := env.HideAfk(it.ID, surface)
 		return a.Decision.Row(), err
-	}
-	if it.Source == "signal" {
-		return env.HideSignal(it.ID, surface)
 	}
 	id := it.ID
 	ad := contract.ActionData{Action: "hide", Surface: surface, Item: &id}

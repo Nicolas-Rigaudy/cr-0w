@@ -1,11 +1,12 @@
 package mission
 
-// Run signals as inbox rows (item_336): questions only, the hub feed carries the rest.
+// Run signals (item_336, item_457). They never reach the inbox: the inbox holds only asks that
+// wait on an owner answer. A signal shows on its run (run report, ops lane); the hub feed carries it too.
 //
 // A background run writes blocked, question or warning lines to $CDX_SIGNAL_FILE (bin/crow-signal).
 // crow-runs polls cdx and stores each new one once in local/state/run-signals.jsonl
 // ({run_id, index, level, text, at, project, label, mission}). Each stored signal is an inbox
-// row (id signal:<run id>:<index>). Hiding one adds its <run id>:<index> to
+// signal keeps the id signal:<run id>:<index> for the hide action. Hiding one adds its <run id>:<index> to
 // run-signals-hidden.json, the file `crow runs signals --hide` writes. The run never waits on
 // the row: answering back into the run is out of scope.
 //
@@ -16,8 +17,6 @@ package mission
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
-	"hash/fnv"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -113,20 +112,6 @@ func (env Env) hiddenSignals() (map[string]bool, error) {
 	return out, nil
 }
 
-// SignalsStamp changes when a signal is stored or hidden.
-func (env Env) SignalsStamp() (string, error) {
-	if env.SignalsDir == "" {
-		return "", nil
-	}
-	h := fnv.New64a()
-	for _, f := range []string{env.signalsFile(), env.signalsHiddenFile(), env.signalsEndedFile()} {
-		if fi, err := os.Stat(f); err == nil {
-			fmt.Fprintf(h, "%s:%d:%d;", f, fi.Size(), fi.ModTime().UnixNano())
-		}
-	}
-	return strconv.FormatUint(h.Sum64(), 16), nil
-}
-
 // signalRow is the signal as an inbox row: blocked and question need the owner, warning is fyi.
 // A closed signal (closedAt set) is answered at that time.
 func signalRow(s Signal, hidden bool, closedAt string) contract.InboxItem {
@@ -153,10 +138,12 @@ func signalRow(s Signal, hidden bool, closedAt string) contract.InboxItem {
 	return it
 }
 
-func (env Env) signalRows(all bool) ([]contract.InboxItem, error) {
+// RunSignals lists the stored signals by run id, oldest first, with the full text. A signal is
+// open until hidden, its run ended or (a question) a matching ask was answered.
+func (env Env) RunSignals() (map[string][]contract.RunSignal, error) {
 	ss, err := env.Signals()
 	if err != nil || len(ss) == 0 {
-		return []contract.InboxItem{}, err
+		return map[string][]contract.RunSignal{}, err
 	}
 	hidden, err := env.hiddenSignals()
 	if err != nil {
@@ -170,14 +157,11 @@ func (env Env) signalRows(all bool) ([]contract.InboxItem, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := []contract.InboxItem{}
+	out := map[string][]contract.RunSignal{}
 	for _, s := range ss {
-		if s.Level != "question" {
-			continue // only questions reach the inbox; blocked and warning go to the hub feed
-		}
-		if it := signalRow(s, hidden[s.key()], signalClosed(s, ended, asks)); all || it.State == "open" {
-			out = append(out, it)
-		}
+		open := !hidden[s.key()] && signalClosed(s, ended, asks) == ""
+		out[s.RunID] = append(out[s.RunID], contract.RunSignal{Run: s.RunID, Index: s.Index, Level: s.Level,
+			Text: strings.TrimSpace(s.Text), At: s.created(), Open: open})
 	}
 	return out, nil
 }
@@ -257,8 +241,8 @@ func parseAt(v string) (time.Time, bool) {
 	return t, err == nil
 }
 
-// signalClosed is when a question signal closed: its run's end, else the answer time of a
-// crow ask of the same project naming one of its items and answered after it. Empty: open.
+// signalClosed is when a signal closed: its run's end, else the answer time of a crow ask of
+// the same project naming one of its items and answered after it. Empty: open.
 func signalClosed(s Signal, ended map[string]string, asks []Ask) string {
 	if at, ok := ended[s.RunID]; ok {
 		if at == "" {

@@ -334,12 +334,7 @@ func (s *Server) syncStore() error {
 	if err != nil {
 		return err
 	}
-	// Run signals live in local/state: a stored or hidden signal moves the stamp.
-	sig, err := env.SignalsStamp()
-	if err != nil {
-		return err
-	}
-	v += "+" + stamp + "+" + afk + "+" + sig
+	v += "+" + stamp + "+" + afk
 	if v == s.store.version && s.store.data != nil {
 		return nil
 	}

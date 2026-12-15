@@ -20,10 +20,22 @@ type RunReport struct {
 	Report   string   `json:"report"`
 	// Model, Prompt and EndState say what the run was asked (item_452). Empty when the ledger,
 	// the prompt copy or the mission is gone.
-	Model    string    `json:"model,omitempty"`
-	Prompt   string    `json:"prompt,omitempty"`
-	EndState string    `json:"end_state,omitempty"`
-	DiffStat *DiffStat `json:"diffstat"`
+	Model    string `json:"model,omitempty"`
+	Prompt   string `json:"prompt,omitempty"`
+	EndState string `json:"end_state,omitempty"`
+	// Signals are the run's signals, oldest first, full text (item_457).
+	Signals  []RunSignal `json:"signals,omitempty"`
+	DiffStat *DiffStat   `json:"diffstat"`
+}
+
+// RunSignal is one line a run wrote with crow-signal. Signals live on the run, never in the inbox.
+type RunSignal struct {
+	Run   string `json:"run"`
+	Index int    `json:"index"`
+	Level string `json:"level"`
+	Text  string `json:"text"`
+	At    string `json:"at"`
+	Open  bool   `json:"open"` // false once hidden, its run ended or a matching ask was answered
 }
 
 // DiffStat is `git diff --numstat <start>...HEAD` in a run's cwd, stored by crow-runs when

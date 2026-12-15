@@ -2104,7 +2104,7 @@ def main():
     sg = sub.add_parser("signals", help="signals runs raised through $CDX_SIGNAL_FILE (blocked, question, warning)")
     sg.add_argument("--sweep", action="store_true", help="poll cdx for new signals first")
     sg.add_argument("--all", action="store_true", help="include hidden signals")
-    sg.add_argument("--hide", metavar="RUN:INDEX", help="hide one signal from the inbox")
+    sg.add_argument("--hide", metavar="RUN:INDEX", help="close one signal on its run")
     sg.add_argument("--json", action="store_true")
     cv = sub.add_parser("conversation", help="one page of a run's or session's conversation, as JSON (crow-core)")
     cv.add_argument("--run"); cv.add_argument("--account"); cv.add_argument("--conversation")

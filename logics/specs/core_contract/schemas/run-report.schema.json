@@ -25,6 +25,7 @@
     "model": {"type": "string", "description": "Model the run was dispatched with, absent when unknown."},
     "prompt": {"type": "string", "description": "The run's prompt copy, absent when gone."},
     "end_state": {"type": "string", "description": "End state of the run's mission, absent when it has none."},
+    "signals": {"type": "array", "items": {"$ref": "#/$defs/signal"}, "description": "The run's signals, oldest first, full text (item_457). Absent when none."},
     "diffstat": {
       "description": "git diff --numstat <start sha>...HEAD in the run's cwd, stored when a crow-runs run ends. Null for live runs, mission runs and runs without a git cwd.",
       "type": ["object", "null"],
@@ -45,6 +46,21 @@
           }
         },
         "truncated": {"type": "boolean", "description": "More files than per_file lists (capped at 50)."}
+      }
+    }
+  },
+  "$defs": {
+    "signal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["run", "index", "level", "text", "at", "open"],
+      "properties": {
+        "run": {"type": "string", "minLength": 1, "description": "Run id."},
+        "index": {"type": "integer", "minimum": 0},
+        "level": {"type": "string", "description": "blocked, question, warning or info."},
+        "text": {"type": "string", "description": "Full signal text."},
+        "at": {"type": "string", "description": "RFC 3339, empty when unknown."},
+        "open": {"type": "boolean", "description": "False once hidden, its run ended or a matching ask was answered."}
       }
     }
   }

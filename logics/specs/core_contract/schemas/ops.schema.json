@@ -36,7 +36,8 @@
         "tokens": {"type": "integer", "minimum": 0},
         "commits": {"type": "integer", "minimum": 0},
         "runs": {"type": "integer", "minimum": 0},
-        "cwd": {"type": "string", "description": "Checkout of the live agent, when known. Feeds GET /api/changes."}
+        "cwd": {"type": "string", "description": "Checkout of the live agent, when known. Feeds GET /api/changes."},
+        "signal": {"$ref": "run-report.schema.json#/$defs/signal", "description": "Last run signal of the lane's runs (item_457), absent when none."}
       }
     },
     "span": {

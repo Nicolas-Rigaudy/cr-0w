@@ -3,8 +3,11 @@ package api
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
+
+	"crow-core/contract"
 )
 
 const signalFixture = `{"run_id":"abcdef1234","index":1,"level":"question","text":"Keep the  old flag?","at":"2026-12-09T12:00:00+00:00","project":"cr-0w","label":"scratch"}
@@ -12,22 +15,29 @@ not json
 {"run_id":"abcdef1234","index":2,"level":"warning","text":"tests slow","at":1797000000,"project":"cr-0w","label":"scratch"}
 `
 
+// signalOpen is the open run signals, id to level|text.
 func signalOpen(s *Server) map[string]string {
 	out := map[string]string{}
-	for _, it := range s.storeInbox() {
-		if it.Source == "signal" {
-			out[it.ID] = it.Type + "|" + it.Ask
+	for run, ss := range s.runSignals() {
+		for _, x := range ss {
+			if x.Open {
+				out["signal:"+run+":"+strconv.Itoa(x.Index)] = x.Level + "|" + x.Text
+			}
 		}
 	}
 	return out
 }
 
-// TestSignalRows: a stored question signal is an open inbox row (item_336); a warning stays out
-// of the inbox (the hub feed carries it). Hiding one drops it and survives a reread.
-func TestSignalRows(t *testing.T) {
+// TestSignalsStayOutOfInbox (item_457): no run signal reaches the inbox, at any level. Each
+// shows on its run report with the full text; the hide action still closes one.
+func TestSignalsStayOutOfInbox(t *testing.T) {
 	s, _, _ := actionServer(t)
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "run-signals.jsonl"), []byte(signalFixture), 0o600); err != nil {
+	long := strings.TrimSpace(strings.Repeat("word ", 80))
+	fixture := signalFixture + `{"run_id":"run_id","index":1,"level":"question","text":"` + long + `","at":"2026-12-09T12:00:00Z","project":"cr-0w","label":"scratch"}
+{"run_id":"run_id","index":2,"level":"info","text":"halfway","at":"2026-12-09T12:05:00Z","project":"cr-0w","label":"scratch"}
+`
+	if err := os.WriteFile(filepath.Join(dir, "run-signals.jsonl"), []byte(fixture), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	s.o.Env.SignalsDir = dir
@@ -35,15 +45,24 @@ func TestSignalRows(t *testing.T) {
 	if err := s.syncStore(); err != nil {
 		t.Fatal(err)
 	}
+	for _, it := range s.storeInbox() {
+		if it.Source == "signal" {
+			t.Fatalf("signal in inbox: %+v", it)
+		}
+	}
 	rows := signalOpen(s)
-	if rows["signal:abcdef1234:1"] != "needs-input|scratch: question: Keep the old flag?" || len(rows) != 1 {
+	if rows["signal:abcdef1234:1"] != "question|Keep the  old flag?" || len(rows) != 4 {
 		t.Fatalf("rows %v", rows)
+	}
+	code, d := runAnswer(t, s, "run_id")
+	if code != 200 || len(d.Signals) != 2 || d.Signals[0].Text != long || d.Signals[1].Level != "info" {
+		t.Fatalf("report signals: %d %+v", code, d.Signals)
 	}
 	if w := do(t, s, post("/api/inbox/signal:abcdef1234:1/hide", "")); w.Code != 200 {
 		t.Fatalf("hide: %d %s", w.Code, w.Body)
 	}
-	if rows := signalOpen(s); len(rows) != 0 {
-		t.Fatalf("open after hide %v", rows)
+	if _, ok := signalOpen(s)["signal:abcdef1234:1"]; ok {
+		t.Fatal("open after hide")
 	}
 	b, _ := os.ReadFile(filepath.Join(dir, "run-signals-hidden.json"))
 	if !strings.Contains(string(b), `"abcdef1234:1"`) {
@@ -54,7 +73,20 @@ func TestSignalRows(t *testing.T) {
 	}
 }
 
-// TestSignalClosesOnAnswer (item_457): a question signal closes when a crow ask of the same
+// TestLaneSignal: an ops lane carries the last signal of the runs folded into it.
+func TestLaneSignal(t *testing.T) {
+	o := contract.Ops{Lanes: []contract.OpsLane{{ID: "s1", Keys: []string{"r1", "r2"}}, {ID: "s2", Keys: []string{}}}}
+	sig := map[string][]contract.RunSignal{
+		"r1": {{Run: "r1", Level: "question", Text: "old", At: "2026-12-15T10:00:00Z"}},
+		"r2": {{Run: "r2", Level: "warning", Text: "new", At: "2026-12-15T11:00:00Z"}},
+	}
+	o = withSignals(o, sig)
+	if o.Lanes[0].Signal == nil || o.Lanes[0].Signal.Text != "new" || o.Lanes[1].Signal != nil {
+		t.Fatalf("lanes %+v %+v", o.Lanes[0].Signal, o.Lanes[1].Signal)
+	}
+}
+
+// TestSignalClosesOnAnswer (item_457): a signal closes when a crow ask of the same
 // project naming the same item is answered after it, or when its run has ended.
 func TestSignalClosesOnAnswer(t *testing.T) {
 	s, _, _ := actionServer(t)
