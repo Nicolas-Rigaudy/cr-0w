@@ -1,13 +1,15 @@
 ## item_449_sessions_started_from_nest_are_registered_as_children - Sessions started from Nest are registered as children
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
-> Understanding: 60
-> Confidence: 55
-> Progress: 0%
+> Status: In progress
+> Understanding: 90
+> Confidence: 80
+> Progress: 85%
 > Complexity: small
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Owner: afk-children
+> Indicators reviewed: 2026-12-15 12:11:39
 
 # AI Context
 - Summary: a session started by butler's `session_new` never shows up in the children registry, so `child_send` cannot message it and the supervisor does not watch it.
@@ -32,6 +34,13 @@
 - AC2: `child_send` to that id lands in the session as a butler-labelled agent message.
 - AC3: When the session ends, its children entry turns to ended.
 - AC4: The Nest picked tag for a session carries the id `child_send` takes.
+
+# Progress
+- 2026-12-15, branch `afk-children` (not on main yet):
+  - `crow term` registers a child when core starts it (`CROW_CHILD_PARENT`, like `crow handoff`), and its JSON reply carries `child`. Core's `POST /api/sessions` passes the parent (nest by default, butler or supervisor from `session_new`) and an optional end state; the action log keeps the child id. Commit 445e2fe.
+  - AC2 and AC3 test: the entry finds its launch pid, `child_send` goes out labelled butler, the entry turns ended with the launch. Commit cc49b3d.
+  - AC4: the Desk picked tag ends with `child <id>`. Commit 7613fcc.
+  - Left: land on main, restart crow-core, live check with a running butler (session_new, children live, child_send lands, end turns ended, picked tag shows the id).
 
 # Links
 - Related: `item_421_butler_acts_on_the_owner_s_typed_order_without_an_allow_tap`, `item_436_child_reports_go_to_the_supervisor_and_sessions_are_titled_by_task`

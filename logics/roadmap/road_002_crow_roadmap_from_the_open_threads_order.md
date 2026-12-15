@@ -25,6 +25,7 @@ Landing rule (from the audit): work is done when it is on main, not when a branc
 - Paused by this milestone: motion items `item_401`–`item_404` (`item_405_motion_layer_desk` only finishes), tower, design kit, release path, personal mail and budget, `item_207_nest_hero_marketing_reel`.
 - Exit signal: a typed order runs with no tap; a blocked run is fixed by R4-VN; the 2026-12-17 weekly reaches the Inbox unattended.
 - Progress: 0/23 closed
+- `item_449_sessions_started_from_nest_are_registered_as_children`: Sessions started from Nest are registered as children
 
 ## 0.9 - Finish what's started (Now)
 - Goal: nothing started stays half done; every In progress item lands on main or is re-planned.
