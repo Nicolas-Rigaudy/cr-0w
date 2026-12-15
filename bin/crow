@@ -6,7 +6,7 @@
 #   crow open [--account A] [--model M] [--on-busy fail|allow] <project> [prompt | --task T --end-state E]
 #                        open a session in a registered project, optionally on a first message (model: opus, sonnet)
 #   crow term [--account A] [--model M] [--on-busy fail|allow] <project> [...]   same, in a new terminal window (safe to call from inside a Claude session)
-#   crow handoff [--account A] <project> --task T --end-state E [--logics REF] [--context C]   hand the work to a repo session (crow term), linked to its mission
+#   crow handoff [--account A] [--model M] <project> --task T --end-state E [--logics REF] [--context C]   hand the work to a repo session (crow term), linked to its mission; model: the role default (crow route), --model overrides
 #   open, term and handoff pick a free allowed account with quota left (crow-accounts pick);
 #   --account <name> forces one, even the calling session's own account (CROW_ACCOUNT=<name> also
 #   forces one, except when it is only inherited from the calling session). --on-busy fail never asks (scripts);
@@ -309,6 +309,14 @@ case "$cmd" in
             task="$("$CROW_ENGINE/bin/crow-project" handoff --for-cdx "$@")"
             end=""; prev=""; for a in "$@"; do [[ "$prev" == --end-state ]] && end="$a"; [[ "$a" == --end-state=* ]] && end="${a#--end-state=}"; prev="$a"; done
             raw=""; prev=""; for a in "$@"; do [[ "$prev" == --task ]] && raw="$a"; [[ "$a" == --task=* ]] && raw="${a#--task=}"; prev="$a"; done
+            # Role default model (item_434, runbooks/agent-roles.md): exact id, as dispatch passes it. --model wins.
+            if [[ ${#model[@]} -eq 0 ]]; then
+              who="$(python3 "$CROW_ENGINE/bin/crow-route" --route session --project "$1" --account "$CROW_ACCOUNT" -- "${raw:-$task}" 2>/dev/null)" || who=""
+              if [[ -n "$who" ]]; then
+                model=(--model "${who%%$'\t'*}")
+                echo "crow: hand-off as ${who#*$'\t'} on ${who%%$'\t'*} (role default; --model overrides)" >&2
+              fi
+            fi
             # Shared registry of children (item_411): the session carries CROW_CHILD_ID so its state can be found.
             child="$("$CROW_ENGINE/bin/crow-children" add --kind session --project "$1" --task "${raw:-$task}" \
                       --end-state "$end" --account "$CROW_ACCOUNT" --cwd "$tree" 2>/dev/null)" || child=""

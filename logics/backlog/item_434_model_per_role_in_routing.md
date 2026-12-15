@@ -1,10 +1,10 @@
 ## item_434_model_per_role_in_routing - Model per role in routing, then measured
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Draft
+> Status: In progress
 > Understanding: 85%
 > Confidence: 80%
-> Progress: 0%
+> Progress: 50%
 > Complexity: Medium
 > Theme: workflow
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -48,3 +48,23 @@
 
 # Notes
 - Dependencies: After 4.
+- 2026-12-15 AC1 built on branch `item-434-model-per-role`, commit d2a1c65f (not on main yet: stays In progress).
+  - `crow_route.role_model` picks the role and its default model per route; `decide` returns `role`, `kind`, `model`
+    (exact id) and the line names them: `Route: background run in deck on item_900, builder (kind task) on
+    claude-opus-5-5: ...`. Background runs take the dispatch kind's model (`RUN_KINDS`, mech = Sonnet), missions
+    the kind file's model, sessions the reviewer, designer or builder card.
+  - `crow handoff` without `--model` asks `crow-route --route session` and passes `--model <exact id>`; it prints
+    `crow: hand-off as <role> on <id>`. A Codex account gets no default model.
+  - Role cards come from runbooks/agent-roles.md on branch `item-425-role-cards` (not on main); the table lives in
+    `crow_route.py` and runbooks/hub-routing.md. Verifier and supervisor are not routes and are left out.
+  - Mech detection is a keyword heuristic (rename, wire, flag, cleanup, recordings; debug, bug, design keep Opus).
+  - Tests: tests/test_crow_route.py and tests/test_crow_launch_pick.py pass. Full suite: 6 failures that also fail
+    on main (butler guard prefixes x3, isolation continue, module inventory `/api/autopilot`, nest settings names).
+- AC2 not done: the two-week comparison of Sonnet vs Opus builder and reviewer runs needs two weeks of run logs
+  from now (from 2026-12-29). Remains: land AC1 on main, then run the comparison into the audit vault note.
+
+# Executions
+| When | Runner | Run id | Title | State | PR | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-15T21:41:47.144360+00:00 | cdx | 4d21f3718a504d529604020018f3adf0 | item-434-model-per-role | running |  |  |
+

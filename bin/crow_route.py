@@ -2,8 +2,11 @@
 
 Pure functions over the ask text plus the facts the CLI looks up (project, Logics status). `crow route`
 prints the one line the hub states before it starts the route; `crow dispatch` uses outward_asks to refuse
-a background run whose prompt asks for a push, merge, mail, Teams post or int/prod action."""
+a background run whose prompt asks for a push, merge, mail, Teams post or int/prod action.
+Each route also names the role it puts on and that role's default model (item_434, runbooks/agent-roles.md)."""
 import re
+
+import crow_lib
 
 INLINE, SESSION, BACKGROUND, MISSION = "inline", "session", "background", "mission"
 # Which kind when (item_426, runbooks/which-kind-when.md): Butler's three tests in order.
@@ -45,6 +48,24 @@ _NOW = re.compile(r"\b(?:now|right away|with me|together|live|walk me through|le
 _REF = re.compile(r"\b(item|task|req)_(\d+)\b", re.IGNORECASE)
 READY = ("ready", "in progress")
 
+# Roles and default models (item_434). Role cards: runbooks/agent-roles.md. Background runs take the model of their
+# dispatch kind (crow_lib.RUN_KINDS); missions the model of their kind file (logics/specs/req_037_run_contract/kinds).
+CHIEF, PLANNER, BUILDER, REVIEWER, DESIGNER = "chief of staff", "planner", "builder", "reviewer", "designer"
+ROLE_MODELS = {CHIEF: "opus", PLANNER: "opus", DESIGNER: "opus", REVIEWER: "opus"}
+MISSION_MODELS = {"plan": "opus", "research": "opus", "design": "opus", "review": "opus", "write": "sonnet"}
+# Mech work (named files, mechanical edits) runs on Sonnet; a bug without a known cause or a design call stays on Opus.
+_MECH = re.compile(r"\b(?:clean\s*up|cleanup|tidy|rename|wire|wiring|flag|recordings?|bump|typo|one[- ]line|"
+                   r"wording|delete|remove)\b", re.IGNORECASE)
+_HARD = re.compile(r"\b(?:debug|investigat\w*|why|cause|crash\w*|bug|design|redesign|architecture|decid\w*|"
+                   r"options?|unknown|flaky)\b", re.IGNORECASE)
+_REVIEW = re.compile(r"\b(?:review|self[- ]review|code[- ]review|threads?)\b", re.IGNORECASE)
+_SELF_REVIEW = re.compile(r"\bself[- ]review\b", re.IGNORECASE)
+_DESIGN = re.compile(r"\b(?:design|redesign|ux|ui|layout|visual|mockups?)\b", re.IGNORECASE)
+_RESEARCH = re.compile(r"\b(?:research|study|survey|compare|comparison|benchmark|analy[sz]e|analysis|audit|"
+                       r"assess\w*|evaluat\w*)\b", re.IGNORECASE)
+_WRITE = re.compile(r"\b(?:report|write[- ]?up)\b", re.IGNORECASE)
+_PLAN = re.compile(r"\b(?:plan|planning|roadmap)\b", re.IGNORECASE)
+
 
 def _sentences(text):
     return [s for s in _SENTENCE.split(text or "") if s.strip()]
@@ -70,12 +91,45 @@ def logics_ref(text):
     return f"{m.group(1).lower()}_{int(m.group(2)):03d}" if m else ""
 
 
-def decide(ask, project="", hub=False, ref="", ref_status="", runbook="", unlanded_branch=""):
-    """{route, project, ref, outward, why, line} for one ask.
+def _build_kind(ask):
+    """Dispatch kind a builder gets: mech for mechanical edits, task otherwise (runbooks/agent-roles.md)."""
+    return "mech" if _MECH.search(ask) and not _HARD.search(ask) else "task"
+
+
+def role_model(route, ask, personal=False):
+    """{role, kind, model, model_id}: the role a route puts on for this ask and its default model.
+
+    kind is the dispatch kind of a background run (task, mech, review) or the mission kind, "" otherwise.
+    personal: the project is personal (the reviewer card runs a personal self-review on Sonnet)."""
+    kind = ""
+    if route == INLINE:
+        role, model = CHIEF, ROLE_MODELS[CHIEF]
+    elif route == BACKGROUND:
+        kind = "review" if _REVIEW.search(ask) and not _CHANGE.search(ask) else _build_kind(ask)
+        role, model = (REVIEWER if kind == "review" else BUILDER), crow_lib.RUN_KINDS[kind]["model"]
+    elif route == MISSION:
+        kind = ("design" if _DESIGN.search(ask) else "research" if _RESEARCH.search(ask)
+                else "write" if _WRITE.search(ask) and not _PLAN.search(ask)
+                else "review" if _REVIEW.search(ask) else "plan")
+        role = DESIGNER if kind == "design" else REVIEWER if kind == "review" else PLANNER
+        model = MISSION_MODELS[kind]
+    elif _REVIEW.search(ask):
+        role = REVIEWER
+        model = "sonnet" if personal and _SELF_REVIEW.search(ask) else ROLE_MODELS[REVIEWER]
+    elif _DESIGN.search(ask):
+        role, model = DESIGNER, ROLE_MODELS[DESIGNER]
+    else:
+        role, model = BUILDER, crow_lib.RUN_KINDS[_build_kind(ask)]["model"]
+    return {"role": role, "kind": kind, "model": model, "model_id": crow_lib.model_id(model)}
+
+
+def decide(ask, project="", hub=False, ref="", ref_status="", runbook="", unlanded_branch="", personal=False):
+    """{route, project, ref, outward, why, role, kind, model, line} for one ask.
 
     project: registered project the ask is about ("" for none); hub: that project is the hub repo itself.
     ref/ref_status: Logics doc the ask builds and its Status. runbook: a runbook the run follows.
-    unlanded_branch: a branch already holding unlanded work for ref (the run continues there)."""
+    unlanded_branch: a branch already holding unlanded work for ref (the run continues there).
+    personal: the project is personal (role_model). model is the exact id the route passes with --model."""
     outward = outward_asks(ask)
     ready = ref and ref_status.lower() in READY
     scoped = bool(ready or runbook)
@@ -107,12 +161,14 @@ def decide(ask, project="", hub=False, ref="", ref_status="", runbook="", unland
         if ref and not ready:
             reasons.append(f"{ref} is {ref_status or 'not found'}, not ready")
         why = "; ".join(reasons) or "repo work beyond a small fix"
+    who = role_model(route, ask, personal)
     return {"route": route, "project": project, "ref": ref, "outward": outward, "why": why,
-            "line": line(route, project, ref, why)}
+            "role": who["role"], "kind": who["kind"], "model": who["model_id"],
+            "line": line(route, project, ref, why, who)}
 
 
-def line(route, project, ref, why):
-    """The one line the hub states before starting the route."""
+def line(route, project, ref, why, who=None):
+    """The one line the hub states before starting the route, with the role and its model when who is given."""
     if route == BACKGROUND:
         head = f"Route: background run in {project or 'cr-0w'}" + (f" on {ref}" if ref else "")
     elif route == MISSION:
@@ -121,6 +177,8 @@ def line(route, project, ref, why):
         head = f"Route: supervised session in {project} (crow handoff)"
     else:
         head = "Route: inline in the hub"
+    if who:
+        head += f", {who['role']}" + (f" (kind {who['kind']})" if who.get("kind") else "") + f" on {who['model_id']}"
     return f"{head}: {why}."
 
 
