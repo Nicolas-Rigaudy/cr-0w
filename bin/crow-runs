@@ -1932,11 +1932,11 @@ PAST_STYLE = {"done": ("✓", "g"), "failed": ("✗", "r"), "limit": ("⏸", "y"
 
 
 def ended_today(f):
-    """True when the run ended on the local calendar day (day totals only)."""
+    """False only for a run that ended before the local calendar day (day totals only)."""
     try:
-        return datetime.fromisoformat(f["ended_at"]).astimezone().date() == datetime.now().astimezone().date()
+        return datetime.fromisoformat(f["ended_at"]).astimezone().date() >= datetime.now().astimezone().date()
     except (KeyError, TypeError, ValueError):
-        return False
+        return True
 
 
 def day_cost(finished_rows):
