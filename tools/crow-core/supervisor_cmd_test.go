@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -9,12 +10,57 @@ import (
 	"crow-core/internal/supervisor"
 )
 
+// riskyEngine is an engine folder holding the repo's shared risky list.
+func riskyEngine(t *testing.T) string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join("..", "..", "share", "risky-actions.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	engine := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(engine, "share"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(engine, "share", "risky-actions.json"), b, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return engine
+}
+
+// item_448: the supervisor's deny list is the shared risky list, and it runs in bypass mode.
+func TestSupervisorDenyIsTheSharedRiskyList(t *testing.T) {
+	engine := riskyEngine(t)
+	s, err := supervisorSettings("/hub", engine, "/notes", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	deny := s["permissions"].(map[string]any)["deny"].([]string)
+	for _, d := range []string{"Bash(gh pr create:*)", "Bash(rtk gh pr create:*)", "Bash(glab mr note:*)",
+		"Bash(curl:*)", "Bash(jira:*)", "Bash(aws:*)", "Bash(git reset --hard:*)", "WebFetch"} {
+		if !slices.Contains(deny, d) {
+			t.Errorf("deny lacks %s", d)
+		}
+	}
+	args := strings.Join(supervisorArgs("claude", "/p", "sonnet", "/m", "/s", "/persona", ""), " ")
+	if !strings.Contains(args, "--permission-mode bypassPermissions") {
+		t.Errorf("args %q", args)
+	}
+	if _, err := supervisorSettings("/hub", t.TempDir(), "/notes", nil); err == nil {
+		t.Error("a missing risky list must stop the supervisor from starting")
+	}
+}
+
 // AC2: a push is denied by the settings layer, and no prompt tool can turn a deny into an ask.
 func TestSupervisorSettingsDenyPush(t *testing.T) {
-	s := supervisorSettings("/hub", "/engine", "/notes", []string{"/repo"})
+	engine := riskyEngine(t)
+	s, err := supervisorSettings("/hub", engine, "/notes", []string{"/repo"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	p := s["permissions"].(map[string]any)
 	deny, allow := p["deny"].([]string), p["allow"].([]string)
-	for _, d := range []string{"Bash(git push:*)", "Bash(git merge:*)", "mcp__claude_ai_Gmail__send_message", "Bash(terraform apply:*)"} {
+	for _, d := range []string{"Bash(git push:*)", "Bash(git merge:*)", "mcp__claude_ai_Gmail__send_message", "Bash(terraform apply:*)",
+		"Bash(glab mr merge:*)", "Bash(gh pr merge:*)", "Bash(kubectl delete:*)", "Bash(terragrunt apply:*)"} {
 		if !slices.Contains(deny, d) {
 			t.Errorf("deny lacks %s", d)
 		}
@@ -28,12 +74,12 @@ func TestSupervisorSettingsDenyPush(t *testing.T) {
 		}
 	}
 	if !slices.Contains(allow, "Write(//repo/logics/**)") || !slices.Contains(allow, "Bash(cdx send:*)") ||
-		!slices.Contains(allow, "Bash(/engine/bin/crow-children event:*)") {
+		!slices.Contains(allow, "Bash("+engine+"/bin/crow-children event:*)") {
 		t.Errorf("allow %v", allow)
 	}
 	hook := s["hooks"].(map[string]any)["PreToolUse"].([]any)[0].(map[string]any)
 	cmd := hook["hooks"].([]any)[0].(map[string]any)["command"].(string)
-	if !strings.Contains(cmd, "python3 '/engine/bin/crow-supervisor-guard'") {
+	if !strings.Contains(cmd, "python3 '"+engine+"/bin/crow-supervisor-guard'") {
 		t.Errorf("hook %q", cmd)
 	}
 	args := supervisorArgs("claude", "/p", "sonnet", "/m", "/s", "/persona", "")

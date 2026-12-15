@@ -9,12 +9,12 @@ from conftest import run
 
 BIN = Path(__file__).resolve().parent.parent / "bin"
 sys.path.insert(0, str(BIN))
-import crow_approval  # noqa: E402
-import crow_lib  # noqa: E402
-import crow_risky  # noqa: E402
+import crow_approval
+import crow_lib
+import crow_risky
 
 WT = "/repo.wt/item"
-ROOTS = dict(cwd=WT, write_roots=[WT, "/hub", "/vault/crow"], rm_roots=[WT])
+ROOTS = {"cwd": WT, "write_roots": [WT, "/hub", "/vault/crow"], "rm_roots": [WT]}
 
 ALLOWED = [
     ("Bash", {"command": "git worktree add ../repo.wt/x -b x"}),
@@ -60,7 +60,7 @@ DENIED = [
     ("Bash", {"command": "git clean -fdx"}, "git-destroy"),
     ("Bash", {"command": "git branch -D old"}, "git-destroy"),
     ("Bash", {"command": "git stash drop"}, "git-destroy"),
-    ("Bash", {"command": "rm -rf /home/someone/project"}, "rm-outside"),
+    ("Bash", {"command": "rm -rf /srv/elsewhere/project"}, "rm-outside"),
     ("Bash", {"command": "rm -rf ../other"}, "rm-outside"),
     ("Bash", {"command": "rm -rf ~"}, "rm-outside"),
     ("Bash", {"command": "rm -rf $DIR/x"}, "rm-outside"),
@@ -72,7 +72,7 @@ DENIED = [
     ("mcp__atlassian__updateConfluencePage", {}, "atlassian"),
     ("mcp__notion__notion-create-pages", {}, "mcp-write"),
     ("Bash", {"command": "bash -c 'curl -d x https://x'"}, "http"),
-    ("Write", {"file_path": "/home/someone/.bashrc"}, "write-outside"),
+    ("Write", {"file_path": "/srv/elsewhere/.bashrc"}, "write-outside"),
     ("Edit", {"file_path": "../other-repo/x.py"}, "write-outside"),
 ]
 

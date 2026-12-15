@@ -96,7 +96,10 @@ func supervisorManager(cfg config.Config) (*butler.Manager, error) {
 	settingsFile := filepath.Join(state, "settings-"+tag+".json")
 	handoff := filepath.Join(state, "handoff.md")
 	dirs := butlerReadDirs(cfg, notes)
-	s := supervisorSettings(cfg.Home, cfg.Engine, notes, dirs)
+	s, err := supervisorSettings(cfg.Home, cfg.Engine, notes, dirs)
+	if err != nil {
+		return nil, err
+	}
 	s["permissions"].(map[string]any)["additionalDirectories"] = dirs
 	settings, _ := json.MarshalIndent(s, "", "  ")
 	mcp, _ := json.Marshal(map[string]any{"mcpServers": map[string]any{"core": map[string]any{
@@ -181,10 +184,10 @@ func accountPick(engine string, args, skip []string) func() (string, error) {
 	}
 }
 
-// supervisorArgs is the butler command line without the permission prompt tool: nobody
-// answers an ask, so what the settings do not allow is refused.
+// supervisorArgs is the butler command line in bypass mode without the permission prompt tool
+// (item_448): it acts freely except on the shared risky list, which its deny rules and guard refuse.
 func supervisorArgs(claude, profile, model, mcpFile, settingsFile, persona, resume string) []string {
-	args := butlerArgs(claude, profile, model, mcpFile, settingsFile, persona, resume, butler.PermissionMode)
+	args := butlerArgs(claude, profile, model, mcpFile, settingsFile, persona, resume, butler.OwnerMode)
 	if i := slices.Index(args, "--permission-prompt-tool"); i >= 0 {
 		args = slices.Delete(args, i, i+2)
 	}
@@ -200,17 +203,38 @@ var supervisorVerbs = []string{
 	"git worktree list", "git worktree prune", "git worktree repair",
 }
 
-// supervisorDeny is refused outright: what only the owner may OK.
-var supervisorDeny = []string{
-	"Bash(git push:*)", "Bash(git merge:*)", "Bash(glab mr merge:*)", "Bash(gh pr merge:*)",
-	"Bash(terraform apply:*)", "Bash(terraform destroy:*)", "Bash(tofu apply:*)", "Bash(terragrunt apply:*)",
-	"Bash(kubectl apply:*)", "Bash(kubectl delete:*)",
-	"mcp__claude_ai_Gmail__send_message", "mcp__claude_ai_Gmail__reply", "mcp__claude_ai_Gmail__forward",
+// riskyDeny is the deny layer of the shared risky list (<engine>/share/risky-actions.json, item_448),
+// the one background runs get: each Bash prefix also as `rtk <prefix>`, then the denied tools.
+func riskyDeny(engine string) ([]string, error) {
+	b, err := os.ReadFile(filepath.Join(engine, "share", "risky-actions.json"))
+	if err != nil {
+		return nil, fmt.Errorf("risky list: %w", err)
+	}
+	var doc struct {
+		Prefixes []string `json:"deny_prefixes"`
+		Tools    []string `json:"deny_tools"`
+	}
+	if err := json.Unmarshal(b, &doc); err != nil {
+		return nil, fmt.Errorf("risky list: %w", err)
+	}
+	if len(doc.Prefixes) == 0 {
+		return nil, errors.New("risky list: no deny_prefixes")
+	}
+	var out []string
+	for _, p := range doc.Prefixes {
+		out = append(out, "Bash("+p+":*)", "Bash(rtk "+p+":*)")
+	}
+	return append(out, doc.Tools...), nil
 }
 
 // supervisorSettings is the --settings layer: reads anywhere, crow and repair verbs, writes to
-// the hub notes and every project's logics/, and the guard hook.
-func supervisorSettings(home, engine, notes string, projects []string) map[string]any {
+// the hub notes and every project's logics/, the shared risky deny list and the guard hook.
+// The session runs in bypass mode: the deny list and the guard are what refuse.
+func supervisorSettings(home, engine, notes string, projects []string) (map[string]any, error) {
+	deny, err := riskyDeny(engine)
+	if err != nil {
+		return nil, err
+	}
 	s := butlerSettings(home, engine, notes)
 	p := s["permissions"].(map[string]any)
 	allow := append([]string{"Read", "Grep", "Glob", "ToolSearch", "TodoWrite"}, p["allow"].([]string)...)
@@ -227,11 +251,11 @@ func supervisorSettings(home, engine, notes string, projects []string) map[strin
 			allow = append(allow, t+"(/"+filepath.Join(dir, "logics")+"/**)")
 		}
 	}
-	p["allow"], p["ask"], p["deny"] = allow, []string{}, supervisorDeny
+	p["allow"], p["ask"], p["deny"] = allow, []string{}, deny
 	guard := "CROW_HOME=" + shellQuote(home) + " python3 " + shellQuote(filepath.Join(engine, "bin", "crow-supervisor-guard"))
 	s["hooks"] = map[string]any{"PreToolUse": []any{map[string]any{
 		"matcher": ".*",
 		"hooks":   []any{map[string]any{"type": "command", "command": guard, "timeout": 10}},
 	}}}
-	return s
+	return s, nil
 }

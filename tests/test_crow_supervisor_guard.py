@@ -63,8 +63,30 @@ def test_what_the_butler_would_ask_is_denied(guard, cmd):
     assert guard("Bash", command=cmd) == "deny"
 
 
+@pytest.mark.parametrize("cmd", [
+    "gh pr create --fill",
+    "glab mr note 42 -m hi",
+    "gh api -X POST repos/o/r/issues",
+    "curl -X POST https://x",
+    "jira issue create",
+    "aws s3 rm s3://b/k",
+    "git reset --hard origin/main",
+    "rm -rf /srv/elsewhere",
+])
+def test_the_shared_risky_list_is_denied(guard, cmd):
+    """item_448: the supervisor runs in bypass mode; its guard refuses the whole shared list."""
+    assert guard("Bash", command=cmd) == "deny"
+
+
+def test_atlassian_and_mcp_writes_are_denied(guard):
+    assert guard("mcp__atlassian__createJiraIssue") == "deny"
+    assert guard("mcp__notion__notion-create-pages") == "deny"
+    assert guard("mcp__core__status") is None
+
+
 def test_unknown_commands_fall_to_the_settings(guard):
     assert guard("Bash", command="make build") is None
+    assert guard("Bash", command="rm -rf local/state/supervisor/tmp") is None
 
 
 def test_writes_stay_in_notes_and_project_logics(guard):

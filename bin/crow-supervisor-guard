@@ -2,7 +2,9 @@
 """crow-supervisor-guard: PreToolUse hook of the supervisor session (item_412).
 
 The supervisor runs unattended, so nothing it does waits on an Allow. It never acts on the
-owner's behalf: push, merge, mail, Teams and int/prod infra (crow_approval) are denied.
+owner's behalf: push, merge, mail, Teams and int/prod infra (crow_approval) are denied, and so is
+the rest of the shared risky list (share/risky-actions.json, item_448). Everything else is allowed:
+the session runs in bypass mode.
 It may repair a repo's setup (git identity, hooks path, worktrees), talk to the sessions it
 watches (`cdx send`, `cdx conversation`) and run the butler's launch and read verbs.
 It writes the hub's notes and any registered project's logics/ folder; other writes are denied.
@@ -17,6 +19,7 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, HERE)
 import crow_approval  # noqa: E402
 import crow_lib  # noqa: E402
+import crow_risky  # noqa: E402
 
 _loader = importlib.machinery.SourceFileLoader("crow_butler_guard", os.path.join(HERE, "crow-butler-guard"))
 _spec = importlib.util.spec_from_loader("crow_butler_guard", _loader)
@@ -81,6 +84,12 @@ def decide(event, home, reg):
     if action:
         return "deny", (f"The supervisor never does {action} work: it needs the owner's own OK. "
                         f"Say what is ready in the hand-off note and stop (crow-supervisor-guard).")
+    # The shared risky list (item_448): forge writes, HTTP, cloud, Jira, rm outside its notes.
+    roots = [str(r) for r in write_roots(home, reg)]
+    risky = crow_risky.action(tool, inp, cwd=event.get("cwd") or str(home), rm_roots=roots)
+    if risky:
+        return "deny", (f"{risky} is on the shared risky list (share/risky-actions.json): the supervisor "
+                        f"leaves it to the owner. Say what is ready in the hand-off note (crow-supervisor-guard).")
     if tool == "Bash":
         cmd = inp.get("command", "")
         if supervisor_shell(cmd) or butler.forge_read(cmd):
