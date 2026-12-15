@@ -60,3 +60,4 @@
   - Boards (gundam dark, laptop and phone, all five states): vault `CR-0W/Research/supervisor-card/{A,B,C}-{laptop,phone}.png`.
   - Not done: the crow ask itself (the run may not post), the Desk wiring of the picked layout, the data feed (supervisor state, owner asks, fix log are not served yet; only the chat thread is), AC3 live check.
   - Next: hub posts the ask with one board per layout; then wire the pick into Desk.tsx and add a supervisor status endpoint.
+- 2026-12-15 Owner pick (ask af4543): option A, a small strip on the Desk. Detail (log, children, state like option C) goes in the chat pane where R4-VN lives. Option boards are shown in the Inbox, never as vault links. Next: a background run builds layout A plus the chat-pane detail, then drops B and C.
