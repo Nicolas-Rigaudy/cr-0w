@@ -106,6 +106,9 @@ func serve(env mission.Env, cfg config.Config, stdout io.Writer) error {
 		{Handler: srv.Handler(false), ReadHeaderTimeout: 10 * time.Second},
 		{Handler: srv.Handler(true), ReadHeaderTimeout: 10 * time.Second},
 	}
+	for _, hs := range servers {
+		hs.RegisterOnShutdown(srv.CloseStreams) // open event streams do not hold the shutdown
+	}
 	fmt.Fprintf(stdout, "crow-core serve: http://%s (owner %s, or the `crow core url` link), unix %s, nest %s\n",
 		tcp.Addr(), orNone(owner()), cfg.Serve.Socket, orNone(cfg.Serve.Nest))
 	go srv.Run(bg)
@@ -285,13 +288,32 @@ var costAudit = script{"usage-cost", 120 * time.Second, nil, []string{"crow-cost
 // sources builds every external section with its configured TTL.
 func sources(cfg config.Config) []api.Source {
 	var out []api.Source
+	watch := scriptWatch(cfg.Home, os.Getenv)
 	for _, sc := range scripts {
-		out = append(out, api.Source{Name: sc.name, TTL: cfg.Serve.TTL[sc.name], Fetch: scriptFetch(cfg.Engine, sc)})
+		out = append(out, api.Source{Name: sc.name, TTL: cfg.Serve.TTL[sc.name], Fetch: scriptFetch(cfg.Engine, sc), Watch: watch[sc.name]})
 	}
 	return append(out,
 		api.Source{Name: "jobs", TTL: cfg.Serve.TTL["jobs"], Fetch: jobsFetch},
 		api.Source{Name: api.ReportsSection, TTL: cfg.Serve.TTL[api.ReportsSection], Fetch: reportsFetch(cfg)},
 	)
+}
+
+// scriptWatch lists the files whose change refreshes a script section at once while Nest
+// listens (item_378): the runs ledger and the cdx agent states feed runs and live sessions.
+func scriptWatch(home string, getenv func(string) string) map[string][]string {
+	cdx := getenv("CDX_HOME")
+	if p := getenv("CDX_PROFILES"); p != "" {
+		cdx = filepath.Dir(strings.TrimRight(p, "/"))
+	} else if cdx == "" {
+		cdx = filepath.Join(getenv("HOME"), ".cdx")
+	}
+	agents := filepath.Join(cdx, "state", "agents")
+	ledger := filepath.Join(home, "local", "state", api.RunsLedger)
+	return map[string][]string{
+		"dispatch": {ledger, agents},
+		"sessions": {agents},
+		"children": {ledger, agents},
+	}
 }
 
 // reportsFetch reads the settled AFK reports and the ritual notes (item_258).
