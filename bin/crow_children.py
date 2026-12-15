@@ -24,7 +24,7 @@ import os
 import secrets
 import subprocess
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
@@ -45,15 +45,15 @@ def path(state=None):
 
 
 def now_iso():
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 def _parse(ts):
     try:
-        dt = datetime.fromisoformat(str(ts).replace("Z", "+00:00"))
+        dt = datetime.fromisoformat(str(ts))
     except ValueError:
         return None
-    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+    return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
 
 
 def parent_of(env=None):
@@ -196,7 +196,7 @@ def _refresh_session(entry, proc, env):
         if not pid:
             created = _parse(entry.get("created_at"))
             # a hand-off whose session never showed up in a day has ended
-            if entry.get("state") != "limit" and created and datetime.now(timezone.utc) - created > timedelta(days=1):
+            if entry.get("state") != "limit" and created and datetime.now(UTC) - created > timedelta(days=1):
                 return _set(entry, "ended", "session never started", live=False)
             return False
         entry["launch_pid"] = pid
@@ -250,7 +250,7 @@ def emit_event(entry, state=None):
 
 def refresh(state=None, proc="/proc", env=None):
     """Update every live child's state and drop finished ones older than KEEP_DAYS. Returns the document."""
-    cutoff = datetime.now(timezone.utc) - timedelta(days=KEEP_DAYS)
+    cutoff = datetime.now(UTC) - timedelta(days=KEEP_DAYS)
     with _locked(state) as doc:
         kids = doc["children"]
         live_runs = [c for c in kids.values() if c.get("live") and c.get("kind") == "run"]
@@ -261,9 +261,8 @@ def refresh(state=None, proc="/proc", env=None):
                 continue
             if c.get("kind") == "run" and rows is not None:
                 _refresh_run(c, rows, stopped)
-            elif c.get("kind") == "session":
-                if _refresh_session(c, proc, env) and c.get("state") in EVENT_STATES:
-                    emit_event(c, state)
+            elif c.get("kind") == "session" and _refresh_session(c, proc, env) and c.get("state") in EVENT_STATES:
+                emit_event(c, state)
         for cid in [k for k, c in kids.items() if not c.get("live") and (_parse(c.get("updated_at")) or cutoff) < cutoff]:
             del kids[cid]
         out = json.loads(json.dumps(doc))
