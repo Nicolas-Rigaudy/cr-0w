@@ -4,7 +4,7 @@
 > Status: Ready
 > Understanding: 85%
 > Confidence: 80%
-> Progress: 0%
+> Progress: 60%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -51,3 +51,8 @@
 # Notes
 - Dependencies: After the Ready rail.
 - 2026-12-15 Lane A run: skipped, blocked on the Ready rail (item_444), itself waiting on account lanes and the Start card.
+- 2026-12-15 Lane E run (core half built; item stays Ready until the Desk line lands):
+  - Done, AC1 and AC2: `internal/autopilot` (flags in `local/autopilot.json`, off for every project; decisions in `local/state/autopilot/decisions.jsonl`), tick wired into serve after each core tick, `crow-core autopilot [list|on P|off P]`, `GET /api/autopilot` and `POST /api/autopilot/{project}`. A start goes through `crow-runs dispatch` (account pick by scope, launch queue) under the global cap of 2. Only Ready items whose Notes lack the words skipped or blocked; an item autopilot started once is not started again (owner clears it by removing its line from the decisions file). Go tests cover both ACs.
+  - Skipped, Desk line: `GET /api/autopilot` already returns the one-line texts (`lines`), but the Desk panes need a new Nest section and a placement pick, and that needs zoom checks in a browser. Next: add the section and show the newest line in the Desk header.
+  - Skipped, AC3: no browser in runs, no screenshots taken.
+  - Autopilot is OFF for every project.

@@ -164,6 +164,7 @@ func (s *Server) Handler(trusted bool) http.Handler {
 	s.routeItems(mux)
 	s.routePortfolio(mux)
 	s.routeSettings(mux)
+	s.routeAutopilot(mux)
 	s.routeUsage(mux)
 	s.routeBrief(mux)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {

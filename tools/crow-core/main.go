@@ -47,6 +47,9 @@ const usage = `usage: crow-core <command>
                     (CDX_SESSION_NAME, CDX_AGENT_PID) gets the answer as the owner's words
   ask wait <id> [--timeout S] [--json]  block until answered, print the answer as JSON
   ask show|cancel <id> [--json]         ask list [--all] [--json]
+  autopilot [list|on P|off P]
+                    per-project autopilot (off by default): serve starts the next Ready item of a
+                    project with autopilot on when a background slot is free
   tick [--json]     finish the mission runs that ended, then start queued missions through
                     crow-runs (oldest first, CROW_MAX_RUNS at once, default 2)
   hub-feed [--dry-run] [--json]
@@ -97,6 +100,9 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	}
 	if cmd == "mcp" {
 		return mcpServe(cfg.Serve.Socket, stdin, stdout)
+	}
+	if cmd == "autopilot" {
+		return autopilotCmd(cfg.Home, rest, stdout)
 	}
 	if cmd == "hub-feed" {
 		return hubFeedCmd(cfg.Home, rest, stdout)
