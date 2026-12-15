@@ -49,3 +49,4 @@
 
 # Notes
 - Dependencies: After account lanes and the Start card.
+- 2026-12-15 Lane A run: skipped, blocked on its dependencies. Account lanes (item_440) and the Start card (item_443) are not built yet. Building the rail first would invent both, plus a core way to queue a backlog item on one account.

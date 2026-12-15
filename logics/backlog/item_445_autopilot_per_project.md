@@ -50,3 +50,4 @@
 
 # Notes
 - Dependencies: After the Ready rail.
+- 2026-12-15 Lane A run: skipped, blocked on the Ready rail (item_444), itself waiting on account lanes and the Start card.
