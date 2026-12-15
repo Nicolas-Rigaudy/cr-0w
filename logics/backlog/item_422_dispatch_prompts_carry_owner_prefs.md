@@ -1,10 +1,10 @@
 ## item_422_dispatch_prompts_carry_owner_prefs - Background run prompts carry the owner-prefs path
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
-> Understanding: 85%
-> Confidence: 80%
-> Progress: 0%
+> Status: Done
+> Understanding: 95%
+> Confidence: 95%
+> Progress: 100%
 > Complexity: Low
 > Theme: workflow
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -30,6 +30,8 @@
 
 # AC Traceability
 - request-AC1 -> This backlog slice. Proof: bounded delivery slice.
+- AC1 -> `crow_lib.prefs_rule` adds the owner-prefs line (absolute path from the data home, then the matching `local/prefs/` topic file) to every run brief, before the agent-message rule. Proof: `tests/test_crow_run_tokens.py::test_run_brief_names_the_owner_prefs`.
+- AC2 -> run-brief, approval, signal, mission and headless tests pass.
 
 # Decision framing
 - Product framing: Not needed
@@ -47,3 +49,4 @@
 
 # Notes
 - Dependencies: None. Runs first.
+- The line is left out when the data home has no `local/owner-prefs.md` (a fresh install). The topic file is named by owner-prefs itself, so the engine keeps no topic map.

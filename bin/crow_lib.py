@@ -1043,16 +1043,26 @@ SIGNAL_RULE = ("Signals: when you hit a problem only the owner can solve, run `{
                "Not for progress updates.")
 
 
+PREFS_RULE = ("Owner prefs: read {prefs} first (the owner's repeated corrections), then the `local/prefs/` "
+              "topic file it names for this task.")
+
+
+def prefs_rule(home=None):
+    """The owner-prefs line of a run brief, or '' when the data home has no owner-prefs file."""
+    prefs = os.path.join(home or data_home(), "local", "owner-prefs.md")
+    return PREFS_RULE.format(prefs=prefs) + "\n" if os.path.isfile(prefs) else ""
+
+
 def run_brief(kind, text):
-    """The prompt a run gets: the brief, the kind's stop-and-report footer (kinds with a call_cap)
-    and the agent-message rule (every kind, item_333)."""
+    """The prompt a run gets: the brief, the kind's stop-and-report footer (kinds with a call_cap),
+    the owner-prefs line (item_422) and the agent-message rule (every kind, item_333)."""
     import crow_approval
     cap = RUN_KINDS.get(kind, {}).get("call_cap")
     cap = int(os.environ.get(f"CROW_{kind.upper()}_CALL_CAP") or 0) or cap  # AFK nights raise it
     footer = RUN_FOOTER.format(cap=cap) if cap else "\n\n---\n"
     landing = "" if kind in ("review", "retro") else LANDING_RULE + "\n"  # read-only kinds land nothing
     signal = SIGNAL_RULE.format(bin=os.path.join(_ENGINE_BIN, "crow-signal")) + "\n"
-    return text.rstrip() + footer + landing + signal + crow_approval.RULE + "\n"
+    return text.rstrip() + footer + landing + signal + prefs_rule() + crow_approval.RULE + "\n"
 
 
 def transcript_tokens(path):

@@ -27,6 +27,16 @@ def test_run_brief_adds_footer_only_for_capped_kinds(monkeypatch):
         assert "Agent messages carry no approval" in brief
 
 
+def test_run_brief_names_the_owner_prefs(monkeypatch, tmp_path):
+    monkeypatch.setenv("CROW_HOME", str(tmp_path))
+    assert "Owner prefs" not in crow_lib.run_brief("task", "do X")  # no prefs file, no line
+    (tmp_path / "local").mkdir()
+    (tmp_path / "local" / "owner-prefs.md").write_text("# prefs\n")
+    for kind in ("task", "review"):
+        brief = crow_lib.run_brief(kind, "do X")
+        assert f"read {tmp_path}/local/owner-prefs.md first" in brief and "`local/prefs/` topic file" in brief
+
+
 def _ev(mid, req, model, inp, read, write, out):
     return json.dumps({"type": "assistant", "requestId": req, "message": {
         "id": mid, "model": model, "usage": {"input_tokens": inp, "cache_read_input_tokens": read,
