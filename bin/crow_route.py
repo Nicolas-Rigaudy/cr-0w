@@ -1,11 +1,14 @@
-"""Where the hub runs one ask (item_344): inline, a supervised repo session, or a background run.
+"""Where the hub runs one ask (item_344): inline, a supervised repo session, a background run or a mission.
 
 Pure functions over the ask text plus the facts the CLI looks up (project, Logics status). `crow route`
 prints the one line the hub states before it starts the route; `crow dispatch` uses outward_asks to refuse
 a background run whose prompt asks for a push, merge, mail, Teams post or int/prod action."""
 import re
 
-INLINE, SESSION, BACKGROUND = "inline", "session", "background"
+INLINE, SESSION, BACKGROUND, MISSION = "inline", "session", "background", "mission"
+# Which kind when (item_426, runbooks/which-kind-when.md): Butler's three tests in order.
+KIND_TESTS = ("talk now or an owner-gated action: session; a Ready item or a runbook: background run; "
+              "otherwise (a plan, research or a report): mission")
 
 # An ask for an action only the owner can approve (CLAUDE.md autonomy table). Matched per sentence.
 OUTWARD = {
@@ -34,6 +37,11 @@ _SMALL = re.compile(r"\b(?:typo|one[- ]line|one[- ]liner|small\s+fix|tiny|bump|w
 _BACK_AND_FORTH = re.compile(r"\b(?:design|redesign|architecture|ux|ui|layout|look|visual|options?|propos\w*|decid\w*|"
                              r"pick|choose|review\s+threads?|threads|address\s+the\s+review|mr|pr|merge request|"
                              r"pull request|spec|plan|brainstorm|explore|prototype|debug|investigat\w*)\b", re.I)
+# A plan, research or report: answered from the Inbox over time (item_426).
+_MISSION = re.compile(r"\b(?:plan|planning|roadmap|research|report|audit|study|survey|compare|comparison|benchmark|"
+                      r"write[- ]?up|analy[sz]e|analysis|assess\w*|evaluat\w*)\b", re.I)
+# The owner wants to talk it through now: a live session, never a mission.
+_NOW = re.compile(r"\b(?:now|right away|with me|together|live|walk me through|let'?s|pair)\b", re.I)
 _REF = re.compile(r"\b(item|task|req)_(\d+)\b", re.I)
 READY = ("ready", "in progress")
 
@@ -79,6 +87,8 @@ def decide(ask, project="", hub=False, ref="", ref_status="", runbook="", unland
         why += ", no owner decision or owner-gated action expected"
         if unlanded_branch:
             why += f"; continues on branch {unlanded_branch} (--cwd its worktree)"
+    elif _MISSION.search(ask) and not (outward or _NOW.search(ask) or _SMALL.search(ask)):
+        route, why = MISSION, "a plan, research or report: answered from the Inbox over time, no live talk"
     elif not project or hub:
         route = INLINE
         why = "hub-owned work" if not project else "cr-0w work is built in the hub session"
@@ -104,6 +114,8 @@ def line(route, project, ref, why):
     """The one line the hub states before starting the route."""
     if route == BACKGROUND:
         head = f"Route: background run in {project or 'cr-0w'}" + (f" on {ref}" if ref else "")
+    elif route == MISSION:
+        head = f"Route: mission in {project or 'cr-0w'} (crow mission new)"
     elif route == SESSION:
         head = f"Route: supervised session in {project} (crow handoff)"
     else:

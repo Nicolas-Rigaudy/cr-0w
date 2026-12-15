@@ -202,3 +202,26 @@ def test_dispatch_lets_rules_through_and_force_overrides(runs, capsys):
     assert "cdx run" in capsys.readouterr().out
     runs.dispatch(_args(prompt="Build it and push it to main.", force=True))
     assert "cdx run" in capsys.readouterr().out
+
+
+# --- item_426: which kind when (session, background run, mission) -----------------------------------------
+
+@pytest.mark.parametrize("ask,kw,route,why", [
+    ("write a plan for the deck offline mode", {"project": "deck"}, cr.MISSION, "plan, research or report"),
+    ("research the options for the hub search", {}, cr.MISSION, "Inbox over time"),
+    ("build item_900", {"project": "deck", "ref": "item_900", "ref_status": "Ready"}, cr.BACKGROUND, "is Ready"),
+    ("fix the review threads on the deck MR", {"project": "deck"}, cr.SESSION, "back-and-forth"),
+    ("let's plan the deck release together", {"project": "deck"}, cr.SESSION, "back-and-forth"),
+])
+def test_three_sample_asks_name_the_kind_and_the_reason(ask, kw, route, why):
+    r = cr.decide(ask, **kw)
+    assert r["route"] == route and why in r["why"]
+
+
+def test_mission_line_names_the_start_command():
+    assert cr.decide("write a plan for the deck offline mode", project="deck")["line"].startswith(
+        "Route: mission in deck (crow mission new): ")
+
+
+def test_a_plan_that_needs_a_push_is_not_a_mission():
+    assert cr.decide("write the plan and push it to main", project="deck")["route"] == cr.SESSION

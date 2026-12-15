@@ -4,8 +4,9 @@
 Usage: crow-route [--project P] [--logics REF] [--runbook NAME] [--json] "<ask>"
 
 Routes: inline in the hub (lookup, small fix, hub-owned work), a supervised repo session
-(`crow handoff`: repo work with back-and-forth or owner decisions), or a background run (`crow dispatch`:
-a Ready Logics item or a runbook, no owner decision, no push, merge, mail, Teams or int/prod).
+(`crow handoff`: repo work with back-and-forth or owner decisions), a background run (`crow dispatch`:
+a Ready Logics item or a runbook, no owner decision, no push, merge, mail, Teams or int/prod), or a
+mission (`crow mission new`: a plan, research or a report, answered from the Inbox over time).
 The project comes from --project or the registry names and aliases the ask mentions; the Logics
 ref from --logics or the first id in the ask, its status from the project's logics/ folder.
 Read only: it starts nothing. Rules: runbooks/hub-routing.md.

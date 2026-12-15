@@ -536,6 +536,21 @@ function LastReply({ d }: { d: D }) {
 }
 
 // NOW opens a session, BACKGROUND a run; AFK BATCH waits on the core route.
+// Which kind when (item_426, runbooks/which-kind-when.md): the three tests Butler and `crow route` follow, in order.
+export const KIND_GUIDE: [string, string][] = [
+  ['Session', 'talk now, owner decisions, or a push, merge, mail, Teams or int/prod action.'],
+  ['Background run', 'one Ready item or runbook, no decision: read the report when it ends.'],
+  ['Mission', 'otherwise: a plan, research or a report, answered from the Inbox over time.'],
+]
+function KindGuide({ open }: { open?: boolean }) {
+  return (
+    <details className="kguide" open={open}>
+      <summary>Which kind when</summary>
+      <ol>{KIND_GUIDE.map(([k, t]) => <li key={k}><b>{k}</b>: {t}</li>)}</ol>
+    </details>
+  )
+}
+
 function Launcher({ d }: { d: D }) {
   return (
     <div className="launch">
@@ -550,6 +565,7 @@ function Launcher({ d }: { d: D }) {
         <button type="submit" className="btn p sm">Launch</button>
       </form>
       <Forms d={d} />
+      <KindGuide />
     </div>
   )
 }
@@ -844,7 +860,7 @@ function DeskLaptop({ d }: { d: D }) {
         </div>
         {d.unit
           ? <Detail d={d} w={d.unit} />
-          : <Deck n={PANE_IDS.length + 1} title="Detail" cls="p-detail"><div className="empty dim">Nothing on the desk. Launch a task above.</div></Deck>}
+          : <Deck n={PANE_IDS.length + 1} title="Detail" cls="p-detail"><div className="empty dim">Nothing on the desk. Launch a task above.</div><KindGuide open /></Deck>}
       </div>
     </div>
   )

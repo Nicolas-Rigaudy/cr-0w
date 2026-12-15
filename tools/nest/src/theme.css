@@ -1601,6 +1601,10 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
 .dk .lrow .field { min-height: 32px; font: 12px var(--font-head); }
 .dk .lnote { font-size: 11px; }
 .dk .launch .form { max-width: 560px; }
+.dk .kguide { font-size: 11px; color: var(--sub); }
+.dk .kguide summary { cursor: pointer; width: max-content; }
+.dk .kguide ol { margin: 4px 0 0; padding-left: 18px; white-space: normal; }
+.dk .kguide b { color: var(--fg); font-weight: 600; }
 .dk .ki { flex: none; display: inline-flex; }
 .dk .ki.c-w { color: var(--c-w); } .dk .ki.c-s { color: var(--c-s); } .dk .ki.c-q { color: var(--c-q); } .dk .ki.c-i { color: var(--c-i, var(--sub)); }
 .dk .mrow.child { padding-left: 28px; }

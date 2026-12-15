@@ -64,4 +64,4 @@
 - item_445_autopilot_per_project (AC4)
 - item_446_desk_kind_column (AC6)
 - item_447_mission_detail_like_a_session (AC6)
-- AC5 closes with these picks. AC7: item_426.
+- AC5 closes with these picks. AC7: item_426 (Done 2026-12-15: runbooks/which-kind-when.md, Desk guide, Butler persona, `crow route` mission route).

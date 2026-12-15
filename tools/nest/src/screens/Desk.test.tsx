@@ -122,6 +122,15 @@ describe('Desk layout C (item_295)', () => {
     expect(h).toMatch(/class="btn sm p"[^>]*>Done</)
   })
 
+  it('shows which kind when: session, background run, mission (item_426)', async () => {
+    for (const w of [1300, 400]) {
+      const h = await html(w)
+      expect(h).toContain('<summary>Which kind when</summary>')
+      for (const k of ['Session', 'Background run', 'Mission']) expect(h).toContain(`<b>${k}</b>`)
+      expect(h).toContain('answered from the Inbox over time')
+    }
+  })
+
   it('offers Now and Background, with AFK batch disabled until the core route', async () => {
     const h = await html()
     expect(h).toMatch(/aria-pressed="true"[^>]*>Now</)

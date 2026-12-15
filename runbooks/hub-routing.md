@@ -1,6 +1,6 @@
-# Hub routing: inline, supervised session or background run
+# Hub routing: inline, supervised session, background run or mission
 
-Every ask the hub gets runs in one of three places. The hub picks it, states it in one line and starts it
+Every ask the hub gets runs in one of four places (the three kinds: which-kind-when.md). The hub picks it, states it in one line and starts it
 without asking, inside the autonomy table and the 2-run background cap.
 
 ## Pick
@@ -15,6 +15,7 @@ Read only. The project comes from `--project` or the registry names and aliases 
 | inline | a lookup, a small fix (`crow work <project>` first), hub-owned work (vault, tickets, mail drafts, cr-0w itself) | nothing: do it in the hub |
 | supervised session | repo work with back-and-forth or owner decisions: design, UI, review threads, MR, debugging, a doc that is not Ready | `crow handoff <project> --task ... --end-state ...` |
 | background run | a Ready (or In progress) Logics item, or a runbook to follow, with no owner decision and no owner-gated action | `crow dispatch <project> <label> --prompt-file F --logics REF` |
+| mission | a plan, research or a report, not Ready, with no "now" or "with me" and no owner-gated action | `crow mission new --project P --goal ... --end-state ...` |
 
 Owner-gated actions (push, merge, mail, Teams, int/prod) never go to a background run. A scoped ask that needs one
 routes to a supervised session (repo) or stays inline (hub), and the action waits for the owner's OK.

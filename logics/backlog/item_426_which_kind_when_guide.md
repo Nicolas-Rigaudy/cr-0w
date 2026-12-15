@@ -1,10 +1,10 @@
 ## item_426_which_kind_when_guide - Which kind when: one guide for missions, background runs and sessions
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
-> Understanding: 85%
-> Confidence: 80%
-> Progress: 0%
+> Status: Done
+> Understanding: 95%
+> Confidence: 90%
+> Progress: 100%
 > Complexity: Medium
 > Theme: workflow
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -33,6 +33,9 @@
 
 # AC Traceability
 - request-AC1 -> This backlog slice. Proof: bounded delivery slice.
+- AC1 -> `crow_route` gains the mission route and `KIND_TESTS`; Butler's persona carries the three tests in order. Proof: `tests/test_crow_route.py::test_three_sample_asks_name_the_kind_and_the_reason` (a plan: mission, a Ready item: background run, review threads: session, each with its reason).
+- AC2 -> The Desk shows a "Which kind when" guide under the launcher (folded) and open in the empty detail, laptop and phone. Proof: `Desk.test.tsx` "shows which kind when".
+- AC3 -> req_087 AC7 points here as done. The guide itself: `runbooks/which-kind-when.md`.
 
 # Decision framing
 - Product framing: Not needed
@@ -50,3 +53,4 @@
 
 # Notes
 - Dependencies: After 4.
+- Mission route: a plan, research or report ask with no "now"/"with me", no owner-gated action and no small-fix marker. It comes after the Ready-item and lookup checks, so a Ready item still runs in the background and a question stays inline.
