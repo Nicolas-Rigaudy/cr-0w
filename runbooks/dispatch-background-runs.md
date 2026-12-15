@@ -119,8 +119,18 @@ When relaunching an interrupted run, add `--resumes <run_id>` so the old run is 
 ## Permission mode per account
 A cdx account's launch mode is its own setting: `cdx configs --json` shows `permission`, `cdx set <account> --permission auto|full` changes it (full = bypassPermissions). It is not in the profile's settings.json. A session in auto mode blocks external writes (gh issue create, posts); check this setting first when a headless run or session gets "denied by the auto mode classifier". Applies to sessions launched after the change.
 
-## Run sandbox: allowlists, env, MCP (deny by default)
-Config lives in `bin/crow_lib.py` next to `RUN_KINDS`: `RUN_SANDBOX` (per kind), `RUN_DENY` (every kind), `CREDENTIAL_ENV`, `RUN_KEEP_ENV`, `MCP_SERVERS`.
+## Run sandbox: the shared risky list, allowlists, env, MCP
+One file lists the risky actions: `share/risky-actions.json` (item_448). `bin/crow_risky.py` reads it for runs, `crow-run-guard`, `crow-supervisor-guard` and the owner-approval subset (`crow_approval`). crow-core reads the same file for the supervisor's deny rules. Change the list there, never in a caller.
+
+Risky: push, merge, MR/PR create or comment, forge API writes, HTTP clients (curl, wget, httpie), mail and Teams sends, Jira and Confluence writes, any other MCP write, cloud and infra changes (terraform/tofu/terragrunt apply or destroy, kubectl writes, aws, gcloud, az, pulumi, helm), destructive git (reset --hard, clean -f, branch -D, stash drop), `rm` outside the run's worktree and writes outside its roots. Cloud CLIs are denied whole: a command does not say whether it targets dev or a shared environment.
+
+**Free kinds (task, mech, retro, oneshot on Claude, not isolated):** `crow dispatch` starts them with `--permission full` (bypass mode). Everything off the list is allowed. Two layers refuse the list: `permissions.deny` (prefix rules from `deny_prefixes` and `deny_tools`, each Bash prefix also as `rtk <prefix>`) and the `crow-run-guard` PreToolUse hook, which matches the regexes, MCP writes, `rm` outside the worktree and its write folders, and file writes outside the worktree, write folders, hub and vault crow folder. A continued run keeps its parent's permission. If the guard cannot read the list it denies every tool but Read, Grep and Glob.
+
+**Allowlist kinds:** review and ritual stay read-only with their allowlist, and so do isolated runs and Codex runs. `crow-retro`, `crow-ritual` and `crow-toolwatch` still launch with the account permission (`crow-accounts permission`), so their runs keep the allowlist below.
+
+**Supervisor:** crow-core starts it in bypass mode with the same deny rules; a missing list stops it from starting. `crow-supervisor-guard` denies the whole list and what the butler would ask the owner, and keeps writes in the hub notes and each project's `logics/`. A Go change here needs a core restart.
+
+Config lives in `bin/crow_lib.py` next to `RUN_KINDS`: `RUN_SANDBOX` (per kind), `RUN_DENY` (every kind, loaded from the shared list), `FREE_KINDS`, `CREDENTIAL_ENV`, `RUN_KEEP_ENV`, `MCP_SERVERS`.
 
 | Kind | Tools | Bash prefixes (each also as `rtk <prefix>`) | MCP |
 |---|---|---|---|
@@ -133,7 +143,7 @@ Config lives in `bin/crow_lib.py` next to `RUN_KINDS`: `RUN_SANDBOX` (per kind),
 
 - **Command form:** the footer (`RUN_FOOTER`) tells every run to use cwd-relative commands. Absolute paths, `cd ... &&`, `git -C`, `npm --prefix` and `VAR=x cmd` miss the prefixes and get refused (run 4c252364, 27/11).
 
-Denied for every kind (a deny beats any allow or hook): git push, gh pr create/merge/comment, gh issue, gh api, glab mr create/merge/note, glab api, curl, wget, WebFetch.
+Denied for every kind (a deny beats any allow, hook or bypass mode): the `deny_prefixes` and `deny_tools` of `share/risky-actions.json`.
 
 - **Env (live):** `crow dispatch`, `crow-retro` and `crow oneshot` start cdx without any variable matching `CREDENTIAL_ENV` (tokens, secrets, passwords, API keys, `AWS_*`, `SSH_AUTH_SOCK`). cdx hands its own env to the run, so the run never sees them. gh and glab keep working through their config dirs (`GH_CONFIG_DIR`, `GLAB_CONFIG_DIR`), which are not env tokens. Probe 2026-11-07: injected `GH_TOKEN`, `AWS_SECRET_ACCESS_KEY` and a fake token were absent from the run's `env`.
 - **Denials (live):** cdx returns `permission_denials` as a run warning; `crow runs` prints `denied <tool>: <input>` under the finished run and the deck adds `N denied` to its row.
@@ -142,7 +152,7 @@ Denied for every kind (a deny beats any allow or hook): git push, gh pr create/m
 
 ### Widen an allowlist
 1. A run shows `denied Bash: <command>` in `crow runs`. Decide that the kind really needs it.
-2. Add the prefix to `RUN_SANDBOX[kind]["bash"]` (or the tool to `"tools"`), never to every kind at once. Keep `RUN_DENY` items out.
+2. Add the prefix to `RUN_SANDBOX[kind]["bash"]` (or the tool to `"tools"`), never to every kind at once. Keep risky-list items out. A free kind needs no allowlist change: a denial there comes from the risky list, which stays as it is unless the owner says otherwise.
 3. An MCP server: add its `.mcp.json` entry to `MCP_SERVERS` and its name to the kind's `"mcp"`.
 4. A credential a kind needs: add the variable name to `RUN_KEEP_ENV[kind]` only after the owner approves it.
 5. Run `python3 -m pytest tests/test_crow_run_sandbox.py`, then rerun the probe for that kind from a scratch folder.

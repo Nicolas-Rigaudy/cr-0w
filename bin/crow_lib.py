@@ -831,7 +831,8 @@ CDX_KINDS = {"retro": "retro"}
 # Headless traps: no background tasks (phantom results), no claude.ai connectors (~40k tokens of tool defs per call).
 HEADLESS_ENV = {"CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1", "ENABLE_CLAUDEAI_MCP_SERVERS": "false"}
 
-# Deny by default: a sandboxed run starts in Claude's default permission mode and may use only its kind's tools.
+# Allowlist kinds (review, ritual, isolated and Codex runs) start in Claude's default permission mode and may use
+# only their kind's tools. Free kinds (FREE_KINDS) run in bypass mode with the shared risky list only (item_448).
 # Bash rules are prefixes (`Bash(git log:*)`). MCP servers load only when the kind lists them (none today).
 _GIT_READ = ["git status", "git log", "git diff", "git show", "git branch", "git rev-parse", "git ls-files",
              "git blame", "git merge-base", "git remote -v"]
