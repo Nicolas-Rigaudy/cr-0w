@@ -86,3 +86,29 @@ func TestLimitText(t *testing.T) {
 		}
 	}
 }
+
+// TestRestartKeepsAutoAccountUnpinned: after a restart an auto-picked account stays auto, so a
+// limit still moves on; an account the owner set stays pinned.
+func TestRestartKeepsAutoAccountUnpinned(t *testing.T) {
+	dir := t.TempDir()
+	conv := filepath.Join(dir, "sup")
+	if err := os.MkdirAll(conv, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(conv, "meta.json"), []byte(`{"account":"a1"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	m := New(Options{Dir: dir, Name: "supervisor"})
+	if v, err := m.Get("sup", 0); err != nil || v.Account != "" {
+		t.Fatalf("a persisted live account is not a pin: %+v %v", v, err)
+	}
+	if err := m.SetAccount("sup", "a2"); err != nil {
+		t.Fatal(err)
+	}
+	m.Close()
+	m2 := New(Options{Dir: dir, Name: "supervisor"})
+	defer m2.Close()
+	if v, _ := m2.Get("sup", 0); v.Account != "a2" {
+		t.Fatalf("an owner pin survives a restart: %+v", v)
+	}
+}

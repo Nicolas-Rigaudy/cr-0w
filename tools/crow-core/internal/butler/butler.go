@@ -78,6 +78,9 @@ type Chip struct {
 type Meta struct {
 	SessionID string   `json:"session_id,omitempty"`
 	Account   string   `json:"account,omitempty"` // account the session lives on
+	// Pinned is the account the owner chose; empty means auto. Kept apart from Account so a
+	// restart does not turn an auto-picked account into a pin that never moves on a limit.
+	Pinned string `json:"pinned,omitempty"`
 	Tools     []string `json:"tools,omitempty"`   // from the last init event
 	Args      []string `json:"args,omitempty"`    // launch args of the last process
 	Gen       string   `json:"gen,omitempty"`     // launch generation the session was made with
@@ -228,7 +231,7 @@ func (m *Manager) get(id string) (*conv, error) {
 	if err := c.load(); err != nil {
 		return nil, err
 	}
-	c.want = c.meta.Account
+	c.want = c.meta.Pinned
 	m.convs[id] = c
 	return c, nil
 }
@@ -295,6 +298,8 @@ func (m *Manager) SetAccount(id, account string) error {
 		return nil
 	}
 	c.want = account
+	c.meta.Pinned = account
+	c.saveMeta()
 	if account != "" && account != c.meta.Account && c.meta.SessionID != "" {
 		c.stop()
 		c.meta.SessionID = ""
