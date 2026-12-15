@@ -241,7 +241,8 @@ export interface Actions {
   mailDraft(id: string, text: string, all: boolean): Promise<LiveReply>
   // Mission actions (item_168, core internal/api/actions.go). Replies differ per route;
   // callers only refetch. version is the mission version the owner saw (409 when older).
-  missionAnswer(mission: string, item: string, verb: InboxVerb, text: string, version: number): Promise<unknown>
+  // words are answer points, one per question ("q1: url"), written ahead of text (item_423).
+  missionAnswer(mission: string, item: string, verb: InboxVerb, text: string, version: number, words?: string[]): Promise<unknown>
   missionStop(mission: string): Promise<unknown>
   // A note for the mission's next run (item_447): the brief and resume prompt list it.
   missionNote(mission: string, text: string): Promise<unknown>

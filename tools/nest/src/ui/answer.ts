@@ -65,7 +65,8 @@ export function useAnswer(asked: InboxItem | undefined, inbox: InboxItem[], miss
   // lead names a picked option ("q1: url"); the note follows it. A crow ask takes the
   // option number alone, else the owner's words. full is a composed answer (doc comments,
   // item_351) sent as the whole text. True once sent.
-  const send = async (verb: InboxVerb, lead?: string, full?: string): Promise<boolean> => {
+  // words are answer points, one per question (item_423); a mission row sends them ahead of the note.
+  const send = async (verb: InboxVerb, lead?: string, full?: string, words?: string[]): Promise<boolean> => {
     if (!answerable(item, m)) return false
     const body = full ?? (lead ? [lead, text.trim()].filter(Boolean).join('. ') : text)
     const call = async () => {
@@ -74,7 +75,7 @@ export function useAnswer(asked: InboxItem | undefined, inbox: InboxItem[], miss
         return act.decisionAnswer(item.id, lead, text.trim())
       }
       if (isAsk(item)) return act.askAnswer(item.id.slice(ASK.length), full ?? askBody(lead, text))
-      return act.missionAnswer(m!.id, item.id, verb, body, m!.version)
+      return act.missionAnswer(m!.id, item.id, verb, body, m!.version, words)
     }
     if (fast) {
       setError('')

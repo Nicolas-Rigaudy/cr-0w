@@ -56,7 +56,7 @@ const LIVE: LiveData = {
 // In-memory live actions over the fixture sections: they check targets like core
 // (404 unknown, 409 full slots) and change the section so a refetch shows the result.
 // The last answer sent, for headless checks (doc comments, item_351): fixtures only.
-const last = (a: { item: string; verb: string; text: string }) => { (globalThis as { nestLastAnswer?: unknown }).nestLastAnswer = a }
+const last = (a: { item: string; verb: string; text: string; words?: string[] }) => { (globalThis as { nestLastAnswer?: unknown }).nestLastAnswer = a }
 type MissionActions = 'missionAnswer' | 'missionNote' | 'missionStop' | 'missionCancel' | 'inboxHide' | 'askAnswer' | 'decisionAnswer'
 type QueueActions = 'missionMove' | 'missionNext' | 'missionStart'
 
@@ -635,10 +635,16 @@ export function fixtureSource(missions: Mission[] = MISSIONS, inbox: InboxItem[]
   return {
     missions: async () => rec.missions,
     mission: async (id) => rec.missions.find((m) => m.id === id),
-    // The filters plan asks one choice; other missions carry no options.
+    // The filters plan asks three questions (item_423): two choices, one free text; other
+    // missions carry no options.
     questions: async (id, version) => id === '20261109-build-inbox-filters' && version === 1 ? [{
       id: 'q1', text: 'Keep the filter in the URL?', blocking: true, recommended: 'url',
       choices: [{ id: 'url', label: 'In the URL. A shared link opens the same filter.' }, { id: 'local', label: 'In local storage. URLs stay short.' }],
+    }, {
+      id: 'q2', text: 'Which filter opens first?', blocking: false, recommended: 'state',
+      choices: [{ id: 'state', label: 'State' }, { id: 'project', label: 'Project' }, { id: 'source', label: 'Source' }],
+    }, {
+      id: 'q3', text: 'Anything to leave out of v1?', blocking: false,
     }] : [],
     // The home hero ask offers four boards (item_350).
     // Two-board asks (item_381): one open, one answered at 13:21.
@@ -683,7 +689,7 @@ function missionActions(rec: { missions: Mission[]; inbox: InboxItem[]; answers:
   const put = (m: Mission) => { rec.missions = rec.missions.map((x) => (x.id === m.id ? m : x)) }
   const row = (r: InboxItem) => { rec.inbox = rec.inbox.map((x) => (x.id === r.id ? r : x)) }
   return {
-    async missionAnswer(mission: string, item: string, verb: InboxVerb, text: string, version: number) {
+    async missionAnswer(mission: string, item: string, verb: InboxVerb, text: string, version: number, words?: string[]) {
       const m = find(mission)
       const id = item.startsWith(`${mission}/`) ? item : `${mission}/${item}`
       const r = rec.inbox.find((x) => x.id === id)
@@ -693,7 +699,7 @@ function missionActions(rec: { missions: Mission[]; inbox: InboxItem[]; answers:
       if (!r.verbs.includes(verb)) throw new ApiError(400, `verb "${verb}", want one of ${r.verbs.join(', ')}`)
       row({ ...r, state: 'answered', answered: ts })
       if (!rec.inbox.some((x) => x.mission === mission && x.state === 'open')) put({ ...m, state: 'queued', updated: ts })
-      last({ item: id, verb, text })
+      last({ item: id, verb, text, ...(words?.length ? { words } : {}) })
       return { item: id, verb, text, state: 'queued' }
     },
     async missionNote(mission: string, text: string) {

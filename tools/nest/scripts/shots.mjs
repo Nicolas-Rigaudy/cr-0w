@@ -52,6 +52,7 @@ const SCREENS = {
   detail: '/missions/20261109-build-inbox-filters',
   inbox: '/inbox',
   review: '/inbox?item=20261109-fix-push-token-refresh/v1', // design review on the flip stage (item_211)
+  plan: '/inbox?item=20261109-build-inbox-filters/v1', // every plan question answered in place (item_423)
   desk: '/desk',
   'desk-mission': '/desk?unit=mission%3A20261109-build-inbox-filters', // a mission detail laid out like a session (item_447)
   'desk-failed': '/desk?failed=1', // the Desk badge: failed rows only (item_292)

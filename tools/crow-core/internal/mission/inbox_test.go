@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -154,6 +155,20 @@ func TestInboxQuestionBlocksGoOnTheSameMission(t *testing.T) {
 	if _, err := env.InboxReply(items[0].ID, Reply{Verb: "answer", Surface: "cli"}); err == nil ||
 		!strings.Contains(err.Error(), "needs words") {
 		t.Errorf("empty answer: err = %v", err)
+	}
+}
+
+// item_423: Nest sends one point per question and the note last; each is its own point of
+// answers.v1.md, and the answered blocking question lets go through.
+func TestInboxGateTakesOnePointPerQuestion(t *testing.T) {
+	env, root := readyPlan(t)
+	words := []string{"q1: refuse. (Refuse)", "keep it short"}
+	if _, err := env.InboxReply(example+"/v1", Reply{Verb: "go", Words: words, Surface: "nest"}); err != nil {
+		t.Fatal(err)
+	}
+	pts, err := readPoints(filepath.Join(root, example, AnswersFile(1)))
+	if err != nil || !slices.Equal(pts, words) {
+		t.Errorf("points = %q, %v", pts, err)
 	}
 }
 

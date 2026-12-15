@@ -146,8 +146,8 @@ export function apiActions(base = '/api', get: Fetch = (i, init) => fetch(i, ini
       return (await res.json()) as MailThread
     },
     mailDraft: (mail, text, all) => post(`/today/${id(mail)}/draft`, { text, all }),
-    missionAnswer: (mission, item, verb, text, version) =>
-      post<unknown>(`/missions/${id(mission)}/answer`, { item, verb, ...(text.trim() ? { text } : {}), version }),
+    missionAnswer: (mission, item, verb, text, version, words) =>
+      post<unknown>(`/missions/${id(mission)}/answer`, { item, verb, ...(text.trim() ? { text } : {}), ...(words?.length ? { words } : {}), version }),
     missionStop: (mission) => post<unknown>(`/missions/${id(mission)}/stop`),
     missionNote: (mission, text) => post<unknown>(`/missions/${id(mission)}/note`, { text }),
     missionCancel: (mission, reason) => post<CancelReply>(`/missions/${id(mission)}/cancel`, reason ? { reason } : undefined),

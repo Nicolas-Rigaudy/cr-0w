@@ -688,6 +688,8 @@
 [data-theme='gundam'] .ib-g .body { font: 400 14px / 1.5 var(--font-body); color: var(--dim); }
 [data-theme='gundam'] .ib-g .sh { margin: 4px 0 0; font: 700 16px var(--font-head); color: var(--fg); }
 [data-theme='gundam'] .ib-g .opts { gap: 4px; }
+[data-theme='gundam'] .ib-g .pqt { font: 400 14px var(--font-body); }
+[data-theme='gundam'] .ib-g .pqt > b { font: 700 12px var(--font-num); }
 [data-theme='gundam'] .ib-g .opt { border: 0; border-radius: 0; background: var(--row); padding: 10px 12px; gap: 12px; font: 400 14px var(--font-body); color: var(--fg); }
 [data-theme='gundam'] .ib-g .opt:hover, [data-theme='gundam'] .ib-g .opt.on { background: var(--accent-soft); }
 [data-theme='gundam'] .ib-g .opt > b { display: grid; place-items: center; width: 28px; height: 24px; flex: none; background: var(--panel); color: var(--fg); font: 700 12px var(--font-num); }

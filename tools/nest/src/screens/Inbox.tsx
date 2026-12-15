@@ -23,6 +23,7 @@ import { useTheme } from '../ui/theme'
 import { useMedia } from '../ui/useMedia'
 import { useBoardPick } from '../ui/boardPick'
 import { ImageViewer } from '../ui/ImageViewer'
+import { usePlanAnswers, VALIDATING } from '../ui/planAnswers'
 import { BoardStage, GStage, Stage } from './InboxBoards'
 import { TAG_ICON } from '../ui/WorkList'
 
@@ -198,9 +199,13 @@ function useInbox(raw: Snapshot, refresh: () => Promise<void>) {
   const qs = useQuestions(q)
   // A design review offers its option letters (item_211); other rows their version questions.
   const plain = q && isDesign(q) ? designOf(q) : undefined
+  // A plan, report or mockup version shows every question of its version, each answered in
+  // place (item_423). A questions row keeps its one question.
+  const plan = usePlanAnswers(q && !plain && !isAsk(q) && !isAfk(q) && q.source !== 'questions' && qs.length ? q.id : undefined, qs)
+  const planMode = !!q && plan.qs.length > 0 && !plain && !isAsk(q) && !isAfk(q) && q.source !== 'questions'
   const opts: { q?: GateQuestion; choices: GateChoice[] } = plain
     ? { choices: plain.letters.map((l) => ({ id: l, label: plain.label(l) ?? `Option ${l}` })) }
-    : q ? optionsOf(qs, q) : { choices: [] }
+    : q && !planMode ? optionsOf(qs, q) : { choices: [] }
   // A crow ask with images shows them on the same stage (item_350), answered with its cards.
   const design = plain ?? (q && isAsk(q) && isAskBoards(q, opts.choices.length) ? askDesignOf(q, opts.choices, opts.q?.recommended) : undefined)
   const a = useAnswer(q, inbox, missions, refresh, design ? undefined : ua)
@@ -224,7 +229,7 @@ function useInbox(raw: Snapshot, refresh: () => Promise<void>) {
   const answer = cardsOf(cards.v, opts.choices)
   // A doc on a row without options reads with paragraph and page comments (item_351, option A):
   // Approve, Ask for changes or Reject send them numbered, each with its quote.
-  const docs = q && !design && !cardMode && opts.choices.length === 0 ? docsOf(q) : []
+  const docs = q && !design && !cardMode && !planMode && opts.choices.length === 0 ? docsOf(q) : []
   const docMode = docs.length > 0 && answerable(a.item, a.mission)
   const docRoute = docs.every((d) => d.img) ? 'The note goes with the answer.' : 'Comments go with the quoted paragraph.'
   const cm = useDocComments(docMode ? q!.id : undefined)
@@ -283,7 +288,13 @@ function useInbox(raw: Snapshot, refresh: () => Promise<void>) {
     ask: (ag: Agent, answers: AskAnswer[]) => reply(ag, (id) => act.ask(ag.pid, id, answers)),
   }
   const said = picked?.kind === 'mail' ? ua.error(mailId(picked.item.id)) : ''
-  return { said, prompt, filter, setFilter, rows, shown, done, decided, boards, pick, count, sel: picked?.key, setSel, picked, q, a, design, opts, chosen, setChoice, cardMode, cards, answer, review, docMode, docRoute, cm, docSend, open, setOpen, step, missions, line, hide, flag, mail, sheet, setSheet }
+  // Every verb sends the question answers ahead of the note; the validating ones wait for
+  // the blocking questions.
+  const planSend = async (v: InboxVerb) => {
+    if (await a.send(v, undefined, undefined, plan.words)) plan.reset()
+  }
+  const planOff = (v: InboxVerb) => VALIDATING.includes(v) && plan.open.length > 0
+  return { planMode, plan, planSend, planOff, said, prompt, filter, setFilter, rows, shown, done, decided, boards, pick, count, sel: picked?.key, setSel, picked, q, a, design, opts, chosen, setChoice, cardMode, cards, answer, review, docMode, docRoute, cm, docSend, open, setOpen, step, missions, line, hide, flag, mail, sheet, setSheet }
 }
 type I = ReturnType<typeof useInbox>
 
@@ -440,6 +451,22 @@ function Answer({ i }: { i: I }) {
     )
   }
   if (i.docMode) return <DocAnswer i={i} />
+  if (i.planMode) {
+    return (
+      <>
+        <input className="inote" placeholder="Note (optional), sent with the answers" aria-label="Note"
+          value={i.a.text} onChange={(e) => i.a.setText(e.target.value)} disabled={i.a.busy} />
+        <div className="btnrow">
+          {item.verbs.map((v, n) => (
+            <button key={v} type="button" className={`btn${n === 0 ? ' p' : REJECT.includes(v) ? ' x' : ''}`}
+              onClick={() => void i.planSend(v)} disabled={i.a.busy || i.planOff(v)} aria-busy={i.a.busy}>{n === 0 && i.a.busy ? 'Sending…' : verbLabel(v)}</button>
+          ))}
+          {r.state === 'open' && <button type="button" className="btn x hide" onClick={() => i.hide(r)} disabled={i.a.busy}>Hide</button>}
+        </div>
+        <PlanOpen i={i} />
+      </>
+    )
+  }
   const pv = i.opts.choices.length ? pickVerb(item.verbs) : undefined
   const lead = (c: GateChoice) => leadOf(i, item, c)
   const letter = (c: GateChoice) => LETTERS[i.opts.choices.indexOf(c)]
@@ -492,7 +519,7 @@ function DocAnswer({ i }: { i: I }) {
 // A plan or doc ask with no options reads in the ask viewer shell (item_395, 393-A approval ask):
 // Report and Files tabs, the doc as the page, the note and the verbs on one bar. A mission question
 // the row cannot pick (no pick verb) stays out.
-const viewerOf = (i: I) => !!i.picked && i.picked.kind === 'ask' && !i.design && !i.cardMode
+const viewerOf = (i: I) => !!i.picked && i.picked.kind === 'ask' && !i.design && !i.cardMode && !i.planMode
   && !(i.opts.choices.length && pickVerb(i.picked.item.verbs)) && docsOf(i.picked.item).length > 0
 // The approval verbs under their answer names; anything else keeps its own.
 const VIEW_VERB: Partial<Record<InboxVerb, string>> = { go: 'Approve', approve: 'Approve', ok: 'Approve', dig: 'Request changes', change: 'Request changes', no: 'Reject' }
@@ -550,6 +577,7 @@ function Body({ i }: { i: I }) {
     <>
       <h3 className="sh">Context</h3>
       <div className="body">{q && q.text !== r.ask ? `${r.ask}\n\n${q.text}` : r.ask}</div>
+      {i.planMode && <PlanQuestions i={i} />}
       <DocView key={r.id} r={r} cm={i.docMode ? i.cm : undefined} />
       {isAskFigures(r, choices.length) && <Figures key={`f:${r.id}`} r={r} />}
       {i.cardMode && <Cards i={i} />}
@@ -569,6 +597,49 @@ function Body({ i }: { i: I }) {
       )}
     </>
   )
+}
+
+// Every question of the version with its choices (item_423): a pick per question, words for
+// a question without choices.
+export function PlanQuestions({ i }: { i: I }) {
+  const { qs, value, set } = i.plan
+  const busy = i.a.busy
+  return (
+    <>
+      <h3 className="sh">Questions <span className="num">{qs.length}</span></h3>
+      <div className="pqs">
+        {qs.map((q, k) => (
+          <div key={q.id} className="pq" role="group" aria-label={`Question ${k + 1} of ${qs.length}`}>
+            <div className="pqt"><b className="num">{q.id}</b><span className="f1">{q.text}</span>{q.blocking && <span className="tag">blocking</span>}</div>
+            {q.choices?.length ? (
+              <div className="opts" role="radiogroup" aria-label={`Options for ${q.id}`}>
+                {q.choices.map((c, n) => {
+                  const on = value(q) === c.id
+                  return (
+                    <button key={c.id} type="button" role="radio" aria-checked={on} disabled={busy}
+                      className={`opt${on ? ' on' : ''}`} onClick={() => set(q, c.id)}>
+                      <b>{LETTERS[n]}</b><span className="f1">{c.label}{c.note && <span className="sm"> {c.note}</span>}</span>
+                      {c.id === q.recommended && <span className="tag">recommended</span>}
+                    </button>
+                  )
+                })}
+              </div>
+            ) : (
+              <input className="inote" placeholder="Your answer" aria-label={`Answer to ${q.id}`} disabled={busy}
+                value={value(q)} onChange={(e) => set(q, e.target.value)} />
+            )}
+          </div>
+        ))}
+      </div>
+    </>
+  )
+}
+
+// Why Go waits: the blocking questions still open.
+function PlanOpen({ i }: { i: I }) {
+  const open = i.plan.open
+  if (!open.length || !i.a.item?.verbs.some((v) => VALIDATING.includes(v))) return null
+  return <div className="sm pqopen">Answer {open.join(', ')} to approve.</div>
 }
 
 function PromptBody({ i, why }: { i: I; why?: string }) {
@@ -963,6 +1034,11 @@ export function actionsOf(i: I): { main: Act[]; more: Act[] } {
     // 393-A: Request changes, then Approve at the end of the bar.
     if (viewerOf(i)) main.reverse()
     return { main, more: [...(v.reject ? [{ key: 'reject', label: 'Reject', tone: 'x' as const, run: () => void i.docSend('reject') }] : []), ...hide] }
+  }
+  if (i.planMode) {
+    const all: Act[] = item.verbs.map((v, n) => ({ key: v, label: n === 0 && i.a.busy ? 'Sending…' : gVerb(v),
+      tone: n === 0 ? 'p' : REJECT.includes(v) ? 'x' : undefined, run: () => void i.planSend(v), off: i.planOff(v) }))
+    return { main: all.slice(0, 2), more: [...all.slice(2), ...hide] }
   }
   const pv = i.opts.choices.length ? pickVerb(item.verbs) : undefined
   const lead = (c: GateChoice) => leadOf(i, item, c)
