@@ -3,7 +3,7 @@ import importlib.machinery
 import importlib.util
 import json
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timezone, UTC
 
 import pytest
 
@@ -24,7 +24,7 @@ def record(profiles, account, pid, state, launch=True, **extra):
     base = profiles.parent / "state" / "agents"
     rec = {"prompt": None, "session": account, "provider": "claude", "cwd": "/work/proj", "project": "proj",
            "state": state, "reason": None, "reset_at": None, "pid": pid,
-           "updated_at": datetime.now(timezone.utc).isoformat(), **extra}
+           "updated_at": datetime.now(UTC).isoformat(), **extra}
     path = base / "launches" / f"{account}@{pid}.json" if launch else base / f"{account}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(rec))

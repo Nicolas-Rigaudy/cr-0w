@@ -3,7 +3,7 @@ import json
 import os
 import stat
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone, UTC
 
 import pytest
 from conftest import BIN, run
@@ -84,7 +84,7 @@ def test_finished_children_leave_after_a_week(tmp_path, cdx):
     st = tmp_path / "state"
     cc.add("run", "demo", "t", child_id="old", state=st)
     doc = cc.read(st)
-    old = (datetime.now(timezone.utc) - timedelta(days=cc.KEEP_DAYS + 1)).isoformat()
+    old = (datetime.now(UTC) - timedelta(days=cc.KEEP_DAYS + 1)).isoformat()
     doc["children"]["old"].update(live=False, state="done", updated_at=old)
     cc.path(st).write_text(json.dumps(doc))
     assert cc.refresh(st)["children"] == {}

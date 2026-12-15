@@ -12,6 +12,7 @@ from conftest import BIN
 sys.path.insert(0, str(BIN))
 import crow_children as cc  # noqa: E402
 import crow_supervise as cs  # noqa: E402
+from datetime import UTC
 
 
 @pytest.fixture(autouse=True)
@@ -109,7 +110,7 @@ def test_repair_cap_after_an_hour_without_progress(world):
     cs.log_fix(world.kid, "tests fail", "told to rerun", state=world.st)
     later = cc._parse(cs.fixes(world.st, "k1")[0]["at"]).timestamp() + cs.CAP_SECONDS + 60
     from datetime import datetime, timezone
-    assert cs.capped("k1", "tests fail", world.st, now=datetime.fromtimestamp(later, timezone.utc))
+    assert cs.capped("k1", "tests fail", world.st, now=datetime.fromtimestamp(later, UTC))
     assert cs.answer("k1", "rerun the tests", cause="tests fail", state=world.st, run=Runner())[0] == 0
     assert cs.answer("k1", "rerun the tests", cause="tests fail", state=world.st, run=Runner())[0] == cs.CAPPED_EXIT
 

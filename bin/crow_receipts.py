@@ -4,7 +4,7 @@ A receipt: job, kind, started, ended, result (ok | fail | skipped), summary, nex
 `stale()` is the no-model check: a job whose last receipt has a next_due older than now minus its grace.
 """
 import json, os, time
-from datetime import datetime, timezone
+from datetime import datetime, timezone, UTC
 
 import crow_lib
 
@@ -20,7 +20,7 @@ def iso(ts):
     """Local ISO time with offset, second precision; None stays None."""
     if ts is None:
         return None
-    return datetime.fromtimestamp(ts, timezone.utc).astimezone().isoformat(timespec="seconds")
+    return datetime.fromtimestamp(ts, UTC).astimezone().isoformat(timespec="seconds")
 
 
 def epoch(value):

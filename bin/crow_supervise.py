@@ -20,7 +20,7 @@ import re
 import subprocess
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timezone, UTC
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
@@ -53,7 +53,7 @@ def owner_action(text):
 
 
 def now_iso():
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 def sup_dir(state=None):
@@ -97,7 +97,7 @@ def capped(child_id, cause, state=None, now=None):
         return f"{len(same)} fixes already sent for '{cause}'"
     if same:
         first = cc._parse(same[0].get("at"))
-        now = now or datetime.now(timezone.utc)
+        now = now or datetime.now(UTC)
         if first and (now - first).total_seconds() > CAP_SECONDS:
             return f"'{cause}' still blocks an hour after the first fix"
     return None

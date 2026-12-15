@@ -2,6 +2,7 @@ import sys
 
 sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent.parent / "bin"))
 import crow_lib
+from datetime import UTC
 
 
 def test_profiles_dir_prefers_cdx_profiles():
@@ -164,7 +165,7 @@ def test_cdx_profiles_falls_back_to_the_layout_without_cdx(tmp_path, monkeypatch
 
 def test_fresh_row_counts_a_passed_reset_as_full():
     from datetime import datetime, timezone
-    now = datetime(2026, 11, 25, 15, 52, tzinfo=timezone.utc)
+    now = datetime(2026, 11, 25, 15, 52, tzinfo=UTC)
     row = {"remaining_5h_pct": 1, "reset_5h_at_iso": "2026-11-25T15:50:00+00:00",
            "remaining_week_pct": 54, "reset_week_at_iso": "2026-11-30T17:00:00+00:00"}
     out = crow_lib.fresh_row(row, now)
