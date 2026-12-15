@@ -48,8 +48,14 @@ export function panesOf(work: WorkItem[] | null, agents: Agent[], queue: Mission
   for (const w of units) if (!(w.kind === 'mr' && w.state === 'queued')) p[PANE_OF[w.state]].push(w)
   for (const w of queue.map(missionUnit)) if (!known.has(w.id)) p.queued.push(w)
   for (const w of finished.map(finishedUnit)) if (!known.has(w.id)) p.done.push(w)
+  p.done = newestFirst(p.done)
   return p
 }
+
+// Done is history: newest end first across missions, runs and sessions (item_459). No time sorts last.
+const at = (w: WorkItem) => { const t = Date.parse(w.since ?? ''); return Number.isNaN(t) ? -Infinity : t }
+export const newestFirst = (items: WorkItem[]) => items.map((w, i) => ({ w, i, t: at(w) }))
+  .sort((a, b) => (b.t === a.t ? a.i - b.i : b.t > a.t ? 1 : -1)).map((x) => x.w)
 
 // A pane's rows: a mission's units sit under its goal when the goal is in the same pane.
 export function paneGroups(items: WorkItem[]): WorkGroup[] {
