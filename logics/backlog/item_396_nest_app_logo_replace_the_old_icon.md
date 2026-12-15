@@ -51,8 +51,9 @@
 - Rationale: Default until groomed.
 
 # Notes
-- Skipped 2026-12-15 (day run): the owner must pick the logo from Inbox boards first (AC1).
+- Set aside 2026-12-15 (day run): the owner had to pick the logo from Inbox boards first (AC1).
 - Created 2026-12-08 from the open-threads cleanup.
+- Owner pick 2026-12-15 (ask 20261215-153911-2288c5, AC1 done): the V mark. Gundam header chevron alone, `--mark` #b99cf2 on #0d0d0f, polygon `0 0, 50% 60%, 100% 0, 100% 20%, 50% 100%, 0 20%` (gundam.css:268). Board: vault `CR-0W/Research/app-logo/logo-B.png`. Ready for a run: render icon-192/512, maskable (safe zone) and favicon from that polygon, build live; AC3 needs the owner's phone.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
