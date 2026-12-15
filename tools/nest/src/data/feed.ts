@@ -46,18 +46,22 @@ async function readSection(src: DataSource, n: SectionName, prev: SectionBody | 
   }
 }
 
-async function readSections(src: DataSource, prev: Record<SectionName, SectionBody> | undefined, off: ReadonlySet<string>) {
-  const bodies = await Promise.all(SCRIPT_SECTIONS.map((n) => (off.has(n) ? OFF : readSection(src, n, prev?.[n]))))
+// only names the sections to read; the others keep their previous body (item_378).
+type Only = ReadonlySet<string> | null
+
+async function readSections(src: DataSource, prev: Record<SectionName, SectionBody> | undefined, off: ReadonlySet<string>, only: Only = null) {
+  const bodies = await Promise.all(SCRIPT_SECTIONS.map((n) => (off.has(n) ? OFF : prev && only && !only.has(n) ? prev[n] : readSection(src, n, prev?.[n]))))
   if (prev && bodies.every((b, i) => prev[SCRIPT_SECTIONS[i]] === b)) return prev
   return Object.fromEntries(SCRIPT_SECTIONS.map((n, i) => [n, bodies[i]])) as Record<SectionName, SectionBody>
 }
 
 // Generic list sections, read like script sections: one failing shows stale.
-async function readBricks(src: DataSource, mods: Modules | null, prev: Record<string, SectionBody> | undefined) {
+async function readBricks(src: DataSource, mods: Modules | null, prev: Record<string, SectionBody> | undefined, only: Only = null) {
   if (!src.brickSection) return NO_BRICKS
   const names = [...new Set(listSections(mods).map((s) => s.source))]
   if (!names.length) return NO_BRICKS
   const bodies = await Promise.all(names.map(async (n): Promise<SectionBody> => {
+    if (only && !only.has(n) && prev?.[n]) return prev[n]
     try {
       return await src.brickSection!(n)
     } catch (e) {
@@ -85,6 +89,8 @@ async function readModules(src: DataSource, prev: Modules | null) {
 // refresh waits for it and runs once more, so a refetch after an action never
 // returns data read before the action. The first nest_build core reports is the one
 // this page runs; a later different one sets newBuild for good (item_283).
+// refresh(names) reads only those sections, as a core stream event names them (item_378);
+// calls that wait together read the union, and a plain call reads everything.
 export function feed(src: DataSource, emit: (s: Snapshot) => void) {
   let snap: Snapshot | null = null
   let served: string | undefined
@@ -93,22 +99,33 @@ export function feed(src: DataSource, emit: (s: Snapshot) => void) {
   let ok: Date | null = null
   let running: Promise<void> | null = null
   let again: Promise<void> | null = null
-  return function refresh(): Promise<void> {
-    if (running) return (again ??= running.then(() => { again = null; return refresh() }))
+  // Sections the next read covers: null is everything, an empty set nothing yet.
+  let want: Set<string> | null = new Set()
+  return function refresh(names?: readonly string[]): Promise<void> {
+    if (!names || !want) want = null
+    else for (const n of names) want.add(n)
+    return run()
+  }
+  function run(): Promise<void> {
+    if (running) return (again ??= running.then(() => { again = null; return run() }))
     return (running = once().finally(() => { running = null }))
   }
   async function once() {
+    const only: Only = snap && !snap.down && want ? want : null
+    want = new Set()
+    const has = (n: string) => !only || only.has(n)
     const now = src.now()
     const same = snap !== null && minute(snap.now) === minute(now)
     try {
-      const modules = src.modules ? await readModules(src, snap?.modules ?? null) : null
+      const modules = !src.modules ? null : only ? snap!.modules ?? null : await readModules(src, snap?.modules ?? null)
       const build = modules?.nest_build
       served ??= build
       const fresh = !newBuild && !!build && build !== served
       if (fresh) newBuild = true
       const off = offSections(modules)
       const [raw, inbox, agendaRaw, sections, bricks] = await Promise.all([
-        src.missions(), src.inbox(), src.agenda(), readSections(src, snap?.sections, off), readBricks(src, modules, snap?.bricks),
+        has('missions') ? src.missions() : lastRaw!, has('inbox') ? src.inbox() : snap!.inbox, has('today') ? src.agenda() : snap!.agenda,
+        readSections(src, snap?.sections, off, only), readBricks(src, modules, snap?.bricks, only),
       ])
       const agenda = off.has('today') ? NO_AGENDA : agendaRaw
       ok = now

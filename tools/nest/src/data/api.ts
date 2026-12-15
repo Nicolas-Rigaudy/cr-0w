@@ -9,6 +9,7 @@ import type { Review, ReviewAction, ReviewCommit } from './review'
 import type { Changes, Ops, RunReport } from './ops'
 import type { NestBuild, NestSaved, NestSettings, SettingsApi } from './settings'
 import type { DataSource } from './source'
+import { listen, type StreamHandlers } from './stream'
 import { usageBody, type UsageData } from './usage'
 import type { AgendaEvent, GateQuestion, InboxItem, Mission, SectionBody, SectionName, TodayEvent } from './types'
 
@@ -308,5 +309,6 @@ export function apiSource(base = '/api', get: Fetch = (i, init) => fetch(i, init
     brief: apiBrief(base, get),
     settings: apiSettings(base, get),
     poll: 5000,
+    ...(typeof EventSource !== 'undefined' && { stream: (on: StreamHandlers) => listen(`${base}/stream`, on) }),
   }
 }

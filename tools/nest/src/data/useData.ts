@@ -19,9 +19,13 @@ export const useSnapshot = (): Snapshot | null => useFeed()[0]
 export const SnapContext = createContext<Snapshot | null>(null)
 export const useAppSnapshot = () => useContext(SnapContext)
 
+// Slow fallback poll while the core change stream is on (item_378).
+export const STREAM_POLL = 60_000
+
 // Loads every section, then polls while the page is visible when the source asks
-// for it. Hidden pages stop polling and refetch everything on return. The second
-// value refetches at once (after a live action).
+// for it. With a change stream the feed refetches the sections each event names and
+// polls only every STREAM_POLL. Hidden pages stop polling, close the stream and refetch
+// everything on return. The second value refetches at once (after a live action).
 export function useFeed(): [Snapshot | null, () => Promise<void>] {
   const src = useSource()
   const [snap, setSnap] = useState<Snapshot | null>(null)
@@ -29,12 +33,22 @@ export function useFeed(): [Snapshot | null, () => Promise<void>] {
   useEffect(() => {
     let live = true
     const refresh = feed(src, (s) => { if (live) setSnap(s) })
-    now.current = refresh
+    now.current = () => refresh()
     void refresh()
     if (!src.poll) return () => { live = false }
+    const every = src.stream ? STREAM_POLL : src.poll
     let timer: ReturnType<typeof setInterval> | undefined
-    const start = () => { timer ??= setInterval(refresh, src.poll) }
-    const stop = () => { clearInterval(timer); timer = undefined }
+    let close: (() => void) | undefined
+    const start = () => {
+      timer ??= setInterval(() => void refresh(), every)
+      close ??= src.stream?.({ hello: () => void refresh(), sections: (n) => void refresh(n), error: () => void refresh() })
+    }
+    const stop = () => {
+      clearInterval(timer)
+      timer = undefined
+      close?.()
+      close = undefined
+    }
     const onVis = () => {
       if (document.visibilityState === 'hidden') return stop()
       void refresh()

@@ -5,6 +5,7 @@ import type { Actions } from './live'
 import type { Modules } from './modules'
 import type { Changes, Ops, RunReport } from './ops'
 import type { SettingsApi } from './settings'
+import type { StreamHandlers } from './stream'
 import type { AgendaEvent, GateQuestion, InboxItem, Mission, SectionBody, SectionName } from './types'
 import type { UsageData } from './usage'
 
@@ -59,4 +60,7 @@ export interface DataSource {
   settings?: SettingsApi
   // Refresh period in ms while the page is visible. Absent: load once.
   poll?: number
+  // Core change stream (item_378); returns its close. Present: the feed refetches the named
+  // sections on each event and polls only every STREAM_POLL as a fallback.
+  stream?(on: StreamHandlers): () => void
 }
