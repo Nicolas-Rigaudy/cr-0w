@@ -3,7 +3,7 @@
 set -e
 apk add -q --no-cache bash curl git >/dev/null
 adduser -D u
-cp -r /smoke/data /srv/data && chown -R u /srv/data
+cp -R /smoke/data /srv/data && chown -R u /srv/data
 # shellcheck disable=SC2016  # expands inside the user shell
 su u -s /bin/sh -c '
 set -e; cd; export CROW_RELEASE_URL=file:///smoke/rel CROW_API_URL=file:///smoke/api PATH=$HOME/.local/bin:$PATH
