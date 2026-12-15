@@ -256,8 +256,7 @@ def ledger(world, *recs):
     p = world.home / "local" / "state" / "runs.jsonl"
     p.parent.mkdir(parents=True, exist_ok=True)
     with open(p, "a") as fh:
-        for r in recs:
-            fh.write(json.dumps({"project": "demo", "label": "Build item_001", "logics_ref": "item_001", **r}) + "\n")
+        fh.writelines(json.dumps({"project": "demo", "label": "Build item_001", "logics_ref": "item_001", **r}) + "\n" for r in recs)
 
 
 # AC1: a run refused `git worktree add` is re-dispatched in a new worktree, no owner message.
