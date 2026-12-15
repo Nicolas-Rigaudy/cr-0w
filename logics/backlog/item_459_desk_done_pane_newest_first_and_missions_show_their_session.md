@@ -4,7 +4,7 @@
 > Status: In progress
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 90%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -44,10 +44,22 @@
 # AC Traceability
 - AC1 -> deskPanes.ts panesOf sort. Proof: deskPanes.test.ts with mixed Since.
 - AC2 -> conversation.go fallback. Proof: api test with a session-only mission.
+- AC0 -> bin/crow-runs collect rolling 24h window. Proof: tests/test_crow_runs_feed_window.py.
 - AC3 -> work.go mission why. Proof: link_test.go cases.
+- AC4 -> work.go ownOutcome and conversation.go ownConversation. Proof: link_test.go TestDoneMissionNamesItsOutcome, conversation_mission_test.go TestOwnConversationOfVersions.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-15T23:11:51.300752+00:00 | cdx | 6a59ea26cf944e5fa4eb8a7a4b79246e | item-459-desk-done | running |  |  |
 
+
+# Notes
+- Branch `item-459-desk-done`, rebased on local main 850e42d1. Not merged: stays In progress until it lands.
+- Commits: b988ecee (item), 5bb88c26 (24h feed window), 4c6ace7b (Done newest first), 58d405d0 (mission conversation fallback), a2438f44 (done mission outcome), 0eb84c3e (day cost keeps runs with no end time).
+- AC0: `crow-runs json` (since today) reads `cdx runs --since 24h` and keeps runs that ended in the last 24h. `day_cost` stays on the calendar day.
+- AC1: `newestFirst` sorts Done by Since, rows with no time last.
+- AC2: fallback order: core run, live session or run of the mission, newest finished run, session parked on a limit, last session seen for the mission, the mission's own versions. 409 "mission has no work yet" when none.
+- AC3/AC4: a done linked mission reads "session closed", "run done" or "report vN"; "no work started" only when nothing was linked. `work.Settle` applies closed sessions added after Build. A done core mission reads "report vN" or "run <cause>". Nest already shows `why` on the Desk row: no Nest change.
+- Remaining: the last session seen per mission lives in memory only; after a core restart a closed handoff session that left the scan falls back to the mission's versions or 409. The own conversation lists version summaries, questions and answers, not the report file body.
+- Tests: go test all pass, vitest 762 pass. Python: tests/test_crow_threads.py::test_daily_runs_once_and_feeds_the_brief fails on main too (date-bound, file untouched here). Full pytest suite not run (times out past 2 min); runs/work/mission/desk subset passes otherwise.
