@@ -36,6 +36,10 @@ export interface HeadIn {
   face: Face; eye?: RGB; tip: RGB
   hover?: boolean // pointer rests on a planet (thinks after THINK_AFTER)
   drag?: number // spin velocity (deg/ms) while dragging; undefined = not dragging
+  // Ambient clock (ms) for breathing, drift, arm sway and the work tap; defaults to t. Holding it
+  // still freezes the idle body while blinks and beats still play (rail head motion D, item_249).
+  amb?: number
+  quiet?: boolean // no scan or flicker, and a held work pose stops asking for frames
 }
 
 const pick = (r: () => number, [a, b]: [number, number]) => a + (b - a) * r()
@@ -88,9 +92,12 @@ export class HeadCtl {
     this.next = { blink: t + pick(this.r, c.blink), glance: c.glance ? t + pick(this.r, c.glance) : Infinity, scan: c.scan ? t + pick(this.r, c.scan) : Infinity, flicker: c.flicker ? t + pick(this.r, c.flicker) : Infinity }
   }
 
+  // Next time a periodic beat needs frames (a blink, or the second blink of a double).
+  wakeAt(): number { return this.blink2 ? Math.min(this.next.blink, this.blinkAt + BLINK_MS + 90) : this.next.blink }
+
   // Returns the frame and whether it needs full frame rate (springs or beats in motion).
   step(i: HeadIn): { frame: HeadFrame; busy: boolean } {
-    const { t, dt } = i, c = this.c
+    const { t, dt } = i, c = this.c, ta = i.amb ?? t
     if (!this.started) {
       this.started = true; this.schedule(t); this.shown = i.face; this.mouth.x = FACE_STYLE[i.face].mouth
       if (i.rest) { this.g = gaze(i.rest.yaw); this.pitch.x = i.rest.pitch }
@@ -141,12 +148,12 @@ export class HeadCtl {
       this.next.glance = c.glance ? t + pick(this.r, c.glance) : Infinity
       if (!i.look && i.glances.length) { this.glanceTo = i.glances[Math.floor(this.r() * i.glances.length)]; this.glanceAt = t }
     }
-    if (t >= this.next.scan) { this.scanAt = t; this.next.scan = c.scan ? t + pick(this.r, c.scan) : Infinity }
-    if (t >= this.next.flicker) { this.flickAt = t; this.next.flicker = c.flicker ? t + pick(this.r, c.flicker) : Infinity }
+    if (t >= this.next.scan) { if (!i.quiet) this.scanAt = t; this.next.scan = c.scan ? t + pick(this.r, c.scan) : Infinity }
+    if (t >= this.next.flicker) { if (!i.quiet) this.flickAt = t; this.next.flicker = c.flicker ? t + pick(this.r, c.flicker) : Infinity }
 
     // Gaze target: explicit look, else a glance, else rest with a slow drift.
     const glancing = !i.look && this.glanceTo && t - this.glanceAt < GLANCE_MS
-    const drift = i.look ? 0 : c.drift * Math.sin(t / 2700) * Math.sin(t / 4100 + 1)
+    const drift = i.look ? 0 : c.drift * Math.sin(ta / 2700) * Math.sin(ta / 4100 + 1)
     const to = i.look ?? (glancing ? this.glanceTo! : i.rest ?? { yaw: 0, pitch: 0 })
     const yaw = Math.max(-YAW_MAX, Math.min(YAW_MAX, to.yaw + drift))
     let busy = stepGaze(this.g, yaw, dt, { eyeMs: 40, headMs: c.headMs, dead: c.dead, eyeMax: 12 })
@@ -155,7 +162,7 @@ export class HeadCtl {
     // Pitch: target + breathing + nod (dip with a small back-ease rebound).
     const u = (t - this.nodAt) / NOD_MS
     const nod = u >= 0 && u < 1 ? -c.nod * Math.sin(Math.PI * u) * (1 - 0.35 * u) + (u > 0.7 ? 0.8 * Math.sin(Math.PI * (u - 0.7) / 0.3) : 0) : 0
-    const breathe = c.breathe * Math.sin((2 * Math.PI * 0.4 * t) / 1000)
+    const breathe = c.breathe * Math.sin((2 * Math.PI * 0.4 * ta) / 1000)
     const think = this.pose.to === 'think' ? -2 : 0, droop = this.work === 'droop' ? -4 : 0
     const pGoal = Math.max(-PITCH_MAX, Math.min(PITCH_MAX, to.pitch)) + nod + think + droop
     spring(this.pitch, pGoal, 120, dt)
@@ -168,7 +175,7 @@ export class HeadCtl {
     const bu = (t - this.blinkAt) / BLINK_MS
     const blink = bu >= 0 && bu < 1 ? (bu < 0.4 ? bu / 0.4 : 1 - (bu - 0.4) / 0.6) : 0
     const k = this.poseK(t)
-    busy ||= k < 1 || blink > 0
+    busy ||= k < 1 || (bu >= 0 && bu < 1)
 
     const gu = (t - this.glitchAt) / GLITCH_MS
     const glitch = gu >= 0 && gu < 1 ? 1 - gu : 0
@@ -178,20 +185,20 @@ export class HeadCtl {
 
     // Arms: idle sway out of phase with the breathing head, claws flexing; the work pose taps the table
     // (alternate claws, a spark on the tap); a fail shivers after the glitch. Wave rocks the waving claw.
-    const sway = c.breathe / 2, w = (2 * Math.PI * 0.4 * t) / 1000
+    const sway = c.breathe / 2, w = (2 * Math.PI * 0.4 * ta) / 1000
     const wGrab = this.poseW('grab', k), wWave = this.poseW('wave', k)
     const fu = (t - this.failAt - GLITCH_MS) / SHIVER_MS, shiver = fu >= 0 && fu < 1 ? 1 - fu : 0
     const dw: [number, number, number][] = [], open: [number, number] = [0, 0]
     let spark: HeadFrame['spark']
     for (const [n, sx] of [[0, -1], [1, 1]] as const) {
-      const tap = Math.max(0, Math.sin((2 * Math.PI * t) / TAP_MS + (sx > 0 ? 0 : Math.PI))) ** 3 * wGrab
+      const tap = Math.max(0, Math.sin((2 * Math.PI * ta) / TAP_MS + (sx > 0 ? 0 : Math.PI))) ** 3 * wGrab
       const rock = sx > 0 ? wWave * Math.sin((2 * Math.PI * (t - this.waveAt)) / 520) : 0
       const sh = shiver * 0.045 * Math.sin((2 * Math.PI * t) / 70 + sx)
       dw.push([this.trail.x + sh + rock * 0.22, 0.035 * sway * Math.sin(w + Math.PI * 0.6 + sx * 0.4) - 0.09 * tap, rock * -0.05])
-      open[n] = 0.07 * sway * Math.sin(t / 1300 + sx) + this.spread.x - 0.35 * tap
+      open[n] = 0.07 * sway * Math.sin(ta / 1300 + sx) + this.spread.x - 0.35 * tap
       if (tap > 0.55) spark = { side: sx, r: 0.075 * (tap - 0.55) / 0.45 }
     }
-    busy ||= wGrab > 0 || shiver > 0 || wWave > 0
+    busy ||= (wGrab > 0 && !i.quiet) || shiver > 0 || wWave > 0
 
     // Face: mouth eases between faces and widens on present, wave and planet hover; happy eyes on the wave.
     const glad = this.shown !== 'fail' && (presenting || waving || i.hover) ? 0.35 : 0
