@@ -54,3 +54,4 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+- 2026-12-15 Lane A run: skipped. AC1 needs the owner to pick a board first. Next step: mockup boards with the live droid and the status line, sent as a crow ask.
