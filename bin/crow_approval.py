@@ -183,9 +183,9 @@ def personal_git(action, event, projects=None):
         try:
             import crow_lib
             projects = (crow_lib.registry() or {}).get("projects") or []
-        except Exception:
+        except Exception:  # noqa: BLE001 - an unreadable registry means no personal repos
             projects = []
-    cmd = str((event.get("tool_input") or {}).get("command", ""))
+    cmd =str((event.get("tool_input") or {}).get("command", ""))
     if any(p.get("scope") != "personal" and p.get("remote") and p["remote"] in cmd for p in projects):
         return False
     paths = [event.get("cwd") or ""] + [w for w in re.split(r"[\s=:'\"]+", cmd) if w.startswith("/")]
