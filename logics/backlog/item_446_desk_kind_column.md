@@ -8,6 +8,7 @@
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-15 12:41:05
 
 # AI Context
 - Summary: Desk kind column with an icon and kind word.
@@ -54,3 +55,5 @@
 - Built: kind box (`.kc`) before the state tag, coloured kind word (`.kw`) opening the sub line, legend under the first pane head (laptop) or the shown pane (phone). Session lavender, Run blue, Mission yellow; a parked session counts as a session; MR rows show a dot.
 - The kind box column shows in gundam only. Cyber and modern already draw the kind icon in the state cell, so they get the word and legend only.
 - Tests: `src/screens/Desk.test.tsx` (item_446 case). Shots: `local/state/afk/shots/kind-column/` (gundam dark, laptop and phone). Kind colours above 7:1, legend grey about 5.3:1 on the pane.
+- Pipeline kind (owner ask, 2026-12-15): MR rows (REVW and PIPE) are the fourth kind. Stage-chevron icon in the kind box, orange word "Pipeline" opening the sub line, Pipeline entry in the legend. Colour `--c-o` (gundam dark #e8a06a, about 8:1 on the pane; light #b4520f, about 4.6:1), cyber falls back to `--c-d`. The MR dot is gone. `KIND_LABEL.mr` stays 'MR' for other screens; the Desk label comes from `TAG_LABEL.pipeline`.
+- Pipeline branch: `afk-pipeline` (not on main yet). Shots: `local/state/afk/shots/pipeline/` (gundam dark, laptop and phone, taken after a 6 s wait with `shots.mjs --wait=6000`).
