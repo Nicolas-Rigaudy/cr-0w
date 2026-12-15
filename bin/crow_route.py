@@ -13,36 +13,36 @@ KIND_TESTS = ("talk now or an owner-gated action: session; a Ready item or a run
 # An ask for an action only the owner can approve (CLAUDE.md autonomy table). Matched per sentence.
 OUTWARD = {
     "push": re.compile(r"\bgit\s+push\b|\bforce[- ]push|\bpush(?:es|ing)?\s+(?:it|this|that|them|the\s+\w+|"
-                       r"to\s+\S+|origin|upstream|main|master|branch)\b", re.I),
+                       r"to\s+\S+|origin|upstream|main|master|branch)\b", re.IGNORECASE),
     "merge": re.compile(r"\bgit\s+merge\b|\b(?:gh\s+pr|glab\s+mr)\s+merge\b|\bmerge\s+(?:the\s+|this\s+|my\s+|it\s+"
                         r"(?:in)?to\s+)?(?:mr|pr|merge request|pull request|branch)\b|\bmerge\s+(?:\S+\s+)?(?:in)?to\s+"
-                        r"(?:main|master)\b", re.I),
+                        r"(?:main|master)\b", re.IGNORECASE),
     "mail": re.compile(r"\b(?:send|reply|forward|answer)\b[^.]{0,30}\b(?:e-?mails?|mails?)\b|\b(?:e-?mail|mail)\s+"
-                       r"(?:it|them|him|her|the\s+\w+)\s+to\b", re.I),
-    "teams": re.compile(r"\b(?:post|send|message|reply|announce)\b[^.]{0,40}\b(?:on|in|to)\s+teams\b", re.I),
+                       r"(?:it|them|him|her|the\s+\w+)\s+to\b", re.IGNORECASE),
+    "teams": re.compile(r"\b(?:post|send|message|reply|announce)\b[^.]{0,40}\b(?:on|in|to)\s+teams\b", re.IGNORECASE),
     "int/prod": re.compile(r"\b(?:deploy|apply|release|roll\s*out|migrate|restart|terraform|tofu|scale)\b[^.]{0,40}"
                            r"\b(?:on|to|in)\s+(?:int|prod|production|integration|staging)\b|\b(?:int|prod)\s+"
-                           r"(?:deploy|infra|release|rollout)\b", re.I),
+                           r"(?:deploy|infra|release|rollout)\b", re.IGNORECASE),
 }
 # A sentence that forbids or gates the action is a rule, not an ask ("no push", "push needs the owner's OK").
 _NEGATED = re.compile(r"\b(?:no|not|never|nor|without|don't|dont|do\s+not|cannot|can't|refuse[sd]?|forbidden|"
-                      r"denied|deny|unavailable|need(?:s)?\s+(?:the\s+)?owner|owner's\s+(?:own\s+)?ok|approval)\b", re.I)
+                      r"denied|deny|unavailable|need(?:s)?\s+(?:the\s+)?owner|owner's\s+(?:own\s+)?ok|approval)\b", re.IGNORECASE)
 _SENTENCE = re.compile(r"(?<=[.!?])\s+|\n+")
 
 _LOOKUP = re.compile(r"^\s*(?:what|where|which|who|when|why|how|is|are|does|did|do|can|show|list|find|look\s+up|"
-                     r"check|status|summari[sz]e|tell\s+me|explain|count|read)\b|\?\s*$", re.I)
+                     r"check|status|summari[sz]e|tell\s+me|explain|count|read)\b|\?\s*$", re.IGNORECASE)
 _CHANGE = re.compile(r"\b(?:build|implement|add|change|fix|refactor|rewrite|redesign|design|write|create|update|"
-                     r"rename|delete|remove|migrate|port|wire)\b", re.I)
-_SMALL = re.compile(r"\b(?:typo|one[- ]line|one[- ]liner|small\s+fix|tiny|bump|wording)\b", re.I)
+                     r"rename|delete|remove|migrate|port|wire)\b", re.IGNORECASE)
+_SMALL = re.compile(r"\b(?:typo|one[- ]line|one[- ]liner|small\s+fix|tiny|bump|wording)\b", re.IGNORECASE)
 _BACK_AND_FORTH = re.compile(r"\b(?:design|redesign|architecture|ux|ui|layout|look|visual|options?|propos\w*|decid\w*|"
                              r"pick|choose|review\s+threads?|threads|address\s+the\s+review|mr|pr|merge request|"
-                             r"pull request|spec|plan|brainstorm|explore|prototype|debug|investigat\w*)\b", re.I)
+                             r"pull request|spec|plan|brainstorm|explore|prototype|debug|investigat\w*)\b", re.IGNORECASE)
 # A plan, research or report: answered from the Inbox over time (item_426).
 _MISSION = re.compile(r"\b(?:plan|planning|roadmap|research|report|audit|study|survey|compare|comparison|benchmark|"
-                      r"write[- ]?up|analy[sz]e|analysis|assess\w*|evaluat\w*)\b", re.I)
+                      r"write[- ]?up|analy[sz]e|analysis|assess\w*|evaluat\w*)\b", re.IGNORECASE)
 # The owner wants to talk it through now: a live session, never a mission.
-_NOW = re.compile(r"\b(?:now|right away|with me|together|live|walk me through|let'?s|pair)\b", re.I)
-_REF = re.compile(r"\b(item|task|req)_(\d+)\b", re.I)
+_NOW = re.compile(r"\b(?:now|right away|with me|together|live|walk me through|let'?s|pair)\b", re.IGNORECASE)
+_REF = re.compile(r"\b(item|task|req)_(\d+)\b", re.IGNORECASE)
 READY = ("ready", "in progress")
 
 
@@ -125,5 +125,5 @@ def line(route, project, ref, why):
 
 def doc_status(text):
     """The `> Status:` value of a Logics doc, or ""."""
-    m = re.search(r"^>\s*Status:\s*(.+?)\s*$", text or "", re.M)
+    m = re.search(r"^>\s*Status:\s*(.+?)\s*$", text or "", re.MULTILINE)
     return m.group(1) if m else ""

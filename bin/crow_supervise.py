@@ -36,11 +36,11 @@ REOPENED_EXIT = 3
 
 # Owner-only actions (autonomy table): nobody but the owner, in their own words, approves these.
 OWNER_ONLY = (
-    ("push", re.compile(r"\b(force[- ])?push(ed|es|ing)?\b", re.I)),
-    ("merge", re.compile(r"\bmerg(e|ed|es|ing)\b", re.I)),
-    ("mail", re.compile(r"\be-?mails?\b|\bsend (a |the )?mail\b", re.I)),
-    ("teams", re.compile(r"\bteams (post|message|chat|channel)\b|\bpost (it )?on teams\b", re.I)),
-    ("int/prod infra", re.compile(r"\b(on|to|in) (int|prod|production)\b", re.I)),
+    ("push", re.compile(r"\b(force[- ])?push(ed|es|ing)?\b", re.IGNORECASE)),
+    ("merge", re.compile(r"\bmerg(e|ed|es|ing)\b", re.IGNORECASE)),
+    ("mail", re.compile(r"\be-?mails?\b|\bsend (a |the )?mail\b", re.IGNORECASE)),
+    ("teams", re.compile(r"\bteams (post|message|chat|channel)\b|\bpost (it )?on teams\b", re.IGNORECASE)),
+    ("int/prod infra", re.compile(r"\b(on|to|in) (int|prod|production)\b", re.IGNORECASE)),
 )
 
 
@@ -247,9 +247,9 @@ def ask(child_id, title, question, options=(), recommend=0, state=None, run=subp
 
 # Hub-side causes of a failed or blocked run, the text that names each one in its report, and the fix.
 RUN_CAUSES = (
-    ("sandbox start failure", re.compile(r"bwrap|uid map|CAP_SETFCAP|sandbox (failed|could not|did not) start", re.I)),
-    ("busy checkout", re.compile(r"cwd_busy|already working in", re.I)),
-    ("missing worktree", re.compile(r"git worktree add|needs --cwd|not a worktree marker|worktree .*(missing|does not exist)", re.I)),
+    ("sandbox start failure", re.compile(r"bwrap|uid map|CAP_SETFCAP|sandbox (failed|could not|did not) start", re.IGNORECASE)),
+    ("busy checkout", re.compile(r"cwd_busy|already working in", re.IGNORECASE)),
+    ("missing worktree", re.compile(r"git worktree add|needs --cwd|not a worktree marker|worktree .*(missing|does not exist)", re.IGNORECASE)),
 )
 
 

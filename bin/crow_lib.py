@@ -1877,7 +1877,7 @@ def _ref_pattern(ref):
     m = LOGICS_REF.fullmatch(ref.strip())
     if m:  # item_220 also matches the branch name item-220
         return re.compile(rf"(?<![A-Za-z0-9]){m.group(1)}[_-]0*{int(m.group(2))}(?![0-9])")
-    return re.compile(rf"(?<![A-Za-z0-9]){re.escape(ref.strip())}(?![A-Za-z0-9])", re.I)
+    return re.compile(rf"(?<![A-Za-z0-9]){re.escape(ref.strip())}(?![A-Za-z0-9])", re.IGNORECASE)
 
 
 def unlanded(repo, ref=""):
