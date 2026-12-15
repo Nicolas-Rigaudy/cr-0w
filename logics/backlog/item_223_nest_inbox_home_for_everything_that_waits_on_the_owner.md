@@ -4,7 +4,7 @@
 > Status: Ready
 > Understanding: 85
 > Confidence: 80
-> Progress: 70%
+> Progress: 75%
 > Complexity: High
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -63,3 +63,7 @@
 
 # Audit 2026-12-08
 - Progress set to 70%. Built: Doc notes 2026-11-25 build; tools/nest/src/screens/Inbox*.tsx, Reports.tsx (caf36f0), item_351 Done (doc viewer), core mission/inbox.go afk source. Left: Core followup kind source and Decisions-for-owner parser (AC2) left; progress 40% understated
+
+# Follow-up source (2026-12-15, item_238)
+- Core `followup` source built on branch `item-238-followup-inbox` (not merged): commits 50fffefa (core adapter over `crow-pending inbox`, contract and schema) and e97094b2 (Nest Waiting on others rows). Rows are display only and stay out of To answer and the badge (AC5 holds).
+- Left here: `Decisions for the owner` parser for AFK reports (AC2), Reports read-only log screen (AC4).
