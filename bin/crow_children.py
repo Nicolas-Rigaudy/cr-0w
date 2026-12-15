@@ -28,7 +28,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-import crow_lib  # noqa: E402
+import crow_lib
 
 SCHEMA = 1
 KEEP_DAYS = 7
