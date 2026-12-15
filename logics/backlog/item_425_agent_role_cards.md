@@ -47,7 +47,7 @@
 
 # Notes
 - Dependencies: After 3.
-- 2026-12-15 build: branch `item-425-role-cards` (cut from main 508c490), not merged. Commit ids in the run report.
+- 2026-12-15 build: branch `item-425-role-cards` (cut from main 508c490), not merged. Commit b9082e4 (runbook, index, brick, item).
   - `runbooks/agent-roles.md`: seven cards (runs as, may do, must ask, receives work from, reports to, default
     model), a Codex section and a check against hub-routing, hub-events, the run kinds (`RUN_KINDS`) and the mission
     kind files. Indexed in `runbooks/README.md`, listed in the core brick (`modules/core.yaml`).
