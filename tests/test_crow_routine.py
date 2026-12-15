@@ -6,7 +6,7 @@ import subprocess
 from conftest import run
 
 UNIT = ("# /u/crow-retro.service\\n[Service]\\nType=oneshot\\nEnvironment=PATH=/usr/bin:/bin\\n"
-        "ExecStart=/x/bin/crow-retro run \"two words\"\\nWorkingDirectory=!/home/u\\n")
+        "ExecStart=/x/bin/crow-retro run \"two words\"\\nWorkingDirectory=!/home/user\\n")
 
 
 def _stubs(tmp_path, active=False):
@@ -37,7 +37,7 @@ def test_run_with_account_starts_the_command_with_crow_account(hub, tmp_path):
     assert _routine(hub, env, "run", "retro", "--account", "main") == {"ok": True, "message": "started retro on main"}
     sr = [l for l in log.read_text().splitlines() if l.startswith("systemd-run")][0]
     assert "--setenv=CROW_ACCOUNT=main" in sr and "--setenv=PATH=/usr/bin:/bin" in sr
-    assert "--working-directory=/home/u" in sr and sr.endswith("/x/bin/crow-retro run two words")
+    assert "--working-directory=/home/user" in sr and sr.endswith("/x/bin/crow-retro run two words")
     assert "start" not in log.read_text()
 
 

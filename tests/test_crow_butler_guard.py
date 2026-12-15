@@ -4,13 +4,13 @@ import json
 import pytest
 from conftest import run
 
-ENV = "env HOME=/home/owner "
+ENV = "env HOME=/home/user "
 R = "-R group/project"
 
 READS = [
     f"glab ci trace 18618204851 {R}",
     f"{ENV}glab ci trace 18618204851 {R}",
-    f"HOME=/home/owner glab ci view 123 {R}",
+    f"HOME=/home/user glab ci view 123 {R}",
     f"{ENV}glab ci get -p 123 {R}",
     f"{ENV}glab ci list {R}",
     f"{ENV}glab ci status {R}",
@@ -74,7 +74,7 @@ WRITES = [
 ]
 
 
-REAL = "env HOME=/home/owner "
+REAL = "env HOME=/home/user "
 
 # Launch and look verbs (owner 04/12): no Allow.
 FREE = [
@@ -106,7 +106,7 @@ GATED = [
     "journalctl --vacuum-size=1M --user", "journalctl -u sshd", "cdx main", "cdx rm main",
     "LD_PRELOAD=/x.so cat a", "CROW_ACCOUNT=../x crow handoff a", "crow handoff $(git push)",
     "/opt/evil/crow handoff x", "bin/crow-mail send", "aws s3 rm s3://int-bucket --recursive",
-    "terraform apply", "env HOME=/home/owner glab mr create --fill", "curl -X POST https://x",
+    "terraform apply", "env HOME=/home/user glab mr create --fill", "curl -X POST https://x",
     "ls ; rm -rf x", "cat a ; git commit -am x",
 ]
 

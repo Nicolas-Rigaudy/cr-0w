@@ -82,7 +82,7 @@ def test_young_headless_run_is_kept(cr, monkeypatch, tmp_path):
     assert _collect(cr, monkeypatch, [_proc(tmp_path, 7003, ["claude", "-p", "--session-id", "r1"], 2)]) == [7003]
 
 
-VERSIONS = "/home/u/.local/share/claude/versions/2.1.337"
+VERSIONS = "/home/user/.local/share/claude/versions/2.1.337"
 
 
 def test_provider_comes_from_argv0(cr):
@@ -97,7 +97,7 @@ def _fake_proc(root, pid, argv, exe, cwd):
     d = root / str(pid)
     d.mkdir(parents=True)
     (d / "cmdline").write_bytes(b"\0".join(a.encode() for a in argv) + b"\0")
-    (d / "environ").write_bytes(b"HOME=/home/u\0")
+    (d / "environ").write_bytes(b"HOME=/home/user\0")
     (d / "exe").symlink_to(exe)
     (d / "cwd").symlink_to(cwd)
 
