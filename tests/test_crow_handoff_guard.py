@@ -5,7 +5,7 @@ import json
 import os
 
 from conftest import run
-from test_crow_launch_pick import fake, row  # noqa: F401  (fixture)
+from test_crow_launch_pick import fake, row
 
 # Stands in for cdx: reports whether the profile's handoff lock was free when it started, writes its channel
 # file like cdx does, then waits for the guard to let the lock go.
@@ -96,7 +96,7 @@ def lock_cdx(tmp_path, fake):
     env, set_state, launches = fake
     (tmp_path / "fakebin" / "cdx").write_text(LOCK_CDX)
     set_state([row("main", 80), row("spare", 60)])
-    calls = lambda: [json.loads(l) for l in launches.log.read_text().splitlines()]  # noqa: E731
+    calls = lambda: [json.loads(l) for l in launches.log.read_text().splitlines()]
     return {**env, "CROW_HANDOFF_GUARD_TIMEOUT": "1"}, launches, calls
 
 

@@ -24,8 +24,8 @@ from datetime import datetime, timezone, UTC
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-import crow_children as cc  # noqa: E402
-import crow_lib  # noqa: E402
+import crow_children as cc
+import crow_lib
 
 LABEL = "supervisor"
 CAP_FIXES = 2

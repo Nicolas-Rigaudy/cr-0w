@@ -6,7 +6,7 @@ import sys
 from conftest import BIN
 
 sys.path.insert(0, str(BIN))
-import crow_sprint  # noqa: E402
+import crow_sprint
 
 CONF = """cloud_id: c1
 site: https://x.atlassian.net/

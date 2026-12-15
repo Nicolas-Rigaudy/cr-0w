@@ -71,7 +71,7 @@ class Sidecar:
             return {"v": CONTRACT, "id": rid, "type": rtype, "ok": True, "data": fn(msg["data"])}
         except SidecarError as e:
             return _error(rid, rtype, e.code, e.message)
-        except Exception as e:  # noqa: BLE001 - one bad request must not kill the sidecar
+        except Exception as e:
             print(f"{self.name}: {rtype} failed: {e!r}", file=sys.stderr)
             return _error(rid, rtype, "internal", f"{type(e).__name__}: {e}")
 

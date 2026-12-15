@@ -10,8 +10,8 @@ import pytest
 from conftest import BIN
 
 sys.path.insert(0, str(BIN))
-import crow_children as cc  # noqa: E402
-import crow_supervise as cs  # noqa: E402
+import crow_children as cc
+import crow_supervise as cs
 from datetime import UTC
 
 

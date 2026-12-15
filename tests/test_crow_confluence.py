@@ -7,7 +7,7 @@ import urllib.parse
 from conftest import BIN
 
 sys.path.insert(0, str(BIN))
-import crow_confluence  # noqa: E402
+import crow_confluence
 
 CONF = """site: https://x.example.net
 cloud_id: c1

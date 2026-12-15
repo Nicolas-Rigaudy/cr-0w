@@ -11,7 +11,7 @@ import pytest
 from conftest import BIN, run
 
 sys.path.insert(0, str(BIN))
-import crow_route as cr  # noqa: E402
+import crow_route as cr
 
 READY_ITEM = """## item_900_add_a_flag - Add a flag
 > From version: 1.0.0

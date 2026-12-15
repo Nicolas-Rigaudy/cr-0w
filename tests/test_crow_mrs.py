@@ -2,7 +2,7 @@
 import importlib.machinery
 import importlib.util
 
-from conftest import BIN, PYTHON, REPO  # noqa: F401
+from conftest import BIN, PYTHON, REPO
 
 
 def load():

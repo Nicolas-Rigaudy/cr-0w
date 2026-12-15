@@ -12,8 +12,8 @@ import pytest
 from conftest import BIN, run
 
 sys.path.insert(0, str(BIN))
-import crow_approval as ca  # noqa: E402
-import crow_lib  # noqa: E402
+import crow_approval as ca
+import crow_lib
 
 
 def channel(text, sender=None):

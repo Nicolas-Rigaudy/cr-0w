@@ -7,8 +7,8 @@ import sys
 from conftest import BIN
 
 sys.path.insert(0, str(BIN))
-import crow_approval as ca  # noqa: E402
-from test_crow_approval import TOOL_RESULT, channel, queued, typed  # noqa: E402
+import crow_approval as ca
+from test_crow_approval import TOOL_RESULT, channel, queued, typed
 
 
 def load():

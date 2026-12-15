@@ -7,7 +7,7 @@ import sys
 from conftest import BIN
 
 sys.path.insert(0, str(BIN))
-import crow_inflight as fl  # noqa: E402
+import crow_inflight as fl
 
 
 def _st(branch, changed=0, ahead=0, at="2026-11-25T10:00:00+00:00"):

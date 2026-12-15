@@ -9,7 +9,7 @@ import pytest
 from conftest import BIN, run
 
 sys.path.insert(0, str(BIN))
-import crow_children as cc  # noqa: E402
+import crow_children as cc
 
 RUNS = {"runs": []}
 

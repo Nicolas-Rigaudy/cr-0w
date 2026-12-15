@@ -228,7 +228,7 @@ def test_handoff_to_the_hub_itself_opens_a_fresh_hub_session(hub, repos):
 
 def test_handoff_points_at_the_branch_that_already_holds_the_work(hub, repos, tmp_path):
     _, _, side = repos
-    g = lambda *a: subprocess.run(["git", "-C", str(side), *a], check=True, capture_output=True)  # noqa: E731
+    g = lambda *a: subprocess.run(["git", "-C", str(side), *a], check=True, capture_output=True)
     g("init", "-q", "-b", "main"); g("config", "user.email", "t@x"); g("config", "user.name", "t")
     g("add", "-A"); g("commit", "-q", "-m", "first")
     g("checkout", "-q", "-b", "item-220")
