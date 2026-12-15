@@ -17,6 +17,7 @@ want to trigger it by name.
 - [hub-routing](hub-routing.md): `crow route` picks inline, supervised session, background run or mission per ask, one stated line; dispatch refuses push, merge, mail, Teams and int/prod prompts
 - [dispatch-background-runs](dispatch-background-runs.md): start, track and recover cdx background runs in project repos; isolated runs (`--isolate`) and `crow-isolation-probe`
 - [review-findings](review-findings.md): read-only review run of one MR, its findings JSON schema, resume for the apply phase
+- [shared-agents](shared-agents.md): the shared reviewer and verifier agents (`.claude/agents/cr-0w-*.md`), their models, and `crow-agents link` into a repo
 - [cost-audit](cost-audit.md): measure token spend by context size, model, project and skill; re-measure after a change
 - [sub-project-work](sub-project-work.md): hand repo work off with `crow handoff`, or `crow work` for lookups; the hub guard hook
 - [open-project-session](open-project-session.md): open a project session in a new kitty window from the hub (HOME + inherited Claude markers)

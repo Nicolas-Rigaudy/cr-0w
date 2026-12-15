@@ -3,11 +3,11 @@ name: forge
 summary: Merge requests and reviews on GitLab or GitHub.
 default: true
 requires: [git]
-scripts: [crow-forge-read, crow-mrs, crow-review-check, crow-review-run]
+scripts: [crow-agents, crow-forge-read, crow-mrs, crow-review-check, crow-review-run]
 skills: [mr, review, review-threads]
 hub_skills: []
 skill_lists: []
-runbooks: [ci-secrets, review-findings]
+runbooks: [ci-secrets, review-findings, shared-agents]
 claude_hooks: []
 git_hooks: []
 core_sections: [mrs]

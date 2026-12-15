@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""Link the shared CR-0W agents (.claude/agents/cr-0w-*.md) into a repo.
+
+Usage: crow-agents link <project|path>...    link every shared agent into <repo>/.claude/agents/
+       crow-agents unlink <project|path>...  remove those links (only links into this hub)
+       crow-agents status [<project|path>...] show linked / missing / blocked per agent
+       crow-agents list                      the shared agents and their model
+
+A project is a registry name or alias (local/projects.yaml); anything else is a repo path.
+Each link is an absolute symlink to this checkout's .claude/agents/<name>.md, the way a repo
+links a hub skill (`.claude/skills/mr-review -> <hub>/local/skills/<project>/mr-review`).
+Run it from the main checkout so links never point into a worktree.
+A real file of the same name is left alone (blocked). When git does not ignore the link,
+its path is added to the repo's .git/info/exclude, so the repo's tracked files never change.
+"""
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import crow_lib  # noqa: E402
+
+SRC = Path(crow_lib.ENGINE) / ".claude" / "agents"
+PREFIX = "cr-0w-"
+
+
+def agents():
+    return sorted(SRC.glob(PREFIX + "*.md"))
+
+
+def model_of(path):
+    m = re.search(r"^model:\s*(\S+)", path.read_text(), re.M)
+    return m.group(1) if m else "inherit"
+
+
+def resolve(arg):
+    for p in crow_lib.registry().get("projects") or []:
+        if arg == p.get("name") or arg in (p.get("aliases") or []):
+            return Path(p["path"])
+    path = Path(arg).expanduser()
+    if path.is_dir():
+        return path.resolve()
+    sys.exit(f"crow-agents: {arg}: not a registered project or a directory")
+
+
+def git(repo, *args):
+    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True)
+
+
+def state(dst, src):
+    if dst.is_symlink():
+        return "linked" if os.readlink(dst) == str(src) else "blocked"
+    return "blocked" if dst.exists() else "missing"
+
+
+def exclude(repo, rel):
+    """Add rel to .git/info/exclude unless git already ignores it. No-op outside git."""
+    if git(repo, "rev-parse", "--git-dir").returncode:
+        return False
+    if git(repo, "check-ignore", "-q", "--no-index", rel).returncode == 0:
+        return False
+    common = git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir").stdout.strip()
+    ex = Path(common) / "info" / "exclude"
+    ex.parent.mkdir(parents=True, exist_ok=True)
+    text = ex.read_text() if ex.exists() else ""
+    if "/" + rel in text.splitlines():
+        return False
+    with ex.open("a") as f:
+        f.write(("\n" if text and not text.endswith("\n") else "") + "/" + rel + "\n")
+    return True
+
+
+def link(repo):
+    if repo.resolve() == Path(crow_lib.ENGINE).resolve():
+        print(f"{repo}: the hub itself, agents are already here")
+        return 0
+    rc = 0
+    (repo / ".claude" / "agents").mkdir(parents=True, exist_ok=True)
+    for src in agents():
+        rel = f".claude/agents/{src.name}"
+        dst = repo / rel
+        st = state(dst, src)
+        if st == "blocked":
+            print(f"{repo}: {src.stem} blocked: {dst} exists and is not a link to {src}")
+            rc = 1
+            continue
+        if st == "missing":
+            dst.symlink_to(src)
+        added = exclude(repo, rel)
+        print(f"{repo}: {src.stem} {'linked' if st == 'missing' else 'already linked'}"
+              + (" (added to .git/info/exclude)" if added else ""))
+    return rc
+
+
+def unlink(repo):
+    for src in agents():
+        dst = repo / ".claude" / "agents" / src.name
+        if state(dst, src) == "linked":
+            dst.unlink()
+            print(f"{repo}: {src.stem} unlinked")
+    return 0
+
+
+def status(repo):
+    for src in agents():
+        print(f"{repo}: {src.stem} {state(repo / '.claude' / 'agents' / src.name, src)}")
+    return 0
+
+
+def main(argv):
+    cmd, targets = (argv[0], argv[1:]) if argv else ("list", [])
+    if cmd == "list":
+        for src in agents():
+            print(f"{src.stem}  model={model_of(src)}  {src}")
+        return 0
+    fn = {"link": link, "unlink": unlink, "status": status}.get(cmd)
+    if fn is None or (not targets and cmd != "status"):
+        sys.exit(__doc__)
+    rc = 0
+    for t in targets or ["."]:
+        rc |= fn(resolve(t))
+    return rc
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
