@@ -5,6 +5,11 @@ default: true
 requires: []
 scripts:
   - crow
+  - crow-agent-rules
+  - crow-statusline
+  - crow-supervise
+  - crow_supervise.py
+  - crow-supervisor-guard
   - crow-accounts
   - crow-check
   - crow-agent-guard
@@ -68,6 +73,10 @@ hub_skills: [brief]
 skill_lists: []
 runbooks:
   - agent-tooling
+  - ask-the-owner
+  - laptop-perf-check
+  - motion-iteration
+  - which-kind-when
   - claude-and-codex
   - codex-download-relay
   - desktop-apps-hang
@@ -98,7 +107,15 @@ claude_hooks:
   - crow-ctx handoff-hook
 git_hooks: []
 core_sections: []
-core_routes: []
+core_routes:
+  - GET /api/brief
+  - POST /api/brief/done
+  - PUT /api/rituals/{name}
+  - POST /api/rituals/{name}/approve
+  - GET /api/supervisor
+  - POST /api/supervisor/say
+  - POST /api/supervisor/order
+  - POST /api/children/{id}/send
 apps: []
 integrations: []
 gather:

@@ -3,11 +3,11 @@ name: team
 summary: "Team rituals: sprint, 1:1s, mail to answer (crow-checks)."
 default: true
 requires: []
-scripts: [crow-checks, crow_checks.py]
+scripts: [crow-checks, crow_checks.py, crow-confluence, crow_confluence.py]
 skills: []
-hub_skills: []
+hub_skills: [daily, mgmt-weekly, weekly]
 skill_lists: []
-runbooks: []
+runbooks: [confluence-images, confluence-mirror]
 claude_hooks: []
 git_hooks: []
 core_sections: [checks]
