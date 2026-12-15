@@ -1,10 +1,10 @@
 ## item_451_open_threads_daily_reconcile - Open Threads stay true: daily reconcile and correct child filing
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 95%
+> Progress: 100%
 > Complexity: Medium
 > Theme: workflow
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -55,7 +55,7 @@
 - Rationale: The owner reads the threads every morning; stale lines hide real asks.
 
 # Notes
-- Built on branch item-451-reconcile (b3b205e), not on main: the run guard refuses landing. The hub lands it. Open-item lines are proposed, not dropped (AC1 keeps them).
+- Landed on main (e4b0532, doc 5e5de95). Open-item lines are proposed, not dropped (AC1 keeps them).
 - Groom of 2026-12-15 (13 removals) logged in the daily note; backup at the session scratchpad.
 
 # Executions
