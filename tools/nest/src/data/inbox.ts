@@ -161,10 +161,6 @@ export function doneToday(inbox: InboxItem[], now: Date): InboxItem[] {
 
 // Inbox tab badge (owner 2026-11-16): the number of rows in "To answer", so the badge
 // and the list always agree.
-export function inboxBadge(s: Snapshot): { n: number } {
-  return { n: answerOf(s).length }
-}
-
 // Text tag of an Inbox row (design-system C-01, board inbox): four caps letters and a state
 // tone. Reviews are t (accent), the rest wait on the owner (n, amber). A waiting session
 // names its tool (BASH), as on the Desk.

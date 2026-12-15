@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { feed, type Snapshot } from './feed'
 import { fixtureSource } from './fixtures'
-import { answerOf, docsOf, inboxBadge, inboxTag, readingText, toAnswer, type AnswerRow } from './inbox'
+import { answerOf, docsOf, inboxTag, readingText, toAnswer, type AnswerRow } from './inbox'
 import type { Mail } from './live'
 import { scopeSnapshot } from './scope'
 import type { InboxItem } from './types'
@@ -115,29 +115,6 @@ describe('scope filter on mail', () => {
     expect(mails(scopeSnapshot(s, 'all'))).toBe(2)
     expect(mails(scopeSnapshot(s, 'work'))).toBe(2)
     expect(mails(scopeSnapshot(s, 'perso'))).toBe(0)
-  })
-})
-
-describe('inboxBadge (owner 2026-11-16)', () => {
-  it('equals the To answer length, mail included', async () => {
-    const s = await snapshot()
-    const rows = answerOf(s)
-    expect(rows.some((r) => r.kind === 'mail')).toBe(true)
-    expect(inboxBadge(s)).toEqual({ n: rows.length })
-  })
-
-  it('equals the To answer length in every scope', async () => {
-    const s = await snapshot()
-    for (const sc of ['all', 'work', 'perso'] as const) {
-      const v = scopeSnapshot(s, sc)
-      expect(inboxBadge(v).n).toBe(answerOf(v).length)
-    }
-  })
-
-  it('equals the To answer length without the work feed', async () => {
-    const s = await snapshot()
-    const bare = { ...s, sections: { ...s.sections, work: undefined } } as unknown as Snapshot
-    expect(inboxBadge(bare)).toEqual({ n: answerOf(bare).length })
   })
 })
 

@@ -2486,3 +2486,7 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
 .run-signal .quote { flex: 1 0 100%; }
 .run-signal.closed { opacity: .6; }
 .ops-sig { margin-left: 6px; }
+
+/* Desk failed-only view (item_292): Show all in the Needs you title. */
+.desk .dt .lnk { font: inherit; background: none; border: 0; padding: 0 2px; color: var(--sub); cursor: pointer; text-decoration: underline; }
+.desk .dt .lnk:hover { color: var(--accent); }

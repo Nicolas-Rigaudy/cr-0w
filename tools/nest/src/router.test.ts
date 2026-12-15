@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { deskOpening, projectHref, redirect, keptUrl, placeOf, savePlace, match, navigate, setReloadOnRoute } from './router'
+import { deskOpening, missionHref, projectHref, redirect, keptUrl, placeOf, savePlace, match, navigate, setReloadOnRoute } from './router'
 
 afterEach(() => {
   setReloadOnRoute(false)
@@ -74,5 +74,22 @@ describe('project pages fold into the board (item_222)', () => {
     expect(redirect('/projects/a%20b/')).toBe('/projects?p=a%20b')
     expect(projectHref('a b')).toBe('/projects?p=a%20b')
     expect(match('/projects')).toEqual({ tab: 'projects' })
+  })
+})
+
+describe('mission links open the mission on Desk (item_292)', () => {
+  it('sends /missions/<id> and /ops?mission=<id> to /desk?mission=<id>', () => {
+    expect(redirect('/missions/20261125-plan-nest-desk-bugs')).toBe('/desk?mission=20261125-plan-nest-desk-bugs')
+    expect(redirect('/missions/a%20b/')).toBe('/desk?mission=a%20b')
+    expect(redirect('/ops', '?mission=m1')).toBe('/desk?mission=m1')
+    expect(redirect('/ops/', '?mission=m1&x=1')).toBe('/desk?mission=m1')
+    expect(match('/missions/m1')).toEqual({ tab: 'desk' })
+    expect(missionHref('a b')).toBe('/desk?mission=a%20b')
+  })
+  it('keeps Ops without a mission and the bare /missions list on Ops', () => {
+    expect(redirect('/ops')).toBeNull()
+    expect(redirect('/ops', '?run=r1')).toBeNull()
+    expect(redirect('/missions')).toBe('/ops')
+    expect(match('/ops')).toEqual({ tab: 'ops' })
   })
 })

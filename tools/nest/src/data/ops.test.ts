@@ -61,9 +61,9 @@ describe('ops helpers', () => {
     expect(hhmm(0)).toBe('0h00')
   })
 
-  it('redirects old Missions links to Ops', () => {
+  it('redirects the old Missions list to Ops, one mission to Desk (item_292)', () => {
     expect(redirect('/missions')).toBe('/ops')
-    expect(redirect('/missions/20261109-x')).toBe('/ops')
+    expect(redirect('/missions/20261109-x')).toBe('/desk?mission=20261109-x')
     expect(redirect('/ops')).toBeNull()
   })
 })
