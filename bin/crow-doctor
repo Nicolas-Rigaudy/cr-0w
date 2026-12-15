@@ -3,11 +3,15 @@
 
   crow-doctor           identity, accounts, stale worktrees, one line each
   crow-doctor --json    the same checks as JSON: {ok, checks: [{area, level, summary, details}]}
+  crow-doctor --fix-hooks   link bin/crow-commit-msg-check as the commit-msg hook of every registered repo
+                            that lacks it (never replaces another script), then run the checks
 
 identity   git user.email of each registered repo against the registry identity of its scope (repo layout only)
 layout     fail on a folder project with a forge, or a layout that is neither repo nor folder (adr_002)
 accounts   default account, accounts crow may target, cdx on PATH
 quota      warn when every `use` account is blocked or past 90% of its 5h window (cdx status --cached)
+repos      per repo baseline: commit-msg hook linked (fix: --fix-hooks), git email matches the scope identity,
+           a CLAUDE.md Claude loads (a lowercase claude.md is not), the agent rules contract (crow agent-rules write)
 worktrees  <repo>.wt/* trees of repo projects already merged into the default branch (crow tidy --apply removes them)
 profiles   each claude `use` account with permanent memory: memory links into local/memory, crow env and hooks,
            empty commit/PR attribution, skills of on modules linked, none of off ones (fix: crow-memory link <account>, copy settings from the default)
@@ -198,6 +202,115 @@ def profiles(acc):
     return check("profiles", "ok", f"{len(names)} use profiles set up for crow")
 
 
+HOOK = os.path.join(HERE, "crow-commit-msg-check")
+LOADED = ("CLAUDE.md", "CLAUDE.local.md", ".claude/CLAUDE.md")
+
+
+def baseline_repos():
+    """Registered git repos the baseline applies to: (name, path, raw entry)."""
+    for p in crow_lib.registry().get("projects") or []:
+        if not isinstance(p, dict) or p.get("status") == "external" or crow_lib.project_layout(p) != "repo":
+            continue
+        if p.get("path") and os.path.isdir(p["path"]) and crow_lib.repo_root(p["path"]):
+            yield p.get("name", "?"), p["path"], p
+
+
+def hooks_dir(path):
+    r = subprocess.run(["git", "-C", path, "rev-parse", "--path-format=absolute", "--git-path", "hooks"],
+                       capture_output=True, text=True, check=False)
+    return r.stdout.strip()
+
+
+def hook_gap(path):
+    """"" when commit-msg runs crow-commit-msg-check, else what is wrong."""
+    hook = os.path.join(hooks_dir(path), "commit-msg")
+    if not os.path.lexists(hook):
+        return "commit-msg hook not linked"
+    if os.path.basename(os.path.realpath(hook)) != "crow-commit-msg-check":
+        return f"commit-msg hook is another script ({hook})"
+    if not os.path.exists(hook):
+        return f"commit-msg hook is a broken link ({hook})"
+    return ""
+
+
+def instruction_gaps(path):
+    root = Path(path)
+    gaps = []
+    for d in (root, root / ".claude"):
+        names = os.listdir(d) if d.is_dir() else []
+        for n in names:
+            rel = str((d / n).relative_to(root))
+            if n.lower() in ("claude.md", "claude.local.md") and rel not in LOADED:
+                want = "CLAUDE.local.md" if n.lower() == "claude.local.md" else "CLAUDE.md"
+                gaps.append(f"{rel} is not loaded (Claude reads {want} only)")
+    if not any((root / f).is_file() for f in LOADED):
+        gaps.append("no CLAUDE.md" + (" (AGENTS.md only)" if (root / "AGENTS.md").is_file() else ""))
+    return gaps
+
+
+def agent_rules():
+    loader = importlib.machinery.SourceFileLoader("crow_agent_rules", os.path.join(HERE, "crow-agent-rules"))
+    spec = importlib.util.spec_from_loader("crow_agent_rules", loader)
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    return mod
+
+
+def repo_baseline():
+    ids = crow_lib.registry().get("identities") or {}
+    rules = agent_rules()
+    contract = {str(path): rules.status(path, block, repo) for path, block, repo in rules.targets()}
+    details, checked, short = [], 0, set()
+    for path, st in contract.items():
+        if not path.endswith("CLAUDE.local.md") and st != "ok":
+            details.append(f"profile contract {st}: {path} (fix: crow agent-rules write)")
+    for name, path, p in baseline_repos():
+        checked += 1
+        gaps = []
+        h = hook_gap(path)
+        if h:
+            gaps.append(h + (" (fix: crow doctor --fix-hooks)" if "not linked" in h else ""))
+        want = ids.get(p.get("scope", ""), "")
+        email = subprocess.run(["git", "-C", path, "config", "user.email"], capture_output=True, text=True).stdout.strip()
+        if want and email != want:
+            gaps.append(f"git email {email or '(unset)'}, scope {p.get('scope')} wants {want}")
+        gaps += instruction_gaps(path)
+        if p.get("commit_format"):
+            st = contract.get(str(Path(path) / "CLAUDE.local.md"), "missing")
+            if st != "ok":
+                gaps.append(f"team contract CLAUDE.local.md {st} (fix: crow agent-rules write)")
+        details += [f"{name}: {g}" for g in gaps]
+        short |= {name} if gaps else set()
+    if details:
+        return check("repos", "warn", f"{len(short)} of {checked} repos miss part of the baseline"
+                     + (", profile contract out of date" if details[0].startswith("profile contract") else ""),
+                     details)
+    return check("repos", "ok", f"{checked} repos have the hook, identity, CLAUDE.md and contract")
+
+
+def fix_hooks(out=sys.stdout):
+    """Link the commit-msg hook where it is missing. Returns the number of repos linked."""
+    linked = 0
+    for name, path, _ in baseline_repos():
+        gap = hook_gap(path)
+        if not gap:
+            continue
+        hooks = hooks_dir(path)
+        hook = os.path.join(hooks, "commit-msg")
+        if "not linked" not in gap:
+            print(f"skip    {name}: {gap}, link it by hand", file=out)
+            continue
+        custom = subprocess.run(["git", "-C", path, "config", "core.hooksPath"], capture_output=True, text=True).stdout.strip()
+        if custom:
+            print(f"skip    {name}: core.hooksPath is {custom} (a team hook setup), link it by hand", file=out)
+            continue
+        os.makedirs(hooks, exist_ok=True)
+        os.symlink(HOOK, hook)
+        linked += 1
+        print(f"linked  {name}: {hook}", file=out)
+    return linked
+
+
 def stale_worktrees(reg, mod):
     found = []
     for p in reg["projects"]:
@@ -296,13 +409,16 @@ def modules():
 
 
 def main(argv):
-    if argv not in ([], ["--json"]):
+    if argv not in ([], ["--json"], ["--fix-hooks"]):
         sys.exit(__doc__)
+    if argv == ["--fix-hooks"]:
+        fix_hooks()
+        argv = []
     mod = load_registry()
     reg = mod.load()
     acc = accounts_json()
     checks = [identity(reg), layouts(), accounts(acc), quota((acc or {}).get("default")), profiles(acc),
-              stale_worktrees(reg, mod), unlanded_work(reg), data_repo(), modules()]
+              repo_baseline(), stale_worktrees(reg, mod), unlanded_work(reg), data_repo(), modules()]
     ok = all(c["level"] != "fail" for c in checks)
     if argv:
         json.dump({"ok": ok, "checks": checks}, sys.stdout)

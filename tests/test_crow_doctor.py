@@ -221,3 +221,62 @@ def test_doctor_skips_plain_mr_branches_of_a_work_repo(hub, tmp_path):
     branch_with_commit(repo, tmp_path / "app.wt" / "fix", "fix/thing", "fix[PY]: thing")
     registry(home, repo)  # scope work
     assert checks(run(hub, "crow-doctor", "--json"))["unlanded"]["level"] == "ok"
+
+
+def baseline(hub):
+    return checks(run(hub, "crow-doctor", "--json"))["repos"]
+
+
+def test_doctor_repos_lists_the_baseline_gaps(hub, tmp_path):
+    home, _ = hub
+    repo = tmp_path / "app"
+    make_repo(repo, "other@example.org")
+    (repo / ".claude").mkdir()
+    (repo / ".claude" / "claude.md").write_text("x")
+    registry(home, repo)
+    rep = baseline(hub)
+    assert rep["level"] == "warn"
+    text = "\n".join(rep["details"])
+    assert "app: commit-msg hook not linked" in text
+    assert "app: git email other@example.org" in text
+    assert "app: .claude/claude.md is not loaded" in text
+    assert "app: no CLAUDE.md" in text
+
+
+def test_doctor_fix_hooks_links_the_hook_and_clears_the_gap(hub, tmp_path):
+    home, _ = hub
+    repo = tmp_path / "app"
+    make_repo(repo, "me@example.org")
+    (repo / "CLAUDE.md").write_text("x")
+    registry(home, repo)
+    out = run(hub, "crow-doctor", "--fix-hooks")
+    assert "linked  app:" in out.stdout
+    hook = repo / ".git" / "hooks" / "commit-msg"
+    assert hook.is_symlink() and hook.resolve() == (REPO / "bin" / "crow-commit-msg-check").resolve()
+    assert baseline(hub)["level"] == "ok"
+    assert "linked" not in run(hub, "crow-doctor", "--fix-hooks").stdout
+
+
+def test_doctor_fix_hooks_keeps_another_hook(hub, tmp_path):
+    home, _ = hub
+    repo = tmp_path / "app"
+    make_repo(repo, "me@example.org")
+    hook = repo / ".git" / "hooks" / "commit-msg"
+    hook.write_text("#!/bin/sh\nexit 0\n")
+    registry(home, repo)
+    out = run(hub, "crow-doctor", "--fix-hooks")
+    assert "skip    app: commit-msg hook is another script" in out.stdout
+    assert hook.read_text() == "#!/bin/sh\nexit 0\n"
+
+
+def test_doctor_repos_wants_the_team_contract(hub, tmp_path):
+    home, _ = hub
+    repo = tmp_path / "app"
+    make_repo(repo, "me@example.org")
+    (repo / "CLAUDE.md").write_text("x")
+    (home / "local" / "projects.yaml").write_text(
+        "identities: {work: me@example.org}\nprojects:\n"
+        f"  - {{name: app, scope: work, path: {repo}, forge: none, commit_format: team}}\n")
+    run(hub, "crow-doctor", "--fix-hooks")
+    rep = baseline(hub)
+    assert rep["details"] == ["app: team contract CLAUDE.local.md missing (fix: crow agent-rules write)"]

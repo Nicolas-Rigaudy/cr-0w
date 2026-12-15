@@ -54,7 +54,7 @@
 #   crow ask post|wait|show|list|cancel  a session asks the owner in the inbox, gets the answer back
 #   crow projects [...]  release tracks: roadmap progress toward public releases
 #   crow release propose  draft the next version and notes from commits since the last tag (no tagging)
-#   crow doctor [--json] identity, accounts, profiles, stale worktrees (read only)
+#   crow doctor [--json|--fix-hooks] identity, accounts, profiles, repo baseline, stale worktrees (--fix-hooks links missing commit-msg hooks)
 #   crow agent-rules write|check  shared agent rules in every cdx profile home and team repo CLAUDE.local.md
 #   crow modules [json]  which bricks are on: engine and user bricks plus crow.yaml (read only)
 #   crow modules on <brick> | off <brick>   switch a brick in crow.yaml and relink skills

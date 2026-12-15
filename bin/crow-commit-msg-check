@@ -2,18 +2,24 @@
 # crow-commit-msg-check: git commit-msg hook enforcing the owner's commit format and the private message deny list.
 # Format: type[SCOPE]: message   type = new|chg|fix, SCOPE = file kinds touched, uppercase, '/'-separated
 #   e.g. chg[PY/MD]: lock and time-box the migration runs
-# Merge, Revert, fixup! and squash! messages pass. Install: ln -s <crow>/bin/crow-commit-msg-check <hooks dir>/commit-msg
+# Merge, Revert, fixup! and squash! messages pass. Install: crow doctor --fix-hooks (links it as <hooks dir>/commit-msg)
+# A repo with `commit_format` in projects.yaml (a team format string, or `team`) skips the subject check; the deny list stays.
 # Check a message by hand: crow-commit-msg-check <file>   or   echo "subject" | crow-commit-msg-check -
 set -u
 # git brick off in crow.yaml: the hook passes (crow-modules require exits 2)
 "$(dirname "$(readlink -f "$0")")/crow-modules" require scripts "$(basename "$(readlink -f "$0")")" 2>/dev/null; [ $? -eq 2 ] && exit 0
-CROW_HOME="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+ENGINE="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+# Data home (holds local/) and the team format of the repo being committed, from crow_lib
+info=$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import crow_lib
+print(crow_lib.data_home()); print(crow_lib.commit_format(sys.argv[2]))' "$ENGINE/bin" "$PWD" 2>/dev/null)
+CROW_HOME=$(printf '%s\n' "$info" | sed -n 1p); CROW_HOME="${CROW_HOME:-$ENGINE}"
+team=$(printf '%s\n' "$info" | sed -n 2p)
 file="${1:--}"
 msg=$(if [ "$file" = - ]; then cat; else cat "$file"; fi | grep -v '^#')
 subject=$(printf '%s\n' "$msg" | sed -n '/./{p;q;}')
 case "$subject" in Merge\ *|Revert\ *|fixup!\ *|squash!\ *|amend!\ *) exit 0 ;; esac
 bad=0
-if ! printf '%s' "$subject" | grep -qE '^(new|chg|fix)\[[A-Z0-9]+(/[A-Z0-9]+)*\]: [^ ]'; then
+if [ -z "$team" ] && ! printf '%s' "$subject" | grep -qE '^(new|chg|fix)\[[A-Z0-9]+(/[A-Z0-9]+)*\]: [^ ]'; then
   echo "commit-msg: subject must be 'type[SCOPE]: message' (type new|chg|fix, SCOPE like PY or SH/MD):" >&2
   echo "  got: $subject" >&2
   bad=1

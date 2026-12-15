@@ -64,6 +64,35 @@ def registry(home=None):
         return {}
 
 
+def repo_root(path):
+    """Main checkout of the git repo holding path (a linked worktree maps to its main repo), or ""."""
+    import subprocess
+    r = subprocess.run(["git", "-C", str(path), "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                       capture_output=True, text=True, check=False)
+    if r.returncode != 0 or not r.stdout.strip():
+        return ""
+    common = os.path.realpath(r.stdout.strip())
+    return os.path.dirname(common) if os.path.basename(common) == ".git" else common
+
+
+def repo_project(path, home=None):
+    """The projects.yaml entry of the registered repo holding path, or None."""
+    root = repo_root(path)
+    if not root:
+        return None
+    for p in registry(home).get("projects") or []:
+        if isinstance(p, dict) and p.get("path") and os.path.realpath(p["path"]) == root:
+            return p
+    return None
+
+
+def commit_format(path, home=None):
+    """Team commit format of the registered repo holding path ("" = the owner's type[SCOPE] format).
+    Any non-empty `commit_format` in projects.yaml (a format string, or `team`) switches the hook to deny-list only."""
+    p = repo_project(path, home)
+    return str((p or {}).get("commit_format") or "").strip()
+
+
 def machine_dir(home=None):
     """Machine state (JSON, caches, locks, queues, handoffs, renders): always local/state."""
     from pathlib import Path

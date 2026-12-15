@@ -1,10 +1,10 @@
 ## item_429_repo_baseline_check_in_doctor - Repo baseline check in crow doctor and per-repo commit format
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Draft
-> Understanding: 85%
-> Confidence: 80%
-> Progress: 0%
+> Status: In progress
+> Understanding: 95%
+> Confidence: 90%
+> Progress: 80%
 > Complexity: Medium
 > Theme: workflow
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -50,3 +50,15 @@
 
 # Notes
 - Dependencies: After 6.
+- Branch `item-429-repo-baseline` (not on main yet): 6b6857d code and tests, c58f0d1 CLAUDE.md and runbooks.
+- Built: `crow doctor` check `repos` (hook linked, git email vs scope identity, a CLAUDE.md Claude loads, profile and team contract from `crow agent-rules`); `crow doctor --fix-hooks` links the hook, never replaces another script, skips a repo with `core.hooksPath`.
+- Hook: any non-empty `commit_format` in projects.yaml switches `crow-commit-msg-check` to deny list only. The key already holds the team format string on circle-web-app and circle-mobile-app, so no registry edit is needed; `commit_format: team` works too. The hook now reads the deny list and registry from the data home (`CROW_HOME`), not the engine dir.
+- AC1: doctor on 2026-12-15 lists 9 of 12 repos with gaps. Hook not linked: circle-web-app, circle-mobile-app, nicolas-rigaudy-profile (lambda has it now). Lowercase `.claude/claude.md`: archeotech-dotfiles, lazytf. No CLAUDE.md: archeotech-shell, nicolas-rigaudy-profile; AGENTS.md only: obsidian-stacks, lazytf, lorenzini-track, homelab. Profile contract shows stale only when doctor runs from a worktree (the rules embed the engine path).
+- Skipped (run scope): owner-prefs line for the exception (lives in the data repo `local/`, outside this worktree). Text to add under Acting: "Commit format: `type[SCOPE]: message` everywhere except repos with `commit_format` in projects.yaml (circle-web-app, circle-mobile-app), which keep their team format; the hook checks only the deny list there."
+- Remains for AC2 (owner, after landing): `crow doctor --fix-hooks`, then `crow doctor` shows the hook gap gone on 13 of 13. Renaming the lowercase claude.md files and adding CLAUDE.md files are repo work, not in this item.
+
+# Executions
+| When | Runner | Run id | Title | State | PR | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-15T19:53:59.310310+00:00 | cdx | 46b44966dbb447baa971a85b024d14f0 | item-429-repo-baseline | running |  |  |
+

@@ -14,8 +14,8 @@ permission rules, so repo work goes to a repo session.
 crow handoff <project> --task "<what>" --end-state "<what the owner's OK unlocks>" [--context "<hub facts>"]
 ```
 - First handoff to a repo (or a new repo): the session runs with a sandboxed HOME and never sees the global gitconfig. Set the repo-local
-  identity from the registry scope (`git config user.name/user.email`) and symlink `bin/crow-commit-msg-check` as `.git/hooks/commit-msg`,
-  or the session cannot commit. Existing commits under the wrong scope email in a local-only repo: rebuild with `git commit-tree`
+  identity from the registry scope (`git config user.name/user.email`) and run `crow doctor --fix-hooks` (links `bin/crow-commit-msg-check`
+  as the commit-msg hook), or the session cannot commit. `crow doctor` (repos) lists the gaps left. Existing commits under the wrong scope email in a local-only repo: rebuild with `git commit-tree`
   (keeps trees, dates and the staged index), keep the old head under `refs/backup/`.
 - Opens a kitty window on `crow open <project>` with the note as first prompt (see `open-project-session.md`).
 - The note is saved in `<state>/handoffs/<date>-<project>.md`; log it with `bin/crow-log`.
