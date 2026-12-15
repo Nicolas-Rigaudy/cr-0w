@@ -67,3 +67,59 @@ def test_daily_runs_once_and_feeds_the_brief(tmp_path, monkeypatch):
     assert ct.daily(tmp_path, today="2026-12-15", repos={"demo": str(repo)}, log=lambda t: None) is None
     out = cp.brief(cp.config({}), str(note))
     assert len(out["reconcile"]["dropped"]) == 1
+
+
+# item_400 freshness: stale ask, close to Closed Threads, refresh.
+NOTE = ("## Me\n- [ ] 2026-12-01 [demo] old mine → do it\n- [ ] 2026-12-14 [demo] fresh\n"
+        "## Crow\n- [ ] 2026-11-20 [demo] item_002: in Logics\n- [ ] 2026-11-25 [demo] older crow\n"
+        "## Waiting\n- [ ] 2026-12-03 [demo] Bob: answer\n- [ ] 2026-12-05 [demo] Ann: reply\n")
+
+
+def test_stale_lines_skip_fresh_and_logics_oldest_first():
+    rows = ct.stale_lines(NOTE, "2026-12-15")
+    assert [ln.split("[demo] ", 1)[1] for _, ln, _ in rows] == ["older crow", "old mine → do it", "Bob: answer",
+                                                           "Ann: reply"]
+    assert rows[0][0] == "Crow" and rows[0][2] == 20
+
+
+# AC2: at most 3 a day; a second call the same day asks nothing new.
+def test_ask_today_caps_at_three_per_day(tmp_path):
+    note = tmp_path / "Open Threads.md"
+    note.write_text(NOTE)
+    first = ct.ask_today(note, home=tmp_path, today="2026-12-15")
+    assert len(first) == 3 and "Ann: reply" not in " ".join(r["line"] for r in first)
+    ct.close_line(note, "older crow", "done", today="2026-12-15", log=lambda t: None)
+    again = ct.ask_today(note, home=tmp_path, today="2026-12-15")
+    assert [r["line"] for r in again] == [r["line"] for r in first[1:]]
+    nxt = ct.ask_today(note, home=tmp_path, today="2026-12-16")
+    assert len(nxt) == 3 and any("Ann: reply" in r["line"] for r in nxt)
+
+
+# AC3: close archives with a reason under a dated heading; refresh re-dates in place.
+def test_close_and_refresh(tmp_path):
+    note = tmp_path / "Open Threads.md"
+    note.write_text(NOTE)
+    logged = []
+    ct.close_line(note, "Bob: answer", "Bob replied 10/12", today="2026-12-15", log=logged.append, done=True)
+    ct.close_line(note, "older crow", "no longer wanted", today="2026-12-15", log=logged.append)
+    closed = (tmp_path / "Closed Threads.md").read_text()
+    assert closed.startswith("---\ntype: crow-threads-closed\n---")
+    assert closed.count("## 2026-12-15 brief") == 1
+    assert "- [ ] 2026-12-03 [demo] Bob: answer  ← closed 2026-12-15: Bob replied 10/12\n" in closed
+    assert closed.index("Bob: answer") < closed.index("older crow")
+    assert "Bob: answer" not in note.read_text() and "older crow" not in note.read_text()
+    assert logged[0].startswith("[demo] done: Bob: answer") and logged[1].startswith("[demo] dropped:")
+    new = ct.refresh_line(note, "old mine", today="2026-12-15", log=logged.append)
+    assert new == "- [ ] 2026-12-15 [demo] old mine → do it"
+    assert new in note.read_text().split("\n")
+    assert logged[2] == "[demo] still on: old mine → do it"
+
+
+def test_close_needs_one_match(tmp_path):
+    note = tmp_path / "Open Threads.md"
+    note.write_text(NOTE)
+    import pytest
+    with pytest.raises(ValueError):
+        ct.close_line(note, "[demo]", "x", log=lambda t: None)
+    with pytest.raises(ValueError):
+        ct.refresh_line(note, "nothing here", log=lambda t: None)

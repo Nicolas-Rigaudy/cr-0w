@@ -118,3 +118,116 @@ def daily(home=None, today=None, **kw):
         return None
     dropped, _ = run_reconcile(path, True, home, **kw)
     return len(dropped)
+
+
+# Freshness (item_400): the brief asks about lines untouched for STALE_DAYS, at most ASK_LIMIT a day.
+STALE_DAYS = 7
+ASK_LIMIT = 3
+CLOSED_HEAD = "---\ntype: crow-threads-closed\n---\n\n# Closed threads\n"
+
+
+def stale_lines(body, today, days=STALE_DAYS):
+    """Open lines older than `days`, oldest first, as (section, line, age). Lines naming a Logics item are left
+    to reconcile (threads hold only work outside Logics)."""
+    out, section = [], ""
+    for ln in body.split("\n"):
+        if ln.startswith("## "):
+            section = ln[3:].strip()
+        m = LINE.match(ln)
+        if not m or ITEM.search(m.group(3)):
+            continue
+        try:
+            age = (datetime.strptime(today, "%Y-%m-%d") - datetime.strptime(m.group(1), "%Y-%m-%d")).days
+        except ValueError:
+            continue
+        if age >= days:
+            out.append((section, ln, age))
+    return sorted(out, key=lambda r: -r[2])
+
+
+def asked_file(home=None):
+    return Path(crow_lib.machine_dir(home)) / "threads-asked.json"
+
+
+def ask_today(path, home=None, today=None, days=STALE_DAYS, limit=ASK_LIMIT):
+    """Stale lines to ask about today: the first call of the day picks up to `limit`, later calls return
+    the ones still open from that pick (never more than `limit` a day)."""
+    today = today or datetime.now().strftime("%Y-%m-%d")
+    path = Path(path)
+    if not path.exists():
+        return []
+    rows = stale_lines(path.read_text(), today, days)
+    af = asked_file(home)
+    try:
+        rec = json.loads(af.read_text())
+    except (OSError, ValueError):
+        rec = {}
+    if rec.get("date") == today:
+        keep = set(rec.get("lines") or [])
+        return [{"section": s, "line": ln, "age": a} for s, ln, a in rows if ln in keep]
+    pick = rows[:limit]
+    af.parent.mkdir(parents=True, exist_ok=True)
+    af.write_text(json.dumps({"date": today, "lines": [ln for _, ln, _ in pick]}, ensure_ascii=False))
+    return [{"section": s, "line": ln, "age": a} for s, ln, a in pick]
+
+
+def find_line(body, match):
+    """The one open line containing `match`. Raises ValueError on none or several."""
+    hits = [ln for ln in body.split("\n") if LINE.match(ln) and match in ln]
+    if len(hits) != 1:
+        raise ValueError(f"{len(hits)} open lines match {match!r}")
+    return hits[0]
+
+
+def closed_path(path):
+    return Path(path).with_name("Closed Threads.md")
+
+
+def archive(closed, line, reason, today, heading):
+    """Append `line  ← closed <today>: <reason>` under `## <today> <heading>` in the closed note."""
+    closed = Path(closed)
+    text = closed.read_text() if closed.exists() else CLOSED_HEAD
+    head = f"## {today} {heading}"
+    entry = f"{line}  ← closed {today}: {reason}"
+    lines = text.rstrip("\n").split("\n")
+    if head in lines:
+        i = lines.index(head) + 1
+        while i < len(lines) and not lines[i].startswith("## "):
+            i += 1
+        while i > 0 and not lines[i - 1].strip():
+            i -= 1
+        lines.insert(i, entry)
+    else:
+        lines += ["", head, entry]
+    closed.write_text("\n".join(lines) + "\n")
+    return entry
+
+
+def _log(log, msg):
+    (log or (lambda t: subprocess.run([str(Path(__file__).resolve().parent / "crow-log"), t], check=False)))(msg)
+
+
+def close_line(path, match, reason, today=None, heading="brief", log=None, done=False):
+    """Move the matching line to Closed Threads.md with a reason; log it as done when `done`."""
+    today = today or datetime.now().strftime("%Y-%m-%d")
+    path = Path(path)
+    body = path.read_text()
+    ln = find_line(body, match)
+    path.write_text("\n".join(x for x in body.split("\n") if x != ln))
+    entry = archive(closed_path(path), ln, reason, today, heading)
+    m = LINE.match(ln)
+    _log(log, f"[{m.group(2)}] {'done' if done else 'dropped'}: {m.group(3)[:120]} ({reason})")
+    return entry
+
+
+def refresh_line(path, match, today=None, note=None, log=None):
+    """Re-date the matching line to today (still on); log the refresh."""
+    today = today or datetime.now().strftime("%Y-%m-%d")
+    path = Path(path)
+    body = path.read_text()
+    ln = find_line(body, match)
+    m = LINE.match(ln)
+    new = f"- [ ] {today} [{m.group(2)}] {m.group(3)}"
+    path.write_text("\n".join(new if x == ln else x for x in body.split("\n")))
+    _log(log, f"[{m.group(2)}] still on: {m.group(3)[:120]}" + (f" ({note})" if note else ""))
+    return new

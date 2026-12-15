@@ -2,12 +2,20 @@
 """crow-threads: keep the Open Threads note true (runbooks/open-threads.md).
 
 Usage: crow-threads reconcile [--apply] [--file PATH]
+       crow-threads stale [--json] [--file PATH]
+       crow-threads close MATCH --reason TEXT [--done] [--file PATH]
+       crow-threads refresh MATCH [--reason TEXT] [--file PATH]
 
 Drops `## Crow` lines whose work landed (item Done, branch merged into main, MR merged) and logs each
 with crow-log. Me and Waiting lines, and lines of still-open Logics items, are only proposed.
 Dry run without --apply. Runs daily from the supervisor sweep; the brief shows the last result.
+
+stale: lines untouched for 7 days (none naming a Logics item), at most 3 a day; the brief asks
+done / still on / drop for each. close moves the line containing MATCH to Closed Threads.md with
+the reason (--done logs it as done). refresh re-dates it to today.
 """
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -18,7 +26,10 @@ import crow_threads as ct  # noqa: E402
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=("reconcile",))
+    ap.add_argument("cmd", choices=("reconcile", "stale", "close", "refresh"))
+    ap.add_argument("match", nargs="?")
+    ap.add_argument("--reason")
+    ap.add_argument("--done", action="store_true")
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--file")
     ap.add_argument("--json", action="store_true")
@@ -26,6 +37,26 @@ def main(argv=None):
     path = Path(a.file) if a.file else Path(crow_lib.crow_path("threads"))
     if not path.exists():
         print("crow-threads: no Open Threads note")
+        return 0
+    if a.cmd == "stale":
+        rows = ct.ask_today(path)
+        if a.json:
+            print(json.dumps(rows, ensure_ascii=False))
+        for r in [] if a.json else rows:
+            print(f"{r['age']}d [{r['section']}] {r['line']}")
+        if not rows and not a.json:
+            print("no stale thread to ask today")
+        return 0
+    if a.cmd in ("close", "refresh"):
+        if not a.match or (a.cmd == "close" and not a.reason):
+            ap.error(f"{a.cmd} needs MATCH" + (" and --reason" if a.cmd == "close" else ""))
+        try:
+            out = (ct.close_line(path, a.match, a.reason, done=a.done) if a.cmd == "close"
+                   else ct.refresh_line(path, a.match, note=a.reason))
+        except ValueError as exc:
+            print(f"crow-threads: {exc}", file=sys.stderr)
+            return 1
+        print(out)
         return 0
     dropped, proposed = ct.run_reconcile(path, a.apply)
     mode = "dropped" if a.apply else "would drop"
