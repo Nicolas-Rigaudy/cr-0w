@@ -2,12 +2,13 @@
 > From version: 1.0.0
 > Schema version: 1.0
 > Status: In progress
-> Understanding: 80%
-> Confidence: 75%
-> Progress: 75%
+> Understanding: 85%
+> Confidence: 80%
+> Progress: 90%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-15 23:44:39
 
 # AI Context
 - Summary: Apply the item_309 design system (component set, rules 1-24, coherence pass) to the Modern and Cyber themes so all three themes share one component set and differ only in tokens and theme identity.
@@ -59,8 +60,17 @@
 - Outputs go in the vault design-system/themes/<theme>/, never local/state.
 
 - 30/11: theme layer built (nest-ds/theme.py, theme_build.sh). Picks: Modern A (Michroma + Fira Code), Cyber A (cyan + violet, Orbitron + Oxanium). Per-theme chart language after owner feedback (no Gundam chart grammar). AC1 done (Themes section). AC2 done. AC4 done (0 findings, 72 pages per theme). AC3: dark OK for both; Modern light needs a bit of work, Cyber light needs another pass for a more cyberpunk feel. Every screen: vault themes/screens/compare.html.
+- 15/12 light pass, branch `item-310-light-modes` (run 76e463fe). Theme layer only, no Nest app code, gen_c10.py not rerun.
+  - Modern light (touch-up): lighter Latte base (bg #e6e9ef, plates #f5f6f9), clearer plate and row steps, quieter dot grid, flat 2px plate lift, softer mauve wash, darker done green for contrast.
+  - Cyber light (new pass): dark console top bar and phone header and tab bar with a cyan edge, neon cyan tags with dark ink, cyan and violet chamfer corners on plates (corners only, no side stripe), stronger scanlines, saturated chart colours, darker red and green text for contrast.
+  - Dark modes unchanged.
+  - Look here: vault themes/screens/compare.html, 4 columns per screen (Gundam dark, theme dark, light before 30/11, light after 15/12). The new light renders are in vault themes/modern-a/ and themes/cyber-a/. The old spec is kept as screens/compare-2026-11-30.json. design-notes.md has a "Light pass 15/12" section.
+  - AC4: the 37-screen set has 0 findings in both themes. The audit now sees 146 pages per theme, because boards, docask and mrs-review pages were added to nest-ds after 30/11. 12 of those pages have stripe/dot findings, and docask-pdf has a 4.01 page counter. The gundam originals have the same findings, so they predate this pass and fall outside this item.
+  - theme.py edits live in the worktree's local/state/shots/nest-ds (gitignored). Copy theme.py back to the main checkout's local/state/shots/nest-ds before the next theme build. The diff is in theme-light-pass.patch next to it. Not copied in this run, because the run writes only in its worktree.
+  - Commit: 63e39272.
+  - Remaining: owner OK on Modern light and Cyber light (AC3). The item stays In progress until then.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-
+| 2026-12-15T22:19:31.339572+00:00 | cdx | 76e463fe7a974426b9eb6b63ca8a081f | item-310-light-modes | running |  |  |
