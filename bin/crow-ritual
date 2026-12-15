@@ -7,7 +7,8 @@
   crow-ritual path <name> [--date D]   file the ritual saves to on a date (default today)
 
 A run is read only (crow_lib RUN_SANDBOX["ritual"]): the model returns the output as its final message and this
-script writes it as `<notes>/Rituals/<YYYY-MM-DD> <name>.md` with front matter (kind, at, account, run_id, status).
+script writes it as `<notes>/Rituals/<YYYY-MM-DD> <name>.md` with front matter (kind, at, account, run_id, status),
+then logs `[hub] <name> (prepared)` with crow-log (the run itself may not write).
 A ritual that makes files of its own (the weekly: rollup, slide, note) lists them in local/rituals.yaml:
 `writes` (folders it may edit: a notes kind such as `rollups`, a path relative to the hub, or an absolute path)
 and `commands` (extra Bash prefixes, e.g. its renderer; a `bin/` script is allowed by both path forms). Such a run
@@ -29,6 +30,7 @@ import crow_lib
 ENGINE = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 BIN = os.path.join(ENGINE, "bin")
 PREPARED = ("Prepared run from a timer: read only. Do not write or edit any file, do not post, do not ask questions. "
+            "Skip the skill's crow-log step: this script logs the run. Run each command alone, no pipes or `&&`. "
             "Return the whole output as your final message, in Markdown, starting with a `# ` title line. "
             "A source you cannot reach (Confluence, Jira, mail, Teams) goes on one `Missing:` line.")
 WRITING = ("Prepared run from a timer, no owner present. Do every step the skill lists, renders and the Inbox ask included: no owner present is no reason to skip one. Write files only under: {dirs}. Run each allowed command alone with absolute paths (no `cd ... &&`). Do not send mail, post on "
@@ -177,6 +179,8 @@ def run(name, account=None, home=None, rows=None):
     meta = {"kind": name, "skill": spec["skill"], "at": now_iso(), "account": acct,
             "run_id": res.get("run_id"), "status": "draft", "denied": " | ".join(denied)}
     p = save(name, text, meta, home)
+    # The run is read only: the activity line its skill ends with (last_brief reads it) is written here.
+    subprocess.run([os.path.join(BIN, "crow-log"), f"[hub] {name} (prepared)"], capture_output=True, check=False)
     print(p)
     print(f"{name}: {summary_of(text)}" + (f" ({len(denied)} denied: {denied[0][:60]})" if denied else ""))
 

@@ -172,3 +172,34 @@ def test_fleet_keeps_only_registered_repos(monkeypatch):
         {"name": "app", "path": "/x/app"}, {"name": "old", "path": "/x/old", "status": "dormant"}]})
     out = mod.fleet("/x", limit=1)
     assert out.splitlines()[1:] == ["1. app: finish task_001 [Ready] t"]
+
+
+def test_brief_mrs_are_compact_live_rows(monkeypatch):
+    import importlib.machinery
+    import importlib.util
+
+    from conftest import BIN
+    loader = importlib.machinery.SourceFileLoader("crow_gather", str(BIN / "crow-gather"))
+    mod = importlib.util.module_from_spec(importlib.util.spec_from_loader("crow_gather", loader))
+    loader.exec_module(mod)
+    seen = []
+    data = {"forges": {"gitlab": "ok", "github": "gh: 401"}, "branches": [{"project": "app", "branch": "b"}],
+            "mrs": [{"project": "app", "ref": "!7", "title": "t", "role": "AUTHOR", "draft": False,
+                     "pipeline": "failed", "threads_open": 2, "updated": "x", "url": "u", "head": "h"}]}
+    monkeypatch.setattr(mod, "run", lambda cmd, **k: seen.append(cmd) or data)
+    out = mod.mrs()
+    assert seen[0][1:] == ["json", "-f"]
+    assert out["rows"] == [{"project": "app", "ref": "!7", "title": "t", "role": "AUTHOR", "draft": False,
+                            "pipeline": "failed", "threads_open": 2, "updated": "x"}]
+    assert out["branches_without_mr"] == [{"project": "app", "branch": "b"}]
+    assert out["forge_errors"] == {"github": "gh: 401"}
+    monkeypatch.setattr(mod, "run", lambda cmd, **k: {"error": "boom"})
+    assert mod.mrs() == {"error": "boom"}
+
+
+def test_brief_drops_mrs_with_the_forge_brick_off(hub):
+    home, _ = hub
+    env = setup(hub)
+    assert "mrs" in gather(hub, "brief", env=env)
+    (home / "crow.yaml").write_text("version: 1\nmodules:\n  forge: false\n")
+    assert "mrs" not in gather(hub, "brief", env=env)

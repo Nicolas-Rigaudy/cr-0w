@@ -5,7 +5,7 @@ context: fork
 model: sonnet
 effort: low
 background: false
-allowed-tools: Bash(bin/crow-gather:*) Bash(bin/crow-mrs:*) Bash(git fetch:*)
+allowed-tools: Bash(bin/crow-gather:*) Bash(bin/crow-mrs:*) Bash(bin/crow-log:*) Bash(git fetch:*)
 ---
 
 # Brief
@@ -18,12 +18,12 @@ Everything the brief needs from files and scripts, as one JSON (`bin/crow-gather
 
 `modules` lists the bricks that are on (crow.yaml); keys of off bricks are absent: skip the step or section that reads a missing key, without a placeholder.
 
-Keys: `today_priorities` (null unless dated today), `afk` (summary of a run since yesterday, log tail, report path), `open_threads` (`Me`, `Waiting` as "<age>d [tag] text", STALE past 14 days; other sections only counted), `pending` (`runbooks/pending-items.md`: per source items, waiting and settled rows to purge; `overdue` as "<n>d late [source/kind] who: text"; `done_to_log`: ticked Open Threads lines to log with crow-log, then remove), `status`, `activity` (crow-activity since yesterday), `notes` (vault notes, 3 days), `releases`, `tidy` (safe cleanups already applied, `runbooks/repo-tidy.md`), `fleet` (Logics next moves, reviews left out), `long_sessions` (past 120k, `runbooks/long-sessions.md`), `accounts` (headroom), `usage_split` (token cost split, 14 days; baseline in `local/state/research/token-baseline-2026-11.md`), `runs` (today's runs that did not succeed), `vault_tasks` (due on or before today, inbox count), `checks` (crow-checks rows: sprint rituals, 1:1s, old mail, rituals, overdue notes, Confluence mirror failed or older than 2 days), `retros` (reports since the last brief, pending proposals, worker status), `toolwatch` (latest tool-update note while it has open proposals, else null), `targets.activity_log`. A source that failed is `{"error": ...}`; `_cut_to_fit` lists fields shortened to stay in budget.
+Keys: `today_priorities` (null unless dated today), `afk` (summary of a run since yesterday, log tail, report path), `open_threads` (`Me`, `Waiting` as "<age>d [tag] text", STALE past 14 days; other sections only counted), `pending` (`runbooks/pending-items.md`: per source items, waiting and settled rows to purge; `overdue` as "<n>d late [source/kind] who: text"; `done_to_log`: ticked Open Threads lines to log with crow-log, then remove), `status`, `activity` (crow-activity since yesterday), `notes` (vault notes, 3 days), `releases`, `tidy` (safe cleanups already applied, `runbooks/repo-tidy.md`), `fleet` (Logics next moves, reviews left out), `long_sessions` (past 120k, `runbooks/long-sessions.md`), `accounts` (headroom), `usage_split` (token cost split, 14 days; baseline in `local/state/research/token-baseline-2026-11.md`), `runs` (today's runs that did not succeed), `mrs` (open MRs and PRs read live: `rows` with project, ref, title, role, draft, pipeline, threads_open, updated; `branches_without_mr`; `forge_errors` when a forge failed), `vault_tasks` (due on or before today, inbox count), `checks` (crow-checks rows: sprint rituals, 1:1s, old mail, rituals, overdue notes, Confluence mirror failed or older than 2 days), `retros` (reports since the last brief, pending proposals, worker status), `toolwatch` (latest tool-update note while it has open proposals, else null), `targets.activity_log`. A source that failed is `{"error": ...}`; `_cut_to_fit` lists fields shortened to stay in budget.
 
 Read-only except for one activity-log line. Target: **one screen, ≤ 40 lines**. Gather cheaply, in this order.
 
 ## Gather
--1. **Refresh before stating state**: run `git fetch -q` in the hub and every repo you cite, and re-read MR state live (`bin/crow-mrs`, glab with the real HOME) before saying a branch is behind, an MR is open, or a choice is still pending. State files and the activity log lag the same morning; the owner has had to say "check again, some of it is outdated".
+-1. **Refresh before stating state**: `mrs` is read live at brief time (`crow-mrs json -f`): use its rows (state, pipeline, open threads) before saying an MR is open, red or waiting. Run `git fetch -q` in every repo you cite before saying a branch is behind. State files and the activity log lag the same morning; the owner has had to say "check again, some of it is outdated". Run every command alone: no pipes, `&&` or `2>&1` (a headless run refuses them). To re-read an MR, run `bin/crow-mrs json -f` bare and read its output.
 0. **Last AFK run first**: if `afk.summary` is set, start with how the run ended (its notes and project lines). Never state how the night ended without it; if `afk.log_tail` shows jobs since yesterday evening and `afk.summary` is null, say which jobs never finished and offer to compile the report (see `runbooks/afk-runs.md`, Morning).
 1. **Open threads + status**: `open_threads` and `status` (format: `runbooks/open-threads.md`). Show `Me` first, then `Waiting` with each line's age. Then every `pending.overdue` line (a follow-up past its due date, any pending source). List STALE lines and ask keep, re-date or drop (drop removes the line from the state dir's `open-threads.md`). `## Crow` is left out on purpose. Never write a status note into the file.
 2. **Forge activity**: `activity`. Don't explore repos further. "My open MRs" lists every open MR with its unresolved thread count.
@@ -81,4 +81,4 @@ Skip any source that errors and note it in one line at the bottom.
 ```
 
 ## After
-Run `bin/crow-log "[hub] brief"` (writes `- HH:MM [hub] brief` to the daily note's CR-0W section). Nothing else.
+Run `bin/crow-log "[hub] brief"` (writes `- HH:MM [hub] brief` to the daily note's CR-0W section). Nothing else. A prepared run (timer, read only) skips this step: `crow-ritual` logs it.
