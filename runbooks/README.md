@@ -14,6 +14,7 @@ want to trigger it by name.
 - [install-and-update](install-and-update.md): engine vs data dir, install, `crow update`, restore on a new machine
 - [hub-events](hub-events.md): `crow-core:<event>` messages in the hub session (run finished, signal, stall, limit, review, batch): who sends them, how to triage each, quiet hours and rate
 - [which-kind-when](which-kind-when.md): session, background run or mission, the three tests in order; shown in Nest and followed by Butler
+- [agent-roles](agent-roles.md): one card per role (chief of staff, planner, builder, reviewer, designer, verifier, supervisor): may do, must ask, receives work from, reports to, default model; Codex sessions
 - [hub-routing](hub-routing.md): `crow route` picks inline, supervised session, background run or mission per ask, one stated line; dispatch refuses push, merge, mail, Teams and int/prod prompts
 - [dispatch-background-runs](dispatch-background-runs.md): start, track and recover cdx background runs in project repos; isolated runs (`--isolate`) and `crow-isolation-probe`
 - [review-findings](review-findings.md): read-only review run of one MR, its findings JSON schema, resume for the apply phase

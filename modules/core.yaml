@@ -80,6 +80,7 @@ runbooks:
   - laptop-perf-check
   - motion-iteration
   - which-kind-when
+  - agent-roles
   - claude-and-codex
   - codex-download-relay
   - desktop-apps-hang
