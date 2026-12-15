@@ -12,7 +12,7 @@ Unattended work while the owner is away. The hub session is the orchestrator; ru
 
 ## Queue
 - One prompt file per job in `local/state/afk/` (`job-*.md`), each built from `preamble-personal.md` (push allowed) or `preamble-work.md` (local only). `queue.md` is the only source of order; reminders and crons only say "read queue.md".
-- Order: runs stopped by a usage limit first, then roadmap items. Fill the whole window: at least 2 jobs per active project plus one fallback job per project ("next eligible roadmap item"). An empty queue with accounts below their floor is wasted capacity.
+- Order: runs stopped by a usage limit first, then roadmap items. Fill the whole window: at least 2 jobs per active project plus one fallback job per project ("next eligible roadmap item"). An empty queue with accounts below their floor is wasted capacity. If the queue empties before the launch cutoff while an account is above its floor, the hub writes the next job itself from `logics-manager status` (next eligible item, same rules) and dispatches it; stopping early with quota left is a miss.
 - Jobs needing something the machine doesn't have (a database, a GUI, cloud access) go on a "needs env" list, not in the queue.
 - Every job works in its own worktree `<repo>.wt/<name>` (`git worktree add`), never in the main checkout: main checkouts may be symlinked into the owner's live desktop. A job never switches the main checkout's branch.
 

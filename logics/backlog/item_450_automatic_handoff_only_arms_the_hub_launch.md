@@ -51,3 +51,6 @@
 
 # Links
 - Related: `item_339_hub_restarts_itself_through_cdx_automatic_handoff`, `item_449_sessions_started_from_nest_are_registered_as_children`
+
+# Decision framing
+- 2026-12-15 AFK: landed on main (03dc051). Ready to close after a check of the next hub handoff.

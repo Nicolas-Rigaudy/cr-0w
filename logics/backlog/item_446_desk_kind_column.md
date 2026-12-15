@@ -38,6 +38,7 @@
 # Decision framing
 - Product framing: Not needed
 - Architecture framing: Not needed
+- 2026-12-15 AFK: kind column landed (6662f4d), Pipeline kind added per owner ask (4166a66), Nest built. Left: owner picks kind box gundam-only vs every theme; Pipeline icon OK?
 
 # Links
 - Product brief(s): (none yet)

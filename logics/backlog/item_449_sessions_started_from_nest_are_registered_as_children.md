@@ -44,3 +44,6 @@
 
 # Links
 - Related: `item_421_butler_acts_on_the_owner_s_typed_order_without_an_allow_tap`, `item_436_child_reports_go_to_the_supervisor_and_sessions_are_titled_by_task`
+
+# Decision framing
+- 2026-12-15 AFK: built and landed on main (77f32cb). Left: live check with butler before closing.

@@ -58,3 +58,6 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-15T11:37:08.604133+00:00 | afk | afk-risky | Branch afk-risky | succeeded |  | AC4 and runbooks done (dfa2e7c, 5199fc6, d4b5b22). Open: haiku probes AC1-AC3, memory note, core restart, landing on main. |
 
+
+# Decision framing
+- 2026-12-15 AFK: risky list, bypass runs, run and supervisor guards landed (83883c3), crow-core restarted. Left: probe runs per kind trying risky actions (command in local/state/afk/reports/3999c457.md).
