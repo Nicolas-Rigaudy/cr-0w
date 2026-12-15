@@ -52,8 +52,9 @@
 - Rationale: Default until groomed.
 
 # Notes
-- Skipped 2026-12-15 (day run): AC1 needs the picked board per theme and AC3 needs the owner on the live page.
+- Set aside 2026-12-15 (day run): AC1 needed the picked board per theme and AC3 needs the owner on the live page.
 - Generated locally by logics-manager.
+- Owner pick 2026-12-15 (ask 20261215-154303-3c5f86, shots in vault `CR-0W/Research/nest-colour/contrast-confirm/`): keep cyber and modern as built on 12/09. AC1 and AC3 met. Close once `npm test` confirms AC2.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
