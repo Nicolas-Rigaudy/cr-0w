@@ -3,7 +3,7 @@ import importlib.machinery
 import importlib.util
 import json
 import os
-from datetime import datetime, timezone, UTC
+from datetime import datetime, UTC
 
 import pytest
 

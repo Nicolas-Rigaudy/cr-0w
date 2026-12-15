@@ -109,7 +109,7 @@ def test_repair_cap_stops_resending_after_a_second_fix(world):
 def test_repair_cap_after_an_hour_without_progress(world):
     cs.log_fix(world.kid, "tests fail", "told to rerun", state=world.st)
     later = cc._parse(cs.fixes(world.st, "k1")[0]["at"]).timestamp() + cs.CAP_SECONDS + 60
-    from datetime import datetime, timezone
+    from datetime import datetime
     assert cs.capped("k1", "tests fail", world.st, now=datetime.fromtimestamp(later, UTC))
     assert cs.answer("k1", "rerun the tests", cause="tests fail", state=world.st, run=Runner())[0] == 0
     assert cs.answer("k1", "rerun the tests", cause="tests fail", state=world.st, run=Runner())[0] == cs.CAPPED_EXIT

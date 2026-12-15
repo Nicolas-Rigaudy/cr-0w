@@ -62,7 +62,6 @@ def test_run_without_account_keeps_systemctl_start(hub, tmp_path):
 
 import importlib.machinery
 import importlib.util
-import sys
 import time
 
 from conftest import BIN

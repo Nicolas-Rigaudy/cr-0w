@@ -2,7 +2,7 @@
 import importlib.machinery
 import importlib.util
 
-from conftest import BIN, PYTHON, REPO
+from conftest import BIN
 
 
 def load():
