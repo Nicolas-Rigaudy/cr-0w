@@ -6,7 +6,7 @@ import * as S from './scenes'
 
 describe('actScene', () => {
   it('names the file for reads and edits', () => {
-    expect(actScene('Read: /home/x/src/hero/RailHead.tsx')).toMatchObject({ verb: 'read', detail: 'hero/RailHead.tsx', draw: S.read })
+    expect(actScene('Read: /home/user/src/hero/RailHead.tsx')).toMatchObject({ verb: 'read', detail: 'hero/RailHead.tsx', draw: S.read })
     expect(actScene('Edit: /a/b/c.ts')).toMatchObject({ verb: 'edit', detail: 'b/c.ts', draw: S.edit })
   })
   it('sorts Bash by what it does', () => {
