@@ -720,7 +720,7 @@ def requeue(rec, deadline):
         return base + ["--prompt-file", str(f), "--kind", rec.get("kind") or "task", "--account", account,
                        *(["--power", rec["power"]] if rec.get("power") else []),
                        *(["--model", rec["model"]] if rec.get("model") else []),
-                       *(["--permission", rec["permission"]] if rec.get("permission") else [])]
+                       *(["--permission", "review"] if rec.get("permission") == "review" else [])]
     if choice == "move":
         cmd = fresh(target)
         where = f"resumed on {target}"
@@ -1745,6 +1745,12 @@ def dispatch(a):
             dispatch_fail(a, "write_dir_missing", f"--write-dir {a.write_dir} is not a folder")
         if a.permission == "review":
             a.permission = None  # plan mode refuses every edit; the review allowlist keeps the project read only
+    # item_448: task, mech, retro and oneshot runs on Claude go in bypass mode with the shared risky list only.
+    # A continued run keeps its parent's permission (cdx refuses another one).
+    if not a.permission and not a.isolate and provider == "claude" and a.kind in crow_lib.FREE_KINDS:
+        a.permission = (parent_run(a.continue_run).get("permission") or None) if a.continue_run else "full"
+    guard = (crow_lib.free_roots(cwd, a.write_dir, str(HOME))
+             if crow_lib.free_run(a.kind, provider, a.permission, a.isolate) else None)
     if a.logics and not a.force and not a.continue_run and a.kind != "review":
         found = [f for f in crow_lib.unlanded(p["path"], a.logics)
                  if os.path.realpath(f["worktree"] or "/") != cwd] if os.path.isdir(os.path.join(p["path"], ".git")) else []
@@ -1786,7 +1792,7 @@ def dispatch(a):
     state = crow_lib.isolated_state_dir(cwd) if a.isolate else STATE
     over = {f"CROW_{a.kind.upper()}_TIMEOUT_MIN": str(a.timeout_min)} if a.timeout_min else {}
     flags, env = crow_lib.run_flags(a.kind, provider, a.model, a.power, a.continue_run, env={**os.environ, **over},
-                                    budget=a.budget, state=state, write_dir=a.write_dir, shared=a.shared)
+                                    budget=a.budget, state=state, write_dir=a.write_dir, shared=a.shared, guard=guard)
     if a.isolate:  # cdx failover could land on a full-login account, which refuses isolation; requeue moves it
         flags = [f for f in flags if f != "--failover"]
         # cdx allowlists toolchains under Path.home(); a crow session's HOME is the cdx profile home, which

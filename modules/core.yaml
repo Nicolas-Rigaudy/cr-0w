@@ -44,6 +44,8 @@ scripts:
   - crow-route
   - crow_route.py
   - crow-routine
+  - crow_risky.py
+  - crow-run-guard
   - crow-runs
   - crow-start-item
   - crow_schema_lite.py

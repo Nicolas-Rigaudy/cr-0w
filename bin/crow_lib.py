@@ -886,10 +886,34 @@ _SIGNAL = ["bin/crow-signal", os.path.join(_ENGINE_BIN, "crow-signal")]
 for _k in RUN_SANDBOX.values():
     _k["bash"] += _SIGNAL
 RUN_SANDBOX["mech"] = RUN_SANDBOX["task"]  # same tree access as task; only the model and budget differ
-# Denied for every kind (each also as `rtk <prefix>`); a deny rule beats an allow rule and a hook's allow.
-_DENY_BASH = ["git push", "gh pr create", "gh pr merge", "gh pr comment", "gh issue", "gh api", "glab mr create",
-              "glab mr merge", "glab mr note", "glab api", "curl", "wget"]
-RUN_DENY = [f"Bash({p}:*)" for c in _DENY_BASH for p in (c, f"rtk {c}")] + ["WebFetch"]
+# Denied for every kind: the shared risky list (share/risky-actions.json, item_448), each Bash prefix also as
+# `rtk <prefix>`. A deny rule beats an allow rule, a hook's allow and bypass mode. Loaded on first use
+# (crow_lib.RUN_DENY or run_deny()): a minimal engine (package install, crow update) has no share/ folder.
+def run_deny():
+    import crow_risky
+    return crow_risky.deny_rules()
+
+
+def __getattr__(name):
+    if name == "RUN_DENY":
+        return run_deny()
+    raise AttributeError(name)
+# Kinds that run in bypass mode (cdx --permission full) on Claude: everything but the risky list is allowed.
+# The allowlist above still applies to review and ritual (read only) and to isolated runs.
+FREE_KINDS = ("task", "mech", "retro", "oneshot")
+RUN_GUARD = os.path.join(_ENGINE_BIN, "crow-run-guard")
+
+
+def free_run(kind, provider, permission, isolate=False):
+    """True when a run goes in bypass mode with the risky list only (Claude, a FREE_KINDS kind, not isolated)."""
+    return provider == "claude" and kind in FREE_KINDS and permission == "full" and not isolate
+
+
+def run_guard_hook(write_roots, rm_roots):
+    """The PreToolUse hook settings of a free run: crow-run-guard with its roots."""
+    cmd = shlex.join(["python3", RUN_GUARD, *[a for r in write_roots for a in ("--write-root", r)],
+                      *[a for r in rm_roots for a in ("--rm-root", r)]])
+    return {"PreToolUse": [{"matcher": ".*", "hooks": [{"type": "command", "command": cmd, "timeout": 10}]}]}
 # A shared-checkout run never changes the checkout's git state: another run holds it (item_431).
 _SHARED_DENY_GIT = ["git commit", "git rebase", "git switch", "git checkout", "git restore", "git stash",
                     "git reset", "git merge", "git cherry-pick", "git worktree", "git push"]
@@ -933,18 +957,37 @@ def _dirs(write_dir):
     return [] if not write_dir else [write_dir] if isinstance(write_dir, (str, os.PathLike)) else list(write_dir)
 
 
-def sandbox_settings(kind, write_dir=None, bash=None, shared=False):
+def sandbox_settings(kind, write_dir=None, bash=None, shared=False, guard=None):
     """Claude settings for a sandboxed run of this kind: its allow rules and the shared denials.
     With write_dir (one folder or a list), edits are also allowed under those folders (a mission run's own
     folder, a ritual's output folders). bash adds Bash prefixes for this run only (a ritual's own commands).
-    shared (a shared-checkout run) denies the git commands that commit or move the checkout."""
+    shared (a shared-checkout run) denies the git commands that commit or move the checkout.
+    guard (write_roots, rm_roots) adds crow-run-guard as a PreToolUse hook: a free run in bypass mode."""
     allow = sandbox_allow(kind) + [r for d in _dirs(write_dir) for r in write_dir_allow(d)]
     allow += [f"Bash({c}:*)" for c in bash or [] if f"Bash({c}:*)" not in allow]
-    deny = list(RUN_DENY) + ([r for r in SHARED_DENY if r not in RUN_DENY] if shared else [])
-    return {"permissions": {"allow": allow, "deny": deny}}
+    run = run_deny()
+    deny = run + ([r for r in SHARED_DENY if r not in run] if shared else [])
+    out = {"permissions": {"allow": allow, "deny": deny}}
+    if guard:
+        out["hooks"] = run_guard_hook(*guard)
+    return out
 
 
-def sandbox_args(kind, state=None, write_dir=None, bash=None, shared=False):
+def free_roots(cwd, write_dir=None, home=None):
+    """(write_roots, rm_roots) of a free run: it writes in its worktree, its write folders, the hub and the vault
+    crow folder, and removes files only in its worktree and write folders."""
+    home = home or data_home()
+    own = [os.path.realpath(x) for x in [cwd, *_dirs(write_dir)]]
+    notes = None
+    try:
+        notes = crow_dir(home=home)
+    except (OSError, ValueError, SystemExit):
+        pass
+    write = list(dict.fromkeys(own + [os.path.realpath(home)] + ([os.path.realpath(notes)] if notes else [])))
+    return write, list(dict.fromkeys(own))
+
+
+def sandbox_args(kind, state=None, write_dir=None, bash=None, shared=False, guard=None):
     """Claude CLI arguments for a sandboxed run of this kind: --settings with the allowlist and denials, no MCP
     server it does not list. The rules go in files under <state>/run-sandbox/: cdx caps --extra-args at
     CDX_EXTRA_ARGS_MAX characters and the lists are longer. With write_dir, the run may also edit under that
@@ -954,11 +997,12 @@ def sandbox_args(kind, state=None, write_dir=None, bash=None, shared=False):
     d = Path(state or machine_dir()) / "run-sandbox"
     d.mkdir(parents=True, exist_ok=True)
     dirs = [os.path.realpath(x) for x in _dirs(write_dir)]
-    name = kind + ("-shared" if shared else "")
-    if dirs or bash:
-        name += "-" + hashlib.sha256("\0".join(dirs + ["--"] + list(bash or [])).encode()).hexdigest()[:10]
+    name = kind + ("-shared" if shared else "") + ("-free" if guard else "")
+    if dirs or bash or guard:
+        roots = [r for g in (guard or ()) for r in [*g, "--"]]
+        name += "-" + hashlib.sha256("\0".join(dirs + ["--"] + list(bash or []) + roots).encode()).hexdigest()[:10]
     f = d / f"{name}.json"
-    f.write_text(json.dumps(sandbox_settings(kind, dirs, bash, shared), indent=1) + "\n")
+    f.write_text(json.dumps(sandbox_settings(kind, dirs, bash, shared, guard), indent=1) + "\n")
     args = ["--strict-mcp-config", "--settings", str(f)]
     for x in dirs:
         args += ["--add-dir", x]
@@ -990,8 +1034,9 @@ def model_id(model):
 
 
 def run_flags(kind, provider="claude", model=None, power=None, continue_run=None, env=None, budget=None, state=None,
-              write_dir=None, bash=None, shared=False):
+              write_dir=None, bash=None, shared=False, guard=None):
     """cdx run arguments and environment every headless launch carries.
+    guard (write_roots, rm_roots, from free_roots) marks a free run: bypass mode, the risky list only.
     With continue_run, cdx pins the parent's model, effort and account, so none of them nor --failover is passed.
     --failover moves a run stopped by a usage limit to another allowed account. cdx run has no --fallback-model
     flag: the fallback model is a per-account setting (`cdx set <account> --fallback-model M`).
@@ -1015,7 +1060,7 @@ def run_flags(kind, provider="claude", model=None, power=None, continue_run=None
         args += ["--kind", CDX_KINDS[kind]]
     if provider == "claude":  # cdx measures spend from Claude usage; Codex budgets fail as unverifiable without model evidence
         args += ["--budget", f"{budget:g}"]
-        extra = shlex.join(sandbox_args(kind, state, write_dir, bash, shared))
+        extra = shlex.join(sandbox_args(kind, state, write_dir, bash, shared, guard))
         if len(extra) > CDX_EXTRA_ARGS_MAX:
             raise ValueError(f"sandbox args for {kind} exceed cdx's {CDX_EXTRA_ARGS_MAX}-character --extra-args cap")
         args += ["--extra-args", extra]

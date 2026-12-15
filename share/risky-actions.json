@@ -1,0 +1,34 @@
+{
+ "doc": "The one risky-action list (item_448). Background runs (crow_lib.sandbox_settings, bin/crow-run-guard), the supervisor (crow-core supervisorSettings, bin/crow-supervisor-guard) and the owner-approval check (crow_approval.approval_action) read it. Everything not listed is allowed in runs and the supervisor.",
+ "owner_only": ["push", "merge", "infra", "mail", "teams"],
+ "bash_patterns": [
+  ["push", "\\bgit\\b[^|;&\\n]*?\\spush(?![\\w-])"],
+  ["merge", "\\bgit\\b[^|;&\\n]*?\\smerge(?![\\w-])|\\bgh\\s+pr\\s+merge\\b|\\bglab\\s+mr\\s+merge\\b"],
+  ["infra", "\\b(terraform|tofu|terragrunt)\\b[^|;&\\n]*?\\s(apply|destroy)\\b|\\bkubectl\\b[^|;&\\n]*?\\s(apply|delete)\\b"],
+  ["cloud", "(?:^|[;&|(`]\\s*|-c\\s+[\"']\\s*|\\$\\(\\s*)(?:(?:rtk|sudo|env|xargs|nohup|command|exec|timeout\\s+\\S+|\\w+=\\S*)\\s+)*(?:aws|pulumi|helm|cdk|sam|serverless|sls|gcloud|az)(?:\\s|$)"],
+  ["kube", "\\bkubectl\\b[^|;&\\n]*?\\s(patch|replace|scale|rollout|create|edit|set|drain|cordon|label|annotate)\\b"],
+  ["forge", "\\bgh\\s+(pr\\s+(create|comment|review|edit|close|reopen|ready)|issue|release|api|repo\\s+(create|delete|edit))\\b|\\bglab\\s+(mr\\s+(create|note|approve|update|close|reopen)|issue|release|api|repo\\s+(create|delete))\\b"],
+  ["http", "(?:^|[;&|(`]\\s*|-c\\s+[\"']\\s*|\\$\\(\\s*)(?:(?:rtk|sudo|env|xargs|nohup|command|exec|timeout\\s+\\S+|\\w+=\\S*)\\s+)*(?:curl|wget|http|https|xh)(?:\\s|$)"],
+  ["jira", "(?:^|[;&|(`]\\s*|-c\\s+[\"']\\s*|\\$\\(\\s*)(?:(?:rtk|sudo|env|xargs|nohup|command|exec|timeout\\s+\\S+|\\w+=\\S*)\\s+)*(?:jira|acli)(?:\\s|$)"],
+  ["mail", "(?:^|[;&|(`]\\s*|-c\\s+[\"']\\s*|\\$\\(\\s*)(?:(?:rtk|sudo|env|xargs|nohup|command|exec|timeout\\s+\\S+|\\w+=\\S*)\\s+)*(?:sendmail|mutt|msmtp|mailx|mail)(?:\\s|$)"],
+  ["git-destroy", "\\bgit\\b[^|;&\\n]*?\\s(reset\\s+[^|;&\\n]*--hard|clean\\s+[^|;&\\n]*-[a-zA-Z]*f[a-zA-Z]*|branch\\s+[^|;&\\n]*(-D|--delete\\s+--force)|stash\\s+(drop|clear))\\b"]
+ ],
+ "tool_patterns": [
+  ["teams", "^mcp__.*teams.*(send|post|reply)"],
+  ["mail", "^mcp__.*(gmail|mail|outlook|m365|microsoft).*__.*(send|reply|forward)"],
+  ["atlassian", "^mcp__.*atlassian.*__.*(create|edit|update|add|transition|delete|comment)"]
+ ],
+ "deny_prefixes": [
+  "git push", "git merge", "git reset --hard", "git clean", "git branch -D", "git stash drop", "git stash clear",
+  "gh pr create", "gh pr merge", "gh pr comment", "gh pr review", "gh issue", "gh api", "gh release",
+  "glab mr create", "glab mr merge", "glab mr note", "glab mr approve", "glab api", "glab release",
+  "curl", "wget",
+  "terraform apply", "terraform destroy", "tofu apply", "tofu destroy", "terragrunt apply", "terragrunt destroy",
+  "kubectl apply", "kubectl delete", "aws", "pulumi", "helm",
+  "jira", "acli", "sendmail", "mutt", "msmtp"
+ ],
+ "deny_tools": [
+  "WebFetch",
+  "mcp__claude_ai_Gmail__send_message", "mcp__claude_ai_Gmail__reply", "mcp__claude_ai_Gmail__forward"
+ ]
+}
