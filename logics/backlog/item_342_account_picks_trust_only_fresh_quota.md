@@ -8,7 +8,7 @@
 > Complexity: Low
 > Theme: cdx
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
-> Indicators reviewed: 2026-12-02 11:25:54
+> Indicators reviewed: 2026-12-15 12:06:21
 
 # AI Context
 - Summary: CR-0W account picks and quota displays use cdx quota freshness (fresh, stale, auth_locked, unknown) so no run starts on an account believed free from an old reading.
@@ -60,5 +60,4 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-09T12:08:43.229761+00:00 | cdx | 40eb20b5b9d147f6b4f5a6e2997439eb | fresh quota picks (item_342) | done |  | Built on main: refresh or skip stale picks, freshness in crow usage, Nest and doctor |
-
+| 2026-12-09T12:08:43.229761+00:00 | cdx | 40eb20b5b9d147f6b4f5a6e2997439eb | fresh quota picks (item_342) | succeeded |  | Built on main: refresh or skip stale picks, freshness in crow usage, Nest and doctor |

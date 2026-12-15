@@ -66,7 +66,7 @@
 | 2026-12-08T23:36:13.212366+00:00 | cdx | 0416646eb76843428fa162da7f125341 | Drones effect redo | succeeded |  |  |
 
 
-## Notes 2026-12-09
+# Notes 2026-12-09
 - Owner kept A7a Squad roster, A7b Sortie lanes and A7c Contact radar as styles (ask 20261208-234604-f596f5), and asked for drones that animate agent interactions.
 - Built A7d Crew on main (1a36202): supervisor drone dispatches, receives a message, asks the owner, relays the answer; the run returns done; a second run works in parallel. Live in Nest.
 - Waiting on ask 20261208-235821-13da6d: whether A7d is the base for per-agent drones.
