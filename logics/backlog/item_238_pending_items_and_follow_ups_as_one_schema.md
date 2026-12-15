@@ -4,7 +4,7 @@
 > Status: In progress
 > Understanding: 95
 > Confidence: 85
-> Progress: 80%
+> Progress: 95%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -38,7 +38,7 @@
 # AC Traceability
 - req_064_paul_s_feedback_and_a_modular_public_crow-AC -> This backlog slice. Proof: Both files parse without loss.
 - AC1 -> `bin/crow-pending check` on the real files (read only, counts only, checksums unchanged). Second user's pending file: lossless, 217 lines, 7 sections, 7 blocks, 11 tables (48 rows, rows before a separator kept), 74 bullets, 122 items (draft 3, waiting 6, decision 21, file 14, paused 5, note 11, settled 53, intro 9); a grep count of pipe and bullet lines per section matches. Second user's Open Threads note (free-form bullets): lossless, 43 lines, 2 sections, 30 items. Owner's Open Threads format: `tests/fixtures/pending/threads.md` (runbook format) in `tests/test_crow_pending.py`. Commit 06e7975.
-- AC2 -> brief: `crow-gather brief` returns `pending.overdue` and the brief skill lists it (`test_gather_brief_shows_the_overdue_followup`, commits 1fe0040, fe04fa9). Inbox: `crow-pending inbox` emits `followup` rows in group `waiting`, most overdue first (`test_cli_inbox_lists_overdue_followups_first`). Open: core Inbox has no kind model yet (item_223), so no core adapter reads these rows yet.
+- AC2 -> brief: `crow-gather brief` returns `pending.overdue` and the brief skill lists it (`test_gather_brief_shows_the_overdue_followup`, commits 1fe0040, fe04fa9). Inbox: `crow-pending inbox` emits `followup` rows in group `waiting`, most overdue first (`test_cli_inbox_lists_overdue_followups_first`). Core Inbox: the `followup` source adapter in crow-core (`internal/mission/followup.go`) runs `crow-pending inbox` and lists the rows after the other open rows, in crow-pending order, most overdue first (`TestFollowupRowsJoinTheInboxMostOverdueFirst`). Nest renders them under Waiting on others (`Inbox waiting on others (item_238)` test). Branch `item-238-followup-inbox`, commits 50fffefa, e97094b2.
 - AC3 -> `crow-tidy --apply` purges settled rows older than `pending_settled_days` (default 14), dry run without `--apply`, undated rows kept (`test_tidy_step_purges_with_apply`, `test_settled_days_is_configurable`). Dry run on the second user's file: 1 row due. Commits 06e7975, 1fe0040.
 
 # Dependencies
@@ -54,6 +54,7 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-15T22:07:41.131248+00:00 | cdx | 140cb97807a64167af577aabc43e99fb | item-238-followup-inbox | running |  |  |
 | 2026-11-19T17:21:04+00:00 | second user | - | item-238-pending | succeeded |  | fork branch item-238-pending, 4 commits e800aeb..fe04fa9; patch sent; Inbox core adapter left to item_223 |
 
 # Delivery (2026-11-19)
@@ -75,3 +76,12 @@
 
 # Audit 2026-12-08
 - Progress set to 80%. Built: 0ffad1a,611ec06: bin/crow_pending.py, bin/crow-pending, tests, bin/crow-tidy purge, crow-gather brief, runbooks/pending-items.md. Left: Core Inbox followup adapter not wired (AC2 Inbox half)
+
+# Delivery (2026-12-15)
+- Branch `item-238-followup-inbox` from main, not merged. Ready to land after the owner's live check.
+- 50fffefa: core. `Env.Followups` runs `<engine>/bin/crow-pending inbox` (20 s timeout, cached one minute). Rows get kind, type and source `followup`, a `followup` object (who, expected, due, overdue_days, since, origin, answer), no verbs. The inbox version stamp includes the follow-up output, so the store resyncs when a line changes. Reply and hide are refused: a follow-up is settled by editing its source line. Show gives a one-line summary with the origin. Contract and `inbox.schema.json` gain the `followup` type, source and object.
+- e97094b2: Nest. `waitingOn` keeps core order; follow-ups stay out of To answer and out of the home ask counts. Rows show who, expected, origin and "N days late", "due D" or "since S". Phone, fold and gundam layouts.
+- Signals stay out of the Inbox (item_457): nothing in the signal path changed.
+- Tests: crow-core `go test ./...` 496 passed. Nest typecheck clean, vitest 732 passed. Python `pytest tests` 1490 passed, 6 failed, none in touched files: `test_crow_butler_guard::test_write_flags_on_allowed_prefixes_ask` (3 params), `test_crow_isolation::test_continuing_an_isolated_run_stays_in_its_sandbox` (needs `pasta`), `test_module_inventory::test_every_piece_has_a_known_brick` (`GET /api/autopilot` has no brick), `test_nest_settings::test_engine_names_match_nest_modules_ts`. Not rerun on main in this run.
+- Skipped on purpose: no Nest dist rebuild, no core restart. The owner checks it live after both.
+- Left: the live check, then merge. Follow-up rows are display only (no open action). The inbox schema id patterns still miss the `ask:` and `afk:` ids (older drift, left as is).

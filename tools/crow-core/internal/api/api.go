@@ -341,7 +341,8 @@ func (s *Server) syncStore() error {
 	if err != nil {
 		return err
 	}
-	v += "+" + stamp + "+" + afk
+	// Follow-ups come from crow-pending: a changed row list moves the stamp.
+	v += "+" + stamp + "+" + afk + "+" + env.FollowupStamp()
 	if v == s.store.version && s.store.data != nil {
 		return nil
 	}

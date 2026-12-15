@@ -47,6 +47,8 @@ type Env struct {
 	AfkDir   string                 // local/state/afk: decisions of the latest AFK summary (item_353); empty: none
 	// SignalsDir holds run-signals.jsonl, the run signals crow-runs stores (item_336); empty: none.
 	SignalsDir string
+	// Followups prints the follow-up rows of crow-pending inbox (item_238); nil: none.
+	Followups func() ([]byte, error)
 	// Image roots besides the registered repos (item_356): the owner-facing notes folder and
 	// the session scratch folder (only its scratchpad folders are served). Empty: none.
 	NotesDir   string

@@ -269,3 +269,32 @@ describe('Mail in the Inbox (item_224)', () => {
     await expect(act.mailDraft('mail-1', ' ', false)).rejects.toThrow()
   })
 })
+
+// item_238: follow-ups list under Waiting on others, most overdue first, outside To answer.
+describe('Inbox waiting on others (item_238)', () => {
+  const fu = (id: string, ask: string, overdue: number | null, due: string | null) => ({
+    id, mission: '', kind: 'followup', project: 'lambda', type: 'followup', source: 'followup', version: 0, file: '', ask,
+    verbs: [], blocking: false, artifacts: [], state: 'open', created: '2026-12-01T00:00:00+01:00', answered: null,
+    followup: { who: 'Alex', expected: 'the list', due, overdue_days: overdue, since: '2026-12-01', origin: 'threads:59', answer: 'edit or remove the source line' },
+  }) as InboxItem
+
+  for (const w of [707, 1440]) {
+    it(`lists them in core order at ${w}px and leaves To answer alone`, async () => {
+      at(w)
+      const s = await snapshot()
+      const before = render(<Inbox snap={s} refresh={refresh} />)
+      const snap = { ...s, inbox: [...s.inbox, fu('followup:threads:a', 'Alex: send the box list', 14, '2026-12-01'), fu('followup:threads:b', 'Paul: confirm the butler', null, null)] }
+      const html = render(<Inbox snap={snap} refresh={refresh} />)
+      const toAnswer = (h: string) => /To answer<\/(?:span|h2)><span class="[^"]*num">(\d+)</.exec(h)?.[1]
+      expect(toAnswer(before)).toMatch(/^\d+$/)
+      expect(toAnswer(html)).toBe(toAnswer(before))
+      const wait = html.slice(html.indexOf('Waiting on others'))
+      expect(wait).not.toContain('No follow-up tracked yet.')
+      expect(wait.indexOf('send the box list')).toBeLessThan(wait.indexOf('confirm the butler'))
+      expect(wait).toContain('14 days late')
+      expect(wait).toContain('since 2026-12-01')
+      expect(wait).toContain('data-id="followup:threads:a"')
+      expect(html).toMatch(/Follow-ups(?:<\/span>)? ?(?:<span class="n num">|<span class="num">)?2/)
+    })
+  }
+})

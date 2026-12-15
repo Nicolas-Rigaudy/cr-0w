@@ -15,8 +15,23 @@ export type AnswerRow =
 
 // Run signals live on their run (Desk, Ops), never in the Inbox (item_457).
 export const isSignal = (r: InboxItem) => r.source === 'signal'
-export const isAsk = (r: InboxItem) => r.state === 'open' && r.type !== 'fyi' && !isSignal(r)
-export const isFyi = (r: InboxItem) => r.state === 'open' && r.type === 'fyi' && !isSignal(r)
+// Follow-ups wait on someone else (item_238): Waiting on others, never To answer.
+export const isFollowup = (r: InboxItem) => r.source === 'followup'
+export const isAsk = (r: InboxItem) => r.state === 'open' && r.type !== 'fyi' && !isSignal(r) && !isFollowup(r)
+export const isFyi = (r: InboxItem) => r.state === 'open' && r.type === 'fyi' && !isSignal(r) && !isFollowup(r)
+// Open follow-ups in core order: most overdue first.
+export const waitingOn = (inbox: InboxItem[]) => inbox.filter((r) => isFollowup(r) && r.state === 'open')
+
+// When a follow-up is due, in words: "3 days late", "due 2026-12-20", or "since 2026-12-02".
+export function followupWhen(r: InboxItem): string {
+  const f = r.followup
+  if (!f) return ''
+  if (f.overdue_days && f.overdue_days > 0) return `${f.overdue_days} day${f.overdue_days === 1 ? '' : 's'} late`
+  if (f.due) return `due ${f.due}`
+  return f.since ? `since ${f.since}` : ''
+}
+export const followupTag = (r: InboxItem): { tag: string; tone: TagTone } =>
+  ({ tag: 'WAIT', tone: (r.followup?.overdue_days ?? 0) > 0 ? 'n' : 'q' })
 // A session or run waiting on a prompt or choice. MRs waiting on a review stay on Desk
 // and MRs. A mission joins only through its inbox question (an ask); a mission waiting
 // on the owner without one (a review, say) stays on Desk.

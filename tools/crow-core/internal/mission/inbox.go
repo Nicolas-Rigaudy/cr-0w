@@ -52,7 +52,8 @@ func (env Env) Inbox(all bool) ([]contract.InboxItem, error) {
 		}
 		return strings.Compare(a.ID, b.ID)
 	})
-	return out, nil
+	// Follow-ups keep their own order, most overdue first, after the rows to answer.
+	return append(out, env.followupRows()...), nil
 }
 
 // enrich fills the ask, the blocking flag and the artifacts of a row from its file.
@@ -172,6 +173,9 @@ func (env Env) InboxShow(ref string) (ItemDetail, error) {
 	if it.Source == "afk" {
 		return env.afkDetail(d)
 	}
+	if it.Source == "followup" {
+		return followupDetail(d), nil
+	}
 	d.Answers, _ = readPoints(filepath.Join(dir, AnswersFile(it.Version)))
 	if d.Answers == nil {
 		d.Answers = []string{}
@@ -223,6 +227,9 @@ func (env Env) InboxReply(ref string, r Reply) (InboxAnswer, error) {
 	}
 	if it.State != "open" {
 		return res, failf(ErrConflict, "%s is %s", it.ID, it.State)
+	}
+	if it.Source == "followup" {
+		return res, settledBySource(it)
 	}
 	if !slices.Contains(it.Verbs, r.Verb) {
 		return res, failf(ErrInvalid, "%s (%s): verb %q, want one of %v", it.ID, it.Type, r.Verb, it.Verbs)

@@ -33,6 +33,8 @@ func (env Env) Doc(ref, p string) (string, error) {
 		if p == it.File {
 			full = filepath.Join(root, p)
 		}
+	case it.Source == "followup":
+		return "", failf(ErrNotFound, "%s has no file", it.ID)
 	case it.Source == "afk":
 		root, full = env.AfkDir, filepath.Join(env.AfkDir, p)
 	case p == it.File:
