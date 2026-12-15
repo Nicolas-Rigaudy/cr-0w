@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""crow-handoff-guard <account> -- <cmd...>: run cmd with cdx's automatic handoff kept off.
+
+cdx arms its automatic handoff (item_339) for every launch of a profile whose config has
+`handoff on`, and offers no per-launch switch. It does skip the handoff when another process
+holds the profile's handoff lock (`<CDX_HOME>/state/remote/<account>.handoff.lock`). This guard
+takes that lock, hands it to a detached holder and execs cmd. The holder lets go once cdx has
+passed the lock (its `<account>@<pid>.channel.json` appears), once cmd exits, or after a timeout.
+A live hub already holds the lock: then cmd runs as is, as cdx skips the handoff anyway.
+
+Used by `crow` for every launch that is not the hub (item_450)."""
+import fcntl
+import os
+import sys
+import time
+
+from crow_lib import real_home
+
+TIMEOUT = float(os.environ.get("CROW_HANDOFF_GUARD_TIMEOUT", 300))
+POLL = 0.2
+
+
+def state_dir():
+    # CROW_CDX_HOME (tests) survives where CDX_HOME is scrubbed: crow term drops CDX_* from the window env
+    home = os.environ.get("CROW_CDX_HOME") or os.environ.get("CDX_HOME") or os.path.join(real_home(), ".cdx")
+    return os.path.join(home, "state", "remote")
+
+
+def alive(pid):
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    try:  # a zombie counts as gone
+        with open(f"/proc/{pid}/stat") as f:
+            return f.read().rsplit(")", 1)[1].split()[0] != "Z"
+    except OSError:
+        return True
+
+
+def ancestors(pid):
+    seen = []
+    while pid > 1 and len(seen) < 64:
+        seen.append(pid)
+        try:
+            with open(f"/proc/{pid}/stat") as f:
+                pid = int(f.read().rsplit(")", 1)[1].split()[1])
+        except (OSError, ValueError, IndexError):
+            break
+    return seen
+
+
+def launched(directory, account, pid, since):
+    """True once a launch from pid (or a child of it) wrote its channel file."""
+    prefix, suffix = account + "@", ".channel.json"
+    try:
+        names = os.listdir(directory)
+    except OSError:
+        return False
+    for name in names:
+        if not (name.startswith(prefix) and name.endswith(suffix)):
+            continue
+        try:
+            owner = int(name[len(prefix):-len(suffix)])
+            if os.stat(os.path.join(directory, name)).st_mtime < since:
+                continue
+        except (ValueError, OSError):
+            continue
+        if owner == pid or pid in ancestors(owner):
+            return True
+    return False
+
+
+def hold(fd, directory, account, pid, since):
+    deadline = time.monotonic() + TIMEOUT
+    while time.monotonic() < deadline and alive(pid) and not launched(directory, account, pid, since):
+        time.sleep(POLL)
+    os.close(fd)
+
+
+def main(argv):
+    if len(argv) < 3 or argv[1] != "--":
+        sys.stderr.write("usage: crow-handoff-guard <account> -- <cmd...>\n")
+        return 2
+    account, cmd = argv[0], argv[2:]
+    directory = state_dir()
+    fd = None
+    try:
+        os.makedirs(directory, exist_ok=True)
+        fd = os.open(os.path.join(directory, f"{account}.handoff.lock"), os.O_RDWR | os.O_CREAT, 0o600)
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        if fd is not None:
+            os.close(fd)
+        fd = None  # held by a live launch (the hub), or no state dir: cdx decides alone
+    if fd is not None:
+        pid, since = os.getpid(), time.time() - 1
+        if os.fork() == 0:  # double fork: the holder is nobody's child, cmd never reaps it
+            os.setsid()
+            if os.fork() == 0:
+                null = os.open(os.devnull, os.O_RDWR)
+                for std in (0, 1, 2):
+                    os.dup2(null, std)
+                try:
+                    hold(fd, directory, account, pid, since)
+                finally:
+                    os._exit(0)
+            os._exit(0)
+        os.wait()
+        os.close(fd)  # the holder keeps the lock; this copy would close on exec anyway
+    os.execvp(cmd[0], cmd)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

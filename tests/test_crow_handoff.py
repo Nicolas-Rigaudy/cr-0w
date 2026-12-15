@@ -48,11 +48,31 @@ def test_handoff_turns_cdx_handoff_on_at_120k_of_a_200k_window(hub, cdx):
     assert config_calls(calls) == [["config", "main", "handoff", "on"], ["config", "main", "handoff-threshold", "60"]]
 
 
-def test_threshold_follows_the_window_claude_reported(hub, cdx):
+def test_threshold_follows_the_window_the_hub_reported(hub, cdx):
+    env, _, calls = cdx
+    (profile(hub) / ".crow-handoff-window.json").write_text(json.dumps({"size": 1_000_000}))
+    run(hub, "crow-accounts", "handoff", "main", env=env)
+    assert ["config", "main", "handoff-threshold", "12"] in config_calls(calls)
+
+
+def test_threshold_ignores_the_window_of_other_sessions(hub, cdx):
+    # item_450: a 1M repo session wrote the profile-wide record and set 12% for a 200k hub
     env, _, calls = cdx
     (profile(hub) / ".cdx-context.json").write_text(json.dumps({"used_pct": 3, "size": 1_000_000}))
     run(hub, "crow-accounts", "handoff", "main", env=env)
-    assert ["config", "main", "handoff-threshold", "12"] in config_calls(calls)
+    assert ["config", "main", "handoff-threshold", "60"] in config_calls(calls)
+
+
+def test_statusline_records_the_window_only_in_the_handoff_launch(hub, tmp_path):
+    home = tmp_path / "phome"
+    home.mkdir()
+    payload = json.dumps({"context_window": {"context_window_size": 1_000_000}})
+    quiet = {"HOME": str(home), "CROW_CDX_STATUS_LINE": str(tmp_path / "none.py")}
+    run(hub, "crow-statusline", "true", input=payload, env={**quiet, "CDX_HANDOFF_CONTEXT_PATH": ""})
+    assert not (home / ".crow-handoff-window.json").exists()
+    r = run(hub, "crow-statusline", "true", input=payload, env={**quiet, "CDX_HANDOFF_CONTEXT_PATH": str(tmp_path / "c")})
+    assert r.returncode == 0, r.stderr
+    assert json.loads((home / ".crow-handoff-window.json").read_text()) == {"size": 1_000_000}
 
 
 def test_handoff_is_quiet_when_cdx_already_matches(hub, cdx):

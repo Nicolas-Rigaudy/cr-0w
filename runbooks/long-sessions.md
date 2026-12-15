@@ -11,6 +11,14 @@ Cache reads on a long context are most of the spend: Opus turns above 150k token
 - One launch per profile hands off at a time (cdx lock): the hub, started first. Repo sessions keep /wrap.
 - The cap, the warning and the manual split below are the fallback: repo sessions, and a hub outside tmux.
 
+### Only the hub hands off (item_450)
+- cdx reads `handoff on` per profile and has no per-launch switch. Once `crow hub` turns it on, every later launch on that profile would get it too.
+- Only `crow hub` arms it. Every other crow launch (`crow open`, `term`, `handoff`, crow-core `session_new`, Nest start) goes through `bin/crow-handoff-guard`. The guard holds the profile's handoff lock (`<cdx home>/state/remote/<account>.handoff.lock`) while cdx starts. cdx finds it taken and starts that session without a handoff. The guard lets go once cdx wrote its `<account>@<pid>.channel.json`, when the session exits, or after 300s (`CROW_HANDOFF_GUARD_TIMEOUT`).
+- A live hub holds the lock for its whole life, so repo sessions on its account never hand off. The guard then does nothing.
+- Threshold: the hub's status line (`crow-statusline`, only in the launch that holds the handoff) writes its window size to `<profile home>/.crow-handoff-window.json`. The next `crow hub` sets the percent from it. Without it the default is 200k (60%): a 1M hub hands off late, never in a loop. The profile-wide `.cdx-context.json` is not used, as a repo session with a bigger window writes it too.
+- Gaps: a plain `cdx <account>` started outside crow is not guarded. A hub restart in the few seconds a guarded launch holds the lock comes back without a handoff (restart it with `crow hub`). A profile on cdx's own status line (not chained through crow-statusline) always gets the 200k default.
+- cdx change that would remove the guard: a per-launch handoff switch and threshold (flag or env) that the handoff restart keeps. Then `crow hub` passes it and the profile config stays off.
+
 ## Limits
 - Cap: auto-compact window at 150k tokens in every allowed cdx profile (`env.CLAUDE_CODE_AUTO_COMPACT_WINDOW` in the profile's `settings.json`).
 - Warning: 120k tokens. Override with `CROW_CTX_WARN` and `CROW_CTX_CAP` (read by `crow-usage` and `crow-ctx`).

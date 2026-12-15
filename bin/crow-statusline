@@ -9,7 +9,7 @@ command through the shell, and its output is printed as is.
 cdx's script: CROW_CDX_STATUS_LINE, else found next to the cdx install (pipx venv). Missing: only the wrapped line runs.
 `crow-accounts handoff <name>` installs it in a profile's settings.json.
 """
-import glob, os, shutil, subprocess, sys
+import glob, json, os, shutil, subprocess, sys
 
 
 def cdx_status_line():
@@ -31,8 +31,38 @@ def cdx_status_line():
     return found[-1] if found else None
 
 
+WINDOW_RECORD = ".crow-handoff-window.json"
+
+
+def record_hub_window(data):
+    """In the launch that holds cdx's handoff (cdx sets CDX_HANDOFF_CONTEXT_PATH for it alone: the hub), keep the
+    context window size in $HOME/.crow-handoff-window.json. `crow-accounts handoff` sets the next threshold from it."""
+    if not os.environ.get("CDX_HANDOFF_CONTEXT_PATH") or not os.environ.get("HOME"):
+        return
+    try:
+        size = (json.loads(data or b"{}").get("context_window") or {}).get("context_window_size")
+    except (ValueError, AttributeError):
+        return
+    if not isinstance(size, int) or isinstance(size, bool) or size <= 0:
+        return
+    path = os.path.join(os.environ["HOME"], WINDOW_RECORD)
+    try:
+        if json.load(open(path, encoding="utf-8")).get("size") == size:
+            return
+    except (OSError, ValueError, AttributeError):
+        pass
+    try:
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump({"size": size}, fh)
+        os.replace(tmp, path)
+    except OSError:
+        pass
+
+
 def main(argv):
     data = sys.stdin.buffer.read() if not sys.stdin.isatty() else b""
+    record_hub_window(data)
     script = cdx_status_line()
     if script:
         try:

@@ -15,8 +15,9 @@
   crow-accounts remote-control <name>   turn cdx remote control on for <name> when it is off (hub and repo
                                    sessions talk through the cdx channel); warns and exits 0 when cdx refuses
   crow-accounts handoff <name>     hub launch: cdx automatic handoff on for <name> at the percent of its context window
-                                   that is CROW_HANDOFF_TOKENS (120000; window from the profile's .cdx-context.json, else
-                                   CROW_CTX_WINDOW 200000), and its status line chained through crow-statusline; warns, exits 0
+                                   that is CROW_HANDOFF_TOKENS (120000; window the last hub launch reported in the profile's
+                                   .crow-handoff-window.json, else CROW_CTX_WINDOW 200000), and its status line chained
+                                   through crow-statusline; warns, exits 0. Only `crow hub` calls it (item_450)
   crow-accounts prompt <name> <skill> [args]   prompt that runs a hub skill on that provider
   crow-accounts check-model <name> <model>     exit 1 when the model belongs to the other provider
   crow-accounts scoped             exit 0 when accounts.yaml ranks accounts per scope
@@ -199,13 +200,18 @@ WINDOW = int(os.environ.get("CROW_CTX_WINDOW", 200_000))
 
 
 def context_window(name):
-    """Context window size Claude last reported for the profile (cdx's status line record), else WINDOW."""
-    path = os.path.join(crow_lib.profiles_dir(), name, "claude-home", ".cdx-context.json")
+    """Context window size Claude last reported to the profile's hub launch (crow-statusline writes it only for the
+    launch that holds cdx's handoff), else WINDOW. The profile-wide .cdx-context.json is not used: any session on
+    the profile writes it, and a 1M repo session set a 12% threshold that a 200k hub reached each turn (item_450)."""
+    path = os.path.join(crow_lib.profiles_dir(), name, "claude-home", WINDOW_RECORD)
     try:
         size = json.load(open(path, encoding="utf-8")).get("size")
     except (OSError, ValueError, AttributeError):
         size = None
     return size if isinstance(size, int) and not isinstance(size, bool) and size > 0 else WINDOW
+
+
+WINDOW_RECORD = ".crow-handoff-window.json"
 
 
 def handoff_threshold(window):
