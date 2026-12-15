@@ -24,10 +24,10 @@ describe('phone tab bar B', () => {
     expect(bar('/reports')).toBe('more')
   })
 
-  it('keeps chats under Desk, old mission links under Ops, unknown pages has its own tab', () => {
+  it('keeps chats and old mission links under Desk (item_292), unknown pages has its own tab', () => {
     expect(bar('/desk/4242')).toBe('desk')
     expect(bar('/desk/m/20261109-build-inbox-filters')).toBe('desk')
-    expect(bar('/missions/20261109-build-inbox-filters')).toBe('ops')
+    expect(bar('/missions/20261109-build-inbox-filters')).toBe('desk')
     expect(bar('/nope')).toBe('home')
   })
 

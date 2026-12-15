@@ -1,10 +1,10 @@
 ## item_292_mission_rows_and_ops_badge_open_the_mission - Mission rows and the Ops badge open the mission
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Draft
+> Status: In progress
 > Understanding: 95%
 > Confidence: 90%
-> Progress: 35%
+> Progress: 90%
 > Complexity: Medium
 > Theme: nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -58,6 +58,16 @@ Read local/owner-prefs.md and local/prefs/design.md first. Work in a worktree un
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-15T21:55:54.965570+00:00 | cdx | 6b0af51183594a1ebf659f8b3393c07a | item-292-mission-rows | running |  |  |
 
 # Audit 2026-12-08
 - Progress set to 35%. Built: dcebf7b,0840b44: Desk opens a mission with its cause, Answer opens mission chat on Desk. Left: Ops badge removal, redirects of /missions/<id> and /ops?mission=, badge-count AC not evidenced
+
+# Notes
+- Branch `item-292-mission-rows`, not merged. Commits: 0e583682 (failed badge on Desk, `?failed=1` filter with Show all, `/missions/<id>` and `/ops?mission=<id>` redirect to `/desk?mission=<id>`, tab badges from `tabRows.ts`), 36b4a4cf (shots `--sizes`, `--port`).
+- dcebf7b and 0840b44 are still on main and their tests pass.
+- Badge counts come from the same rows as the target page: Desk counts failed Needs you rows, Inbox counts `inboxRows`. Ops has no badge.
+- Tests: vitest 93 files, 735 passed. Typecheck clean.
+- Shots (fixtures, gundam dark, 1440x900 and 390x844): vault `Research/item-292`.
+- Left: Ops "Open mission" still goes to `/ops?run=` (item_452 content, out of scope). Failed missions absent from the work feed are not counted on Desk. Live dist not rebuilt. The shots `home` phone chat check hit a scrim at 390x844 and was skipped.
+- Close only after the branch lands on main.

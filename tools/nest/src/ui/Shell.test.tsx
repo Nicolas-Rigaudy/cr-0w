@@ -41,3 +41,19 @@ describe('new build chip (item_283)', () => {
     expect(render({ ...snap, newBuild: true })).toContain('<button type="button" class="chip build-chip">new build ready · reload</button>')
   })
 })
+
+describe('tab badges (item_292)', () => {
+  it('Desk carries the failed badge, Ops none, Inbox its To answer count', async () => {
+    vi.stubGlobal('location', { search: '', pathname: '/' })
+    vi.stubGlobal('document', { documentElement: { dataset: {} } })
+    const html = renderToStaticMarkup(<Shell active="home" snap={await snapshot()} scope="all" setScope={() => {}}>x</Shell>)
+    const pill = (label: string) => {
+      const m = new RegExp(`<a href="/${label.toLowerCase()}"[^>]*class="pill"[^>]*>${label}(.*?)</a>`).exec(html)
+      expect(m, label).not.toBeNull()
+      return m![1]
+    }
+    expect(pill('Desk')).toContain('class="badge-t num f" data-n="2"')
+    expect(pill('Ops')).not.toContain('badge')
+    expect(pill('Inbox')).toContain('data-n="13"')
+  })
+})

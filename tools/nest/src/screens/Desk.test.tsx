@@ -246,3 +246,32 @@ describe('Run rows say what the run is about (item_452)', () => {
     expect(lastRunOf(linked, w('m1', 'mission', ''), null)).toBeUndefined()
   })
 })
+
+describe('mission links and the failed badge (item_292)', () => {
+  const render = async (q: string, w = 1300) => {
+    const src = fixtureSource()
+    const s = await snapshot(src)
+    at(w, q)
+    return renderToStaticMarkup(<DataContext.Provider value={src}><Desk snap={s} refresh={refresh} /></DataContext.Provider>)
+  }
+  const rows = (html: string) => (html.match(/class="mrow [^"]*"/g) ?? []).length
+
+  it('?failed=1 lists only the failed rows, with Show all', async () => {
+    const all = await render('')
+    const html = await render('?failed=1')
+    expect(rows(html)).toBeLessThan(rows(all))
+    expect(html).toContain('2 failed · <button type="button" class="lnk">Show all</button>')
+    expect(html).toContain('0ff1ce01')
+    expect(html).not.toContain('Fix the flaky test')
+    expect(all).not.toContain('>Show all<')
+  })
+
+  it('?mission=<id> opens that mission on laptop and phone', async () => {
+    for (const w of [1300, 390]) {
+      const html = await render('?mission=20261109-build-inbox-filters', w)
+      // The mission's own row and detail, not the first Needs you row (the failed run).
+      expect(html).toContain('aria-label="Chat with Inbox filters"')
+      expect(html).not.toContain('aria-label="night job"')
+    }
+  })
+})

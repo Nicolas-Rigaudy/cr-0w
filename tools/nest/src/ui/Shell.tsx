@@ -1,14 +1,13 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FocusEvent, type MouseEvent, type ReactNode } from 'react'
 import { cue, mrGreen, quotaDrop, react } from '../hero/roam'
 import { useAppEvents } from '../hero/useAppEvents'
-import { countByState } from '../data/state'
 import { homeCounts, quotaCls, quotaOf } from '../data/home'
 import { mrsOf } from '../data/mrs'
 import { meterFill } from './meter'
-import { inboxBadge } from '../data/inbox'
+import { tabBadges, type TabBadge } from '../data/tabRows'
 import type { Snapshot } from '../data/useData'
 import { ago, headerClock, time } from '../format'
-import { Link, usagePath, usePath } from '../router'
+import { Link, navigate, usagePath, usePath } from '../router'
 import { motionOn, pageEntered } from '../motion/system'
 import { Roll } from '../motion/Effects'
 import '../motion/system.css'
@@ -80,11 +79,10 @@ function ThemeMenu({ theme }: { theme: string }) {
   )
 }
 
-function badges(snap: Snapshot | null): Partial<Record<TabKey, { n: number; failed?: boolean }>> {
-  if (!snap) return {}
-  const c = countByState(snap.missions, snap.inbox)
-  return { ops: { n: c.failed, failed: true }, inbox: inboxBadge(snap) }
-}
+// Desk counts its failed rows, Inbox what waits for an answer; Ops keeps no badge (item_292).
+const badges = (snap: Snapshot | null): Partial<Record<TabKey, TabBadge>> => tabBadges(snap)
+// A badge with its own target (the Desk failed rows) opens it instead of the tab's last place.
+const badgeGo = (t?: TabBadge) => (t?.href ? (e: MouseEvent) => { e.preventDefault(); e.stopPropagation(); navigate(t.href!) } : undefined)
 
 // Header A (item_206): one chip after the logo cycles the scope filter.
 function ScopeChip({ scope, setScope }: { scope: ScopeMode; setScope: (m: ScopeMode) => void }) {
@@ -150,7 +148,7 @@ export function Shell({ active, snap, scope, setScope, rail, badge, children }: 
           {pills.map((t) => (
             <Link key={t.key} href={t.path} resume={t.key !== active} className="pill" aria-current={t.key === active ? 'page' : undefined}>
               {t.label}
-              {b[t.key]?.n ? <span className={`badge-t num${b[t.key]!.failed ? ' f' : ''}`} data-n={b[t.key]!.n}><Roll value={b[t.key]!.n} on={motionOn()} /></span> : null}
+              {b[t.key]?.n ? <span className={`badge-t num${b[t.key]!.failed ? ' f' : ''}`} data-n={b[t.key]!.n} onClick={badgeGo(b[t.key])}><Roll value={b[t.key]!.n} on={motionOn()} /></span> : null}
             </Link>
           ))}
         </nav>
@@ -242,7 +240,7 @@ function TabBar({ active, b, hidden }: { active: TabKey; b: Badges; hidden: Read
           <TabIcon>{t.icon}</TabIcon>
           {t.label}
           {b[t.key]?.n ? (
-            <span className={`badge${b[t.key]!.failed ? ' f' : ''}`} aria-label={`${b[t.key]!.n} ${b[t.key]!.failed ? 'failed' : 'to answer'}`}>{b[t.key]!.n}</span>
+            <span className={`badge${b[t.key]!.failed ? ' f' : ''}`} onClick={badgeGo(b[t.key])} aria-label={`${b[t.key]!.n} ${b[t.key]!.failed ? 'failed' : 'to answer'}`}>{b[t.key]!.n}</span>
           ) : null}
         </Link>
       ))}

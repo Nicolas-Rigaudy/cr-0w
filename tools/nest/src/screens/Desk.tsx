@@ -10,7 +10,7 @@ import type { InboxVerb, Mission } from '../data/types'
 import type { RunReport } from '../data/ops'
 import { CANCELLABLE, LABEL, missionOfRun } from '../data/state'
 import { RunSignals } from '../ui/RunSignals'
-import { Link, navigate, useKeepQuery, useQuery } from '../router'
+import { keptUrl, Link, navigate, useKeepQuery, useQuery } from '../router'
 import { Sheet, type Confirm } from '../ui/Sheet'
 import { cancelMission, RITUAL_LABEL, sessionRitual, stopMissionRun, type Ritual } from '../ui/missionSheets'
 import { agentName, PromptAnswer } from '../ui/PromptAnswer'
@@ -32,6 +32,7 @@ import {
   PANE_IDS, PANE_TITLE, agentOf, agentUnit, deskTag, itemRef, itemRefs, mrSummaryOf, paneGroups, panesOf, paneUnits, summaryOf, unitOfAgent,
   type PaneId, type Panes,
 } from '../data/deskPanes'
+import { failedOnly, missionUnitOf } from '../data/tabRows'
 import { readDraft, useDraft, writeDraft } from '../ui/draft'
 import { useAction } from '../data/useAction'
 import { Sep } from '../ui/Sep'
@@ -97,13 +98,19 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
   const [sel, setSel] = useState<number | null>(() => Number(q.get('pid')) || readPick())
   useEffect(() => { if (sel != null) savePick(sel) }, [sel])
   const [uid, setUid] = useState<string | null>(() => q.get('unit'))
+  // /desk?mission=<id> (old /missions/<id> and /ops?mission= links, item_292) opens that mission.
+  const [askedMission] = useState(() => (q.get('unit') ? null : q.get('mission')))
+  // /desk?failed=1 (the Desk badge) lists only the failed rows until Show all.
+  // useQuery re-renders the Desk when only the query changes (badge tap while on Desk).
+  useQuery()
+  const failedView = q.get('failed') === '1'
   const [tell, setTell] = useState(() => q.get('tell') === '1')
   const [tab, setTab] = useState<Tab | null>(() => (TABS.some(([t]) => t === q.get('tab')) ? (q.get('tab') as Tab) : null))
   // Phone: the detail is its own page, open on a ?pid= link or a tap.
-  const [page, setPage] = useState(() => !!q.get('pid'))
+  const [page, setPage] = useState(() => !!q.get('pid') || !!askedMission)
   // The pane picked by hand stays in the query, so a reload keeps the phone tab.
   const [focusSet, setFocus] = useState<Focus | null>(() => PANE_IDS.find((id) => id === q.get('pane')) ?? null)
-  useKeepQuery({ pid: page ? sel : null, unit: uid, tab, pane: focusSet === 'detail' ? null : focusSet })
+  useKeepQuery({ pid: page ? sel : null, unit: uid, mission: uid ? null : askedMission, tab, pane: focusSet === 'detail' ? null : focusSet })
   const [text, setText] = useDraft(`desk.tell.${sel ?? ''}`)
   // ?new=run|session&project=<name> opens that form for the project (project page, item_222).
   const asked = q.get('new') === 'run' || q.get('new') === 'session' ? (q.get('new') as Form) : null
@@ -120,11 +127,14 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
   const work = workOf(snap.sections.work)
   const queue = snap.missions.filter((m) => m.state === 'queued' || m.state === 'preflight')
   const panes = panesOf(work, agents, queue, finished)
+  const shown = failedView ? failedOnly(panes) : panes
   const units = PANE_IDS.flatMap((id) => panes[id])
+  const linked = askedMission ? missionUnitOf(units, askedMission) : undefined
+  useEffect(() => { if (linked && !uid) setUid(linked.id) }, [linked, uid])
   const paneOf = (w: WorkItem) => PANE_IDS.find((id) => panes[id].includes(w))
   const picked = deskPick(agents, work, sel)
   const pickedUnit = picked ? unitOfAgent(panes, picked) ?? agentUnit(picked) : undefined
-  const unit: WorkItem | undefined = units.find((w) => w.id === uid) ?? pickedUnit ?? panes.needs[0] ?? panes.moving[0] ?? units[0]
+  const unit: WorkItem | undefined = units.find((w) => w.id === uid) ?? linked ?? pickedUnit ?? panes.needs[0] ?? panes.moving[0] ?? units[0]
   const agent = unit && agentOf(unit, agents)
   const focus: Focus = focusSet ?? (unit && paneOf(unit)) ?? 'needs'
   // The tag carries the registry id child_send takes (item_449).
@@ -430,7 +440,7 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
     sheet, setSheet, log, tell, setTell, text, setText, 
     form, setForm, run, setRun, start, setStart, mode, setMode, task, setTask, launch, dispatch, open,
     send, settle, retell, answer, answerAsk, asking, said, busyOf,
-    work, panes, unit, agent, focus, setFocus, paneTab: (focusSet === 'detail' ? null : focusSet) ?? 'needs' as PaneId, folded, setFolded, tab: tab ?? ((agent && agent.state !== 'setup') || unit?.kind === 'mission' ? 'transcript' : 'overview') as Tab, setTab, page, setPage,
+    work, panes: shown, failedView, showAll: () => navigate(keptUrl(location.href, { failed: null })), unit, agent, focus, setFocus, paneTab: (focusSet === 'detail' ? null : focusSet) ?? 'needs' as PaneId, folded, setFolded, tab: tab ?? ((agent && agent.state !== 'setup') || unit?.kind === 'mission' ? 'transcript' : 'overview') as Tab, setTab, page, setPage,
     choose, actsOf, missionOf, paneOf,
   }
 }
@@ -725,7 +735,8 @@ function Pane({ d, id, phone }: { d: D; id: PaneId; phone?: boolean }) {
     )
   }
   return (
-    <Deck n={n} title={PANE_TITLE[id]} cls={`p-${id}`} on={on} count={items.length}>
+    <Deck n={n} title={PANE_TITLE[id]} cls={`p-${id}`} on={on} count={items.length}
+      aside={id === 'needs' && d.failedView ? <span className="num">{items.length} failed · <button type="button" className="lnk" onClick={d.showAll}>Show all</button></span> : undefined}>
       {(phone || id === PANE_IDS[0]) && <KindLegend />}
       <div className="mlist">
         {items.length === 0 && <div className="empty dim">{EMPTY[id]}</div>}

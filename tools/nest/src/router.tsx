@@ -23,16 +23,21 @@ export function navigate(to: string) {
   dispatchEvent(new PopStateEvent('popstate'))
 }
 
-// Old Missions links (/missions, /missions/<id>) land on Ops (item_190), the query kept.
+// A mission opens on Desk (item_292): /missions/<id> and /ops?mission=<id> land on /desk?mission=<id>.
+// The bare /missions list still lands on Ops (item_190). The query is kept.
 // A project page (/p/<name>, the older /projects/<name>) is the Projects board with it selected.
-export function redirect(path: string): string | null {
-  if (/^\/missions(\/[^/]+)?\/?$/.test(path)) return '/ops'
+export const missionHref = (id: string) => `/desk?mission=${encodeURIComponent(id)}`
+export function redirect(path: string, search = ''): string | null {
+  const m = /^\/missions(?:\/([^/]+))?\/?$/.exec(path)
+  if (m) return m[1] ? missionHref(decodeURIComponent(m[1])) : '/ops'
+  const om = /^\/ops\/?$/.test(path) ? new URLSearchParams(search).get('mission') : null
+  if (om) return missionHref(om)
   const pj = /^\/(?:p|projects)\/([^/]+)\/?$/.exec(path)
   return pj ? projectHref(decodeURIComponent(pj[1])) : null
 }
 
 const fixUrl = () => {
-  const to = redirect(location.pathname)
+  const to = redirect(location.pathname, location.search)
   if (!to) return
   const u = new URL(to, location.origin)
   new URLSearchParams(location.search).forEach((v, k) => { if (!u.searchParams.has(k)) u.searchParams.set(k, v) })
