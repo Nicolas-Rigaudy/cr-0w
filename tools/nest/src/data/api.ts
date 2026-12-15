@@ -137,6 +137,7 @@ export function apiActions(base = '/api', get: Fetch = (i, init) => fetch(i, ini
     missionAnswer: (mission, item, verb, text, version) =>
       post<unknown>(`/missions/${id(mission)}/answer`, { item, verb, ...(text.trim() ? { text } : {}), version }),
     missionStop: (mission) => post<unknown>(`/missions/${id(mission)}/stop`),
+    missionNote: (mission, text) => post<unknown>(`/missions/${id(mission)}/note`, { text }),
     missionCancel: (mission, reason) => post<CancelReply>(`/missions/${id(mission)}/cancel`, reason ? { reason } : undefined),
     missionMove: (mission, to) => post<unknown>(`/missions/${id(mission)}/move`, typeof to === 'number' ? { to } : { dir: to }),
     missionNext: (mission) => post<unknown>(`/missions/${id(mission)}/next`),

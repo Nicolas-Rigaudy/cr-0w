@@ -317,7 +317,7 @@ func TestResumeNoteNamesThePreviousQuestions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	path, err := writeResumeNote(dir, deskBugs, 1, 2, answers, "plan.v2.md: v2 responses miss q1, q2, q3")
+	path, err := writeResumeNote(dir, deskBugs, 1, 2, answers, "plan.v2.md: v2 responses miss q1, q2, q3", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

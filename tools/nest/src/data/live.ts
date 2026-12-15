@@ -241,6 +241,8 @@ export interface Actions {
   // callers only refetch. version is the mission version the owner saw (409 when older).
   missionAnswer(mission: string, item: string, verb: InboxVerb, text: string, version: number): Promise<unknown>
   missionStop(mission: string): Promise<unknown>
+  // A note for the mission's next run (item_447): the brief and resume prompt list it.
+  missionNote(mission: string, text: string): Promise<unknown>
   // Cancel replies with the mission plus warnings: one per run the kill failed on (item_279).
   missionCancel(mission: string, reason?: string): Promise<CancelReply>
   // Queue order (item_272): a place (1 = head) or one step; next = place 1; start = now, past the run cap.

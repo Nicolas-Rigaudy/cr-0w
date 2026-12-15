@@ -57,7 +57,7 @@ const LIVE: LiveData = {
 // (404 unknown, 409 full slots) and change the section so a refetch shows the result.
 // The last answer sent, for headless checks (doc comments, item_351): fixtures only.
 const last = (a: { item: string; verb: string; text: string }) => { (globalThis as { nestLastAnswer?: unknown }).nestLastAnswer = a }
-type MissionActions = 'missionAnswer' | 'missionStop' | 'missionCancel' | 'inboxHide' | 'askAnswer' | 'decisionAnswer'
+type MissionActions = 'missionAnswer' | 'missionNote' | 'missionStop' | 'missionCancel' | 'inboxHide' | 'askAnswer' | 'decisionAnswer'
 type QueueActions = 'missionMove' | 'missionNext' | 'missionStart'
 
 function fixtureActions(data: LiveData, bodies: Map<SectionName, SectionBody>, now: Date): Omit<Actions, MissionActions | QueueActions> {
@@ -695,6 +695,13 @@ function missionActions(rec: { missions: Mission[]; inbox: InboxItem[]; answers:
       if (!rec.inbox.some((x) => x.mission === mission && x.state === 'open')) put({ ...m, state: 'queued', updated: ts })
       last({ item: id, verb, text })
       return { item: id, verb, text, state: 'queued' }
+    },
+    async missionNote(mission: string, text: string) {
+      const m = find(mission)
+      if (['done', 'failed', 'cancelled'].includes(m.state)) throw new ApiError(409, `${mission} is ${m.state}; a finished mission takes no note`)
+      if (!text.trim()) throw new ApiError(400, `${mission}: empty note`)
+      last({ item: `note:${mission}`, verb: 'note', text })
+      return { file: 'notes.md', notes: 1 }
     },
     async missionStop(mission: string) {
       const m = find(mission)

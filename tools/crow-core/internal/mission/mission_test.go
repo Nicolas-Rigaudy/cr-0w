@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"crow-core/contract"
+	"crow-core/internal/brief"
 	"crow-core/internal/project"
 	"crow-core/internal/store"
 	"crow-core/internal/testfix"
@@ -262,5 +263,37 @@ func TestBriefGathersKeyPrefsAndAnswers(t *testing.T) {
 	}
 	if in.Answers[0].Words != "1. Keep the old API." {
 		t.Errorf("words %q", in.Answers[0].Words)
+	}
+}
+
+// item_447: an owner note lands in notes.md, the brief lists it, a finished mission refuses one.
+func TestNoteReachesTheBrief(t *testing.T) {
+	env, _ := newEnv(t)
+	m, err := env.New(research("Note for the next run."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := env.Note(m.ID, "  ", "nest"); err == nil {
+		t.Error("empty note accepted")
+	}
+	res, err := env.Note(m.ID, "Keep the  old API.", "nest")
+	if err != nil || res.Notes != 1 {
+		t.Fatalf("note: %+v %v", res, err)
+	}
+	_, in, err := env.Brief(m.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(in.Notes) != 1 || !strings.HasSuffix(in.Notes[0], "(nest) Keep the old API.") {
+		t.Errorf("notes: %q", in.Notes)
+	}
+	if !strings.Contains(brief.Render(in), "## Owner notes") {
+		t.Error("brief misses the owner notes")
+	}
+	if _, err := env.Cancel(m.ID, "", "cli", func(string) {}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := env.Note(m.ID, "late", "nest"); err == nil {
+		t.Error("note on a cancelled mission accepted")
 	}
 }

@@ -5,11 +5,15 @@ package mission
 // action event with actor owner and the surface the owner acted from.
 
 import (
+	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
 
 	"crow-core/contract"
+	"crow-core/internal/brief"
 )
 
 func checkSurface(s string) error {
@@ -54,6 +58,46 @@ func (env Env) Stop(ref, surface string) (contract.Mission, error) {
 		}
 	}
 	return env.find(m.ID)
+}
+
+// NoteResult is what one owner note wrote: the file and the notes it now holds.
+type NoteResult struct {
+	File  string `json:"file"`
+	Notes int    `json:"notes"`
+}
+
+// Note keeps an owner message for the next run of a mission (item_447). The brief and the
+// resume prompt of every later run list the notes. A finished mission takes none.
+func (env Env) Note(ref, text, surface string) (NoteResult, error) {
+	var res NoteResult
+	m, err := env.find(ref)
+	if err != nil {
+		return res, err
+	}
+	if err := checkSurface(surface); err != nil {
+		return res, err
+	}
+	words := strings.Join(strings.Fields(text), " ")
+	if words == "" {
+		return res, failf(ErrInvalid, "%s: empty note", m.ID)
+	}
+	if slices.Contains([]string{"done", "failed", "cancelled"}, m.State) {
+		return res, failf(ErrConflict, "%s is %s; a finished mission takes no note", m.ID, m.State)
+	}
+	dir := filepath.Join(env.Store.Root(), m.ID)
+	f, err := os.OpenFile(filepath.Join(dir, brief.NotesFile), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return res, err
+	}
+	_, err = fmt.Fprintf(f, "- %s (%s) %s\n", env.Now().Format(time.RFC3339), surface, words)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return res, err
+	}
+	notes, err := brief.ReadNotes(dir)
+	return NoteResult{File: brief.NotesFile, Notes: len(notes)}, err
 }
 
 // Hide drops an open inbox row without answering it. The mission does not move.

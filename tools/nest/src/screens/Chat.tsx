@@ -75,6 +75,8 @@ function LiveFold({ agent }: { agent?: Agent }) {
   )
 }
 
+const TEXT_VERBS: InboxVerb[] = ['answer', 'msg', 'dig', 'change']
+
 // The chat target resolved against the feed: the live agent, the mission, its open asks.
 function useTarget(snap: Snapshot, target: ChatTarget) {
   const { agents } = dispatchOf(snap.sections.dispatch)
@@ -103,6 +105,8 @@ export function Chat({ snap, refresh, target, log }: { snap: Snapshot; refresh: 
   const [text, setText] = useDraft(`chat.${JSON.stringify(target)}`)
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
+  const [noted, setNoted] = useState('')
+  const input = useRef<HTMLTextAreaElement>(null)
   const [menu, setMenu] = useState(false)
   const [sheet, setSheet] = useState<Confirm | null>(null)
   const [tab, setTab] = useState<'chat' | 'side'>('chat')
@@ -140,8 +144,13 @@ export function Chat({ snap, refresh, target, log }: { snap: Snapshot; refresh: 
   useEffect(() => { if (setup) setTab('side') }, [setup, tkey])
 
   // The box answers a mission ask with its free-text verb, else types into the session.
-  const textVerb: InboxVerb | undefined = answer.item?.verbs.find((v) => v === 'answer' || v === 'msg')
-  const canType = answer.item ? !!textVerb : agent?.kind === 'session'
+  // Words typed while a plan or mockup waits go back with dig or change (item_447).
+  const textVerb: InboxVerb | undefined = answer.item?.verbs.find((v) => TEXT_VERBS.includes(v))
+  // Without an ask to answer or a session to type into, the box leaves a note for the
+  // mission's next run (item_447).
+  const notable = !!mission && !['done', 'failed', 'cancelled'].includes(mission.state) && agent?.kind !== 'session'
+  const answers = !!answer.item && !!textVerb
+  const canType = answers || agent?.kind === 'session' || notable
   // Types t into the session; the send shows until the transcript carries it.
   const tell = async (pid: number, t: string) => {
     const p = pendingOf(pid, t, conv.entries, Date.now())
@@ -157,13 +166,17 @@ export function Chat({ snap, refresh, target, log }: { snap: Snapshot; refresh: 
     if (!t || busy) return
     setBusy(true)
     setNote('')
+    setNoted('')
     try {
-      if (answer.item && textVerb) {
+      if (answers) {
         answer.setText(t)
-        await act.missionAnswer(answer.mission!.id, answer.item.id, textVerb, t, answer.mission!.version)
+        await act.missionAnswer(answer.mission!.id, answer.item!.id, textVerb!, t, answer.mission!.version)
         await refresh()
-      } else if (agent) {
+      } else if (agent?.kind === 'session') {
         await tell(agent.pid, t)
+      } else if (notable) {
+        await act.missionNote(mission!.id, t)
+        setNoted(`Noted for the next run: ${t}`)
       }
       setText('')
       pinned.current = true
@@ -326,18 +339,23 @@ export function Chat({ snap, refresh, target, log }: { snap: Snapshot; refresh: 
           <div className="who"><span className="c-n">◆ {slot || 'Mission'} waits on you · {ago(answer.item.created, snap.now)}</span></div>
           <div className="aq">{answer.item.ask}</div>
           <div className="gb">
+            <button type="button" className="btn p" onClick={() => navigate(`/inbox?item=${encodeURIComponent(answer.item!.id)}`)}>
+              {answer.item.artifacts.length || answer.item.compare ? 'Open boards' : 'Open in Inbox'}
+            </button>
+            {answers && <button type="button" className="btn" onClick={() => input.current?.focus()}>Answer here</button>}
             {answer.item.verbs.filter((v) => v !== textVerb).map((v, i) => (
-              <button type="button" key={v} className={`btn${i === 0 && !REJECT.includes(v) ? ' p' : ''}`} disabled={answer.busy} onClick={() => answer.send(v)}>{verbLabel(v)}</button>
+              <button type="button" key={v} className={`btn${i === 0 && !REJECT.includes(v) && !inner ? ' p' : ''}`} disabled={answer.busy} onClick={() => answer.send(v)}>{verbLabel(v)}</button>
             ))}
           </div>
           {answer.error && <div className="sm c-f">{answer.error}</div>}
         </div>
       )}
       {note && <div className="sm c-f">{note}</div>}
+      {noted && <div className="sm" role="status">{noted}</div>}
       <form className="in" onSubmit={(e) => { e.preventDefault(); void send() }}>
-        <textarea className="f1" rows={rowsOf(text)} value={text} onKeyDown={enterSubmits}
+        <textarea ref={input} className="f1" rows={rowsOf(text)} value={text} onKeyDown={enterSubmits}
           onChange={(e) => { setText(e.target.value); if (answer.item) answer.setText(e.target.value) }} disabled={!canType}
-          placeholder={!canType ? (agent?.kind === 'run' ? 'A run takes no messages' : 'Nothing to answer') : waits ? 'Or type an answer…' : `Tell ${slot || name}…`}
+          placeholder={!canType ? (agent?.kind === 'run' ? 'A run takes no messages' : 'Nothing to answer') : answers ? 'Or type an answer…' : notable ? 'Message the mission (a note for its next run)…' : `Tell ${slot || name}…`}
           aria-label={`Text for ${name}`} />
         <span className="mic" aria-hidden="true"><Mic /></span>
         <button type="submit" className="btn p" disabled={!canType || !text.trim() || busy}>Send</button>

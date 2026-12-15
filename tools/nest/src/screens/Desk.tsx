@@ -331,7 +331,7 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
       if (ap && promptView(ap) === 'options' && ap.options.some((o) => o.key === 'allow')) return { label: 'Allow', run: () => allow(a) }
       return { label: 'Answer', run: () => pick(a, !ap) }
     }
-    if (w.kind === 'mission' && w.state === 'needs') return { label: 'Answer', run: () => setTab('overview') }
+    if (w.kind === 'mission' && w.state === 'needs') return { label: 'Answer', run: () => setTab('transcript') }
     if (w.kind === 'session' && w.state === 'idle') {
       const a = agents.find((x) => String(x.pid) === w.source.ref)
       if (a) return { label: 'Done', run: () => finish(a) }
@@ -427,7 +427,7 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
     sheet, setSheet, log, tell, setTell, text, setText, 
     form, setForm, run, setRun, start, setStart, mode, setMode, task, setTask, launch, dispatch, open,
     send, settle, retell, answer, answerAsk, asking, said, busyOf,
-    work, panes, unit, agent, focus, setFocus, paneTab: (focusSet === 'detail' ? null : focusSet) ?? 'needs' as PaneId, folded, setFolded, tab: tab ?? (agent && agent.state !== 'setup' ? 'transcript' : 'overview') as Tab, setTab, page, setPage,
+    work, panes, unit, agent, focus, setFocus, paneTab: (focusSet === 'detail' ? null : focusSet) ?? 'needs' as PaneId, folded, setFolded, tab: tab ?? ((agent && agent.state !== 'setup') || unit?.kind === 'mission' ? 'transcript' : 'overview') as Tab, setTab, page, setPage,
     choose, actsOf, missionOf, paneOf,
   }
 }
@@ -811,7 +811,7 @@ function Body({ d, w, a }: { d: D; w: WorkItem; a?: Agent }) {
     return a
       ? <AgentChat key={a.pid} snap={d.snap} refresh={d.refresh} target={{ pid: a.pid }} log={<Timeline d={d} a={a} term />} />
       : w.kind === 'mission'
-        ? <AgentChat key={w.source.ref} snap={d.snap} refresh={d.refresh} target={{ mission: w.source.ref }} />
+        ? <AgentChat key={w.source.ref} snap={d.snap} refresh={d.refresh} target={{ mission: w.source.ref }} log={d.missionOf(w) ? <MissionRuns m={d.missionOf(w)!} /> : <div className="empty dim">No run yet.</div>} />
         : <div className="empty dim">{NO_TRANSCRIPT[w.kind]}</div>
   }
   if (d.tab === 'timeline') {
@@ -827,7 +827,7 @@ function Body({ d, w, a }: { d: D; w: WorkItem; a?: Agent }) {
 function Detail({ d, w, phone }: { d: D; w: WorkItem; phone?: boolean }) {
   const a = d.agent
   // The session chat carries its own reply box, Pause, Wrap, Clear and Stop; the footer keeps the rest.
-  const inChat = d.tab === 'transcript' && a?.kind === 'session'
+  const inChat = d.tab === 'transcript' && (a?.kind === 'session' || w.kind === 'mission')
   const acts = d.actsOf(w).filter((x) => !inChat || !CHAT_ACTS.includes(x.label))
   const pane = d.paneOf(w)
   const meta = [KIND_LABEL[w.kind].toLowerCase(), w.project, a?.account, a?.cwd, a?.started_at && `started ${time(new Date(a.started_at))}`]

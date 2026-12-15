@@ -60,6 +60,7 @@ func (s *Server) routeActions(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/missions", s.dispatch)
 	mux.HandleFunc("POST /api/missions/{id}/answer", s.answer)
 	mux.HandleFunc("POST /api/missions/{id}/stop", s.stop)
+	mux.HandleFunc("POST /api/missions/{id}/note", s.note)
 	mux.HandleFunc("POST /api/missions/{id}/cancel", s.cancel)
 	mux.HandleFunc("POST /api/missions/{id}/move", s.move)
 	mux.HandleFunc("POST /api/missions/{id}/next", s.next)
@@ -234,6 +235,25 @@ func (s *Server) stop(w http.ResponseWriter, r *http.Request) {
 			return nil, err
 		}
 		return env.Stop(id, Surface)
+	})
+}
+
+// Note is the body of POST /api/missions/{id}/note: the owner's words for the next run.
+type Note struct {
+	Text string `json:"text"`
+}
+
+func (s *Server) note(w http.ResponseWriter, r *http.Request) {
+	var b Note
+	if !decode(w, r, &b, false) {
+		return
+	}
+	id := r.PathValue("id")
+	s.act(w, http.StatusOK, func(env mission.Env) (any, error) {
+		if err := exact(env, id); err != nil {
+			return nil, err
+		}
+		return env.Note(id, b.Text, Surface)
 	})
 }
 

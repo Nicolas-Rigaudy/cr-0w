@@ -70,7 +70,7 @@ func (env Env) resume(r Runner, m contract.Mission, k *contract.Kind, cold, over
 		if err != nil {
 			return nil, err
 		}
-		note, err := writeResumeNote(dir, m.ID, min(prev.Version, next-1), next, in.Answers, retry)
+		note, err := writeResumeNote(dir, m.ID, min(prev.Version, next-1), next, in.Answers, retry, in.Notes)
 		if err != nil {
 			return nil, err
 		}
@@ -121,7 +121,7 @@ func (env Env) resume(r Runner, m contract.Mission, k *contract.Kind, cold, over
 // last, quoted, the questions of the previous version that each need a response, and the
 // version to write next. retry is the coverage error of a version core sent back, or "".
 // It names no path: the answers are inline.
-func writeResumeNote(dir, id string, last, next int, answers []brief.Answer, retry string) (string, error) {
+func writeResumeNote(dir, id string, last, next int, answers []brief.Answer, retry string, notes []string) (string, error) {
 	var b strings.Builder
 	b.WriteString("# Resume\n\n")
 	if retry != "" {
@@ -143,6 +143,12 @@ func writeResumeNote(dir, id string, last, next int, answers []brief.Answer, ret
 	}
 	if n == 0 {
 		return "", fmt.Errorf("no answers file since version %d to resume from", last)
+	}
+	if len(notes) > 0 {
+		b.WriteString("\n## Owner notes\n\nMessages the owner left for this mission. Take them into account.\n\n")
+		for _, t := range notes {
+			b.WriteString("- " + t + "\n")
+		}
 	}
 	fmt.Fprintf(&b, "\nWrite version %d next, with the same rules as the brief. Quote each answer in its Responses. The numbered points are a1, a2 and so on, counted per answer section: give each its own `responses` entry with `ref: aN`.\n", next)
 	if ids := questionIDs(dir, id, next-1); len(ids) > 0 {

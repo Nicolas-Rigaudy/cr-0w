@@ -125,6 +125,27 @@ func parseAnswer(b []byte) (Answer, error) {
 	return Answer{Version: fm.Version, Verb: fm.Verb, Words: strings.TrimSpace(body)}, nil
 }
 
+// NotesFile holds the owner notes of a mission, one "- <time> <words>" line each.
+const NotesFile = "notes.md"
+
+// ReadNotes reads the owner notes of a mission dir, oldest first; none when the file is missing.
+func ReadNotes(dir string) ([]string, error) {
+	b, err := os.ReadFile(filepath.Join(dir, NotesFile))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, l := range strings.Split(string(b), "\n") {
+		if l = strings.TrimSpace(strings.TrimPrefix(l, "- ")); l != "" {
+			out = append(out, l)
+		}
+	}
+	return out, nil
+}
+
 // Input is everything one brief is built from.
 type Input struct {
 	Mission   contract.Mission
@@ -133,6 +154,7 @@ type Input struct {
 	Kind      *contract.Kind
 	Prefs     []string          // already filtered by kind
 	Answers   []Answer          // in version order
+	Notes     []string          // owner notes typed in the mission chat, oldest first
 	Preflight map[string]string // preflight answers by question id; nil when skipped
 }
 
@@ -270,6 +292,15 @@ func Render(in Input) string {
 		}
 	}
 	line("")
+
+	if len(in.Notes) > 0 {
+		line("## Owner notes")
+		line("Messages the owner left for this mission. Take them into account.")
+		for _, n := range in.Notes {
+			line("- %s", n)
+		}
+		line("")
+	}
 
 	line("## Constraints")
 	inDir := ""

@@ -47,6 +47,7 @@ const SCREENS = {
   inbox: '/inbox',
   review: '/inbox?item=20261109-fix-push-token-refresh/v1', // design review on the flip stage (item_211)
   desk: '/desk',
+  'desk-mission': '/desk?unit=mission%3A20261109-build-inbox-filters', // a mission detail laid out like a session (item_447)
   mrs: '/mrs',
   agenda: '/agenda',
   'mrs-review': '/mrs?mr=242', // an MR to review in the detail (item_225)
@@ -292,6 +293,14 @@ try {
           const pass = gap <= 2
           console.log(`${pass ? 'PASS' : 'FAIL'} ${name}-${size}-${theme} chat log at the bottom (gap ${Math.round(gap)}px)`)
           if (!pass) failed.push(`${name}-${size}-${theme} chat log`)
+        }
+        // Phone and Fold: tap the mission row and shoot its open detail (item_447).
+        if (name === 'desk-mission' && size !== 'laptop') {
+          await page.getByText('Pick a filter for the work list').first().click()
+          await page.waitForTimeout(fixtures ? 600 : 100)
+          const file = `${out}/${name}-${size}-${theme}-open.png`
+          await page.screenshot({ path: file })
+          console.log(file)
         }
         // Phone and Fold: the header badge opens the chat sheet (item_176). Shot, checks, Escape.
         if (name === 'home' && size !== 'laptop' && (await page.locator('.b-badge').count())) {
