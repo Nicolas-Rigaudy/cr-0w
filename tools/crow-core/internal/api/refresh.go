@@ -17,6 +17,9 @@ type Source struct {
 	Name  string
 	Fetch Fetch
 	TTL   time.Duration
+	// Watch lists files or directories whose change makes the section due at once while
+	// a stream client listens (item_378).
+	Watch []string
 }
 
 // ext holds one source's last good body and the state of its refresh.
@@ -31,6 +34,8 @@ type ext struct {
 	hash    string
 	updated string // when data last changed, RFC 3339
 	err     string // last run's error, empty when it succeeded
+	watched string // signature of the Watch paths at the last stream pass
+	dirty   bool   // a watched path moved: the next kick ignores TTL
 }
 
 // read marks the section requested, starts a refresh when one is due and returns the
@@ -71,10 +76,10 @@ func (s *Server) kick(e *ext, now time.Time) {
 	if e.running || now.Sub(e.asked) >= IdleAfter {
 		return
 	}
-	if !e.ran.IsZero() && now.Sub(e.ran) < e.src.TTL {
+	if !e.dirty && !e.ran.IsZero() && now.Sub(e.ran) < e.src.TTL {
 		return
 	}
-	e.running = true
+	e.running, e.dirty = true, false
 	go s.run(e)
 }
 

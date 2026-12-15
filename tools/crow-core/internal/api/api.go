@@ -78,6 +78,7 @@ type Server struct {
 		version string
 		updated *string
 		data    map[string]any
+		hashes  map[string]string // version of each store section, built with data
 	}
 	ext   map[string]*ext
 	notes runNotes // ledger records of the runs, for the Sub line of a run row
@@ -89,6 +90,7 @@ type Server struct {
 	build   builder         // Nest rebuilds (build.go)
 	closed  *closedSessions // sessions that left the scan, done for a day (closed.go)
 	forge   forgeCache      // forge part of the review screen per MR (review_cache.go)
+	hub     hub             // GET /api/stream clients and their watch loop (stream.go)
 }
 
 // SetKick sets what start now calls to run a tick at once. Set it before serving.
@@ -153,6 +155,7 @@ func (s *Server) Handler(trusted bool) http.Handler {
 	mux.HandleFunc("GET /api/doc/{id...}", s.doc)
 	mux.HandleFunc("GET /api/image", s.image)
 	mux.HandleFunc("GET /api/events", s.events)
+	mux.HandleFunc("GET /api/stream", s.stream)
 	s.routeActions(mux)
 	s.routeLive(mux)
 	s.routeQueue(mux)
@@ -291,14 +294,18 @@ func (s *Server) read(name string, r *http.Request) (Section, error) {
 		return Section{}, err
 	}
 	data := s.store.data[name]
+	v, ok := s.store.hashes[name]
 	if name == "inbox" && r.URL.Query().Get("all") == "1" {
 		all, err := s.o.Env.Inbox(true)
 		if err != nil {
 			return Section{}, err
 		}
-		data = all
+		data, ok = all, false
 	}
-	return Section{Section: name, Version: hash(data), UpdatedAt: s.store.updated, Data: data}, nil
+	if !ok {
+		v = hash(data)
+	}
+	return Section{Section: name, Version: v, UpdatedAt: s.store.updated, Data: data}, nil
 }
 
 // Locked runs fn on the store under the server lock, then rebuilds the store sections
@@ -360,6 +367,10 @@ func (s *Server) syncStore() error {
 	}
 	s.store.version, s.store.updated = v, updated
 	s.store.data = map[string]any{"inbox": inbox, "missions": d.Missions, "runs": runs}
+	s.store.hashes = map[string]string{}
+	for k, v := range s.store.data {
+		s.store.hashes[k] = hash(v)
+	}
 	return nil
 }
 
