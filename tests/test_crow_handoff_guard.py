@@ -5,7 +5,7 @@ import json
 import os
 
 from conftest import run
-from test_crow_launch_pick import fake, row  # noqa: F401, F811  (fixture)
+from test_crow_launch_pick import fake, row  # noqa: F401  (fixture)
 
 # Stands in for cdx: reports whether the profile's handoff lock was free when it started, writes its channel
 # file like cdx does, then waits for the guard to let the lock go.
@@ -92,7 +92,7 @@ elif argv[:1] == ["configs"]:
 """
 
 
-def lock_cdx(tmp_path, fake):
+def lock_cdx(tmp_path, fake):  # noqa: F811 - pytest fixture imported by name
     env, set_state, launches = fake
     (tmp_path / "fakebin" / "cdx").write_text(LOCK_CDX)
     set_state([row("main", 80), row("spare", 60)])
@@ -104,7 +104,7 @@ def armed(calls):
     return [c["argv"] for c in calls() if c["argv"][:1] == ["config"] and "handoff" in c["argv"]]
 
 
-def test_open_never_arms_the_handoff_and_launches_under_the_guard(hub, tmp_path, fake):
+def test_open_never_arms_the_handoff_and_launches_under_the_guard(hub, tmp_path, fake):  # noqa: F811 - pytest fixture imported by name
     env, launches, calls = lock_cdx(tmp_path, fake)
     r = run(hub, "crow", "open", "demo", env=env)
     assert r.returncode == 0, r.stderr
@@ -113,7 +113,7 @@ def test_open_never_arms_the_handoff_and_launches_under_the_guard(hub, tmp_path,
     assert call["argv"][0] == "main" and call["held"] is True
 
 
-def test_term_launch_runs_under_the_guard(hub, tmp_path, fake):
+def test_term_launch_runs_under_the_guard(hub, tmp_path, fake):  # noqa: F811 - pytest fixture imported by name
     # crow term drops CDX_* from the window env: the guard still finds the lock (CROW_CDX_HOME or ~/.cdx)
     env, launches, calls = lock_cdx(tmp_path, fake)
     r = run(hub, "crow", "term", "demo", "hello", env=env)
@@ -122,7 +122,7 @@ def test_term_launch_runs_under_the_guard(hub, tmp_path, fake):
     assert call["held"] is True and armed(calls) == []
 
 
-def test_hub_arms_the_handoff_and_leaves_the_lock_to_cdx(hub, tmp_path, fake):
+def test_hub_arms_the_handoff_and_leaves_the_lock_to_cdx(hub, tmp_path, fake):  # noqa: F811 - pytest fixture imported by name
     env, launches, calls = lock_cdx(tmp_path, fake)
     r = run(hub, "crow", "hub", env={**env, "CROW_ACCOUNT": "main", "CROW_HUB_TMUX": "off",
                                      "CROW_REMOTE_CONTROL": "off"})

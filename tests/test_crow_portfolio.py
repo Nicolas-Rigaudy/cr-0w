@@ -4,7 +4,7 @@ import json
 
 import pytest
 from conftest import BIN, run
-from test_script_contract import env, module, out_of, registered  # noqa: F401, F811
+from test_script_contract import env, module, out_of, registered  # noqa: F401
 
 NOW = dt.datetime(2026, 1, 10, 9, tzinfo=dt.UTC)
 
@@ -139,7 +139,7 @@ def test_strip_counts(pf, repo):
     assert d["strip"]["health"]["on time"] == 1
 
 
-def test_pin_overrides_health_for_seven_days(hub, tmp_path, env):
+def test_pin_overrides_health_for_seven_days(hub, tmp_path, env):  # noqa: F811 - pytest fixture imported by name
     registered(hub, tmp_path)
     a = out_of(run(hub, "crow-portfolio", "pin", "proj", "late", "--reason", "vendor slipped",
                    "--now", "2026-01-05T09:00:00+00:00", env=env))
@@ -152,7 +152,7 @@ def test_pin_overrides_health_for_seven_days(hub, tmp_path, env):
     assert json.loads((hub[0] / "local" / "state" / "portfolio-pins.json").read_text()) == {}
 
 
-def test_pin_refuses_unknown_values(hub, tmp_path, env):
+def test_pin_refuses_unknown_values(hub, tmp_path, env):  # noqa: F811 - pytest fixture imported by name
     registered(hub, tmp_path)
     r = run(hub, "crow-portfolio", "pin", "proj", "doomed", "--reason", "x", env=env)
     assert r.returncode == 1 and not json.loads(r.stdout)["ok"]
