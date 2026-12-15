@@ -62,6 +62,9 @@ core_routes:
   - GET /api/sessions/{pid}/screen
   - POST /api/sessions/{pid}/keys
   - POST /api/sessions/{pid}/resize
+  - GET /api/stream
+  - GET /api/autopilot
+  - POST /api/autopilot/{project}
 apps: [tools/crow-core]
 integrations: []
 gather: {}
