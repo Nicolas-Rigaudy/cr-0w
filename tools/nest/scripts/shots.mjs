@@ -13,7 +13,7 @@ import { spawn } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { chromium } from 'playwright-core'
 
-const USAGE = 'usage: shots.mjs <out_dir> [all|work|perso] [--fixtures] [--gl] [--tabs] [--chat] [--only=inbox,desk] [--rail=320,480] [--themes=gundam:dark,gundam:light]'
+const USAGE = 'usage: shots.mjs <out_dir> [all|work|perso] [--fixtures] [--gl] [--tabs] [--chat] [--only=inbox,desk] [--rail=320,480] [--themes=gundam:dark,gundam:light] [--wait=ms]'
 const args = process.argv.slice(2)
 const fixtures = args.includes('--fixtures')
 const gl = args.includes('--gl')
@@ -25,7 +25,9 @@ const only = args.find((a) => a.startsWith('--only='))?.slice(7).split(',').filt
 const themes = (args.find((a) => a.startsWith('--themes='))?.slice(9).split(',').filter(Boolean) ?? ['modern', 'cyber'])
   .map((t) => { const [name, mode = ''] = t.split(':'); return { name, mode, tag: mode ? `${name}-${mode}` : name } })
 const rails = args.find((a) => a.startsWith('--rail='))?.slice(7).split(',').map(Number)
-const [out, scope = ''] = args.filter((a) => a !== '--fixtures' && a !== '--tabs' && a !== '--chat' && a !== '--gl' && !a.startsWith('--only=') && !a.startsWith('--themes=') && !a.startsWith('--rail='))
+// --wait=6000 holds each screen that long before the shot, so an entry reveal (Desk) has finished.
+const wait = Number(args.find((a) => a.startsWith('--wait='))?.slice(7)) || 0
+const [out, scope = ''] = args.filter((a) => a !== '--fixtures' && a !== '--tabs' && a !== '--chat' && a !== '--gl' && !a.startsWith('--only=') && !a.startsWith('--themes=') && !a.startsWith('--rail=') && !a.startsWith('--wait='))
 if (!out || out.startsWith('-') || !['', 'all', 'work', 'perso'].includes(scope) || rails?.some((w) => !(w > 0))) {
   console.error(USAGE)
   process.exit(2)
@@ -269,7 +271,7 @@ try {
         await page.goto(base + path, { waitUntil: 'networkidle' })
         await page.evaluate(() => document.fonts.ready)
         if (fixtures && name === 'home') await page.waitForSelector('.hero-pl[data-c]', { timeout: 15000 }).catch(() => {})
-        await page.waitForTimeout(fixtures ? 600 : 0)
+        await page.waitForTimeout(Math.max(wait, fixtures ? 600 : 0))
         if (size !== 'laptop' && PHONE_SCROLL[name]) {
           const ok = await page.evaluate((s) => { const el = document.querySelector(s); el?.scrollIntoView({ block: 'start' }); return !!el }, PHONE_SCROLL[name])
           if (!ok) { console.log(`FAIL ${name}-${size}-${theme} no ${PHONE_SCROLL[name]}`); failed.push(`${name}-${size}-${theme} scroll`) }
