@@ -35,7 +35,7 @@ def _routine(hub, env, *args):
 def test_run_with_account_starts_the_command_with_crow_account(hub, tmp_path):
     env, log = _stubs(tmp_path)
     assert _routine(hub, env, "run", "retro", "--account", "main") == {"ok": True, "message": "started retro on main"}
-    sr = [l for l in log.read_text().splitlines() if l.startswith("systemd-run")][0]
+    sr = next(l for l in log.read_text().splitlines() if l.startswith("systemd-run"))
     assert "--setenv=CROW_ACCOUNT=main" in sr and "--setenv=PATH=/usr/bin:/bin" in sr
     assert "--working-directory=/home/user" in sr and sr.endswith("/x/bin/crow-retro run two words")
     assert "start" not in log.read_text()
