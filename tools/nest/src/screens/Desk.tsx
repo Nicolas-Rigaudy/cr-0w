@@ -35,7 +35,7 @@ import { useAction } from '../data/useAction'
 import { Sep } from '../ui/Sep'
 import { Pulse, type Pace } from '../motion/Effects'
 import { Wires } from '../motion/Wires'
-import { childrenOf } from '../motion/childLinks'
+import { childIdOf, childrenOf } from '../motion/childLinks'
 import { motionOn } from '../motion/system'
 
 // Desk layout C (item_295): four deck panes (needs you, moving, queued, done) and a tabbed
@@ -125,7 +125,9 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
   const unit: WorkItem | undefined = units.find((w) => w.id === uid) ?? pickedUnit ?? panes.needs[0] ?? panes.moving[0] ?? units[0]
   const agent = unit && agentOf(unit, agents)
   const focus: Focus = focusSet ?? (unit && paneOf(unit)) ?? 'needs'
-  setPicked('desk', unit && `${unit.kind} ${unit.title} in ${unit.project} (pane ${paneOf(unit) ?? 'none'}, state ${unit.state})`)
+  // The tag carries the registry id child_send takes (item_449).
+  const childId = unit && childIdOf(unit, childrenOf(snap.sections.children?.data), agent?.session_id ?? undefined)
+  setPicked('desk', unit && `${unit.kind} ${unit.title} in ${unit.project} (pane ${paneOf(unit) ?? 'none'}, state ${unit.state}${childId ? `, child ${childId}` : ''})`)
 
   // A confirm closes its sheet at the click (item_377): the "me" line shows at once, the call
   // runs behind under its pending id and the button that opened it reads pending. The reply

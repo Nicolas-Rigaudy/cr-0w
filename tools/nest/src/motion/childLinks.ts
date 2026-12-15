@@ -8,6 +8,18 @@ export interface Child {
   live?: boolean
   last_event?: string
   updated_at?: string
+  launch_pid?: number | null
+  conversation_id?: string | null
+}
+
+// The registry id of a Desk unit (item_449): the id child_send takes. A run is its own id; a
+// session matches its cdx launch pid or its conversation id.
+export function childIdOf(unit: { kind: string; source: { ref: string } }, children: Child[], sessionId?: string): string | undefined {
+  const ref = unit.source.ref
+  if (unit.kind === 'run') return children.find((c) => c.id === ref)?.id
+  if (unit.kind !== 'session') return undefined
+  return children.find((c) => c.kind === 'session' && c.live !== false &&
+    ((c.launch_pid != null && String(c.launch_pid) === ref) || (!!sessionId && c.conversation_id === sessionId)))?.id
 }
 
 export interface Link { parent: string; child: string; stamp: string; state: string }
