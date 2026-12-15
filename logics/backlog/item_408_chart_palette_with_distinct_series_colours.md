@@ -52,6 +52,7 @@
 - Rationale: Default until groomed.
 
 # Notes
+- Skipped 2026-12-15 (day run): what is left needs the owner: gundam gantt bar colours and the s5/s6 repeat (owner accepted D1 as is, so AC2 holds to four series).
 - Generated locally by logics-manager.
 - 2026-12-09: gundam built from round D1 + E1 (theme tones, lit cells: 30% tint + 1 px outline, 12 px min cell, tick ruler). Contrast test now enforces gundam. Live as index-sfnQCjV_.js.
 - Left: the gundam Projects gantt bars (`--chart-bar`) still use the hatch; s5/s6 repeat work and orange (owner accepted D1 as is, so AC2 holds only to four series).

@@ -52,6 +52,7 @@
 - Rationale: Default until groomed.
 
 # Notes
+- Skipped 2026-12-15 (day run): AC1 needs the picked board per theme and AC3 needs the owner on the live page.
 - Generated locally by logics-manager.
 
 # Executions

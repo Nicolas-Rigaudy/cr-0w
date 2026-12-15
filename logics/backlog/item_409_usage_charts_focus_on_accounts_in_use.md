@@ -51,6 +51,7 @@
 - Rationale: Default until groomed.
 
 # Notes
+- Skipped 2026-12-15 (day run): Nest chart work cannot land from a background run (run guard refuses landing on main).
 - Generated locally by logics-manager.
 
 # Executions

@@ -49,4 +49,5 @@
 - Rationale: Owner picks 2026-12-11 on the Desk and Ops design.
 
 # Notes
+- Skipped 2026-12-15 (day run): same as the Blocked pane; build it after the Blocked pane lands so both share deskPanes.ts.
 - Dependencies: None.

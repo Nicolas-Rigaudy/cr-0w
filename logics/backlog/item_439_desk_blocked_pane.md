@@ -49,4 +49,5 @@
 - Rationale: Owner picks 2026-12-11 on the Desk and Ops design.
 
 # Notes
+- Skipped 2026-12-15 (day run): the run guard refuses landing on main, and a Nest build would stay unlanded and unrebuilt. Needs a run that can land, plus laptop and phone zoom shots.
 - Dependencies: None.

@@ -51,6 +51,7 @@
 - Rationale: Default until groomed.
 
 # Notes
+- Skipped 2026-12-15 (day run): the owner must pick the logo from Inbox boards first (AC1).
 - Created 2026-12-08 from the open-threads cleanup.
 
 # Executions
