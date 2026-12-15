@@ -1,10 +1,10 @@
 ## item_423_nest_shows_every_plan_question - Nest shows every question of a plan, report or mockup
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 85%
 > Confidence: 80%
-> Progress: 90%
+> Progress: 100%
 > Complexity: Medium
 > Theme: workflow
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -61,4 +61,3 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-15T21:41:51.442095+00:00 | cdx | 310aeaeb0197499d9182061101b222d2 | item-423-plan-questions | running |  |  |
-

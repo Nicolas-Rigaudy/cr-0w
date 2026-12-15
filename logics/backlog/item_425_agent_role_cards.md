@@ -1,10 +1,10 @@
 ## item_425_agent_role_cards - Role cards for the seven agent roles
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 95%
 > Confidence: 90%
-> Progress: 50%
+> Progress: 100%
 > Complexity: Medium
 > Theme: workflow
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -64,4 +64,3 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-15T21:24:16.227322+00:00 | cdx | 3aab62ff1e824fb8a48a43716fa8f1ef | item-425-role-cards | running |  |  |
-

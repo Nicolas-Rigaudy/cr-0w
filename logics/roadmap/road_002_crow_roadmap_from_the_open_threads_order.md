@@ -24,7 +24,7 @@ Landing rule (from the audit): work is done when it is on main, not when a branc
 - Then, after the Desk/Ops design picks (`req_087_see_core_decisions_quota_blockers_and_a_fuller_queue`): `item_416_supervisor_card_on_the_nest_desk` → `item_292_mission_rows_and_ops_badge_open_the_mission` → `item_251_dispatch_slots_and_the_409_refusal_from_nest` → `item_383_mr_rows_say_why_they_need_you_and_name_the_failed_job`.
 - Paused by this milestone: motion items `item_401`–`item_404` (`item_405_motion_layer_desk` only finishes), tower, design kit, release path, personal mail and budget, `item_207_nest_hero_marketing_reel`.
 - Exit signal: a typed order runs with no tap; a blocked run is fixed by R4-VN; the 2026-12-17 weekly reaches the Inbox unattended.
-- Progress: 0/23 closed
+- Progress: 14/31 closed
 - `item_449_sessions_started_from_nest_are_registered_as_children`: Sessions started from Nest are registered as children
 
 ## 0.9 - Finish what's started (Now)
@@ -38,20 +38,20 @@ Landing rule (from the audit): work is done when it is on main, not when a branc
   - `item_310_nest_modern_and_cyber_themes_on_the_design_system` (75%): AC3 light modes, Modern light touch-up and Cyber light pass, owner OK.
   - `item_249_nest_feels_smooth_on_every_screen` (40%): AC3 poll-unchanged render test and head idle motion.
 - Exit signal: `logics-manager status` lists none of these In progress; `crow doctor` shows no `unlanded` branch.
-- Progress: 6/14 closed
+- Progress: 7/14 closed
 - `req_086_nest_supervisor_butler_is_the_voice_a_headless_supervisor_agent_watches_the_work`: Nest supervisor: Butler is the voice, a headless supervisor agent watches the work
 
 ## 0.10 - Talk to agents easily (Now)
 - Goal: answering an agent takes one glance and one tap, from the laptop or the phone.
 - Scope: `item_378_core_pushes_changes_to_nest_instead_of_polling` → `item_332_nest_chat_and_asks_update_as_fast_as_the_terminal` (30%, AC2/AC3 need the push) → `item_352_sessions_and_skills_send_rich_asks_through_crow_ask` (80%, real runs) → `item_347_nest_shows_which_agent_asked_for_a_permission_prompt` (25%) → `item_340_desk_chat_input_pinned_bottom` (verify) → `item_178_phone_push_when_something_needs_the_owner` → `item_316_reply_from_the_phone_notification`; then `item_223_nest_inbox_home_for_everything_that_waits_on_the_owner` remainder → `item_393_ask_viewer_rethink_compare_and_navigate_options_like_an_artifact_viewer` → `item_395_ask_viewer_build_report_and_questions_tabs_free_zoom_popup_arrow_keys` → `item_383_mr_rows_say_why_they_need_you_and_name_the_failed_job`.
 - Exit signal: an ask from any session reaches the owner within seconds and the answer returns from Nest or the phone.
-- Progress: 2/11 closed
+- Progress: 4/11 closed
 
 ## 0.11 - Runs you can trust (Next)
 - Goal: a background run says what it does, never stalls silently and never loses work.
 - Scope: `item_388_fix_the_three_failing_suite_tests_module_inventory_and_nest_inbox_fixtures` first → `item_391_unpushed_runs_wait_on_owner` → `item_336_run_signals_and_stalls_in_the_inbox` → `item_318_runs_post_progress_to_the_inbox_and_show_live_in_nest` → `item_148_run_conversation_poller_with_cursors_in_core` (45%) → `item_149_one_line_run_summaries_from_a_cheap_model_cached_per_cursor` → `item_150_deck_agents_panel_shows_the_run_summary_first_and_the_trail_on_a_key`; accounts: `item_342_account_picks_trust_only_fresh_quota` → `item_280_core_missions_pick_an_account_by_dispatch_policy` → `item_251_dispatch_slots_and_the_409_refusal_from_nest` (25%); engine upkeep: `item_390_complexity_ratchet_at_commit_flag_growth_and_duplicate_scripts_against_a_baseline`; cost: `item_394_shorter_agent_sessions_to_cut_tokens_per_reply`. Also `req_027_conversations_feed_for_core_deck_nest` (read any session live from Nest and the deck).
 - Exit signal: suite green; every run shows a live one-line summary, stalls land in the Inbox, unpushed work waits with a Push action.
-- Progress: 2/13 closed
+- Progress: 4/13 closed
 
 ## 0.12 - Supervising hub (Next)
 - Goal: the hub supervises its child sessions and relays only owner decisions.
@@ -84,7 +84,7 @@ Landing rule (from the audit): work is done when it is on main, not when a branc
   - `req_085_nest_colour_readability`: Nest colour and readability pass
   - `req_087_see_core_decisions_quota_blockers_and_a_fuller_queue`: See core decisions and quota blockers, and keep the queue full
 - Exit signal: these requests Done or pulled into a numbered milestone.
-- Progress: 4/31 closed
+- Progress: 6/32 closed
 
 ## Later
 - Goal: parked until 0.9–0.16 close or the owner pulls one forward. Design kit, release path and tower parked here by the owner on 2026-12-08.

@@ -1,10 +1,10 @@
 ## item_378_core_pushes_changes_to_nest_instead_of_polling - Core pushes changes to Nest instead of polling
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready to land
+> Status: Done
 > Understanding: 95%
 > Confidence: 85%
-> Progress: 95%
+> Progress: 100%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -74,4 +74,3 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-15T22:35:40.637111+00:00 | cdx | eee6588f689044f69004d55d5206aba5 | item-378-core-push | running |  |  |
-

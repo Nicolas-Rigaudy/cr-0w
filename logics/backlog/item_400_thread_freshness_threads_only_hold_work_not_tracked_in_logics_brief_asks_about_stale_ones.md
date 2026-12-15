@@ -62,3 +62,5 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-15T19:42:30.241507+00:00 | cdx | ee97568c279244dd94562192225d87fb | item-400-thread-freshness | running |  |  |
 
+
+- 2026-12-16: branch landed on main (batch A merge, pushed). Stays open for the remaining acceptance checks.

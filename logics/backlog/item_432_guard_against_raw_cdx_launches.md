@@ -63,3 +63,5 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-15T21:24:03.972660+00:00 | cdx | 07ffdd3acd0c4877822ff48bf16f6efd | item-432-raw-cdx-guard | running |  |  |
 
+
+- 2026-12-16: branch landed on main (batch A merge, pushed). Stays open for the remaining acceptance checks.

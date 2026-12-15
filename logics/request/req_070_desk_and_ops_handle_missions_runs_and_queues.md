@@ -1,7 +1,7 @@
 ## req_070_desk_and_ops_handle_missions_runs_and_queues - Desk and Ops handle missions, runs and queues
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Draft
+> Status: Done
 > Understanding: 80%
 > Confidence: 75%
 > Complexity: Large

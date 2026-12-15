@@ -1,10 +1,10 @@
 ## item_292_mission_rows_and_ops_badge_open_the_mission - Mission rows and the Ops badge open the mission
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 95%
 > Confidence: 90%
-> Progress: 90%
+> Progress: 100%
 > Complexity: Medium
 > Theme: nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.

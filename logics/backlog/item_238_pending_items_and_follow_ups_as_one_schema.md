@@ -1,10 +1,10 @@
 ## item_238_pending_items_and_follow_ups_as_one_schema - Pending items and follow-ups as one schema read by brief, routines and Inbox
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 95
 > Confidence: 85
-> Progress: 95%
+> Progress: 100%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.

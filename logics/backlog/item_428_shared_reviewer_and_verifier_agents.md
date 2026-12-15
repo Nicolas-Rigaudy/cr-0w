@@ -72,3 +72,5 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-15T21:52:12.544545+00:00 | cdx | b27c010dcce54b31baca14f9762acbfa | item-428-shared-agents | running |  |  |
 
+
+- 2026-12-16: branch landed on main (batch A merge, pushed). Stays open for the remaining acceptance checks.
