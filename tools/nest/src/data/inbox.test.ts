@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { feed, type Snapshot } from './feed'
 import { fixtureSource } from './fixtures'
-import { answerOf, docsOf, followupTag, followupWhen, inboxBadge, inboxTag, readingText, toAnswer, waitingOn, type AnswerRow } from './inbox'
+import { answerOf, docsOf, followupTag, followupWhen, inboxTag, readingText, toAnswer, waitingOn, type AnswerRow } from './inbox'
 import { openInbox } from './state'
 import type { Mail } from './live'
 import { scopeSnapshot } from './scope'
