@@ -5,7 +5,7 @@ default: true
 requires: []
 scripts: [crow-checks, crow_checks.py, crow-confluence, crow_confluence.py]
 skills: []
-hub_skills: [daily, mgmt-weekly, weekly]
+hub_skills: []
 skill_lists: []
 runbooks: [confluence-images, confluence-mirror]
 claude_hooks: []
