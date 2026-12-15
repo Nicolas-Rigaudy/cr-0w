@@ -40,6 +40,7 @@ func (s *Server) work() (Section, error) {
 			in.Projects = m
 		case "dispatch":
 			in.Dispatch = m
+			s.linked.note(m)
 		case "sessions":
 			in.Sessions = m
 		case "mrs":
