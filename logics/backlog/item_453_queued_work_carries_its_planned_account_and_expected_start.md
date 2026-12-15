@@ -1,10 +1,10 @@
 ## item_453_queued_work_carries_its_planned_account_and_expected_start - Queued work carries its planned account and expected start
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 80%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -52,6 +52,12 @@
 # Notes
 - Dependencies: None. Blocks item_441 AC2 and the expected start on the Start card (item_443).
 - Owner pick 2026-12-15: queued items get account and expected start (over showing routines only).
+- Branch `item-453-queue-account`, commit 1f871d28. Not on main yet.
+- AC1: `/api/state/ops` queue rows carry `account`, `expected_start` and `reason` for queued missions and for launch-queue entries (new kind `launch`). The forecast simulates the run cap, held missions and 5h/week resets in Go. The account pick stays in Python: `crow_lib.dispatch_pick` is shared by `crow-runs` and the new `crow-accounts plan` (external section `plan`, TTL 60s).
+- AC2: `GET /api/queue/preview?project=P[&now=1][&time_min=N]` returns account, expected start and reason without queueing.
+- AC3: Go tests in `internal/ops/plan_test.go` cover the cap, a held account, a quota reset, scope from the registry, launch reasons and the preview.
+- Tests: `go test ./...` passes. Python: 3 failures in `tests/test_crow_launch_pick.py` (handoff_on_a_full_account_queues x2, launch_turns_remote_control_on) also fail on main; they read the live 5h usage.
+- Remains: Nest drawing (item_441, item_443). The plan uses cached cdx status, so a stale reading shows as a wait. Routine and AFK rows carry no account. Interactive sessions do not count against the cap.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
