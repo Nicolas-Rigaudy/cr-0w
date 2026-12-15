@@ -343,8 +343,8 @@ def fix_run(run_id, state=None, home=None, run=subprocess.run, report=None):
             return CAPPED_EXIT, out
         crow = [os.environ.get("CROW_BIN", str(Path(crow_lib.ENGINE) / "bin" / "crow")), "ask", "post",
                 "--title", f"Run {rid[:8]} blocked twice",
-                "--question", f"{rec.get('label') or rid[:8]} failed twice on {cause}; the fix did not hold. "
-                              f"Tell Butler 'relaunch run {rid[:8]}' to try again, or leave it.",
+                "--question", (f"{rec.get('label') or rid[:8]} failed twice on {cause}; the fix did not hold. "
+                               f"Tell Butler 'relaunch run {rid[:8]}' to try again, or leave it."),
                 "--child", rid, "--project", rec.get("project") or ""]
         r = run(crow, capture_output=True, text=True, timeout=30, check=False)
         if r.returncode != 0:

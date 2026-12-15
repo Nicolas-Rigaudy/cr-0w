@@ -542,7 +542,7 @@ def quota_freshness(row, now=None, limit=QUOTA_FRESHNESS_SECONDS):
     if not at:
         return "unknown", "no reading time"
     try:
-        then = datetime.fromisoformat(str(at).replace("Z", "+00:00"))
+        then = datetime.fromisoformat(str(at))
         now = now or datetime.now().astimezone()
         age = (now - then).total_seconds()
     except (TypeError, ValueError):
