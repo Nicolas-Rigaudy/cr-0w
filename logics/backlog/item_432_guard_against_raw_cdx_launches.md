@@ -1,10 +1,10 @@
 ## item_432_guard_against_raw_cdx_launches - Guard against raw cdx launches from crow sessions
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Draft
-> Understanding: 85%
-> Confidence: 80%
-> Progress: 0%
+> Status: In progress
+> Understanding: 95%
+> Confidence: 90%
+> Progress: 80%
 > Complexity: Medium
 > Theme: workflow
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -48,3 +48,18 @@
 
 # Notes
 - Dependencies: After 6.
+- 2026-12-15 build, branch `item-432-raw-cdx-guard` (not on main yet, commit 17123e3).
+  - `bin/crow_cdx_launch.py` names a raw cdx launch in a Bash line: `cdx run|start|resume|handoff|rescue`, bare `cdx`, `cdx <account>`, `cdx call run`, behind `cd ... &&`, pipes, `$( )`, env prefixes and wrappers (`nohup`, `timeout`, `rtk`). Quoted text stays one word: a commit message naming `cdx run` passes. Read-only and settings calls pass (status, list, runs, usage, set, send, restart, vision...). An unknown first word counts as an account name, i.e. a launch.
+  - Deny wired into `crow-agent-guard` (profile hook: repo sessions and every account), `crow-hub-guard` and `crow-run-guard`. The reason names `crow dispatch <project> <label> --prompt ...` and `crow handoff <project> --task ... --end-state ...` (AC1).
+  - Rule line `crow_cdx_launch.RULE` ("Starting more work goes through crow") added to run briefs (`crow_lib.run_brief`, every kind) and handoff notes (`crow-project`, hub rules list).
+  - Tests: `tests/test_crow_cdx_launch.py` (45 cases: launches, reads, the three hooks, the run footer) and a handoff-note assertion in `tests/test_crow_project.py`. Full suite: 1534 passed, 6 failed; the same 6 fail on main (butler guard write flags x3, isolation continue-run `end_state`, module inventory autopilot routes, nest ENGINE_PAGES `usage`).
+- Remains:
+  - AC2 not checked live: a child started through `crow dispatch` already carries a run id and shows on the Desk; no run was dispatched from this run to prove it. Check once after landing.
+  - The guards run from the main checkout paths in the profile and hub settings: the deny takes effect once the branch lands on main.
+  - Skipped: the global agent rules (`share/agent-rules.md`, written into every CLAUDE.md by `crow agent-rules write`) do not carry the rule yet. Out of the item's scope (handoff notes and run footers only); a one-line add there would reach sessions not started by crow.
+
+# Executions
+| When | Runner | Run id | Title | State | PR | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-15T21:24:03.972660+00:00 | cdx | 07ffdd3acd0c4877822ff48bf16f6efd | item-432-raw-cdx-guard | running |  |  |
+
