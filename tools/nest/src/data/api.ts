@@ -52,19 +52,31 @@ async function failure(res: Response): Promise<ApiError> {
   return new ApiError(res.status, msg)
 }
 
-// A cached GET remembers its ETag and last value. A 304 returns the same reference,
-// so callers can skip work when nothing changed.
+// A body read as text that keeps the last parsed value while the text is the same (item_249):
+// a 200 with an unchanged body returns the same reference, as a 304 does.
+function sameText<T>(parse: (raw: string) => T) {
+  let raw: string | null = null
+  let last: T
+  return (text: string): T => {
+    if (text !== raw) { last = parse(text); raw = text }
+    return last
+  }
+}
+
+// A cached GET remembers its ETag and last value. A 304 or an unchanged body returns the same
+// reference, so callers can skip work when nothing changed.
 function cached<T>(get: Fetch, url: string, read: (body: Section<unknown>) => T, empty: T) {
   let etag = ''
   let last = empty
   let pending: Promise<T> | null = null
+  const parse = sameText((t) => read(JSON.parse(t) as Section<unknown>))
   const load = async (): Promise<T> => {
     const res = await get(url, { headers: etag ? { 'If-None-Match': etag } : {}, cache: 'no-store' })
     if (res.status === 304) return last
     if (!res.ok) throw await failure(res)
-    const body = (await res.json()) as Section<unknown>
+    const text = await res.text()
     etag = res.headers.get('ETag') ?? ''
-    last = read(body)
+    last = parse(text)
     return last
   }
   // Concurrent readers share one request.
@@ -205,22 +217,24 @@ export function apiSource(base = '/api', get: Fetch = (i, init) => fetch(i, init
   // /api/modules answers 304 while no switch or manifest changed: the same object comes back.
   let mods: Modules | null = null
   let modsTag = ''
+  const modsParse = sameText((t) => JSON.parse(t) as Modules)
   const modules = async (): Promise<Modules> => {
     const res = await get(`${base}/modules`, { headers: modsTag ? { 'If-None-Match': modsTag } : {}, cache: 'no-store' })
     if (res.status === 304 && mods) return mods
     if (!res.ok) throw await failure(res)
-    mods = (await res.json()) as Modules
+    mods = modsParse(await res.text())
     modsTag = res.headers.get('ETag') ?? ''
     return mods
   }
   // GET /api/usage (item_227): a 304 returns the same object.
   let usage: UsageData | null = null
   let usageTag = ''
+  const usageParse = sameText((t) => usageBody(JSON.parse(t)))
   const usageRead = async (): Promise<UsageData> => {
     const res = await get(`${base}/usage`, { headers: usageTag ? { 'If-None-Match': usageTag } : {}, cache: 'no-store' })
     if (res.status === 304 && usage) return usage
     if (!res.ok) throw await failure(res)
-    usage = usageBody(await res.json())
+    usage = usageParse(await res.text())
     usageTag = res.headers.get('ETag') ?? ''
     return usage
   }

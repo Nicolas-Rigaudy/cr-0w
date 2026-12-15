@@ -145,3 +145,52 @@ describe('head character (items 196 + 198)', () => {
     expect(f.at(-1)!.frame.mouth).toBeCloseTo(-0.6, 1)
   })
 })
+
+describe('rail head motion D (item_249)', () => {
+  const step = (ctl: HeadCtl, t: number, face: 'idle' | 'run' = 'idle') => ctl.step({ t, dt: 16, glances: [], face, tip, amb: 0, quiet: true })
+
+  it('a held ambient clock gives a still frame between blinks, and wakes on the next blink', () => {
+    const ctl = new HeadCtl(CHARACTER.lively, 7, false)
+    let t = 0, idle: ReturnType<typeof step> | undefined
+    for (; t < 2500; t += 16) { const s = step(ctl, t); if (!s.busy && s.frame.blink === 0) idle = s }
+    expect(idle).toBeDefined()
+    // Same frame twice while still: nothing moves.
+    const wake = ctl.wakeAt()
+    const a = step(ctl, t), b = step(ctl, t + 16)
+    if (t + 16 < wake) {
+      expect(b.busy).toBe(false)
+      expect(b.frame.yaw).toBeCloseTo(a.frame.yaw, 6)
+      expect(b.frame.pitch).toBeCloseTo(a.frame.pitch, 6)
+      expect(b.frame.arms?.open).toEqual(a.frame.arms?.open)
+    }
+    // The blink still plays and asks for frames.
+    expect(wake).toBeLessThan(t + CHARACTER.lively.blink[1] + 1)
+    const blink = step(ctl, wake)
+    expect(blink.busy).toBe(true)
+  })
+
+  it('quiet mode never fires the holo scan or flicker', () => {
+    const ctl = new HeadCtl(CHARACTER.lively, 7, false)
+    for (let t = 0; t < 20000; t += 16) {
+      const { frame } = step(ctl, t)
+      expect(frame.scan).toBeUndefined()
+      expect(frame.flicker).toBe(1)
+    }
+  })
+
+  it('a held work pose stops asking for frames once the pose blend is done', () => {
+    const ctl = new HeadCtl({ ...CHARACTER.lively, blink: [1e9, 1e9] }, 7, false)
+    let last = step(ctl, 0, 'run')
+    for (let t = 16; t < 3000; t += 16) last = step(ctl, t, 'run')
+    expect(last.busy).toBe(false)
+  })
+
+  it('an ask still tilts the head while the body is held', () => {
+    const ctl = new HeadCtl({ ...CHARACTER.lively, blink: [1e9, 1e9] }, 7, false)
+    for (let t = 0; t < 3000; t += 16) step(ctl, t)
+    ctl.ask(3000)
+    const s = step(ctl, 3100)
+    expect(s.busy).toBe(true)
+    expect(s.frame.tilt).toBeGreaterThan(0)
+  })
+})

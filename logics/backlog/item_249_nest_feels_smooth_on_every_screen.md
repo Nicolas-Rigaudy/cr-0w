@@ -4,11 +4,11 @@
 > Status: In progress
 > Understanding: 90%
 > Confidence: 80%
-> Progress: 40%
+> Progress: 75%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
-> Indicators reviewed: 2026-11-25 10:18:16
+> Indicators reviewed: 2026-12-15 23:30:00
 
 # AI Context
 - Summary: Measure and fix the lag on the laptop Desk and other screens, not only the Home hologram.
@@ -97,9 +97,36 @@ After the hatch fix (c4c4fb0, transform on a pseudo-element; `npm run perf:hatch
 - AC2 status: an idle Desk is at 0.2-2.2% main thread (under 5%), but the GL loop keeps running. Stopping it at idle freezes the breathing and sway: a look change, paused for the owner.
 - AC3 (polls with unchanged data) not started: fixtures do not poll, it needs a render counter test over the api source.
 
+## Run 2026-12-15: motion D and AC3 (ready to land)
+- Branch `item-249-idle-render`, not merged. Commits: 59503f94 (rail head motion D), 1cae20ff (api polls keep the same data on an unchanged body), plus the commit that adds this note and `scripts/rail-head-strip.mjs`.
+- Motion D (owner pick 2026-11-25): the rail head holds a still frame at idle. Blinks, nods, asks and face changes wake it. A 2 s eased motion burst runs every 10 to 15 s. The ambient clock (breathing, drift, sway, claw) only advances during a burst. Scan and flicker are off outside bursts. A held work pose no longer keeps the loop awake. RoamHead and the Home hero are unchanged.
+- Fixed on the way: a blink's first frame did not count as busy, so a sleeping loop could miss the blink.
+- Head shots in the vault: `Research/item-249/Rail head motion D.md`. Over 20 s at 0.5 s steps: before 39 of 40 frames moved at 158.8 draws/s, after 8 of 40 at 33.8 draws/s.
+- Probes added: `scripts/idle-probe.mjs` (running CSS animations, GL draws, head state), `scripts/rail-head-strip.mjs` (head frames and contact sheet), `scripts/poll-render-check.mjs` (AC3). `nest-perf.mjs` now counts instanced draws and fires a focus event.
+
+Idle Desk, `npm run perf -- 15 /desk`, two runs after motion D:
+
+| Mode | Head | Main busy run 1 | Main busy run 2 |
+| --- | --- | --- | --- |
+| idle | on | 7.0% (66 draws/s) | 6.3% (0 draws/s, flaky start) |
+| idle | stub | 5.6% | 6.3% |
+| scroll | on | 6.9% | 7.1% |
+| scroll | stub | 6.4% | 6.3% |
+
+- The head now adds about 0.7% main thread at idle (was about 2.3% before motion D on this branch base, 10.1% on vs 7.8% stub).
+- AC2 still open: the idle Desk without any head sits at 5.6-7.8%, against 0.2% on 2026-11-25. The cost comes from CSS animations added since: mx-lamp (x6), the rl-blink cursor, i.hatch, canvas.mx-live, reticle animations on span.lab, i.ln and b.cn, and the mrow.needs row. `node scripts/idle-probe.mjs /desk 12` lists them. Out of scope for this run.
+- AC3: `node scripts/poll-render-check.mjs /desk,/inbox,/ 12 [etag]` serves the core contract fixtures on the api source and counts screen commits. Before the fix a 200 with the same body and no ETag re-rendered App, Shell, Desk and ButlerRail on every poll. A 304 never did. After the fix /desk and /inbox show 0 commits in both modes. A unit test covers the same-body case in api.test.ts.
+- Home `/` shows one App, Shell, Home, HomeLaptop and ButlerRail commit in some 12 s windows. Not once per poll: two longer TRACE runs showed none. Likely a late startup commit. Next probe: repeated `TRACE=1` runs to time it.
+- Home Hero re-renders about 7.6 times a second from its own animation state. That belongs to item_176.
+- Not covered by AC3: /api/brief, /api/butler/main and /api/state/notes have no fixtures (404), so the Brief and butler polls and useConversation were not checked.
+- Headless quirks: the head loop sometimes never starts in headless (0 draws, on main too). With `nest.theme=gundam` and `nest.mode=dark` set the strip got 0 draws in every run. Not chased.
+- Tests: `npx vitest run` 93 files, 734 tests, all pass. `npx tsc -p .` clean. `npm run audit:scroll` not run (no layout change). Live dist not rebuilt, core not restarted.
+- Left: AC2 (Desk CSS animations), the Home intermittent commit, the uncovered polls, AC4 feel for the owner, merge to main.
+
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-15T22:10:04.312887+00:00 | cdx | f0af952312a04d2d967e15951cceec55 | item-249-idle-render | running |  |  |
 | 2026-11-25T09:12:13.195208+00:00 | afk | afk-nest-lag | Measure, fix the Ops hatch repaint | succeeded |  | Probe and before/after in Notes; head idle loop paused on a look decision; AC3 not started |
 
 # Audit 2026-12-08

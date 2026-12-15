@@ -152,6 +152,28 @@ describe('feed', () => {
     expect(r.out.length).toBe(2)
   })
 
+  // item_249 AC3: a core or proxy that drops the ETag still answers the same text.
+  it('emits nothing when a poll answers 200 with the same body and no ETag', async () => {
+    let t = new Date('2026-11-10T10:00:00Z').getTime()
+    const plain = (text: string) => () => new Response(text, { status: 200, headers: { 'Content-Type': 'application/json' } })
+    const { get, seen } = core({
+      '/api/state/missions': plain(body('state-missions.json')),
+      '/api/state/inbox?all=1': plain(body('state-inbox-all.json')),
+      ...Object.fromEntries(SCRIPT_SECTIONS.map((n) => [`/api/state/${n}`, plain(body(`state-${n}.json`))])),
+    })
+    const src = { ...apiSource('/api', get), now: () => new Date(t) }
+    const first = await src.missions()
+    expect(await src.missions()).toBe(first)
+    const out: Snapshot[] = []
+    const refresh = feed(src, (s) => out.push(s))
+    await refresh()
+    const n = seen.length
+    t += 5000
+    await refresh()
+    expect(seen.length).toBeGreaterThan(n)
+    expect(out.length).toBe(1)
+  })
+
   it('keeps the last data when the core is down, then recovers', async () => {
     const r = rig()
     await r.refresh()

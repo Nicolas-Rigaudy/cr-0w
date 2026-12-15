@@ -19,7 +19,7 @@ const probe = () => {
   const w = window
   w.__perf = { draws: 0, long: [], frames: [] }
   const proto = WebGL2RenderingContext.prototype
-  for (const k of ['drawArrays', 'drawElements']) {
+  for (const k of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) {
     const f = proto[k]
     proto[k] = function (...a) { w.__perf.draws++; return f.apply(this, a) }
   }
@@ -50,6 +50,8 @@ async function run(path, mode, nohead) {
   await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: true })
   await page.goto(base + path + (nohead ? '?nohead' : ''), { waitUntil: 'networkidle' })
   await page.bringToFront()
+  // The head loops read focus at mount; a headless page can mount before it gets focus.
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await page.waitForTimeout(1500)
   await page.evaluate(() => { const p = window.__perf; p.draws = 0; p.long = []; p.frames = [] })
   const c0 = await cpu(bcdp), a = await metric(cdp), t0 = Date.now()
