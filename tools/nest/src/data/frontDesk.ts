@@ -7,6 +7,16 @@ export type Thread = { kind: 'butler' } | { kind: 'supervisor' }
 
 export const threadKey = (t: Thread) => t.kind
 
+// The supervisor's display name: one place, so a rename is one line.
+export const SUPERVISOR_NAME = 'R4-VN'
+
+// Opens the chat pane on the supervisor thread (item_416): the thread pick and the rail listen.
+export const OPEN_SUPERVISOR = 'nest:supervisor'
+export function openSupervisor() {
+  try { localStorage.setItem('nest.thread', 'supervisor') } catch { /* storage off: the event still picks it */ }
+  dispatchEvent(new Event(OPEN_SUPERVISOR))
+}
+
 // The threads in sidebar order: CR-0W always first, the supervisor when the core has one.
 // Child sessions stay on the Desk, never in the chat.
 export function threadsOf(supervisor: boolean): Thread[] {

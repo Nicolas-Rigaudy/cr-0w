@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { liveChildren, supervisorStatus, type SupChild, type SupervisorView } from './supervisorCard'
+import type { Child } from '../motion/childLinks'
+import type { InboxItem } from './types'
+import type { WorkItem } from './work'
+import { liveChildren, supervisorStatus, supervisorViewOf, type SupChild, type SupervisorView } from './supervisorCard'
 
 const kid = (id: string, state: SupChild['state']): SupChild => ({ id, title: id, project: 'cr-0w', state, kind: 'run' })
 const view = (o: Partial<SupervisorView>): SupervisorView => ({ alive: true, ownerAsks: 0, children: [], fixes: [], ...o })
@@ -23,5 +26,33 @@ describe('supervisorStatus', () => {
   })
   it('lists live children only', () => {
     expect(liveChildren(view({ children: [kid('a', 'done'), kid('b', 'idle')] })).map((c) => c.id)).toEqual(['b'])
+  })
+})
+
+const unit = (o: Partial<WorkItem>): WorkItem => ({ id: 'x', kind: 'run', project: 'cr-0w', title: 't', state: 'working', source: { section: 'dispatch', ref: 'r' }, ...o })
+const row = (id: string, state: InboxItem['state']) => ({ id, state }) as InboxItem
+
+describe('supervisorViewOf', () => {
+  it('names children by their Desk unit and reads supervising 2 with no open ask', () => {
+    const children: Child[] = [
+      { id: 'run-1', kind: 'run', state: 'running' },
+      { id: 'ch-2', kind: 'session', launch_pid: 42, state: 'running' },
+      { id: 'run-3', kind: 'run', state: 'finished' },
+      { id: 'run-4', kind: 'run', live: false, state: 'running' },
+    ]
+    const work = [unit({ title: 'Desk strip', source: { section: 'dispatch', ref: 'run-1' } }),
+      unit({ kind: 'session', title: 'Lambda threads', project: 'lambda', state: 'needs', source: { section: 'sessions', ref: '42' } })]
+    const v = supervisorViewOf({ present: true, children, work, announced: [{ id: 'a1', question: 'q' }], inbox: [row('ask/a1', 'answered')] })
+    expect(v.children.map((c) => [c.title, c.project, c.state, c.kind])).toEqual([
+      ['Desk strip', 'cr-0w', 'working', 'run'], ['Lambda threads', 'lambda', 'needs', 'session'], ['run-3', '', 'done', 'run']])
+    expect(supervisorStatus(v)).toMatchObject({ state: 'supervising', line: 'supervising 2' })
+  })
+  it('counts only announced asks still open in the Inbox', () => {
+    const v = supervisorViewOf({ present: true, children: [], work: null, inbox: [row('ask/a1', 'open'), row('ask/zz', 'open')],
+      announced: [{ id: 'a1', question: 'q' }, { id: 'a1', question: 'q' }, { id: 'a2', question: 'q' }] })
+    expect(v.ownerAsks).toBe(1)
+  })
+  it('a thread error reads failed', () => {
+    expect(supervisorStatus(supervisorViewOf({ present: true, error: 'unreachable', children: [], work: null, announced: [], inbox: [] })).line).toBe('failed · unreachable')
   })
 })

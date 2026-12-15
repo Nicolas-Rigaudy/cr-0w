@@ -4,7 +4,7 @@
 > Status: In progress
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 30%
+> Progress: 70%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -61,3 +61,9 @@
   - Not done: the crow ask itself (the run may not post), the Desk wiring of the picked layout, the data feed (supervisor state, owner asks, fix log are not served yet; only the chat thread is), AC3 live check.
   - Next: hub posts the ask with one board per layout; then wire the pick into Desk.tsx and add a supervisor status endpoint.
 - 2026-12-15 Owner pick (ask af4543): option A, a small strip on the Desk. Detail (log, children, state like option C) goes in the chat pane where R4-VN lives. Option boards are shown in the Inbox, never as vault links. Next: a background run builds layout A plus the chat-pane detail, then drops B and C.
+- 2026-12-15 Run on branch `item-416-supervisor-card` (not merged): built pick A plus the chat-pane detail, dropped B and C.
+  - Desk: `SupervisorStrip` under the launcher (laptop) and under the header (phone): live droid, status line, up to four live children (a click opens the unit), Details opens the chat pane on the R4-VN thread (rail on laptop, sheet on phone).
+  - Chat pane: `SupervisorDetail` above the R4-VN thread: droid, status line, children, fix log, own scroll.
+  - Data: `supervisorViewOf` builds the view from the children registry named by Desk units and the asks Butler announced still open in the Inbox; a thread error reads failed. Tests: 733 pass, AC2 case covered.
+  - Removed: Lab boards for B and C, `sup-card-mockups.mjs`. Added `scripts/sup-strip-check.mjs` (fixtures, gundam dark, 8 checks pass). Shots: vault `CR-0W/Research/supervisor-card/build-A/`.
+  - Open: no core feed yet for the fix log or a usage limit (both stay empty). The gundam theme draws a hazard stripe and corner brackets around the strip; check whether the owner wants them off. AC3 live check needs a merge, a build and the deploy.

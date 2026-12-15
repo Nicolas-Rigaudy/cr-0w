@@ -20,6 +20,7 @@ import { enterSubmits, rowsOf } from '../ui/keys'
 import { Chat as AgentChat } from './Chat'
 import { Deck } from './Mrs'
 import { LAPTOP, useMedia } from '../ui/useMedia'
+import { PICK_UNIT, SupervisorStrip, useSupervisorView } from '../ui/SupervisorCard'
 import { KIND_LABEL, workOf, workWhen, type WorkItem } from '../data/work'
 import { KindIcon, TAG_LABEL, type RowAct } from '../ui/WorkList'
 import { stateClass } from '../ui/Glyph'
@@ -902,6 +903,20 @@ function Detail({ d, w, phone }: { d: D; w: WorkItem; phone?: boolean }) {
 }
 
 
+// The supervisor strip under the launcher (item_416, owner pick A); a child opens its unit.
+function SupStrip({ d }: { d: D }) {
+  const v = useSupervisorView(d.snap)
+  const pick = useRef((id: string) => { const w = d.work?.find((x) => x.id === id); if (w) d.choose(w) })
+  pick.current = (id: string) => { const w = d.work?.find((x) => x.id === id); if (w) d.choose(w) }
+  useEffect(() => {
+    const on = (e: Event) => pick.current((e as CustomEvent<string>).detail)
+    addEventListener(PICK_UNIT, on)
+    return () => removeEventListener(PICK_UNIT, on)
+  }, [])
+  if (!v) return null
+  return <SupervisorStrip v={v} pick={(id) => pick.current(id)} />
+}
+
 // ---- laptop ----
 function DeskLaptop({ d }: { d: D }) {
   const panes = useRef<HTMLDivElement>(null)
@@ -910,6 +925,7 @@ function DeskLaptop({ d }: { d: D }) {
       {/* No title bar: the nav pill names the page and each pane carries its count. */}
       <h1 className="sr-only">Desk</h1>
       <Launcher d={d} />
+      <SupStrip d={d} />
       <LastReply d={d} />
       <div className="mgrid">
         <div className="mpanes" ref={panes}>
@@ -935,6 +951,7 @@ function DeskPhone({ d }: { d: D }) {
   return (
     <div className="desk dk m-ph">
       <div className="mhead"><h1>Desk</h1><Summary p={d.panes} /></div>
+      <SupStrip d={d} />
       <div className="segs ptabs" role="tablist" aria-label="Panes">
         {PANE_IDS.map((id) => (
           <button type="button" role="tab" key={id} className={`seg${tab === id ? ' on' : ''}`} aria-selected={tab === id} onClick={() => d.setFocus(id)}>

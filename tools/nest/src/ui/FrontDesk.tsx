@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ButlerMsg } from '../data/butler'
 import { partialText } from '../data/conversation'
-import { agentLine, askButtons, threadKey, type Thread } from '../data/frontDesk'
+import { agentLine, askButtons, OPEN_SUPERVISOR, SUPERVISOR_NAME, threadKey, type Thread } from '../data/frontDesk'
 import { useButlerState } from '../data/useButler'
-import { useSource } from '../data/useData'
+import { useSource, type Snapshot } from '../data/useData'
 import type { InboxItem } from '../data/types'
 import { time } from '../format'
 import { Link } from '../router'
@@ -11,6 +11,7 @@ import { useDraft } from './draft'
 import { enterSubmits, rowsOf } from './keys'
 import { Reply } from './Reply'
 import { stickBottom } from './stickBottom'
+import { SupervisorDetail, useSupervisorView } from './SupervisorCard'
 
 // Butler is the front desk for the supervisor (item_415): the thread list, the supervisor thread
 // and the asks Butler announces once in its own chat.
@@ -25,11 +26,15 @@ export function useThreadPick(threads: Thread[]): [Thread, (t: Thread) => void] 
     try { localStorage.setItem(PICK_KEY, k) } catch { /* storage off: the pick lasts the visit */ }
     setKey(k)
   }
+  useEffect(() => {
+    const on = () => setKey('supervisor')
+    addEventListener(OPEN_SUPERVISOR, on)
+    return () => removeEventListener(OPEN_SUPERVISOR, on)
+  }, [])
   return [threads.find((t) => threadKey(t) === key) ?? threads[0], pick]
 }
 
-// The supervisor's display name: one place, so a rename is one line.
-export const SUPERVISOR_NAME = 'R4-VN'
+export { SUPERVISOR_NAME }
 const threadName = (t: Thread) => (t.kind === 'butler' ? 'CR-0W' : SUPERVISOR_NAME)
 
 // The thread list: CR-0W, then the supervisor. Child sessions live on the Desk.
@@ -149,13 +154,15 @@ function Composer({ draft, label, placeholder, send }: { draft: string; label: s
 }
 
 // The supervisor's own conversation: read it, reply in the owner's words.
-export function SupervisorThread() {
+export function SupervisorThread({ snap }: { snap: Snapshot }) {
   const src = useSource()
   const s = useButlerState(src.supervisor, 'supervisor')
+  const v = useSupervisorView(snap, s?.error)
   const log = useStick([s?.messages.length, s?.partial, s?.busy])
   if (!s) return null
   return (
     <>
+      {v && <SupervisorDetail v={v} />}
       <ol className="rl-log" ref={log} aria-live="polite">
         {!s.messages.length && !s.busy && <li className="rl-msg note">The supervisor has said nothing yet.</li>}
         {s.messages.map((m) => (m.role === 'you' ? <YouMsg key={m.seq} text={m.text} ts={m.ts} />
