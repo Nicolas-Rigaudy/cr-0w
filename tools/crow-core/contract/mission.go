@@ -140,6 +140,19 @@ type InboxItem struct {
 	Answered  *string  `json:"answered"`
 	// Compare is filled when the inbox is read, from a crow-compare spec among the artifacts.
 	Compare *Compare `json:"compare,omitempty"`
+	// Followup is set on a follow-up row (item_238): who it waits on, the due date, the source line.
+	Followup *Followup `json:"followup,omitempty"`
+}
+
+// Followup is what a follow-up row waits on, read from a pending source line.
+type Followup struct {
+	Who         string  `json:"who"`
+	Expected    *string `json:"expected"`
+	Due         *string `json:"due"`
+	OverdueDays *int    `json:"overdue_days"`
+	Since       string  `json:"since"`
+	Origin      string  `json:"origin"`
+	Answer      string  `json:"answer"`
 }
 
 // Compare is the first decision of a crow-compare spec: the options and scenarios of a design review.

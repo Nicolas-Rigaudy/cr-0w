@@ -123,6 +123,9 @@ func (env Env) Hide(ref, surface string) (contract.InboxItem, error) {
 		a, err := env.HideAfk(it.ID, surface)
 		return a.Decision.Row(), err
 	}
+	if it.Source == "followup" {
+		return it, settledBySource(it)
+	}
 	id := it.ID
 	ad := contract.ActionData{Action: "hide", Surface: surface, Item: &id}
 	if err := env.append(it.Mission, "owner", "action", env.Now().Format(time.RFC3339), ad); err != nil {

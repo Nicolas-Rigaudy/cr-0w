@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"io"
@@ -8,7 +9,9 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"text/tabwriter"
+	"time"
 
 	"crow-core/contract"
 	"crow-core/internal/brief"
@@ -26,6 +29,38 @@ func stopRun(engine string) func(string) error {
 			return fmt.Errorf("crow-runs stop: %v: %s", err, strings.TrimSpace(string(out)))
 		}
 		return nil
+	}
+}
+
+// followupTTL is how long the follow-up rows of crow-pending stay cached.
+const followupTTL = time.Minute
+
+// followups runs `crow-pending inbox` of the engine checkout (item_238), at most once per
+// followupTTL. The Open Threads note and the pending files are only read.
+func followups(engine string) func() ([]byte, error) {
+	if engine == "" {
+		return nil
+	}
+	var (
+		mu   sync.Mutex
+		at   time.Time
+		out  []byte
+		last error
+	)
+	return func() ([]byte, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		if !at.IsZero() && time.Since(at) < followupTTL {
+			return out, last
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		b, err := exec.CommandContext(ctx, filepath.Join(engine, "bin", "crow-pending"), "inbox").Output()
+		at, out, last = time.Now(), b, err
+		if err != nil {
+			out, last = nil, fmt.Errorf("crow-pending inbox: %w", err)
+		}
+		return out, last
 	}
 }
 
