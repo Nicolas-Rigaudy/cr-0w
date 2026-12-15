@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"crow-core/internal/butler"
 )
 
 func TestMCPLoop(t *testing.T) {
@@ -113,5 +115,44 @@ func TestPermissionPrompt(t *testing.T) {
 	}
 	if got := permissionPrompt(newCoreClient(filepath.Join(t.TempDir(), "none.sock")), "main", in("ls")); !strings.Contains(got, "could not ask the owner") {
 		t.Fatalf("core down %s", got)
+	}
+}
+
+// item_449: session_new names butler (or the supervisor) as the parent and passes the end state.
+func TestSessionNewParent(t *testing.T) {
+	sock := filepath.Join(t.TempDir(), "core.sock")
+	l, err := net.Listen("unix", sock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body map[string]any
+	srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body = nil
+		json.NewDecoder(r.Body).Decode(&body)
+		w.Write([]byte(`{"ok":true,"child":"h-20261215-120000-ab12"}`))
+	})}
+	go srv.Serve(l)
+	defer srv.Close()
+	var tool mcpTool
+	for _, x := range mcpTools() {
+		if x.Name == "session_new" {
+			tool = x
+		}
+	}
+	t.Setenv(butler.ConvEnv, "main")
+	c := newCoreClient(sock)
+	out, err := tool.call(c, map[string]any{"project": "demo", "prompt": "check", "end_state": "green"})
+	if err != nil || !strings.Contains(out, `"child":"h-20261215-120000-ab12"`) {
+		t.Fatalf("reply %s %v", out, err)
+	}
+	if body["parent"] != "butler" || body["end_state"] != "green" || body["prompt"] != "check" {
+		t.Fatalf("body %v", body)
+	}
+	t.Setenv(butler.ConvEnv, "supervisor")
+	if _, err := tool.call(c, map[string]any{"project": "demo"}); err != nil || body["parent"] != "supervisor" {
+		t.Fatalf("supervisor body %v %v", body, err)
+	}
+	if _, ok := body["end_state"]; ok {
+		t.Fatalf("empty end state sent %v", body)
 	}
 }

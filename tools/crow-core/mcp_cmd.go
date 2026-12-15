@@ -92,10 +92,18 @@ func mcpTools() []mcpTool {
 			call: func(c *coreClient, in map[string]any) (string, error) {
 				return c.post("/api/dispatch/"+url.PathEscape(arg(in, "run"))+"/stop", map[string]any{})
 			}},
-		{Name: "session_new", Description: "Open a live Claude session in a project, only when the owner asks for a session.",
-			InputSchema: obj([]string{"project"}, map[string]any{"project": strProp("registry project name"), "prompt": strProp("first message; optional")}),
+		{Name: "session_new", Description: "Open a live Claude session in a project, only when the owner asks for a session. It joins children: the reply's child is the id child_send takes.",
+			InputSchema: obj([]string{"project"}, map[string]any{"project": strProp("registry project name"), "prompt": strProp("first message; optional"),
+				"end_state": strProp("what done looks like; optional")}),
 			call: func(c *coreClient, in map[string]any) (string, error) {
-				return c.post("/api/sessions", map[string]any{"project": arg(in, "project"), "prompt": arg(in, "prompt")})
+				body := map[string]any{"project": arg(in, "project"), "prompt": arg(in, "prompt"), "parent": "butler"}
+				if os.Getenv(butler.ConvEnv) == "supervisor" {
+					body["parent"] = "supervisor"
+				}
+				if e := arg(in, "end_state"); e != "" {
+					body["end_state"] = e
+				}
+				return c.post("/api/sessions", body)
 			}},
 		{Name: "dispatch_run", Description: "Start a background run in a project, only when the owner asks for one. crow picks an allowed account.",
 			InputSchema: obj([]string{"project", "label", "prompt"}, map[string]any{"project": strProp("registry project name"), "label": strProp("short label"), "prompt": strProp("the run's task")}),

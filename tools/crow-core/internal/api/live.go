@@ -40,6 +40,8 @@ type LiveAction struct {
 	RunID   string `json:"run_id,omitempty"`
 	// Tmux names the detached tmux session a Nest start runs in (item_188).
 	Tmux string `json:"tmux,omitempty"`
+	// Child is the children registry id of a started session (item_449): child_send takes it.
+	Child string `json:"child,omitempty"`
 }
 
 // ActionLogName is the core action log, next to the missions root.
@@ -50,7 +52,14 @@ type NewSession struct {
 	Project string `json:"project"`
 	Account string `json:"account,omitempty"`
 	Prompt  string `json:"prompt,omitempty"`
+	// EndState is what done looks like, kept on the session's children entry (item_449).
+	EndState string `json:"end_state,omitempty"`
+	// Parent is the chat that opens the session: butler or supervisor through the MCP tool, else nest.
+	Parent string `json:"parent,omitempty"`
 }
+
+// sessionParents are the parents a start may name; anything else records nest.
+var sessionParents = map[string]bool{"nest": true, "butler": true, "supervisor": true}
 
 // Resume is the optional body of POST /api/sessions/{id}/resume. The cwd comes from the
 // session row; Account overrides the row's account.
@@ -441,6 +450,16 @@ func (s *Server) newSession(w http.ResponseWriter, r *http.Request) {
 	if b.Account != "" {
 		env = append(env, "CROW_ACCOUNT="+b.Account)
 	}
+	// The session joins the children registry (item_449) so child_send reaches it and the
+	// supervisor watches it: crow term registers it once the account is picked.
+	parent := strings.TrimSpace(b.Parent)
+	if !sessionParents[parent] {
+		parent = "nest"
+	}
+	env = append(env, "CROW_CHILD_PARENT="+parent)
+	if e := strings.TrimSpace(b.EndState); e != "" {
+		env = append(env, "CROW_CHILD_END="+e)
+	}
 	// A live session on an account never blocks a launch: auto picks the account with the
 	// most room, busy or not, and never asks. Only quota and policy refuse.
 	args := []string{"term", "--on-busy", "allow", b.Project}
@@ -725,6 +744,7 @@ type result struct {
 	RunID   string `json:"run_id"`
 	Account string `json:"account"`
 	Tmux    string `json:"tmux"`
+	Child   string `json:"child"`
 	Error   *struct {
 		Code    string `json:"code"`
 		Message string `json:"message"`
@@ -745,7 +765,7 @@ func (s *Server) runAction(w http.ResponseWriter, ev LiveAction, env []string, n
 	switch {
 	case parsed && res.OK:
 		ev.OK, ev.Code, ev.Message = true, 0, res.Message
-		ev.RunID, ev.Tmux = res.RunID, res.Tmux
+		ev.RunID, ev.Tmux, ev.Child = res.RunID, res.Tmux, res.Child
 		if ev.Account == "" {
 			ev.Account = res.Account
 		}

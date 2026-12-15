@@ -259,18 +259,29 @@ case "$cmd" in
             [[ "$on_busy" == ask && "$(python3 "$CROW_ENGINE/bin/crow_term.py" backend 2>/dev/null)" == headless ]] && on_busy=allow
             pick_account "$(project_scope "$1")"
             # Headless: a session that exits at once prints a JSON error line (exit status, last pane lines).
+            # A start from core (Nest, butler) joins the children registry (item_449), like a hand-off.
+            child_parent="${CROW_CHILD_PARENT:-}"; child_end="${CROW_CHILD_END:-}"; registered=""
+            unset CROW_CHILD_PARENT CROW_CHILD_END
+            if [[ -n "$child_parent" && -z "${CROW_CHILD_ID:-}" ]]; then
+              task=""; [[ "${2:-}" == --task ]] && task="${3:-}" || task="${2:-}"
+              if [[ -n "$child_end" && "${2:-}" != --task ]]; then set -- "$1" "${2:+$2$'\n\n'}End state: $child_end"; fi
+              CROW_CHILD_ID="$(CROW_PARENT="$child_parent" "$CROW_ENGINE/bin/crow-children" add --kind session --project "$1" \
+                  --task "${task:-live session}" --end-state "$child_end" --account "$CROW_ACCOUNT" --cwd "$dir" 2>/dev/null)" || CROW_CHILD_ID=""
+              registered="$CROW_CHILD_ID"
+            fi
             rc=0
             child_set=(); [[ -n "${CROW_CHILD_ID:-}" ]] && child_set=(--set CROW_CHILD_ID="$CROW_CHILD_ID")
             line=$(python3 "$CROW_ENGINE/bin/crow_term.py" open --title "crow · $1 · $CROW_ACCOUNT" --set CROW_ACCOUNT="$CROW_ACCOUNT" ${child_set[@]+"${child_set[@]}"} \
                    -- "$CROW_ENGINE/bin/crow" open ${model[@]+"${model[@]}"} --on-busy "$on_busy" "$@") || rc=$?
             if [[ $rc -ne 0 ]]; then
+              [[ -n "$registered" ]] && "$CROW_ENGINE/bin/crow-children" drop --id "$registered" >/dev/null 2>&1
               [[ "$line" == "{"* ]] && printf '%s\n' "$line"
               exit "$rc"
             elif [[ "$line" == "tmux "* ]]; then
-              # Headless backend (core, Nest): one JSON line naming the detached tmux session.
+              # Headless backend (core, Nest): one JSON line naming the detached tmux session and its child id.
               echo "crow: $1 started on $CROW_ACCOUNT in tmux session ${line#tmux }" >&2
-              jq -nc --arg p "$1" --arg a "$CROW_ACCOUNT" --arg t "${line#tmux }" \
-                '{ok: true, message: "started \($p) on \($a), running in Nest", account: $a, tmux: $t}'
+              jq -nc --arg p "$1" --arg a "$CROW_ACCOUNT" --arg t "${line#tmux }" --arg c "${CROW_CHILD_ID:-}" \
+                '{ok: true, message: "started \($p) on \($a), running in Nest", account: $a, tmux: $t} + (if $c == "" then {} else {child: $c} end)'
             elif [[ -n "$line" ]]; then
               echo "crow: no terminal backend (CROW_TERMINAL=kitty|tmux); run this in a new terminal:" >&2
               printf '%s\n' "$line"

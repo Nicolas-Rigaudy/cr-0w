@@ -18,7 +18,9 @@
     "ok": {"type": "boolean"},
     "code": {"enum": [0, 1, 2]},
     "message": {"type": "string"},
-    "run_id": {"type": "string"}
+    "run_id": {"type": "string"},
+    "tmux": {"type": "string"},
+    "child": {"type": "string"}
   },
   "allOf": [
     {"if": {"properties": {"ok": {"const": true}}}, "then": {"properties": {"code": {"const": 0}}}},

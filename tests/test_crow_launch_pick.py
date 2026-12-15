@@ -79,7 +79,8 @@ argv = sys.argv[1:]
 with open(os.environ["FAKE_LOG"], "a") as f:
     f.write(json.dumps({"argv": argv, "account": os.environ.get("CROW_ACCOUNT"),
                         "session": os.environ.get("CROW_SESSION_ACCOUNT"),
-                        "child": os.environ.get("CROW_CHILD_ID")}) + "\n")
+                        "child": os.environ.get("CROW_CHILD_ID"),
+                        "child_parent": os.environ.get("CROW_CHILD_PARENT")}) + "\n")
 state = json.load(open(os.environ["FAKE_STATE"]))
 if argv[:1] == ["status"]:
     print(json.dumps({"rows": state["rows"]}))
@@ -177,6 +178,45 @@ def test_handoff_records_a_child_and_passes_its_id(hub, fake):
         ("session", "demo", "main@4242", "fix it", "show the diff", "spare")
     (call,) = launches()
     assert call["child"] == kid["id"]
+
+
+# item_449 AC1: a session core starts (Nest, butler's session_new) joins the registry like a hand-off:
+# parent from core, the prompt as task, the end state, the picked account and the child id in the session.
+def test_term_from_core_records_a_child(hub, fake):
+    env, set_state, launches = fake
+    set_state([row("main"), row("spare")], busy={"main"})
+    r = run(hub, "crow", "term", "demo", "check the build",
+            env={**env, "CROW_CHILD_PARENT": "butler", "CROW_CHILD_END": "build green"})
+    assert r.returncode == 0, r.stderr
+    (kid,) = json.loads((hub[0] / "local/state/children.json").read_text())["children"].values()
+    assert (kid["kind"], kid["project"], kid["parent"], kid["task"], kid["end_state"], kid["account"], kid["live"]) == \
+        ("session", "demo", "butler", "check the build", "build green", "spare", True)
+    assert kid["cwd"].endswith("/repo")
+    (call,) = launches()
+    assert call["child"] == kid["id"] and call["child_parent"] is None
+    assert call["argv"][-2:] == ["--prompt", "check the build\n\nEnd state: build green"]
+
+
+def test_term_from_core_with_a_task_keeps_its_end_state_flag(hub, fake):
+    env, set_state, launches = fake
+    set_state([row("main")])
+    r = run(hub, "crow", "term", "demo", "--task", "fix it", "--end-state", "tests pass",
+            env={**env, "CROW_CHILD_PARENT": "nest"})
+    assert r.returncode == 0, r.stderr
+    (kid,) = json.loads((hub[0] / "local/state/children.json").read_text())["children"].values()
+    assert (kid["parent"], kid["task"]) == ("nest", "fix it")
+    (call,) = launches()
+    assert call["child"] == kid["id"] and call["argv"][call["argv"].index("--task") + 1] == "fix it"
+
+
+def test_term_from_a_terminal_records_no_child(hub, fake):
+    env, set_state, launches = fake
+    set_state([row("main")])
+    r = run(hub, "crow", "term", "demo", "hello", env=env)
+    assert r.returncode == 0, r.stderr
+    assert not (hub[0] / "local/state/children.json").exists()
+    (call,) = launches()
+    assert call["child"] is None
 
 
 # item_413 AC4: a hand-off on an account past 75% of its 5h window, or with two live children, queues.
