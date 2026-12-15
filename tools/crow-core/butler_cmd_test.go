@@ -81,9 +81,9 @@ func TestButlerRunsAsHubSession(t *testing.T) {
 
 // The butler's shell finds the cdx accounts without an `env HOME=` prefix (04/12 bug).
 func TestButlerRealHomeEnvPinsCdx(t *testing.T) {
-	env := strings.Join(butlerRealHomeEnv("/home/owner"), " ")
-	for _, want := range []string{"CDX_HOME=/home/owner/.cdx", "GLAB_CONFIG_DIR=/home/owner/.config/glab-cli",
-		"GH_CONFIG_DIR=/home/owner/.config/gh"} {
+	env := strings.Join(butlerRealHomeEnv("/home/user"), " ")
+	for _, want := range []string{"CDX_HOME=/home/user/.cdx", "GLAB_CONFIG_DIR=/home/user/.config/glab-cli",
+		"GH_CONFIG_DIR=/home/user/.config/gh"} {
 		if !strings.Contains(env, want) {
 			t.Fatalf("env misses %s: %s", want, env)
 		}

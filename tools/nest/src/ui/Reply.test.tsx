@@ -42,21 +42,21 @@ describe('shared Reply (item_287)', () => {
   })
 
   it('shows a vault image as a thumbnail through the owner-only route, a non-image path stays text (item_356)', () => {
-    const v = '/home/owner/vault/CR-0W/Research/a b.png'
-    const md = `Render:\n\n![Agenda](${v})\n\n/home/owner/vault/notes.md`
+    const v = '/home/user/vault/CR-0W/Research/a b.png'
+    const md = `Render:\n\n![Agenda](${v})\n\n/home/user/vault/notes.md`
     const src = { ...fixtureSource(), imageUrl: (p: string) => `/api/image?path=${encodeURIComponent(p)}` }
     const html = renderToStaticMarkup(<DataContext.Provider value={src}><Reply text={md} /></DataContext.Provider>)
     expect(html).toContain('<button type="button" class="rimg"')
     expect(html).toContain(`src="/api/image?path=${encodeURIComponent(v).replace(/&/g, '&amp;')}"`)
     expect(html).toContain('alt="Agenda"')
-    expect(html).toContain('<p>/home/owner/vault/notes.md</p>')
+    expect(html).toContain('<p>/home/user/vault/notes.md</p>')
     const bare = renderToStaticMarkup(<DataContext.Provider value={src}><Reply text={v} /></DataContext.Provider>)
     expect(bare).toContain('class="rimg-n">a b.png</span>')
   })
 
   it('falls back to the path as text when no image route exists', () => {
-    const html = renderToStaticMarkup(<Reply text={'/home/owner/x.png'} />)
-    expect(html).toContain('<p class="rimg-gone"><code>/home/owner/x.png</code>')
+    const html = renderToStaticMarkup(<Reply text={'/home/user/x.png'} />)
+    expect(html).toContain('<p class="rimg-gone"><code>/home/user/x.png</code>')
     expect(html).not.toContain('<img')
   })
 })

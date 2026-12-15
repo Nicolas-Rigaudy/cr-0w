@@ -139,11 +139,11 @@
     ],
     "blocking": false,
     "artifacts": [
-      "/home/owner/.local/state/crow/asks/20261204-home-hero/01-hero-A.png",
-      "/home/owner/.local/state/crow/asks/20261204-home-hero/02-hero-B.png",
-      "/home/owner/.local/state/crow/asks/20261204-home-hero/03-hero-C.png",
-      "/home/owner/.local/state/crow/asks/20261204-home-hero/04-hero-D.png",
-      "/home/owner/.local/state/crow/asks/20261204-home-hero/brief.md"
+      "/home/user/.local/state/crow/asks/20261204-home-hero/01-hero-A.png",
+      "/home/user/.local/state/crow/asks/20261204-home-hero/02-hero-B.png",
+      "/home/user/.local/state/crow/asks/20261204-home-hero/03-hero-C.png",
+      "/home/user/.local/state/crow/asks/20261204-home-hero/04-hero-D.png",
+      "/home/user/.local/state/crow/asks/20261204-home-hero/brief.md"
     ],
     "state": "open",
     "created": "2026-11-09T16:20:00+01:00",
@@ -162,8 +162,8 @@
     ],
     "blocking": false,
     "artifacts": [
-      "/home/owner/.local/state/crow/asks/20261109-now-block/01-strip.png",
-      "/home/owner/.local/state/crow/asks/20261109-now-block/02-now-block.png"
+      "/home/user/.local/state/crow/asks/20261109-now-block/01-strip.png",
+      "/home/user/.local/state/crow/asks/20261109-now-block/02-now-block.png"
     ],
     "state": "open",
     "created": "2026-11-09T15:40:00+01:00",
@@ -182,8 +182,8 @@
     ],
     "blocking": false,
     "artifacts": [
-      "/home/owner/.local/state/crow/asks/20261109-rail-density/01-compact.png",
-      "/home/owner/.local/state/crow/asks/20261109-rail-density/02-labelled.png"
+      "/home/user/.local/state/crow/asks/20261109-rail-density/01-compact.png",
+      "/home/user/.local/state/crow/asks/20261109-rail-density/02-labelled.png"
     ],
     "state": "answered",
     "created": "2026-11-09T11:02:00+01:00",
@@ -202,7 +202,7 @@
     ],
     "blocking": false,
     "artifacts": [
-      "/home/owner/.local/state/crow/asks/20261204-weekly-slide/01-weekly-w49.png"
+      "/home/user/.local/state/crow/asks/20261204-weekly-slide/01-weekly-w49.png"
     ],
     "state": "open",
     "created": "2026-11-09T16:25:00+01:00",
@@ -221,7 +221,7 @@
     ],
     "blocking": false,
     "artifacts": [
-      "/home/owner/.local/state/crow/asks/20261204-plan-doc/01-plan.md"
+      "/home/user/.local/state/crow/asks/20261204-plan-doc/01-plan.md"
     ],
     "state": "open",
     "created": "2026-11-09T16:30:00+01:00",

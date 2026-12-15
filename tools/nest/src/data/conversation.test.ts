@@ -26,7 +26,7 @@ describe('blocksOf', () => {
 })
 
 describe('images in a reply (item_356)', () => {
-  const v = '/home/owner/vault/CR-0W/Research/x.png'
+  const v = '/home/user/vault/CR-0W/Research/x.png'
   it('reads a Markdown image, a bare path and a path in backticks as one image part', () => {
     expect(partsOf(`![Agenda](${v})`)).toEqual([{ t: 'img', alt: 'Agenda', path: v }])
     expect(partsOf(v)).toEqual([{ t: 'img', alt: '', path: v }])
@@ -37,9 +37,9 @@ describe('images in a reply (item_356)', () => {
     expect(partsOf(`Render:\n${v}\nDone`).map((p) => p.t)).toEqual(['p', 'img', 'p'])
   })
   it('leaves a non-image path, a relative path, a .. path and inline mentions as text', () => {
-    for (const line of ['/home/owner/vault/notes.md', 'Research/x.png', '/home/owner/../etc/x.png', `see ${v} here`, 'https://x.test/a.png'])
+    for (const line of ['/home/user/vault/notes.md', 'Research/x.png', '/home/user/../etc/x.png', `see ${v} here`, 'https://x.test/a.png'])
       expect(imageOf(line), line).toBeNull()
-    expect(partsOf('/home/owner/vault/notes.md')).toEqual([{ t: 'p', text: '/home/owner/vault/notes.md' }])
+    expect(partsOf('/home/user/vault/notes.md')).toEqual([{ t: 'p', text: '/home/user/vault/notes.md' }])
   })
 })
 

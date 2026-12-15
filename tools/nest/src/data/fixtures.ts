@@ -415,7 +415,7 @@ export const CHAT: Entry[] = [
   { at: at('16:01'), id: 'e3', role: 'user', text: 'show me how it looks in nest' },
   ...['Bash', 'Read', 'Edit', 'Bash', 'Read', 'Edit', 'Bash', 'Read', 'Edit'].flatMap((n, i) => tool(`u${i}`, '16:02', n)),
   { at: at('16:06'), id: 'e4', role: 'assistant', text: 'Agenda modern is updated: reminder card, +38 -6.\n\n| Screen | State | Diff | Theme | Notes |\n|---|---|--:|---|---|\n| Agenda | **built** | +38 -6 | modern | reminder card, next meeting pinned at the top of the day column |\n| Reports | open | 0 | modern | waits for the Agenda publish |\n\nPublish now or continue with Reports?' },
-  { at: at('16:08'), id: 'e5', role: 'assistant', text: 'Render of the new card, laptop and phone:\n\n![Agenda laptop](/home/owner/vault/CR-0W/Research/agenda/agenda-laptop-dark.png)\n`/home/owner/vault/CR-0W/Research/agenda/agenda-phone-dark.png`\n\nNotes in /home/owner/vault/CR-0W/Research/agenda/notes.md' },
+  { at: at('16:08'), id: 'e5', role: 'assistant', text: 'Render of the new card, laptop and phone:\n\n![Agenda laptop](/home/user/vault/CR-0W/Research/agenda/agenda-laptop-dark.png)\n`/home/user/vault/CR-0W/Research/agenda/agenda-phone-dark.png`\n\nNotes in /home/user/vault/CR-0W/Research/agenda/notes.md' },
 ]
 
 // Pages over one in-memory list per target: the cursor is the count already read.
