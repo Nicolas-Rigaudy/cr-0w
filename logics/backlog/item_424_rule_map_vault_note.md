@@ -9,7 +9,7 @@
 > Theme: workflow
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
 > Owner: cdx-run
-> Indicators reviewed: 2026-12-15 22:51:57
+> Indicators reviewed: 2026-12-16 00:29:35
 
 # AI Context
 - Summary: Rule map: every hub rule, where it is enforced and who receives it.
@@ -63,5 +63,3 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-15T21:51:40.215437+00:00 | cdx | 9c030445e3ee4b9ba3f5ead025bce5c1 | item-424-rule-map | running |  |  |
-
-- 2026-12-16: branch landed on main (batch A merge, pushed). Stays open for the remaining acceptance checks.

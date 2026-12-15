@@ -8,6 +8,7 @@
 > Complexity: Medium
 > Theme: workflow
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-16 00:29:34
 
 # AI Context
 - Summary: Model per role in routing, then measured.
@@ -67,6 +68,3 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-15T21:41:47.144360+00:00 | cdx | 4d21f3718a504d529604020018f3adf0 | item-434-model-per-role | running |  |  |
-
-
-- 2026-12-16: branch landed on main (batch A merge, pushed). Stays open for the remaining acceptance checks.

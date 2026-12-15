@@ -8,6 +8,7 @@
 > Complexity: low
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-16 00:29:33
 
 # AI Context
 - Summary: live MR feed lacks pipeline jobs, so the Pipeline tab is always empty and needs-you rows cannot name the failed job.
@@ -72,5 +73,3 @@
 
 - 2026-12-15 lane c: skipped. Spans crow-mrs live forge fetches (work repos), GitHub merge pipelines for cr-0w, desk rows and a tailnet live check. Too wide for one lane run; split into (a) per-MR jobs and reason label, (b) merge pipelines.
 - Owner OK 2026-12-15 (decision session): split in two. Slice (a) per-MR failed job and reason label: item_455. Slice (b) main-branch pipelines: item_456. This item closes when both land.
-
-- 2026-12-16: branch landed on main (batch A merge, pushed). Stays open for the remaining acceptance checks.

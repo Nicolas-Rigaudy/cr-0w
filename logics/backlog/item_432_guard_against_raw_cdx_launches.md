@@ -8,6 +8,7 @@
 > Complexity: Medium
 > Theme: workflow
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-16 00:29:34
 
 # AI Context
 - Summary: Guard against raw cdx launches from crow sessions.
@@ -62,6 +63,3 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-15T21:24:03.972660+00:00 | cdx | 07ffdd3acd0c4877822ff48bf16f6efd | item-432-raw-cdx-guard | running |  |  |
-
-
-- 2026-12-16: branch landed on main (batch A merge, pushed). Stays open for the remaining acceptance checks.

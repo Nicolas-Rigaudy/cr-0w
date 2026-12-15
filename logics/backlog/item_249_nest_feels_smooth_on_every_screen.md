@@ -8,7 +8,7 @@
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
-> Indicators reviewed: 2026-12-15 23:30:00
+> Indicators reviewed: 2026-12-16 00:29:34
 
 # AI Context
 - Summary: Measure and fix the lag on the laptop Desk and other screens, not only the Home hologram.
@@ -131,5 +131,3 @@ Idle Desk, `npm run perf -- 15 /desk`, two runs after motion D:
 
 # Audit 2026-12-08
 - Progress set to 40%. Built: Doc Measurements 2026-11-25 (AC1), c4c4fb0 Ops hatch fix, 9c9bf87 hero pauses when unseen; idle Desk 0.2-2.2% main thread. Left: AC3 poll-unchanged render test not started; head idle motion D picked 66058d5 but not built
-
-- 2026-12-16: branch landed on main (batch A merge, pushed). Stays open for the remaining acceptance checks.
