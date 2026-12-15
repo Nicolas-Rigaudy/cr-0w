@@ -1,13 +1,15 @@
 ## item_448_background_runs_and_supervisor_act_freely_except_risky - Background runs and the supervisor do usual work alone, ask only on risky actions
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 80
 > Confidence: 70
-> Progress: 0%
+> Progress: 70%
 > Complexity: medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Owner: afk run (branch afk-risky)
+> Indicators reviewed: 2026-12-15 12:36:59
 
 # AI Context
 - Summary: background runs (every kind) and the supervisor (R4-VN) run like a normal session: reads, edits, builds, tests, commits on a branch and hub scripts need no allowlist entry. Only risky actions stay blocked or asked.
@@ -49,8 +51,10 @@
 
 # Notes
 - 2026-12-14: written from the owner's channel order after the butler fix (d103da0). Build in a fresh session.
+- 2026-12-15: built on branch `afk-risky` (not on main yet). One list in `share/risky-actions.json`, read by `bin/crow_risky.py` (runs, `crow-run-guard`, `crow-supervisor-guard`, `crow_approval`) and by crow-core (`riskyDeny`). Free kinds (task, mech, retro, oneshot on Claude) dispatch with `--permission full`; the supervisor runs in bypass mode. AC4 covered by `tests/test_crow_risky.py`, `tests/test_crow_supervisor_guard.py` and `supervisor_cmd_test.go`. Runbooks updated. Open: haiku probes for AC1-AC3, the memory note (AC5), a core restart, landing on main.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-15T11:37:08.604133+00:00 | afk | afk-risky | Branch afk-risky | succeeded |  | AC4 and runbooks done (dfa2e7c, 5199fc6, d4b5b22). Open: haiku probes AC1-AC3, memory note, core restart, landing on main. |
 
