@@ -66,7 +66,7 @@ def test_crow_signal_appends_a_line(tmp_path):
     env = {**os.environ, "CDX_SIGNAL_FILE": str(f)}
     subprocess.run([str(BIN / "crow-signal"), "question", "keep  the\nflag?"], env=env, check=True, capture_output=True)
     assert json.loads(f.read_text()) == {"level": "question", "text": "keep the flag?"}
-    bad = subprocess.run([str(BIN / "crow-signal"), "info", "x"], env=env, capture_output=True)
+    bad = subprocess.run([str(BIN / "crow-signal"), "info", "x"], env=env, capture_output=True, check=False)
     assert bad.returncode != 0
 
 

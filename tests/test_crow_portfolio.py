@@ -4,7 +4,7 @@ import json
 
 import pytest
 from conftest import BIN, run
-from test_script_contract import module, out_of, registered
+from test_script_contract import env, module, out_of, registered  # noqa: F401, F811
 
 NOW = dt.datetime(2026, 1, 10, 9, tzinfo=dt.UTC)
 

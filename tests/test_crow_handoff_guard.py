@@ -5,7 +5,7 @@ import json
 import os
 
 from conftest import run
-from test_crow_launch_pick import row
+from test_crow_launch_pick import fake, row  # noqa: F401, F811  (fixture)
 
 # Stands in for cdx: reports whether the profile's handoff lock was free when it started, writes its channel
 # file like cdx does, then waits for the guard to let the lock go.

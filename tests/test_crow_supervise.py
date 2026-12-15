@@ -293,7 +293,7 @@ def test_same_cause_twice_asks_the_owner_once(world):
     bwrap = "bwrap: uid map failed"
     assert cs.fix_run("run-cccc3333", state=world.st, home=world.home, run=RetryRunner(), report=bwrap)[0] == 0
     r = RetryRunner()
-    rc, out = cs.fix_run("run-dddd4444", state=world.st, home=world.home, run=r, report=bwrap)
+    rc, _out = cs.fix_run("run-dddd4444", state=world.st, home=world.home, run=r, report=bwrap)
     assert rc == cs.CAPPED_EXIT and r.retries() == []
     (post,) = [c for c, _ in r.calls if "post" in c]
     assert post[post.index("--child") + 1] == "run-dddd4444" and "--session" not in post

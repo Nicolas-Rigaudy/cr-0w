@@ -64,7 +64,7 @@ def test_stale_top_account_is_refreshed_before_the_pick():
     def fetch(mode):
         calls.append(mode)
         return {"main": row("main", 85), "spare": row("spare", 40)}, 600
-    rows, limit = crow_lib.refresh_stale(rows, ["main", "spare"], fetch=fetch)
+    rows, _limit = crow_lib.refresh_stale(rows, ["main", "spare"], fetch=fetch)
     assert calls == ["fresh"] and rows["main"]["crow_refreshed"] and "crow_refreshed" not in rows["spare"]
     p = pick(rows)
     assert (p["account"], p["room"], p["quota_note"]) == ("main", 85, "quota refreshed before the pick")

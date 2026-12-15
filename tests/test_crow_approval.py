@@ -189,7 +189,7 @@ def test_rule_is_in_every_dispatch_and_start_prompt():
 
 
 def test_rule_is_in_the_handoff_note(hub, tmp_path):
-    home, work = hub_with_registry(hub, tmp_path)
+    _home, _work = hub_with_registry(hub, tmp_path)
     r = run(hub, "crow-project", "handoff", "backend", "--task", "t", "--end-state", "e")
     assert r.returncode == 0, r.stderr
     assert f"- {ca.RULE}" in r.stdout

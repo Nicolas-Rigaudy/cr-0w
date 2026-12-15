@@ -484,7 +484,7 @@ def test_owner_send_carries_no_label_and_dry_run_sends_nothing(tmp_path, monkeyp
 
 def test_send_falls_back_to_keystrokes_without_remote_control(tmp_path, monkeypatch):
     cf = load_focus()
-    script, log = fake_cdx(tmp_path, status_ok=False)
+    script, _log = fake_cdx(tmp_path, status_ok=False)
     monkeypatch.setenv("CROW_CDX", str(script))
     typed = []
     monkeypatch.setattr(cf.crow_term, "send", lambda *a: typed.append(a) or True)

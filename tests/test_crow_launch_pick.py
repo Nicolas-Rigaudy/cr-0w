@@ -242,7 +242,7 @@ def test_handoff_on_a_full_account_queues(hub, fake, left5, live):
 
 
 def test_a_failed_handoff_leaves_no_child(hub, fake):
-    env, set_state, launches = fake
+    env, set_state, _launches = fake
     set_state([row("main", 0), row("spare", 0), row("shared", 80)])
     r = run(hub, "crow", "handoff", "demo", "--task", "fix it", "--end-state", "show the diff", env=env)
     assert r.returncode == 1

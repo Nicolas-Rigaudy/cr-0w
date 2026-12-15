@@ -48,7 +48,7 @@ def test_write_reaches_every_profile_and_keeps_owner_text(tmp_path, monkeypatch)
     local = (team / "CLAUDE.local.md").read_text()
     assert "[CD-xxx] type(scope): summary" in local
     assert "CLAUDE.local.md" in (team / ".git" / "info" / "exclude").read_text().splitlines()
-    assert subprocess.run(["git", "-C", str(team), "status", "--porcelain"], capture_output=True,
+    assert subprocess.run(["git", "-C", str(team), "status", "--porcelain"], capture_output=True, check=False,
                           text=True).stdout == ""
 
 

@@ -3,6 +3,7 @@ import importlib.machinery
 import importlib.util
 import json
 import os
+import pathlib
 import sys
 import types
 
@@ -253,7 +254,7 @@ def test_a_full_account_queues_the_dispatch(fake, capsys, monkeypatch, live, pct
     (q,) = cr.crow_children.queued(st)
     assert q["id"] == out["queue_id"] and q["account"] == "acct"
     kept = q["argv"][q["argv"].index("--prompt-file") + 1]
-    assert kept != str(brief) and open(kept).read() == "# Task\n"
+    assert kept != str(brief) and pathlib.Path(kept).read_text() == "# Task\n"
     # A drain re-run that is still refused stays queued.
     monkeypatch.setenv("CROW_LAUNCH_QUEUED", q["id"])
     with pytest.raises(SystemExit) as e:
@@ -295,10 +296,10 @@ def test_a_shared_checkout_run_is_refused_a_commit(tmp_path):
     os.symlink(BIN / "crow-precommit-check", repo / ".git" / "hooks" / "pre-commit")
     (repo / "f").write_text("x\n")
     subprocess.run(["git", "-C", str(repo), "add", "f"], check=True)
-    r = subprocess.run(["git", "-C", str(repo), "commit", "-qm", "new[TXT]: f"], capture_output=True, text=True,
+    r = subprocess.run(["git", "-C", str(repo), "commit", "-qm", "new[TXT]: f"], capture_output=True, text=True, check=False,
                        env={**env, crow_lib.SHARED_ENV: "1"})
     assert r.returncode != 0 and "shares the checkout" in r.stderr
-    r = subprocess.run(["git", "-C", str(repo), "commit", "-qm", "new[TXT]: f"], capture_output=True, text=True,
+    r = subprocess.run(["git", "-C", str(repo), "commit", "-qm", "new[TXT]: f"], capture_output=True, text=True, check=False,
                        env={k: v for k, v in env.items() if k != crow_lib.SHARED_ENV})
     assert r.returncode == 0, r.stderr
 

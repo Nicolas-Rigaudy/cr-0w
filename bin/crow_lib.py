@@ -1118,7 +1118,7 @@ def transcript_tokens(path):
     path = str(path)
     for fpath in [path] + sorted(glob.glob(os.path.join(path[:-6], "subagents", "*.jsonl"))):
         try:
-            fh = open(fpath, encoding="utf-8", errors="replace")
+            fh = open(fpath, encoding="utf-8", errors="replace")  # noqa: SIM115 - closed by the with-block just below
         except OSError:
             continue
         with fh:
@@ -1886,7 +1886,7 @@ def unlanded(repo, ref=""):
     With ref, only branches whose name or unlanded commit messages name it. Work done there is not done until
     it lands: a second session on the same item would build it again."""
     def g(*args):
-        r = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, timeout=15)
+        r = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, timeout=15, check=False)
         return r.stdout if r.returncode == 0 else ""
     base = g("symbolic-ref", "--short", "refs/remotes/origin/HEAD").strip()
     base = base or next((b for b in ("main", "master") if g("rev-parse", "--verify", "-q", b).strip()), "")

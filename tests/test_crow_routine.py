@@ -109,7 +109,7 @@ def test_add_writes_marked_units_and_definition(hub, tmp_path):
 
 
 def test_rm_refuses_foreign_units_and_removes_its_own(hub, tmp_path):
-    env, log, units = _sched_stubs(tmp_path)
+    env, _log, units = _sched_stubs(tmp_path)
     _routine(hub, env, "add", "probe", "--every", "10m", "--", "/bin/true")
     assert "OnUnitActiveSec=600s" in (units / "crow-probe.timer").read_text()
     (units / "crow-other.timer").write_text("[Timer]\nOnCalendar=daily\n")

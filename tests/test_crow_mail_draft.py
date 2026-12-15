@@ -211,7 +211,7 @@ class FakeGraph:
         method, url = req.get_method(), req.full_url
         data = json.loads(req.data) if req.data else None
         self.calls.append((method, url.split("/v1.0")[1], data))
-        if method == "POST" and (url.endswith("/createReplyAll") or url.endswith("/createForward")):
+        if method == "POST" and (url.endswith(("/createReplyAll", "/createForward"))):
             value = {"id": "D1", "body": {"content": self.body}}
         elif method == "PATCH":
             self.body = data["body"]["content"]
