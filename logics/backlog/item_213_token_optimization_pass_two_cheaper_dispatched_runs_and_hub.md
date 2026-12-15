@@ -1,13 +1,14 @@
 ## item_213_token_optimization_pass_two_cheaper_dispatched_runs_and_hub - Token optimization pass two: cheaper dispatched runs and hub
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Done
+> Status: Ready
 > Understanding: 95%
 > Confidence: 85%
 > Progress: 100%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-15 23:09:08
 
 # AI Context
 - Summary: Cut tokens per dispatched run and in the hub, from the 2026-11-16 morning measurements.
@@ -71,6 +72,7 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-15T22:08:32.363833+00:00 | cdx | c8a8148948504875aa3a5437bbccfe1f | item-213-remeasure | running |  |  |
 
 # Audit 2026-12-08
 - Progress set to 65%. Built: c4c62a4 (mech kind Sonnet, call_cap footer, run token line in crow-runs:685); runbooks/dispatch-background-runs.md rules 4-7; dabc1a8 interim measure. Left: AC4 (--context day trim before/after) and AC5 (40% fewer tokens) not met
@@ -80,3 +82,14 @@
 - `--days 7`: 10760 turns, 906.0M, $522.62, Opus 98.8%. Per turn: 84k.
 - Baseline 2026-11-16: 92.4M (turn count not recorded). The day volume is not comparable: work grew, so AC5 (40% fewer per day) cannot be proven or refuted.
 - Run start context median 31k (51 runs), hub start median 44k (38 sessions). 93% of Opus spend is turns at 50-150k context: long sessions, not start size, drive the cost.
+
+# Re-measure 2026-12-15
+Branch `item-213-remeasure`, Ready to land (Done once on main). `bin/crow-cost-audit`, same method, read only.
+| Figure | Baseline | 2026-12-15 |
+| --- | --- | --- |
+| Context per turn, 7d | 84k (to 2026-12-08) | 78k (10791 turns, 844.0M, $472.96) |
+| Context per turn, 14d | not recorded | 81k (21803 turns, 1773.1M, $1009.21) |
+| Run start context median | 28k (7 runs, 2026-11-16) | 32k (145 runs, 14d) |
+| Hub start context median | 55k (2026-11-16) | 44k (62 sessions, 14d) |
+- Per turn is down 7% (84k to 78k). Run start is up 4k since 2026-11-16 (more skills and hooks in the listing).
+- 14d split: Opus 97.7% of cost, 65.8% in the 50-100k bucket, 23.9% in 100-150k. 0 turns past 150k.

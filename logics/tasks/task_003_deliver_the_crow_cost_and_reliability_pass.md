@@ -4,11 +4,11 @@
 > Status: Ready
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 85%
+> Progress: 90%
 > Complexity: Medium
 > Theme: Implementation delivery
 > Reminder: Update status/understanding/confidence/progress and linked request/backlog references when you edit this doc.
-> Indicators reviewed: 2026-11-04 11:33:22
+> Indicators reviewed: 2026-12-15 23:09:09
 
 # AI Context
 - Summary: Delivery order for req_008: account choice, context cap, run failover, retro batch, gather script, start context, then re-measure.
@@ -26,7 +26,7 @@
 - [ ] 4. 4. Weekday retro batch, then remove the SessionEnd hook.
 - [ ] 5. 5. Gather script for brief, daily and weekly.
 - [ ] 7. 7. Trim start context and fix per-model usage.
-- [ ] 8. 8. Re-measure 14-day spend with `bin/crow-cost-audit` (runbooks/cost-audit.md) and record it next to the baseline.
+- [x] 8. 8. Re-measure 14-day spend with `bin/crow-cost-audit` (runbooks/cost-audit.md) and record it next to the baseline.
 - [ ] ADR 009 checkpoint: update affected Logics docs during each meaningful wave and leave the repo commit-ready.
 - [ ] Keep commit creation under operator control; do not force one commit per micro-step.
 - [ ] GATE: do not close until lint, audit, and scaffold validation pass.
@@ -70,4 +70,12 @@
 - item_027: crow open/term/handoff pick a free allowed account with quota left; default kept while it has room; inherited CROW_ACCOUNT of the calling session ignored; handoff passes --task/--end-state to cdx (owner kept it, 2026-11-04).
 
 # Audit 2026-12-08
-- Progress set to 85%. Built: items 023,024,025,027,028 Done, 026 Obsolete, 029 In progress; 54c8e6f item_027; 7310741 failover+retro kind. Left: progress 15% stale; item_029 trim start context open; step 8 re-measure open
+- Progress set to 85%. Built: items 023,024,025,027,028 Done, 026 Obsolete, 029 In progress; 54c8e6f item_027; 7310741 failover+retro kind. Left: progress was 15% (fixed to 85% then); item_029 trim start context open; step 8 re-measure open
+
+# Re-measure 2026-12-15 (step 8)
+Branch `item-213-remeasure`, Ready to land (closes with item_213 once on main). `bin/crow-cost-audit --days 14` and `--days 7`.
+| Figure | Baseline | 2026-12-15 |
+| --- | --- | --- |
+| Context per turn, 7d | 84k (to 2026-12-08) | 78k |
+| Context per turn, 14d | not recorded | 81k (21803 turns, $1009.21) |
+| Run start context median | 28k (2026-11-16) | 32k (145 runs) |
