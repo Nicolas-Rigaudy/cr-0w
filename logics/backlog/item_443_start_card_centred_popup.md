@@ -50,3 +50,4 @@
 
 # Notes
 - Dependencies: None.
+- Skipped by the lane-d run 2026-12-15. Core has no API for the When choices (next free slot, tonight AFK, every day, autopilot) or their expected start, so the card needs core scheduling work beyond this item. It also overlaps the confirm sheet rework, which waits on an owner design pick. Next: split a core item for scheduled starts with expected times, then build the card.

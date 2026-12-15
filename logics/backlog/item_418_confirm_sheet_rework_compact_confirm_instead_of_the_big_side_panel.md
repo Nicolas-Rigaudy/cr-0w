@@ -61,4 +61,4 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-
+- Skipped by the lane-d run 2026-12-15. AC1 needs an owner-approved keep/drop table and AC2 an owner pick from mock boards. No run can make that call.

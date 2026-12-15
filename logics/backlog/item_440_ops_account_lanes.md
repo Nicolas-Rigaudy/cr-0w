@@ -1,10 +1,10 @@
 ## item_440_ops_account_lanes - Ops account lanes with held work on them
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 85%
 > Confidence: 80%
-> Progress: 0%
+> Progress: 100%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -50,3 +50,6 @@
 
 # Notes
 - Dependencies: None.
+- Landed on main 2026-12-15 in 58297a9. Nest-only: the accounts group sits first on the gundam day timeline and first in the phone Now tab. Tags OK, LOW, ASK, OUT, OFF from usage and policy; trailing text gives reset, policy and held count. A held mission sits on the account of its last usage-limit run, or as an unplaced HELD row.
+- Shots (gundam dark, chat folded, zoom crops): vault CR-0W/Research/desk-ops-visibility/accounts/ via `node scripts/ops-accounts-shots.mjs <dir>`.
+- Follow-up: core does not say which account a held mission waits on. The account comes from the last run with cause usage_limit.
