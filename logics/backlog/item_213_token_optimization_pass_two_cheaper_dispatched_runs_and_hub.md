@@ -8,6 +8,7 @@
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-15 23:09:08
 
 # AI Context
 - Summary: Cut tokens per dispatched run and in the hub, from the 2026-11-16 morning measurements.
