@@ -160,6 +160,7 @@ def test_all_optional_bricks_off_still_gather(hub):
 def test_fleet_keeps_only_registered_repos(monkeypatch):
     import importlib.machinery
     import importlib.util
+
     from conftest import BIN
     loader = importlib.machinery.SourceFileLoader("crow_gather", str(BIN / "crow-gather"))
     mod = importlib.util.module_from_spec(importlib.util.spec_from_loader("crow_gather", loader))

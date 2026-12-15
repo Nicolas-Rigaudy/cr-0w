@@ -3,7 +3,7 @@ import json
 import os
 import stat
 import sys
-from datetime import datetime, timedelta, UTC
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from conftest import BIN, run

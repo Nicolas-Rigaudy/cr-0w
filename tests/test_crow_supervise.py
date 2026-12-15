@@ -10,9 +10,10 @@ import pytest
 from conftest import BIN
 
 sys.path.insert(0, str(BIN))
+from datetime import UTC
+
 import crow_children as cc
 import crow_supervise as cs
-from datetime import UTC
 
 
 @pytest.fixture(autouse=True)

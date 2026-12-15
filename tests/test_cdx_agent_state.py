@@ -3,10 +3,9 @@ import importlib.machinery
 import importlib.util
 import json
 import os
-from datetime import datetime, UTC
+from datetime import UTC, datetime
 
 import pytest
-
 from conftest import BIN, run, write_jsonl
 
 os.environ.setdefault("CROW_ACCOUNT", "test")

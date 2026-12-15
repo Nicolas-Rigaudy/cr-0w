@@ -6,6 +6,7 @@ Inbox shows them as option boards A and B, and the second clip reads as a rival 
 Usage: python3 scripts/clip-join.py OUT.webp CLIP [CLIP ...] [--gap 600]
 """
 import argparse
+
 from PIL import Image, ImageSequence
 
 ap = argparse.ArgumentParser()

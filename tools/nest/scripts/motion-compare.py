@@ -5,8 +5,13 @@ Clips: .webm/.mp4 (ffmpeg) or animated .webp/.gif. Crop: x,y,w,h in source pixel
 Usage: python3 scripts/motion-compare.py OUT.png --ref CLIP [--ref-crop x,y,w,h] [--ref-t0 MS]
        --cand CLIP [--cand-crop ...] [--cand-t0 MS] [--step 100] [--until 2400] [--width 360]
 """
-import argparse, os, subprocess, tempfile
+import argparse
+import os
+import subprocess
+import tempfile
+
 from PIL import Image, ImageDraw
+
 
 def frames(path):
     """[(t_ms, Image)] for the clip."""

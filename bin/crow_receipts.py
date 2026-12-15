@@ -3,8 +3,9 @@
 A receipt: job, kind, started, ended, result (ok | fail | skipped), summary, next_due, grace (seconds).
 `stale()` is the no-model check: a job whose last receipt has a next_due older than now minus its grace.
 """
-import json, time
-from datetime import datetime, UTC
+import json
+import time
+from datetime import UTC, datetime
 
 import crow_lib
 
