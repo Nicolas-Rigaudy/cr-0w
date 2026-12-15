@@ -25,7 +25,7 @@ Unattended work while the owner is away. The hub session is the orchestrator; ru
 - The commit identity to expect is written in the job (from `local/projects.yaml`); if it differs, stop rather than ask.
 - `export HOME=/home/<user>` for gh, glab and aws, in every preamble.
 - Renders and screenshots go to `local/state/afk/shots/<run-id>/`, never `/tmp` (wiped at reboot).
-- Commit-msg hook: `bin/crow-commit-msg-check` (owner format `type[SCOPE]: message`, no AI attribution), symlinked as `<hooks dir>/commit-msg` in every repo a job touches; the preflight warns when it is missing.
+- Commit-msg hook: `bin/crow-commit-msg-check` (owner format `type[SCOPE]: message`, no AI attribution), symlinked as `<hooks dir>/commit-msg` in every repo a job touches (`crow doctor --fix-hooks`); the preflight warns when it is missing. Repos with a registry `commit_format` keep their team format and only get the deny list.
 - Pre-push hook: `bin/crow-prepush-check` refuses a push whose new commits match `local/prepush-deny.txt` (plus `local/prepush-deny.<repo>.txt`). Install with a symlink to `<repo>/.git/hooks/pre-push` (resolve the hooks dir with `git rev-parse --git-common-dir`, as an absolute path); keep any hook a repo already has.
 
 ## Pacing and accounts
