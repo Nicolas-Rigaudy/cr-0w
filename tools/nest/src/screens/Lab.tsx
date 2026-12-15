@@ -9,6 +9,8 @@ import { Workspace } from '../motion/workspace'
 import { PageProto, type PageOpt } from '../motion/PageProto'
 import { actScene } from '../motion/actionScene'
 import type { LastTool } from '../data/live'
+import { SupLab } from './SupLab'
+import type { SupLayout } from '../ui/SupervisorCard'
 
 interface Fx { id: string; name: string; signal: string; where: string; wide?: boolean; render: (still: boolean) => ReactNode }
 
@@ -135,7 +137,9 @@ const THEMES: ThemeName[] = ['cyber', 'gundam', 'modern']
 export function Lab() {
   const [mode, setMode] = useState<'all' | 'current'>('all')
   const [still, setStill] = useState(false)
-  const [view, setView] = useState<'catalog' | 'page'>('catalog')
+  const q = new URLSearchParams(window.location.search)
+  const [view, setView] = useState<'catalog' | 'page' | 'sup'>(q.get('view') === 'sup' ? 'sup' : 'catalog')
+  const [sup, setSup] = useState<SupLayout>((['A', 'B', 'C'].includes(q.get('opt') ?? '') ? q.get('opt') : 'A') as SupLayout)
   const [opt, setOpt] = useState<PageOpt>('live')
   const [pth, setPth] = useState<ThemeName>('gundam')
   const current = (document.documentElement.getAttribute('data-theme') ?? 'modern') as ThemeName
@@ -148,6 +152,7 @@ export function Lab() {
         <div className="lab-tools">
           <button className={`chip${view === 'catalog' ? ' on' : ''}`} onClick={() => setView('catalog')}>catalog</button>
           <button className={`chip${view === 'page' ? ' on' : ''}`} onClick={() => setView('page')}>page</button>
+          <button className={`chip${view === 'sup' ? ' on' : ''}`} onClick={() => setView('sup')}>supervisor card</button>
           <span className="dim">·</span>
           <button className={`chip${mode === 'all' ? ' on' : ''}`} onClick={() => setMode('all')}>3 themes</button>
           <button className={`chip${mode === 'current' ? ' on' : ''}`} onClick={() => setMode('current')}>current theme</button>
@@ -161,6 +166,12 @@ export function Lab() {
           </div>
         )}
       </header>
+      {view === 'sup' && (
+        <section className="lab-group">
+          <div className="lab-tools">{(['A', 'B', 'C'] as SupLayout[]).map((o) => <button key={o} className={`chip${sup === o ? ' on' : ''}`} onClick={() => setSup(o)}>{o}</button>)}</div>
+          <SupLab key={sup} opt={sup} />
+        </section>
+      )}
       {view === 'page' && <section className="lab-group"><PageProto opt={opt} still={still} theme={pth} /></section>}
       {view === 'catalog' && GROUPS.map((g) => (
         <section key={g.key} className="lab-group">

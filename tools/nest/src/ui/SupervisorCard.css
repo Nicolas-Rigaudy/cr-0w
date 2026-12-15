@@ -1,0 +1,56 @@
+/* Supervisor card (item_416). Theme tokens only; overflow scrolls. */
+.sup { position: relative; display: flex; gap: 14px; align-items: center; border: 1px solid var(--line); border-radius: var(--r-pn); padding: 10px 12px; min-width: 0; background: var(--panel, transparent); }
+.sup.s-waiting { border-color: var(--c-n); }
+.sup.s-failed, .sup.s-limit { border-color: var(--c-f); }
+.sup .sup-head { flex: none; width: 88px; }
+.sup .sup-head .rail-head { display: block; margin: 0; border: 0; }
+.sup .sup-head .rail-head:not(.on) { display: block; height: 72px; border: 1px dashed var(--line); border-radius: 50%; }
+.sup .sup-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.sup .sup-line { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.sup .sup-name { font: 11px var(--font-head); letter-spacing: 0.12em; text-transform: uppercase; color: var(--sub); }
+.sup .sup-st { font: 15px var(--font-body); }
+.sup .sup-kids { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 180px; overflow-y: auto; }
+.sup .sup-kid { all: unset; box-sizing: border-box; cursor: pointer; display: flex; gap: 8px; align-items: baseline; width: 100%; padding: 3px 6px; border-radius: var(--r-row, 4px); font-size: 12px; }
+.sup .sup-kid:hover { background: var(--row); }
+.sup .sup-kid b { font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sup .sup-kid .dim { font-size: 11px; white-space: nowrap; }
+.sup .dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: currentColor; display: inline-block; }
+.sup .sup-fixes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 180px; overflow-y: auto; font-size: 12px; }
+.sup .sup-fixes li { display: flex; gap: 8px; align-items: baseline; }
+.sup .sup-fixes .ts { color: var(--sub); flex: none; font-variant-numeric: tabular-nums; }
+.sup .sup-fixes .dim { font-size: 11px; white-space: nowrap; }
+.sup .sup-empty { font-size: 12px; }
+.sup .sup-acts { flex: none; display: flex; gap: 6px; align-self: flex-start; }
+/* A strip: children inline, fix log drops down. */
+.sup-a .sup-main .sup-kids { flex-direction: row; flex-wrap: wrap; gap: 4px 12px; max-height: none; }
+.sup-a .sup-main .sup-kid { width: auto; }
+.sup-a .sup-pop { position: absolute; z-index: 5; right: 12px; top: calc(100% + 4px); width: 380px; max-width: 90vw; padding: 10px; border: 1px solid var(--line); border-radius: var(--r-pn); background: var(--bg); }
+/* B side card: bigger droid, tabs. */
+.sup-b { flex-direction: column; align-items: stretch; padding-top: 16px; }
+.sup-b .sup-top { display: flex; gap: 14px; align-items: center; }
+.sup-b .sup-head { width: 120px; }
+.sup-b .sup-main { align-items: flex-start; }
+.sup-b .mtabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
+.sup-b .sup-body { min-height: 0; }
+/* C dock: compact button, opens in place. */
+.sup-c { flex-direction: column; align-items: stretch; padding: 6px 10px; }
+.sup-c .sup-dock { all: unset; box-sizing: border-box; cursor: pointer; display: flex; gap: 12px; align-items: center; width: 100%; }
+.sup-c .sup-head { width: 80px; }
+.sup-c .sup-body { display: flex; flex-direction: column; gap: 6px; padding: 6px 0 4px; }
+/* Lab boards. */
+.sup-lab { display: flex; flex-direction: column; gap: 10px; }
+.sup-lab h2 { margin: 0; }
+.sl-desk { display: flex; flex-direction: column; gap: 14px; padding: 14px; border: 1px dashed var(--line); border-radius: var(--r-pn); }
+.sl-launch { padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r-btn); color: var(--sub); font-size: 12px; }
+.sl-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 16px; }
+.sl-panes, .sl-side { display: flex; flex-direction: column; gap: 14px; padding-top: 8px; min-width: 0; }
+.sl-ghost .sl-row { height: 26px; margin: 3px 0; border-radius: 4px; background: var(--row); opacity: 0.55; }
+.sl-ghost.deck { min-height: 0; }
+.sl-states { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+.sl-states.o-A { grid-template-columns: minmax(0, 1fr); }
+.sl-state { display: flex; flex-direction: column; gap: 4px; }
+@media (max-width: 899px) {
+  .sl-grid { grid-template-columns: minmax(0, 1fr); }
+  .sup-a { flex-wrap: wrap; }
+  .sup-a .sup-acts { width: 100%; }
+}
