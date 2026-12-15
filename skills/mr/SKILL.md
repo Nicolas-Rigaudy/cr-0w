@@ -34,6 +34,7 @@ Read the project's `reviewers` list in the hub registry (`<hub>/local/projects.y
 ## 4. Create
 - GitLab: `glab mr create --source-branch <b> --target-branch main --title ... --description ... --assignee <user's forge username> --reviewer <chosen> --yes` (add `--draft` if the user wants it or if pre-merge steps are pending).
 - GitHub: `gh pr create --title ... --body ... --assignee @me [--reviewer <chosen>]`.
+- `/ship` (user-typed, GitHub only) may replace this step on a personal GitHub repo once steps 1 to 2 are done. Never on a work repo. See `runbooks/ship-command.md`.
 - The user's forge username is the project's `forge_user` in the registry.
 - Never merge a work MR. Never add AI attribution anywhere.
 
