@@ -105,10 +105,14 @@ func mcpTools() []mcpTool {
 				}
 				return c.post("/api/sessions", body)
 			}},
-		{Name: "dispatch_run", Description: "Start a background run in a project, only when the owner asks for one. crow picks an allowed account.",
-			InputSchema: obj([]string{"project", "label", "prompt"}, map[string]any{"project": strProp("registry project name"), "label": strProp("short label"), "prompt": strProp("the run's task")}),
+		{Name: "dispatch_run", Description: "Start a background run in a project, only when the owner asks for one. crow picks an allowed account unless you name one. A refusal carries its cause: quote it.",
+			InputSchema: obj([]string{"project", "label", "prompt"}, map[string]any{"project": strProp("registry project name"), "label": strProp("short label"), "prompt": strProp("the run's task"), "account": strProp("allowed account to run on; omit to let crow pick")}),
 			call: func(c *coreClient, in map[string]any) (string, error) {
-				return c.post("/api/dispatch", map[string]any{"project": arg(in, "project"), "label": arg(in, "label"), "prompt": arg(in, "prompt")})
+				body := map[string]any{"project": arg(in, "project"), "label": arg(in, "label"), "prompt": arg(in, "prompt")}
+				if a := arg(in, "account"); a != "" {
+					body["account"] = a
+				}
+				return c.post("/api/dispatch", body)
 			}},
 		{Name: "children", Description: "The live children of every chat from the shared registry: sessions and runs opened from a terminal, the hub or the supervisor, with project, task, end state, state and last event. The supervisor watches them; read this when the owner asks about them.",
 			InputSchema: obj(nil, map[string]any{}),

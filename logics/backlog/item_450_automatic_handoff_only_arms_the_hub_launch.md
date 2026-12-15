@@ -54,3 +54,6 @@
 
 # Decision framing
 - 2026-12-15 AFK: landed on main (03dc051). Ready to close after a check of the next hub handoff.
+
+# Progress (lane f, 2026-12-15)
+- Checked: 03dc051 is on main; branch `item-450-handoff-hub-only` holds the same patch (ca18d2d). Left: live check of the next hub handoff at 120k. Stays In progress.

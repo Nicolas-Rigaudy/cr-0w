@@ -58,3 +58,6 @@
 - Tests: `src/screens/Desk.test.tsx` (item_446 case). Shots: `local/state/afk/shots/kind-column/` (gundam dark, laptop and phone). Kind colours above 7:1, legend grey about 5.3:1 on the pane.
 - Pipeline kind (owner ask, 2026-12-15): MR rows (REVW and PIPE) are the fourth kind. Stage-chevron icon in the kind box, orange word "Pipeline" opening the sub line, Pipeline entry in the legend. Colour `--c-o` (gundam dark #e8a06a, about 8:1 on the pane; light #b4520f, about 4.6:1), cyber falls back to `--c-d`. The MR dot is gone. `KIND_LABEL.mr` stays 'MR' for other screens; the Desk label comes from `TAG_LABEL.pipeline`.
 - Pipeline branch: `afk-pipeline` (not on main yet). Shots: `local/state/afk/shots/pipeline/` (gundam dark, laptop and phone, taken after a 6 s wait with `shots.mjs --wait=6000`).
+
+# Progress
+- 2026-12-15 lane f: kind column and Pipeline kind are on main (6662f4d, 4166a66). AC3 screenshots were taken earlier (`local/state/afk/shots/kind-column/`). Left: owner pick, kind box gundam-only vs every theme, and the Pipeline icon.

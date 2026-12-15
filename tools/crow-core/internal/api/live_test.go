@@ -447,3 +447,25 @@ func TestSendPassesFilesThroughTmp(t *testing.T) {
 		t.Errorf("%s still there after the call", path)
 	}
 }
+
+// item_251 AC1, AC3: two dispatches in a row both start with a free slot; a full
+// pool is refused with the cause text.
+func TestDispatchTwiceThenFull(t *testing.T) {
+	s, calls, _ := liveServer(t, nil)
+	for i := 0; i < 2; i++ {
+		if w := do(t, s, post("/api/dispatch", request(t, "run"))); w.Code != 200 {
+			t.Fatalf("dispatch %d: status %d: %s", i, w.Code, w.Body)
+		}
+	}
+	if len(*calls) != 2 {
+		t.Errorf("calls %d, want 2", len(*calls))
+	}
+	s.ext["dispatch"].src.Fetch = func() (any, error) {
+		var v any
+		return v, json.Unmarshal([]byte(`{"slots":{"busy":2,"max":2},"agents":[]}`), &v)
+	}
+	w := do(t, s, post("/api/dispatch", request(t, "run")))
+	if w.Code != 409 || !strings.Contains(w.Body.String(), "2 runs already running (max 2)") {
+		t.Errorf("status %d: %s", w.Code, w.Body)
+	}
+}

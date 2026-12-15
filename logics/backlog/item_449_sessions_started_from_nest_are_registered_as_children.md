@@ -47,3 +47,6 @@
 
 # Decision framing
 - 2026-12-15 AFK: built and landed on main (77f32cb). Left: live check with butler before closing.
+
+# Progress (lane f, 2026-12-15)
+- Checked: all commits are on main (`git merge-base --is-ancestor afk-children main` true). Left: the live check with a running butler (needs a live session; not possible in a run). Stays In progress.

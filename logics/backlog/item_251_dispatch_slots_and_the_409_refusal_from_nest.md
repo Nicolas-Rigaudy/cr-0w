@@ -1,10 +1,10 @@
 ## item_251_dispatch_slots_and_the_409_refusal_from_nest - Dispatch slots and the 409 refusal from Nest
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 25%
+> Progress: 85%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -57,3 +57,6 @@
 
 # Audit 2026-12-08
 - Progress set to 25%. Built: core live.go: RunRequest.Account on /api/dispatch, 409 'N runs already running (max M)' text. Left: MCP dispatch_run has no account param (AC4 missing); stale-slot repro and butler-not-counted (AC1,AC2) unproven
+
+# Progress
+- 2026-12-15 lane f: AC4 built (`account` on the dispatch_run MCP tool, passed to /api/dispatch, which validates it). AC1 and AC3 proven by `TestDispatchTwiceThenFull` (two dispatches start, the third gets 409 with `2 runs already running (max 2)`). AC2: the slot count is `running_runs()` of crow-runs (cdx runs only), so the butler process and sessions are not counted. Left: live check from a running butler (restart crow-core first).
