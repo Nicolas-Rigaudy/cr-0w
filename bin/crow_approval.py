@@ -169,9 +169,9 @@ def _owner_project(path, projects):
     best = None
     for p in projects:
         root = str(p.get("path", "")).rstrip("/")
-        if root and (path == root or any(path.startswith(root + s) for s in ("/", ".wt/", ".live/"))):
-            if best is None or len(root) > len(str(best["path"]).rstrip("/")):
-                best = p
+        inside = root and (path == root or any(path.startswith(root + s) for s in ("/", ".wt/", ".live/")))
+        if inside and (best is None or len(root) > len(str(best["path"]).rstrip("/"))):
+            best = p
     return best
 
 
