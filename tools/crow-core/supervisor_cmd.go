@@ -138,7 +138,7 @@ func supervisorManager(cfg config.Config) (*butler.Manager, error) {
 		cmd.Dir = cfg.Home
 		return cmd, nil
 	}
-	return butler.New(butler.Options{Dir: state, Launch: launch, Name: "supervisor", Gen: supervisorGen,
+	return butler.New(butler.Options{Dir: state, Launch: launch, Name: "supervisor", Gen: supervisorGen, Mode: butler.OwnerMode,
 		Idle: 12 * time.Hour, Pick: accountPick(cfg.Engine, supervisorPickArgs, nil),
 		PickSkip: func(skip []string) (string, error) { return accountPick(cfg.Engine, supervisorPickArgs, skip)() },
 		Wrap:     supervisor.WrapPrompt(handoff), Fresh: supervisor.FreshPrompt(handoff),
