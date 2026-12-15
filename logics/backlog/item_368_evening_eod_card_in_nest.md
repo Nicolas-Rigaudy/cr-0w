@@ -52,4 +52,6 @@
 
 
 # Notes (lane c)
-- 2026-12-15: skipped. Needs a timer, question prep, a Nest card with answer filing and a learnings card: more than one lane run, and the card layout is a design pick.
+- 2026-12-15: set aside for the owner (answered below). Needs a timer, question prep, a Nest card with answer filing and a learnings card: more than one lane run, and the card layout is a design pick.
+- Owner pick 2026-12-15 (decision session): both. Timer at 17:30 (not 18:00) prepares up to three questions and posts each as an Inbox ask with a free-text answer; the learnings review is a fourth ask. Answers file into the vault note the eod skill uses (AC6). A Home evening card reading the same answers comes later, with mockups first (separate item).
+- Ready for a run: the timer and the Inbox asks. The Home card is out of this run.

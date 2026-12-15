@@ -1,7 +1,7 @@
 ## item_446_desk_kind_column - Desk kind column with an icon and kind word
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Ready
 > Understanding: 95%
 > Confidence: 90%
 > Progress: 90%
@@ -61,3 +61,7 @@
 
 # Progress
 - 2026-12-15 lane f: kind column and Pipeline kind are on main (6662f4d, 4166a66). AC3 screenshots were taken earlier (`local/state/afk/shots/kind-column/`). Left: owner pick, kind box gundam-only vs every theme, and the Pipeline icon.
+- Owner picks 2026-12-15 (decision session, Inbox boards in vault `CR-0W/Research/desk-ops-visibility/kind-picks/`):
+  - Kind box in every theme. Each theme draws the box and icons in its own style (owner: "make sure the icons are adapted to each theme"). The state cell becomes a plain dot in cyber and modern, as in board `box-B-every-theme-cyber.png`.
+  - Pipeline icon: the merge-branch glyph (same shape as the MR kind icon), board `pipe-C-merge.png`.
+  - Ready for a run: show `.kc` in every theme, give cyber and modern their own box and icon treatment, swap the pipeline path in `src/ui/WorkList.tsx`, zoom-checked shots in all three themes before closing.

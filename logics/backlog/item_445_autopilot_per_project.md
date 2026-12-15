@@ -22,6 +22,7 @@
 - In:
   - Per project autopilot toggle (q8 C): core fills free slots from that project's Ready items, within account policy and the two background run cap.
   - Each start shows on the Desk as core's decision with the reason.
+  - Projects page: an autopilot on/off toggle per project and a pause-all (owner 2026-12-15).
   - Mockup and notes: vault `CR-0W/Research/desk-ops-visibility/notes.md`.
 - Out:
   - Edits outside this slice.
@@ -29,6 +30,7 @@
 # Acceptance criteria
 - AC1: With autopilot on, a free slot and a Ready item, core starts the item on the next tick on an allowed account.
 - AC2: Autopilot off starts nothing.
+- AC4: The Projects page switches autopilot on and off per project, and a pause-all turns every project off; the change shows in `GET /api/autopilot` on the next tick.
 - AC3: Zoom-checked screenshots on laptop and phone before showing the owner.
 
 # AC Traceability
@@ -57,3 +59,4 @@
   - Skipped, AC3: no browser in runs, no screenshots taken.
   - Autopilot is OFF for every project.
 - Owner pick 2026-12-15 (decision session): autopilot on for every personal project (cr-0w, vault-personal, obsidian-stacks, archeotech-dotfiles, archeotech-shell, lazytf, lorenzini-track, cdx-manager, homelab, nicolas-rigaudy-profile, godot-isometric-cyberpunk-3d). Core rebuilt from main and restarted 16:08 so the autopilot tick runs.
+- Owner ask 2026-12-15: a place to switch autopilot on and off per project, on the Projects page, so the owner can pause projects to save tokens. `POST /api/autopilot/{project}` already exists; Nest needs the toggle in the Projects list or project header, plus a pause-all. Added to scope.
