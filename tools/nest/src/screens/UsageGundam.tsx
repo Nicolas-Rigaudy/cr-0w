@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import type { CostDay, UsageData, UsageLimit, UsageSession } from '../data/usage'
 import {
-  bars, bySession, cachePct, cellsLabel, cut, dayLimits, dayShort, dow, floorOf, limitAccounts, localDay, modelName, modelsOf, niceMax,
+  bars, bySession, cachePct, cellsLabel, cut, dayLimits, dayShort, dow, floorOf, accountsInUse, limitAccounts, localDay, modelName, modelsOf, niceMax,
   PERIODS, periodLabel, resetAt, resetText, sessionsIn, sumGroups, TABS, tiles, tok, topRuns, UNITS, usd, weekOf, window5h,
   type Bar, type Period, type Tab, type Unit,
 } from '../data/usageView'
@@ -311,7 +311,10 @@ function cellOf(mx: number, ih: number): number {
 
 function PerDay({ days, lim, limits, unit, now, phone }: { days: Days; lim?: UsageLimit; limits: UsageLimit[]; unit: Unit; now: Date; phone?: boolean }) {
   const [pickDate, setPick] = useState<string | null>(null)
-  const accounts = limitAccounts(days, limits)
+  const [showAll, setShowAll] = useState(false)
+  const every = limitAccounts(days, limits)
+  const inUse = accountsInUse(days, every)
+  const accounts = showAll || !inUse.length ? every : inUse
   const b = bars(days, unit, accounts)
   const found = days.findIndex((d) => d.date === pickDate)
   const pick = found >= 0 ? found : days.length - 1
@@ -325,6 +328,11 @@ function PerDay({ days, lim, limits, unit, now, phone }: { days: Days; lim?: Usa
         {names.map((n, k) => <span key={n}><Swatch k={k} />{n}</span>)}
         {cells && <><span><i className="ug-bl full" />{phone ? 'full 5h' : 'full 5h window'}</span><span><i className="ug-bl" />{phone ? 'partial' : 'partial window'}</span></>}
         {unit === 'lim' && <span className="dim">100% = one account-week</span>}
+        {unit === 'lim' && every.length > inUse.length && inUse.length > 0 && (
+          <button type="button" className={showAll ? 'on' : undefined} aria-pressed={showAll} onClick={() => setShowAll(!showAll)}>
+            {showAll ? 'in use only' : `show all ${every.length}`}
+          </button>
+        )}
       </div>
       <GBars w={phone ? 330 : 700} h={phone ? 240 : 300} bars={b} fmt={fmt} pick={pick} onPick={(k) => setPick(days[k]?.date ?? null)} today={localDay(now)} cells={cells} fit={phone} />
       {d && <DayFoot d={d} account={lim?.account} />}

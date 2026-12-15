@@ -73,6 +73,12 @@ export function limitAccounts(days: CostDay[], limits: UsageLimit[]): string[] {
   return [...seen]
 }
 
+// Accounts with weekly-limit usage in the window, biggest first. The rest take no colour.
+export function accountsInUse(days: CostDay[], accounts: string[]): string[] {
+  const used = (a: string) => days.reduce((s, d) => s + (d.limits?.[a]?.week_used_pct ?? 0), 0)
+  return accounts.filter((a) => used(a) > 0).sort((a, b) => used(b) - used(a))
+}
+
 // Model order: biggest cost first over the period.
 export function modelsOf(days: CostDay[]): string[] {
   return sumGroups(days, (d) => d.by_model).map(([k]) => k)

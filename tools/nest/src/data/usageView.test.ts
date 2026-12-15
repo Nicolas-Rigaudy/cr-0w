@@ -30,3 +30,11 @@ describe('resetAt', () => {
     expect(resetText('soon', () => 'x')).toBe('–')
   })
 })
+
+describe('accountsInUse', () => {
+  const day = (limits: Record<string, number>) => ({ date: '2026-12-01', limits: Object.fromEntries(Object.entries(limits).map(([k, v]) => [k, { week_used_pct: v }])) }) as never
+  it('drops zero-use accounts and ranks by usage', async () => {
+    const { accountsInUse } = await import('./usageView')
+    expect(accountsInUse([day({ a: 0, b: 5, c: 20 })], ['a', 'b', 'c'])).toEqual(['c', 'b'])
+  })
+})

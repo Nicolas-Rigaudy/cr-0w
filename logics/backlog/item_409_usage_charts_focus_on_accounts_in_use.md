@@ -1,10 +1,10 @@
 ## item_409_usage_charts_focus_on_accounts_in_use - Usage charts focus on accounts in use
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 100%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -58,3 +58,4 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 
+- 2026-12-15 (day run): "in use" = weekly-limit usage in the window. Zero-use accounts take no colour and a "show all" toggle shows them (AC1, AC2). tsc and vitest green. audit:scroll could not run (Playwright browser missing in the run); the owner runs it once.

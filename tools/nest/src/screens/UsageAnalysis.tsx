@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import type { CostDay, UsageData, UsageLimit, UsageSession } from '../data/usage'
 import {
-  bars, bySession, cut, dayLimits, dayShort, daySummary, limitAccounts, localDay, modelName, modelsOf, PERIODS,
+  bars, bySession, cut, dayLimits, dayShort, daySummary, accountsInUse, limitAccounts, localDay, modelName, modelsOf, PERIODS,
   periodLabel, sessionsIn, sumGroups, TABS, tok, topRuns, UNITS, usd, type Period, type Tab, type Unit,
 } from '../data/usageView'
 import { useKeepQuery, useQuery } from '../router'
@@ -73,7 +73,10 @@ function PerDay({ days, lim, limits, unit, period, now, phone }: {
   days: CostDay[]; lim?: UsageLimit; limits: UsageLimit[]; unit: Unit; period: Period; now: Date; phone?: boolean
 }) {
   const [pickDate, setPick] = useState<string | null>(null)
-  const accounts = limitAccounts(days, limits)
+  const [showAll, setShowAll] = useState(false)
+  const every = limitAccounts(days, limits)
+  const inUse = accountsInUse(days, every)
+  const accounts = showAll || !inUse.length ? every : inUse
   const b = bars(days, unit, accounts)
   const i = Math.max(0, days.findIndex((d) => d.date === pickDate))
   const pick = pickDate && days.some((d) => d.date === pickDate) ? i : days.length - 1
@@ -91,7 +94,16 @@ function PerDay({ days, lim, limits, unit, period, now, phone }: {
   const line = d && (
     <div className="uday" aria-live="polite"><b>{dayShort(d.date)}</b> {daySummary(d, lim?.account)}</div>
   )
-  const legendEl = <Legend items={legend} note={note ?? (lim ? `5h cells: ${lim.account}` : undefined)} />
+  const legendEl = (
+    <>
+      <Legend items={legend} note={note ?? (lim ? `5h cells: ${lim.account}` : undefined)} />
+      {unit === 'lim' && every.length > inUse.length && inUse.length > 0 && (
+        <button type="button" className={`seg${showAll ? ' on' : ''}`} aria-pressed={showAll} onClick={() => setShowAll(!showAll)}>
+          {showAll ? 'in use only' : `show all ${every.length}`}
+        </button>
+      )}
+    </>
+  )
   const proj = sumGroups(days, (x) => x.by_project).map(([k, g]) => [k, g.cost_usd] as [string, number])
   if (phone) return <>{line}{chart}{legendEl}<h3 className="ust">Per project · {periodLabel(period)}</h3><HBars rows={proj} fmt={usd} label={60} /></>
   return (
