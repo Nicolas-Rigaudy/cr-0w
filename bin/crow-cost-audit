@@ -17,6 +17,8 @@ rows also carry the four token kinds. limits: {account: {week_used_pct, windows_
 context_tokens: input + cache reads + cache writes summed over turns (the "context read" figure); each table row
 carries its own.
 by_skill: sessions classed by first typed prompt (/skill name, retro, headless, interactive).
+sessions: top sessions by cost (--top N, default 15), each {session, account, project, kind, prompt, turns, cost_usd,
+peak_context, avg_context, long_cost_usd (turns at 50k+), first, last}: the long sessions behind the 50-150k spend.
 start_context: context of each session's first turn (the start cost every hub session pays), hub sessions only
 when a hub path is given with --hub. run_start_context: the same for headless (dispatched) sessions.
 """
@@ -123,7 +125,18 @@ def read_transcript(path, cu):
     return turns, first_prompt, entry, cwd
 
 
-def audit(days, hub=None, profiles=None, samples=None):
+def top_sessions(sessions, n):
+    """The n costliest sessions, with average context per turn and rounded costs."""
+    out = []
+    for x in sorted(sessions, key=lambda x: -x["cost_usd"])[:n]:
+        row = {k: v for k, v in x.items() if k != "context_tokens"}
+        row.update(cost_usd=round(x["cost_usd"], 4), long_cost_usd=round(x["long_cost_usd"], 4),
+                   avg_context=x["context_tokens"] // x["turns"])
+        out.append(row)
+    return out
+
+
+def audit(days, hub=None, profiles=None, samples=None, n_sessions=15):
     cu = load_usage()
     registry = cu.load_registry()
     cutoff = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=days)
@@ -132,7 +145,7 @@ def audit(days, hub=None, profiles=None, samples=None):
     by_model, buckets, by_project, by_skill = {}, {}, {}, {}
     top_ctx, top_proj, start, run_start = [], {}, [], []
     hub_root = os.path.realpath(hub).rstrip("/") if hub else None
-    by_account, by_day = {}, {}
+    by_account, by_day, sessions = {}, {}, []
     for account, path in cu.crow_lib.claude_transcripts(profiles or cu.PROFILES):
         if dt.datetime.fromtimestamp(os.stat(path).st_mtime, dt.timezone.utc) < cutoff:
             continue
@@ -140,6 +153,9 @@ def audit(days, hub=None, profiles=None, samples=None):
         project = cu.project_of(cwd, registry) or os.path.basename(cwd or "") or "?"
         skill = skill_class(prompt, entry)
         first_main = True
+        sess = {"session": os.path.basename(path)[:-6], "account": account, "project": project, "kind": skill,
+                "prompt": " ".join((prompt or "").split())[:80], "turns": 0, "cost_usd": 0.0, "context_tokens": 0,
+                "peak_context": 0, "long_cost_usd": 0.0, "first": None, "last": None}
         for ts, model, usage, main in sorted(turns, key=lambda t: t[0]):
             if ts < since or cu.pseudo_model(model or "unknown"):
                 continue
@@ -161,6 +177,13 @@ def audit(days, hub=None, profiles=None, samples=None):
                 row["turns"] += 1
                 row["context_tokens"] += ctx
             add_day(by_day, local_day(ts), u, cost, name, account, project, skill)
+            sess["turns"] += 1
+            sess["cost_usd"] += cost
+            sess["context_tokens"] += ctx
+            sess["peak_context"] = max(sess["peak_context"], ctx)
+            sess["long_cost_usd"] += cost if ctx >= 50_000 else 0.0
+            sess["first"] = sess["first"] or ts
+            sess["last"] = ts
             if main and first_main:
                 first_main = False
                 if hub_root and cwd and os.path.realpath(cwd).rstrip("/") == hub_root and skill == "interactive":
@@ -172,6 +195,8 @@ def audit(days, hub=None, profiles=None, samples=None):
                 tp = top_proj.setdefault(project, {"cost_usd": 0.0, "turns": 0})
                 tp["cost_usd"] += cost
                 tp["turns"] += 1
+        if sess["turns"]:
+            sessions.append(sess)
     rnd = lambda d: {k: {**v, "cost_usd": round(v["cost_usd"], 4),
                          "share_pct": round(100 * v["cost_usd"] / total["cost"], 1) if total["cost"] else 0}
                      for k, v in sorted(d.items(), key=lambda kv: -kv[1]["cost_usd"])}
@@ -184,7 +209,7 @@ def audit(days, hub=None, profiles=None, samples=None):
     return {"days": days, "since": since, "dedup_key": DEDUP_KEY, "turns": total["turns"],
             "cost_usd": round(total["cost"], 2), "context_tokens": total["context"], "by_model": rnd(by_model), "buckets": rnd(buckets),
             "top_bucket": top, "by_project": rnd(by_project), "by_skill": rnd(by_skill), "start_context": sc,
-            "run_start_context": rsc, "by_account": rnd(by_account),
+            "run_start_context": rsc, "by_account": rnd(by_account), "sessions": top_sessions(sessions, n_sessions),
             "by_day": day_series(by_day, cu.limit_days(read_samples(samples or cu.SAMPLES)))}
 
 
@@ -222,6 +247,10 @@ def text(r):
     lines.append(f"hub start context: {s['sessions']} sessions, median {s['median']}, min {s['min']}, max {s['max']}")
     s = r["run_start_context"]
     lines.append(f"run start context: {s['sessions']} runs, median {s['median']}, min {s['min']}, max {s['max']}")
+    lines.append("top sessions (cost, turns, peak/avg ctx, cost at 50k+):")
+    lines += [f"  {x['session'][:8]} {x['account']:<7} {x['project'][:16]:<16} {x['kind'][:11]:<11} "
+              f"${x['cost_usd']:>7.2f} {x['turns']:>5}t {x['peak_context'] // 1000:>4}k/{x['avg_context'] // 1000:>3}k "
+              f"${x['long_cost_usd']:>7.2f}  {x['prompt'][:50]}" for x in r.get("sessions", [])]
     return "\n".join(lines)
 
 
@@ -229,9 +258,10 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--days", type=int, default=14)
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--top", type=int, default=15, help="sessions listed in the top-sessions table")
     ap.add_argument("--hub", default=os.environ.get("CROW_HOME"), help="hub path for the start-context figure")
     a = ap.parse_args()
-    r = audit(a.days, a.hub)
+    r = audit(a.days, a.hub, n_sessions=a.top)
     r["per_turn"] = per_turn(r)
     print(json.dumps(r, indent=2) if a.json else text(r))
 
