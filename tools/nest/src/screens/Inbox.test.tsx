@@ -77,7 +77,7 @@ describe('Inbox layout B (item_223, item_191)', () => {
     expect(html).toContain('aria-label="Kinds"')
     for (const k of ['All', 'Decisions', 'Reviews', 'Approvals', 'Asks', 'Mail', 'Follow-ups']) expect(html).toContain(`<span>${k}</span>`)
     expect(html).toMatch(/href="\/reports"/)
-    expect(html).toContain('read-only, ')
+    expect(html).toContain('read only</span>')
     expect(html).toContain('Waiting on others')
     expect(html).toContain('id="rt"')
     expect(html).toContain('→ ')

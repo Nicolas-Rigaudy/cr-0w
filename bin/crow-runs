@@ -531,16 +531,38 @@ def read_signals():
     return out
 
 
-def signals_sweep(rows=None, now=None):
+def close_ended_signals(running_ids, now=None):
+    """Write the runs of stored signals that cdx no longer counts as running to run-signals-ended.json
+    (item_457): crow-core shows their questions closed. Returns the newly ended run ids."""
+    path = SIGNALS.parent / "run-signals-ended.json"  # next to the store, run id -> when crow saw it ended
+    try:
+        ended = json.loads(path.read_text())
+    except (OSError, ValueError):
+        ended = {}
+    at = (now or datetime.now(timezone.utc)).isoformat(timespec="seconds")
+    new = sorted({r["run_id"] for r in read_signals() if r.get("run_id")} - set(running_ids) - set(ended))
+    if new:
+        ended.update({rid: at for rid in new})
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(ended, sort_keys=True))
+        tmp.replace(path)
+    return new
+
+
+def signals_sweep(rows=None, now=None, full=True):
     """Store the new signals of crow's running runs (and those ended in the last 30 min) once each in
     run-signals.jsonl (item_336). Each new one gets a run.signal event; blocked and question get a desktop alert.
-    A lock keeps two pollers (notify loops, crow-core's tick) from storing a signal twice. Returns the new records."""
+    A lock keeps two pollers (notify loops, crow-core's tick) from storing a signal twice. Returns the new records.
+    With full (rows is the whole running list) the signals of runs that ended are closed afterwards."""
     import fcntl
     recs = {r["run_id"]: r for r in ledger()}
     rows = running_runs() if rows is None else rows
     ids = [r["run_id"] for r in rows if r.get("run_id") in recs]
     ids += [k for k in finished("30m") if k in recs and k not in ids]
     if not ids:
+        if full:
+            close_ended_signals([r.get("run_id") for r in rows], now)
         return []
     STATE.mkdir(parents=True, exist_ok=True)
     new = []
@@ -564,6 +586,8 @@ def signals_sweep(rows=None, now=None):
             with SIGNALS.open("a") as f:
                 f.writelines(json.dumps(r) + "\n" for r in new)
             SIGNALS_CURSOR.write_text(json.dumps(cursor, sort_keys=True))
+        if full:
+            close_ended_signals([r.get("run_id") for r in rows], now)
     for r in new:
         rec = recs[r["run_id"]]
         log_event(rec, "run.signal", {"label": r["label"], "level": r["level"], "text": r["text"], "index": r["index"]})
@@ -671,7 +695,7 @@ def run_end_state(run_id):
         row = next((x for x in running_runs() if x.get("run_id") == rid), None)
         out = {"run_id": rid, "ended": False}
         if row:
-            signals_sweep([row])
+            signals_sweep([row], full=False)
             if row.get("provider", "claude") == "claude" and rid not in stuck_ids():
                 supervise(row, parent_run(rid) or None)
             stalled, reason = stall_of(row)

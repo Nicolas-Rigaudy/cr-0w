@@ -8,6 +8,10 @@ package mission
 // row (id signal:<run id>:<index>). Hiding one adds its <run id>:<index> to
 // run-signals-hidden.json, the file `crow runs signals --hide` writes. The run never waits on
 // the row: answering back into the run is out of scope.
+//
+// A question closes on its own (item_457) when its run has ended (crow-runs writes the run id to
+// run-signals-ended.json) or when a crow ask of the same project naming the same Logics item
+// was answered after it.
 
 import (
 	"encoding/json"
@@ -16,6 +20,7 @@ import (
 	"hash/fnv"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -42,6 +47,9 @@ type Signal struct {
 func (env Env) signalsFile() string { return filepath.Join(env.SignalsDir, "run-signals.jsonl") }
 func (env Env) signalsHiddenFile() string {
 	return filepath.Join(env.SignalsDir, "run-signals-hidden.json")
+}
+func (env Env) signalsEndedFile() string {
+	return filepath.Join(env.SignalsDir, "run-signals-ended.json")
 }
 
 func (s Signal) key() string { return s.RunID + ":" + strconv.Itoa(s.Index) }
@@ -111,7 +119,7 @@ func (env Env) SignalsStamp() (string, error) {
 		return "", nil
 	}
 	h := fnv.New64a()
-	for _, f := range []string{env.signalsFile(), env.signalsHiddenFile()} {
+	for _, f := range []string{env.signalsFile(), env.signalsHiddenFile(), env.signalsEndedFile()} {
 		if fi, err := os.Stat(f); err == nil {
 			fmt.Fprintf(h, "%s:%d:%d;", f, fi.Size(), fi.ModTime().UnixNano())
 		}
@@ -120,7 +128,8 @@ func (env Env) SignalsStamp() (string, error) {
 }
 
 // signalRow is the signal as an inbox row: blocked and question need the owner, warning is fyi.
-func signalRow(s Signal, hidden bool) contract.InboxItem {
+// A closed signal (closedAt set) is answered at that time.
+func signalRow(s Signal, hidden bool, closedAt string) contract.InboxItem {
 	typ, blocking := "fyi", false
 	if s.Level == "blocked" || s.Level == "question" {
 		typ, blocking = "needs-input", true
@@ -135,6 +144,8 @@ func signalRow(s Signal, hidden bool) contract.InboxItem {
 		Verbs: []string{"ok"}, Blocking: blocking, Artifacts: []string{}, State: "open", Created: s.created()}
 	if hidden {
 		it.State = "dropped"
+	} else if closedAt != "" {
+		it.State, it.Answered = "answered", &closedAt
 	}
 	if r := []rune(it.Ask); len(r) > askMax {
 		it.Ask = string(r[:askMax-1]) + "…"
@@ -151,12 +162,20 @@ func (env Env) signalRows(all bool) ([]contract.InboxItem, error) {
 	if err != nil {
 		return nil, err
 	}
+	ended, err := env.endedRuns()
+	if err != nil {
+		return nil, err
+	}
+	asks, err := env.ListAsks()
+	if err != nil {
+		return nil, err
+	}
 	out := []contract.InboxItem{}
 	for _, s := range ss {
 		if s.Level != "question" {
 			continue // only questions reach the inbox; blocked and warning go to the hub feed
 		}
-		if it := signalRow(s, hidden[s.key()]); all || it.State == "open" {
+		if it := signalRow(s, hidden[s.key()], signalClosed(s, ended, asks)); all || it.State == "open" {
 			out = append(out, it)
 		}
 	}
@@ -182,7 +201,7 @@ func (env Env) HideSignal(id, surface string) (contract.InboxItem, error) {
 		return contract.InboxItem{}, err
 	}
 	if hidden[key] {
-		return signalRow(ss[i], true), failf(ErrConflict, "%s is dropped", id)
+		return signalRow(ss[i], true, ""), failf(ErrConflict, "%s is dropped", id)
 	}
 	hidden[key] = true
 	ids := make([]string, 0, len(hidden))
@@ -201,5 +220,70 @@ func (env Env) HideSignal(id, surface string) (contract.InboxItem, error) {
 	if err := os.Rename(tmp, env.signalsHiddenFile()); err != nil {
 		return contract.InboxItem{}, err
 	}
-	return signalRow(ss[i], true), nil
+	return signalRow(ss[i], true, ""), nil
+}
+
+// endedRuns reads run-signals-ended.json: run id to the time crow-runs saw it ended.
+func (env Env) endedRuns() (map[string]string, error) {
+	b, err := os.ReadFile(env.signalsEndedFile())
+	if errors.Is(err, os.ErrNotExist) {
+		return map[string]string{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]string{}
+	if json.Unmarshal(b, &out) != nil {
+		return map[string]string{}, nil
+	}
+	return out, nil
+}
+
+var itemRef = regexp.MustCompile(`(?i)\bitem[ _]0*(\d+)`)
+
+// itemsOf lists the Logics item numbers a text names ("item_416", "item 416").
+func itemsOf(text string) []string {
+	out := []string{}
+	for _, m := range itemRef.FindAllStringSubmatch(text, -1) {
+		if !slices.Contains(out, m[1]) {
+			out = append(out, m[1])
+		}
+	}
+	return out
+}
+
+func parseAt(v string) (time.Time, bool) {
+	t, err := time.Parse(time.RFC3339, v)
+	return t, err == nil
+}
+
+// signalClosed is when a question signal closed: its run's end, else the answer time of a
+// crow ask of the same project naming one of its items and answered after it. Empty: open.
+func signalClosed(s Signal, ended map[string]string, asks []Ask) string {
+	if at, ok := ended[s.RunID]; ok {
+		if at == "" {
+			at = s.created()
+		}
+		return at
+	}
+	items := itemsOf(s.Label + " " + s.Text)
+	at, ok := parseAt(s.created())
+	if len(items) == 0 || !ok {
+		return ""
+	}
+	for _, a := range asks {
+		if a.State != "answered" || a.Answered == nil || a.Project != s.Project {
+			continue
+		}
+		t, ok := parseAt(*a.Answered)
+		if !ok || t.Before(at) {
+			continue
+		}
+		for _, n := range itemsOf(a.Title + " " + a.Question) {
+			if slices.Contains(items, n) {
+				return *a.Answered
+			}
+		}
+	}
+	return ""
 }

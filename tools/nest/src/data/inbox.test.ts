@@ -20,6 +20,15 @@ const work = (id: string, state: WorkItem['state'], since?: string, extra: Parti
 const mail = (id: string): Mail => ({ id, subject: id })
 
 describe('toAnswer', () => {
+  // item_457: an fyi report and a closed run signal never wait on the owner.
+  it('holds only rows that wait on an answer', () => {
+    const rows = toAnswer([
+      ask('q', '2026-12-15T10:00:00Z'),
+      ask('f', '2026-12-15T10:00:00Z', { type: 'fyi' }),
+      ask('signal:run1:1', '2026-12-15T10:00:00Z', { type: 'needs-input', source: 'signal', state: 'answered' } as Partial<InboxItem>),
+    ], null, [])
+    expect(rows.map((r) => r.key)).toEqual(['q:q'])
+  })
   it('lists questions and mail by wait, never failed work (owner 2026-11-16)', () => {
     const rows = toAnswer(
       [ask('q-new', '2026-11-09T15:00:00+01:00'), ask('q-old', '2026-11-09T10:00:00+01:00'), ask('f', '2026-11-09T09:00:00+01:00', { type: 'fyi' })],

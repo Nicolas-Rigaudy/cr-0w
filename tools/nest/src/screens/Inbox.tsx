@@ -1,6 +1,6 @@
 import { createContext, Fragment, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ApiError } from '../data/api'
-import { answerOf, askDesignOf, designOf, docsOf, doneToday, readingText, type RowDoc, inboxTag, isAskBoards, isAskFigures, images, isDesign, isFyi, kindOf, kindWord, KINDS, type AnswerRow, type InboxKind } from '../data/inbox'
+import { answerOf, askDesignOf, designOf, docsOf, doneToday, readingText, type RowDoc, inboxTag, isAskBoards, isAskFigures, images, isDesign, kindOf, kindWord, KINDS, type AnswerRow, type InboxKind } from '../data/inbox'
 import { dispatchOf, type Agent, type AskAnswer, type LiveReply, type Mail, type MailThread } from '../data/live'
 import { promptOf, useMarkAnswered } from '../data/answered'
 import { agentOf } from '../data/deskPanes'
@@ -191,7 +191,6 @@ function useInbox(raw: Snapshot, refresh: () => Promise<void>) {
   const done = filter === 'all' ? doneToday(inbox, snap.now) : []
   // An answered crow ask stays readable (item_381): its done row opens it, read only.
   const decided: AnswerRow[] = done.filter((r) => r.source === 'ask').map((r) => ({ key: `q:${r.id}`, kind: 'ask', at: r.answered!, item: r }))
-  const fyis = inbox.filter(isFyi)
   const count = (k: InboxKind) => rows.filter((r) => kindOf(r) === k).length
   const [sel, setSelRaw] = useState<string | undefined>(linked ?? shown[0]?.key)
   const picked = shown.find((r) => r.key === sel) ?? decided.find((r) => r.key === sel) ?? shown[0]
@@ -284,7 +283,7 @@ function useInbox(raw: Snapshot, refresh: () => Promise<void>) {
     ask: (ag: Agent, answers: AskAnswer[]) => reply(ag, (id) => act.ask(ag.pid, id, answers)),
   }
   const said = picked?.kind === 'mail' ? ua.error(mailId(picked.item.id)) : ''
-  return { said, prompt, filter, setFilter, rows, shown, done, decided, boards, pick, fyis, count, sel: picked?.key, setSel, picked, q, a, design, opts, chosen, setChoice, cardMode, cards, answer, review, docMode, docRoute, cm, docSend, open, setOpen, step, missions, line, hide, flag, mail, sheet, setSheet }
+  return { said, prompt, filter, setFilter, rows, shown, done, decided, boards, pick, count, sel: picked?.key, setSel, picked, q, a, design, opts, chosen, setChoice, cardMode, cards, answer, review, docMode, docRoute, cm, docSend, open, setOpen, step, missions, line, hide, flag, mail, sheet, setSheet }
 }
 type I = ReturnType<typeof useInbox>
 
@@ -364,7 +363,7 @@ function Rail({ i }: { i: I }) {
       {item('all', 'All', i.rows.length)}
       {KINDS.map(([k, l]) => item(k, l, i.count(k)))}
       <div className="grp"><span>Log</span></div>
-      <Link className="kind log" href="/reports"><span><b>Reports</b><span className="sm">read-only, {i.fyis.length}</span></span><span className="chev">›</span></Link>
+      <Link className="kind log" href="/reports"><span><b>Reports</b><span className="sm">read only</span></span><span className="chev">›</span></Link>
     </nav>
   )
 }
@@ -1002,7 +1001,7 @@ function GHead({ i }: { i: I }) {
       <h1>Inbox</h1><span className="pc num">I-00</span>
       <span className="isum">{joined([`${i.rows.length} to answer`, `${i.done.length} done`])}</span>
       <Chips i={i} />
-      <Link className="rlog" href="/reports">Reports, read only {i.fyis.length} ›</Link>
+      <Link className="rlog" href="/reports">Reports, read only ›</Link>
     </header>
   )
 }

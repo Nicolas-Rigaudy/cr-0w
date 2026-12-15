@@ -75,3 +75,22 @@ def test_every_kind_allows_crow_signal_and_brief_explains_it():
         assert "bin/crow-signal" in box["bash"], kind
     brief = crow_lib.run_brief("task", "do it")
     assert "/crow-signal <level>" in brief and "question" in brief and "{bin}" not in brief
+
+
+def test_sweep_closes_signals_of_ended_runs(monkeypatch, tmp_path):
+    """item_457: a full sweep writes the runs of stored signals that stopped running to run-signals-ended.json."""
+    for name, f in [("STATE", tmp_path), ("SIGNALS", tmp_path / "s.jsonl"), ("SIGNALS_CURSOR", tmp_path / "c.json"),
+                    ("SIGNALS_HIDDEN", tmp_path / "h.json")]:
+        monkeypatch.setattr(cr, name, f)
+    (tmp_path / "s.jsonl").write_text("".join(json.dumps({"run_id": r, "index": 1, "level": "question", "text": "?"}) + "\n"
+                                              for r in ("run1", "run2")))
+    monkeypatch.setattr(cr, "ledger", lambda: [])
+    monkeypatch.setattr(cr, "finished", lambda since: {})
+    ended = tmp_path / "run-signals-ended.json"
+    assert cr.signals_sweep([{"run_id": "run1"}], full=False) == [] and not ended.exists()
+    assert cr.signals_sweep([{"run_id": "run1"}]) == []
+    assert list(json.loads(ended.read_text())) == ["run2"]
+    first = ended.read_text()
+    cr.signals_sweep([])
+    got = json.loads(ended.read_text())
+    assert sorted(got) == ["run1", "run2"] and json.loads(first)["run2"] == got["run2"]  # first end time kept
