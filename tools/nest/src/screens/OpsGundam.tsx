@@ -7,6 +7,7 @@ import {
   type OpsLane, type OpsQueued, type OpsSpan, type RunReport, type Scale,
 } from '../data/ops'
 import type { Snapshot } from '../data/useData'
+import { POLICY, accountLabel, accountLanes, type AccountLane, type HeldMission } from '../data/accountLanes'
 import { Link, navigate } from '../router'
 import { Sep } from '../ui/Sep'
 import { Sheet, type Confirm } from '../ui/Sheet'
@@ -70,6 +71,7 @@ export function OpsG({ snap, refresh }: { snap: Snapshot; refresh?: () => Promis
   const shown: Tab = tab ?? (current && live.length ? 'now' : 'lanes')
   const sel = laptop ? (open && scope.some((l) => l.id === open.id) ? open : pick(scope)) : open
   const rep = useReport(sel ?? undefined, src)
+  const accts = accountLanes(snap, lanes.filter((l) => l.day === today))
   const [menu, setMenu] = useState(false)
   useEffect(() => { setMenu(false) }, [sel?.id])
 
@@ -204,7 +206,7 @@ export function OpsG({ snap, refresh }: { snap: Snapshot; refresh?: () => Promis
       {view && (
         <div key={view.mode} className={view.query !== query ? 'ops-stale' : undefined}>
           {view.mode === 'day'
-            ? <GDay lanes={lanes} queue={queue} day={view.day} today={today} now={now} scale={scale} sel={laptop ? sel?.id : undefined} onOpen={setOpen} />
+            ? <GDay lanes={lanes} queue={queue} accts={accts} day={view.day} today={today} now={now} scale={scale} sel={laptop ? sel?.id : undefined} onOpen={setOpen} />
             : <Week days={view.data.days} lanes={lanes} today={today} now={now} scale={scale} onDay={(d) => { setDay(d); setMode('day') }} />}
         </div>
       )}
@@ -298,7 +300,7 @@ export function OpsG({ snap, refresh }: { snap: Snapshot; refresh?: () => Promis
               </button>
             ))}
           </div>
-          {shown === 'now' && <NowG lanes={live} queue={queue} dispatch={dispatch} now={now} onOpen={setOpen} />}
+          {shown === 'now' && <NowG lanes={live} queue={queue} accts={accts} dispatch={dispatch} now={now} onOpen={setOpen} />}
           {shown === 'queue' && queuePlate}
           {shown === 'lanes' && timeline}
           {shown === 'totals' && totalsPlate}
@@ -312,13 +314,29 @@ export function OpsG({ snap, refresh }: { snap: Snapshot; refresh?: () => Promis
 
 // Phone Now: live lanes with tag, title and a plain sub; Open on a lane that waits on you; then
 // the free slot and what takes it.
-export function NowG({ lanes, queue, dispatch, now, onOpen }: { lanes: OpsLane[]; queue: OpsQueued[]; dispatch: Dispatch; now: Date; onOpen: (l: OpsLane) => void }) {
+export function NowG({ lanes, queue, accts, dispatch, now, onOpen }: { lanes: OpsLane[]; queue: OpsQueued[]; accts?: { accounts: AccountLane[]; unplaced: HeldMission[] }; dispatch: Dispatch; now: Date; onOpen: (l: OpsLane) => void }) {
   const { busy, max } = dispatch.slots
   const free = Math.max(0, max - busy)
   const head = queue.find((q) => q.kind === 'mission')
   return (
     <section className="og-pn og-now" aria-labelledby="on">
       <h2 className="og-ph" id="on"><span>Now</span><span className="n">{lanes.length}</span><span className="pc">O-04</span></h2>
+      {accts?.accounts.map((a) => (
+        <div key={`acct-${a.name}`} className="og-row og-nr og-acct">
+          <span className="og-rb">
+            <span className="og-tag" data-tone={a.tone}>{a.tag}</span>
+            <span className="og-rt"><b>{accountLabel(a)}</b><span>{[a.reset ? `resets ${clock(a.reset)}` : '', POLICY[a.policy] ?? a.policy, a.held.length ? `${a.held.length} held on it` : ''].filter(Boolean).join(' · ')}</span></span>
+          </span>
+        </div>
+      ))}
+      {accts && [...accts.accounts.flatMap((a) => a.held), ...accts.unplaced].map((h) => (
+        <div key={`held-${h.id}`} className="og-row og-nr og-held">
+          <span className="og-rb">
+            <span className="og-tag" data-tone="x">HELD</span>
+            <span className="og-rt"><b>{h.title}</b><span>held {clock(h.since)} · {h.reason}</span></span>
+          </span>
+        </div>
+      ))}
       {!lanes.length && <div className="og-empty">Nothing runs now.</div>}
       {lanes.map((l) => {
         const a = l.state === 'needs' ? agentOf(l, dispatch) : undefined
@@ -340,8 +358,8 @@ export function NowG({ lanes, queue, dispatch, now, onOpen }: { lanes: OpsLane[]
 
 // Day timeline: project groups, one button per lane (tag, title, kind), outlined blocks on a
 // dashed track, a now line, a bottom axis with the now mark; planned routines last.
-export function GDay({ lanes, queue, day, today, now, scale, sel, onOpen }: {
-  lanes: OpsLane[]; queue: OpsQueued[]; day: string; today: string; now: Date; scale: Scale; sel?: string; onOpen: (l: OpsLane) => void
+export function GDay({ lanes, queue, accts, day, today, now, scale, sel, onOpen }: {
+  lanes: OpsLane[]; queue: OpsQueued[]; accts?: { accounts: AccountLane[]; unplaced: HeldMission[] }; day: string; today: string; now: Date; scale: Scale; sel?: string; onOpen: (l: OpsLane) => void
 }) {
   const isToday = day === today
   const nowH = parisHour(now)
@@ -350,10 +368,53 @@ export function GDay({ lanes, queue, day, today, now, scale, sel, onOpen }: {
   const stepH = span > 16 ? 4 : span > 8 ? 2 : 1
   const labels = Array.from({ length: ax[1] - ax[0] + 1 }, (_, i) => ax[0] + i).filter((h) => (h - ax[0]) % stepH === 0)
   const planned = isToday ? queue.filter((q) => q.next && parisDay(new Date(q.next)) === day && Date.parse(q.next) > now.getTime()) : []
-  if (!lanes.length && !planned.length) return <div className="og-empty">Nothing ran on this day.</div>
+  const acc = isToday && accts && accts.accounts.length ? accts : undefined
+  if (!lanes.length && !planned.length && !acc) return <div className="og-empty">Nothing ran on this day.</div>
   const nowLine = isToday && <i className="og-nl" style={{ left: pct(nowH, ax) }} aria-hidden="true" />
+  // State text after the now line, or before it when now sits near the right edge.
+  const note = (t: string) => {
+    const at = (nowH - ax[0]) / (ax[1] - ax[0])
+    return <span className="og-note" style={at < 0.7 ? { left: `calc(${pct(nowH, ax)} + 8px)` } : { right: `calc(100% - ${pct(nowH, ax)} + 8px)` }}>{t}</span>
+  }
+  const slot = (iso: string | undefined, cls: string) => {
+    if (!iso || Date.parse(iso) <= now.getTime() || parisDay(new Date(iso)) !== day) return null
+    const h = parisHour(iso)
+    if (h > ax[1]) return null
+    return <i className={`og-b ${cls}`} style={{ left: pct(h, ax), width: `calc(${pct(Math.min(ax[1], h + 0.5), ax)} - ${pct(h, ax)})` }} title={`resets ${clock(iso)}`} />
+  }
+  const heldRow = (h: HeldMission, reset?: string) => (
+    <div key={h.id} className="og-lr plan og-held">
+      <span className="og-tag" data-tone="x">HELD</span>
+      <span className="og-lt" title={`${h.title}: ${h.reason}`}><span className="t">{h.title}</span> <span className="k">held {clock(h.since)} msn</span></span>
+      <span className="og-tr">{slot(reset, 'p')}{nowLine}{note(h.reason)}</span>
+    </div>
+  )
   return (
     <div className="og-day">
+      {acc && <>
+        <div className="og-gh"><b>accounts</b> {acc.accounts.length} {acc.accounts.length === 1 ? 'lane' : 'lanes'}</div>
+        {acc.accounts.map((a) => (
+          <Fragment key={a.name}>
+            <div className="og-lr plan og-acct">
+              <span className="og-tag" data-tone={a.tone}>{a.tag}</span>
+              <span className="og-lt" title={accountLabel(a)}><span className="t">{accountLabel(a)}</span> <span className="k">acct</span></span>
+              <span className="og-tr">
+                {a.lanes.flatMap((l) => l.spans.map((sp, i) => {
+                  const b = blockOf(l, sp, i === l.spans.length - 1)
+                  if (!b) return null
+                  const a0 = parisHour(sp.start), a1 = parisHour(sp.end) || 24
+                  return <i key={`${l.id}-${i}`} className={`og-b ${b === 'w' ? 'w' : 'd'}`} style={{ left: pct(a0, ax), width: `calc(${pct(a1, ax)} - ${pct(a0, ax)})` }} title={`${l.title} ${clock(sp.start)}-${clock(sp.end)}`} />
+                }))}
+                {a.tag === 'OUT' && slot(a.reset, 'p')}
+                {nowLine}
+                {note([a.reset ? `resets ${clock(a.reset)}` : '', POLICY[a.policy] ?? a.policy, a.held.length ? `${a.held.length} held` : ''].filter(Boolean).join(' · '))}
+              </span>
+            </div>
+            {a.held.map((h) => heldRow(h, a.reset))}
+          </Fragment>
+        ))}
+        {acc.unplaced.map((h) => heldRow(h))}
+      </>}
       {groups(lanes).map((g) => (
         <Fragment key={g.project}>
           <div className="og-gh"><b>{g.project}</b> {g.lanes.length} {g.lanes.length === 1 ? 'lane' : 'lanes'}</div>

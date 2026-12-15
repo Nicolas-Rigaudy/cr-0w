@@ -1803,3 +1803,9 @@
 [data-theme='gundam'] .ib-g.ph .read > .foot.av-bar .btnrow > .btn { flex: 1; min-height: 44px; white-space: nowrap; }
 /* The stage's own answer bar on the phone stays inside the page width (the generic phone foot bleeds). */
 [data-theme='gundam'] .ib-g.ph .read .bstage > .av-bar { margin: 0; padding: 12px 0; }
+
+/* Ops account lanes (item_440): usage hatch, reset box, trailing state text. */
+[data-theme='gundam'] .og-acct .og-b.d, [data-theme='gundam'] .og-acct .og-b.w { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--sub) 35%, transparent) 0 2px, transparent 2px 5px); border: 0; }
+[data-theme='gundam'] .og-acct .og-tag[data-tone='f'] ~ .og-tr { outline: 1px solid color-mix(in srgb, var(--tag-f-fill, #e5484d) 55%, transparent); outline-offset: -1px; }
+[data-theme='gundam'] .og-note { position: absolute; z-index: 1; padding: 0 4px; background: var(--bg); top: 50%; transform: translateY(-50%); font-size: 11px; white-space: nowrap; opacity: .85; pointer-events: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; }
+[data-theme='gundam'] .og-held .og-lt .k, [data-theme='gundam'] .og-acct .og-lt .k { opacity: .6; font-size: 11px; }

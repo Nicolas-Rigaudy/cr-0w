@@ -40,6 +40,8 @@ export interface Mission {
   mr: string | null
   created: string
   updated: string
+  // Why the tick could not start a queued mission (dispatch refused); cleared by the next move.
+  held?: string
 }
 
 // Calendar event. Not in the core contract yet: fixtures only until the agenda API lands.

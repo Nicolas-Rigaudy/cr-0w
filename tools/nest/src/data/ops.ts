@@ -186,7 +186,7 @@ export const hours = (s: number) => (s / 3600).toFixed(1)
 export const usd = (n: number) => `$${n < 10 ? n.toFixed(2) : n.toFixed(0)}`
 
 // Text tag and tone of a lane (item_304 gundam rows): live work, waits on you, stuck, failed, done.
-export type OpsTone = 'w' | 'n' | 'f' | 'd' | 'q'
+export type OpsTone = 'w' | 'n' | 'f' | 'd' | 'q' | 't' | 'x'
 export function opsTag(l: OpsLane): { tag: string; tone: OpsTone } {
   switch (l.state) {
     case 'needs': return { tag: 'WAIT', tone: 'n' }
