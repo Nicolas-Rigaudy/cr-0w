@@ -56,3 +56,4 @@
   - Skipped, Desk line: `GET /api/autopilot` already returns the one-line texts (`lines`), but the Desk panes need a new Nest section and a placement pick, and that needs zoom checks in a browser. Next: add the section and show the newest line in the Desk header.
   - Skipped, AC3: no browser in runs, no screenshots taken.
   - Autopilot is OFF for every project.
+- Owner pick 2026-12-15 (decision session): autopilot on for every personal project (cr-0w, vault-personal, obsidian-stacks, archeotech-dotfiles, archeotech-shell, lazytf, lorenzini-track, cdx-manager, homelab, nicolas-rigaudy-profile, godot-isometric-cyberpunk-3d). Core rebuilt from main and restarted 16:08 so the autopilot tick runs.

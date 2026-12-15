@@ -50,3 +50,4 @@
 # Notes
 - Dependencies: After account lanes and the Start card.
 - 2026-12-15 Lane A run: skipped, blocked on its dependencies. Account lanes (item_440) and the Start card (item_443) are not built yet. Building the rail first would invent both, plus a core way to queue a backlog item on one account.
+- Owner pick 2026-12-15 (decision session): both ways. On the laptop a Ready item drags onto an account lane at a free slot; a click (laptop and phone) opens the Start card prefilled with the item, its account and expected start. Queueing on one account uses dispatch with an account (1b08b4d). Ready for a run after the Start card (item_443) lands.

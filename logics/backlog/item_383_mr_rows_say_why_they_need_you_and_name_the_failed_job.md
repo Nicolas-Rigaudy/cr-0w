@@ -63,3 +63,4 @@
 
 
 - 2026-12-15 lane c: skipped. Spans crow-mrs live forge fetches (work repos), GitHub merge pipelines for cr-0w, desk rows and a tailnet live check. Too wide for one lane run; split into (a) per-MR jobs and reason label, (b) merge pipelines.
+- Owner OK 2026-12-15 (decision session): split in two. Slice (a) per-MR failed job and reason label: item_455. Slice (b) main-branch pipelines: item_456. This item closes when both land.

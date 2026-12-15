@@ -52,3 +52,4 @@
 - Dependencies: After account lanes.
 
 - 2026-12-15: skipped by lane d2. AC2 needs data that does not exist: queued missions carry no account and no expected start (only routines have `next`; they already show in the planned group). Needs a core/contract change (queue item account + expected start) or a decision to show only routines. The live/past styling (AC1) is a small CSS step once that is picked.
+- Owner pick 2026-12-15 (decision session): add the planned account and expected start to queued items (item_453), not routines only. Queued items draw ahead of now on that account lane. Ready for a run once item_453 is on main; AC1 styling can go with it.
