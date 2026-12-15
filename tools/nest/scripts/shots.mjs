@@ -5,15 +5,20 @@
 //   --gl: live WebGL heads on software GL (nest.head=gl), as on a real screen.
 //   --tabs: phone sizes only, the More sheet states and checks (see moreSheet below).
 //   --only: comma list of SCREENS keys; default all of them.
+//   --port=4327: the dev or preview port (SHOTS_PORT works too), when another run holds 4317.
+//   --sizes=1440x900,390x844: these viewports instead of the board sizes (named by WxH).
 //   --rail=320,480,640: Home only at 1280x900 with the butler rail open at each width (item_256),
 //     plus drag, reload, double-click, arrow keys, fold button and 60% cap checks.
 // Without --fixtures, run `npm run build` first.
 // Never opens a visible window: uses chromium-headless-shell from playwright-core.
 import { spawn } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
-import { chromium } from 'playwright-core'
+import path from 'node:path'
+// cdx runs with a sandboxed HOME: the browser lives in the real home cache (as ops-accounts-shots.mjs).
+process.env.PLAYWRIGHT_BROWSERS_PATH ||= path.join('/home', process.env.USER || 'user', '.cache', 'ms-playwright')
+const { chromium } = await import('playwright-core')
 
-const USAGE = 'usage: shots.mjs <out_dir> [all|work|perso] [--fixtures] [--gl] [--tabs] [--chat] [--only=inbox,desk] [--rail=320,480] [--themes=gundam:dark,gundam:light] [--wait=ms]'
+const USAGE = 'usage: shots.mjs <out_dir> [all|work|perso] [--fixtures] [--gl] [--tabs] [--chat] [--only=inbox,desk] [--rail=320,480] [--themes=gundam:dark,gundam:light] [--wait=ms] [--sizes=1440x900,390x844] [--port=n]'
 const args = process.argv.slice(2)
 const fixtures = args.includes('--fixtures')
 const gl = args.includes('--gl')
@@ -27,15 +32,16 @@ const themes = (args.find((a) => a.startsWith('--themes='))?.slice(9).split(',')
 const rails = args.find((a) => a.startsWith('--rail='))?.slice(7).split(',').map(Number)
 // --wait=6000 holds each screen that long before the shot, so an entry reveal (Desk) has finished.
 const wait = Number(args.find((a) => a.startsWith('--wait='))?.slice(7)) || 0
-const [out, scope = ''] = args.filter((a) => a !== '--fixtures' && a !== '--tabs' && a !== '--chat' && a !== '--gl' && !a.startsWith('--only=') && !a.startsWith('--themes=') && !a.startsWith('--rail=') && !a.startsWith('--wait='))
-if (!out || out.startsWith('-') || !['', 'all', 'work', 'perso'].includes(scope) || rails?.some((w) => !(w > 0))) {
+const sizes = args.find((a) => a.startsWith('--sizes='))?.slice(8).split(',').filter(Boolean).map((t) => t.split('x').map(Number))
+const [out, scope = ''] = args.filter((a) => a !== '--fixtures' && a !== '--tabs' && a !== '--chat' && a !== '--gl' && !a.startsWith('--only=') && !a.startsWith('--themes=') && !a.startsWith('--rail=') && !a.startsWith('--wait=') && !a.startsWith('--sizes=') && !a.startsWith('--port='))
+if (!out || out.startsWith('-') || !['', 'all', 'work', 'perso'].includes(scope) || rails?.some((w) => !(w > 0)) || sizes?.some(([w, h]) => !(w > 0 && h > 0))) {
   console.error(USAGE)
   process.exit(2)
 }
 mkdirSync(out, { recursive: true })
 
-const PORT = Number(process.env.SHOTS_PORT) || 4317 // another worktree may be shooting on 4317
-const SIZES = tabs ? { cover: [368, 812], inner: [707, 691] } : { cover: [368, 812], inner: [707, 691], laptop: [1440, 900] }
+const PORT = Number(args.find((a) => a.startsWith('--port='))?.slice(7)) || Number(process.env.SHOTS_PORT) || 4317 // another worktree may be shooting on 4317
+const SIZES = sizes ? Object.fromEntries(sizes.map(([w, h]) => [`${w}x${h}`, [w, h]])) : tabs ? { cover: [368, 812], inner: [707, 691] } : { cover: [368, 812], inner: [707, 691], laptop: [1440, 900] }
 const SCREENS = {
   home: '/',
   projects: '/projects', // health groups, road, gantt and start list (item_329)
@@ -48,6 +54,8 @@ const SCREENS = {
   review: '/inbox?item=20261109-fix-push-token-refresh/v1', // design review on the flip stage (item_211)
   desk: '/desk',
   'desk-mission': '/desk?unit=mission%3A20261109-build-inbox-filters', // a mission detail laid out like a session (item_447)
+  'desk-failed': '/desk?failed=1', // the Desk badge: failed rows only (item_292)
+  'desk-mission-link': '/ops?mission=20261109-build-inbox-filters', // an old mission link lands on Desk (item_292)
   mrs: '/mrs',
   agenda: '/agenda',
   'mrs-review': '/mrs?mr=242', // an MR to review in the detail (item_225)
