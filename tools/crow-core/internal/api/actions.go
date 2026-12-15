@@ -39,10 +39,12 @@ type Dispatch struct {
 // or the part after the mission id); empty takes the only open row. Verb defaults to
 // answer. Version is the mission version the owner saw; an older one gets 409.
 type Answer struct {
-	Item    string `json:"item,omitempty"`
-	Verb    string `json:"verb,omitempty"`
-	Text    string `json:"text,omitempty"`
-	Version int    `json:"version"`
+	Item string `json:"item,omitempty"`
+	Verb string `json:"verb,omitempty"`
+	Text string `json:"text,omitempty"`
+	// Words are answer points, one per question ("q1: url"); Text follows them as a last point.
+	Words   []string `json:"words,omitempty"`
+	Version int      `json:"version"`
 }
 
 // Move is the body of POST /api/missions/{id}/move: To is the new place (1 = next), or
@@ -213,8 +215,9 @@ func (s *Server) answer(w http.ResponseWriter, r *http.Request) {
 		b.Verb = "answer"
 	}
 	rep := mission.Reply{Verb: b.Verb, Surface: Surface, Version: b.Version}
+	rep.Words = append([]string{}, b.Words...)
 	if b.Text != "" {
-		rep.Words = []string{b.Text}
+		rep.Words = append(rep.Words, b.Text)
 	}
 	id := r.PathValue("id")
 	s.act(w, http.StatusOK, func(env mission.Env) (any, error) {

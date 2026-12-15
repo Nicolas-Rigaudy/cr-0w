@@ -111,6 +111,18 @@ func TestAnswerLeavesWaiting(t *testing.T) {
 	}
 }
 
+// item_423: words reach answers.v1.md ahead of the text.
+func TestAnswerTakesWords(t *testing.T) {
+	s, root, _ := actionServer(t)
+	if w := do(t, s, post("/api/missions/"+testfix.Waiting+"/answer", `{"words":["url"],"text":"keep it","version":1}`)); w.Code != 200 {
+		t.Fatalf("answer: %d %s", w.Code, w.Body)
+	}
+	b, err := os.ReadFile(filepath.Join(root, testfix.Waiting, "answers.v1.md"))
+	if err != nil || !strings.Contains(string(b), "q1: url keep it") {
+		t.Errorf("answers.v1.md = %q, %v", b, err)
+	}
+}
+
 // AC2 and AC3: a stale version gets 409, a POST without X-Crow gets 403; neither writes.
 func TestRefusedActionsWriteNothing(t *testing.T) {
 	s, root, stopped := actionServer(t)

@@ -828,6 +828,12 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
 .ibx .opt .f1 { white-space: normal; }
 .ibx .opt.on { background: var(--accent-soft); }
 .ibx .acard { display: flex; flex-direction: column; gap: 4px; }
+.ibx .pqs { display: flex; flex-direction: column; gap: 14px; }
+.ibx .pq { display: flex; flex-direction: column; gap: 6px; }
+.ibx .pqt { display: flex; align-items: baseline; gap: 8px; font-size: 12px; color: var(--fg); }
+.ibx .pqt > b { color: var(--sub); font-family: var(--font-head); }
+.ibx .pqt .tag { flex: none; font-size: 10px; color: var(--sub); border: 1px solid var(--line); border-radius: 999px; padding: 0 6px; }
+.ibx .pqopen { color: var(--sub); }
 .ibx .acard > .inote { margin-left: 28px; width: calc(100% - 28px); }
 .ibx .asum { align-self: center; margin-right: auto; color: var(--sub); }
 .ibx .opt.on > b { color: var(--accent); }
