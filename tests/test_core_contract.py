@@ -257,7 +257,8 @@ def test_api_state_fixture():
     assert set(st) == {"contract_version", "version", "sections"}
     assert set(st["sections"]) == {
         "inbox", "missions", "runs", "sessions", "dispatch", "usage", "today",
-        "mrs", "checks", "projects", "accounts", "jobs", "work", "ops", "ready", "portfolio", "reports"}
+        "mrs", "checks", "projects", "accounts", "jobs", "work", "ops", "ready", "portfolio", "reports",
+        "children"}
     for name, sec in st["sections"].items():
         assert sec["section"] == name
         check_section(sec)
