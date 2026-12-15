@@ -835,7 +835,7 @@ function fixtureChanges(cwd: string): Changes | undefined {
 export const FIXTURE_KNOWN: NestKnown = {
   themes: [...nestThemes],
   heroes: ['holotable', 'none', ...Object.keys(brickHeroes)],
-  pages: ['home', 'projects', 'desk', 'ops', 'inbox', 'mrs', 'agenda', 'reports', ...brickPages.map((p) => p.key)],
+  pages: ['home', 'projects', 'desk', 'ops', 'inbox', 'mrs', 'agenda', 'reports', 'usage', ...brickPages.map((p) => p.key)],
 }
 
 type NestYaml = Record<'theme' | 'hero' | 'pages', unknown>

@@ -61,3 +61,5 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 
+
+- 2026-12-15 lane c: skipped. Spans crow-mrs live forge fetches (work repos), GitHub merge pipelines for cr-0w, desk rows and a tailnet live check. Too wide for one lane run; split into (a) per-MR jobs and reason label, (b) merge pipelines.

@@ -24,25 +24,26 @@ describe('phone tab bar B', () => {
     expect(bar('/reports')).toBe('more')
   })
 
-  it('keeps chats under Desk, old mission links under Ops, unknown pages under Home', () => {
+  it('keeps chats under Desk, old mission links under Ops, unknown pages has its own tab', () => {
     expect(bar('/desk/4242')).toBe('desk')
     expect(bar('/desk/m/20261109-build-inbox-filters')).toBe('desk')
     expect(bar('/missions/20261109-build-inbox-filters')).toBe('ops')
     expect(bar('/nope')).toBe('home')
   })
 
-  it('opens Usage on /usage and /usage/<account>, under Home', () => {
+  it('opens Usage on /usage and /usage/<account>, has its own tab', () => {
     expect(match('/usage')).toEqual({ tab: 'usage' })
     expect(match('/usage/')).toEqual({ tab: 'usage' })
     expect(match('/usage/acct%201')).toEqual({ tab: 'usage', account: 'acct 1' })
     expect(match('/usage/a/b')).toEqual({ tab: 'missing' })
     expect(usagePath('acct 1')).toBe('/usage/acct%201')
-    expect(bar('/usage/acct1')).toBe('home')
+    expect(screenTab(match('/usage/acct1'))).toBe('usage')
+    expect(bar('/usage/acct1')).toBe('more')
     expect(shownRoute(match('/usage/acct1'))).toEqual({ tab: 'usage', account: 'acct1' })
   })
 
   it('keeps today\'s bar and More with no nest config', () => {
-    expect(splitBar(NAV)).toEqual({ bar: ['home', 'projects', 'desk', 'ops'], more: ['inbox', 'mrs', 'agenda', 'reports'] })
+    expect(splitBar(NAV)).toEqual({ bar: ['home', 'projects', 'desk', 'ops'], more: ['inbox', 'mrs', 'agenda', 'reports', 'usage'] })
     expect([...NAV].sort()).toEqual(TABS.map((t) => t.key).sort())
   })
 })

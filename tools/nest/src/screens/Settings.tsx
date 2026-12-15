@@ -40,6 +40,7 @@ export const PAGE_HINTS: Record<string, string> = {
   mrs: 'Merge requests to review or fix',
   agenda: 'Calendar of the day',
   reports: 'Weekly and daily rollups',
+  usage: 'Account quota and limits',
 }
 export const title = (k: string) => k.charAt(0).toUpperCase() + k.slice(1).replace(/-/g, ' ')
 export const pageLabel = (k: string) => ALL_TABS.find((t) => t.key === k)?.label ?? title(k)

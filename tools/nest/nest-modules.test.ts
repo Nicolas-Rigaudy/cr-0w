@@ -51,7 +51,7 @@ describe('nest modules (item_267)', () => {
     expect(collect([row('nest', '', { theme: 'nope', hero: 'nope', pages: ['home', 'nope'] })]).errors).toEqual([
       'crow.yaml modules.nest.theme: unknown theme "nope" (known: modern, cyber, gundam)',
       'crow.yaml modules.nest.hero: unknown hero "nope" (known: holotable, none)',
-      'crow.yaml modules.nest.pages: unknown page "nope" (known: home, desk, ops, inbox, mrs, agenda, reports)',
+      'crow.yaml modules.nest.pages: unknown page "nope" (known: home, desk, ops, inbox, mrs, agenda, reports, usage)',
     ])
     expect(collect([row('nest', '', { pages: 'home' })]).errors).toEqual(['crow.yaml modules.nest.pages: expects a list of page names'])
   })

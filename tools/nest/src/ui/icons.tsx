@@ -13,6 +13,7 @@ export const TABS: Tab[] = [
   { key: 'mrs', label: 'MRs', path: '/mrs', icon: <><circle cx="6" cy="5" r="2" /><circle cx="6" cy="17" r="2" /><circle cx="16" cy="17" r="2" /><path d="M6 7v8M16 15V9a3 3 0 0 0-3-3h-3" /></> },
   { key: 'agenda', label: 'Agenda', path: '/agenda', icon: <><rect x="3" y="4.5" width="16" height="14.5" rx="2" /><path d="M3 9h16M7.5 2.5v4M14.5 2.5v4" /></> },
   { key: 'reports', label: 'Reports', path: '/reports', icon: <><path d="M5 2.5h8l4 4v13H5Z" /><path d="M13 2.5v4h4M8 11h6M8 14.5h6" /></> },
+  { key: 'usage', label: 'Usage', path: '/usage', icon: <><path d="M3 18.5h16" /><path d="M5.5 18V11M11 18V5M16.5 18V8" strokeWidth="3" /></> },
 ]
 
 // Phone tab bar B (item_206): three outlined dots open the More sheet.

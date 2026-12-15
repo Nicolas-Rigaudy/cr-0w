@@ -8,7 +8,7 @@ import type { Plugin } from 'vite'
 
 export const ENGINE_THEMES = ['modern', 'cyber', 'gundam']
 export const ENGINE_HEROES = ['holotable', 'none']
-export const ENGINE_PAGES = ['home', 'desk', 'ops', 'inbox', 'mrs', 'agenda', 'reports']
+export const ENGINE_PAGES = ['home', 'desk', 'ops', 'inbox', 'mrs', 'agenda', 'reports', 'usage']
 const NAME = /^[a-z][a-z0-9-]*$/
 
 export interface BrickRow { name: string; on: boolean; dir: string; config: Record<string, unknown> }

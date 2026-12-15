@@ -1,10 +1,10 @@
 ## item_372_usage_page_in_the_nest_navigation - Usage page in the Nest navigation
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 85%
 > Confidence: 80%
-> Progress: 0%
+> Progress: 100%
 > Complexity: Low
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -42,3 +42,6 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# Notes
+- 2026-12-15: Usage tab added to TABS (icon, nav, More sheet on phone, Settings page list). tsc clean, vitest 720 green. Laptop and phone shots not taken (no browser in the run).
