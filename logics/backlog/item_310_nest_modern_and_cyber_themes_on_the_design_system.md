@@ -8,6 +8,7 @@
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-15 23:44:39
 
 # AI Context
 - Summary: Apply the item_309 design system (component set, rules 1-24, coherence pass) to the Modern and Cyber themes so all three themes share one component set and differ only in tokens and theme identity.
@@ -66,6 +67,7 @@
   - Look here: vault themes/screens/compare.html, 4 columns per screen (Gundam dark, theme dark, light before 30/11, light after 15/12). The new light renders are in vault themes/modern-a/ and themes/cyber-a/. The old spec is kept as screens/compare-2026-11-30.json. design-notes.md has a "Light pass 15/12" section.
   - AC4: the 37-screen set has 0 findings in both themes. The audit now sees 146 pages per theme, because boards, docask and mrs-review pages were added to nest-ds after 30/11. 12 of those pages have stripe/dot findings, and docask-pdf has a 4.01 page counter. The gundam originals have the same findings, so they predate this pass and fall outside this item.
   - theme.py edits live in the worktree's local/state/shots/nest-ds (gitignored). Copy theme.py back to the main checkout's local/state/shots/nest-ds before the next theme build. The diff is in theme-light-pass.patch next to it. Not copied in this run, because the run writes only in its worktree.
+  - Commit: 63e39272.
   - Remaining: owner OK on Modern light and Cyber light (AC3). The item stays In progress until then.
 
 # Executions
