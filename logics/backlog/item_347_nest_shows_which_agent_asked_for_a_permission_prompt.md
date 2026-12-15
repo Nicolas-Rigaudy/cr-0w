@@ -53,10 +53,14 @@
 
 # Notes
 - Nest design rules apply: mock the card change against the current theme before building (local/prefs/design.md).
+- 2026-12-15 run, branch `item-347-agent-origin`, commit c0ac0521 (not on main yet): the agent line now reads "asked by agent [label], not by you." on the Inbox/Desk card and in Chat. The old "answer in the session" contradicted 26d43079 (2026-12-09), which lets the owner allow an agent-asked prompt from Nest. Added a PromptAnswer test for an agent-asked prompt that keeps Allow once, and `tools/nest/scripts/agent-origin-check.mjs` (headless, fixtures, gundam dark). Shot: vault `CR-0W/Research/item-347/agent-origin-inbox.png`.
+- Skipped: deny-only rendering in Nest. AC1 ("only deny offered") predates 26d43079: crow-prompt now offers Allow once on agent-asked prompts outside work-approval repos, and `test_permission_prompt_asked_by_an_agent_can_be_allowed_by_the_owner` pins it. A Nest filter was built, then reverted. Owner decision pending (question signal sent): keep remote allow, or go back to deny-only in crow-prompt and Nest.
+- Tests: Nest vitest 729/729 pass, tsc clean, `tests/test_crow_approval.py` 14 pass. No Go or crow-core change. Live dist and core untouched.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-15T22:45:32.037940+00:00 | cdx | 7dceceffc67c436e90ce1fe630982f8d | item-347-agent-origin | done |  | c0ac0521 on branch item-347-agent-origin; deny-only skipped, see Notes |
 
 # Audit 2026-12-08
 - Progress set to 25%. Built: bin/crow-prompt writes agent_origin (920b2c0, item_333); 021c180 plan. Left: Nest card does not show 'asked by agent', no deny-only rendering
