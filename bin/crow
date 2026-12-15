@@ -55,6 +55,7 @@
 #   crow projects [...]  release tracks: roadmap progress toward public releases
 #   crow release propose  draft the next version and notes from commits since the last tag (no tagging)
 #   crow doctor [--json] identity, accounts, profiles, stale worktrees (read only)
+#   crow agent-rules write|check  shared agent rules in every cdx profile home and team repo CLAUDE.local.md
 #   crow modules [json]  which bricks are on: engine and user bricks plus crow.yaml (read only)
 #   crow modules on <brick> | off <brick>   switch a brick in crow.yaml and relink skills
 #   crow modules add <git url> [--ref R] | update [<name>] | remove <name>   user bricks from git, pinned in modules.lock
@@ -350,6 +351,7 @@ notes) exec "$CROW_ENGINE/bin/crow-notes" "$@" ;;
               *) echo "usage: crow release propose [--json]" >&2; exit 1 ;;
             esac ;;
   doctor)   exec "$CROW_ENGINE/bin/crow-doctor" "$@" ;;
+  agent-rules) exec "$CROW_ENGINE/bin/crow-agent-rules" "$@" ;;
   secret)   exec "$CROW_ENGINE/bin/crow-secret" "$@" ;;
   -h|--help|help) sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}//' ;;
   *)        # a script of an on user brick (item_265): crow <cmd> runs its bin/<cmd> or bin/crow-<cmd>

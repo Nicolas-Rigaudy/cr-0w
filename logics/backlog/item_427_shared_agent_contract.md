@@ -1,10 +1,10 @@
 ## item_427_shared_agent_contract - Shared agent contract in a user-level CLAUDE.md per cdx profile
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Draft
+> Status: Done
 > Understanding: 85%
 > Confidence: 80%
-> Progress: 0%
+> Progress: 100%
 > Complexity: Medium
 > Theme: workflow
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -47,4 +47,5 @@
 - Rationale: Gap found by the workflow audit (vault `CR-0W/Research/workflow-audit/Workflow audit.md`).
 
 # Notes
+- Built 2026-12-15: `share/agent-rules.md` (template), `bin/crow-agent-rules write|check` (`crow agent-rules`), tests/test_crow_agent_rules.py. The rules go between marker lines in `<profile>/claude-home/.claude/CLAUDE.md` of every cdx profile; registry rows with `commit_format` get a git-excluded CLAUDE.local.md. Rerun `crow agent-rules write` after editing the template; `crow agent-rules check` exits 1 on drift (doctor hook: item_429).
 - Dependencies: After 4.
