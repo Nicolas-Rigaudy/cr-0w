@@ -51,3 +51,4 @@
 # Notes
 - Skipped 2026-12-15 (day run): the run guard refuses landing on main, and a Nest build would stay unlanded and unrebuilt. Needs a run that can land, plus laptop and phone zoom shots.
 - Dependencies: None.
+- Skipped 2026-12-15 (afternoon run): needs a core tick reason/start-time feed plus laptop and phone zoom shots, and Playwright has no browser in the run (AC3 cannot be met). Left Ready for a run or session with a browser.

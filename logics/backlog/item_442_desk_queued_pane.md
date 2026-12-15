@@ -51,3 +51,4 @@
 # Notes
 - Skipped 2026-12-15 (day run): same as the Blocked pane; build it after the Blocked pane lands so both share deskPanes.ts.
 - Dependencies: None.
+- Skipped 2026-12-15 (afternoon run): needs a core tick reason/start-time feed plus laptop and phone zoom shots, and Playwright has no browser in the run (AC3 cannot be met). Left Ready for a run or session with a browser.
