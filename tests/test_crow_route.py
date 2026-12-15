@@ -225,3 +225,10 @@ def test_mission_line_names_the_start_command():
 
 def test_a_plan_that_needs_a_push_is_not_a_mission():
     assert cr.decide("write the plan and push it to main", project="deck")["route"] == cr.SESSION
+
+
+def test_outward_asks_lets_a_personal_repo_merge():
+    text = "Commit, merge and land it on main yourself. Then git merge the branch into main."
+    assert cr.outward_asks(text) == ["merge"]
+    assert cr.outward_asks(text, personal=True) == []
+    assert cr.outward_asks("Merge to main, then push it to main.", personal=True) == ["push"]

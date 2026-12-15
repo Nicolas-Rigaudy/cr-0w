@@ -1762,7 +1762,7 @@ def dispatch(a):
             asked = Path(a.prompt_file).read_text() if a.prompt_file else (a.prompt or "")
         except OSError:
             asked = ""
-        if outward := crow_route.outward_asks(asked):
+        if outward := crow_route.outward_asks(asked, personal=p.get("scope") == "personal"):
             dispatch_fail(a, "outward_action", f"the prompt asks for {', '.join(outward)}, which needs the owner's OK: "
                           "route it to a supervised session (crow handoff) or drop that step; --force to override")
     runs = running_runs()

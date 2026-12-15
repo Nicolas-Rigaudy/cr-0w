@@ -50,9 +50,10 @@ def _sentences(text):
     return [s for s in _SENTENCE.split(text or "") if s.strip()]
 
 
-def outward_asks(text):
+def outward_asks(text, personal=False):
     """Owner-gated actions the text asks for, in OUTWARD order: push, merge, mail, teams, int/prod.
-    Sentences that forbid or gate the action ("no push", "push needs the owner's OK") are rules and do not count."""
+    Sentences that forbid or gate the action ("no push", "push needs the owner's OK") are rules and do not count.
+    personal: a personal repo may merge without the owner (CLAUDE.md autonomy), so merge is not gated there."""
     found = []
     for s in _sentences(text):
         if _NEGATED.search(s):
@@ -60,7 +61,7 @@ def outward_asks(text):
         for kind, pat in OUTWARD.items():
             if kind not in found and pat.search(s):
                 found.append(kind)
-    return [k for k in OUTWARD if k in found]
+    return [k for k in OUTWARD if k in found and not (personal and k == "merge")]
 
 
 def logics_ref(text):
