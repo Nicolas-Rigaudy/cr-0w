@@ -50,7 +50,7 @@
 
 # Notes
 - Dependencies: None.
-- Branch: `item-424-rule-map` (cut from main at 508c490b). Not on main: the item stays In progress until the branch lands.
+- Branch: `item-424-rule-map` (cut from main at 508c490b). Commits: 135f2f60 (rule map notes), plus this commit-id note. Not on main: the item stays In progress until the branch lands.
 - Built 2026-12-15: section "Rule map (2026-12-15)" appended to the vault note `CR-0W/Research/workflow-audit/Workflow audit.md`. Existing content untouched.
 - AC1: 9 hard-rule rows (H1 to H9, the 8 hard rules plus the Registered projects guard rule) and 11 autonomy rows (A1 to A11), each with source files, enforcement point and roles.
 - AC2: 5 contradictions (C1 to C5), each with both sources. C1 commit format exception (hub CLAUDE.md vs share/agent-rules.md) and C2 MR creation in work repos (autonomy table vs bin/crow-prompt and the Builder role card) need an owner call.
