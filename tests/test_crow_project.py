@@ -77,6 +77,7 @@ def test_handoff_note_carries_task_end_state_repo_tools_and_hub_rules(hub, repos
     assert str(home / "local/reviews/backend.md") in note
     assert f"{work}.wt/<name>, never /tmp" in note
     assert "ask before every push, never merge" in note
+    assert "Starting more work goes through crow" in note and "`crow dispatch <project>" in note
     saved = list((home / "local/state/handoffs").glob("*-backend.md"))
     assert len(saved) == 1 and saved[0].read_text() == note
 
