@@ -1609,9 +1609,8 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
 .dk .ki.c-w { color: var(--c-w); } .dk .ki.c-s { color: var(--c-s); } .dk .ki.c-q { color: var(--c-q); } .dk .ki.c-i { color: var(--c-i, var(--sub)); }
 /* Kind column, word and legend (item_446). Themes without text tags keep the kind icon in .ki. */
 .dk .kc { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 20px; height: 20px; border: 1px solid currentColor; }
-.dk .kc .dot { width: 3px; height: 3px; background: currentColor; }
 .dk .mrow .kc { display: none; }
-.dk .k-session { color: var(--c-t, var(--accent)); } .dk .k-run { color: var(--c-w); } .dk .k-mission { color: var(--c-n); } .dk .k-mr { color: var(--sub); }
+.dk .k-session { color: var(--c-t, var(--accent)); } .dk .k-run { color: var(--c-w); } .dk .k-mission { color: var(--c-n); } .dk .k-pipeline { color: var(--c-o, var(--c-d)); }
 .dk .kw { font-weight: 600; margin-right: 6px; }
 .dk .klegend { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 0 10px 6px; font: 11px var(--font-head); color: var(--sub); }
 .dk .klegend > span { display: inline-flex; align-items: center; gap: 6px; }

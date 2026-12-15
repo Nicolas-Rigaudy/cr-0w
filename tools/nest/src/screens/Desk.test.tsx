@@ -166,11 +166,15 @@ describe('Desk layout C (item_295)', () => {
       const h = await html(w)
       expect(h).toContain('<div class="klegend" aria-label="Kinds">')
       expect(h.match(/class="klegend"/g)).toHaveLength(1)
-      for (const [k, word] of [['session', 'Session'], ['run', 'Run'], ['mission', 'Mission']]) {
+      for (const [k, word] of [['session', 'Session'], ['run', 'Run'], ['mission', 'Mission'], ['pipeline', 'Pipeline']]) {
         expect(h).toContain(`<span class="kc k-${k}" aria-hidden="true">`)
         expect(h).toMatch(new RegExp(`class="kc k-${k}" aria-hidden="true">.*?</span>${word}</span>`))
       }
-      expect(h).toContain('<span class="kc k-mr" aria-hidden="true"><i class="dot"></i></span>')
+      // MR rows (review and pipeline) carry the Pipeline box, never the old dot.
+      expect(h).not.toContain('class="kc k-mr"')
+      expect(h).not.toContain('<i class="dot">')
+      expect(h.match(/class="kc k-pipeline"/g)!.length).toBeGreaterThan(1)
+      expect(h).toContain('<span class="kw k-pipeline">Pipeline</span>')
     }
     const h = await html(1300, '?pane=moving')
     for (const k of ['session', 'run']) expect(h).toMatch(new RegExp(`<span class="kw k-${k}">${k === 'run' ? 'Run' : 'Session'}</span>`))

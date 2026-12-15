@@ -20,7 +20,7 @@ import { Chat as AgentChat } from './Chat'
 import { Deck } from './Mrs'
 import { LAPTOP, useMedia } from '../ui/useMedia'
 import { KIND_LABEL, workOf, workWhen, type WorkItem } from '../data/work'
-import { KindIcon, type RowAct } from '../ui/WorkList'
+import { KindIcon, TAG_LABEL, type RowAct } from '../ui/WorkList'
 import { stateClass } from '../ui/Glyph'
 import { AccountField } from '../ui/AccountField'
 import { isCommand } from '../data/butler'
@@ -603,21 +603,22 @@ function Ki({ w, size, need }: { w: WorkItem; size?: number; need?: string }) {
   )
 }
 
-// Kind column (item_446): one outlined icon per kind. A parked session is a session; an MR shows a dot.
-type UnitKind = 'session' | 'run' | 'mission'
-const KINDS: UnitKind[] = ['session', 'run', 'mission']
-const unitKind = (k: WorkItem['kind']): UnitKind | null => (k === 'parked' ? 'session' : k === 'mr' ? null : k)
-function Kc({ kind }: { kind: WorkItem['kind'] }) {
-  const k = unitKind(kind)
-  return <span className={`kc k-${k ?? 'mr'}`} aria-hidden>{k ? <KindIcon kind={k} size={12} /> : <i className="dot" />}</span>
+// Kind column (item_446): one outlined icon per kind. A parked session is a session; an MR row
+// (review or pipeline) is a pipeline.
+type UnitKind = 'session' | 'run' | 'mission' | 'pipeline'
+const KINDS: UnitKind[] = ['session', 'run', 'mission', 'pipeline']
+const unitKind = (k: WorkItem['kind']): UnitKind => (k === 'parked' ? 'session' : k === 'mr' ? 'pipeline' : k)
+function Kc({ kind }: { kind: WorkItem['kind'] | UnitKind }) {
+  const k = kind === 'pipeline' ? kind : unitKind(kind)
+  return <span className={`kc k-${k}`} aria-hidden><KindIcon kind={k} size={12} /></span>
 }
 // The kind word that opens the sub line, in the colour of its kind.
 function Kw({ kind }: { kind: WorkItem['kind'] }) {
   const k = unitKind(kind)
-  return k ? <span className={`kw k-${k}`}>{KIND_LABEL[k]}</span> : null
+  return <span className={`kw k-${k}`}>{TAG_LABEL[k]}</span>
 }
 function KindLegend() {
-  return <div className="klegend" aria-label="Kinds">{KINDS.map((k) => <span key={k}><Kc kind={k} />{KIND_LABEL[k]}</span>)}</div>
+  return <div className="klegend" aria-label="Kinds">{KINDS.map((k) => <span key={k}><Kc kind={k} />{TAG_LABEL[k]}</span>)}</div>
 }
 
 // C1 beacon (item_405): a row that needs you rings once, then holds a glow. The key is the open prompt,
