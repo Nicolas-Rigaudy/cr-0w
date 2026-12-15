@@ -122,7 +122,7 @@ describe('MRs gundam tags (item_304)', () => {
   })
   it('says what holds each MR in the sub line', () => {
     expect(mrSub(by('!242'))).toBe('api, dev-a, CI passed')
-    expect(mrSub(by('!239'))).toBe('api, CI failed, 2 open threads')
+    expect(mrSub(by('!239'))).toBe('api, pipeline failed: test, 2 threads open')
     expect(mrSub(by('!241'))).toBe('api, waiting on review')
     expect(mrSub(by('#57'))).toBe('cr-0w, CI running')
     expect(mrSub(by('!235'), '11:42')).toBe('api, merged 11:42')

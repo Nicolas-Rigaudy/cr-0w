@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """crow-mrs: open MRs and PRs of the registered projects, read only, as JSON for the deck.
 
-  crow-mrs json [-f]         {schema, forges, mrs: [...], branches: [...]}, cached CACHE_TTL s in <state>/mrs.json; -f refreshes
+  crow-mrs json [-f]         {schema, forges, mrs: [...], branches: [...]}, cached CACHE_TTL s in <state>/mrs.json; -f refreshes.
+                             A row with a pipeline carries jobs [{name, stage, state, duration?, allowed?, reason?}],
+                             failure (the first failed job that may not fail: "name (stage): reason") and pipeline_id
+                             (GitLab). The cache is rebuilt every CACHE_TTL s, so a running pipeline updates each minute.
   crow-mrs show REPO REF     {files: [{path, add, del, diff}], threads: [{id, author, at, path, line, body, resolved,
                              resolved_by, resolved_at, replies: [{author, at, body}]}], history: [{at, who, kind, text,
                              commits?}], findings: [...]}
@@ -63,6 +66,67 @@ def short(p):
 def pipeline_state(status):
     return {"success": "passed", "failed": "failed", "canceled": "none", "running": "running", "pending": "running",
             "created": "running", "waiting_for_resource": "running", "preparing": "running"}.get(status or "", "none")
+
+
+JOB_STATE = {"success": "passed", "failed": "failed", "running": "running", "skipped": "skipped", "manual": "manual",
+             "canceled": "none", "created": "none", "pending": "none", "preparing": "none", "waiting_for_resource": "none",
+             "scheduled": "none"}
+
+
+def duration(secs):
+    if not secs:
+        return ""
+    s = int(secs)
+    return f"{s // 60}:{s % 60:02d}"
+
+
+def first_failure(jobs):
+    """The failure line of the first failed job that may not fail, else empty."""
+    j = next((j for j in jobs if j["state"] == "failed" and not j.get("allowed")), None)
+    if not j:
+        return ""
+    why = (j.get("reason") or "").replace("_", " ")
+    return f"{j['name']}" + (f" ({j['stage']})" if j.get("stage") else "") + (f": {why}" if why else "")
+
+
+def gitlab_jobs(project_id, pipeline_id, call=api):
+    """Jobs of one GitLab pipeline in run order, retried ones left out: [{name, stage, state, duration?, allowed?, reason?}]."""
+    raw = call(["glab", "api", f"projects/{project_id}/pipelines/{pipeline_id}/jobs?per_page=100&include_retried=false"])
+    out = []
+    for j in sorted(raw if isinstance(raw, list) else [], key=lambda j: j.get("id") or 0):
+        job = {"name": j.get("name") or "", "stage": j.get("stage") or "", "state": JOB_STATE.get(j.get("status") or "", "none")}
+        if duration(j.get("duration")):
+            job["duration"] = duration(j.get("duration"))
+        if j.get("allow_failure"):
+            job["allowed"] = True
+        if job["state"] == "failed" and j.get("failure_reason"):
+            job["reason"] = j["failure_reason"]
+        out.append(job)
+    return out
+
+
+def github_jobs(rollup):
+    """The PR's checks as jobs: check runs by name, commit statuses by context."""
+    out = []
+    for c in rollup or []:
+        st = (c.get("conclusion") or c.get("state") or c.get("status") or "").upper()
+        state = ("failed" if st in ("FAILURE", "ERROR", "TIMED_OUT", "STARTUP_FAILURE", "ACTION_REQUIRED") else
+                 "passed" if st == "SUCCESS" else "skipped" if st in ("SKIPPED", "NEUTRAL", "STALE") else
+                 "running" if st == "IN_PROGRESS" else "none")
+        job = {"name": c.get("name") or c.get("context") or "", "stage": c.get("workflowName") or "", "state": state}
+        out.append(job)
+    return out
+
+
+def with_jobs(r, jobs, pipeline_id=None):
+    """A row with its pipeline jobs, the first failure and the pipeline id when there is one."""
+    if jobs:
+        r["jobs"] = jobs
+        if first_failure(jobs):
+            r["failure"] = first_failure(jobs)
+    if pipeline_id:
+        r["pipeline_id"] = pipeline_id
+    return r
 
 
 def role_of(me, author, reviewers, assignees):
@@ -195,6 +259,12 @@ def gitlab_rows(projs, call=api):
                 draft=bool(mr.get("draft")), pipeline=pipeline_state((detail.get("head_pipeline") or {}).get("status")),
                 updated=mr["updated_at"], created=mr["created_at"], branch=mr["source_branch"], target=mr["target_branch"],
                 url=mr["web_url"], head=mr.get("sha") or "", threads_open=0, threads_resolved=0)
+        pid = (detail.get("head_pipeline") or {}).get("id")
+        if pid:
+            try:
+                with_jobs(r, gitlab_jobs(mr["project_id"], pid, call), pid)
+            except RuntimeError:
+                r["pipeline_id"] = pid  # the row stays; the Pipeline tab says no details
         th = gitlab_threads(call(["glab", "api", f"{base}/discussions?per_page=100"]))
         r["threads_open"] = sum(not t["resolved"] for t in th)
         r["threads_resolved"] = sum(t["resolved"] for t in th)
@@ -311,6 +381,7 @@ def github_rows(projs, call=api):
                 pipeline=github_pipeline(view.get("statusCheckRollup")), updated=pr["updatedAt"], created=pr["createdAt"],
                 branch=view.get("headRefName", ""), target=view.get("baseRefName", ""), url=pr["url"],
                 head=view.get("headRefOid") or "", threads_open=0, threads_resolved=0)
+        with_jobs(r, github_jobs(view.get("statusCheckRollup")))
         th = github_threads_call(repo, number, call)
         r["threads_open"] = sum(not t["resolved"] for t in th)
         r["threads_resolved"] = sum(t["resolved"] for t in th)

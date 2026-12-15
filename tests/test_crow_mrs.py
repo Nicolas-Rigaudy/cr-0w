@@ -40,7 +40,11 @@ def gitlab_call(cmd):
         return [{"notes": note(False)}, {"notes": note(True)}, {"notes": [{"resolvable": False}]}]
     if path.endswith("/approvals"):
         return {"approved_by": [{"user": {"username": "me"}}]}
-    return {"head_pipeline": {"status": "failed"}}
+    if "/pipelines/" in path:
+        return [{"id": 3, "name": "test", "stage": "test", "status": "failed", "failure_reason": "script_failure", "duration": 75.2},
+                {"id": 2, "name": "lint", "stage": "check", "status": "failed", "allow_failure": True},
+                {"id": 1, "name": "build", "stage": "build", "status": "success", "duration": 30}]
+    return {"head_pipeline": {"status": "failed", "id": 880}}
 
 
 def test_gitlab_rows_roles_threads_and_unregistered_repos():
@@ -52,6 +56,30 @@ def test_gitlab_rows_roles_threads_and_unregistered_repos():
     assert by_ref["!5"]["pipeline"] == "failed" and by_ref["!5"]["branch"] == "feat/ids"
     assert by_ref["!6"]["role"] == "REVIEWER" and (by_ref["!6"]["threads_open"], by_ref["!6"]["threads_resolved"]) == (1, 1)
     assert by_ref["!6"]["approved"] is True and "approved" not in by_ref["!5"]
+
+
+def test_live_gitlab_rows_carry_jobs_failure_and_pipeline_id():
+    r = {x["ref"]: x for x in load().gitlab_rows(PROJS, call=gitlab_call)}["!5"]
+    assert r["pipeline_id"] == 880
+    assert [(j["name"], j["state"]) for j in r["jobs"]] == [("build", "passed"), ("lint", "failed"), ("test", "failed")]
+    assert r["jobs"][2]["duration"] == "1:15" and r["jobs"][1]["allowed"] is True
+    assert r["failure"] == "test (test): script failure"
+
+
+def test_a_jobs_call_failing_keeps_the_row():
+    def call(cmd):
+        if "/pipelines/" in cmd[2]:
+            raise RuntimeError("403")
+        return gitlab_call(cmd)
+    r = {x["ref"]: x for x in load().gitlab_rows(PROJS, call=call)}["!5"]
+    assert r["pipeline_id"] == 880 and "jobs" not in r
+
+
+def test_github_checks_become_jobs():
+    jobs = load().github_jobs([{"name": "test", "workflowName": "ci", "conclusion": "FAILURE"},
+                               {"name": "lint", "status": "IN_PROGRESS"}, {"context": "sonar", "state": "SUCCESS"}])
+    assert [(j["name"], j["state"]) for j in jobs] == [("test", "failed"), ("lint", "running"), ("sonar", "passed")]
+    assert load().first_failure(jobs) == "test (ci)"
 
 
 def github_call(cmd):
@@ -201,3 +229,19 @@ def test_canceled_pipeline_is_not_red():
     assert m.github_pipeline([{"conclusion": "CANCELLED"}]) == "none"
     assert m.github_pipeline([{"conclusion": "CANCELLED"}, {"conclusion": "SUCCESS"}]) == "passed"
     assert m.github_pipeline([{"conclusion": "CANCELLED"}, {"conclusion": "FAILURE"}]) == "failed"
+
+
+LIVE_ROW = REPO / "tools" / "nest" / "fixtures" / "live" / "mr-row.json"
+
+
+def test_live_row_matches_the_row_nest_renders_in_its_pipeline_tab():
+    """item_383 AC4: tools/nest/src/screens/MrsPipeline.live.test.tsx renders this row's Pipeline tab.
+    CROW_UPDATE_LIVE=1 rewrites it after a deliberate change to the row shape."""
+    import json
+    import os
+    r = {x["ref"]: x for x in load().gitlab_rows(PROJS, call=gitlab_call)}["!5"]
+    assert r["pipeline"] != "none" and r["jobs"], "a live row with a pipeline reaches Nest without jobs"
+    if os.environ.get("CROW_UPDATE_LIVE"):
+        LIVE_ROW.parent.mkdir(parents=True, exist_ok=True)
+        LIVE_ROW.write_text(json.dumps(r, indent=1) + "\n")
+    assert json.loads(LIVE_ROW.read_text()) == r

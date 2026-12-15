@@ -1,10 +1,10 @@
 ## item_383_mr_rows_say_why_they_need_you_and_name_the_failed_job - MR rows say why they need you and name the failed job
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 50%
 > Complexity: low
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -56,6 +56,14 @@
 
 # Notes
 - Generated locally by logics-manager.
+
+- 2026-12-15 branch `item-383-mr-reasons`, commit 3b7f5036 (slice (a), item_455), not on main:
+  - bin/crow-mrs adds jobs [{name, stage, state, duration?, allowed?, reason?}], failure ("job (stage): reason", first failed job not allowed to fail) and pipeline_id (GitLab) to live rows. GitLab: one jobs call per MR with a head pipeline; GitHub: the PR checks. A failing jobs call keeps the row. Schema mrs.schema.json updated.
+  - AC2: no extra cache. The whole crow-mrs list is rebuilt every 60 s (CACHE_TTL), so a running pipeline's jobs update each minute.
+  - Desk reason: crow-core work rows say "pipeline failed: <job>" and "N threads open" (were "red pipeline", "N open threads"). MRs tab: needs-you rows show the same reason in the sub line; the band says "CI failed on <job>".
+  - AC4: tools/nest/fixtures/live/mr-row.json is the row crow-mrs builds from a mocked live forge reply (tests/test_crow_mrs.py keeps it equal); MrsPipeline.live.test.tsx fails when it reaches the Pipeline tab without jobs.
+  - Tests: pytest test_crow_mrs + contract suites, go test ./internal/work, vitest (730) and typecheck all pass.
+  - Remains: AC5 live check (owner: npm run build, core restart, look at a running and a failed MR). AC6 merge pipelines (item_456) not started: blocked until slice (a) is on main, and one scope per run.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |

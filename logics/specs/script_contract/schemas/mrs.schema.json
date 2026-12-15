@@ -39,7 +39,55 @@
      "url",
      "threads_open",
      "threads_resolved"
-    ]
+    ],
+    "properties": {
+     "pipeline_id": {
+      "type": "integer",
+      "description": "GitLab head pipeline id."
+     },
+     "jobs": {
+      "type": "array",
+      "description": "Pipeline jobs in run order (GitLab jobs, GitHub checks).",
+      "items": {
+       "type": "object",
+       "required": [
+        "name",
+        "state"
+       ],
+       "properties": {
+        "name": {
+         "type": "string"
+        },
+        "stage": {
+         "type": "string"
+        },
+        "state": {
+         "enum": [
+          "passed",
+          "failed",
+          "running",
+          "none",
+          "skipped",
+          "manual"
+         ]
+        },
+        "duration": {
+         "type": "string"
+        },
+        "allowed": {
+         "type": "boolean"
+        },
+        "reason": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "failure": {
+      "type": "string",
+      "description": "First failed job that may not fail: name (stage): reason."
+     }
+    }
    }
   },
   "branches": {

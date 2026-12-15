@@ -2,7 +2,7 @@
 // left (to review, mine, merged today) and the picked MR on the right with underline tabs. Phone is
 // one plate with section headers; an MR opens as a page with ‹ MRs and a 44px action bar.
 import { useEffect, useState, type ReactNode } from 'react'
-import { JOB_TAG, countsOf, hitsOf, mrSub, mrsTag, patternsFor, sinceReview, whereOf, type Mr, type MrBranch, type MrJob, type MrThread, type MrsData } from '../data/mrs'
+import { JOB_TAG, countsOf, failedJob, hitsOf, mrSub, mrsTag, patternsFor, sinceReview, whereOf, type Mr, type MrBranch, type MrJob, type MrThread, type MrsData } from '../data/mrs'
 import { ago, time } from '../format'
 import { Sep } from '../ui/Sep'
 import { Sheet } from '../ui/Sheet'
@@ -77,7 +77,7 @@ function Stages({ jobs, phone }: { jobs: MrJob[]; phone?: boolean }) {
 
 const PIPE_SAY: Record<Mr['pipeline'], string> = { passed: 'passed', failed: 'failed', running: 'running', none: '' }
 
-function Pipeline({ r, now, head = true }: { r: Mr; now: Date; head?: boolean }) {
+export function Pipeline({ r, now, head = true }: { r: Mr; now: Date; head?: boolean }) {
   if (!r.jobs?.length && !r.failure) return <div className="og-empty">No pipeline details.</div>
   return (
     <div className="mg-sec">
@@ -157,7 +157,7 @@ function Patterns({ d, r, phone }: { d: MrsData; r: Mr; phone?: boolean }) {
 type Fact = [string, ReactNode]
 // The band's facts row: pipeline, threads, crow's call, the other person, the last update.
 function facts(m: M, r: Mr, phone: boolean): Fact[] {
-  const failed = r.jobs?.find((j) => j.state === 'failed')?.name
+  const failed = failedJob(r)
   const t = mrsTag({ ...r, role: 'AUTHOR', merged_at: undefined, draft: false })
   const pipe: ReactNode = r.pipeline === 'none' ? 'none' : <span className="mg-pv"><T {...t} />{failed && r.pipeline === 'failed' ? failed : null}</span>
   const run = m.rv.r.review

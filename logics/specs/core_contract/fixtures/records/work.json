@@ -6,7 +6,7 @@
     "state": "failed",
     "title": "!231 new: feature x",
     "since": "2026-11-13T11:50:00Z",
-    "why": "red pipeline",
+    "why": "pipeline failed",
     "mission": "20261113-build-x",
     "source": {
       "section": "mrs",
