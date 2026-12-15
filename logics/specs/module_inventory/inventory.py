@@ -54,7 +54,7 @@ def pieces():
         desc = f"alias of {p.resolve().name}" if p.is_symlink() else first_line(p)
         out.append(("script", p.name, desc))
     for d in (".claude/skills", "skills"):
-        for p in sorted((ROOT / d).iterdir()):
+        for p in sorted((ROOT / d).iterdir()) if (ROOT / d).is_dir() else []:
             if p.resolve().is_relative_to(ROOT / "local"):
                 continue  # private skill linked from local/, not an engine piece
             if p.is_dir() and (p / "SKILL.md").exists():

@@ -64,6 +64,8 @@ scripts:
   - crow_sprint.py
   - crow-state
   - crow-talk
+  - crow-threads
+  - crow_threads.py
   - crow_term.py
   - crow-update
   - crow-usage

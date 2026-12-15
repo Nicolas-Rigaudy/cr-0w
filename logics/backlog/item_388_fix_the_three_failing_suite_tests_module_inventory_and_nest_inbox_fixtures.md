@@ -1,10 +1,10 @@
 ## item_388_fix_the_three_failing_suite_tests_module_inventory_and_nest_inbox_fixtures - Fix the three failing suite tests: module inventory and Nest inbox fixtures
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 85
 > Confidence: 80
-> Progress: 0%
+> Progress: 100%
 > Complexity: Low
 > Theme: quality
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -56,3 +56,5 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 
+
+- 2026-12-15: inventory now skips a missing .claude/skills and lists crow-threads and POST /api/missions/{id}/note; fixture tests skip parked ask rows. Three target tests green. Full suite still has 3 butler guard failures from other work.

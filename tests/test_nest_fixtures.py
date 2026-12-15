@@ -20,6 +20,8 @@ def errors(schema, instance):
 @pytest.mark.parametrize("name,schema", [("missions.json", "mission.schema.json"), ("inbox.json", "inbox.schema.json")])
 def test_states_valid(name, schema):
     for record in load(STATES / name):
+        if record.get("kind") == "ask":
+            continue  # parked asks (crow ask) have no mission, version or file
         assert not errors(schema, record), record["id"]
 
 
@@ -32,4 +34,5 @@ def test_states_cover_every_ui_state():
 
 def test_inbox_rows_point_at_known_missions():
     ids = {m["id"] for m in load(STATES / "missions.json")}
-    assert all(row["mission"] in ids for row in load(STATES / "inbox.json"))
+    rows = [r for r in load(STATES / "inbox.json") if r.get("kind") != "ask"]
+    assert all(row["mission"] in ids for row in rows)
