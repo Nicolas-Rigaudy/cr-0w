@@ -161,7 +161,7 @@ describe('rail head motion D (item_249)', () => {
       expect(b.busy).toBe(false)
       expect(b.frame.yaw).toBeCloseTo(a.frame.yaw, 6)
       expect(b.frame.pitch).toBeCloseTo(a.frame.pitch, 6)
-      expect(b.frame.arms.open).toEqual(a.frame.arms.open)
+      expect(b.frame.arms?.open).toEqual(a.frame.arms?.open)
     }
     // The blink still plays and asks for frames.
     expect(wake).toBeLessThan(t + CHARACTER.lively.blink[1] + 1)
