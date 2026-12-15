@@ -50,6 +50,7 @@ var DefaultTTL = map[string]time.Duration{
 	"sessions":  5 * time.Second,
 	"dispatch":  10 * time.Second,
 	"accounts":  30 * time.Second,
+	"plan":      60 * time.Second,
 	"jobs":      30 * time.Second,
 	"usage":     60 * time.Second,
 	"today":     60 * time.Second,

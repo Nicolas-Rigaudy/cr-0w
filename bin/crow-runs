@@ -1512,29 +1512,24 @@ def pick_account(a):
     scope = next((p.get("scope") for p in REG["projects"] if p["name"] == getattr(a, "project", None)), None)
     try:
         st = crow_lib.account_state(ACCOUNT, **({"scope": scope} if scope else {}))
-        if scope and any(x.get("scope_skip") is not None or x.get("rank") for x in st["accounts"]):
-            # ranks in accounts.yaml: the scope pick, as for an interactive launch (policy use only, no asking)
-            p = crow_lib.launch_pick(st, set(), ACCOUNT)
-            if p["account"] and not p["ask"]:
-                note = f"; {p['quota_note']}" if p.get("quota_note") else ""
-                if p["account"] != ACCOUNT or note:
-                    print(f"crow: dispatching on {p['account']} (scope {scope}, decided by {p['factor']}{note})", file=sys.stderr)
-                return p["account"]
     except Exception:  # no usable account data: dispatch as before, cdx still refuses a blocked account
         return ACCOUNT
-    cur = next((x for x in st["accounts"] if x["current"]), None)
-    if cur and not st["current_blocked"] and (cur.get("quota_skip") or crow_lib.pick_quota_note(cur)):
-        # the default account stays the target; say which reading that relies on (cdx still refuses a spent account)
-        print(f"crow: dispatching on {ACCOUNT} ({cur.get('quota_skip') or crow_lib.pick_quota_note(cur)})", file=sys.stderr)
-    if not st["current_blocked"]:
+    p = crow_lib.dispatch_pick(st, ACCOUNT, scope)
+    if p["how"] == "scope":
+        note = f"; {p['quota_note']}" if p.get("quota_note") else ""
+        if p["account"] != ACCOUNT or note:
+            print(f"crow: dispatching on {p['account']} (scope {scope}, decided by {p['factor']}{note})", file=sys.stderr)
+        return p["account"]
+    if p["how"] == "default":
+        cur = next((x for x in st["accounts"] if x["current"]), None)
+        if cur and (cur.get("quota_skip") or crow_lib.pick_quota_note(cur)):
+            # the default account stays the target; say which reading that relies on (cdx still refuses a spent account)
+            print(f"crow: dispatching on {ACCOUNT} ({cur.get('quota_skip') or crow_lib.pick_quota_note(cur)})", file=sys.stderr)
         return ACCOUNT
-    if st["auto_target"]:
-        print(f"crow: {ACCOUNT} is out ({st['current_blocked']}); dispatching on {st['auto_target']}", file=sys.stderr)
-        return st["auto_target"]
-    rec = st["recommended"]
-    dispatch_fail(a, "no_allowed_account", f"{ACCOUNT} is out ({st['current_blocked']}). " +
-                  (f"{rec} is free but needs the owner's OK: rerun with --account {rec} once given."
-                   if rec else "No allowed account is free; wait for the reset."))
+    if p["how"] == "auto":
+        print(f"crow: {p['why']}; dispatching on {p['account']}", file=sys.stderr)
+        return p["account"]
+    dispatch_fail(a, "no_allowed_account", p["why"])
 
 
 def isolation_refusal(a, acct, cwd, rows):

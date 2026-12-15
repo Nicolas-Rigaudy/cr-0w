@@ -55,12 +55,15 @@
       "additionalProperties": false,
       "required": ["kind", "id", "title"],
       "properties": {
-        "kind": {"enum": ["mission", "routine", "afk"]},
-        "id": {"type": "string", "description": "Mission id, timer unit or AFK job file name."},
+        "kind": {"enum": ["mission", "launch", "routine", "afk"]},
+        "id": {"type": "string", "description": "Mission id, launch queue id, timer unit or AFK job file name."},
         "project": {"type": "string"},
         "title": {"type": "string"},
         "next": {"type": "string", "format": "date-time", "description": "Routines: next start."}, "paused": {"type": "boolean", "description": "Routines: timer stopped, no next start."},
-        "over_cap": {"type": "boolean", "description": "Missions: start now asked, runs past the run cap."}
+        "over_cap": {"type": "boolean", "description": "Missions: start now asked, runs past the run cap."},
+        "account": {"type": "string", "description": "Missions and launches: the account the work will use (item_453)."},
+        "expected_start": {"type": "string", "format": "date-time", "description": "Missions and launches: expected start; absent when unknown."},
+        "reason": {"type": "string", "description": "Missions and launches: the start in words (now, after <title>, 03:30 reset) or why it is unknown."}
       }
     },
     "total": {

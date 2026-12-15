@@ -29,6 +29,9 @@ type Input struct {
 	Jobs     any            // the jobs section: crow-* timers
 	Missions []contract.Mission
 	AFK      []contract.OpsQueued // AFK jobs waiting, read by the caller
+	Plan     Plan                 // crow-accounts plan (item_453)
+	MaxRuns  int                  // mission run cap of the tick
+	Launches []Launch             // <state>/launch-queue.json, read by the caller
 }
 
 // Bucket is the width of one crow-usage activity bucket.
@@ -450,10 +453,16 @@ func queue(in Input, reg Names) []contract.OpsQueued {
 	// Missions in the order the tick admits them: by position, then oldest first (item_272).
 	ms := slices.Clone(in.Missions)
 	slices.SortStableFunc(ms, contract.QueueCompare)
+	plan := Forecast(in.Now, in.MaxRuns, in.Missions, in.Plan, ScopeOf(in.Projects))
 	for _, m := range ms {
 		if m.State == "queued" || m.State == "preflight" {
-			out = append(out, contract.OpsQueued{Kind: "mission", ID: m.ID, Project: reg.ShortName(m.Project), Title: m.Goal, OverCap: m.OverCap})
+			q := contract.OpsQueued{Kind: "mission", ID: m.ID, Project: reg.ShortName(m.Project), Title: m.Goal, OverCap: m.OverCap}
+			out = append(out, withExpect(q, plan[m.ID]))
 		}
+	}
+	for _, l := range in.Launches {
+		q := contract.OpsQueued{Kind: "launch", ID: l.ID, Project: reg.ShortName(l.Project), Title: launchTitle(l)}
+		out = append(out, withExpect(q, LaunchExpect(in.Now, l, in.Plan)))
 	}
 	var rs []contract.OpsQueued
 	for _, j := range anyRows(in.Jobs) {
