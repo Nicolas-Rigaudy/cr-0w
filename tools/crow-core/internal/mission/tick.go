@@ -207,7 +207,7 @@ func (env Env) Tick(r Runner, maxRuns int) (TickReport, error) {
 // a crow-runs review run: its allowlist keeps the project read only. Every other kind runs
 // as a task run. Both may write in the mission folder dir (version file, outbox), so none
 // runs in plan mode, which refuses every edit.
-func dispatchFor(m contract.Mission, k *contract.Kind, dir, label, prompt string) Dispatch {
+func dispatchFor(m contract.Mission, k *contract.Kind, dir, label, prompt string, notes bool) Dispatch {
 	d := Dispatch{
 		Mission: m.ID, Project: m.Project, Label: label, PromptFile: prompt, Kind: "task", WriteDir: dir,
 		Model: k.Account.Model, Power: k.Effort, BudgetUSD: m.Budget.BudgetUSD, TimeoutMin: m.Budget.TimeMin,
@@ -217,7 +217,8 @@ func dispatchFor(m contract.Mission, k *contract.Kind, dir, label, prompt string
 	}
 	// A read-only kind (research, write) writes the owner's document straight to the vault crow folder.
 	// Workspace-write kinds already run free with that folder among their write roots; review stays read only.
-	if k.Permission != nil && *k.Permission == "read-only" {
+	// Without a vault crow folder (notes false) the run gets no --notes: crow-runs would refuse it.
+	if notes && k.Permission != nil && *k.Permission == "read-only" {
 		d.Notes = true
 	}
 	if k.Worktree != nil && *k.Worktree {
@@ -240,7 +241,7 @@ func (env Env) start(r Runner, m contract.Mission, k *contract.Kind, overCap boo
 	if label == "" {
 		label = brief.Key(m)
 	}
-	d := dispatchFor(m, k, dir, label, filepath.Join(dir, "brief.md"))
+	d := dispatchFor(m, k, dir, label, filepath.Join(dir, "brief.md"), env.NotesDir != "")
 	d.OverCap = overCap
 	s, err := r.Dispatch(d)
 	if err != nil {

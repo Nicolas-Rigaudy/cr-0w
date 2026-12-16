@@ -83,3 +83,8 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-16 | background agent | n/a | Lenient parse, parked reports, reply route, Desk box, notes folder | built on branch, not merged | none | go test, pytest, vitest, typecheck |
 
+
+## Review fixes (2026-12-16)
+- Pick: a parked mission takes a reply when it carries an incident, on core and Nest alike. A reply to a mission parked on budget or usage limit is the owner's own requeue, so it is allowed.
+- A read-only run gets `--notes` only when a vault crow folder is set; without one crow-runs would refuse the dispatch.
+- Left as follow-up nits: question key sets built from struct tags, label-valued `recommended`/`default` after bare-label choices, duplicate choice ids in mixed lists, the Desk reply box hidden when the questions fetch fails, and `crow core contract check` building in the hub tree from a sandboxed review run.

@@ -10,7 +10,8 @@ import (
 
 // ReplyOpen answers a mission that asked something but has no row the owner can answer
 // (item_461): done (straight-through, its report asked questions), failed, or waiting
-// on a report that did not parse. The words go to answers.vN.md of the last run's
+// on an incident (a report that did not parse, a budget or usage-limit park). The rule
+// matches replyable in Nest (tools/nest/src/data/state.ts). The words go to answers.vN.md of the last run's
 // version with the verb msg, and the mission is queued to resume with them.
 func (env Env) ReplyOpen(ref string, words []string, surface string, version int) (InboxAnswer, error) {
 	res := InboxAnswer{Verb: "msg", Validations: []string{}, Dropped: []string{}}
@@ -24,6 +25,9 @@ func (env Env) ReplyOpen(ref string, words []string, surface string, version int
 	switch m.State {
 	case "done", "failed":
 	case "waiting":
+		if m.Incident == "" {
+			return res, failf(ErrConflict, "%s waits with no incident; nothing to reply to", m.ID)
+		}
 		open, err := env.Inbox(false)
 		if err != nil {
 			return res, err

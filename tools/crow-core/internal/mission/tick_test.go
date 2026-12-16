@@ -295,7 +295,7 @@ func TestDispatchForWritableKind(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d := dispatchFor(contract.Mission{ID: "x", Project: "demo"}, k, "/m/x", "x", "/b.md")
+	d := dispatchFor(contract.Mission{ID: "x", Project: "demo"}, k, "/m/x", "x", "/b.md", true)
 	if d.Kind != "task" || d.Permission != "" || d.WriteDir != "/m/x" {
 		t.Errorf("dispatch = %+v", d)
 	}
@@ -314,9 +314,17 @@ func TestDispatchForNotesFolder(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if d := dispatchFor(contract.Mission{ID: "x", Project: "demo"}, k, "/m/x", "x", "/b.md"); d.Notes != want {
+		if d := dispatchFor(contract.Mission{ID: "x", Project: "demo"}, k, "/m/x", "x", "/b.md", true); d.Notes != want {
 			t.Errorf("%s notes = %v, want %v", kind, d.Notes, want)
 		}
+	}
+	// No vault crow folder: no --notes, or crow-runs refuses the dispatch (notes_missing).
+	k, err := env.Kinds("research")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d := dispatchFor(contract.Mission{ID: "x", Project: "demo"}, k, "/m/x", "x", "/b.md", false); d.Notes {
+		t.Error("research without a notes folder got --notes")
 	}
 }
 
