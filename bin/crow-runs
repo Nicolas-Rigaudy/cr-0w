@@ -427,11 +427,27 @@ def log_event(rec, etype, data):
         pass
 
 
-def record_run(rec, state):
+def shipping_note(ship):
+    """The words a finished run's notice adds for commits off its remote or off main (item_391), else ""."""
+    if not ship:
+        return ""
+    n = lambda k: f"{ship[k]} commit{'s' if ship[k] != 1 else ''}"
+    if ship.get("unpushed"):
+        return f"{n('unpushed')} not pushed: Push or Keep local in Desk"
+    if ship.get("unlanded"):
+        return f"{n('unlanded')} on {ship['branch']}, not on {ship.get('main') or 'main'}"
+    return ""
+
+
+def record_run(rec, state, ship=None):
     """Record a run in its linked Logics doc. A warning at most: it never fails a dispatch or a notify.
     Work repos keep Logics local and git-ignored, so worktrees lack it: record in the main checkout.
-    The event is logged for every run, linked or not: the hub feed (crow-core hub-feed) reads it."""
-    log_event(rec, "run." + state, {"label": rec.get("label"), "state": state})
+    The event is logged for every run, linked or not: the hub feed (crow-core hub-feed) reads it.
+    ship (unshipped()) adds where the commits stand, for the notice."""
+    data = {"label": rec.get("label"), "state": state}
+    if ship and (ship.get("unpushed") or ship.get("unlanded")):
+        data.update({k: ship.get(k) for k in ("branch", "main", "unpushed", "unlanded")})
+    log_event(rec, "run." + state, data)
     ref = rec.get("logics_ref")
     if not ref:
         return
@@ -491,9 +507,12 @@ def notify(run_ids, poll=20, max_hours=12):
                     commit_isolated(rec)
                 if rec:
                     record_diff_stat(rec)
-                record_run(rec, st)
+                ship = None
+                if st == "done" and rec.get("cwd"):
+                    ship = unshipped(rec["cwd"], rec.get("start_sha"), commits_since(rec["cwd"], rec.get("start_sha")))
+                record_run(rec, st, ship)
                 receipt_run(rid, rec, done[rid], st)
-                msg = requeue(rec, deadline) if st == "limit" and rec else ""
+                msg = requeue(rec, deadline) if st == "limit" and rec else shipping_note(ship)
                 subprocess.run(["notify-send", "-a", "crow", "-u", "normal" if st == "done" else "critical",
                                 f"Run {st}: {rec.get('project', '')}", " ".join(x for x in (rec.get("label", rid[:8]), msg) if x)])
                 pending.discard(rid)
@@ -1306,6 +1325,41 @@ def commits_since(cwd, sha, until=None):
     return sh("git", "log", "--oneline", *extra, f"{sha}..HEAD", cwd=cwd).splitlines()
 
 
+def cherry_count(cwd, upstream, tip, start):
+    """Commits in start..tip with no equivalent on upstream (`git cherry`, so a rebase that landed counts as landed)."""
+    out = sh("git", "cherry", upstream, tip, *([start] if start else []), cwd=cwd)
+    return sum(1 for line in out.splitlines() if line.startswith("+"))
+
+
+def unshipped(cwd, start_sha, commits):
+    """Where a finished run's commits stand (item_391), None when it made none or its worktree is gone.
+    unpushed: commits not on the branch's upstream; all of them when the repo has a remote and the branch none.
+    A repo without any remote has nothing to push. unlanded: commits on a branch other than main that main lacks.
+    to_push: every commit a push of the branch would send, other work's commits included."""
+    if not commits or not os.path.isdir(cwd or ""):
+        return None
+    tip = commits[0].split()[0]
+    branch = sh("git", "rev-parse", "--abbrev-ref", "HEAD", cwd=cwd)
+    main = next((b for b in ("main", "master") if sh("git", "rev-parse", "--verify", "-q", b, cwd=cwd)), "")
+    remotes = sh("git", "remote", cwd=cwd).split()
+    out = {"branch": branch, "main": main, "remote": None, "upstream": None, "unpushed": 0, "unlanded": 0, "to_push": []}
+    if remotes and branch and branch != "HEAD":
+        up = sh("git", "rev-parse", "--abbrev-ref", f"{branch}@{{u}}", cwd=cwd)
+        out["upstream"] = up or None
+        out["remote"] = up.split("/", 1)[0] if up else ("origin" if "origin" in remotes else remotes[0])
+        if up:
+            out["unpushed"] = cherry_count(cwd, up, tip, start_sha)
+            pending = sh("git", "log", "--oneline", f"{up}..{branch}", cwd=cwd)
+        else:
+            out["unpushed"] = len(commits)
+            pending = sh("git", "log", "--oneline", branch, "--not", "--remotes", cwd=cwd)
+        if out["unpushed"]:
+            out["to_push"] = pending.splitlines()[:50]
+    if main and branch != main:
+        out["unlanded"] = cherry_count(cwd, main, tip, start_sha)
+    return out
+
+
 def session_titles():
     """Titles crow-usage generated (Haiku) or mapped from dispatch labels, by session id."""
     try:
@@ -1452,13 +1506,14 @@ def collect(since="today", include_unledgered=False):
             st = run_state(r)
         else:
             st = "lost"
+        commits = commits_since(rec["cwd"], rec.get("start_sha"), r.get("ended_at") if r else None)
         past.append({
             "run_id": rec["run_id"], "project": rec["project"], "label": rec["label"], "status": st,
             "duration_s": int(r["duration_seconds"]) if r and r.get("duration_seconds") else None,
             "ended_at": r.get("ended_at") if r else None,
             "cost_usd": run_cost(r), "budget_usd": rec.get("budget_usd"), "denials": crow_lib.run_denials(r),
             "resumed_from": [k for k, v in superseded.items() if v == rec["run_id"]],
-            "commits": commits_since(rec["cwd"], rec.get("start_sha"), r.get("ended_at") if r else None),
+            "commits": commits, "shipping": unshipped(rec["cwd"], rec.get("start_sha"), commits),
             "mission": run_mission(rec), "branch": rec.get("branch") or None,
             "worktree_removed": not os.path.isdir(rec.get("cwd") or ""),
             "superseded_by": by, "dismissed": rec["run_id"] in dismissed,
