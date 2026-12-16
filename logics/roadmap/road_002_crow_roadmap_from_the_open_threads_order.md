@@ -85,7 +85,7 @@ Landing rule (from the audit): work is done when it is on main, not when a branc
   - `req_085_nest_colour_readability`: Nest colour and readability pass
   - `req_087_see_core_decisions_quota_blockers_and_a_fuller_queue`: See core decisions and quota blockers, and keep the queue full
 - Exit signal: these requests Done or pulled into a numbered milestone.
-- Progress: 7/32 closed
+- Progress: 8/32 closed
 
 ## Later
 - Goal: parked until 0.9–0.16 close or the owner pulls one forward. Design kit, release path and tower parked here by the owner on 2026-12-08.

@@ -1,7 +1,7 @@
 ## item_102_mission_guard_hook_for_runs_that_cannot_be_isolated - Mission guard hook for runs that cannot be isolated
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Draft
+> Status: Obsolete
 > Understanding: 90%
 > Confidence: 85%
 > Progress: 0%
@@ -44,6 +44,7 @@
 - Architecture decision(s): `adr_001`
 - Request: `logics/request/req_030_spike_mission_safety_and_sandbox.md`
 - Primary task(s): (none yet)
+- Superseded by: `item_448_background_runs_and_supervisor_act_freely_except_risky`
 
 # Priority
 - Priority: Medium
@@ -56,4 +57,3 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-

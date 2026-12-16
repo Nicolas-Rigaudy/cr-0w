@@ -3,11 +3,15 @@ No test reaches a live session: every cdx call goes to the fake, which logs argv
 import json
 import os
 import stat
+import sys
 import time
 
 import pytest
 import yaml
 from conftest import run
+
+# Scripts run through `env python3`: keep the interpreter with the test deps first on PATH.
+PYDIR = os.path.dirname(sys.executable)
 
 FAKE_CDX = """#!/bin/sh
 echo "$@" >> {log}
@@ -50,7 +54,7 @@ def world(hub, tmp_path):
     f.chmod(f.stat().st_mode | stat.S_IEXEC)
     proc = tmp_path / "proc"
     proc.mkdir()
-    env = {"PATH": f"{d}:/usr/bin:/bin", "CROW_PROC": str(proc), "CDX_SESSION_NAME": "", "CDX_AGENT_PID": ""}
+    env = {"PATH": f"{d}:{PYDIR}:/usr/bin:/bin", "CROW_PROC": str(proc), "CDX_SESSION_NAME": "", "CDX_AGENT_PID": ""}
     return {"home": home, "side": side, "proc": proc, "env": env, "log": log, "msgs": msgs, "tmp": tmp_path}
 
 
@@ -194,7 +198,7 @@ def test_remote_control_refusal_is_a_warning_not_a_failure(world, tmp_path):
     f.write_text("#!/bin/sh\n[ \"$1\" = set ] && { echo 'unknown account' >&2; exit 4; }\necho '{}'\n")
     f.chmod(f.stat().st_mode | stat.S_IEXEC)
     r = run((w["home"], w["tmp"] / "profiles"), "crow-accounts", "remote-control", "ghost",
-            env={**w["env"], "PATH": f"{bad}:/usr/bin:/bin"})
+            env={**w["env"], "PATH": f"{bad}:{PYDIR}:/usr/bin:/bin"})
     assert r.returncode == 0
     assert "warning: cdx set ghost --remote-control on refused: unknown account" in r.stderr
 

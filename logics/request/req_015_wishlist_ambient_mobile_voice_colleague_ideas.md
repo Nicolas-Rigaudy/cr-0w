@@ -1,7 +1,7 @@
 ## req_015_wishlist_ambient_mobile_voice_colleague_ideas - Wishlist: ambient screensaver, mobile control, voice, colleague ideas
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Draft
+> Status: Obsolete
 > Understanding: 60
 > Confidence: 50
 > Complexity: High
@@ -69,3 +69,6 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# Links
+- Superseded by: `req_036_fun_layer_for_crow`
