@@ -66,3 +66,13 @@ def test_day_limits_from_samples(hub):
     days = {d["date"]: d for d in audit(hub)["by_day"]}
     assert days[day(0)]["limits"] == {"acct1": {"week_used_pct": 2, "windows_5h": [10]}}
     assert days[day(1)]["limits"] is None
+
+
+def test_top_sessions_rank_long_sessions(hub):
+    setup(hub, "s1", [turn("a", "r1", 30_000), turn("b", "r2", 120_000), turn("c", "r3", 90_000)])
+    r = audit(hub, "--top", "5")
+    assert len(r["sessions"]) == 1
+    s = r["sessions"][0]
+    assert s["session"] == "s1" and s["turns"] == 3 and s["kind"] == "interactive"
+    assert s["peak_context"] == 120_010 and s["avg_context"] == 80_010
+    assert 0 < s["long_cost_usd"] < s["cost_usd"]
