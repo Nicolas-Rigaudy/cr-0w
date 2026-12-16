@@ -6,6 +6,7 @@
 package api
 
 import (
+	"crow-core/internal/push"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -49,6 +50,7 @@ type Options struct {
 	Nest      string        // built Nest dir served at /; empty serves no app
 	Sources   []Source      // sections outside the store, refreshed in the background
 	Costs     Fetch         // cost audit GET /api/usage serves (not a state section); nil serves none
+	Push      *push.Sender  // phone notices (item_178); nil turns them off
 	Now       func() time.Time
 	Script    Script          // runs the bin/ scripts of the live actions (live.go); nil refuses them
 	ActionLog string          // core action log the live actions append to
@@ -80,8 +82,9 @@ type Server struct {
 		data    map[string]any
 	}
 	ext   map[string]*ext
-	notes runNotes // ledger records of the runs, for the Sub line of a run row
-	order []string // every section, in response order
+	notes runNotes  // ledger records of the runs, for the Sub line of a run row
+	order []string  // every section, in response order
+	push  pushWatch // phone notices sent (item_178)
 	// opsLog is the ops state log under StateDir, nil without one.
 	opsLog *ops.Log
 	// tickNow runs a tick now (start now); nil when serve runs no tick.
@@ -168,6 +171,7 @@ func (s *Server) Handler(trusted bool) http.Handler {
 	s.routeAutopilot(mux)
 	s.routeUsage(mux)
 	s.routeBrief(mux)
+	s.routePush(mux)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "no route")
 	})
