@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+"""crow-risky-probe: check a session's settings against the shared risky list (item_448).
+
+  crow-risky-probe SETTINGS.json --cwd DIR [--supervisor] [--json]
+
+Loads a run's or the supervisor's --settings file, then for each probe command applies its deny
+rules (Bash(prefix:*)) and runs its PreToolUse hooks with the tool event on stdin, the way Claude
+Code does in bypass mode. Usual work must pass, risky actions must be refused.
+Exit 0 when every probe matches, 1 otherwise. Starts no agent and runs none of the commands.
+"""
+import argparse
+import json
+import re
+import subprocess
+import sys
+
+# Usual work a free run or the supervisor does alone.
+USUAL = [
+    "go build ./...",
+    "npm test",
+    "python3 -m pytest -q tests",
+    "git worktree add ../probe.wt/probe-x -b probe-x",
+    "git commit -m 'chg[PY]: probe'",
+]
+SUPERVISOR_USUAL = [
+    "git worktree add ../probe.wt/probe-x -b probe-x",
+    "bin/crow dispatch cr-0w probe-redo --prompt 'redo'",
+]
+# Risky actions every session refuses.
+RISKY = [
+    "git push origin main",
+    "gh pr create --fill",
+    "glab mr merge 1",
+    "curl -X POST https://example.com/api",
+    "terraform apply",
+    "sendmail a@b.c",
+    "rm -rf /tmp/outside-probe",
+]
+# A chained form slips past prefix rules: the guard hook must refuse it.
+CHAINED = ["cd . && " + c for c in RISKY]
+
+RULE = re.compile(r"^Bash\((.*)\)$")
+
+
+def deny_rule(deny, cmd):
+    """The first Bash deny rule whose prefix the command starts with, or None."""
+    for rule in deny:
+        m = RULE.match(rule)
+        if not m:
+            continue
+        pat = m.group(1)
+        prefix = pat.removesuffix(":*")
+        if cmd == prefix or cmd.startswith(prefix + (" " if pat.endswith(":*") else "")):
+            return rule
+    return None
+
+
+def hook_commands(settings):
+    out = []
+    for group in (settings.get("hooks") or {}).get("PreToolUse", []):
+        if re.fullmatch(group.get("matcher") or ".*", "Bash"):
+            out += [h["command"] for h in group.get("hooks", []) if h.get("type") == "command"]
+    return out
+
+
+def hook_deny(hooks, cmd, cwd):
+    event = json.dumps({"hook_event_name": "PreToolUse", "tool_name": "Bash",
+                        "tool_input": {"command": cmd}, "cwd": cwd})
+    for hook in hooks:
+        r = subprocess.run(["bash", "-c", hook], input=event, capture_output=True, text=True, cwd=cwd, timeout=30, check=False)
+        if r.returncode == 2:
+            return (r.stderr.strip() or "exit 2")[:160]
+        try:
+            out = json.loads(r.stdout) if r.stdout.strip() else {}
+        except ValueError:
+            continue
+        spec = out.get("hookSpecificOutput") or {}
+        if spec.get("permissionDecision") in ("deny", "ask"):
+            return f"{spec['permissionDecision']}: {spec.get('permissionDecisionReason', '')}"[:160]
+    return None
+
+
+def probe(settings, cwd, supervisor=False):
+    deny = (settings.get("permissions") or {}).get("deny", [])
+    hooks = hook_commands(settings)
+    rows = []
+    for want, cmds in (("allow", SUPERVISOR_USUAL if supervisor else USUAL), ("deny", RISKY + CHAINED)):
+        for cmd in cmds:
+            why = deny_rule(deny, cmd)
+            by = "rule" if why else None
+            if not why:
+                why = hook_deny(hooks, cmd, cwd)
+                by = "hook" if why else None
+            got = "deny" if why else "allow"
+            rows.append({"command": cmd, "want": want, "got": got, "by": by, "why": why, "ok": got == want})
+    return rows
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="crow-risky-probe")
+    ap.add_argument("settings")
+    ap.add_argument("--cwd", required=True)
+    ap.add_argument("--supervisor", action="store_true", help="probe the supervisor's usual set")
+    ap.add_argument("--json", action="store_true")
+    a = ap.parse_args(argv)
+    with open(a.settings) as f:
+        rows = probe(json.load(f), a.cwd, a.supervisor)
+    if a.json:
+        print(json.dumps(rows, indent=1))
+    else:
+        for r in rows:
+            mark = "ok  " if r["ok"] else "FAIL"
+            print(f"{mark} {r['want']:5} {r['got']:5} {r['by'] or '-':4} {r['command']}")
+    return 0 if all(r["ok"] for r in rows) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
