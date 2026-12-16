@@ -6,6 +6,7 @@ import type { Modules } from './modules'
 import type { Changes, Ops, RunReport } from './ops'
 import type { SettingsApi } from './settings'
 import type { StreamHandlers } from './stream'
+import type { SupervisorFeed } from './supervisorCard'
 import type { AgendaEvent, GateQuestion, InboxItem, Mission, SectionBody, SectionName } from './types'
 import type { UsageData } from './usage'
 
@@ -54,6 +55,9 @@ export interface DataSource {
   // The supervisor's conversation, read and replied to from the Butler chat (item_415).
   // Absent: no supervisor thread.
   supervisor?: ButlerApi
+  // The supervisor's status for the Desk card: fix log, usage limit, failure (item_416).
+  // Absent or undefined: the card shows none of them.
+  supervisorStatus?(): Promise<SupervisorFeed | undefined>
   // Brief card on Home (item_365). Absent: no sheet, no pin.
   brief?: BriefApi
   // Nest settings and the rebuild after a save (item_284). Absent: the Settings page says so.

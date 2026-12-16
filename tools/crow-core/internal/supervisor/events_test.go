@@ -45,6 +45,9 @@ func TestStatusFollowsTheSession(t *testing.T) {
 	if s := c.Status(); s != hubfeed.AgentDown {
 		t.Fatalf("a failed start hands events to vision: %v", s)
 	}
+	if f := c.Failure(); !strings.Contains(f, "claude missing") {
+		t.Fatalf("failure %q", f)
+	}
 }
 
 func TestTakeLabelsTheMessage(t *testing.T) {

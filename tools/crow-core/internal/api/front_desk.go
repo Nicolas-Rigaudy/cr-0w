@@ -32,6 +32,7 @@ const bigQuestion = 280
 
 func (s *Server) routeFrontDesk(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/supervisor", s.supervisorGet)
+	mux.HandleFunc("GET /api/supervisor/status", s.supervisorStatus)
 	mux.HandleFunc("POST /api/supervisor/say", s.supervisorSay)
 	mux.HandleFunc("POST /api/supervisor/order", s.supervisorOrder)
 	mux.HandleFunc("POST /api/children/{id}/send", s.childSend)

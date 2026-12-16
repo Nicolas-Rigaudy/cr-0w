@@ -38,6 +38,7 @@ type Controller struct {
 	held   bool          // a core restart waits: start no turn
 	starts int           // launches in flight
 	failed bool          // the last start failed: events go to the vision fallback
+	reason string        // why the last start failed
 	retry  time.Time     // after a failed start, no new try before this
 	wait   time.Duration // current backoff; doubles per failed start, reset on success
 }
@@ -75,6 +76,13 @@ func (c *Controller) Status() hubfeed.AgentState {
 func (c *Controller) Take(label, text string) error {
 	_, err := c.Agent.Say(Conv, text, label, "")
 	return err
+}
+
+// Failure says why the last start failed; empty when it did not.
+func (c *Controller) Failure() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.reason
 }
 
 // Touch records owner activity in Nest.
@@ -127,8 +135,9 @@ func (c *Controller) Tick() (string, error) {
 		}
 		_, err := c.Agent.Say(Conv, open, "core", "start")
 		c.mu.Lock()
-		c.failed = err != nil
+		c.failed, c.reason = err != nil, ""
 		if err != nil {
+			c.reason = err.Error()
 			c.wait = min(max(c.wait*2, firstWait), maxWait)
 			c.retry = c.now().Add(c.wait)
 		} else {

@@ -67,6 +67,9 @@ type Options struct {
 	Logf       func(string, ...any)     // request log of non-GET /api calls (item_279); nil logs nothing
 	// OwnerTouch hears every non-GET /api call from Nest (the TCP listener): the owner is active (item_412).
 	OwnerTouch func(time.Time)
+	// SupervisorFailure is why the supervisor session is down, empty when it runs
+	// (item_416); nil reads as running.
+	SupervisorFailure func() string
 	// NestBuild is the command that rebuilds Nest after a settings save (item_283); core
 	// appends --outDir <staging> --emptyOutDir. Nil turns rebuilds off.
 	NestBuild []string

@@ -7,6 +7,7 @@ import { childrenOf } from '../motion/childLinks'
 import { liveChildren, supervisorStatus, supervisorViewOf, type SupervisorView } from '../data/supervisorCard'
 import { useButler } from '../data/useButler'
 import { useSource, type Snapshot } from '../data/useData'
+import { useSupervisorFeed } from '../data/useSupervisorFeed'
 import { workOf } from '../data/work'
 import { navigate } from '../router'
 import { openSupervisor, SUPERVISOR_NAME } from '../data/frontDesk'
@@ -24,11 +25,12 @@ export function useSupervisorView(snap: Snapshot, error?: string): SupervisorVie
   const src = useSource()
   const b = useButler()
   const msgs = b?.messages
+  const feed = useSupervisorFeed()
   return useMemo(() => {
     if (!src.supervisor) return null
     const announced = (msgs ?? []).flatMap((m) => (m.ask ? [m.ask] : []))
-    return supervisorViewOf({ present: true, error, children: childrenOf(snap.sections.children?.data), work: workOf(snap.sections.work), announced, inbox: snap.inbox })
-  }, [src.supervisor, msgs, snap, error])
+    return supervisorViewOf({ present: true, error, children: childrenOf(snap.sections.children?.data), work: workOf(snap.sections.work), announced, inbox: snap.inbox, feed })
+  }, [src.supervisor, msgs, snap, error, feed])
 }
 
 function Kids({ v, max, pick }: { v: SupervisorView; max?: number; pick: (unit: string) => void }) {

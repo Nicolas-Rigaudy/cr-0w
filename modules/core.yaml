@@ -119,6 +119,7 @@ core_routes:
   - PUT /api/rituals/{name}
   - POST /api/rituals/{name}/approve
   - GET /api/supervisor
+  - GET /api/supervisor/status
   - POST /api/supervisor/say
   - POST /api/supervisor/order
   - POST /api/children/{id}/send

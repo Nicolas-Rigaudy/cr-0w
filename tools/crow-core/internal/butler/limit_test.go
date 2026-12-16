@@ -112,3 +112,37 @@ func TestRestartKeepsAutoAccountUnpinned(t *testing.T) {
 		t.Fatalf("an owner pin survives a restart: %+v", v)
 	}
 }
+
+func TestLimitsListTheCutAccount(t *testing.T) {
+	if r := LimitReset("Claude AI usage limit reached|1765400000"); r.Unix() != 1765400000 {
+		t.Fatalf("reset %v", r)
+	}
+	if !LimitReset("You've hit your limit · resets 3pm").IsZero() {
+		t.Fatal("no epoch: no reset")
+	}
+	dir := t.TempDir()
+	script := filepath.Join(dir, "claude.sh")
+	body := `#!/bin/sh
+echo '{"type":"system","subtype":"init","session_id":"S","tools":[]}'
+while IFS= read -r line; do
+  echo '{"type":"result","subtype":"success","is_error":true,"result":"Claude AI usage limit reached|4102444800","session_id":"S"}'
+done
+`
+	if err := os.WriteFile(script, []byte(body), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	m := New(Options{Dir: t.TempDir(), Name: "supervisor",
+		Launch: func(account, resume string) (*exec.Cmd, error) { return exec.Command(script, account), nil }})
+	defer m.Close()
+	if err := m.SetAccount("sup", "a1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.Say("sup", "check the runs", "core", ""); err != nil {
+		t.Fatal(err)
+	}
+	wait(t, m, "sup", func(v View) bool { return !v.Busy && len(v.Messages) > 1 })
+	ls, err := m.Limits("sup")
+	if err != nil || len(ls) != 1 || ls[0].Account != "a1" || ls[0].Until.Unix() != 4102444800 {
+		t.Fatalf("limits %+v %v", ls, err)
+	}
+}

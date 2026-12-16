@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -204,6 +205,8 @@ type conv struct {
 	last     turn                 // the turn sent last, sent again on the next account after a usage limit
 	limitHit bool                 // the current turn stopped on a usage limit
 	limited  map[string]time.Time // accounts cut by a usage limit, by when
+	resets   map[string]time.Time // reset time a limit result named, by account
+	reset    time.Time            // reset time of the current turn's limit result
 }
 
 type turn struct {
@@ -614,6 +617,7 @@ func (m *Manager) handle(c *conv, ev event) {
 		c.partial.Reset()
 		if ev.IsError && LimitText(ev.Result) {
 			c.limitHit = true
+			c.reset = LimitReset(ev.Result)
 		}
 		if c.limitHit {
 			m.moveOnLimit(c, now)
@@ -689,6 +693,10 @@ func (m *Manager) moveOnLimit(c *conv, now time.Time) {
 		c.limited = map[string]time.Time{}
 	}
 	c.limited[acct] = now
+	if c.resets == nil {
+		c.resets = map[string]time.Time{}
+	}
+	c.resets[acct], c.reset = c.reset, time.Time{}
 	if c.want != "" {
 		c.queue = nil
 		c.note(now, m.o.Name+" hit the usage limit on account "+acct+": pick another account, then resend.")
@@ -704,6 +712,48 @@ func (m *Manager) moveOnLimit(c *conv, now time.Time) {
 	}
 }
 
+// LimitReset reads the reset time a limit result names ("...limit reached|<unix seconds>").
+// Zero when it names none.
+func LimitReset(s string) time.Time {
+	i := strings.LastIndexByte(s, '|')
+	if i < 0 {
+		return time.Time{}
+	}
+	n, err := strconv.ParseInt(strings.TrimSpace(s[i+1:]), 10, 64)
+	if err != nil || n <= 0 {
+		return time.Time{}
+	}
+	return time.Unix(n, 0)
+}
+
+// Limit is an account cut by a usage limit, still skipped.
+type Limit struct {
+	Account string
+	At      time.Time // when the limit cut the turn
+	Until   time.Time // the reset the limit named, else At plus LimitHold
+}
+
+// Limits lists the accounts of a conversation cut by a usage limit within LimitHold,
+// latest first.
+func (m *Manager) Limits(id string) ([]Limit, error) {
+	c, err := m.get(id)
+	if err != nil {
+		return nil, err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	var out []Limit
+	for _, a := range c.skipped(m.o.Now(), m.o.LimitHold) {
+		l := Limit{Account: a, At: c.limited[a], Until: c.limited[a].Add(m.o.LimitHold)}
+		if r := c.resets[a]; r.After(l.At) {
+			l.Until = r
+		}
+		out = append(out, l)
+	}
+	slices.SortFunc(out, func(x, y Limit) int { return y.At.Compare(x.At) })
+	return out, nil
+}
+
 // skipped lists the accounts cut by a usage limit within hold. c.mu is held.
 func (c *conv) skipped(now time.Time, hold time.Duration) []string {
 	var out []string
@@ -712,6 +762,7 @@ func (c *conv) skipped(now time.Time, hold time.Duration) []string {
 			out = append(out, a)
 		} else {
 			delete(c.limited, a)
+			delete(c.resets, a)
 		}
 	}
 	slices.Sort(out)

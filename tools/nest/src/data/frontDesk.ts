@@ -2,6 +2,7 @@
 // conversation: CR-0W first, then the supervisor (GET /api/supervisor, POST /api/supervisor/say).
 
 import type { ButlerApi, ButlerMsg, ButlerView, InboxAsk } from './butler'
+import type { SupervisorFeed } from './supervisorCard'
 
 export type Thread = { kind: 'butler' } | { kind: 'supervisor' }
 
@@ -86,5 +87,16 @@ export function apiSupervisor(base = '/api', get: Fetch = (i, init) => fetch(i, 
     },
     async clear() { throw new Error('the supervisor thread cannot be cleared from Nest') },
     async answer() { throw new Error('the supervisor thread has no permission asks') },
+  }
+}
+
+// The supervisor's status for the Desk card (item_416). Undefined when the core has no
+// supervisor (404).
+export function apiSupervisorStatus(base = '/api', get: Fetch = (i, init) => fetch(i, init)): () => Promise<SupervisorFeed | undefined> {
+  return async () => {
+    const res = await get(`${base}/supervisor/status`, { cache: 'no-store' })
+    if (res.status === 404) return undefined
+    if (!res.ok) throw await failure(res)
+    return (await res.json()) as SupervisorFeed
   }
 }
