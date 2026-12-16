@@ -300,6 +300,7 @@ def test_attach_opens_kitty_on_the_tmux_session(monkeypatch):
     monkeypatch.setattr(ct, "tmux_session_of", lambda pane: "crow-demo-1")
     monkeypatch.setattr(ct, "detach", lambda argv, env, cwd=None: opened.append(argv))
     monkeypatch.setattr(ct.shutil, "which", lambda name, **_: f"/bin/{name}")
+    monkeypatch.setattr(ct.subprocess, "run", lambda *a, **k: None)  # tmux set-option; CI has no tmux
     monkeypatch.delenv("INVOCATION_ID", raising=False)
     assert ct.attach(42) == ("attached", "crow-demo-1")
     assert opened[0][0] == "kitty" and opened[0][-4:] == ["tmux", "attach-session", "-t", "crow-demo-1"]
