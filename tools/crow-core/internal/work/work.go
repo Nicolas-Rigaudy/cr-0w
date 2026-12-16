@@ -418,6 +418,12 @@ func (b *builder) mission(m contract.Mission) contract.WorkItem {
 			it.Why = m.State
 		}
 		it.WaitS = secs(int64(b.age(from) / time.Second))
+	case "done":
+		// A mission the core ran itself: its report, else how its last run ended.
+		it.Why = ownOutcome(m)
+		if n := len(m.Runs); it.Why == NoWork && n > 0 && m.Runs[n-1].Cause != nil {
+			it.Why = "run " + *m.Runs[n-1].Cause
+		}
 	case "failed":
 		// A run can end done and the mission still fail on its output: the move's
 		// reason says why, the run cause only when the run itself failed.
@@ -484,7 +490,7 @@ func (b *builder) linkedMission(m contract.Mission) contract.WorkItem {
 		}
 	}
 	if top == nil {
-		it.State, it.Why, it.Since = "done", "no live work", latest
+		it.State, it.Why, it.Since = "done", ownOutcome(m), latest
 		return it
 	}
 	it.State, it.Why, it.WaitS, it.ResetsAt, it.Since = top.State, top.Kind+": "+top.Why, top.WaitS, top.ResetsAt, top.Since
@@ -492,9 +498,51 @@ func (b *builder) linkedMission(m contract.Mission) contract.WorkItem {
 		it.Why = top.Kind
 	}
 	if top.State == "done" {
-		it.Since = latest
+		it.Why, it.Since = doneWhy(*top), latest
 	}
 	return it
+}
+
+// NoWork is the Why of a done mission that never linked any work nor wrote a version.
+const NoWork = "no work started"
+
+// ownOutcome names what a mission with no linked work produced itself (item_459): its
+// last report version, else no work started.
+func ownOutcome(m contract.Mission) string {
+	if m.Version > 0 {
+		return "report v" + strconv.Itoa(m.Version)
+	}
+	return NoWork
+}
+
+// doneWhy names the finished work behind a done mission: session closed, run done.
+func doneWhy(w contract.WorkItem) string {
+	switch {
+	case w.Kind == contract.WorkSession:
+		return "session closed"
+	case w.Kind == contract.WorkRun && strings.HasPrefix(w.Why, "run "):
+		return w.Why
+	case w.Why == "":
+		return w.Kind + " done"
+	}
+	return w.Kind + ": " + w.Why
+}
+
+// Settle names the outcome of done missions from work added after Build (closed sessions):
+// a mission that read "no work started" reads "session closed" when one of its sessions closed.
+func Settle(items []contract.WorkItem) {
+	for i := range items {
+		m := &items[i]
+		if m.Kind != contract.WorkMission || m.State != "done" || m.Why != NoWork {
+			continue
+		}
+		for _, w := range items {
+			if w.Kind == contract.WorkSession && w.State == "done" && w.Mission == m.Mission {
+				m.Why = "session closed"
+				m.Since = later(m.Since, w.Since)
+			}
+		}
+	}
 }
 
 // at parses an RFC 3339 time; the zero time when it does not parse.

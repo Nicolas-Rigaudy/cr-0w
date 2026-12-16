@@ -10,6 +10,8 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
+	"sync"
 
 	"crow-core/internal/mission"
 )
@@ -60,11 +62,120 @@ func (s *Server) missionConversation(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	if len(d.Runs) == 0 {
-		fail(w, http.StatusConflict, "mission has no run yet")
+	if len(d.Runs) > 0 {
+		s.conversation(w, r, "--run", d.Runs[len(d.Runs)-1].Run)
 		return
 	}
-	s.conversation(w, r, "--run", d.Runs[len(d.Runs)-1].Run)
+	// A linked mission worked in a handoff session or a dispatch run (item_459).
+	if target := s.missionWork(d.Mission.ID); target != nil {
+		s.conversation(w, r, target...)
+		return
+	}
+	// A mission that did its work itself: its versions are its conversation.
+	if c, ok := ownConversation(d); ok {
+		writeJSON(w, http.StatusOK, c)
+		return
+	}
+	fail(w, http.StatusConflict, "mission has no work yet")
+}
+
+// convRef is the conversation of a session: the account and the conversation id.
+type convRef struct{ account, id string }
+
+// missionSessions remembers the last session seen for each mission, so a closed handoff
+// session still opens after it left the dispatch scan. Memory only: a core restart forgets it.
+type missionSessions struct {
+	mu sync.Mutex
+	m  map[string]convRef
+}
+
+// note records the live sessions of a dispatch read that name their mission.
+func (ms *missionSessions) note(dispatch map[string]any) {
+	ms.mu.Lock()
+	defer ms.mu.Unlock()
+	for _, a := range rows(dispatch, "agents") {
+		if str(a, "kind") == "session" && str(a, "mission") != "" && str(a, "account") != "" && str(a, "session_id") != "" {
+			if ms.m == nil {
+				ms.m = map[string]convRef{}
+			}
+			ms.m[str(a, "mission")] = convRef{str(a, "account"), str(a, "session_id")}
+		}
+	}
+}
+
+func (ms *missionSessions) get(id string) (convRef, bool) {
+	ms.mu.Lock()
+	defer ms.mu.Unlock()
+	c, ok := ms.m[id]
+	return c, ok
+}
+
+// missionWork is the conversation target of a mission's linked work, newest first: a live
+// session or run, a finished run, a session parked on a usage limit, a session seen earlier.
+func (s *Server) missionWork(id string) []string {
+	if m := s.cached("dispatch"); m != nil {
+		s.linked.note(m)
+		for _, a := range rows(m, "agents") {
+			if str(a, "mission") != id {
+				continue
+			}
+			if run := str(a, "run_id"); run != "" {
+				return []string{"--run", run}
+			}
+			if str(a, "account") != "" && str(a, "session_id") != "" {
+				return []string{"--account", str(a, "account"), "--conversation", str(a, "session_id")}
+			}
+		}
+		run, ended := "", ""
+		for _, f := range rows(m, "finished") {
+			if str(f, "mission") == id && str(f, "run_id") != "" && (run == "" || str(f, "ended_at") > ended) {
+				run, ended = str(f, "run_id"), str(f, "ended_at")
+			}
+		}
+		if run != "" {
+			return []string{"--run", run}
+		}
+	}
+	if m := s.cached("sessions"); m != nil {
+		var best map[string]any
+		for _, r := range rows(m, "sessions") {
+			if str(r, "mission") == id && str(r, "account") != "" && str(r, "conversation_id") != "" &&
+				(best == nil || str(r, "last_event") > str(best, "last_event")) {
+				best = r
+			}
+		}
+		if best != nil {
+			return []string{"--account", str(best, "account"), "--conversation", str(best, "conversation_id")}
+		}
+	}
+	if c, ok := s.linked.get(id); ok {
+		return []string{"--account", c.account, "--conversation", c.id}
+	}
+	return nil
+}
+
+// ownConversation turns a mission's versions into chat entries: each version's summary and
+// questions as the mission's turn, the owner's answers as the reply. False when it has none.
+func ownConversation(d mission.MissionDetail) (Conversation, bool) {
+	c := Conversation{ConversationID: "mission:" + d.Mission.ID, Entries: []map[string]any{}}
+	at := d.Mission.Updated
+	add := func(id, role, text string) {
+		if strings.TrimSpace(text) != "" {
+			c.Entries = append(c.Entries, map[string]any{"at": at, "id": id, "role": role, "text": text})
+		}
+	}
+	for _, v := range d.Versions {
+		n := strconv.Itoa(v.Version)
+		text := v.Summary
+		for _, q := range v.Questions {
+			text = strings.TrimSpace(text + "\n\n- " + q.Text)
+		}
+		add("v"+n, "assistant", text)
+		for i, a := range v.Answers {
+			add("v"+n+"-a"+strconv.Itoa(i+1), "user", a)
+		}
+	}
+	return c, len(c.Entries) > 0
 }
 
 // conversation runs the script with the target args and the page asked in the query.

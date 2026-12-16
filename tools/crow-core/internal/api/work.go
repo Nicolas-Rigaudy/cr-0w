@@ -40,6 +40,7 @@ func (s *Server) work() (Section, error) {
 			in.Projects = m
 		case "dispatch":
 			in.Dispatch = m
+			s.linked.note(m)
 		case "sessions":
 			in.Sessions = m
 		case "mrs":
@@ -61,6 +62,7 @@ func (s *Server) work() (Section, error) {
 	}
 	in.Asking, in.Parent, in.Signals = s.openAsks(), procParent, s.runSignals()
 	items := s.closed.track(work.Build(in), in.Now, in.Dispatch != nil && !slices.ContainsFunc(stale, func(e string) bool { return strings.HasPrefix(e, "dispatch:") }))
+	work.Settle(items)
 	s.withSubs(items, in.Missions)
 	sec := Section{Section: WorkSection, Data: items, UpdatedAt: updated, Version: hash(items)}
 	if len(stale) > 0 {
@@ -144,7 +146,7 @@ func (s *Server) withFeed(ms []contract.Mission) []contract.Mission {
 			continue
 		}
 		// Out of the feed: done long enough ago that the feed let it go.
-		ms[i].FeedState, ms[i].FeedWhy = "done", "no live work"
+		ms[i].FeedState, ms[i].FeedWhy = "done", "work ended"
 		for _, it := range items {
 			if it.Kind == contract.WorkMission && it.Mission == ms[i].ID {
 				ms[i].FeedState, ms[i].FeedWhy = it.State, it.Why

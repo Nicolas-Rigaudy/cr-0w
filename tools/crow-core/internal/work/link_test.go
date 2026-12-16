@@ -238,7 +238,7 @@ func TestLinkedMissionStateRollsUp(t *testing.T) {
 		inbox             []contract.InboxItem
 		state, why, since string
 	}{
-		{"no work", nil, nil, nil, nil, "done", "no live work", "2026-11-13T09:00:00Z"},
+		{"no work", nil, nil, nil, nil, "done", "no work started", "2026-11-13T09:00:00Z"},
 		{"working session", []any{session("working")}, nil, nil, nil, "working", "session", "2026-11-13T11:00:00Z"},
 		{"idle session", []any{session("idle")}, nil, nil, nil, "idle", "session: idle at its prompt", "2026-11-13T11:00:00Z"},
 		{"waiting session wins", []any{session("waiting")}, []any{run("r1", "done", "2026-11-13T08:00:00Z")}, nil, nil,
@@ -251,10 +251,10 @@ func TestLinkedMissionStateRollsUp(t *testing.T) {
 			[]any{run("r1", "failed", "2026-11-13T08:00:00Z"), run("r2", "failed", "2026-11-13T10:00:00Z"), run("r3", "done", "2026-11-13T09:00:00Z")},
 			nil, nil, "working", "session", "2026-11-13T11:00:00Z"},
 		{"done run after a failure", nil, []any{run("r1", "failed", "2026-11-13T08:00:00Z"), run("r2", "done", "2026-11-13T10:00:00Z")}, nil, nil,
-			"done", "run: run done", "2026-11-13T10:00:00Z"},
+			"done", "run done", "2026-11-13T10:00:00Z"},
 		{"all done", nil, []any{run("r1", "done", "2026-11-13T08:00:00Z"), run("r2", "done", "2026-11-13T10:00:00Z")}, nil, nil,
-			"done", "run: run done", "2026-11-13T10:00:00Z"},
-		{"unlinked MR only", nil, nil, []any{mr("running")}, nil, "done", "no live work", "2026-11-13T09:00:00Z"},
+			"done", "run done", "2026-11-13T10:00:00Z"},
+		{"unlinked MR only", nil, nil, []any{mr("running")}, nil, "done", "no work started", "2026-11-13T09:00:00Z"},
 		{"run on the MR branch links the MR", []any{runOnB}, nil, []any{mr("failed")}, nil,
 			"failed", "mr: pipeline failed", "2026-11-13T11:00:00Z"},
 		{"inbox ask", []any{session("working")}, nil, nil, []contract.InboxItem{ask}, "needs", "choice", "2026-11-13T09:00:00Z"},
@@ -359,5 +359,29 @@ func TestFailedMissionSaysWhy(t *testing.T) {
 	it := byID(Build(in))["mission:20261113-plan-x"]
 	if it.State != "failed" || it.Why != "plan.v2.md: v2 responses miss q1, q2, q3" {
 		t.Errorf("row = %s / %q, want failed with the incident detail", it.State, it.Why)
+	}
+}
+
+// item_459 AC3/AC4: a done mission names what finished; a closed session settles it.
+func TestDoneMissionNamesItsOutcome(t *testing.T) {
+	if got := doneWhy(contract.WorkItem{Kind: contract.WorkSession, State: "done", Why: "closed"}); got != "session closed" {
+		t.Fatalf("session: %q", got)
+	}
+	if got := ownOutcome(contract.Mission{Version: 2}); got != "report v2" {
+		t.Fatalf("own report: %q", got)
+	}
+	items := []contract.WorkItem{
+		{ID: "mission:m", Kind: contract.WorkMission, State: "done", Why: NoWork, Mission: "m", Since: "2026-11-13T09:00:00Z"},
+		{ID: "session:9", Kind: contract.WorkSession, State: "done", Why: "closed", Mission: "m", Since: "2026-11-13T11:00:00Z"},
+		{ID: "mission:n", Kind: contract.WorkMission, State: "done", Why: NoWork, Mission: "n"},
+	}
+	Settle(items)
+	if items[0].Why != "session closed" || items[0].Since != "2026-11-13T11:00:00Z" || items[2].Why != NoWork {
+		t.Fatalf("%+v", items)
+	}
+	for _, it := range items {
+		if it.Why == "no live work" {
+			t.Fatal("no live work")
+		}
 	}
 }

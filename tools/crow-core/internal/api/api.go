@@ -89,6 +89,7 @@ type Server struct {
 	tickNow func()
 	build   builder         // Nest rebuilds (build.go)
 	closed  *closedSessions // sessions that left the scan, done for a day (closed.go)
+	linked  missionSessions // last session seen per mission (conversation.go)
 	forge   forgeCache      // forge part of the review screen per MR (review_cache.go)
 	hub     hub             // GET /api/stream clients and their watch loop (stream.go)
 }

@@ -14,6 +14,13 @@ const mission = (id: string, state: Mission['state']) => ({ id, project: 'p', go
 const fin = (run_id: string, status: string): FinishedRun => ({ run_id, project: 'p', label: run_id, status })
 
 describe('desk panes (item_295)', () => {
+  it('lists Done newest end first across missions, sessions and finished runs (item_459 AC1)', () => {
+    const p = panesOf([w('mission:old', 'done', { since: '2026-12-15T16:00:00Z' }), w('session:s', 'done', { since: '2026-12-15T22:00:00Z' }),
+      w('mission:none', 'done')], [], [],
+    [{ ...fin('r1', 'done'), ended_at: '2026-12-15T23:50:00Z' }, { ...fin('r2', 'done'), ended_at: '2026-12-15T20:00:00+01:00' }])
+    expect(p.done.map((x) => x.id)).toEqual(['run:r1', 'session:s', 'run:r2', 'mission:old', 'mission:none'])
+  })
+
   it('sorts the feed into the five panes, failures with what needs you', () => {
     const p = panesOf([w('session:1', 'needs'), w('run:a', 'failed'), w('run:b', 'working'), w('parked:c', 'sleeping'), w('session:2', 'idle'), w('mission:q', 'queued'), w('mission:m', 'done')], [], [])
     expect(p.needs.map((x) => x.id)).toEqual(['session:1', 'run:a'])

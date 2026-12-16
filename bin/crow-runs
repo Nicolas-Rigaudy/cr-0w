@@ -1325,11 +1325,25 @@ def project_usage():
     return view
 
 
+FEED_WINDOW, FEED_WINDOW_S = "24h", 24 * 3600
+
+
+def in_window(r, rec):
+    """Epoch the feed window checks: the run's end, else its start."""
+    at = (r or {}).get("ended_at") or rec.get("started_at")
+    try:
+        return datetime.fromisoformat(at).timestamp()
+    except (TypeError, ValueError):
+        return 0
+
+
 def collect(since="today", include_unledgered=False):
     now = time.time()
-    done = finished(since)
+    # "today" is a rolling 24h window: runs of the evening stay listed after midnight (item_459).
+    window = since == "today"
+    done = finished(FEED_WINDOW if window else since)
     recs = ledger()
-    cutoff = datetime.now().astimezone().date() if since == "today" else None
+    cutoff = now - FEED_WINDOW_S if window else None
     agents, claimed, butler = [], set(), []
     titles = session_titles()
     panes = crow_term.tmux_sessions_by_pid()
@@ -1445,9 +1459,9 @@ def collect(since="today", include_unledgered=False):
         by = done_successor(rec["run_id"])
         if rec["run_id"] in claimed or (rec["run_id"] in superseded and not by and not include_unledgered):
             continue
-        if cutoff and datetime.fromisoformat(rec["started_at"]).astimezone().date() < cutoff:
-            continue
         r = done.get(rec["run_id"])
+        if cutoff and in_window(r, rec) < cutoff:
+            continue
         if r:
             st = run_state(r)
         else:
@@ -1917,9 +1931,17 @@ PAST_STYLE = {"done": ("✓", "g"), "failed": ("✗", "r"), "limit": ("⏸", "y"
               "budget": ("$", "y"), "stuck": ("!", "r"), "stopped": ("■", "dim")}
 
 
+def ended_today(f):
+    """False only for a run that ended before the local calendar day (day totals only)."""
+    try:
+        return datetime.fromisoformat(f["ended_at"]).astimezone().date() >= datetime.now().astimezone().date()
+    except (KeyError, TypeError, ValueError):
+        return True
+
+
 def day_cost(finished_rows):
-    """Sum of the known run costs, or None when no run has a figure."""
-    costs = [f["cost_usd"] for f in finished_rows if f.get("cost_usd") is not None]
+    """Sum of the known costs of the runs that ended today, or None when no run has a figure."""
+    costs = [f["cost_usd"] for f in finished_rows if f.get("cost_usd") is not None and ended_today(f)]
     return round(sum(costs), 2) if costs else None
 
 
