@@ -15,6 +15,12 @@ cr = importlib.util.module_from_spec(spec)
 loader.exec_module(cr)
 crow_lib = cr.crow_lib
 
+
+@pytest.fixture(autouse=True)
+def no_cdx_runs(monkeypatch):
+    # collect() asks cdx for running runs; CI runners have no cdx.
+    monkeypatch.setattr(cr, "running_runs", list)
+
 DEAD_PID = 999_999_999  # no such process: launch_session finds nothing
 
 

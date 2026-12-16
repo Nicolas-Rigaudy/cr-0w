@@ -1,8 +1,11 @@
 """bin/crow-cost-audit: dedup, context buckets, skill classes, hub start context."""
 import datetime as dt
+import importlib.machinery
+import importlib.util
 import json
 
-from conftest import run, write_jsonl
+import pytest
+from conftest import BIN, run, write_jsonl
 from test_crow_usage_projects import day, setup
 
 
@@ -68,6 +71,15 @@ def test_day_limits_from_samples(hub):
     assert days[day(1)]["limits"] is None
 
 
+def priced():
+    """Token prices come from cdx's package; CI runners do not have it."""
+    loader = importlib.machinery.SourceFileLoader("crow_usage_prices", str(BIN / "crow-usage"))
+    mod = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+    loader.exec_module(mod)
+    return mod.estimate_cost is not None
+
+
+@pytest.mark.skipif(not priced(), reason="no cdx token prices")
 def test_top_sessions_rank_long_sessions(hub):
     setup(hub, "s1", [turn("a", "r1", 30_000), turn("b", "r2", 120_000), turn("c", "r3", 90_000)])
     r = audit(hub, "--top", "5")
