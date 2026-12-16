@@ -7,7 +7,7 @@ import { accountsOf, agentNeeds, agentSaid, dispatchOf, projectsOf, resumableOf,
 import { useSource, type Snapshot } from '../data/useData'
 import { ago, time, title } from '../format'
 import type { GateQuestion, InboxVerb, Mission } from '../data/types'
-import type { RunReport } from '../data/ops'
+import type { OpsQueued, RunReport } from '../data/ops'
 import { CANCELLABLE, LABEL, missionOfRun, replyable, replyVersion } from '../data/state'
 import { RunSignals } from '../ui/RunSignals'
 import { keptUrl, Link, navigate, useKeepQuery, useQuery } from '../router'
@@ -82,6 +82,22 @@ interface Act { label: string; run: () => void; p?: boolean; x?: boolean; busy?:
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').split('-').slice(0, 4).join('-')
 
+// The ops queue (item_439): starts of held missions and refused launches for the Blocked pane.
+// Read on mount, when the held missions change, and at the Ops screen's pace; empty on a core
+// without it, so held rows show their reason alone.
+function useForecast(key: string): OpsQueued[] {
+  const src = useSource()
+  const [queue, setQueue] = useState<OpsQueued[]>([])
+  useEffect(() => {
+    let on = true
+    const load = () => src.ops('').then((o) => { if (on) setQueue(o.queue ?? []) }, () => {})
+    void load()
+    const t = src.poll ? setInterval(() => { if (!document.hidden) void load() }, Math.max(src.poll, 30_000)) : undefined
+    return () => { on = false; clearInterval(t) }
+  }, [src, key])
+  return queue
+}
+
 function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
   const src = useSource()
   const act = src.actions
@@ -127,7 +143,8 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
   // The work feed (item_202) fills the panes; null on a core without it (live agents stand in).
   const work = workOf(snap.sections.work)
   const queue = snap.missions.filter((m) => m.state === 'queued' || m.state === 'preflight')
-  const panes = panesOf(work, agents, queue, finished)
+  const forecast = useForecast(queue.filter((m) => m.held).map((m) => m.id).join(' '))
+  const panes = panesOf(work, agents, queue, finished, forecast)
   const shown = failedView ? failedOnly(panes) : panes
   const units = PANE_IDS.flatMap((id) => panes[id])
   const linked = askedMission ? missionUnitOf(units, askedMission) : undefined
@@ -642,12 +659,12 @@ function Launcher({ d }: { d: D }) {
 
 function Summary({ p }: { p: Panes }) {
   const s = summaryOf(p)
-  return <span className="sum"><span className={s.needs ? 'c-n' : undefined}><span className="n">{s.needs}</span> need you</span><Sep /><span className="n">{s.moving}</span> moving<Sep /><span className="n">{s.idle}</span> idle<Sep /><span className="n">{s.queued}</span> queued</span>
+  return <span className="sum"><span className={s.needs ? 'c-n' : undefined}><span className="n">{s.needs}</span> need you</span><Sep /><span className="n">{s.blocked}</span> blocked<Sep /><span className="n">{s.moving}</span> moving<Sep /><span className="n">{s.idle}</span> idle<Sep /><span className="n">{s.queued}</span> queued</span>
 }
 
 // ---- panes ----
 const EMPTY: Record<PaneId, string> = {
-  needs: 'Nothing waits on you.', moving: 'Nothing runs.', idle: 'No session at its prompt.', queued: 'Nothing queued.', done: 'Nothing finished yet.',
+  needs: 'Nothing waits on you.', blocked: 'Nothing blocked.', moving: 'Nothing runs.', idle: 'No session at its prompt.', queued: 'Nothing queued.', done: 'Nothing finished yet.',
 }
 
 // B1 pulse (item_405): a working session's pace from its last tool call. Fast within 30 s, slow up
@@ -1057,7 +1074,7 @@ function DeskLaptop({ d }: { d: D }) {
 const CHAT_ACTS = ['Answer', 'Allow', 'Message', 'Pause', 'Wrap', 'Clear', 'Stop']
 
 // ---- phone: pane tabs, one pane, the detail as its own page ----
-const SHORT: Record<PaneId, string> = { needs: 'Needs', moving: 'Moving', idle: 'Idle', queued: 'Queued', done: 'Done' }
+const SHORT: Record<PaneId, string> = { needs: 'Needs', blocked: 'Blocked', moving: 'Moving', idle: 'Idle', queued: 'Queued', done: 'Done' }
 function DeskPhone({ d }: { d: D }) {
   if (d.page && d.unit) return <div className="desk dk m-ph"><Detail d={d} w={d.unit} phone /></div>
   // The phone opens on Needs you, or the pane picked by hand; never the pane of the remembered pick.

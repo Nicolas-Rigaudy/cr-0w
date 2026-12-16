@@ -4,7 +4,7 @@
 > Status: Ready
 > Understanding: 85%
 > Confidence: 80%
-> Progress: 0%
+> Progress: 90%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -52,3 +52,11 @@
 - Skipped 2026-12-15 (day run): the run guard refuses landing on main, and a Nest build would stay unlanded and unrebuilt. Needs a run that can land, plus laptop and phone zoom shots.
 - Dependencies: None.
 - Skipped 2026-12-15 (afternoon run): needs a core tick reason/start-time feed plus laptop and phone zoom shots, and Playwright has no browser in the run (AC3 cannot be met). Left Ready for a run or session with a browser.
+- Built 2026-12-16 on branch item-439-blocked-pane (not on main yet): pane, core limit fix, tests, shots in Research/desk-blocked-pane.
+- Pick: Blocked is the second pane after Needs you; gundam pane codes renumbered P-01 to P-06.
+- Pick: start times come from the ops forecast (GET /api/state/ops) the Desk now reads; no new core route.
+- Pick: a held mission or launch with no expected_start shows its reason alone; the row adds no time.
+- Pick: a launch reads as a run only when titled "run launch", else a session (OpsQueued carries no launch kind).
+- Pick: a launch reason "HH:MM reset" reads "usage limit", the reset time shows from expected_start.
+- Pick: phone pane tabs sit on two rows of three so the six labels and counts fit at 390px.
+- Open: the Ops queue draws launch rows with the afk glyph, and the phone Now tab "Next" can name a held mission.

@@ -87,7 +87,7 @@ describe('Ops in gundam (item_304, design-system/ops)', () => {
     const live = ops.lanes.filter((l) => ['needs', 'working', 'run', 'idle'].includes(l.state))
     const html = renderToStaticMarkup(<NowG lanes={live} queue={ops.queue} dispatch={{ slots: { busy: 1, max: 2 }, agents: [] } as never} now={now} onOpen={() => {}} />)
     expect(html).toContain('O-04')
-    expect(html).toContain('Slot 2 free. Next: Refresh the docs index.')
+    expect(html).toContain('Slot 2 free. Next: Export reports as CSV.')
     expect(html).not.toContain(' · ')
   })
 })

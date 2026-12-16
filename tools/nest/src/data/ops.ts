@@ -26,7 +26,12 @@ export interface OpsLane {
 }
 // A line a run wrote with crow-signal (item_457). Signals live on the run, never in the Inbox.
 export interface RunSignal { run: string; index: number; level: string; text: string; at: string; open: boolean }
-export interface OpsQueued { kind: 'mission' | 'routine' | 'afk'; id: string; project?: string; title: string; next?: string; paused?: boolean; over_cap?: boolean }
+export interface OpsQueued {
+  kind: 'mission' | 'launch' | 'routine' | 'afk'; id: string; project?: string; title: string; next?: string; paused?: boolean; over_cap?: boolean
+  // Missions and launches (item_453): the account, the expected start (RFC 3339, absent when
+  // unknown) and that start in words or why it is unknown ("03:30 reset", "held: ...").
+  account?: string; expected_start?: string; reason?: string
+}
 export interface OpsTotal { by: 'project' | 'kind'; name: string; lanes: number; active_s: number; wait_s: number; stuck: number; failed: number; cost_usd: number; tokens: number }
 export interface Ops { day?: string; week?: string; days: string[]; lanes: OpsLane[]; queue: OpsQueued[]; totals: OpsTotal[] }
 
