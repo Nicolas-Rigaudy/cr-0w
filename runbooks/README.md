@@ -40,6 +40,7 @@ want to trigger it by name.
 - [afk-runs](afk-runs.md): unattended AFK runs (night or day): queue, guardrails, pre-push denylist, return report
 - [repo-tidy](repo-tidy.md): daily repo hygiene via `bin/crow-tidy` (safe auto-cleanup in the brief) and the by-hand cleanup steps
 - [own-routines](own-routines.md): write your own daily/weekly-style skills in local/hub-skills from the generic examples
+- [personal-domain](personal-domain.md): personal domain on Cloudflare Registrar and DNS, page on Cloudflare Pages, tailnet-only subdomains with a DNS-01 wildcard cert
 - [live-claude-session-test](live-claude-session-test.md): drive a hidden tmux Claude session to live-test hooks and permission prompt answers
 - [readme-showcase](readme-showcase.md): method for a marketing README per repo (visuals, header options, structure, audit, preview)
 - [claude-and-codex](claude-and-codex.md): what changes on a Codex account (instructions, skills, permission, models) and what the hub guard covers
