@@ -8,8 +8,8 @@ from conftest import run
 
 BIN = Path(__file__).resolve().parent.parent / "bin"
 sys.path.insert(0, str(BIN))
-import crow_cdx_launch  # noqa: E402
-import crow_lib  # noqa: E402
+import crow_cdx_launch
+import crow_lib
 
 
 @pytest.mark.parametrize("cmd", [

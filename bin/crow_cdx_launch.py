@@ -59,9 +59,7 @@ def _strip(words):
     i = 0
     while i < len(words):
         w = words[i]
-        if re.match(r"^[A-Za-z_]\w*=", w):
-            i += 1
-        elif w in ("{", "!", "$"):
+        if re.match(r"^[A-Za-z_]\w*=", w) or w in ("{", "!", "$"):
             i += 1
         elif os.path.basename(w) in WRAPPERS:
             i += 1

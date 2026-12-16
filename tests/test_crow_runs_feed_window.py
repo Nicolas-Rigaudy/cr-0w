@@ -5,7 +5,6 @@ import os
 from datetime import datetime, timedelta
 
 import pytest
-
 from conftest import BIN
 
 os.environ.setdefault("CROW_ACCOUNT", "test")

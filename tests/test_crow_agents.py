@@ -2,7 +2,6 @@
 import os
 import re
 import subprocess
-from pathlib import Path
 
 from conftest import BIN, run
 
@@ -25,7 +24,7 @@ def registry(hub, path):
 
 
 def test_shared_agents_have_role_card_models():
-    models = {p.stem: re.search(r"^model:\s*(\S+)", p.read_text(), re.M).group(1)
+    models = {p.stem: re.search(r"^model:\s*(\S+)", p.read_text(), re.MULTILINE).group(1)
               for p in AGENTS.glob("cr-0w-*.md")}
     assert models == {"cr-0w-reviewer": "opus", "cr-0w-verifier": "sonnet"}
     for p in AGENTS.glob("cr-0w-*.md"):
@@ -43,7 +42,7 @@ def test_link_by_alias_makes_absolute_links_and_excludes_them(hub, tmp_path):
         assert dst.is_symlink() and os.readlink(dst) == str(AGENTS / f"{name}.md")
     exclude = (r / ".git" / "info" / "exclude").read_text().splitlines()
     assert "/.claude/agents/cr-0w-reviewer.md" in exclude
-    status = subprocess.run(["git", "-C", str(r), "status", "--porcelain"], capture_output=True, text=True).stdout
+    status = subprocess.run(["git", "-C", str(r), "status", "--porcelain"], capture_output=True, text=True, check=True).stdout
     assert status == ""
 
 
