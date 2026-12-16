@@ -64,7 +64,13 @@
   - `red_pipelines`: failed pipelines on open MRs and default branches (`mrs.red_mains`), split into `new` and `still_red` against the last brief.
   - Last-brief marker `local/state/brief-checks.json` {date, at, since, base, red}: every brief of one day compares against the same base. Written only when the brief applies (`--no-apply` writes nothing).
 - crow-check 2026-12-16: 1509 passed, 3 skipped. Only red: test_every_piece_has_a_known_brick (`runbook personal-domain` without a brick, already red on main). ruff clean after a fix.
-- Limits: a reply is matched on the sender's first name, so a namesake can flag 'replied'; the subject is shown for judgment. The Pending Release post-deploy reminder is still not built.
+- crow-check after the review fixes (main merged in): green, 1638 passed, 3 skipped.
+- 2026-12-16 review fixes ("fix first"), same branch:
+  - 'no reply' only when the thread date is inside the mail read: on or after its start, and after the oldest row when `crow-today mail` hit its 150-row cap. Older threads get 'not checked before <date>'.
+  - `crow-gather` wraps `live_checks` and returns `{"error": ...}` on any failure. A marker file that is not a JSON object and an odd thread date no longer break the brief.
+  - Forge calls: 10 s timeout, a forge stops after its first failed call, forges listed in `mrs.forge_errors` are never called.
+  - Nits: `crow_lib.real_home()`, import order, `failure` and `red_mains` in the skill keys, pending sources read once per brief (`crow_pending.brief(loaded=...)`), a dict mail error becomes a reason string.
+- Limits: a reply is matched on the sender's first name, so a namesake can flag 'replied'. Kept on purpose (review). Replied rows carry a "match on first name" hint and the subject for judgment. The Pending Release post-deploy reminder is still not built.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |

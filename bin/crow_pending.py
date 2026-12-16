@@ -321,10 +321,10 @@ def overdue(docs):
     return sorted(rows, key=lambda it: -it["overdue_days"])
 
 
-def brief(cfg, threads=None, today=None, width=160):
+def brief(cfg, threads=None, today=None, width=160, loaded=None):
     """Compact summary for crow-gather brief: counts, overdue follow-ups, settled rows to purge,
-    and the ticked Open Threads lines still to log and remove."""
-    docs, errors = load(cfg, threads, today)
+    and the ticked Open Threads lines still to log and remove. loaded: load()'s result when already read."""
+    docs, errors = loaded if loaded is not None else load(cfg, threads, today)
     lines = []
     for it in overdue(docs):
         who = f"{it['who']}: " if it["who"] else ""

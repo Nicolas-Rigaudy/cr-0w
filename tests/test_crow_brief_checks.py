@@ -153,3 +153,102 @@ def test_gather_brief_offline_carries_live_checks(hub):
     assert (home / "local" / "state" / cb.STATE).exists()
     data = gather(hub, "brief", "--no-apply", env=env)
     assert data["live_checks"]["since_last_brief"] == live["since_last_brief"]
+
+
+def gather_module():
+    import importlib.machinery
+    import importlib.util
+    loader = importlib.machinery.SourceFileLoader("crow_gather", str(BIN / "crow-gather"))
+    mod = importlib.util.module_from_spec(importlib.util.spec_from_loader("crow_gather", loader))
+    loader.exec_module(mod)
+    return mod
+
+
+# Review: "no reply" only where the mail read covers the thread date.
+def test_no_reply_only_inside_the_mail_read():
+    items = [item("- [ ] 2026-12-06 [demo] Dan: sign the form", who="Dan"),
+             item("- [ ] 2026-12-14 [demo] Eve: send the plan", who="Eve")]
+    flags = cb.thread_flags(items, {}, MAILS, None, TODAY, mail_start="2026-12-10")
+    assert [(f["flag"], f["why"]) for f in flags] == [("not checked", "not checked before 2026-12-10"),
+                                                      ("no reply", "waiting since 2 days")]
+    full = [{"id": str(i), "at": f"2026-12-{12 + i % 3:02d}T08:00:00Z", "folder": "inbox", "from": "X Y",
+             "subject": ""} for i in range(cb.MAIL_LIMIT)]
+    assert cb.mail_cover(full, "2026-12-01") == "2026-12-13"
+    flags = cb.thread_flags(items, {}, full, None, TODAY, mail_start="2026-12-01")
+    assert [f["flag"] for f in flags] == ["not checked", "no reply"]
+
+
+def test_replied_rows_say_the_match_is_on_first_name():
+    items = [item("- [ ] 2026-12-12 [demo] Bob: send the quote", who="Bob")]
+    assert cb.thread_flags(items, {}, MAILS, None, TODAY)[0]["why"].endswith("(match on first name)")
+    rows = cb.new_replies([{"who": "Bob", "since": "2026-12-01", "text": "q"}], MAILS, "2026-12-14")
+    assert rows[0]["match"] == "first name"
+
+
+def test_odd_thread_date_and_marker_shape_do_not_break(tmp_path):
+    items = [item("- [ ] 2026-13-45 [demo] Dan: sign the form", who="Dan")]
+    assert cb.thread_flags(items, {}, MAILS, None, TODAY, mail_start="2026-12-01") == []
+    for bad in ("[1, 2]", '"text"', '{"date": "2026-12-15", "at": 5, "red": "x"}'):
+        (tmp_path / cb.STATE).write_text(bad)
+        assert cb.marker(tmp_path, "2026-12-16", "2026-12-16T07:00:00Z", None, "2026-12-15") == ("2026-12-15", None)
+    docs = [{"source": "threads", "items": items}]
+    out = cb.live_checks(docs, {}, None, MAILS, tmp_path, today=TODAY, now="t", write=False)
+    assert out["threads"] == []
+
+
+def test_forge_checker_stops_after_a_failure_and_skips_failing_forges():
+    index = {"app": {"forge": "gitlab", "remote": "g/app"}, "tool": {"forge": "github", "remote": "me/tool"}}
+    calls = []
+
+    def call(cmd):
+        calls.append(cmd[0])
+        if cmd[0] == "glab":
+            raise cb.subprocess.TimeoutExpired(cmd, cb.FORGE_TIMEOUT)
+        return {"state": "open"}
+    check = cb.mr_checker(index, call)
+    assert check("app", "1") is None and check("app", "2") is None
+    assert check("tool", "3") == "opened"
+    assert calls == ["glab", "gh"]
+    calls.clear()
+    check = cb.mr_checker(index, call, skip={"github"})
+    assert check("tool", "3") is None and calls == []
+
+
+def test_forge_api_uses_a_10_second_timeout(monkeypatch):
+    seen = {}
+
+    def fake_run(cmd, **kw):
+        seen.update(kw)
+        return cb.subprocess.CompletedProcess(cmd, 0, "{}", "")
+    monkeypatch.setattr(cb.subprocess, "run", fake_run)
+    assert cb.forge_api(["glab", "api", "x"]) == {}
+    assert seen["timeout"] == 10 and seen["check"] is False and seen["env"]["HOME"] == cb.crow_lib.real_home()
+
+
+def test_gather_live_checks_never_raises(monkeypatch, tmp_path):
+    mod = gather_module()
+
+    def boom(*a, **k):
+        raise KeyError("who")
+    monkeypatch.setattr(mod.crow_brief_checks, "live_checks", boom)
+    assert mod.live_checks(tmp_path, [], None, [], "2026-12-15", False) == {"error": "KeyError: 'who'"}
+
+
+def test_gather_mailbox_turns_a_dict_error_into_a_reason(monkeypatch):
+    mod = gather_module()
+    monkeypatch.setattr(mod.crow_lib, "brick_on", lambda name: True)
+    monkeypatch.setattr(mod, "run", lambda cmd, **k: {"error": {"message": "token expired", "code": 401}})
+    assert mod.mailbox("2026-12-01") == "token expired"
+    monkeypatch.setattr(mod, "run", lambda cmd, **k: {"skipped": "offline"})
+    assert mod.mailbox("2026-12-01") == "offline"
+
+
+def test_pending_brief_reuses_loaded_docs(monkeypatch):
+    import crow_pending as cp
+
+    def no_load(*a, **k):
+        raise AssertionError("loaded twice")
+    monkeypatch.setattr(cp, "load", no_load)
+    cfg = {"sections": {}, "columns": {}, "settled_days": 7}
+    out = cp.brief(cfg, None, TODAY, loaded=([], []))
+    assert isinstance(out, dict)
