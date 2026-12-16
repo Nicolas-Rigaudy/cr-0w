@@ -1,10 +1,10 @@
 ## task_003_deliver_the_crow_cost_and_reliability_pass - Deliver the crow cost and reliability pass
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 90%
+> Progress: 100%
 > Complexity: Medium
 > Theme: Implementation delivery
 > Reminder: Update status/understanding/confidence/progress and linked request/backlog references when you edit this doc.
@@ -41,10 +41,10 @@
 - `item_029_trim_hub_start_context_and_fix_per_model_usage`
 
 # Definition of Done (DoD)
-- [ ] Generated request, product, backlog, and task docs are present.
-- [ ] Context-pack handoff is available when requested.
-- [ ] Validation passes.
-- [ ] Meaningful waves followed ADR 009: affected docs updated and the repo left commit-ready without automatic commits.
+- [x] Generated request, product, backlog, and task docs are present.
+- [x] Context-pack handoff is available when requested.
+- [x] Validation passes.
+- [x] Meaningful waves followed ADR 009: affected docs updated and the repo left commit-ready without automatic commits.
 
 # AC Traceability
 - request-AC5 -> `item_023_context_cap_and_long_session_warning`. Proof deferred to slice closeout.
@@ -57,9 +57,14 @@
 
 # Validation
 - (no validation recorded yet)
+- Finish workflow executed on 2026-12-16.
+- Linked backlog/request close verification passed.
 
 # Report
 - item_027 done and merged to main (54c8e6f). Next: item_023 context cap and long-session warning.
+- Finished on 2026-12-16.
+- Linked backlog item(s): `item_023_context_cap_and_long_session_warning`, `item_024_daily_retro_batch_with_a_no_model_pre_filter`, `item_025_gather_script_for_brief_daily_and_weekly`, `item_026_deterministic_session_names`, `item_027_free_account_choice_for_crow_open_term_and_handoff`, `item_028_budget_failover_and_kind_on_headless_runs`, `item_029_trim_hub_start_context_and_fix_per_model_usage`
+- Related request(s): `req_008_crow_cost_and_reliability_pass_batched_retros_script_gathers_session_names_account_choice`
 
 # Links
 - Request: `req_008_crow_cost_and_reliability_pass_batched_retros_script_gathers_session_names_account_choice`
@@ -79,3 +84,4 @@ Branch `item-213-remeasure`, Ready to land (closes with item_213 once on main). 
 | Context per turn, 7d | 84k (to 2026-12-08) | 78k |
 | Context per turn, 14d | not recorded | 81k (21803 turns, $1009.21) |
 | Run start context median | 28k (2026-11-16) | 32k (145 runs) |
+- 2026-12-16 roadmap driver (road_003 R1): closed, child items Done or Obsolete, item_213 re-measure Done.

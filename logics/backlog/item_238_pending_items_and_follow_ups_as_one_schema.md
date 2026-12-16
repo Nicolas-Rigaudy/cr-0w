@@ -85,3 +85,6 @@
 - Tests: crow-core `go test ./...` 496 passed. Nest typecheck clean, vitest 732 passed. Python `pytest tests` 1490 passed, 6 failed, none in touched files: `test_crow_butler_guard::test_write_flags_on_allowed_prefixes_ask` (3 params), `test_crow_isolation::test_continuing_an_isolated_run_stays_in_its_sandbox` (needs `pasta`), `test_module_inventory::test_every_piece_has_a_known_brick` (`GET /api/autopilot` has no brick), `test_nest_settings::test_engine_names_match_nest_modules_ts`. Not rerun on main in this run.
 - Skipped on purpose: no Nest dist rebuild, no core restart. The owner checks it live after both.
 - Left: the live check, then merge. Follow-up rows are display only (no open action). The inbox schema id patterns still miss the `ask:` and `afk:` ids (older drift, left as is).
+
+# Notes
+- Task `task_026_pending_items_and_follow_ups_as_one_schema_read_by_brief_routines_and_inbox` was finished via `logics-manager flow finish task` on 2026-12-16.

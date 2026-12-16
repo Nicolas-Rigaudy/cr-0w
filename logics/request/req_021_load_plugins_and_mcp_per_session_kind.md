@@ -1,7 +1,7 @@
 ## req_021_load_plugins_and_mcp_per_session_kind - Load heavy plugins and MCP servers per session kind
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Ready
 > Understanding: 90%
 > Confidence: 85%
 > Complexity: Medium
@@ -51,3 +51,4 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+- 2026-12-16 roadmap driver: back to Ready, no backlog yet; parked in road_003 Later.

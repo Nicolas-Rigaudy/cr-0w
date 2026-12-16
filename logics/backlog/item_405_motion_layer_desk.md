@@ -1,7 +1,7 @@
 ## item_405_motion_layer_desk - Motion layer on the Desk screen
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Ready
 > Understanding: 90%
 > Confidence: 85%
 > Progress: 20%
@@ -85,3 +85,4 @@ Status 2026-12-10:
 
 # R1 landing 2026-12-16
 - Owner 2026-12-16 (ask 20261216-091325-573259): part built, not finished, continue. Stays In progress; item_406 waits on it.
+- 2026-12-16 roadmap driver: back to Ready, motion work parked (road_003 R1); waits for the owner's motion picks.

@@ -25,7 +25,7 @@ Landing rule (from the audit): work is done when it is on main, not when a branc
 - Then, after the Desk/Ops design picks (`req_087_see_core_decisions_quota_blockers_and_a_fuller_queue`): `item_416_supervisor_card_on_the_nest_desk` → `item_292_mission_rows_and_ops_badge_open_the_mission` → `item_251_dispatch_slots_and_the_409_refusal_from_nest` → `item_383_mr_rows_say_why_they_need_you_and_name_the_failed_job`.
 - Paused by this milestone: motion items `item_401`–`item_404` (`item_405_motion_layer_desk` only finishes), tower, design kit, release path, personal mail and budget, `item_207_nest_hero_marketing_reel`.
 - Exit signal: a typed order runs with no tap; a blocked run is fixed by R4-VN; the 2026-12-17 weekly reaches the Inbox unattended.
-- Progress: 17/31 closed
+- Progress: 19/31 closed
 - `item_449_sessions_started_from_nest_are_registered_as_children`: Sessions started from Nest are registered as children
 
 ## 0.9 - Finish what's started (Now)
@@ -39,7 +39,7 @@ Landing rule (from the audit): work is done when it is on main, not when a branc
   - `item_310_nest_modern_and_cyber_themes_on_the_design_system` (75%): AC3 light modes, Modern light touch-up and Cyber light pass, owner OK.
   - `item_249_nest_feels_smooth_on_every_screen` (40%): AC3 poll-unchanged render test and head idle motion.
 - Exit signal: `logics-manager status` lists none of these In progress; `crow doctor` shows no `unlanded` branch.
-- Progress: 10/14 closed
+- Progress: 12/14 closed
 - `req_086_nest_supervisor_butler_is_the_voice_a_headless_supervisor_agent_watches_the_work`: Nest supervisor: Butler is the voice, a headless supervisor agent watches the work
 
 ## 0.10 - Talk to agents easily (Now)
@@ -52,13 +52,13 @@ Landing rule (from the audit): work is done when it is on main, not when a branc
 - Goal: a background run says what it does, never stalls silently and never loses work.
 - Scope: `item_388_fix_the_three_failing_suite_tests_module_inventory_and_nest_inbox_fixtures` first → `item_391_unpushed_runs_wait_on_owner` → `item_336_run_signals_and_stalls_in_the_inbox` → `item_318_runs_post_progress_to_the_inbox_and_show_live_in_nest` → `item_148_run_conversation_poller_with_cursors_in_core` (45%) → `item_149_one_line_run_summaries_from_a_cheap_model_cached_per_cursor` → `item_150_deck_agents_panel_shows_the_run_summary_first_and_the_trail_on_a_key`; accounts: `item_342_account_picks_trust_only_fresh_quota` → `item_280_core_missions_pick_an_account_by_dispatch_policy` → `item_251_dispatch_slots_and_the_409_refusal_from_nest` (25%); engine upkeep: `item_390_complexity_ratchet_at_commit_flag_growth_and_duplicate_scripts_against_a_baseline`; cost: `item_394_shorter_agent_sessions_to_cut_tokens_per_reply`. Also `req_027_conversations_feed_for_core_deck_nest` (read any session live from Nest and the deck).
 - Exit signal: suite green; every run shows a live one-line summary, stalls land in the Inbox, unpushed work waits with a Push action.
-- Progress: 5/13 closed
+- Progress: 6/13 closed
 
 ## 0.12 - Supervising hub (Next)
 - Goal: the hub supervises its child sessions and relays only owner decisions.
 - Scope: `req_076_crow_agents_talk_through_cdx_channels_and_a_supervising_hub` via `task_036_orchestrate_the_crow_multi_agent_channel`: `item_337_hub_session_as_the_supervisor_that_receives_events` → `item_338_hub_and_repo_sessions_talk_both_ways` → `item_345_hub_unblocks_its_child_sessions_and_relays_only_owner_decisions` → `item_344_hub_picks_inline_work_a_supervised_repo_session_or_a_background_run` → `item_339_hub_restarts_itself_through_cdx_automatic_handoff` → `item_346_several_hub_chats_and_butler_share_one_supervisor`; watchers: `item_367_push_watchers_for_runs_mrs_quota_and_threads` → `item_385_supervisor_sweep_every_30_minutes_in_work_hours` → `item_320_follow_up_watch_list_for_things_the_owner_asks_crow_to_keep_an_eye_on`. Also `req_047_make_the_hub_rules_configurable_in_local_policy_yaml` (hub rules in one config file; owner: important). Pulled forward by the owner on 2026-12-09:  via `task_043_orchestrate_the_nest_supervisor_and_butler_split`: `item_411_shared_registry_of_child_sessions_and_runs` (next) → `item_412_supervisor_agent_runs_in_crow_core` → `item_413_events_go_to_the_supervisor_agent` → `item_414_supervisor_unblocks_children_and_relays_only_owner_decisions` → `item_415_butler_is_the_front_desk_for_the_supervisor` → `item_416_supervisor_card_on_the_nest_desk` → `item_417_terminal_hub_is_a_plain_chat`.
 - Exit signal: `req_076_crow_agents_talk_through_cdx_channels_and_a_supervising_hub` Done.
-- Progress: 12/20 closed
+- Progress: 13/20 closed
 
 ## 0.13 - Autonomy (Next)
 - Goal: each mission kind has a contract and a dial; safe kinds run on their own under the hard rules.
@@ -107,4 +107,4 @@ Landing rule (from the audit): work is done when it is on main, not when a branc
   - Cost and memory tools study (with item_394 and rtk): `req_048_find_why_rtk_fails_on_14_of_commands`, `item_088_trial_ponytail_and_codebase_memory_mcp`.
   - Study: `req_051_adopt_ideas_from_life_distributable` (what is useful to adopt).
 - Exit signal: each request is pulled into a numbered milestone before it starts.
-- Progress: 6/41 closed
+- Progress: 9/41 closed

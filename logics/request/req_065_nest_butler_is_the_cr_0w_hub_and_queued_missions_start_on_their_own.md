@@ -1,7 +1,7 @@
 ## req_065_nest_butler_is_the_cr_0w_hub_and_queued_missions_start_on_their_own - Nest butler is the CR-0W hub and queued missions start on their own
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Draft
+> Status: Done
 > Understanding: 85
 > Confidence: 75
 > Complexity: High

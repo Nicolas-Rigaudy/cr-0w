@@ -1,7 +1,7 @@
 ## item_398_personal_page_and_domain_cloudflare_registrar_and_pages_dev_preferred - Personal page and domain (Cloudflare Registrar and Pages, .dev preferred)
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Ready
 > Understanding: 90%
 > Confidence: 85%
 > Progress: 10%
@@ -60,4 +60,4 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-15T19:46:47.580359+00:00 | cdx | d939c72fcea84e40a18ad995ffbfccf8 | autopilot-item_398_personal_page_and_domain_cloudflare_registrar_and_pages_dev_preferred | succeeded |  |  |
-
+- 2026-12-16 roadmap driver: back to Ready, runbook landed on main (runbooks/personal-domain.md); the domain purchase and Pages setup are the owner's. Parked.

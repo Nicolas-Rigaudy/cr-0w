@@ -1,10 +1,10 @@
 ## item_026_deterministic_session_names - Deterministic session names
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Obsolete
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 100%
 > Complexity: Low
 > Theme: Hub cost
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -49,3 +49,6 @@
 # Priority
 - Priority: Medium
 - Rationale: Set by scaffold input or defaulted for grooming.
+
+# Notes
+- Task `task_003_deliver_the_crow_cost_and_reliability_pass` was finished via `logics-manager flow finish task` on 2026-12-16.

@@ -61,3 +61,6 @@
 
 # Audit 2026-12-08
 - Closed: shipped and in use. Evidence: bin/crow-cost-audit; tests/test_crow_cost_audit.py; tests/test_crow_usage_by_model.py (AC2); runbooks/cost-audit.md baseline 48.8k then 'Savers applied 2026-11-17' 33.7k to 30.0k (AC1). Gaps noted: Residual: owner-flagged 're-measure after trim' line; measures were headless vs interactive, not strictly comparable.
+
+# Notes
+- Task `task_003_deliver_the_crow_cost_and_reliability_pass` was finished via `logics-manager flow finish task` on 2026-12-16.

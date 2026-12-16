@@ -1,7 +1,7 @@
 ## item_404_workspace_motion_engine - Workspace motion engine with View Transitions
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Ready
 > Understanding: 90%
 > Confidence: 85%
 > Progress: 80%
@@ -67,3 +67,4 @@
 - Living background (W7, 906eb1c, preview only): canvas under the content, effects around the work and need panels, gutters only. Asks 20261209-135813-*: modern Keep, gundam and cyber Not yet. v2 (d8b6d3b): gundam drafting machine, cyber dots only, asks 20261209-141514-414b5c (gundam) and -94a640 (cyber): Keep. Approved on all three themes.
 - Calm mode (5bcaaf1): Settings, Look, Motion On / Calm per browser; reduced motion still wins (AC2).
 - Default on (owner OK 2026-12-09, c2c3168): motion on for everyone, Calm in Settings, reduced motion wins.
+- 2026-12-16 roadmap driver: back to Ready, motion work parked (road_003 R1); waits for the owner's motion picks.

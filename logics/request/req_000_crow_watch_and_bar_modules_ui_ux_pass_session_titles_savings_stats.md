@@ -1,7 +1,7 @@
 ## req_000_crow_watch_and_bar_modules_ui_ux_pass_session_titles_savings_stats - crow watch and bar modules: UI/UX pass, session titles, savings stats
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
 > Complexity: High
@@ -80,3 +80,4 @@
 - `item_003_0_2_responsive_usage_overview_tabs_and_burn_rate`
 - `item_004_0_2_tool_effectiveness_stats_and_daily_rollup_store`
 - `item_005_0_2_agents_board_improvements`
+- 2026-12-16 roadmap driver (road_003 R1): closed, items 001-005 Done; AC14 (archeotech panels) belongs to the archeotech repos.

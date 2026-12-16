@@ -1,10 +1,10 @@
 ## item_237_nest_and_crow_core_as_separate_front_and_back_bricks - Nest and crow-core as separate front and back bricks
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 95
 > Confidence: 80
-> Progress: 90%
+> Progress: 100%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -69,3 +69,4 @@
 
 # Note 2026-12-08
 - Owner: the WSL install test is for the Windows tower and comes later. Parked in road_002 Later with req_056_crow_on_the_windows_tower; no action until the tower work starts.
+- 2026-12-16 roadmap driver (road_003 R1): closed. AC2 (second user's WSL install run) moves to item_183_crow_runs_on_the_windows_tower_in_wsl_arch, parked with the tower work.

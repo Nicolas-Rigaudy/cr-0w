@@ -1,7 +1,7 @@
 ## req_020_terminal_design_system_and_design_review_workflow - Terminal design system and design review workflow
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Ready
 > Understanding: 90%
 > Confidence: 85%
 > Complexity: High
@@ -80,3 +80,4 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+- 2026-12-16 roadmap driver: back to Ready, nothing built (items 078-085 Ready 0%); deck work parked in road_003 Later.

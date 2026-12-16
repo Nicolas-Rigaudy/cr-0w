@@ -1,7 +1,7 @@
 ## req_006_clean_crow_releases_versioning_test_pipeline_install_and_update_path - Clean crow releases: versioning, test pipeline, install and update path
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Ready
 > Understanding: 90%
 > Confidence: 85%
 > Complexity: Medium
@@ -101,3 +101,4 @@ Execution is deliberate: plan here, execute each item in a fresh clear-context s
 - `logics/backlog/item_035_add_the_release_workflow_tag_await_ci_github_release_checksums.md`
 - `logics/backlog/item_036_package_crow_aur_first_then_homebrew_tap.md`
 - `logics/backlog/item_037_add_release_docs_readme_install_section_contributing_security_release_runbook.md`
+- 2026-12-16 roadmap driver: back to Ready, release work (items 035-037) not started; parked in road_003 Later.

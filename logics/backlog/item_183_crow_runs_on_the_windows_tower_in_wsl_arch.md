@@ -54,4 +54,4 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-
+- 2026-12-16: takes over AC2 of item_237: a second user runs Nest against their own core from docs/install-bricks.md on WSL.

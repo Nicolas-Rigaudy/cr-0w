@@ -1,7 +1,7 @@
 ## item_403_drones_effect_redo - Drones effect redo
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Ready
 > Understanding: 95%
 > Confidence: 90%
 > Progress: 85%
@@ -71,3 +71,4 @@
 - Built A7d Crew on main (1a36202): supervisor drone dispatches, receives a message, asks the owner, relays the answer; the run returns done; a second run works in parallel. Live in Nest.
 - Waiting on ask 20261208-235821-13da6d: whether A7d is the base for per-agent drones.
 - Owner dropped drones after A7d (2026-12-09). Follow-up: agent interactions concept (vault Research/nest-motion/Agent interactions.md, ask 20261209-000610-c82ce2).
+- 2026-12-16 roadmap driver: back to Ready, motion work parked (road_003 R1); waits for the owner's motion picks.

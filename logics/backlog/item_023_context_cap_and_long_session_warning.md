@@ -53,3 +53,6 @@
 # Priority
 - Priority: High
 - Rationale: Set by scaffold input or defaulted for grooming.
+
+# Notes
+- Task `task_003_deliver_the_crow_cost_and_reliability_pass` was finished via `logics-manager flow finish task` on 2026-12-16.

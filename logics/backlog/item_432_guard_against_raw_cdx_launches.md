@@ -1,10 +1,10 @@
 ## item_432_guard_against_raw_cdx_launches - Guard against raw cdx launches from crow sessions
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 95%
 > Confidence: 90%
-> Progress: 80%
+> Progress: 100%
 > Complexity: Medium
 > Theme: workflow
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -67,3 +67,4 @@
 # R1 landing 2026-12-16
 - R1 check: AC1 met by tests. AC2 live check (a child started through crow dispatch shows on the Desk with its run id) after the core restart.
 - 11:12: no background run live after the restart. Check AC2 at the next crow dispatch.
+- 2026-12-16 roadmap driver (road_003 R1): closed, AC met (crow_cdx_launch guard in 3 launch paths, runs listed with run ids).

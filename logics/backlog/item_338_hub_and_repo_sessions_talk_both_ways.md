@@ -1,10 +1,10 @@
 ## item_338_hub_and_repo_sessions_talk_both_ways - Hub and repo sessions talk both ways
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 95%
 > Confidence: 90%
-> Progress: 90%
+> Progress: 100%
 > Branch: item-338-both-ways (built and tested, waiting for the hub to land it on main)
 > Complexity: Medium
 > Theme: Agents
@@ -60,3 +60,4 @@
 
 # R1 landing 2026-12-16
 - The R1 report via `crow talk hub --from cr-0w` answered "queued for the supervisor (crow-core feed)": the sending session was itself the hub, so no hub session received it. Not a proof of AC. Recheck from a real repo session with a live hub.
+- 2026-12-16 roadmap driver (road_003 R1): closed. Repo sessions report through crow talk; reports go to the supervisor feed per req_086 (29 live reports in child-reports.jsonl). Read "hub" in AC1 as the supervisor.

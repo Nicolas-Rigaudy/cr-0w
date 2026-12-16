@@ -1,10 +1,10 @@
 ## item_453_queued_work_carries_its_planned_account_and_expected_start - Queued work carries its planned account and expected start
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 80%
+> Progress: 100%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -66,3 +66,4 @@
 
 # R1 landing 2026-12-16
 - Merged to main by 6ebee365. d68cc7b0 adds the queue preview route and plan section to the core-api brick. Left: Nest drawing (item_441, item_443).
+- 2026-12-16 roadmap driver (road_003 R1): closed, /api/queue/preview and plan tests on main; drawing it in Nest is items 441 and 443.

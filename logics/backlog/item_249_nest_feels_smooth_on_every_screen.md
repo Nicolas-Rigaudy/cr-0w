@@ -1,7 +1,7 @@
 ## item_249_nest_feels_smooth_on_every_screen - Nest feels smooth on every screen
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Ready
 > Understanding: 90%
 > Confidence: 80%
 > Progress: 75%
@@ -131,3 +131,4 @@ Idle Desk, `npm run perf -- 15 /desk`, two runs after motion D:
 
 # Audit 2026-12-08
 - Progress set to 40%. Built: Doc Measurements 2026-11-25 (AC1), c4c4fb0 Ops hatch fix, 9c9bf87 hero pauses when unseen; idle Desk 0.2-2.2% main thread. Left: AC3 poll-unchanged render test not started; head idle motion D picked 66058d5 but not built
+- 2026-12-16 roadmap driver: back to Ready, kept open as the umbrella for Nest smoothness; parked until R2a screens land.

@@ -56,3 +56,6 @@
 
 # Owner decisions 2026-11-05
 - Fallback model set per account: `cdx set <account> --fallback-model sonnet` on every allowed account. cdx run has no per-run flag; the account setting covers every headless run on that account. AC1 holds.
+
+# Notes
+- Task `task_003_deliver_the_crow_cost_and_reliability_pass` was finished via `logics-manager flow finish task` on 2026-12-16.

@@ -1,7 +1,7 @@
 ## req_008_crow_cost_and_reliability_pass_batched_retros_script_gathers_session_names_account_choice - crow cost and reliability pass: batched retros, script gathers, session names, account choice
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
 > Complexity: Medium
@@ -71,4 +71,4 @@
 - `item_027_free_account_choice_for_crow_open_term_and_handoff`
 - `item_028_budget_failover_and_kind_on_headless_runs`
 - `item_029_trim_hub_start_context_and_fix_per_model_usage`
-- `item_394_shorter_agent_sessions_to_cut_tokens_per_reply`
+- 2026-12-16 roadmap driver (road_003 R1): closed. AC1-5 covered by Done items; item_394 (shorter sessions) leaves this request and continues on its own in R2b.
