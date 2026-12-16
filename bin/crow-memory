@@ -26,7 +26,7 @@ def projects_dir(account):
 
 
 def policy(account):
-    out = subprocess.run([os.path.join(crow_lib.ENGINE, "bin", "crow-accounts"), "policy", account],
+    out = subprocess.run([sys.executable, os.path.join(crow_lib.ENGINE, "bin", "crow-accounts"), "policy", account],
                          capture_output=True, text=True).stdout.strip()
     return out or "never"
 

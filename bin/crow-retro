@@ -42,9 +42,9 @@ LOG = os.path.join(STATE, "worker.log")
 BATCH_STATE = os.path.join(STATE, "batch.json")
 BIN = os.path.dirname(os.path.realpath(__file__))
 REPORTS = str(crow_lib.crow_path("retros", home=CROW_HOME))  # owner-facing: vault Retros once crow_dir is set
-ACCOUNT = os.environ.get("CROW_ACCOUNT") or os.environ.get("CROW_SESSION_ACCOUNT") or subprocess.check_output([os.path.join(BIN, "crow-accounts"), "default"], text=True).strip()
+ACCOUNT = os.environ.get("CROW_ACCOUNT") or os.environ.get("CROW_SESSION_ACCOUNT") or subprocess.check_output([sys.executable, os.path.join(BIN, "crow-accounts"), "default"], text=True).strip()
 try:
-    PROVIDER = subprocess.check_output([os.path.join(BIN, "crow-accounts"), "provider", ACCOUNT], text=True, stderr=subprocess.DEVNULL).strip()
+    PROVIDER = subprocess.check_output([sys.executable, os.path.join(BIN, "crow-accounts"), "provider", ACCOUNT], text=True, stderr=subprocess.DEVNULL).strip()
 except (OSError, subprocess.CalledProcessError):
     PROVIDER = "claude"  # no cdx or unknown account: the import must not fail, the run reports it
 # Claude default is sonnet; a Codex account runs on its own configured model unless CROW_RETRO_CODEX_MODEL names one.
@@ -265,9 +265,9 @@ def batch_budget(n):
 
 
 def run_batch(manifest, n):
-    prompt = subprocess.check_output([os.path.join(BIN, "crow-accounts"), "prompt", ACCOUNT, "retro",
+    prompt = subprocess.check_output([sys.executable, os.path.join(BIN, "crow-accounts"), "prompt", ACCOUNT, "retro",
                                       f"batch={manifest}"], text=True).strip()
-    permission = subprocess.check_output([os.path.join(BIN, "crow-accounts"), "permission", ACCOUNT], text=True).strip()
+    permission = subprocess.check_output([sys.executable, os.path.join(BIN, "crow-accounts"), "permission", ACCOUNT], text=True).strip()
     flags, env = crow_lib.run_flags("retro", PROVIDER, MODEL, budget=batch_budget(n), state=crow_lib.machine_dir(CROW_HOME))
     out = subprocess.run(["cdx", "run", ACCOUNT, "--cwd", CROW_HOME, *flags, "--label", "retro-batch",
                           "--permission", permission, "--prompt", prompt, "--json"],
@@ -438,8 +438,8 @@ def analyze(entry):
     sid = entry["session_id"]
     path = digest({"session": sid, "transcript": entry["transcript"]})
     args = f"digest={path} transcript={entry['transcript']} cwd={entry.get('cwd') or 'unknown'} session={sid}"
-    prompt = subprocess.check_output([os.path.join(BIN, "crow-accounts"), "prompt", ACCOUNT, "retro", args], text=True).strip()
-    permission = subprocess.check_output([os.path.join(BIN, "crow-accounts"), "permission", ACCOUNT], text=True).strip()
+    prompt = subprocess.check_output([sys.executable, os.path.join(BIN, "crow-accounts"), "prompt", ACCOUNT, "retro", args], text=True).strip()
+    permission = subprocess.check_output([sys.executable, os.path.join(BIN, "crow-accounts"), "permission", ACCOUNT], text=True).strip()
     flags, env = crow_lib.run_flags("retro", PROVIDER, MODEL, state=crow_lib.machine_dir(CROW_HOME))
     out = subprocess.run(["cdx", "run", ACCOUNT, "--cwd", CROW_HOME, *flags,
                           "--permission", permission, "--prompt", prompt, "--json"],

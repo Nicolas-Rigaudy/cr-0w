@@ -604,7 +604,7 @@ def run_as(base, account):
     """Runs the service command once in its own unit, with CROW_ACCOUNT set."""
     if not re.fullmatch(r"[A-Za-z0-9_.-]+", account):
         out(False, f"bad account name {account!r}", "bad_account")
-    if subprocess.run([os.path.join(BIN, "crow-accounts"), "require", account], capture_output=True).returncode:
+    if subprocess.run([sys.executable, os.path.join(BIN, "crow-accounts"), "require", account], capture_output=True).returncode:
         out(False, f"crow may not run on account {account}", "account_refused")
     if user("is-active", "--quiet", f"{base}.service").returncode == 0:
         out(False, f"{base.removeprefix('crow-')} is already running", "busy")

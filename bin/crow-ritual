@@ -111,7 +111,7 @@ def save(name, text, meta, home=None):
 def pick_account(spec):
     if spec.get("account"):
         return spec["account"]
-    r = subprocess.run([os.path.join(BIN, "crow-accounts"), "pick", "--scope", "hub", "--on-busy", "allow"],
+    r = subprocess.run([sys.executable, os.path.join(BIN, "crow-accounts"), "pick", "--scope", "hub", "--on-busy", "allow"],
                        capture_output=True, text=True, check=False)
     acct = r.stdout.strip().splitlines()[-1] if r.stdout.strip() else ""
     if r.returncode or not acct:
@@ -158,7 +158,7 @@ def run(name, account=None, home=None, rows=None):
     env = dict(os.environ, **({"CROW_RITUAL_TIMEOUT_MIN": str(spec["timeout_min"])} if spec.get("timeout_min") else {}))
     flags, extra = crow_lib.run_flags("ritual", provider, env=env, budget=spec.get("budget"),
                                       write_dir=dirs or None, bash=commands_of(spec) or None)
-    perm = subprocess.run([os.path.join(BIN, "crow-accounts"), "permission", acct],
+    perm = subprocess.run([sys.executable, os.path.join(BIN, "crow-accounts"), "permission", acct],
                           capture_output=True, text=True, check=False).stdout.strip() or "default"
     cwd = home or crow_lib.data_home()
     r = subprocess.run(["cdx", "run", acct, "--cwd", cwd, "--prompt", prompt, *flags, "--permission", perm, "--json"],

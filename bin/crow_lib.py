@@ -763,7 +763,7 @@ def account_state(current=None, cached=False, scope=None):
     never probe, so a stale account there is skipped with its reason."""
     from datetime import datetime
     bin_dir = os.path.dirname(os.path.realpath(__file__))
-    accts = json.loads(subprocess.run([os.path.join(bin_dir, "crow-accounts"), "json"], check=False, capture_output=True,
+    accts = json.loads(subprocess.run([sys.executable, os.path.join(bin_dir, "crow-accounts"), "json"], check=False, capture_output=True,
                                       text=True, timeout=30).stdout)
     current = current or os.environ.get("CDX_SESSION_NAME") or os.environ.get("CROW_SESSION_ACCOUNT") or os.environ.get("CROW_ACCOUNT") or accts.get("default")
     rows, limit = status_rows("cached" if cached else None)

@@ -149,7 +149,7 @@ def advice(s):
 
 
 def allowed_profiles():
-    names = subprocess.run([os.path.join(BIN, "crow-accounts"), "allowed"], capture_output=True, text=True).stdout.split()
+    names = subprocess.run([sys.executable, os.path.join(BIN, "crow-accounts"), "allowed"], capture_output=True, text=True).stdout.split()
     return [(n, os.path.join(crow_lib.profiles_dir(), n, "claude-home", ".claude", "settings.json")) for n in names]
 
 

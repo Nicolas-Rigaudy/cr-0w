@@ -286,13 +286,13 @@ def write_note(day, rows, body):
 
 def account():
     return (os.environ.get("CROW_ACCOUNT") or os.environ.get("CROW_SESSION_ACCOUNT")
-            or subprocess.check_output([os.path.join(BIN, "crow-accounts"), "default"], text=True).strip())
+            or subprocess.check_output([sys.executable, os.path.join(BIN, "crow-accounts"), "default"], text=True).strip())
 
 
 def analyse(prompt_file):
     """One small-model run on the prompt file; returns (ok, text or error)."""
     acct = account()
-    provider = subprocess.check_output([os.path.join(BIN, "crow-accounts"), "provider", acct], text=True).strip()
+    provider = subprocess.check_output([sys.executable, os.path.join(BIN, "crow-accounts"), "provider", acct], text=True).strip()
     model = os.environ.get("CROW_TOOLWATCH_MODEL", "sonnet") if provider == "claude" else os.environ.get("CROW_TOOLWATCH_CODEX_MODEL")
     bad = crow_lib.check_model(provider, model)
     if bad:
@@ -300,7 +300,7 @@ def analyse(prompt_file):
     budget = float(os.environ.get("CROW_TOOLWATCH_BUDGET", "1.5"))
     flags, env = crow_lib.run_flags("oneshot", provider, model, power="low", budget=budget,
                                     state=crow_lib.machine_dir(CROW_HOME))
-    permission = subprocess.check_output([os.path.join(BIN, "crow-accounts"), "permission", acct], text=True).strip()
+    permission = subprocess.check_output([sys.executable, os.path.join(BIN, "crow-accounts"), "permission", acct], text=True).strip()
     prompt = f"Read {prompt_file} and follow it. Answer with the note body only."
     out = subprocess.run(["cdx", "run", acct, "--cwd", CROW_HOME, *flags, "--label", "toolwatch",
                           "--permission", permission, "--prompt", prompt, "--json"],

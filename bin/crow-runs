@@ -37,7 +37,7 @@ import crow_route  # noqa: E402
 import crow_term  # noqa: E402
 
 HOME = Path(crow_lib.data_home())
-ACCOUNT = os.environ.get("CROW_ACCOUNT") or os.environ.get("CROW_SESSION_ACCOUNT") or subprocess.check_output([os.path.join(os.path.dirname(os.path.realpath(__file__)), "crow-accounts"), "default"], text=True).strip()
+ACCOUNT = os.environ.get("CROW_ACCOUNT") or os.environ.get("CROW_SESSION_ACCOUNT") or subprocess.check_output([sys.executable, os.path.join(os.path.dirname(os.path.realpath(__file__)), "crow-accounts"), "default"], text=True).strip()
 _REG_FILE = HOME / "local/projects.yaml"
 REG = (yaml.safe_load(open(_REG_FILE)) if _REG_FILE.is_file() else None) or {"projects": []}
 STATE = crow_lib.machine_dir(HOME)
@@ -1839,7 +1839,7 @@ def dispatch(a):
     acct = pick_account(a)
     if a.isolate and not a.account and not a.continue_run:
         acct = crow_lib.isolation_account(acct, rows)
-    req = subprocess.run([str(HOME / "bin/crow-accounts"), "require", acct], capture_output=True, text=True)
+    req = subprocess.run([sys.executable, str(HOME / "bin/crow-accounts"), "require", acct], capture_output=True, text=True)
     if req.returncode:  # outside the dispatch policy (never, unknown): nothing starts, the reason goes back
         dispatch_fail(a, "no_allowed_account", (req.stderr.strip() or f"account {acct} is not allowed").removeprefix("crow: "))
     if not (a.force or a.mission or a.dry_run):  # mission runs keep the crow-core tick's own cap

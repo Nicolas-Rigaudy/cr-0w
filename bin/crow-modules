@@ -66,7 +66,7 @@ def report(home=None, engine=None):
 def accounts():
     """Allowed accounts whose Claude profile exists on disk."""
     import subprocess
-    out = subprocess.run([os.path.join(crow_lib.ENGINE, "bin", "crow-accounts"), "allowed"],
+    out = subprocess.run([sys.executable, os.path.join(crow_lib.ENGINE, "bin", "crow-accounts"), "allowed"],
                          capture_output=True, text=True).stdout
     return [n for n in out.split() if os.path.isdir(claude_dir(n))]
 

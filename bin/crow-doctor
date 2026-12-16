@@ -45,7 +45,7 @@ def load_registry():
 
 
 def accounts_json():
-    r = subprocess.run([os.path.join(HERE, "crow-accounts"), "json"], capture_output=True, text=True)
+    r = subprocess.run([sys.executable, os.path.join(HERE, "crow-accounts"), "json"], capture_output=True, text=True)
     try:
         return json.loads(r.stdout)
     except ValueError:
@@ -181,7 +181,7 @@ def profile_gaps(account, home, profiles):
 
 
 def provider(name):
-    r = subprocess.run([os.path.join(HERE, "crow-accounts"), "provider", name], capture_output=True, text=True)
+    r = subprocess.run([sys.executable, os.path.join(HERE, "crow-accounts"), "provider", name], capture_output=True, text=True)
     return r.stdout.strip() or "claude"
 
 
