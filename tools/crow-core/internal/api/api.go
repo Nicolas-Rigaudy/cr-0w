@@ -68,6 +68,8 @@ type Options struct {
 	// NestBuild is the command that rebuilds Nest after a settings save (item_283); core
 	// appends --outDir <staging> --emptyOutDir. Nil turns rebuilds off.
 	NestBuild []string
+	// MaxRuns is the tick's mission run cap, for the queue forecast (item_453); nil is 2.
+	MaxRuns func() int
 }
 
 // Server answers the routes. It is safe for concurrent use.

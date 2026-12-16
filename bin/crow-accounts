@@ -27,6 +27,9 @@
                                    (fail: never ask); exits 1 with the reasons when none fits;
                                    --provider claude|codex keeps only accounts on that runner (the butler needs claude)
                                   --skip a,b leaves out accounts that just hit their usage limit
+  crow-accounts plan               background dispatch forecast for crow-core (item_453): per registry scope (and
+                                   "" for none) the account a dispatch lands on now, or the account that frees first
+                                   and when, plus each allowed account's 5h and weekly reset (cached cdx status)
   crow-accounts json               every account with its policy, memory mode and tier (mine | team),
                                    plus fallback/max_5h_pct/max_week_pct/free_5h_min when fallback is auto
 
@@ -148,6 +151,30 @@ def pick(cfg, on_busy, scope=None, provider=None, skip=()):
         sc = f", scope {scope}" if scope else ""
         print(f"crow: using '{name}' ({p['room']}% left{also}; decided by {p['factor']}{sc}; {skipped})", file=sys.stderr)
     print(name)
+
+
+def plan(cfg, default=None):
+    """The dispatch forecast crow-core reads (item_453). Same pick as crow-runs dispatch (crow_lib.dispatch_pick)
+    on the cached cdx status: no probe, a stale reading shows as its skip reason."""
+    from datetime import datetime
+    default = default or cfg.get("default")
+    accts = [a for a in accounts(cfg)]
+    rows, limit = crow_lib.status_rows("cached")
+    now = datetime.now().astimezone()
+    scopes = [""] + sorted({s for a in accts for s in (a.get("scopes") or {})})
+    out = {}
+    for sc in scopes:
+        st = crow_lib.pick_accounts(accts, rows, default, now, sc or None, limit)
+        p = crow_lib.dispatch_pick(st, default, sc or None)
+        waits = [{"name": a["name"], "why": a["blocked"] or a.get("scope_skip") or a.get("quota_skip"),
+                  "free_at": crow_lib.free_at(a), "policy": a["policy"], "rank": a.get("rank") or 0}
+                 for a in st["accounts"] if a["blocked"] or a.get("scope_skip") or a.get("quota_skip")]
+        out[sc] = {"account": p["account"], "how": p["how"], "why": p["why"],
+                   "waits": [w for w in waits if not (w["why"] or "").startswith("no rank")]}
+    st = crow_lib.pick_accounts(accts, rows, None, now, None, limit)
+    resets = {a["name"]: {"5h": a.get("reset_5h_at_iso"), "week": a.get("reset_week_at_iso")} for a in st["accounts"]}
+    return {"schema": crow_lib.SCRIPT_SCHEMA, "default": default, "generated_at": now.isoformat(timespec="seconds"),
+            "scopes": out, "resets": resets}
 
 
 def vision_fallback(accts, holder):
@@ -337,6 +364,8 @@ def main(argv):
         pick(cfg, busy, scope, provider, skip)
     elif cmd == "scoped":  # exit 0 when any account has a scopes map
         sys.exit(0 if any(a["scopes"] for a in accounts(cfg)) else 1)
+    elif cmd == "plan":
+        print(json.dumps(plan(cfg)))
     elif cmd == "json":
         print(json.dumps({"schema": crow_lib.SCRIPT_SCHEMA, "default": cfg.get("default"), "accounts": accounts(cfg)}))
     else:

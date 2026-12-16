@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
@@ -18,7 +19,7 @@ import (
 // picks the days; today when neither is set.
 const OpsSection = "ops"
 
-var opsInputs = []string{"usage", "dispatch", "sessions", "projects", "jobs"}
+var opsInputs = []string{"usage", "dispatch", "sessions", "projects", "jobs", "plan"}
 
 // badParam is a query parameter the section cannot read: a 400.
 type badParam struct{ msg string }
@@ -57,7 +58,10 @@ func (s *Server) ops(r *http.Request) (Section, error) {
 // opsInput reads the ops inputs. ask marks the sections requested; the state log
 // observer only peeks at the last good bodies, so an idle phone costs no script runs.
 func (s *Server) opsInput(now time.Time, days []string, ask bool) (in ops.Input, updated *string, stale []string, err error) {
-	in = ops.Input{Now: now, Days: days, AFK: afkJobs(s.o.StateDir)}
+	in = ops.Input{Now: now, Days: days, AFK: afkJobs(s.o.StateDir), Launches: launchQueue(s.o.StateDir), MaxRuns: 2}
+	if s.o.MaxRuns != nil {
+		in.MaxRuns = s.o.MaxRuns()
+	}
 	for _, name := range opsInputs {
 		e := s.ext[name]
 		if e == nil {
@@ -82,6 +86,8 @@ func (s *Server) opsInput(now time.Time, days []string, ask bool) (in ops.Input,
 			in.Projects = m
 		case "jobs":
 			in.Jobs = sec.Data
+		case "plan":
+			in.Plan = ops.ReadPlan(m)
 		}
 	}
 	s.mu.Lock()
@@ -216,4 +222,39 @@ func jobTitle(path string) string {
 		n = n[i+1:] // job order prefix: "01-audit"
 	}
 	return strings.ReplaceAll(n, "-", " ")
+}
+
+// launchQueue reads <state>/launch-queue.json (crow-children enqueue, item_413); nil when
+// absent or unreadable.
+func launchQueue(state string) []ops.Launch {
+	if state == "" {
+		return nil
+	}
+	b, err := os.ReadFile(filepath.Join(state, "launch-queue.json"))
+	if err != nil {
+		return nil
+	}
+	var raw []struct {
+		ID       string   `json:"id"`
+		Kind     string   `json:"kind"`
+		Project  string   `json:"project"`
+		Account  string   `json:"account"`
+		Why      string   `json:"why"`
+		QueuedAt string   `json:"queued_at"`
+		Argv     []string `json:"argv"`
+	}
+	if json.Unmarshal(b, &raw) != nil {
+		return nil
+	}
+	var out []ops.Launch
+	for _, r := range raw {
+		l := ops.Launch{ID: r.ID, Kind: r.Kind, Project: r.Project, Account: r.Account, Why: r.Why, QueuedAt: r.QueuedAt}
+		for i, a := range r.Argv {
+			if a == "--task" && i+1 < len(r.Argv) {
+				l.Task = r.Argv[i+1]
+			}
+		}
+		out = append(out, l)
+	}
+	return out
 }

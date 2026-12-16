@@ -728,7 +728,8 @@ def pick_accounts(accts, rows, current, now, scope=None, limit=QUOTA_FRESHNESS_S
                     "remaining_5h_pct": (row or {}).get("remaining_5h_pct"),
                     "remaining_week_pct": (row or {}).get("remaining_week_pct"),
                     "reset_5h_at": (row or {}).get("reset_5h_at"), "reset_5h_at_iso": (row or {}).get("reset_5h_at_iso"),
-                    "reset_week_at": (row or {}).get("reset_week_at")})
+                    "reset_week_at": (row or {}).get("reset_week_at"),
+                    "reset_week_at_iso": (row or {}).get("reset_week_at_iso")})
     uses = [a for a in out if a["policy"] == "use"]
     uses_spent = all(a["blocked"] or (a["used_5h_pct"] or 0) >= AUTO_FALLBACK_PCT for a in uses)
     for a in out:
@@ -816,6 +817,38 @@ def launch_pick(state, busy, default):
             "quota_note": top and pick_quota_note(top),
             "skipped": skipped + [{"name": n, "why": "live session"} for n in sorted(busy)
                                   if top and n != top["name"] and any(a["name"] == n for a in ok)]}
+
+
+def dispatch_pick(st, default, scope=None):
+    """Account a background dispatch lands on (crow-runs dispatch without --account), from pick_accounts
+    state built with default as current. Returns {account, how, why}: account None when the dispatch is
+    refused; how says what decided it (scope, default, auto); why is the refusal reason."""
+    if scope and any(x.get("scope_skip") is not None or x.get("rank") for x in st["accounts"]):
+        # ranks in accounts.yaml: the scope pick, as for an interactive launch (policy use only, no asking)
+        p = launch_pick(st, set(), default)
+        if p["account"] and not p["ask"]:
+            return {"account": p["account"], "how": "scope", "factor": p["factor"], "quota_note": p.get("quota_note"),
+                    "why": None}
+    if not st["current_blocked"]:
+        return {"account": default, "how": "default", "why": None}
+    if st["auto_target"]:
+        return {"account": st["auto_target"], "how": "auto", "why": f"{default} is out ({st['current_blocked']})"}
+    rec = st["recommended"]
+    return {"account": None, "how": None, "recommended": rec,
+            "why": f"{default} is out ({st['current_blocked']}). " +
+                   (f"{rec} is free but needs the owner's OK: rerun with --account {rec} once given."
+                    if rec else "No allowed account is free; wait for the reset.")}
+
+
+def free_at(a):
+    """When a pick_accounts row can take work again (RFC 3339), None when it already can or nobody knows:
+    the weekly reset for a weekly block, else the 5h reset."""
+    why = a.get("blocked") or a.get("scope_skip") or ""
+    if not why:
+        return None
+    if "week" in why:
+        return a.get("reset_week_at_iso")
+    return a.get("reset_5h_at_iso")
 
 
 def pick_quota_note(a):

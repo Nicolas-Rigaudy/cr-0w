@@ -42,13 +42,19 @@ type OpsSpan struct {
 
 // OpsQueued is one piece of work waiting to start.
 type OpsQueued struct {
-	Kind    string `json:"kind"` // mission, routine, afk
+	Kind    string `json:"kind"` // mission, launch, routine, afk
 	ID      string `json:"id"`
 	Project string `json:"project,omitempty"`
 	Title   string `json:"title"`
 	Next    string `json:"next,omitempty"`     // routines: next start, RFC 3339
 	Paused  bool   `json:"paused,omitempty"`   // routines: timer stopped (crow-routine pause)
 	OverCap bool   `json:"over_cap,omitempty"` // missions: start now past the run cap (item_272)
+	// Missions and launches (item_453): the account the work will use, when it should
+	// start (RFC 3339, empty when unknown), and that start in words or why it is unknown
+	// ("now", "after <title>", "03:30 reset", "held: ...").
+	Account       string `json:"account,omitempty"`
+	ExpectedStart string `json:"expected_start,omitempty"`
+	Reason        string `json:"reason,omitempty"`
 }
 
 // OpsTotal sums the lanes of one project or one kind.

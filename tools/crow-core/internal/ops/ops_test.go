@@ -193,7 +193,7 @@ func TestTodayWaitsOnOwner(t *testing.T) {
 func TestQueue(t *testing.T) {
 	o := Build(input(t, "2026-11-10"))
 	want := []contract.OpsQueued{
-		{Kind: "mission", ID: "m-2", Project: "crow", Title: "Refresh the docs index"},
+		{Kind: "mission", ID: "m-2", Project: "crow", Title: "Refresh the docs index", Reason: "no run slot (cap 0)"},
 		{Kind: "routine", ID: "crow-retro.timer", Title: "retro", Next: "2026-11-10T17:00:00Z"},
 		{Kind: "afk", ID: "job-01.md", Title: "Audit"},
 	}

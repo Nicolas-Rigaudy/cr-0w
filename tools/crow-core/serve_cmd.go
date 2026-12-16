@@ -71,6 +71,7 @@ func serve(env mission.Env, cfg config.Config, stdout io.Writer) error {
 		Nest:       cfg.Serve.Nest,
 		Sources:    append(sources(cfg), brickSources(cfg)...),
 		Costs:      scriptFetch(cfg.Engine, costAudit),
+		MaxRuns:    func() int { return maxRuns(os.Getenv) },
 		Modules:    mods,
 		Home:       cfg.Home,
 		Engine:     cfg.Engine,
@@ -278,6 +279,7 @@ var scripts = []script{
 	{"projects", 30 * time.Second, nil, []string{"crow-registry", "json"}},
 	{"portfolio", 30 * time.Second, nil, []string{"crow-portfolio", "json"}},
 	{"accounts", 10 * time.Second, nil, []string{"crow-accounts", "json"}},
+	{"plan", 30 * time.Second, nil, []string{"crow-accounts", "plan"}},
 	{"ready", 30 * time.Second, nil, []string{"crow-ready", "json"}},
 	{"children", 20 * time.Second, nil, []string{"crow-children", "json"}},
 }

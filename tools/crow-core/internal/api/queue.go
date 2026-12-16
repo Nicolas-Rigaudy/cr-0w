@@ -1,12 +1,17 @@
 package api
 
 import (
+	"cmp"
 	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
+	"time"
+
+	"crow-core/internal/ops"
 )
 
 // Queue actions of the Ops panel (item_190): routines run now, pause and resume through
@@ -16,6 +21,42 @@ func (s *Server) routeQueue(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/afk", s.afkRead)
 	mux.HandleFunc("PUT /api/afk", s.afkSave)
 	mux.HandleFunc("POST /api/afk/skip", s.afkSkip)
+	mux.HandleFunc("GET /api/queue/preview", s.queuePreview)
+}
+
+// QueuePreview is GET /api/queue/preview?project=P[&now=1][&time_min=N] (item_453): the
+// account and expected start a mission on P would get, queued last or started now.
+type QueuePreview struct {
+	Project       string `json:"project"`
+	Account       string `json:"account,omitempty"`
+	ExpectedStart string `json:"expected_start,omitempty"`
+	Reason        string `json:"reason,omitempty"`
+}
+
+func (s *Server) queuePreview(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	project := q.Get("project")
+	if err := s.project(project); err != nil {
+		liveFail(w, err, http.StatusBadRequest)
+		return
+	}
+	timeMin, err := strconv.Atoi(cmp.Or(q.Get("time_min"), "0"))
+	if err != nil || timeMin < 0 {
+		fail(w, http.StatusBadRequest, "time_min must be a whole number of minutes")
+		return
+	}
+	now := s.o.Now()
+	in, _, _, err := s.opsInput(now, nil, true)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	e := ops.Preview(in, project, q.Get("now") == "1", timeMin)
+	out := QueuePreview{Project: project, Account: e.Account, Reason: e.Note}
+	if !e.Start.IsZero() {
+		out.ExpectedStart = e.Start.Format(time.RFC3339)
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 var reUnit = regexp.MustCompile(`^crow-[a-z0-9-]+\.timer$`)
