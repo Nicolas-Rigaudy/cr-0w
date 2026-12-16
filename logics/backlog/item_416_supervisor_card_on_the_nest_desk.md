@@ -1,10 +1,10 @@
 ## item_416_supervisor_card_on_the_nest_desk - Supervisor card on the Nest Desk
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 70%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -55,3 +55,15 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 - 2026-12-15 Lane A run: skipped. AC1 needs the owner to pick a board first. Next step: mockup boards with the live droid and the status line, sent as a crow ask.
+- 2026-12-15 Run on branch `item-416-supervisor-card` (not merged): AC1 boards built, build of the picked layout skipped until the owner picks.
+  - Built: status line logic `tools/nest/src/data/supervisorCard.ts` with tests (AC2 case: two live children, no question = supervising 2); card `tools/nest/src/ui/SupervisorCard.tsx` in three layouts (A strip under the launcher, B side card above Detail, C dock above the panes) with the live droid, children list, fix log and Chat; Lab view `/lab?view=sup&opt=A|B|C`; render script `tools/nest/scripts/sup-card-mockups.mjs`.
+  - Boards (gundam dark, laptop and phone, all five states): vault `CR-0W/Research/supervisor-card/{A,B,C}-{laptop,phone}.png`.
+  - Not done: the crow ask itself (the run may not post), the Desk wiring of the picked layout, the data feed (supervisor state, owner asks, fix log are not served yet; only the chat thread is), AC3 live check.
+  - Next: hub posts the ask with one board per layout; then wire the pick into Desk.tsx and add a supervisor status endpoint.
+- 2026-12-15 Owner pick (ask af4543): option A, a small strip on the Desk. Detail (log, children, state like option C) goes in the chat pane where R4-VN lives. Option boards are shown in the Inbox, never as vault links. Next: a background run builds layout A plus the chat-pane detail, then drops B and C.
+- 2026-12-15 Run on branch `item-416-supervisor-card` (not merged): built pick A plus the chat-pane detail, dropped B and C.
+  - Desk: `SupervisorStrip` under the launcher (laptop) and under the header (phone): live droid, status line, up to four live children (a click opens the unit), Details opens the chat pane on the R4-VN thread (rail on laptop, sheet on phone).
+  - Chat pane: `SupervisorDetail` above the R4-VN thread: droid, status line, children, fix log, own scroll.
+  - Data: `supervisorViewOf` builds the view from the children registry named by Desk units and the asks Butler announced still open in the Inbox; a thread error reads failed. Tests: 733 pass, AC2 case covered.
+  - Removed: Lab boards for B and C, `sup-card-mockups.mjs`. Added `scripts/sup-strip-check.mjs` (fixtures, gundam dark, 8 checks pass). Shots: vault `CR-0W/Research/supervisor-card/build-A/`.
+  - Open: no core feed yet for the fix log or a usage limit (both stay empty). The gundam theme draws a hazard stripe and corner brackets around the strip; check whether the owner wants them off. AC3 live check needs a merge, a build and the deploy.

@@ -1,0 +1,43 @@
+/* Supervisor card (item_416). Theme tokens only; overflow scrolls. */
+.sup { position: relative; display: flex; gap: 14px; align-items: center; border: 1px solid var(--line); border-radius: var(--r-pn); padding: 10px 12px; min-width: 0; background: var(--panel, transparent); }
+.sup .sup-head { flex: none; width: 88px; }
+.sup .sup-head .rail-head { display: block; margin: 0; border: 0; }
+.sup .sup-head .rail-head:not(.on) { display: block; height: 72px; border: 1px dashed var(--line); border-radius: 50%; }
+.sup .sup-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.sup .sup-line { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.sup .sup-name { font: 11px var(--font-head); letter-spacing: 0.12em; text-transform: uppercase; color: var(--sub); }
+.sup .sup-st { font: 15px var(--font-body); }
+.sup .sup-kids { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 180px; overflow-y: auto; }
+.sup .sup-kid { all: unset; box-sizing: border-box; cursor: pointer; display: flex; gap: 8px; align-items: baseline; width: 100%; padding: 3px 6px; border-radius: var(--r-row, 4px); font-size: 12px; }
+.sup .sup-kid:hover { background: var(--row); }
+.sup .sup-kid b { font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sup .sup-kid .dim { font-size: 11px; white-space: nowrap; }
+.sup .dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: currentColor; display: inline-block; }
+.sup .sup-fixes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 180px; overflow-y: auto; font-size: 12px; }
+.sup .sup-fixes li { display: flex; gap: 8px; align-items: baseline; }
+.sup .sup-fixes .ts { color: var(--sub); flex: none; font-variant-numeric: tabular-nums; }
+.sup .sup-fixes .dim { font-size: 11px; white-space: nowrap; }
+.sup .sup-empty { font-size: 12px; }
+.sup .sup-acts { flex: none; display: flex; gap: 6px; align-self: flex-start; }
+/* Desk strip (owner pick A): children inline, Details opens the chat pane. */
+.sup-strip { padding: 6px 12px; gap: 12px; }
+.sup-strip .sup-head { width: 64px; }
+.sup-strip .sup-head .rail-head:not(.on) { height: 52px; }
+.sup-strip .sup-main .sup-kids { flex-direction: row; flex-wrap: wrap; gap: 2px 12px; max-height: 52px; }
+.sup-strip .sup-main .sup-kid { width: auto; max-width: 320px; }
+.sup-strip .sup-acts { align-self: center; }
+.sup .sup-kid:disabled { cursor: default; }
+.sup .sup-kid:disabled:hover { background: none; }
+.sup .sup-more { padding: 3px 6px; }
+/* Chat-pane detail: above the supervisor thread, its own scroll. */
+.sup-detail { flex: none; flex-direction: column; align-items: stretch; gap: 6px; margin: 0 0 8px; max-height: 42%; overflow-y: auto; }
+.sup-detail .sup-top { display: flex; gap: 12px; align-items: center; }
+.sup-detail .sup-head { width: 64px; }
+.sup-detail .sup-head .rail-head:not(.on) { height: 52px; }
+.sup-detail .sup-body { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.sup-detail .sup-kids, .sup-detail .sup-fixes { max-height: none; overflow: visible; }
+@media (max-width: 899px) {
+  .sup-strip { flex-wrap: wrap; }
+  .sup-strip .sup-main { flex-basis: calc(100% - 80px); }
+  .sup-strip .sup-acts { width: 100%; justify-content: flex-end; }
+}

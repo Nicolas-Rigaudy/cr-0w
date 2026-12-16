@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { partialText } from '../data/conversation'
 import { isCommand, type ButlerAsk, type ButlerMsg } from '../data/butler'
-import { agentLine, threadsOf } from '../data/frontDesk'
+import { agentLine, OPEN_SUPERVISOR, threadsOf } from '../data/frontDesk'
 import { accountsOf } from '../data/live'
 import type { InboxItem } from '../data/types'
 import { useButler } from '../data/useButler'
@@ -61,7 +61,9 @@ function useFold(key: string, auto: boolean): [boolean, () => void] {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.code === 'KeyB') { e.preventDefault(); toggle() }
     }
     window.addEventListener('keydown', key)
-    return () => window.removeEventListener('keydown', key)
+    const show = () => { if (now.current) toggle() }
+    addEventListener(OPEN_SUPERVISOR, show)
+    return () => { window.removeEventListener('keydown', key); removeEventListener(OPEN_SUPERVISOR, show) }
   }, [])
   return [folded, toggle]
 }
@@ -190,7 +192,7 @@ export function ButlerChat(p: { snap: Snapshot; fold?: () => void; close?: () =>
   const body = (
     <>
       {list}
-      <SupervisorThread key="supervisor" />
+      <SupervisorThread key="supervisor" snap={p.snap} />
     </>
   )
   if (!p.framed) return body
