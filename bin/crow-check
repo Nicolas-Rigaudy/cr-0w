@@ -25,7 +25,7 @@ COMMIT_EXEMPT = ("Merge ", "Revert ", "fixup! ", "squash! ", "amend! ")
 SKIP_SUFFIX = {".png", ".jpg", ".jpeg", ".gif", ".ico", ".pdf", ".pyc", ".woff", ".woff2"}
 
 
-def sh(cmd, cwd, timeout=900):
+def sh(cmd, cwd, timeout=1800):
     return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout)
 
 
@@ -54,10 +54,19 @@ def shell_scripts(root):
 def g_pytest(root):
     if not (root / "tests").is_dir():
         return "skip", "no tests/ directory"
-    r = sh([sys.executable, "-m", "pytest", "-q", "-x", "tests"], root)
+    try:
+        r = sh([sys.executable, "-m", "pytest", "-q", "-x", "tests"], root)
+    except subprocess.TimeoutExpired as e:
+        out = e.stdout.decode(errors="replace") if isinstance(e.stdout, bytes) else (e.stdout or "")
+        tail = out.strip().splitlines()[-40:]
+        if os.environ.get("CI"):
+            print("\n".join(tail), file=sys.stderr)
+        return "fail", f"pytest timed out after {e.timeout:.0f}s; last line: {tail[-1] if tail else ''}"
     lines = (r.stdout + r.stderr).strip().splitlines() or [""]
     if r.returncode == 0:
         return "pass", lines[-1]
+    if os.environ.get("CI"):  # the full tail on a CI runner, where nothing else is kept
+        print("\n".join(lines[-120:]), file=sys.stderr)
     why = [l for l in lines if l.startswith(("ERROR", "FAILED", "E  "))][:12]
     return "fail", "; ".join(why + lines[-1:])
 

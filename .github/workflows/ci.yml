@@ -12,6 +12,7 @@ jobs:
   gate:
     name: gate (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -28,8 +29,11 @@ jobs:
           go-version-file: tools/crow-deck/go.mod
           cache-dependency-path: tools/*/go.sum
       - name: Install dependencies
-        run: python -m pip install pytest pyyaml markdown
+        run: python -m pip install pytest pytest-timeout pyyaml markdown
       - name: Release gate
+        env:
+          # A hanging test fails with its stack instead of stalling the job.
+          PYTEST_ADDOPTS: --timeout=180 --durations=10
         run: python bin/crow-check
       - name: Go tests
         run: |
