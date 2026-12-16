@@ -122,11 +122,12 @@ func TestServeTickStartsQueuedMission(t *testing.T) {
 	if len(runs) == 0 || runs[0].Mission != m.ID || runs[0].Run != "fake1" {
 		t.Errorf("runs section = %+v", runs)
 	}
-	if refreshed.Load() == 0 {
-		t.Error("dispatch section not refreshed")
-	}
-	if !strings.Contains(l.text(), `"run":"fake1"`) {
-		t.Errorf("tick report not logged:\n%s", l.text())
+	// The store shows running before the tick refreshes dispatch and logs its report: wait for both.
+	for refreshed.Load() == 0 || !strings.Contains(l.text(), `"run":"fake1"`) {
+		if time.Now().After(deadline) {
+			t.Fatalf("refreshed=%d, tick report not logged:\n%s", refreshed.Load(), l.text())
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 	cancel()
 	r.mu.Lock()
