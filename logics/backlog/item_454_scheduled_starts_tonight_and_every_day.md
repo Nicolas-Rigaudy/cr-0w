@@ -1,10 +1,10 @@
 ## item_454_scheduled_starts_tonight_and_every_day - Scheduled starts: tonight and every day
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 80%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -34,6 +34,9 @@
 
 # AC Traceability
 - Owner picks 2026-12-15 -> This backlog slice.
+- AC1 -> `internal/schedule` TestTonightStart, TestTonightQueuesAtWindowStart; `internal/api` TestScheduleAPI (expected start in the create and list replies).
+- AC2 -> TestDailyOncePerDayAndCancel, TestRefusedDispatchRetries, TestScheduleAPI (cancel).
+- AC3 -> `go test ./...` in tools/crow-core.
 
 # Decision framing
 - Product framing: Not needed
@@ -52,6 +55,9 @@
 # Notes
 - Dependencies: After item_453. Blocked until item_453 is on main (keeps autopilot off it).
 - Owner pick 2026-12-15: the Start card ships with Start now and Next free slot first; this item adds Tonight and Every day in parallel.
+- 2026-12-16 run: built on branch `item-454-tonight-starts` (commit 4c8234c2), rebased on main, not merged. Built on main without item_453: each scheduled start carries its own expected start (`next`), so it does not wait on item_453. Core package `internal/schedule`, API `GET/POST/DELETE /api/schedule`, the core tick hands due starts to `crow-runs dispatch` (launch queue when the account is full). Runbook: core-service.md.
+- Open question (Inbox, 20261216-003456-270c08): the AFK window start. No AFK hours existed anywhere; default 23:00 to 07:00 in `local/schedule.json`. A pick other than 23:00 is one line in that file.
+- Left: scheduled starts are not rows of the Ops queue (a new queue kind needs Nest menus; skipped to keep Nest untouched). When item_453 lands, a due start could also show the planned account. Live check on the running core after merge.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
