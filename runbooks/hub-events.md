@@ -79,7 +79,7 @@ an agent message.
 ## Unblocking children (`bin/crow-supervise`)
 
 Every verb prints JSON, and every fix is logged in `local/state/supervisor/fixes.jsonl` (child, cause, action).
-`crow-supervise fixes` lists the log.
+`crow-supervise fixes` lists the log. Nest reads the last 20 through `GET /api/supervisor/status`, with the supervisor's state and usage limit.
 
 - `repair --id <child>`: fixes hub-side causes in the child's tree (a missing commit-msg hook, a git
   identity that differs from the registry for the project scope), then tells the child to retry.

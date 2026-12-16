@@ -76,8 +76,9 @@ func serve(env mission.Env, cfg config.Config, stdout io.Writer) error {
 		}
 	})
 	var ownerTouch func(time.Time)
+	var supFailure func() string
 	if ctl != nil {
-		ownerTouch = ctl.Touch
+		ownerTouch, supFailure = ctl.Touch, ctl.Failure
 		defer sm.Close()
 	}
 	srv := api.New(api.Options{
@@ -101,6 +102,8 @@ func serve(env mission.Env, cfg config.Config, stdout io.Writer) error {
 		Rituals:    config.NotePath(cfg, "rituals"),
 		Logf:       log.Printf,
 		NestBuild:  []string{filepath.Join(cfg.Engine, "bin", "crow"), "nest", "build"},
+
+		SupervisorFailure: supFailure, // why the supervisor is down (item_416)
 	})
 	tcp, err := net.Listen("tcp", cfg.Serve.Listen)
 	if err != nil {
