@@ -332,10 +332,10 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
       run: wrap(`answer:${a.pid}`, `Allow once ${nameOf(a)}: ${p.tool} ${p.detail}`, () => act.answer(a.pid, p.id, 'allow'), () => mark(a.pid, p.id)),
     })
   }
-  // The main action of a unit (item_246): Retry a failed run, open an MR, allow or answer a session.
+  // The main action of a unit (item_246): Retry a failed run, open an MR or a main pipeline (item_456), allow or answer a session.
   const rowAct = (w: WorkItem): RowAct | undefined => {
     if (w.kind === 'run' && w.state === 'failed' && finished.some((x) => x.run_id === w.source.ref)) return { label: 'Retry', run: () => retry(w) }
-    if (w.kind === 'mr') return { label: 'Open MR', run: () => window.open(w.source.ref, '_blank', 'noopener') }
+    if (w.kind === 'mr') return { label: openLabel(w), run: () => window.open(w.source.ref, '_blank', 'noopener') }
     if (w.kind === 'session' && w.state === 'needs') {
       const a = agents.find((x) => String(x.pid) === w.source.ref)
       if (!a) return undefined
@@ -625,6 +625,9 @@ function Ki({ w, size, need }: { w: WorkItem; size?: number; need?: string }) {
     </span>
   )
 }
+
+// A main-branch pipeline row (item_456) opens the pipeline page; an MR row opens the MR.
+export const openLabel = (w: WorkItem) => (w.source.section === 'pipelines' ? 'Open pipeline' : 'Open MR')
 
 // Kind column (item_446): one outlined icon per kind. A parked session is a session; an MR row
 // (review or pipeline) is a pipeline.

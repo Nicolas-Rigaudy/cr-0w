@@ -24,7 +24,7 @@ export interface WorkItem {
   resets_at?: string
   // Mission the item belongs to; a mission item names itself.
   mission?: string
-  source: { section: 'dispatch' | 'sessions' | 'mrs' | 'missions'; ref: string }
+  source: { section: 'dispatch' | 'sessions' | 'mrs' | 'pipelines' | 'missions'; ref: string }
 }
 
 export const KIND_LABEL: Record<WorkKind, string> = { session: 'Session', run: 'Run', parked: 'Parked', mr: 'MR', mission: 'Mission' }

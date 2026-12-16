@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """crow-mrs: open MRs and PRs of the registered projects, read only, as JSON for the deck.
 
-  crow-mrs json [-f]         {schema, forges, mrs: [...], branches: [...]}, cached CACHE_TTL s in <state>/mrs.json; -f refreshes.
+  crow-mrs json [-f]         {schema, forges, mrs: [...], branches: [...], mains: [...]}, cached CACHE_TTL s in <state>/mrs.json; -f refreshes.
                              A row with a pipeline carries jobs [{name, stage, state, duration?, allowed?, reason?}],
                              failure (the first failed job that may not fail: "name (stage): reason") and pipeline_id
                              (GitLab). The cache is rebuilt every CACHE_TTL s, so a running pipeline updates each minute.
@@ -19,8 +19,11 @@ comments, replies, resolves, approvals, review requests and the owner's review e
 An MR or PR is listed when the owner is its author, an assignee or a requested reviewer. Both forges (glab,
 gh) are queried with GET requests only: nothing is posted, resolved or pushed. forges holds "ok" or the error per
 forge. branches lists a main checkout on a branch ahead of the default branch with no open MR.
+mains holds the latest default-branch pipeline of each project with CI: {project, name, scope, forge, repo, branch,
+state, url, at, sha, jobs, failure?}. A forge: none project counts when its origin is on GitHub or GitLab and it has
+a workflow (.github/workflows) or a .gitlab-ci.yml. GitHub merges the latest run of each workflow, stage = workflow.
 REPO is the registry remote (group/name) and REF the MR number.
-With the forge brick off (crow.yaml), json answers {schema, off: true, forges: {}, mrs: [], branches: []} without a
+With the forge brick off (crow.yaml), json answers {schema, off: true, forges: {}, mrs: [], branches: [], mains: []} without a
 forge call, and show exits 2 with the module-off message. Folder projects are never queried.
 """
 import json, os, pwd, re, subprocess, sys, time
@@ -433,7 +436,110 @@ def branches_ahead(projs, open_branches):
     return out
 
 
-def list_all(projs, gl=gitlab_rows, gh=github_rows):
+# ----- default-branch pipelines -----
+
+REMOTE_RE = re.compile(r"^(?:git@|ssh://git@|https://)(github\.com|gitlab\.com)[:/](.+?)(?:\.git)?/?$")
+
+
+def ci_projects(projs=None, reg_projects=None):
+    """Projects whose default branch runs CI: [(project, forge, remote)]. Registry forge projects come first; a
+    forge: none repo counts when its origin is on github.com or gitlab.com and it carries a workflow."""
+    out = [(p, p["forge"], p["remote"]) for p in (projects() if projs is None else projs)]
+    if reg_projects is None:
+        try:
+            reg_projects = (yaml.safe_load(open(HOME / "local" / "projects.yaml")) or {}).get("projects") or []
+        except FileNotFoundError:
+            reg_projects = []
+    for p in reg_projects:
+        path = p.get("path")
+        if p.get("forge") not in (None, "none") or not path or not (Path(path) / ".git").exists():
+            continue
+        m = REMOTE_RE.match(git(path, "remote", "get-url", "origin"))
+        if not m:
+            continue
+        forge = "github" if m.group(1) == "github.com" else "gitlab"
+        has_ci = any((Path(path) / ".github" / "workflows").glob("*.y*ml")) if forge == "github" else \
+            (Path(path) / ".gitlab-ci.yml").is_file()
+        if has_ci:
+            out.append((p, forge, m.group(2)))
+    return out
+
+
+def gitlab_main(p, remote, call=api):
+    """The latest pipeline of the project's default branch, None when it has none."""
+    enc = quote(remote, safe="")
+    branch = (call(["glab", "api", f"projects/{enc}"]) or {}).get("default_branch") or "main"
+    pipes = call(["glab", "api", f"projects/{enc}/pipelines?ref={quote(branch, safe='')}&per_page=1"]) or []
+    if not pipes:
+        return None
+    pl = pipes[0]
+    jobs = gitlab_jobs(enc, pl["id"], call)
+    r = {"project": short(p), "name": p["name"], "scope": p.get("scope", ""), "forge": "gitlab", "repo": remote,
+         "branch": branch, "state": pipeline_state(pl.get("status")), "url": pl.get("web_url") or "",
+         "at": pl.get("updated_at") or pl.get("created_at") or "", "sha": pl.get("sha") or "", "jobs": jobs}
+    if first_failure(jobs):
+        r["failure"] = first_failure(jobs)
+    return r
+
+
+GH_RUN_STATE = {"success": "passed", "failure": "failed", "timed_out": "failed", "startup_failure": "failed",
+                "action_required": "failed", "cancelled": "none", "skipped": "skipped", "neutral": "skipped"}
+
+
+def gh_run_state(run):
+    if run.get("status") != "completed":
+        return "running"
+    return GH_RUN_STATE.get(run.get("conclusion") or "", "none")
+
+
+def github_main(p, repo, call=api):
+    """The latest run of each workflow on the default branch, merged: a red workflow makes the pipeline red."""
+    branch = (call(["gh", "api", f"repos/{repo}"]) or {}).get("default_branch") or "main"
+    runs = (call(["gh", "api", f"repos/{repo}/actions/runs?branch={quote(branch, safe='')}&per_page=30"]) or {})
+    latest = {}
+    for run in runs.get("workflow_runs") or []:  # newest first
+        if run.get("event") in ("push", "schedule", "workflow_dispatch") and run.get("workflow_id") not in latest:
+            latest[run.get("workflow_id")] = run
+    if not latest:
+        return None
+    runs = sorted(latest.values(), key=lambda r: r.get("created_at") or "", reverse=True)
+    jobs, states = [], []
+    for run in runs:
+        states.append(gh_run_state(run))
+        for j in (call(["gh", "api", f"repos/{repo}/actions/runs/{run['id']}/jobs?per_page=100"]) or {}).get("jobs") or []:
+            st = "running" if j.get("status") != "completed" else GH_RUN_STATE.get(j.get("conclusion") or "", "none")
+            job = {"name": j.get("name") or "", "stage": run.get("name") or "", "state": st}
+            if j.get("started_at") and j.get("completed_at"):
+                secs = (datetime.fromisoformat(j["completed_at"].replace("Z", "+00:00")) -
+                        datetime.fromisoformat(j["started_at"].replace("Z", "+00:00"))).total_seconds()
+                if duration(secs):
+                    job["duration"] = duration(secs)
+            jobs.append(job)
+    state = next((s for s in ("failed", "running", "passed") if s in states), "none")
+    head = runs[0]
+    r = {"project": short(p), "name": p["name"], "scope": p.get("scope", ""), "forge": "github", "repo": repo,
+         "branch": branch, "state": state, "url": head.get("html_url") or "",
+         "at": head.get("updated_at") or head.get("created_at") or "", "sha": head.get("head_sha") or "", "jobs": jobs}
+    if state == "failed":
+        r["url"] = next((run.get("html_url") or "" for run in runs if gh_run_state(run) == "failed"), r["url"])
+        r["failure"] = first_failure(jobs) or next((run.get("name") or "" for run in runs if gh_run_state(run) == "failed"), "")
+    return r
+
+
+def main_pipelines(cis, gl=gitlab_main, gh=github_main):
+    """The latest default-branch pipeline per CI project. A failing forge call leaves that project out."""
+    out = []
+    for p, forge, remote in cis:
+        try:
+            r = (gl if forge == "gitlab" else gh)(p, remote)
+        except (RuntimeError, KeyError, TypeError, ValueError):
+            continue
+        if r:
+            out.append(r)
+    return sorted(out, key=lambda r: r["project"])
+
+
+def list_all(projs, gl=gitlab_rows, gh=github_rows, mains=None):
     forges, rows = {}, []
     for name, fn in (("gitlab", gl), ("github", gh)):
         try:
@@ -446,6 +552,7 @@ def list_all(projs, gl=gitlab_rows, gh=github_rows):
         open_branches.setdefault(r["repo"], set()).add(r["branch"])
     rows.sort(key=lambda r: (r["project"], r["updated"]))
     return {"forges": forges, "mrs": rows, "branches": branches_ahead(projs, open_branches),
+            "mains": main_pipelines(ci_projects(projs)) if mains is None else mains(projs),
             "now": datetime.now(timezone.utc).isoformat(timespec="seconds")}
 
 
@@ -582,7 +689,7 @@ def main(argv):
         if argv[:1] == ["show"]:
             print(crow_lib.off_message("forge"), file=sys.stderr)
             sys.exit(2)
-        json.dump({"schema": crow_lib.SCRIPT_SCHEMA, "off": True, "forges": {}, "mrs": [], "branches": [],
+        json.dump({"schema": crow_lib.SCRIPT_SCHEMA, "off": True, "forges": {}, "mrs": [], "branches": [], "mains": [],
                    "now": datetime.now(timezone.utc).isoformat(timespec="seconds")}, sys.stdout)
         return
     if argv[:1] == ["json"]:
