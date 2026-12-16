@@ -51,7 +51,7 @@ Landing rule (from the audit): work is done when it is on main, not when a branc
 - Goal: a background run says what it does, never stalls silently and never loses work.
 - Scope: `item_388_fix_the_three_failing_suite_tests_module_inventory_and_nest_inbox_fixtures` first → `item_391_unpushed_runs_wait_on_owner` → `item_336_run_signals_and_stalls_in_the_inbox` → `item_318_runs_post_progress_to_the_inbox_and_show_live_in_nest` → `item_148_run_conversation_poller_with_cursors_in_core` (45%) → `item_149_one_line_run_summaries_from_a_cheap_model_cached_per_cursor` → `item_150_deck_agents_panel_shows_the_run_summary_first_and_the_trail_on_a_key`; accounts: `item_342_account_picks_trust_only_fresh_quota` → `item_280_core_missions_pick_an_account_by_dispatch_policy` → `item_251_dispatch_slots_and_the_409_refusal_from_nest` (25%); engine upkeep: `item_390_complexity_ratchet_at_commit_flag_growth_and_duplicate_scripts_against_a_baseline`; cost: `item_394_shorter_agent_sessions_to_cut_tokens_per_reply`. Also `req_027_conversations_feed_for_core_deck_nest` (read any session live from Nest and the deck).
 - Exit signal: suite green; every run shows a live one-line summary, stalls land in the Inbox, unpushed work waits with a Push action.
-- Progress: 4/13 closed
+- Progress: 5/13 closed
 
 ## 0.12 - Supervising hub (Next)
 - Goal: the hub supervises its child sessions and relays only owner decisions.

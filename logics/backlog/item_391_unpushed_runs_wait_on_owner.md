@@ -1,10 +1,10 @@
 ## item_391_unpushed_runs_wait_on_owner - Runs with unpushed commits wait on the owner with a Push action
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 85
 > Confidence: 80
-> Progress: 50%
+> Progress: 100%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -71,7 +71,15 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-16T00:07:20.001248+00:00 | cdx | 8dacb09dc3494584b749002952829806 | item-391-unpushed-wait | running |  |  |
+| 2026-12-16T11:40:30.082941+00:00 | cdx | 8dacb09dc3494584b749002952829806 | item-391-unpushed-wait | merged |  |  |
 
 # R1 landing 2026-12-16
 - Merged to main by aeaaeb48. Left: core push endpoint, Nest Push and Keep local unit, fixture test (AC3).
+
+# R2 landing 2026-12-16
+- Merged to main by 1e8a84f2 (branch item-391-finish).
+- Unpushed fix: `bin/crow-runs` counts only commits on no remote (`--not --remotes`), minus patches already on the upstream or `<remote>/main` (git cherry). A branch with no upstream whose commits reached origin through main is shipped. 25 cr-0w runs (item-457-inbox, item-400-thread-freshness...) left Desk needs. Test: `tests/test_crow_runs_unshipped.py` (3 cases, temp repo + bare remote).
+- Core `POST /api/dispatch/{run}/push`: `git push <remote> <branch>` in the run's cwd; 404 unknown run, 409 no push, 403 when `push.allowed` is false (work main), 502 on push failure. LiveAction `run_push`. Test: `internal/api/push_run_test.go`. `push.scope` added to the work item.
+- Nest Desk: Push (confirm sheet lists `push.commits` and names commits from other work), Keep local (dismiss), Push all on the needs pane when several personal runs wait. Push runs no longer show as Inbox prompts. Tests: `Desk.test.tsx` (AC1 to AC4, Push all), fixtures b0a7c0d1..3.
+- CI fixes in the same merge: timezone-free `test_reset_epoch_forms`, `printf` instead of `echo` in the fake supervisor (dash/macOS split the JSON), `wc -l` padding on macOS.
+- AC5 covered by R1 (notice text). Wrapped sessions stay out of scope.
