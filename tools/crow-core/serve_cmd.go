@@ -188,6 +188,7 @@ func startTicker(ctx context.Context, srv *api.Server, env mission.Env, home, en
 	drain := newLaunchDrain(engine)
 	resume := newLimitResume(engine)
 	pilot := newAutopilotRun(home, engine, srv.DispatchSlots, log.Printf)
+	planned := newScheduleRun(home, engine, log.Printf)
 	t := &ticker{
 		env:     env,
 		runner:  crowRuns{bin: filepath.Join(engine, "bin", "crow-runs")},
@@ -201,6 +202,7 @@ func startTicker(ctx context.Context, srv *api.Server, env mission.Env, home, en
 			drain.kick()               // queued launches start once their account has room (item_413)
 			resume.kick()              // limit-cut children resume once their window reset (item_414)
 			pilot.kick()               // autopilot fills free slots from Ready items (item_445)
+			planned.kick()             // scheduled starts queue at their time (item_454)
 		},
 		logf: log.Printf,
 	}
