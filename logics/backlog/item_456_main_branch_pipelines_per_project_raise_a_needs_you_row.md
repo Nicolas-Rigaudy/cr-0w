@@ -1,7 +1,7 @@
 ## item_456_main_branch_pipelines_per_project_raise_a_needs_you_row - Main-branch pipelines per project raise a needs-you row
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 90%
 > Confidence: 85%
 > Progress: 0%
@@ -55,4 +55,5 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-16T00:21:19.505718+00:00 | cdx | ac2d87f468ff42ca8cf97a27efdcb773 | item-456-main-pipelines | running |  |  |
 
