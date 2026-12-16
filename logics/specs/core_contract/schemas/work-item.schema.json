@@ -26,6 +26,19 @@
         "section": {"enum": ["dispatch", "sessions", "mrs", "pipelines", "missions"]},
         "ref": {"type": "string", "description": "pid, run id, conversation id, MR url or mission id."}
       }
+    },
+    "push": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["remote", "branch", "unpushed", "allowed"],
+      "description": "Set on a finished run whose commits are not on its remote (item_391): what a Push would send.",
+      "properties": {
+        "remote": {"type": "string"},
+        "branch": {"type": "string"},
+        "unpushed": {"type": "integer", "minimum": 0, "description": "The run's own commits not on the upstream."},
+        "commits": {"type": "array", "items": {"type": "string"}, "description": "Every commit the push sends, other work's included: \"<sha> <subject>\"."},
+        "allowed": {"type": "boolean", "description": "False on main of a work repo: the push needs an MR branch."}
+      }
     }
   }
 }

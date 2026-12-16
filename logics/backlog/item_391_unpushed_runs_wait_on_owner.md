@@ -1,10 +1,10 @@
 ## item_391_unpushed_runs_wait_on_owner - Runs with unpushed commits wait on the owner with a Push action
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 85
 > Confidence: 80
-> Progress: 0%
+> Progress: 50%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -61,8 +61,15 @@
 - Generated locally by logics-manager.
 - Owner asked 2026-12-08 after the Desk duplicate-session fix (runs 725d5aa4, e3a92569): "it's as if nothing is done if not pushed, it should tell me somehow"; a badge was judged not enough.
 - tools/crow-core/internal/api/changes.go already computes ahead/behind vs the main branch; extend or reuse for ahead of upstream.
+- Run 2026-12-16, branch `item-391-unpushed-wait` (not on main yet: the hub lands it). Commits:
+  - 1b01c4e1 `bin/crow-runs`: `unshipped()` puts `shipping` on each finished row (branch, main, remote, upstream, unpushed, unlanded, to_push). Counts use `git cherry`, so a rebased branch that landed counts as landed. A repo with no remote has nothing to push (cr-0w): only "not on main" applies there. The run.done event carries the counts and the desktop notice says "N commits not pushed: Push or Keep local in Desk". Test: `tests/test_crow_runs_unshipped.py` (temp repo + bare remote).
+  - f8e3606e work feed: a done run with unpushed or unlanded commits is `needs` ("N commits not pushed (branch)", "N commits on <branch>, not on main"); a dismissed one is done "N commits kept local". New `push` field on the work item (remote, branch, unpushed, commits to send, allowed); allowed is false on main of a work repo, why "the push needs an MR branch". Hub notice text names the count and the Desk action. Tests: `internal/work/unshipped_test.go`, `internal/hubfeed/shipping_test.go`. Schema `work-item.schema.json` updated.
+- Keep local reuses the existing dismiss (`POST /api/dispatch/{run}/dismiss`, crow-runs dismiss): no new store.
+- Remaining (next run): core `POST /api/dispatch/{run}/push` (runs `git push <remote> <branch>` in the run's cwd, refused when `push.allowed` is false), Nest Desk unit with Push (confirm sheet listing `push.commits`) and Keep local, Nest fixture test (AC3, AC4 UI). Wrapped sessions are not covered yet (only finished runs).
+- Tests 2026-12-16: Go `./...` all pass; pytest 1591 passed, 8 failed, the same 8 fail on main (isolation continue, launch_pick x3, run_sandbox never_push, threads daily, module_inventory /api/stream brick, nest_settings usage page).
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-16T00:07:20.001248+00:00 | cdx | 8dacb09dc3494584b749002952829806 | item-391-unpushed-wait | running |  |  |
 

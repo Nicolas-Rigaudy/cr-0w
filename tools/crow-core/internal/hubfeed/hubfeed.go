@@ -566,6 +566,29 @@ func (f Feed) tail(name string, off int64, conv func([]byte) (Event, bool)) ([]E
 	}
 }
 
+// shipping is ", N commits not pushed: Push or Keep local in Desk" (or not on main) for a run
+// that ended with commits off its remote (item_391), else "".
+func shipping(d map[string]any) string {
+	count := func(k string) string {
+		n, _ := d[k].(float64)
+		if n == 1 {
+			return "1 commit"
+		}
+		return fmt.Sprintf("%d commits", int(n))
+	}
+	if n, _ := d["unpushed"].(float64); n > 0 {
+		return ", " + count("unpushed") + " not pushed: Push or Keep local in Desk"
+	}
+	if n, _ := d["unlanded"].(float64); n > 0 {
+		main := str(d, "main")
+		if main == "" {
+			main = "main"
+		}
+		return ", " + count("unlanded") + " on " + str(d, "branch") + ", not on " + main
+	}
+	return ""
+}
+
 // fromRun maps a crow-runs event to a hub event. run.running (dispatch), run.stuck (after
 // run.stalled) and the bookkeeping events are not hub events.
 func fromRun(ev runEvent) (Event, bool) {
@@ -582,7 +605,7 @@ func fromRun(ev runEvent) (Event, bool) {
 	case "run.done", "run.failed", "run.budget", "run.stopped":
 		st := strings.TrimPrefix(ev.Type, "run.")
 		e.Kind, e.Key = RunFinished, "run:"+rid+":"+st
-		e.Text = fmt.Sprintf("%s finished %s (run %s). Report: crow runs report %s. %s", who, st, short, short, Triage)
+		e.Text = fmt.Sprintf("%s finished %s%s (run %s). Report: crow runs report %s. %s", who, st, shipping(ev.Data), short, short, Triage)
 	case "run.limit":
 		e.Kind, e.Key = Limit, "limit:"+rid
 		e.Text = fmt.Sprintf("%s hit a usage limit (run %s); crow-runs requeues it per its limit policy. %s", who, short, Triage)
