@@ -98,8 +98,8 @@ function useTarget(snap: Snapshot, target: ChatTarget) {
 
 export function Chat({ snap, refresh, target, log }: { snap: Snapshot; refresh: () => Promise<void>; target: ChatTarget; log?: ReactNode }) {
   const act = useSource().actions
-  const conv = useConversation(target)
   const { agent, mission, asks, slot } = useTarget(snap, target)
+  const conv = useConversation(target, agent?.state === 'working' || agent?.state === 'waiting')
   const ask: InboxItem | undefined = asks[0]
   const answer = useAnswer(ask, snap.inbox, snap.missions, refresh)
   const [text, setText] = useDraft(`chat.${JSON.stringify(target)}`)

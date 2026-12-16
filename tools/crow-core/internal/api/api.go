@@ -94,6 +94,7 @@ type Server struct {
 	linked  missionSessions // last session seen per mission (conversation.go)
 	forge   forgeCache      // forge part of the review screen per MR (review_cache.go)
 	hub     hub             // GET /api/stream clients and their watch loop (stream.go)
+	fresh   chan struct{}   // a source fetched a new body: the watch loop pulses at once
 }
 
 // SetKick sets what start now calls to run a tick at once. Set it before serving.
@@ -124,7 +125,7 @@ func New(o Options) *Server {
 	if o.Owner == nil {
 		o.Owner = func() string { return "" }
 	}
-	s := &Server{o: o, ext: map[string]*ext{}, order: slices.Clone(StoreSections), closed: newClosedSessions(o.StateDir)}
+	s := &Server{o: o, ext: map[string]*ext{}, order: slices.Clone(StoreSections), closed: newClosedSessions(o.StateDir), fresh: make(chan struct{}, 1)}
 	for _, src := range o.Sources {
 		if src.TTL <= 0 {
 			src.TTL = 30 * time.Second

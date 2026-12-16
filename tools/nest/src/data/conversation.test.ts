@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { match } from '../router'
-import { pollsOf } from './useConversation'
 import { blocksOf, chatKey, conversationPath, imageOf, pageQuery, partsOf, spansOf, type Entry } from './conversation'
 import { CHAT, fixtureSource } from './fixtures'
+import { CHAT_POLL, chatDelay, pollsOf } from './useConversation'
 
 const e = (id: string, role: Entry['role'], text = '', tool_name?: string, tool_summary?: string): Entry =>
   ({ at: '2026-11-09T16:00:00+01:00', id, role, text, tool_name, tool_summary })
@@ -133,5 +133,13 @@ describe('run targets (item_318)', () => {
     expect(pollsOf({ mission: 'm' }, true)).toBe(true)
     expect(pollsOf({ run: '4c7497a8' }, true)).toBe(false)
     expect(pollsOf({ pid: 1 }, 0)).toBe(false)
+  })
+})
+
+describe('chat pace (item_332)', () => {
+  it('reads every second while the session works or waits, never faster than before when idle', () => {
+    expect(chatDelay(true)).toBe(1000)
+    expect(chatDelay(false)).toBe(CHAT_POLL)
+    expect(CHAT_POLL).toBeGreaterThanOrEqual(3000)
   })
 })

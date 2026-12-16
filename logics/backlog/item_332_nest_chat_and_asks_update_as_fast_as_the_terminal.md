@@ -4,7 +4,7 @@
 > Status: In progress
 > Understanding: 90%
 > Confidence: 80%
-> Progress: 30%
+> Progress: 75%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -39,6 +39,9 @@
 
 # AC Traceability
 - AC1 -> done 2026-12-01: `src/data/answered.ts` keeps answered prompt ids per pid, Chat and Desk read prompts through `promptOf`; `answered.test.ts` covers a stale refresh, the next prompt and a cleared prompt.
+- AC2 -> built 2026-12-16, live measure open: `crow-prompt json` (~30 ms) feeds a core `prompts` section (TTL 2 s, watches `local/state/prompts` and every profile's `.claude/sessions`); core overlays it on `dispatch` (`internal/api/prompts.go`) and pushes a new body on the stream as soon as a fetch changes it. `TestNewPromptFileReachesTheStreamFast` measures file to stream event: worst 1.0 s (bound 1.5 s). Chat reads every 1 s while the session works or waits, Desk watch panes always (`useConversation.ts` chatDelay). Tests: `test_crow_prompt.py`, `prompts_test.go`, `serve_watch_test.go`, `conversation.test.ts`.
+- AC3 -> built: idle chat stays at 3 s, the stream tick and work polling are unchanged; only a working or waiting session reads faster.
+- AC4 -> partial: tsc clean, vitest 762 pass, audit:scroll no clipped content, go test all pass. Not live on the tailnet yet (needs merge, core restart, Nest build).
 
 # Decision framing
 - Product framing: Not needed
@@ -61,7 +64,12 @@
 - 2026-12-01 AC1 built: one store for the page, so an answer given on Desk also hides it in Chat. A refused answer stays shown.
 - 2026-12-01 measured: the prompt lives in the `dispatch` section (`crow-runs json`, 1.9 to 2.2 s per run, core TTL 20 s in serve_cmd.go, 10 s in DefaultTTL). Core reads are stale-while-revalidate and Nest polls every 5 s, so a new ask can take 10 to 25 s. AC2 (1.5 s) needs a cheap prompt-only source (crow-prompt per live session, or a file watch) pushed over item_146 SSE; faster polling of `crow-runs json` cannot reach it.
 - Chat.tsx is not touched by the parallel MR session (Desk.tsx and deskPanes.ts are).
+- 2026-12-16 run on branch `item-332-chat-fast` (rebased on main, item_378 stream present): commits 36404275 (prompts section and push on fetch), 24fae3e2 (Nest chat 1 s pace), 00e74e1f (TTL and timed test). Not merged.
+- Remains: merge, restart core and build Nest, then measure on the phone over the tailnet (ask to dock, terminal line to chat) and write the numbers here. Live core and Nest dist were left alone by the run.
+- Pre-existing failures, same on main: 7 Python tests (test_crow_isolation continuing run, test_crow_launch_pick handoff queue x2 and remote control, test_crow_threads daily, test_module_inventory no brick for /api/stream and /api/autopilot, test_nest_settings 'usage'); `go test -race` TestDispatchTwiceThenFull (test writes `src.Fetch` while a refresh reads it).
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-15T23:51:19.528777+00:00 | cdx | 122a0c2cdbde490ca8382b74984b5ffc | item-332-chat-fast | running |  |  |
+
