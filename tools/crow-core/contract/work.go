@@ -21,6 +21,17 @@ type WorkItem struct {
 	Sub     string     `json:"sub,omitempty"`
 	Mission string     `json:"mission,omitempty"` // mission id when the work belongs to one
 	Source  WorkSource `json:"source"`
+	// Push is set on a finished run whose commits are not on its remote (item_391).
+	Push *WorkPush `json:"push,omitempty"`
+}
+
+// WorkPush is what a Push of a finished run's branch would send (item_391).
+type WorkPush struct {
+	Remote   string   `json:"remote"`
+	Branch   string   `json:"branch"`
+	Unpushed int      `json:"unpushed"`          // the run's own commits not on the upstream
+	Commits  []string `json:"commits,omitempty"` // every commit the push sends, other work's included ("<sha> <subject>")
+	Allowed  bool     `json:"allowed"`           // false on main of a work repo: the push needs an MR branch
 }
 
 // WorkSource points back at the row a work item comes from: the section and its key there.

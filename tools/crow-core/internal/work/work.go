@@ -42,13 +42,13 @@ const DoneFor = 24 * time.Hour
 const IdleDone = 4 * time.Hour
 
 // Project is one registry row.
-type Project struct{ Name, Short, Path string }
+type Project struct{ Name, Short, Path, Scope string }
 
 // Registry reads the registry rows of a crow-registry body.
 func Registry(m map[string]any) []Project {
 	var out []Project
 	for _, p := range rows(m, "projects") {
-		out = append(out, Project{Name: str(p, "name"), Short: str(p, "short"), Path: str(p, "path")})
+		out = append(out, Project{Name: str(p, "name"), Short: str(p, "short"), Path: str(p, "path"), Scope: str(p, "scope")})
 	}
 	return out
 }
@@ -268,6 +268,9 @@ func Build(in Input) []contract.WorkItem {
 		}
 		if r := str(f, "stall_reason"); r != "" && st == "stuck" {
 			it.Why = "run stuck: " + stallText(r)
+		}
+		if it.State == "done" {
+			b.unshipped(&it, f)
 		}
 		b.addAt(it, "", str(f, "branch"))
 	}
@@ -613,6 +616,64 @@ func threadsWhy(n int) string {
 		return "1 thread open"
 	}
 	return fmt.Sprintf("%d threads open", n)
+}
+
+// unshipped files a run that ended done with commits off its remote or off main as needs
+// (item_391): the owner pushes or keeps them local (a dismiss) from Desk. Each refresh re-reads
+// the git state, so a push from anywhere files it done again.
+func (b *builder) unshipped(it *contract.WorkItem, f map[string]any) {
+	s, _ := f["shipping"].(map[string]any)
+	if s == nil {
+		return
+	}
+	branch, main := str(s, "branch"), first(str(s, "main"), "main")
+	unpushed, unlanded := int(num(s, "unpushed")), int(num(s, "unlanded"))
+	if unpushed == 0 && unlanded == 0 {
+		return
+	}
+	if d, _ := f["dismissed"].(bool); d {
+		it.Why = "run done, " + commitsText(max(unpushed, unlanded)) + " kept local"
+		return
+	}
+	it.State, it.WaitS = "needs", secs(int64(b.age(it.Since)/time.Second))
+	// A branch off main first has to land: that is the why, a push of the branch stays on offer.
+	if unlanded > 0 {
+		it.Why = fmt.Sprintf("%s on %s, not on %s", commitsText(unlanded), branch, main)
+	}
+	if unpushed == 0 {
+		return
+	}
+	push := &contract.WorkPush{Remote: str(s, "remote"), Branch: branch, Unpushed: unpushed, Allowed: true}
+	list, _ := s["to_push"].([]any)
+	for _, c := range list {
+		if line, ok := c.(string); ok {
+			push.Commits = append(push.Commits, line)
+		}
+	}
+	if b.scope(it.Project) == "work" && branch == main {
+		push.Allowed = false
+		it.Why = fmt.Sprintf("%s not pushed on %s: the push needs an MR branch", commitsText(unpushed), main)
+	} else if unlanded == 0 {
+		it.Why = fmt.Sprintf("%s not pushed (%s)", commitsText(unpushed), branch)
+	}
+	it.Push = push
+}
+
+// scope is a registry project's scope (work or personal), empty when unknown.
+func (b *builder) scope(project string) string {
+	for _, p := range b.reg {
+		if p.Name == project {
+			return p.Scope
+		}
+	}
+	return ""
+}
+
+func commitsText(n int) string {
+	if n == 1 {
+		return "1 commit"
+	}
+	return fmt.Sprintf("%d commits", n)
 }
 
 // finishedState maps a finished dispatch run status (crow-runs run_state).
