@@ -1,10 +1,10 @@
 ## item_461_mission_report_blocks_that_fail_to_parse_keep_their_report_and_questions_answerable - Mission report blocks that fail to parse keep their report and questions answerable
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 90%
 > Confidence: 90%
-> Progress: 90%
+> Progress: 100%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
