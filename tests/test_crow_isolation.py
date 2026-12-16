@@ -2,6 +2,7 @@
 import importlib.machinery
 import importlib.util
 import os
+import shutil
 import subprocess
 import sys
 import types
@@ -33,7 +34,7 @@ def test_only_task_and_review_isolate():
 
 def test_preflight_refuses_missing_pasta_with_the_fix(tmp_path):
     for tool in ("bwrap", "python3"):
-        (tmp_path / tool).symlink_to("/bin/true")
+        (tmp_path / tool).symlink_to(shutil.which("true"))
     why = crow_lib.isolation_preflight("claude", "setup-token", path=str(tmp_path))
     assert "pasta" in why and "nft" in why and "sudo pacman -S passt nftables" in why
     assert "no shared-network fallback" in why
@@ -41,7 +42,7 @@ def test_preflight_refuses_missing_pasta_with_the_fix(tmp_path):
 
 def test_preflight_refuses_a_full_login_claude_profile(tmp_path):
     for tool in crow_lib.ISOLATION_TOOLS:
-        (tmp_path / tool).symlink_to("/bin/true")
+        (tmp_path / tool).symlink_to(shutil.which("true"))
     why = crow_lib.isolation_preflight("claude", "full-login", path=str(tmp_path))
     assert "setup token" in why and "cdx login <account>-runs" in why
     assert crow_lib.isolation_preflight("claude", "setup-token", path=str(tmp_path)) is None
@@ -50,7 +51,7 @@ def test_preflight_refuses_a_full_login_claude_profile(tmp_path):
 
 def test_preflight_accepts_a_full_login_profile_that_stores_a_setup_token(tmp_path, monkeypatch):
     for tool in crow_lib.ISOLATION_TOOLS:
-        (tmp_path / tool).symlink_to("/bin/true")
+        (tmp_path / tool).symlink_to(shutil.which("true"))
     monkeypatch.setenv("CDX_PROFILES", str(tmp_path / "profiles"))
     assert "setup token" in crow_lib.isolation_preflight("claude", "full-login", path=str(tmp_path), account="acct")
     creds = tmp_path / "profiles/acct/claude-home/credentials"
