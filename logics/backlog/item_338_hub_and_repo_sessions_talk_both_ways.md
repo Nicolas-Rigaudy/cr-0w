@@ -57,3 +57,6 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-09T12:09:57.212744+00:00 | cdx | 14410012b64340cd9049c12038670806 | hub and repo sessions talk both ways (item_338) | succeeded |  | merged to main (2026-12-09, exec bit fixed); crow-talk, remote control on launch, handoff note; tests pass (fake cdx) |
+
+# R1 landing 2026-12-16
+- The R1 report via `crow talk hub --from cr-0w` answered "queued for the supervisor (crow-core feed)": the sending session was itself the hub, so no hub session received it. Not a proof of AC. Recheck from a real repo session with a live hub.
