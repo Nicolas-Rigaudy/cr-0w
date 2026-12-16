@@ -64,6 +64,9 @@ const usage = `usage: crow-core <command>
   url               print the login link: opening it once sets the core token cookie, for
                     browsers without the tailnet login (WSL, LAN)
   mcp               MCP stdio server of the butler: core tools over the unix socket (item_176)
+  contract check <file>
+                    check a version file (plan|report|mockup.vN.md) or questions.json the way
+                    core reads it: warnings for shapes core fixes, exit 1 when it cannot read it
   config            print the resolved paths as JSON
   version           print the core and contract versions
 `
@@ -90,6 +93,8 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	case "version":
 		fmt.Fprintf(stdout, "crow-core %s (contract %d, store schema %d)\n", version, contract.Version, store.SchemaVersion)
 		return nil
+	case "contract":
+		return contractCmd(rest, stdout)
 	}
 	cfg, err := config.Load(os.Getenv)
 	if err != nil {

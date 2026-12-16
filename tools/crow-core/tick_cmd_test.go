@@ -40,6 +40,18 @@ func TestCrowRunsDispatchFlags(t *testing.T) {
 	}
 }
 
+func TestCrowRunsDispatchNotes(t *testing.T) {
+	c, log := fakeCrowRuns(t, `echo '{"ok": true, "run_id": "ab12", "account": "main"}'`)
+	if _, err := c.Dispatch(mission.Dispatch{Project: "demo", Label: "x", PromptFile: "/b.md", Mission: "m",
+		Kind: "review", WriteDir: "/m", Notes: true}); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(log)
+	if !strings.Contains(string(b), "--write-dir /m --notes") {
+		t.Errorf("args = %s", b)
+	}
+}
+
 func TestCrowRunsDispatchRefusals(t *testing.T) {
 	c, _ := fakeCrowRuns(t, `echo '{"ok": false, "error": {"code": "too_many_runs", "message": "2 runs"}}'; exit 1`)
 	_, err := c.Dispatch(mission.Dispatch{Project: "demo", Label: "x"})

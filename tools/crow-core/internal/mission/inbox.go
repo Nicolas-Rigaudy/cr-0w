@@ -96,8 +96,8 @@ func questionsOf(dir, id string, n int) *contract.Questions {
 	if err != nil {
 		return nil
 	}
-	q := &contract.Questions{}
-	if contract.Decode(b, q) != nil || q.Mission != id || q.Version != n {
+	q, _, err := contract.ParseQuestions(b)
+	if err != nil || q.Mission != id || q.Version != n {
 		return nil
 	}
 	return q

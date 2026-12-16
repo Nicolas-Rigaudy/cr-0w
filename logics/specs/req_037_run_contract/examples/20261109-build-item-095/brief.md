@@ -68,3 +68,4 @@ proof:
 - Every question of the previous version gets its own `responses` entry with `ref: qK`: outcome `done` when answered, `withdrawn` when dropped, `replaced` when rewritten as a new question (note: `replaced by q4`).
 - A report with `verdict: ready` carries `proof`.
 - List every outward action in `publish` with its exact text. core publishes only what the owner validated.
+- Before you end, run `crow core contract check plan.v1.md` and fix every error and warning it prints. Run it on `outbox/questions.json` too when you write one.

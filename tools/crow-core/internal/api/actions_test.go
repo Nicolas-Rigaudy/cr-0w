@@ -287,3 +287,36 @@ func TestStartNowKicksATick(t *testing.T) {
 		t.Errorf("mission = %+v, %v", m, err)
 	}
 }
+
+// item_461 AC3: a reply reaches a done mission that asked a question and queues it; a
+// mission with an open row refuses it.
+func TestReplyReachesDoneMission(t *testing.T) {
+	{
+		s, _, _ := actionServer(t)
+		if w := do(t, s, post("/api/missions/"+testfix.Waiting+"/reply", `{"text":"keep it"}`)); w.Code != 409 {
+			t.Errorf("reply with an open row: %d %s", w.Code, w.Body)
+		}
+	}
+	s, root, _ := actionServer(t)
+	// Rewrite the waiting mission as done: its run ended and its questions stay asked.
+	log := filepath.Join(root, testfix.Waiting, "events.jsonl")
+	var keep []string
+	for _, l := range strings.Split(strings.TrimSpace(string(testfix.Read(t, log))), "\n") {
+		if strings.Contains(l, `"type":"state"`) && strings.Contains(l, `"to":"waiting"`) {
+			l = strings.Replace(l, `"to":"waiting"`, `"to":"done"`, 1)
+		}
+		keep = append(keep, l)
+	}
+	writeFile(t, log, []byte(strings.Join(keep, "\n")+"\n"))
+	w := do(t, s, post("/api/missions/"+testfix.Waiting+"/reply", `{"text":"keep it","version":1}`))
+	if w.Code != 200 {
+		t.Fatalf("reply: %d %s", w.Code, w.Body)
+	}
+	if m, err := s.o.Env.Show(testfix.Waiting); err != nil || m.State != "queued" {
+		t.Errorf("state = %s, %v", m.State, err)
+	}
+	b, err := os.ReadFile(filepath.Join(root, testfix.Waiting, "answers.v1.md"))
+	if err != nil || !strings.Contains(string(b), "keep it") || !strings.Contains(string(b), "surface: nest") {
+		t.Errorf("answers.v1.md = %q, %v", b, err)
+	}
+}

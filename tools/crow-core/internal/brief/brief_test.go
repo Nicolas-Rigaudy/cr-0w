@@ -216,6 +216,19 @@ func TestReadOnlyKindHasNoWorktreeLine(t *testing.T) {
 	}
 }
 
+// item_461 AC4: a read-only kind with a notes folder is told to put the owner's document there.
+func TestReadOnlyKindWritesItsDocumentToTheNotesFolder(t *testing.T) {
+	k, err := project.KindDirs(testfix.KindsDir, "")("research")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := contract.Mission{ID: "20261109-research-android-push-options", Kind: "research", Goal: "g", Gates: []string{}}
+	got := Render(Input{Mission: m, Kind: k, NotesDir: "/vault/crow"})
+	if !strings.Contains(got, "and the owner's document in `/vault/crow`") || !strings.Contains(got, "goes straight in `/vault/crow`, no approval needed") {
+		t.Errorf("research brief misses the notes folder:\n%s", got)
+	}
+}
+
 // The brief shows the questions.json shape with the mission and version filled in, and the
 // shape decodes strictly as a questions file (runs used to copy crow-block fields).
 func TestBriefShowsTheQuestionsShape(t *testing.T) {

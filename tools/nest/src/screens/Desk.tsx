@@ -6,9 +6,9 @@ import { DeliveryLine, useDeliveryClock } from '../ui/Delivery'
 import { accountsOf, agentNeeds, agentSaid, dispatchOf, projectsOf, resumableOf, type Agent, type AskAnswer, type LiveReply, type Resumable } from '../data/live'
 import { useSource, type Snapshot } from '../data/useData'
 import { ago, time, title } from '../format'
-import type { InboxVerb, Mission } from '../data/types'
+import type { GateQuestion, InboxVerb, Mission } from '../data/types'
 import type { RunReport } from '../data/ops'
-import { CANCELLABLE, LABEL, missionOfRun } from '../data/state'
+import { CANCELLABLE, LABEL, missionOfRun, replyable, replyVersion } from '../data/state'
 import { RunSignals } from '../ui/RunSignals'
 import { keptUrl, Link, navigate, useKeepQuery, useQuery } from '../router'
 import { Sheet, type Confirm } from '../ui/Sheet'
@@ -869,6 +869,54 @@ function MissionAsk({ d, m }: { d: D; m: Mission }) {
   )
 }
 
+// A reply to a mission with no row to answer (item_461): failed, parked on a report that
+// did not parse, or done after asking. Lists what the last version asked; the reply
+// queues the mission, which resumes with it.
+function MissionReply({ d, m }: { d: D; m: Mission }) {
+  const src = useSource()
+  const n = replyVersion(m)
+  const [qs, setQs] = useState<GateQuestion[]>([])
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    setQs([])
+    if (!src.questions || n < 1) return
+    let on = true
+    src.questions(m.id, n).then((q) => { if (on) setQs(q) }, () => {})
+    return () => { on = false }
+  }, [src, m.id, n])
+  if (!replyable(m, d.snap.inbox, qs.length)) return null
+  const send = async () => {
+    setBusy(true)
+    setError('')
+    try {
+      await src.actions.missionReply(m.id, text, n)
+      setText('')
+      await d.refresh()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <form className="pq" role="group" aria-label={`Reply to ${title(m)}`} onSubmit={(e) => { e.preventDefault(); if (text.trim() && !busy) void send() }}>
+      <div className="pqh"><span className="tool c-n">◆ {qs.length ? 'Mission asked' : 'Reply to the mission'}</span><span className="sm f1">v{n}</span></div>
+      {m.incident && <div className="sm">{m.incident}</div>}
+      {qs.map((q) => (
+        <div key={q.id} className="quote">{q.text}{q.choices?.length ? ` (${q.choices.map((c) => c.label).join(' · ')})` : ''}</div>
+      ))}
+      <textarea className="inote" rows={rowsOf(text)} value={text} onKeyDown={enterSubmits} onChange={(e) => setText(e.target.value)} disabled={busy}
+        placeholder="Your answer. The mission resumes with it." aria-label={`Reply to ${title(m)}`} />
+      {error && <div className="err" role="alert">{error}</div>}
+      <div className="btnrow">
+        <button type="submit" className="btn p" disabled={busy || !text.trim()} aria-busy={busy}>Send answer</button>
+      </div>
+    </form>
+  )
+}
+
 function Overview({ d, w, a }: { d: D; w: WorkItem; a?: Agent }) {
   return (
     <>
@@ -877,6 +925,7 @@ function Overview({ d, w, a }: { d: D; w: WorkItem; a?: Agent }) {
       {w.state !== 'failed' && w.why && <div className="why">{w.why}</div>}
       {a?.prompt && <Ask d={d} a={a} />}
       {w.kind === 'mission' && d.missionOf(w) && <MissionAsk d={d} m={d.missionOf(w)!} />}
+      {w.kind === 'mission' && d.missionOf(w) && <MissionReply d={d} m={d.missionOf(w)!} />}
       {d.tell && a?.kind === 'session' && <TellBox d={d} a={a} />}
       {a?.last_prompt && <div><div className="lbl"><span>Last prompt</span></div><div className="quote">{a.last_prompt}</div></div>}
       <div className="note dim">Context, commits and files arrive with the core fields ({CORE}).</div>

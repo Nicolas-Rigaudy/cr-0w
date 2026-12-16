@@ -182,21 +182,11 @@ func YAMLToJSON(b []byte) ([]byte, error) {
 	return json.Marshal(v)
 }
 
-// ParseCrowBlock extracts and strictly decodes the crow block of a version file.
+// ParseCrowBlock extracts and decodes the crow block of a version file, fixing the
+// slips ParseCrowBlockWarn names (lenient.go) without reporting them.
 func ParseCrowBlock(md []byte) (*CrowBlock, error) {
-	body, err := ExtractCrowBlock(md)
-	if err != nil {
-		return nil, err
-	}
-	j, err := YAMLToJSON(body)
-	if err != nil {
-		return nil, err
-	}
-	var cb CrowBlock
-	if err := Decode(j, &cb); err != nil {
-		return nil, err
-	}
-	return &cb, nil
+	cb, _, err := ParseCrowBlockWarn(md)
+	return cb, err
 }
 
 // ParseKind strictly decodes a kinds/<name>.yaml file.

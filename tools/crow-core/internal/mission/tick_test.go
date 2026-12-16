@@ -295,13 +295,36 @@ func TestDispatchForWritableKind(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d := dispatchFor(contract.Mission{ID: "x", Project: "demo"}, k, "/m/x", "x", "/b.md")
+	d := dispatchFor(contract.Mission{ID: "x", Project: "demo"}, k, "/m/x", "x", "/b.md", true)
 	if d.Kind != "task" || d.Permission != "" || d.WriteDir != "/m/x" {
 		t.Errorf("dispatch = %+v", d)
 	}
 	// item_431: a plan run starts in the mission's own worktree, as its brief states.
 	if d.Worktree != "x" {
 		t.Errorf("plan dispatch worktree = %q, want the mission id", d.Worktree)
+	}
+}
+
+// item_461 AC4: a research run may write its document in the vault crow folder; a review run may not,
+// and a plan run already runs free with that folder among its write roots.
+func TestDispatchForNotesFolder(t *testing.T) {
+	env, _ := newEnv(t)
+	for kind, want := range map[string]bool{"research": true, "review": false, "plan": false} {
+		k, err := env.Kinds(kind)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if d := dispatchFor(contract.Mission{ID: "x", Project: "demo"}, k, "/m/x", "x", "/b.md", true); d.Notes != want {
+			t.Errorf("%s notes = %v, want %v", kind, d.Notes, want)
+		}
+	}
+	// No vault crow folder: no --notes, or crow-runs refuses the dispatch (notes_missing).
+	k, err := env.Kinds("research")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d := dispatchFor(contract.Mission{ID: "x", Project: "demo"}, k, "/m/x", "x", "/b.md", false); d.Notes {
+		t.Error("research without a notes folder got --notes")
 	}
 }
 

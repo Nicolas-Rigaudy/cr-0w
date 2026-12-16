@@ -36,6 +36,9 @@ func (c crowRuns) Dispatch(d mission.Dispatch) (mission.Started, error) {
 	if d.WriteDir != "" {
 		args = append(args, "--write-dir", d.WriteDir)
 	}
+	if d.Notes && d.WriteDir != "" {
+		args = append(args, "--notes")
+	}
 	if d.BudgetUSD > 0 {
 		args = append(args, "--budget", strconv.FormatFloat(d.BudgetUSD, 'f', -1, 64))
 	}

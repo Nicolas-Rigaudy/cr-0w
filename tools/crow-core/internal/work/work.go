@@ -422,6 +422,9 @@ func (b *builder) mission(m contract.Mission) contract.WorkItem {
 		from := m.Updated
 		if r := asked(m.ID, b.in.Inbox); r != nil {
 			from, it.Why = r.Created, r.Type
+		} else if m.Incident != "" {
+			// Parked with no row: a report that did not parse (item_461) says why.
+			it.Why = oneLineWhy(m.Incident)
 		} else {
 			it.Why = m.State
 		}

@@ -753,7 +753,8 @@ def requeue(rec, deadline):
     log_event(rec, "run.limit_policy", {"choice": choice, "reason": why, "context": ctx, "account": acct,
                                         "reset_5h_at": row.get("reset_5h_at_iso"), "reset_in_min": left})
     base += ["--context", ctx, *(["--isolate"] if rec.get("isolated") else []),
-             *(["--write-dir", rec["write_dir"]] if rec.get("write_dir") else [])]
+             *(["--write-dir", rec["write_dir"]] if rec.get("write_dir") else []),
+             *(["--notes"] if rec.get("notes") else [])]
 
     def fresh(account):
         """A new run from the brief plus the resume note (isolated runs cannot continue a conversation)."""
@@ -1643,6 +1644,15 @@ def parent_run(run_id):
     return next((r for r in ledger() if r["run_id"].startswith(run_id)), {})
 
 
+def notes_dir():
+    """The vault crow folder as a real path, or None when it is unset or missing."""
+    try:
+        d = crow_lib.crow_dir(REG, str(HOME))
+    except (OSError, ValueError, SystemExit):
+        return None
+    return os.path.realpath(d) if d and os.path.isdir(d) else None
+
+
 def dispatch_fail(a, code, message):
     """End a dispatch that started nothing: an error JSON on stdout with --json, else the message on stderr."""
     if getattr(a, "json", False):
@@ -1871,11 +1881,20 @@ def dispatch(a):
             dispatch_fail(a, "write_dir_missing", f"--write-dir {a.write_dir} is not a folder")
         if a.permission == "review":
             a.permission = None  # plan mode refuses every edit; the review allowlist keeps the project read only
+    # item_461: --notes adds the vault crow folder to the write folders (a research run writes its document there).
+    write_dirs = [a.write_dir] if a.write_dir else []
+    if getattr(a, "notes", False):
+        notes = notes_dir()
+        if not notes:
+            dispatch_fail(a, "notes_missing", "--notes needs a vault crow folder (vault.crow_dir) that exists")
+        if not a.write_dir:
+            dispatch_fail(a, "write_dir_unsupported", "--notes goes with --write-dir (the run's own folder)")
+        write_dirs.append(notes)
     # item_448: task, mech, retro and oneshot runs on Claude go in bypass mode with the shared risky list only.
     # A continued run keeps its parent's permission (cdx refuses another one).
     if not a.permission and not a.isolate and provider == "claude" and a.kind in crow_lib.FREE_KINDS:
         a.permission = (parent_run(a.continue_run).get("permission") or None) if a.continue_run else "full"
-    guard = (crow_lib.free_roots(cwd, a.write_dir, str(HOME))
+    guard = (crow_lib.free_roots(cwd, write_dirs, str(HOME))
              if crow_lib.free_run(a.kind, provider, a.permission, a.isolate) else None)
     if a.logics and not a.force and not a.continue_run and a.kind != "review":
         found = [f for f in crow_lib.unlanded(p["path"], a.logics)
@@ -1918,7 +1937,7 @@ def dispatch(a):
     state = crow_lib.isolated_state_dir(cwd) if a.isolate else STATE
     over = {f"CROW_{a.kind.upper()}_TIMEOUT_MIN": str(a.timeout_min)} if a.timeout_min else {}
     flags, env = crow_lib.run_flags(a.kind, provider, a.model, a.power, a.continue_run, env={**os.environ, **over},
-                                    budget=a.budget, state=state, write_dir=a.write_dir, shared=a.shared, guard=guard)
+                                    budget=a.budget, state=state, write_dir=write_dirs, shared=a.shared, guard=guard)
     if a.isolate:  # cdx failover could land on a full-login account, which refuses isolation; requeue moves it
         flags = [f for f in flags if f != "--failover"]
         # cdx allowlists toolchains under Path.home(); a crow session's HOME is the cdx profile home, which
@@ -1971,6 +1990,8 @@ def dispatch(a):
             rec["linked_mission"] = linked
     if a.write_dir:
         rec["write_dir"] = a.write_dir
+    if getattr(a, "notes", False):
+        rec["notes"] = True
     keep = keep_prompt(res["run_id"], a)
     if keep:
         rec["prompt_copy"] = keep
@@ -2175,6 +2196,8 @@ def main():
     d.add_argument("--continue-run", metavar="RUN_ID", help="resume that finished run's conversation (cdx --continue-run; its model and effort)")
     d.add_argument("--write-dir", metavar="DIR", help="the run may also edit files under this folder (Claude only; "
                    "a review run then leaves plan mode and keeps the project read only through its allowlist)")
+    d.add_argument("--notes", action="store_true", help="with --write-dir, the run may also write in the vault crow "
+                   "folder (owner documents go straight there; the shared deny list still applies)")
     d.add_argument("--mission", metavar="ID", help="crow-core mission this run belongs to (the tick finishes it: no notify, no requeue)")
     d.add_argument("--end-state", metavar="E", help="what done looks like: links the run to the mission of its project and "
                    "--logics ref (else this end state), created when missing (crow mission ensure)")

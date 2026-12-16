@@ -43,6 +43,7 @@ core_routes:
   - POST /api/dispatch/{run}/push
   - POST /api/missions
   - POST /api/missions/{id}/answer
+  - POST /api/missions/{id}/reply
   - POST /api/missions/{id}/stop
   - POST /api/missions/{id}/cancel
   - POST /api/missions/{id}/move

@@ -156,6 +156,7 @@ type Input struct {
 	Answers   []Answer          // in version order
 	Notes     []string          // owner notes typed in the mission chat, oldest first
 	Preflight map[string]string // preflight answers by question id; nil when skipped
+	NotesDir  string            // vault crow folder a read-only kind may write the owner's document in; empty: none
 }
 
 // Version is the version the next run writes: one past the last answer.
@@ -312,7 +313,12 @@ func Render(in Input) string {
 		line("- Not allowed: push, merge, post, install packages, touch files outside the worktree.")
 	} else {
 		line("- Allowed: %s", readOnlyAllowed(k))
-		line("- Not allowed: push, merge, post, install packages, write anywhere but `outbox/` and the version file%s.", inDir)
+		if in.NotesDir != "" {
+			line("- Not allowed: push, merge, post, install packages, write anywhere but `outbox/` and the version file%s, and the owner's document in `%s`.", inDir, in.NotesDir)
+			line("- A document the owner keeps (a report, notes, a plan) goes straight in `%s`, no approval needed. Name its path in `summary`.", in.NotesDir)
+		} else {
+			line("- Not allowed: push, merge, post, install packages, write anywhere but `outbox/` and the version file%s.", inDir)
+		}
 	}
 	dc := "none"
 	if k.DataClasses != nil && len(*k.DataClasses) > 0 {
@@ -343,8 +349,12 @@ func Render(in Input) string {
 	line("- Every question of the previous version gets its own `responses` entry with `ref: qK`: outcome `done` when answered, `withdrawn` when dropped, `replaced` when rewritten as a new question (note: `replaced by q4`).")
 	line("- A report with `verdict: ready` carries `proof`.")
 	line("- List every outward action in `publish` with its exact text. core publishes only what the owner validated.")
+	line("- Before you end, run `%s %s` and fix every error and warning it prints. Run it on `%s` too when you write one.", CheckCommand, at(file), at("outbox/questions.json"))
 	return b.String()
 }
+
+// CheckCommand checks a version file or questions.json the way core reads it (item_461).
+const CheckCommand = "crow core contract check"
 
 // blockShape shows every list of the crow block with its object form: runs that only
 // see the schema name guess bare strings (e2e 2026-11-10).

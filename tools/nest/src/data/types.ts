@@ -42,6 +42,8 @@ export interface Mission {
   updated: string
   // Why the tick could not start a queued mission (dispatch refused); cleared by the next move.
   held?: string
+  // The last incident since the last move to queued, such as a report that did not parse (item_461).
+  incident?: string
 }
 
 // Calendar event. Not in the core contract yet: fixtures only until the agenda API lands.

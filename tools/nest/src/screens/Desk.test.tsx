@@ -8,6 +8,7 @@ import { workOf } from '../data/work'
 import type { WorkItem } from '../data/work'
 import type { Mission } from '../data/types'
 import { itemRefs } from '../data/deskPanes'
+import { replyable } from '../data/state'
 
 const snapshot = async (src: ReturnType<typeof fixtureSource>): Promise<Snapshot> => {
   const box: { s?: Snapshot } = {}
@@ -345,5 +346,53 @@ describe('ended run transcript (item_318)', () => {
     expect(h).not.toContain('This run has ended. Its commits stay')
     expect(h).toContain('A run takes no messages')
     expect(h).toMatch(/<textarea[^>]*disabled/)
+  })
+})
+
+describe('reply to a mission with no row (item_461)', () => {
+  // The inbox-filters mission has a Desk row; each case rewrites its state.
+  const ID = '20261109-build-inbox-filters'
+  const source = async (patch: Partial<Mission>, keepRows = false) => {
+    const base = fixtureSource()
+    const missions = (await base.missions()).map((m) => (m.id === ID ? { ...m, ...patch } : m))
+    const inbox = (await base.inbox()).filter((r) => keepRows || r.mission !== ID)
+    return fixtureSource(missions, inbox)
+  }
+  const render = async (src: ReturnType<typeof fixtureSource>) => {
+    const s = await snapshot(src)
+    at(1300, `?mission=${ID}&tab=overview`)
+    return renderToStaticMarkup(<DataContext.Provider value={src}><Desk snap={s} refresh={refresh} /></DataContext.Provider>)
+  }
+
+  it('a failed mission shows an answer box; a mission with an open row keeps its own ask', async () => {
+    const failed = await render(await source({ state: 'failed' }))
+    expect(failed).toContain('Reply to the mission')
+    expect(failed).toContain('>Send answer</button>')
+    const waiting = await render(await source({}, true))
+    expect(waiting).toContain('waits on you')
+    expect(waiting).not.toContain('>Send answer</button>')
+  })
+
+  it('a mission parked on a report that did not parse shows the incident and the box', async () => {
+    const html = await render(await source({ state: 'waiting', incident: 'report.v1.md did not parse: json: unknown field "colour". Files: report.v1.md' }))
+    expect(html).toContain('report.v1.md did not parse')
+    expect(html).toContain('>Send answer</button>')
+  })
+
+  it('a done mission shows the box only once it asked a question', async () => {
+    const m = (await fixtureSource().missions()).find((x) => x.id === ID)!
+    const done = { ...m, state: 'done' as const }
+    expect(replyable(done, [], 0)).toBe(false)
+    expect(replyable(done, [], 1)).toBe(true)
+    expect(replyable({ ...done, state: 'running' }, [], 1)).toBe(false)
+  })
+
+  it('the answer reaches the mission: it is queued with the words', async () => {
+    const src = await source({ state: 'failed' })
+    await src.actions.missionReply(ID, 'retry with the new token', 1)
+    expect((await src.mission(ID))?.state).toBe('queued')
+    expect((globalThis as { nestLastAnswer?: unknown }).nestLastAnswer).toEqual({ item: `reply:${ID}`, verb: 'msg', text: 'retry with the new token' })
+    await expect(src.actions.missionReply(ID, 'again', 1)).rejects.toThrow(/queued/)
+    await expect(fixtureSource().actions.missionReply(ID, 'x', 1)).rejects.toThrow(/answer that row/)
   })
 })

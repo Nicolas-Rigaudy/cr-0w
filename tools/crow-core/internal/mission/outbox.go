@@ -137,8 +137,8 @@ func readQuestions(dir, id string, n int) (q *contract.Questions, ok bool, why s
 	if err != nil {
 		return nil, false, QuestionsFile + ": " + err.Error()
 	}
-	q = &contract.Questions{}
-	if err := contract.Decode(b, q); err != nil {
+	q, _, err = contract.ParseQuestions(b)
+	if err != nil {
 		return nil, false, QuestionsFile + ": " + err.Error()
 	}
 	if q.Mission == id && q.Version < n {
