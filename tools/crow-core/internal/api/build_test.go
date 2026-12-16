@@ -24,7 +24,7 @@ fail) printf 'error during build:\n\033[31m[nest-modules] brick garden: page gar
 wait) while [ ! -f "$dir/go" ]; do sleep 0.02; done ;;
 esac
 mkdir -p "$out"
-echo "<html>build $(wc -l < "$dir/runs")</html>" > "$out/index.html"
+echo "<html>build $(wc -l < "$dir/runs" | tr -d " ")</html>" > "$out/index.html"
 `
 
 // buildServer is a settings server that serves a temp dist (an "old" build) and

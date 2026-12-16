@@ -115,3 +115,40 @@ def test_notice_and_event_name_the_unpushed_commits(repo, tmp_path, monkeypatch)
 
 def test_no_commits_gives_none(repo):
     assert cr.unshipped(str(repo), git(repo, "rev-parse", "HEAD"), []) is None
+
+
+def test_branch_without_upstream_that_reached_origin_through_main_is_shipped(repo):
+    git(repo, "checkout", "-q", "-b", "item-2")
+    start, commits = run_on(repo, 3)
+    git(repo, "checkout", "-q", "main")
+    git(repo, "merge", "-q", "--no-ff", "-m", "merge item-2", "item-2")
+    git(repo, "push", "-q", "origin", "main")
+    git(repo, "checkout", "-q", "item-2")
+    assert git(repo, "rev-list", "--count", "item-2", "--not", "--remotes") == "0"
+    s = cr.unshipped(str(repo), start, commits)
+    assert s["upstream"] is None
+    assert s["unpushed"] == 0 and s["unlanded"] == 0 and s["to_push"] == []
+    assert cr.shipping_note(s) == ""
+
+
+def test_branch_rebased_onto_pushed_main_is_shipped(repo):
+    git(repo, "checkout", "-q", "-b", "item-3")
+    start, commits = run_on(repo, 2)
+    git(repo, "checkout", "-q", "main")
+    commit(repo, "main-moves")
+    for c in reversed(commits):
+        git(repo, "cherry-pick", c.split()[0])
+    git(repo, "push", "-q", "origin", "main")
+    git(repo, "checkout", "-q", "item-3")
+    s = cr.unshipped(str(repo), start, commits)
+    assert s["unpushed"] == 0 and s["unlanded"] == 0
+
+
+def test_branch_merged_on_local_main_not_pushed_still_counts(repo):
+    git(repo, "checkout", "-q", "-b", "item-4")
+    start, commits = run_on(repo, 2)
+    git(repo, "checkout", "-q", "main")
+    git(repo, "merge", "-q", "--ff-only", "item-4")
+    git(repo, "checkout", "-q", "item-4")
+    s = cr.unshipped(str(repo), start, commits)
+    assert s["unpushed"] == 2 and s["unlanded"] == 0

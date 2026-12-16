@@ -1331,10 +1331,22 @@ def cherry_count(cwd, upstream, tip, start):
     return sum(1 for line in out.splitlines() if line.startswith("+"))
 
 
+def off_remotes(cwd, tip, start, refs):
+    """Commits in start..tip on no remote ref, then not matched by patch on any of refs (`git cherry`)."""
+    ids = sh("git", "rev-list", tip, *([f"^{start}"] if start else []), "--not", "--remotes", cwd=cwd).split()
+    for ref in refs:
+        if not ids:
+            break
+        plus = {line.split()[1] for line in sh("git", "cherry", ref, tip, *([start] if start else []), cwd=cwd).splitlines()
+                if line.startswith("+")}
+        ids = [i for i in ids if i in plus]
+    return ids
+
+
 def unshipped(cwd, start_sha, commits):
     """Where a finished run's commits stand (item_391), None when it made none or its worktree is gone.
-    unpushed: commits not on the branch's upstream; all of them when the repo has a remote and the branch none.
-    A repo without any remote has nothing to push. unlanded: commits on a branch other than main that main lacks.
+    unpushed: commits on no remote ref, by sha or by patch on the upstream or the remote main, so a branch
+    that reached origin through main counts as pushed. A repo without any remote has nothing to push. unlanded: commits on a branch other than main that main lacks.
     to_push: every commit a push of the branch would send, other work's commits included."""
     if not commits or not os.path.isdir(cwd or ""):
         return None
@@ -1347,11 +1359,12 @@ def unshipped(cwd, start_sha, commits):
         up = sh("git", "rev-parse", "--abbrev-ref", f"{branch}@{{u}}", cwd=cwd)
         out["upstream"] = up or None
         out["remote"] = up.split("/", 1)[0] if up else ("origin" if "origin" in remotes else remotes[0])
+        remote_main = f"{out['remote']}/{main}" if main else ""
+        refs = [r for r in (up, remote_main) if r and sh("git", "rev-parse", "--verify", "-q", r, cwd=cwd)]
+        out["unpushed"] = len(off_remotes(cwd, tip, start_sha, refs))
         if up:
-            out["unpushed"] = cherry_count(cwd, up, tip, start_sha)
             pending = sh("git", "log", "--oneline", f"{up}..{branch}", cwd=cwd)
         else:
-            out["unpushed"] = len(commits)
             pending = sh("git", "log", "--oneline", branch, "--not", "--remotes", cwd=cwd)
         if out["unpushed"]:
             out["to_push"] = pending.splitlines()[:50]
@@ -1528,7 +1541,7 @@ def collect(since="today", include_unledgered=False):
             "cost_usd": run_cost(r), "budget_usd": rec.get("budget_usd"), "denials": crow_lib.run_denials(r),
             "resumed_from": [k for k, v in superseded.items() if v == rec["run_id"]],
             "commits": commits, "shipping": unshipped(rec["cwd"], rec.get("start_sha"), commits),
-            "mission": run_mission(rec), "branch": rec.get("branch") or None,
+            "mission": run_mission(rec), "branch": rec.get("branch") or None, "cwd": rec.get("cwd") or None,
             "worktree_removed": not os.path.isdir(rec.get("cwd") or ""),
             "superseded_by": by, "dismissed": rec["run_id"] in dismissed,
         })

@@ -32,6 +32,7 @@ type WorkPush struct {
 	Unpushed int      `json:"unpushed"`          // the run's own commits not on the upstream
 	Commits  []string `json:"commits,omitempty"` // every commit the push sends, other work's included ("<sha> <subject>")
 	Allowed  bool     `json:"allowed"`           // false on main of a work repo: the push needs an MR branch
+	Scope    string   `json:"scope,omitempty"`   // the project's registry scope (work, personal): Push all takes personal runs only
 }
 
 // WorkSource points back at the row a work item comes from: the section and its key there.

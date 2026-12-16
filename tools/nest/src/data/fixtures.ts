@@ -22,6 +22,7 @@ import { isLive, shortPath, type Changes, type Ops, type OpsQueued } from './ops
 import type { NestBuild, NestKnown, NestSave, NestSaved, NestSettings, SettingsApi } from './settings'
 import { EMPTY_REVIEW, postText, verdictOf, type Decision, type FindingState, type Review, type ReviewAction, type ReviewCommit, type ReviewRef, type ReviewStart } from './review'
 import type { DataSource } from './source'
+import type { WorkItem } from './work'
 import { CANCELLABLE } from './state'
 import type { AgendaEvent, AskCards, GateAnswer, GateQuestion, InboxItem, InboxVerb, Mission, SectionBody, SectionName } from './types'
 import type { UsageData } from './usage'
@@ -157,7 +158,23 @@ function fixtureActions(data: LiveData, bodies: Map<SectionName, SectionBody>, n
       const f = (d.finished ?? []).find((x) => x.run_id === run)
       if (!f) throw new ApiError(404, `no finished run "${run}"`)
       set('dispatch', { ...d, finished: (d.finished ?? []).map((x) => (x === f ? { ...x, dismissed: true } : x)) })
+      // Keep local (item_391): a run waiting on a push files done "kept local".
+      const work = data.work as WorkItem[]
+      if (work.some((x) => x.kind === 'run' && x.source.ref === run && x.push)) {
+        set('work', work.map((x) => (x.kind === 'run' && x.source.ref === run ? { ...x, state: 'done', why: 'kept local', push: undefined } : x)))
+      }
       return reply('run-dismiss', run, { account: f.account ?? undefined, project: f.project, message: `dismissed ${run}` })
+    },
+    // item_391: a Push files the run done at once; the core refuses main of a work repo.
+    async pushRun(run) {
+      const work = data.work as WorkItem[]
+      const w = work.find((x) => x.kind === 'run' && x.source.ref === run)
+      if (!w) throw new ApiError(404, `no finished run "${run}"`)
+      if (!w.push) throw new ApiError(409, `run "${run}" has nothing to push`)
+      if (!w.push.allowed) throw new ApiError(403, w.why ?? 'push refused')
+      const { remote, branch } = w.push
+      set('work', work.map((x) => (x === w ? { ...x, state: 'done', why: 'pushed', push: undefined } : x)))
+      return reply('run_push', run, { project: w.project, message: `pushed ${branch} to ${remote}` })
     },
     async resume(id, account) {
       const rows = (data.sessions as { sessions: Array<{ conversation_id: string; account: string; project: string }> }).sessions

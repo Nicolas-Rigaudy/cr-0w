@@ -26,7 +26,7 @@ def setup(tmp_path, fmt=None):
 def check(home, cwd, msg):
     env = {**os.environ, "CROW_HOME": str(home)}
     return subprocess.run([str(BIN / "crow-commit-msg-check"), "-"], input=msg, cwd=cwd, env=env,
-                          capture_output=True, text=True).returncode
+                          capture_output=True, text=True, check=False).returncode
 
 
 def test_owner_format_is_enforced_by_default(tmp_path):

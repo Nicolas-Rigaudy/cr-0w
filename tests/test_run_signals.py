@@ -84,7 +84,7 @@ def test_sweep_closes_signals_of_ended_runs(monkeypatch, tmp_path):
         monkeypatch.setattr(cr, name, f)
     (tmp_path / "s.jsonl").write_text("".join(json.dumps({"run_id": r, "index": 1, "level": "question", "text": "?"}) + "\n"
                                               for r in ("run1", "run2")))
-    monkeypatch.setattr(cr, "ledger", lambda: [])
+    monkeypatch.setattr(cr, "ledger", list)
     monkeypatch.setattr(cr, "finished", lambda since: {})
     ended = tmp_path / "run-signals-ended.json"
     assert cr.signals_sweep([{"run_id": "run1"}], full=False) == [] and not ended.exists()

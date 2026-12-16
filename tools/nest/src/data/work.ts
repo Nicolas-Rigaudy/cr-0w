@@ -25,6 +25,21 @@ export interface WorkItem {
   // Mission the item belongs to; a mission item names itself.
   mission?: string
   source: { section: 'dispatch' | 'sessions' | 'mrs' | 'pipelines' | 'missions'; ref: string }
+  // A finished run whose commits are not on its remote (item_391): what a Push would send.
+  push?: WorkPush
+}
+
+export interface WorkPush {
+  remote: string
+  branch: string
+  // The run's own commits not on the upstream.
+  unpushed: number
+  // Every commit the push sends, other work's included: "<sha> <subject>".
+  commits?: string[]
+  // False on main of a work repo: the push needs an MR branch.
+  allowed: boolean
+  // The project's registry scope (work, personal): Push all takes personal runs only.
+  scope?: string
 }
 
 export const KIND_LABEL: Record<WorkKind, string> = { session: 'Session', run: 'Run', parked: 'Parked', mr: 'MR', mission: 'Mission' }
