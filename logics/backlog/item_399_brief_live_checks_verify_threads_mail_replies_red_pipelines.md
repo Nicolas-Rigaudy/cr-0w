@@ -1,10 +1,10 @@
 ## item_399_brief_live_checks_verify_threads_mail_replies_red_pipelines - Brief live checks: verify threads, mail replies, red pipelines
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 35%
+> Progress: 100%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -80,3 +80,5 @@
 # R1 landing 2026-12-16
 - Exec row updated to succeeded. AC1 built (850e42d1). AC2 and AC3 remain: stays In progress.
 - 2026-12-16 roadmap driver (road_003 R1): stays open: AC2 and AC3 still to build (road_003 R1).
+
+- 2026-12-16 roadmap driver: AC1-AC3 met and merged to main (c4cbbf62). The Pending Release post-deploy reminder from the scope is not built; it is left for a follow-up item when needed.
