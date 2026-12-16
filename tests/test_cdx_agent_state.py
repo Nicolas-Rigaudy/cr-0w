@@ -53,7 +53,7 @@ def test_reset_epoch_forms():
     want = int(datetime.fromisoformat("2026-12-08T07:00:00+01:00").timestamp())
     assert crow_lib.cdx_reset_epoch("2026-12-08T07:00:00+01:00", ref) == want
     assert crow_lib.cdx_reset_epoch(want, ref) == want and crow_lib.cdx_reset_epoch(str(want), ref) == want
-    assert datetime.fromtimestamp(crow_lib.cdx_reset_epoch("Dec 8 07:00", ref)).strftime("%m-%d %H:%M") == "12-08 07:00"
+    assert datetime.fromtimestamp(crow_lib.cdx_reset_epoch("Dec 8 07:00", ref), ref.tzinfo).strftime("%m-%d %H:%M") == "12-08 07:00"
     assert datetime.fromtimestamp(crow_lib.cdx_reset_epoch("Jan 2 07:00", ref)).year == 2027
     assert crow_lib.cdx_reset_epoch(None) is None and crow_lib.cdx_reset_epoch("soon") is None
 

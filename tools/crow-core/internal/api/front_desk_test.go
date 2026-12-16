@@ -126,7 +126,7 @@ func TestSupervisorOrderRelaysTheReply(t *testing.T) {
 	dir := t.TempDir()
 	got := filepath.Join(dir, "order.txt")
 	script := "#!/bin/sh\necho '{\"type\":\"system\",\"subtype\":\"init\",\"session_id\":\"S\",\"tools\":[]}'\n" +
-		"while read l; do echo \"$l\" >> " + got + "; echo '{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"Checked the run.\\nRelaunched run 3e76a299 as 9f00aa11.\"}]}}'; echo '{\"type\":\"result\",\"subtype\":\"success\"}'; done\n"
+		"while read -r l; do printf '%s\\n' \"$l\" >> " + got + "; printf '%s\\n' '{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"Checked the run.\\nRelaunched run 3e76a299 as 9f00aa11.\"}]}}'; echo '{\"type\":\"result\",\"subtype\":\"success\"}'; done\n"
 	s.o.Supervisor = butler.New(butler.Options{Dir: dir, Name: "supervisor",
 		Pick:   func() (string, error) { return "main", nil },
 		Launch: func(string, string) (*exec.Cmd, error) { return exec.Command("sh", "-c", script), nil }})
