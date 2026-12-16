@@ -1,10 +1,10 @@
 ## item_391_unpushed_runs_wait_on_owner - Runs with unpushed commits wait on the owner with a Push action
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 85
 > Confidence: 80
-> Progress: 0%
+> Progress: 10%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -65,4 +65,5 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-16T00:07:20.001248+00:00 | cdx | 8dacb09dc3494584b749002952829806 | item-391-unpushed-wait | running |  |  |
 
