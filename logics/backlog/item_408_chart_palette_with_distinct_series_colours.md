@@ -1,10 +1,10 @@
 ## item_408_chart_palette_with_distinct_series_colours - Chart palette with distinct series colours
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 85%
+> Progress: 100%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -62,3 +62,4 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 
+- 2026-12-16: AC1 confirmed: no `<pattern` in `src/screens` or `src/components`. AC2 holds at four series for gundam (D1 accepted) and six distinct for cyber and modern, dark and light. Closed.

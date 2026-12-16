@@ -1,10 +1,10 @@
 ## item_407_contrast_audit_and_token_fixes_per_theme - Contrast audit and token fixes per theme
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 100%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -61,3 +61,4 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-09T09:30:22.269452+00:00 | cdx | 43109c7bf67348a380c6e766a9d91452 | Colour build cyber and modern (407/408) | succeeded |  |  |
 
+- 2026-12-16: AC2 confirmed on main. `themeRules.test.ts` "theme contrast" runs every theme in dark and light (text 4.5:1, series 3:1 on the panel), `KNOWN_SKIP` is empty, all pass. Closed.
