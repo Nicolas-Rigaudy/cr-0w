@@ -7,7 +7,7 @@ scripts: [crow-agents, crow-forge-read, crow-mrs, crow-review-check, crow-review
 skills: [mr, review, review-threads]
 hub_skills: []
 skill_lists: []
-runbooks: [ci-secrets, review-findings, shared-agents]
+runbooks: [ci-secrets, review-findings, shared-agents, ship-command]
 claude_hooks: []
 git_hooks: []
 core_sections: [mrs]

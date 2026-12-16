@@ -1,10 +1,10 @@
 ## item_397_try_ship_on_a_personal_github_repo_and_fit_it_into_the_mr_workflow - Try /ship on a personal GitHub repo and fit it into the MR workflow
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 50%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -33,7 +33,7 @@
 
 # AC Traceability
 - AC1 -> owner check. Proof: (pending)
-- AC2 -> owner check. Proof: (pending)
+- AC2 -> owner check. Proof: `runbooks/ship-command.md` (provisional rule + trial checklist), pointer in `skills/mr/SKILL.md` step 4, branch `item-397-ship-runbook`.
 
 # Decision framing
 - Product framing: Not needed
@@ -51,6 +51,9 @@
 
 # Notes
 - Created 2026-12-08 from the open-threads cleanup.
+- 2026-12-15 background run: AC2 drafted on branch `item-397-ship-runbook` (not on main). The rule stays provisional until the trial.
+- Skipped AC1: only the owner can type /ship, and a run never pushes. Next step: the owner follows the trial checklist in `runbooks/ship-command.md` on a personal GitHub repo, then the runbook gets the result.
+- Leftover: an empty worktree `cr-0w.wt/item-397-ship` (branch `item-397-ship`, at main) from this run; the run guard blocked its removal. Remove it with `git worktree remove ../cr-0w.wt/item-397-ship` and `git branch -D item-397-ship`.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
