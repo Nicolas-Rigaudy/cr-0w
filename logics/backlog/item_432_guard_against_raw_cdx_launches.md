@@ -66,3 +66,4 @@
 
 # R1 landing 2026-12-16
 - R1 check: AC1 met by tests. AC2 live check (a child started through crow dispatch shows on the Desk with its run id) after the core restart.
+- 11:12: no background run live after the restart. Check AC2 at the next crow dispatch.

@@ -64,3 +64,6 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 
+
+# R1 landing 2026-12-16
+- Live check after the Nest build and core restart (11:12): no open MR on any forge, so AC1 to AC3 cannot be seen live. Check at the next MR with a failed pipeline, then close.
