@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { ChatTarget, Entry } from './conversation'
+import { chatKey, type ChatTarget, type Entry } from './conversation'
 import { useSource } from './useData'
 
 // The chat of one target (item_177): the last 50 entries, then a read every few seconds
 // from the cursor that appends what came after. A reset reloads the tail. "Earlier"
-// pages back with the before cursor. Hidden pages stop reading.
+// pages back with the before cursor. Hidden pages stop reading, and so does an ended run.
 export const CHAT_POLL = 3000
+
+// A live target polls when the source does; an ended run (run target) is read once.
+export const pollsOf = (t: ChatTarget, poll?: number | boolean) => !!poll && !('run' in t)
 
 export interface ConversationView {
   entries: Entry[]
@@ -19,7 +22,8 @@ export interface ConversationView {
 
 export function useConversation(target: ChatTarget): ConversationView {
   const src = useSource()
-  const key = 'pid' in target ? `p${target.pid}` : `m${target.mission}`
+  const key = chatKey(target)
+  const poll = pollsOf(target, src.poll)
   const [entries, setEntries] = useState<Entry[]>([])
   const [account, setAccount] = useState('')
   const [error, setError] = useState('')
@@ -95,14 +99,14 @@ export function useConversation(target: ChatTarget): ConversationView {
       void read()
       start()
     }
-    if (src.poll && document.visibilityState !== 'hidden') start()
-    if (src.poll) document.addEventListener('visibilitychange', onVis)
+    if (poll && document.visibilityState !== 'hidden') start()
+    if (poll) document.addEventListener('visibilitychange', onVis)
     return () => {
       st.current.key = ''
       stop()
       document.removeEventListener('visibilitychange', onVis)
     }
-  }, [key, read, src])
+  }, [key, read, src, poll])
 
   return { entries, account, error, loading, more, earlier, refresh: read }
 }

@@ -82,3 +82,23 @@ func TestMissionConversation(t *testing.T) {
 		t.Fatalf("args %q want %q", got, want)
 	}
 }
+
+func TestRunConversation(t *testing.T) {
+	s, calls, _ := liveServer(t, func(scriptCall) ([]byte, error) { return []byte(convPage), nil })
+	w := do(t, s, call{path: "/api/runs/4c7497a8/conversation?tail=20"})
+	if w.Code != http.StatusOK {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	if len(*calls) != 1 || strings.Join((*calls)[0].Args, " ") != "conversation --run 4c7497a8 --tail 20 --json" {
+		t.Fatalf("calls %+v", *calls)
+	}
+	*calls = nil
+	for _, bad := range []string{"--account", "a%20b", "-x"} {
+		if w := do(t, s, call{path: "/api/runs/" + bad + "/conversation"}); w.Code != http.StatusBadRequest {
+			t.Fatalf("%s: %d %s", bad, w.Code, w.Body)
+		}
+	}
+	if len(*calls) != 0 {
+		t.Fatalf("bad ids reached the script: %+v", *calls)
+	}
+}

@@ -15,7 +15,7 @@ import statePortfolio from '../../fixtures/states/portfolio.json'
 import { ApiError } from './api'
 import { fixtureBrief } from './brief'
 import { fixtureButler, type ButlerMsg } from './butler'
-import type { ChatTarget, ConversationPage, Entry, PageAsk } from './conversation'
+import { chatKey, type ChatTarget, type ConversationPage, type Entry, type PageAsk } from './conversation'
 import type { Actions, Dispatch, LiveReply } from './live'
 import type { Modules } from './modules'
 import { isLive, shortPath, type Changes, type Ops, type OpsQueued } from './ops'
@@ -423,7 +423,7 @@ function fixtureChats(known: (t: ChatTarget) => void) {
   const chats = new Map<string, Entry[]>()
   const list = (t: ChatTarget) => {
     known(t)
-    const k = 'pid' in t ? `p${t.pid}` : `m${t.mission}`
+    const k = chatKey(t)
     let l = chats.get(k)
     if (!l) chats.set(k, (l = [...CHAT]))
     return l

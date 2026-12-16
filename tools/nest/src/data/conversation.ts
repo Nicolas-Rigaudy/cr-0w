@@ -22,7 +22,11 @@ export interface ConversationPage {
   reset_required?: boolean
 }
 
-export type ChatTarget = { pid: number } | { mission: string }
+// A run target (item_318) reads an ended dispatch run by its id; a live run reads through its pid.
+export type ChatTarget = { pid: number } | { mission: string } | { run: string }
+
+// One key per target: p<pid>, m<mission>, r<run>.
+export const chatKey = (t: ChatTarget) => ('pid' in t ? `p${t.pid}` : 'mission' in t ? `m${t.mission}` : `r${t.run}`)
 export interface PageAsk { tail?: number; cursor?: string; before?: string }
 
 // What the chat shows: a message, or one fold for a run of tool entries.
@@ -156,7 +160,9 @@ export function partialText(s: string): string {
 }
 
 export const conversationPath = (t: ChatTarget) =>
-  'pid' in t ? `/sessions/${t.pid}/conversation` : `/missions/${encodeURIComponent(t.mission)}/conversation`
+  'pid' in t ? `/sessions/${t.pid}/conversation`
+    : 'mission' in t ? `/missions/${encodeURIComponent(t.mission)}/conversation`
+      : `/runs/${encodeURIComponent(t.run)}/conversation`
 
 export function pageQuery(p: PageAsk) {
   if (p.cursor) return `?cursor=${encodeURIComponent(p.cursor)}`

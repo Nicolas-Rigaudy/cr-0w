@@ -1,7 +1,7 @@
 package api
 
 // Conversation pages of a live session, a dispatch run or a mission's last run
-// (item_148 read path, item_177 chat). Each read runs `crow-runs conversation`, which
+// (item_148 read path, item_177 chat, item_318 run by id). Each read runs `crow-runs conversation`, which
 // asks cdx by the exact conversation id. Paging follows cdx: tail (default 50), cursor
 // for what came after, before for older turns.
 
@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"regexp"
 	"strconv"
 
 	"crow-core/internal/mission"
@@ -17,6 +18,21 @@ import (
 func (s *Server) routeConversation(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/sessions/{pid}/conversation", s.sessionConversation)
 	mux.HandleFunc("GET /api/missions/{id}/conversation", s.missionConversation)
+	mux.HandleFunc("GET /api/runs/{id}/conversation", s.runConversation)
+}
+
+// runID is a run id or prefix as crow-runs prints it: letters, digits, dash, underscore.
+var runID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`)
+
+// runConversation is the transcript of one dispatch run by its id, live or ended
+// (item_318). Nest reads it while the run works and once more after it ends.
+func (s *Server) runConversation(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if !runID.MatchString(id) {
+		fail(w, http.StatusBadRequest, "bad run id")
+		return
+	}
+	s.conversation(w, r, "--run", id)
 }
 
 // Conversation is the reply: the cdx page plus where it was read from.

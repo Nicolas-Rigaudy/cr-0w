@@ -23,6 +23,7 @@ core_routes:
   - POST /api/routines/{unit}/{verb}
   - GET /api/sessions/{pid}/conversation
   - GET /api/missions/{id}/conversation
+  - GET /api/runs/{id}/conversation
   - POST /api/sessions
   - GET /api/items/{project}/{ref}/prompt
   - POST /api/items/{project}/{ref}/start

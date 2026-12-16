@@ -836,7 +836,7 @@ function Overview({ d, w, a }: { d: D; w: WorkItem; a?: Agent }) {
 
 const NO_TRANSCRIPT: Record<WorkItem['kind'], string> = {
   session: 'This session is gone. Its conversation can be resumed from Parked.',
-  run: 'This run has ended. Its commits stay on the run branch.',
+  run: 'This run has ended. Its transcript is read only; its commits stay on the run branch.',
   parked: 'Parked on a usage limit. Resume it to read the transcript.',
   mission: 'A mission has no transcript of its own. Open one of its runs.',
   mr: 'An MR has no transcript. Open it on the forge.',
@@ -860,7 +860,10 @@ function Body({ d, w, a }: { d: D; w: WorkItem; a?: Agent }) {
       ? <AgentChat key={a.pid} snap={d.snap} refresh={d.refresh} target={{ pid: a.pid }} log={<Timeline d={d} a={a} term />} />
       : w.kind === 'mission'
         ? <AgentChat key={w.source.ref} snap={d.snap} refresh={d.refresh} target={{ mission: w.source.ref }} log={d.missionOf(w) ? <MissionRuns m={d.missionOf(w)!} /> : <div className="empty dim">No run yet.</div>} />
-        : <div className="empty dim">{NO_TRANSCRIPT[w.kind]}</div>
+        : w.kind === 'run' && w.state !== 'queued'
+          // An ended run keeps its transcript, read once (item_318); the live one above polls.
+          ? <AgentChat key={w.source.ref} snap={d.snap} refresh={d.refresh} target={{ run: w.source.ref }} log={<div className="empty dim">{NO_TRANSCRIPT.run}</div>} />
+          : <div className="empty dim">{NO_TRANSCRIPT[w.kind]}</div>
   }
   if (d.tab === 'timeline') {
     const m = d.missionOf(w)

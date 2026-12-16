@@ -275,3 +275,18 @@ describe('mission links and the failed badge (item_292)', () => {
     }
   })
 })
+
+describe('ended run transcript (item_318)', () => {
+  it('shows a finished run transcript read only, with no reply', async () => {
+    const src = fixtureSource()
+    const s = await snapshot(src)
+    const fin = (s.sections.dispatch?.data as { finished?: Array<{ run_id: string }> }).finished ?? []
+    expect(fin.length).toBeGreaterThan(0)
+    const id = fin[0].run_id
+    at(1300, `?unit=${encodeURIComponent(`run:${id}`)}&tab=transcript`)
+    const h = renderToStaticMarkup(<DataContext.Provider value={src}><Desk snap={s} refresh={refresh} /></DataContext.Provider>)
+    expect(h).not.toContain('This run has ended. Its commits stay')
+    expect(h).toContain('A run takes no messages')
+    expect(h).toMatch(/<textarea[^>]*disabled/)
+  })
+})
