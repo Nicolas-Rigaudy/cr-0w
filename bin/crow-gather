@@ -27,6 +27,7 @@ import yaml  # noqa: E402
 
 BIN = Path(__file__).resolve().parent
 import crow_lib  # noqa: E402
+import crow_brief_checks  # noqa: E402
 import crow_pending  # noqa: E402
 import crow_threads  # noqa: E402
 ROOT = Path(crow_lib.data_home())
@@ -256,13 +257,41 @@ def mrs():
     data = run([str(BIN / "crow-mrs"), "json", "-f"], as_json=True, timeout=180)
     if not isinstance(data, dict) or "mrs" not in data:
         return data
-    keep = ("project", "ref", "title", "role", "draft", "pipeline", "threads_open", "updated")
+    keep = ("project", "ref", "title", "role", "draft", "pipeline", "failure", "threads_open", "updated")
     out = {"rows": [{k: m.get(k) for k in keep if k in m} for m in data["mrs"]],
-           "branches_without_mr": data.get("branches") or []}
+           "branches_without_mr": data.get("branches") or [],
+           "red_mains": [{k: m.get(k) for k in ("project", "branch", "failure", "url", "at")}
+                         for m in data.get("mains") or [] if m.get("state") == "failed"]}
     bad = {k: v for k, v in (data.get("forges") or {}).items() if v != "ok"}
     if bad:
         out["forge_errors"] = bad
     return out
+
+
+def mailbox(since):
+    """Inbox and sent mail since a date (crow-today mail, read only), or why it was not read."""
+    if not crow_lib.brick_on("mail"):
+        return "mail brick off"
+    data = run([str(BIN / "crow-today"), "mail", since, "150"], timeout=60, as_json=True)
+    if isinstance(data, dict) and data.get("ok") and isinstance(data.get("mail"), list):
+        return data["mail"]
+    data = data if isinstance(data, dict) else {}
+    return str(data.get("error") or data.get("skipped") or "crow-today mail gave no rows")
+
+
+def pending_docs():
+    try:
+        return crow_pending.load(crow_pending.config(), note("threads"))[0]
+    except (OSError, ValueError, yaml.YAMLError):
+        return []
+
+
+def live_checks(state, docs, mrs_data, mails, since_brief, apply):
+    """Threads that look done or got a reply, replies to waited-on mail and new red pipelines (item_399)."""
+    check = crow_brief_checks.mr_checker(crow_brief_checks.project_index(registry())) \
+        if not OFFLINE and crow_lib.brick_on("forge") else None
+    return crow_brief_checks.live_checks(docs, registry(), mrs_data, mails, state, TODAY,
+                                         fallback=since_brief, check=check, write=apply)
 
 
 def fit(data, budget):
@@ -331,7 +360,10 @@ def brief(state, vault, apply=True):
     dated = bool(today_md and TODAY.isoformat() in today_md.splitlines()[0])
     since_brief = last_brief(state) or (TODAY - dt.timedelta(1)).isoformat()
     parent = str(ROOT.parent)
+    docs = [] if "live_checks" in OFF else pending_docs()
+    mail_from = crow_brief_checks.mail_since(crow_brief_checks.waiting_items(docs, TODAY), since_brief, TODAY)
     sources = gather({
+        "_mail": lambda: None if "live_checks" in OFF else mailbox(mail_from),
         "activity": lambda: run([str(BIN / "crow-activity"), "--since", "yesterday"], 9000, 180),
         "notes": lambda: run([str(BIN / "crow-notes"), "--since", "3d"], as_json=True),
         "releases": lambda: run([str(BIN / "crow-releases")], 2500),
@@ -347,6 +379,8 @@ def brief(state, vault, apply=True):
         "retros": lambda: retros(state, since_brief),
         "toolwatch": toolwatch,
     })
+    mails = sources.pop("_mail")
+    checks = lazy("live_checks", lambda: live_checks(state, docs, sources.get("mrs"), mails, since_brief, apply))
     return {
         "today_priorities": today_md if dated else None,
         "afk": lazy("afk", lambda: afk(state)),
@@ -355,6 +389,7 @@ def brief(state, vault, apply=True):
         "pending": lazy("pending", pending),
         "status": lazy("status", lambda: read(note("status"), 4000)),
         **sources,
+        "live_checks": checks,
         "targets": {"activity_log": "bin/crow-log '[tag] text'"},
     }
 

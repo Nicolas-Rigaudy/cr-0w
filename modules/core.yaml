@@ -33,6 +33,7 @@ scripts:
   - crow-modules
   - crow-note
   - crow-open
+  - crow_brief_checks.py
   - crow-pending
   - crow_pending.py
   - crow-children
