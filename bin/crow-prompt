@@ -3,6 +3,7 @@
 
   crow-prompt hook                          PermissionRequest hook (stdin: the hook payload)
   crow-prompt show --pid PID [--json]       the prompt PID waits on now, or nothing (exit 1)
+  crow-prompt json                          every live session's pending prompt, by pid (core "prompts" section)
   crow-prompt answer --pid PID --prompt ID --option allow|deny [--dry-run] [--json]
   crow-prompt answer --pid PID --prompt ID --answers JSON [--dry-run] [--json]
 
@@ -206,6 +207,40 @@ def pending(pid, home=None, meta=None):
     return crow_lib.pending_prompt(pid, meta if meta is not None else crow_lib.session_meta(pid), home)
 
 
+def session_dirs(profiles=None):
+    """Claude's status-file dirs: one per cdx profile, plus the real home's."""
+    out = [os.path.join(p["profile_dir"], "claude-home", ".claude", "sessions")
+           for p in crow_lib._layout_profiles(profiles or crow_lib.profiles_dir())]
+    return out + [os.path.join(crow_lib.real_home(), ".claude", "sessions")]
+
+
+def live(home=None, dirs=None, proc="/proc"):
+    """The pending prompt of every live waiting session, by pid (item_332).
+
+    Reads only status files and prompt files, so it costs a fraction of `crow-runs json`:
+    core serves it as the "prompts" section and lays it over the dispatch agents."""
+    out = {}
+    for d in dirs if dirs is not None else session_dirs():
+        try:
+            names = os.listdir(d)
+        except OSError:
+            continue
+        for n in names:
+            stem = n[:-5] if n.endswith(".json") else ""
+            if not stem.isdigit() or stem in out or not os.path.isdir(os.path.join(proc, stem)):
+                continue
+            try:
+                meta = json.loads(Path(d, n).read_text())
+            except (OSError, ValueError):
+                continue
+            if meta.get("status") != "waiting":
+                continue
+            p = pending(int(stem), home, meta)
+            if p:
+                out[stem] = public(p)
+    return {"prompts": out}
+
+
 def public(p):
     """The prompt as crow-runs json shows it on a waiting agent (runs.schema.json)."""
     return {k: p.get(k) for k in crow_lib.PROMPT_FIELDS}
@@ -329,6 +364,9 @@ def opts_of(args):
 def main(argv):
     if argv[:1] == ["hook"]:
         return hook(sys.stdin.read())
+    if argv[:1] == ["json"]:
+        print(json.dumps(live(), ensure_ascii=False))
+        return 0
     flags, opts = opts_of(argv[1:])
     as_json = "--json" in flags
     try:

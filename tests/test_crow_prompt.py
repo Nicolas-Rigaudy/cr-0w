@@ -241,3 +241,21 @@ def test_answered_question_in_the_transcript_is_not_pending(tmp_path):
     done = {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "tu1", "content": "A"}]}}
     _transcript(tmp_path, "s9", "/p/toy", [ASK, done])
     assert crow_lib.ask_from_transcript(7, meta, home=tmp_path, claude_home=tmp_path) is None
+
+
+def test_live_lists_only_live_waiting_sessions_with_a_prompt(tmp_path):
+    sessions, proc = tmp_path / "sessions", tmp_path / "proc"
+    sessions.mkdir()
+    for pid in (42, 43, 44):
+        (proc / str(pid)).mkdir(parents=True)
+        cp.hook(json.dumps(event("ls")), home=tmp_path, pid=pid, projects=PROJECTS, now=float(pid))
+    (sessions / "42.json").write_text(json.dumps(WAITING))
+    (sessions / "43.json").write_text(json.dumps({**WAITING, "status": "busy"}))
+    (sessions / "44.json").write_text(json.dumps({**WAITING, "sessionId": "other"}))
+    (sessions / "45.json").write_text(json.dumps(WAITING))  # no process
+    (sessions / "x.json").write_text("{}")
+    out = cp.live(home=tmp_path, dirs=[str(sessions), str(tmp_path / "missing")], proc=str(proc))
+    assert list(out["prompts"]) == ["42"]
+    p = out["prompts"]["42"]
+    assert (p["tool"], p["detail"]) == ("Bash", "ls")
+    assert set(p) == set(cp.crow_lib.PROMPT_FIELDS)

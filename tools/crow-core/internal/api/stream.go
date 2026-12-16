@@ -121,6 +121,8 @@ func (s *Server) watch(ctx context.Context) {
 			return
 		case <-t.C:
 			s.Pulse()
+		case <-s.fresh:
+			s.Pulse() // a new body goes out now, not on the next tick (item_332)
 		}
 	}
 }

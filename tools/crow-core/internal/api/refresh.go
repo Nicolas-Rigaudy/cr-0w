@@ -40,7 +40,13 @@ type ext struct {
 
 // read marks the section requested, starts a refresh when one is due and returns the
 // last good body at once. It never waits for a script.
-func (s *Server) readExt(e *ext) Section { return s.extSection(e, true) }
+func (s *Server) readExt(e *ext) Section {
+	sec := s.extSection(e, true)
+	if e.src.Name == "dispatch" {
+		return s.withPrompts(sec)
+	}
+	return sec
+}
 
 // extSection returns the last good body. ask marks the section requested and starts a
 // due refresh; without it the read changes nothing.
@@ -103,6 +109,10 @@ func (s *Server) run(e *ext) {
 	h := hash(data)
 	if !e.have || h != e.hash {
 		e.data, e.hash, e.updated = data, h, now.UTC().Format(time.RFC3339)
+		select {
+		case s.fresh <- struct{}{}:
+		default:
+		}
 	}
 	e.have, e.err = true, ""
 }

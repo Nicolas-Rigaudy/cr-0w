@@ -271,6 +271,7 @@ type script struct {
 var scripts = []script{
 	{"sessions", 20 * time.Second, nil, []string{"crow-sessions", "list", "--json"}},
 	{"dispatch", 20 * time.Second, nil, []string{"crow-runs", "json"}},
+	{api.PromptsSection, 5 * time.Second, nil, []string{"crow-prompt", "json"}},
 	{"usage", 30 * time.Second, []string{"CROW_TITLES_PER_DAY=0"}, []string{"crow-usage", "--json"}},
 	{"today", 60 * time.Second, nil, []string{"crow-today", "json"}},
 	{"mrs", 90 * time.Second, nil, []string{"crow-mrs", "json"}},
@@ -302,17 +303,25 @@ func sources(cfg config.Config) []api.Source {
 // listens (item_378): the runs ledger and the cdx agent states feed runs and live sessions.
 func scriptWatch(home string, getenv func(string) string) map[string][]string {
 	cdx := getenv("CDX_HOME")
-	if p := getenv("CDX_PROFILES"); p != "" {
-		cdx = filepath.Dir(strings.TrimRight(p, "/"))
-	} else if cdx == "" {
+	if cdx == "" {
 		cdx = filepath.Join(getenv("HOME"), ".cdx")
+	}
+	profs := filepath.Join(cdx, "profiles")
+	if p := getenv("CDX_PROFILES"); p != "" {
+		profs = strings.TrimRight(p, "/")
+		cdx = filepath.Dir(profs)
 	}
 	agents := filepath.Join(cdx, "state", "agents")
 	ledger := filepath.Join(home, "local", "state", api.RunsLedger)
+	// Prompts move with the hook's prompt files and Claude's status files (item_332).
+	prompts := []string{filepath.Join(home, "local", "state", "prompts"), filepath.Join(getenv("HOME"), ".claude", "sessions")}
+	profiles, _ := filepath.Glob(filepath.Join(profs, "*", "claude-home", ".claude", "sessions"))
+	prompts = append(prompts, profiles...)
 	return map[string][]string{
-		"dispatch": {ledger, agents},
-		"sessions": {agents},
-		"children": {ledger, agents},
+		api.PromptsSection: prompts,
+		"dispatch":         {ledger, agents},
+		"sessions":         {agents},
+		"children":         {ledger, agents},
 	}
 }
 
