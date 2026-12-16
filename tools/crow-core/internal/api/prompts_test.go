@@ -2,6 +2,9 @@ package api
 
 import (
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strconv"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -93,5 +96,34 @@ func TestStreamPushesANewBodyBeforeTheTick(t *testing.T) {
 	}
 	if d := time.Since(start); d > time.Second {
 		t.Fatalf("event after %v, want well under the tick", d)
+	}
+}
+
+// A prompt file the hook writes reaches the stream within 1.5 s on the real tick (AC2).
+func TestNewPromptFileReachesTheStreamFast(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "7.json")
+	srv := New(Options{Env: mission.Env{}, Sources: []Source{{Name: PromptsSection, TTL: time.Hour, Watch: []string{dir},
+		Fetch: func() (any, error) {
+			b, _ := os.ReadFile(file)
+			return map[string]any{"prompts": map[string]any{"raw": string(b)}}, nil
+		}}}})
+	srv.Refresh(PromptsSection)
+	ts := httptest.NewServer(onlyExt(srv))
+	t.Cleanup(ts.Close)
+	c := openStream(t, ts)
+	time.Sleep(1200 * time.Millisecond) // the first pass records the watch signature
+	var worst time.Duration
+	for i := 0; i < 3; i++ {
+		start := time.Now()
+		writeFile(t, file, []byte(strconv.Itoa(i)))
+		if got := c.sections(); len(got) != 1 || got[0] != PromptsSection {
+			t.Fatalf("sections %v, want [prompts]", got)
+		}
+		worst = max(worst, time.Since(start))
+	}
+	t.Logf("worst prompt file to stream event: %v", worst)
+	if worst > 1500*time.Millisecond {
+		t.Fatalf("worst %v, want under 1.5 s", worst)
 	}
 }

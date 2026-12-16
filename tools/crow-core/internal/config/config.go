@@ -49,6 +49,7 @@ type Serve struct {
 var DefaultTTL = map[string]time.Duration{
 	"sessions":  5 * time.Second,
 	"dispatch":  10 * time.Second,
+	"prompts":   2 * time.Second, // crow-prompt json takes ~30 ms (item_332)
 	"accounts":  30 * time.Second,
 	"jobs":      30 * time.Second,
 	"usage":     60 * time.Second,
