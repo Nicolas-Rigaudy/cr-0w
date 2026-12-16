@@ -5,7 +5,10 @@
 # Stops when <manifest>.done exists and every row is handled. A dest outside dest-root is refused, never overwritten.
 set -u
 M="${1:?usage: crow-download-relay <manifest.tsv> [dest-root]}"
-ROOT=$(realpath -m "${2:-$(dirname "$M")}")
+# realpath -m is GNU only: macOS falls back to python3, the same resolution
+norm() { realpath -m "$1" 2>/dev/null || python3 -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "$1"; }
+ROOT=$(norm "${2:-$(dirname "$M")}")
+[ -n "$ROOT" ] || { echo "crow-download-relay: cannot resolve the dest root" >&2; exit 1; }
 LOG="${M%.tsv}.download.log"; touch "$LOG"
 while true; do
   if [ -f "$M" ]; then
@@ -15,7 +18,7 @@ while true; do
       grep -qF "	$dest	try3" "$LOG" && continue
       grep -qxF "REFUSED	$dest" "$LOG" && continue
       case "$dest" in /*) ;; *) echo "REFUSED	$dest" >> "$LOG"; continue ;; esac
-      case "$(realpath -m "$dest")/" in "$ROOT"/*) ;; *) echo "REFUSED	$dest" >> "$LOG"; continue ;; esac
+      case "$(norm "$dest")/" in "$ROOT"/*) ;; *) echo "REFUSED	$dest" >> "$LOG"; continue ;; esac
       mkdir -p "$(dirname "$dest")"
       [ -e "$dest" ] && { echo "OK	$dest" >> "$LOG"; continue; }
       code=$(curl -s -L --proto =https --proto-redir =https -o "$dest.part" -w '%{http_code}' "$url")
