@@ -324,6 +324,30 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
   }
   // A failed run the owner gives up on: out of needs, kept in history.
   const dismiss = (w: WorkItem) => { void wrap(`dismiss:${w.source.ref}`, `Dismiss ${w.title}`, () => act.dismissRun(w.source.ref))() }
+  // Keep local (item_391): the commits stay on the machine and the run files done "kept local".
+  const keepLocal = (w: WorkItem) => { void wrap(`dismiss:${w.source.ref}`, `Keep ${w.title} local`, () => act.dismissRun(w.source.ref))() }
+  // item_391: a finished run whose commits are not on its remote. The sheet lists every commit the push sends.
+  const pushSheet = (w: WorkItem): Confirm => ({
+    title: 'Push', ...pushText(w), ok: 'Push',
+    run: wrap(`push:${w.source.ref}`, `Push ${w.title}`, () => act.pushRun(w.source.ref)),
+  })
+  const push = (w: WorkItem) => setSheet(pushSheet(w))
+  // Several personal runs wait on a push: one sheet lists them all, then pushes them one by one.
+  const pushAll = (ws: WorkItem[]) => {
+    const n = ws.reduce((k, w) => k + (w.push!.commits?.length || w.push!.unpushed), 0)
+    setSheet({
+      title: 'Push all', lead: `Push ${ws.length} runs to their remotes.`,
+      quote: ws.map((w) => [`${w.project} · ${w.push!.branch} → ${w.push!.remote}`, ...(w.push!.commits ?? []).map((c) => `  ${c}`)].join('\n')).join('\n'),
+      target: [['runs', String(ws.length)], ['commits', String(n)]],
+      note: 'One push per run, in this order. A refused push stops the rest.', ok: 'Push all',
+      run: async () => {
+        for (const w of ws) {
+          const r = await act.pushRun(w.source.ref)
+          setLog((l) => [...l, { text: r.message || `${r.action} ${r.target}` }])
+        }
+      },
+    })
+  }
   const allow = (a: Agent) => {
     const p = a.prompt!
     setSheet({
@@ -335,6 +359,7 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
   }
   // The main action of a unit (item_246): Retry a failed run, open an MR or a main pipeline (item_456), allow or answer a session.
   const rowAct = (w: WorkItem): RowAct | undefined => {
+    if (w.kind === 'run' && w.state === 'needs' && w.push?.allowed) return { label: 'Push', run: () => push(w) }
     if (w.kind === 'run' && w.state === 'failed' && finished.some((x) => x.run_id === w.source.ref)) return { label: 'Retry', run: () => retry(w) }
     if (w.kind === 'mr') return { label: openLabel(w), run: () => window.open(w.source.ref, '_blank', 'noopener') }
     if (w.kind === 'session' && w.state === 'needs') {
@@ -359,9 +384,11 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
     const a = agentOf(w, agents)
     const mainBusy = !main ? '' : main.label === 'Retry' ? busyOf(`retry:${w.source.ref}`, 'Retrying…')
       : main.label === 'Done' && a ? busyOf(`stop:${a.pid}`, 'Closing…')
-        : main.label === 'Allow' && a ? busyOf(`answer:${a.pid}`, 'Allowing…') : ''
+        : main.label === 'Allow' && a ? busyOf(`answer:${a.pid}`, 'Allowing…')
+          : main.label === 'Push' ? busyOf(`push:${w.source.ref}`, 'Pushing…') : ''
     if (main) out.push({ ...main, p: true, busy: mainBusy })
     if (main?.label === 'Retry') out.push({ label: 'Dismiss', run: () => dismiss(w), busy: busyOf(`dismiss:${w.source.ref}`, 'Dismissing…') })
+    if (w.kind === 'run' && w.state === 'needs' && w.push) out.push({ label: 'Keep local', run: () => keepLocal(w), busy: busyOf(`dismiss:${w.source.ref}`, 'Keeping…') })
     if (a) {
       if (a.kind === 'session') {
         out.push({ label: 'Message', run: () => { setTab('overview'); setTell(!tell) }, busy: busyOf(`send:${a.pid}`, 'Sending…') })
@@ -442,7 +469,7 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
     form, setForm, run, setRun, start, setStart, mode, setMode, task, setTask, launch, dispatch, open,
     send, settle, retell, answer, answerAsk, asking, said, busyOf,
     work, panes: shown, failedView, showAll: () => navigate(keptUrl(location.href, { failed: null })), unit, agent, focus, setFocus, paneTab: (focusSet === 'detail' ? null : focusSet) ?? 'needs' as PaneId, folded, setFolded, tab: tab ?? ((agent && agent.state !== 'setup') || unit?.kind === 'mission' ? 'transcript' : 'overview') as Tab, setTab, page, setPage,
-    choose, actsOf, missionOf, paneOf,
+    choose, actsOf, missionOf, paneOf, pushAll,
   }
 }
 type D = ReturnType<typeof useDesk>
@@ -455,6 +482,23 @@ export function lastRunOf(m: Mission, w: WorkItem, work: WorkItem[] | null): str
   if (w.kind === 'run') return w.source.ref
   const runs = (work ?? []).filter((x) => x.kind === 'run' && x.mission === m.id)
   return runs.sort((x, y) => (y.since ?? '').localeCompare(x.since ?? ''))[0]?.source.ref
+}
+
+// Runs Push all sends (item_391): the personal needs runs with an allowed push. The pane offers it from two.
+// The Push sheet text (item_391 AC3): every commit the push carries, other work's included.
+export function pushText(w: WorkItem): Pick<Confirm, 'lead' | 'quote' | 'target' | 'note'> {
+  const p = w.push!
+  const commits = p.commits ?? []
+  const other = commits.length - p.unpushed
+  return {
+    lead: `Push ${p.branch} of ${w.project} to ${p.remote}.`, quote: commits.length ? commits.join('\n') : undefined,
+    target: [['project', w.project], ['remote', p.remote], ['branch', p.branch], ['commits', String(commits.length || p.unpushed)]],
+    note: other > 0 ? `${other} of these come from other work on ${p.branch}. They go too.` : 'Only the commits listed go.',
+  }
+}
+
+export function pushAllOf(items: WorkItem[]): WorkItem[] {
+  return items.filter((w) => w.kind === 'run' && w.state === 'needs' && w.push?.allowed && w.push.scope === 'personal')
 }
 
 // ---- shared pieces ----
@@ -729,6 +773,7 @@ function Pane({ d, id, phone }: { d: D; id: PaneId; phone?: boolean }) {
   const items = d.panes[id]
   const n = PANE_IDS.indexOf(id) + 1
   const on = d.focus === id
+  const pushable = id === 'needs' ? pushAllOf(items) : []
   if (id === 'queued' && d.folded && !phone) {
     return (
       <Deck n={n} title={PANE_TITLE[id]} cls={`p-${id} folded`} on={on} aside={<span className="num">{items.length} · folded ▸</span>}>
@@ -740,7 +785,8 @@ function Pane({ d, id, phone }: { d: D; id: PaneId; phone?: boolean }) {
   }
   return (
     <Deck n={n} title={PANE_TITLE[id]} cls={`p-${id}`} on={on} count={items.length}
-      aside={id === 'needs' && d.failedView ? <span className="num">{items.length} failed · <button type="button" className="lnk" onClick={d.showAll}>Show all</button></span> : undefined}>
+      aside={id === 'needs' && d.failedView ? <span className="num">{items.length} failed · <button type="button" className="lnk" onClick={d.showAll}>Show all</button></span>
+        : id === 'needs' && pushable.length > 1 ? <span className="num">{items.length} · <button type="button" className="lnk" onClick={() => d.pushAll(pushable)}>Push all {pushable.length}</button></span> : undefined}>
       {(phone || id === PANE_IDS[0]) && <KindLegend />}
       <div className="mlist">
         {items.length === 0 && <div className="empty dim">{EMPTY[id]}</div>}

@@ -720,14 +720,14 @@ func (b *builder) unshipped(it *contract.WorkItem, f map[string]any) {
 	if unpushed == 0 {
 		return
 	}
-	push := &contract.WorkPush{Remote: str(s, "remote"), Branch: branch, Unpushed: unpushed, Allowed: true}
+	push := &contract.WorkPush{Remote: str(s, "remote"), Branch: branch, Unpushed: unpushed, Allowed: true, Scope: b.scope(it.Project)}
 	list, _ := s["to_push"].([]any)
 	for _, c := range list {
 		if line, ok := c.(string); ok {
 			push.Commits = append(push.Commits, line)
 		}
 	}
-	if b.scope(it.Project) == "work" && branch == main {
+	if push.Scope == "work" && branch == main {
 		push.Allowed = false
 		it.Why = fmt.Sprintf("%s not pushed on %s: the push needs an MR branch", commitsText(unpushed), main)
 	} else if unlanded == 0 {

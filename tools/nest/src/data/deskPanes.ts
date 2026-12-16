@@ -121,6 +121,7 @@ export function deskTag(w: WorkItem): { tag: string; tone: TagTone } {
     case 'needs': {
       if (w.kind === 'mr') return { tag: 'REVW', tone: 't' }
       if (w.kind === 'mission') return { tag: 'PICK', tone: 'n' }
+      if (w.push) return { tag: 'PUSH', tone: 'n' }
       const tool = /\basks (\w+)/.exec(w.why ?? '')?.[1]
       return { tag: !tool || tool === 'AskUserQuestion' ? 'ASK' : tool.slice(0, 4).toUpperCase(), tone: 'n' }
     }

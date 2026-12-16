@@ -7,16 +7,20 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"crow-core/contract"
 )
 
 // Script runs bin/<name> with args and extra environment and returns its stdout. A
@@ -118,6 +122,7 @@ func (s *Server) routeLive(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/dispatch/{run}/stop", s.stopRun)
 	mux.HandleFunc("POST /api/dispatch/{run}/retry", s.retryRun)
 	mux.HandleFunc("POST /api/dispatch/{run}/dismiss", s.dismissRun)
+	mux.HandleFunc("POST /api/dispatch/{run}/push", s.pushRun)
 	mux.HandleFunc("POST /api/today/{id}/done", s.mail("done"))
 	mux.HandleFunc("POST /api/today/{id}/snooze", s.mail("snooze"))
 	mux.HandleFunc("GET /api/today/{id}/thread", s.mailThread)
@@ -623,6 +628,81 @@ func (s *Server) dismissRun(w http.ResponseWriter, r *http.Request) {
 	ev := LiveAction{Action: "run_dismiss", Target: run, Account: str(row, "account"), Project: str(row, "project")}
 	s.runAction(w, ev, nil, "crow-runs", "dismiss", run, "--json")
 	go s.Refresh("dispatch") // the reply does not wait: Nest polls the new state
+}
+
+// gitPush runs `git push <remote> <branch>` in dir; tests swap it.
+var gitPush = func(dir, remote, branch string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "git", "push", remote, branch)
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+	return cmd.CombinedOutput()
+}
+
+// pushRun pushes a finished run's branch to its remote on the owner's tap (item_391): the
+// work feed's push block names remote and branch, and a refused push (main of a work repo)
+// never runs.
+func (s *Server) pushRun(w http.ResponseWriter, r *http.Request) {
+	if !decode(w, r, &struct{}{}, true) {
+		return
+	}
+	run := r.PathValue("run")
+	sec, err := s.work()
+	if err != nil {
+		liveFail(w, err, http.StatusNotFound)
+		return
+	}
+	items, _ := sec.Data.([]contract.WorkItem)
+	var it *contract.WorkItem
+	for i := range items {
+		if items[i].Kind == contract.WorkRun && items[i].Source.Ref == run && run != "" {
+			it = &items[i]
+		}
+	}
+	switch {
+	case it == nil:
+		fail(w, http.StatusNotFound, fmt.Sprintf("no finished run %q", run))
+		return
+	case it.Push == nil:
+		fail(w, http.StatusConflict, fmt.Sprintf("run %s has nothing to push", run))
+		return
+	case !it.Push.Allowed:
+		fail(w, http.StatusForbidden, it.Why)
+		return
+	}
+	var cwd, account string
+	if m, err := s.live("dispatch"); err == nil {
+		for _, a := range rows(m, "finished") {
+			if str(a, "run_id") == run {
+				cwd, account = str(a, "cwd"), str(a, "account")
+			}
+		}
+	}
+	if cwd == "" {
+		fail(w, http.StatusConflict, fmt.Sprintf("run %s has no worktree to push from", run))
+		return
+	}
+	ev := LiveAction{Action: "run_push", Target: run, Account: account, Project: it.Project,
+		TS: s.o.Now().UTC().Format(time.RFC3339), Actor: "owner", Surface: Surface}
+	out, perr := gitPush(cwd, it.Push.Remote, it.Push.Branch)
+	code := http.StatusOK
+	if perr != nil {
+		ev.Code, code = 2, http.StatusBadGateway
+		ev.Message = "git push failed: " + perr.Error()
+		if l := strings.TrimSpace(string(lastLineOf(out))); l != "" {
+			ev.Message = "git push failed: " + l
+		}
+	} else {
+		ev.OK = true
+		ev.Message = fmt.Sprintf("pushed %s to %s", it.Push.Branch, it.Push.Remote)
+	}
+	if lerr := s.logAction(ev); lerr != nil {
+		fail(w, http.StatusInternalServerError, "push ran but was not logged: "+lerr.Error())
+		return
+	}
+	go s.Refresh("dispatch") // the next read files the run done
+	writeJSON(w, code, ev)
 }
 
 // todayMail checks the mail id is listed in Today (important or flagged) and writes the

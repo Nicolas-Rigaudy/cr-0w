@@ -35,7 +35,8 @@ export const followupTag = (r: InboxItem): { tag: string; tone: TagTone } =>
 // A session or run waiting on a prompt or choice. MRs waiting on a review stay on Desk
 // and MRs. A mission joins only through its inbox question (an ask); a mission waiting
 // on the owner without one (a review, say) stays on Desk.
-export const isPrompt = (w: WorkItem) => w.state === 'needs' && (w.kind === 'session' || w.kind === 'run')
+// A run that waits only on a push is acted on from Desk (Push, Keep local), not answered here.
+export const isPrompt = (w: WorkItem) => w.state === 'needs' && (w.kind === 'session' || w.kind === 'run') && !w.push
 
 const valid = (iso: string | undefined) => !!iso && !isNaN(Date.parse(iso))
 // Oldest first; rows with no time (mail) go last in source order.

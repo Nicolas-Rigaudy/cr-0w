@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { feed, type Snapshot } from '../data/feed'
 import { fixtureSource } from '../data/fixtures'
 import { DataContext } from '../data/useData'
-import { Desk, lastRunOf, openLabel } from './Desk'
+import { Desk, lastRunOf, openLabel, pushAllOf, pushText } from './Desk'
+import { workOf } from '../data/work'
 import type { WorkItem } from '../data/work'
 import type { Mission } from '../data/types'
 import { itemRefs } from '../data/deskPanes'
@@ -104,7 +105,7 @@ describe('Desk layout C (item_295)', () => {
   it('shows four panes with their counts in the titles and no count tiles', async () => {
     const h = await html()
     for (const t of ['Needs you', 'Moving', 'Queued', 'Done', 'Detail']) expect(h).toContain(t)
-    expect(h).toMatch(/Needs you<\/span><span class="num">\d+</)
+    expect(h).toMatch(/Needs you<\/span><span class="num">\d+[ <]/)
     expect(h).toMatch(/\d+ · folded ▸/)
     expect(h).not.toContain('done today')
     expect(h).not.toContain('ok rate 7d')
@@ -204,6 +205,53 @@ describe('Dismiss a failed run', () => {
     const r = await src.actions.dismissRun('0ff1ce01')
     expect(r.message).toBe('dismissed 0ff1ce01')
     await expect(src.actions.dismissRun('nope')).rejects.toMatchObject({ status: 404 })
+  })
+})
+
+describe('Runs waiting on a push (item_391)', () => {
+  const runOf = (s: Snapshot, ref: string) => workOf(s.sections.work)!.find((w) => w.id === `run:${ref}`)!
+  const page = (src: ReturnType<typeof fixtureSource>, s: Snapshot, unit: string) => {
+    at(1300, `?unit=run:${unit}`)
+    return renderToStaticMarkup(<DataContext.Provider value={src}><Desk snap={s} refresh={refresh} /></DataContext.Provider>)
+  }
+
+  it('offers Push and Keep local, and the sheet lists every commit with other work (AC1, AC3)', async () => {
+    const src = fixtureSource()
+    const s = await snapshot(src)
+    const h = page(src, s, 'b0a7c0d1')
+    expect(h).toContain('2 commits not pushed (item-457-inbox)')
+    expect(h).toMatch(/>Push<\/button>/)
+    expect(h).toMatch(/>Keep local<\/button>/)
+    const t = pushText(runOf(s, 'b0a7c0d1'))
+    expect(t.quote!.split('\n')).toHaveLength(3)
+    expect(t.quote).toContain('c7d8e9f chg[MD]: notes from the earlier session')
+    expect(t.note).toBe('1 of these come from other work on item-457-inbox. They go too.')
+  })
+
+  it('a work repo on main shows no Push and says why (AC4)', async () => {
+    const src = fixtureSource()
+    const s = await snapshot(src)
+    const h = page(src, s, 'b0a7c0d3')
+    expect(h).toContain('the push needs an MR branch')
+    expect(h).not.toMatch(/>Push<\/button>/)
+    expect(h).toMatch(/>Keep local<\/button>/)
+    await expect(src.actions.pushRun('b0a7c0d3')).rejects.toMatchObject({ status: 403 })
+  })
+
+  it('Push all takes the personal runs only, and a push files the run done (AC2)', async () => {
+    const src = fixtureSource()
+    const s = await snapshot(src)
+    const w = workOf(s.sections.work)!
+    expect(pushAllOf(w).map((x) => x.id)).toEqual(['run:b0a7c0d1', 'run:b0a7c0d2'])
+    at(1300, '')
+    expect(renderToStaticMarkup(<DataContext.Provider value={src}><Desk snap={s} refresh={refresh} /></DataContext.Provider>)).toContain('>Push all 2</button>')
+    const r = await src.actions.pushRun('b0a7c0d1')
+    expect(r.message).toBe('pushed item-457-inbox to origin')
+    const after = await snapshot(src)
+    expect(runOf(after, 'b0a7c0d1')).toMatchObject({ state: 'done', why: 'pushed' })
+    await src.actions.dismissRun('b0a7c0d2')
+    expect(runOf(await snapshot(src), 'b0a7c0d2')).toMatchObject({ state: 'done', why: 'kept local' })
+    await expect(src.actions.pushRun('nope')).rejects.toMatchObject({ status: 404 })
   })
 })
 
