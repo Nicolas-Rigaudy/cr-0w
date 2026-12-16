@@ -77,3 +77,7 @@
   - Picks: a new `/api/supervisor/status` route, since `/api/supervisor` already serves the thread. Nest keeps its own children and asks counts (they follow the Desk units); it takes only the fix log, limit and failure from the feed. The limit account is not shown on the strip.
   - Gundam hazard stripe and corner brackets around the strip: left as is, still for the owner to judge on the live check.
   - Open: the limit list lives in core memory and is lost on a core restart. AC3 live check after the merge, the Nest build and the deploy.
+
+## Landed on main (2026-12-16)
+- Merged in d5c4be03 and pushed; Nest rebuilt, crow-core restarted. `GET /api/supervisor/status` answers on the tailnet (state failed: the account sat under the 10% hub minimum, a true reading).
+- Stays open for AC3 only: the look of the strip on laptop and phone. Review nits left for follow-up: log a ListAsks error, fallback limit `at` moves each poll, `readFixes` reads the whole file, day missing on older fix-log times.
