@@ -9,6 +9,14 @@ import pytest
 BIN = os.path.join(os.path.dirname(__file__), "..", "bin")
 
 
+@pytest.fixture(autouse=True)
+def design_on(tmp_path_factory, monkeypatch):
+    # The design brick is off by default; a CI checkout has no crow.yaml turning it on.
+    home = tmp_path_factory.mktemp("crow-home")
+    (home / "crow.yaml").write_text("version: 1\nmodules:\n  design: true\n")
+    monkeypatch.setenv("CROW_HOME", str(home))
+
+
 def _run(args, stdin=None, env=None):
     return subprocess.run([os.path.join(BIN, args[0]), *args[1:]], input=stdin, capture_output=True,
                           text=True, check=False, env={**os.environ, **(env or {})})
