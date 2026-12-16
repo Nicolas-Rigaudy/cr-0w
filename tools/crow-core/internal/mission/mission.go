@@ -356,6 +356,9 @@ func (env Env) Brief(ref string) (string, brief.Input, error) {
 		return "", brief.Input{}, fmt.Errorf("%s: kind %s: %w", m.ID, m.Kind, err)
 	}
 	in := brief.Input{Mission: m, Kind: k}
+	if k.Permission != nil && *k.Permission == "read-only" {
+		in.NotesDir = env.NotesDir // the run gets --notes (dispatchFor): its document goes to the vault crow folder
+	}
 	dir, err := filepath.Abs(filepath.Join(env.Store.Root(), m.ID))
 	if err != nil {
 		return "", in, err

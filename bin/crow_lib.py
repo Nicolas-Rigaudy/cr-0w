@@ -908,10 +908,12 @@ _FORGE_READ = ["bin/crow-forge-read", os.path.join(os.path.dirname(os.path.dirna
                "glab ci view", "glab ci get", "glab ci list", "glab ci trace", "glab mr view", "glab mr diff",
                "gh pr view", "gh pr checks", "gh run view"]
 _ENGINE_BIN = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "bin")
+# A mission run checks its crow block before it ends (item_461); the check only reads the file.
+_CONTRACT_CHECK = ["crow core contract check", os.path.join(_ENGINE_BIN, "crow") + " core contract check"]
 RUN_SANDBOX = {
     "review": {"tools": ["Read", "Grep", "Glob", "TodoWrite"],
-               "bash": _GIT_READ + _SHELL_READ + ["git fetch", "gh pr diff", "logics-manager"] + _FORGE_READ,
-               "mcp": []},
+               "bash": _GIT_READ + _SHELL_READ + ["git fetch", "gh pr diff", "logics-manager"] + _FORGE_READ +
+               _CONTRACT_CHECK, "mcp": []},
     "task": {"tools": ["Read", "Grep", "Glob", "Edit", "Write", "NotebookEdit", "TodoWrite"],
              "bash": _GIT_READ + _SHELL_READ + ["git add", "git commit", "git switch", "git checkout", "git restore",
                                                 "git stash", "git rebase", "git mv", "git rm", "mkdir", "touch", "cp",

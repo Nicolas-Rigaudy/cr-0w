@@ -120,6 +120,38 @@ def test_write_dir_leaves_plan_mode_and_allows_only_the_mission_folder(fake, cap
     assert json.loads(cr.LEDGER.read_text())["write_dir"] == os.path.realpath(mdir)
 
 
+def test_notes_adds_the_vault_crow_folder_and_keeps_the_deny_list(fake, capsys, monkeypatch):
+    """item_461 AC4: a research mission run writes its document to the vault crow folder with no prompt."""
+    import shlex
+    from pathlib import Path
+    mdir, notes = fake.tmp / "missions" / "m", fake.tmp / "vault" / "crow"
+    mdir.mkdir(parents=True)
+    notes.mkdir(parents=True)
+    monkeypatch.setattr(cr, "notes_dir", lambda: os.path.realpath(notes))
+    cr.dispatch(args(write_dir=str(mdir), notes=True))
+    cdx = next(c for c in fake.calls if c["cmd"][:2] == ["cdx", "run"])["cmd"]
+    extra = shlex.split(cdx[cdx.index("--extra-args") + 1])
+    added = [extra[i + 1] for i, x in enumerate(extra) if x == "--add-dir"]
+    assert added == [os.path.realpath(mdir), os.path.realpath(notes)]
+    perms = json.loads(Path(extra[extra.index("--settings") + 1]).read_text())["permissions"]
+    n = "/" + os.path.realpath(notes)
+    assert f"Edit({n}/**)" in perms["allow"] and f"Write({n}/**)" in perms["allow"]
+    assert "Edit" not in perms["allow"] and "Write" not in perms["allow"]
+    assert perms["deny"] == crow_lib.run_deny()  # the shared risky list is untouched
+    assert json.loads(cr.LEDGER.read_text())["notes"] is True
+
+
+def test_notes_without_a_vault_folder_is_refused(fake, capsys, monkeypatch):
+    monkeypatch.setattr(cr, "notes_dir", lambda: None)
+    with pytest.raises(SystemExit):
+        cr.dispatch(args(write_dir=str(fake.tmp), notes=True))
+    assert json.loads(capsys.readouterr().out)["error"]["code"] == "notes_missing"
+
+
+def test_review_allowlist_runs_the_contract_check():
+    assert "Bash(crow core contract check:*)" in crow_lib.sandbox_allow("review")
+
+
 def test_write_dir_must_exist(fake, capsys):
     with pytest.raises(SystemExit):
         cr.dispatch(args(write_dir=str(fake.tmp / "nope")))

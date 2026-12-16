@@ -156,6 +156,7 @@ type Input struct {
 	Answers   []Answer          // in version order
 	Notes     []string          // owner notes typed in the mission chat, oldest first
 	Preflight map[string]string // preflight answers by question id; nil when skipped
+	NotesDir  string            // vault crow folder a read-only kind may write the owner's document in; empty: none
 }
 
 // Version is the version the next run writes: one past the last answer.
@@ -312,7 +313,12 @@ func Render(in Input) string {
 		line("- Not allowed: push, merge, post, install packages, touch files outside the worktree.")
 	} else {
 		line("- Allowed: %s", readOnlyAllowed(k))
-		line("- Not allowed: push, merge, post, install packages, write anywhere but `outbox/` and the version file%s.", inDir)
+		if in.NotesDir != "" {
+			line("- Not allowed: push, merge, post, install packages, write anywhere but `outbox/` and the version file%s, and the owner's document in `%s`.", inDir, in.NotesDir)
+			line("- A document the owner keeps (a report, notes, a plan) goes straight in `%s`, no approval needed. Name its path in `summary`.", in.NotesDir)
+		} else {
+			line("- Not allowed: push, merge, post, install packages, write anywhere but `outbox/` and the version file%s.", inDir)
+		}
 	}
 	dc := "none"
 	if k.DataClasses != nil && len(*k.DataClasses) > 0 {

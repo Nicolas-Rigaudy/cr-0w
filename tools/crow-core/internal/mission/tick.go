@@ -34,6 +34,7 @@ type Dispatch struct {
 	Model, Power                        string
 	Permission                          string // "review" for a plan-mode run, else empty
 	WriteDir                            string // the mission folder: the run may edit only there besides its kind's rights
+	Notes                               bool   // the run may also write in the vault crow folder (read-only kinds that write a document)
 	BudgetUSD                           float64
 	TimeoutMin                          int
 	ContinueRun                         string // cdx --continue-run of this run (same account and sandbox)
@@ -213,6 +214,11 @@ func dispatchFor(m contract.Mission, k *contract.Kind, dir, label, prompt string
 	}
 	if k.Permission != nil && (*k.Permission == "read-only" || *k.Permission == "review") {
 		d.Kind = "review"
+	}
+	// A read-only kind (research, write) writes the owner's document straight to the vault crow folder.
+	// Workspace-write kinds already run free with that folder among their write roots; review stays read only.
+	if k.Permission != nil && *k.Permission == "read-only" {
+		d.Notes = true
 	}
 	if k.Worktree != nil && *k.Worktree {
 		d.Worktree = m.ID // the brief names <repo>.wt/<mission id>: the run starts there, not in the main checkout

@@ -305,6 +305,21 @@ func TestDispatchForWritableKind(t *testing.T) {
 	}
 }
 
+// item_461 AC4: a research run may write its document in the vault crow folder; a review run may not,
+// and a plan run already runs free with that folder among its write roots.
+func TestDispatchForNotesFolder(t *testing.T) {
+	env, _ := newEnv(t)
+	for kind, want := range map[string]bool{"research": true, "review": false, "plan": false} {
+		k, err := env.Kinds(kind)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if d := dispatchFor(contract.Mission{ID: "x", Project: "demo"}, k, "/m/x", "x", "/b.md"); d.Notes != want {
+			t.Errorf("%s notes = %v, want %v", kind, d.Notes, want)
+		}
+	}
+}
+
 // item_280: a dispatch refused for want of an allowed account keeps the mission queued with
 // the reason on the record (Mission.Held), written once per new reason and cleared by the start.
 func TestTickRefusedDispatchKeepsTheReason(t *testing.T) {
