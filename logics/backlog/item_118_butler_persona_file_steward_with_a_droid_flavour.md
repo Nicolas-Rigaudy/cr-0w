@@ -1,7 +1,7 @@
 ## item_118_butler_persona_file_steward_with_a_droid_flavour - Butler persona file Steward with a droid flavour
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Draft
+> Status: Obsolete
 > Understanding: 95%
 > Confidence: 90%
 > Progress: 60%
@@ -54,6 +54,7 @@
 # Notes
 - 2026-11-07 owner decisions 20 and 21.
 - 2026-11-09 owner: the butler is CR-0W (the droid behind the project name), address form "Sir". Formal and polite; not fussy, not anxious (the 07/11 "fussy, anxious" wording was never the owner's).
+- Withdrawn as Obsolete on 2026-12-16: Butler persona decided and live (roadmap review 2026-12-16)
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |

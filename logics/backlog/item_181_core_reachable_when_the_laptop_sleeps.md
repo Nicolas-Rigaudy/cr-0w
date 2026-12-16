@@ -1,7 +1,7 @@
 ## item_181_core_reachable_when_the_laptop_sleeps - Core reachable when the laptop sleeps
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Obsolete
 > Understanding: 60%
 > Confidence: 50%
 > Progress: 0%
@@ -45,6 +45,7 @@
 - Request: `req_055_a_work_day_from_nest_without_a_terminal`, `req_029_spike_hosts_model_sources_and_local_ai_benchmarks`
 - Related: `item_120_tower_as_a_mission_host_for_claude_missions`
 - Primary task(s): `task_021_orchestrate_a_work_day_from_nest`
+- Superseded by: `req_023_scheduled_jobs_that_survive_lid_closed_and_offline`
 
 # Priority
 - Priority: Medium

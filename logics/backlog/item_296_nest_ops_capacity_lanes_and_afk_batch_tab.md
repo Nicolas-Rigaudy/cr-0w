@@ -1,7 +1,7 @@
 ## item_296_nest_ops_capacity_lanes_and_afk_batch_tab - Nest Ops capacity lanes and AFK batch tab
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Obsolete
 > Understanding: 90%
 > Confidence: 85%
 > Progress: 0%
@@ -49,6 +49,7 @@
 - Request: req_070
 - Related: item_293 (sketches), item_292
 - Primary task(s): (none yet)
+- Superseded by: `item_444_ops_plan_lanes_and_ready_rail`
 
 # Priority
 - Priority: Medium
@@ -60,4 +61,3 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-
