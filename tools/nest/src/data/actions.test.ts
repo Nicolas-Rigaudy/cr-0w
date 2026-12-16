@@ -37,6 +37,12 @@ describe('mission actions', () => {
     ])
   })
 
+  it('posts a reply to a mission with no row on its reply route (item_461)', async () => {
+    const { get, sent } = core()
+    await apiActions('/api', get).missionReply('20261109-a b', 'keep the second provider', 1)
+    expect(sent).toEqual([{ url: '/api/missions/20261109-a%20b/reply', body: { text: 'keep the second provider', version: 1 }, csrf: '1' }])
+  })
+
   it('keeps the slashes of an inbox row id when hiding it', async () => {
     const { get, sent } = core()
     await apiActions('/api', get).inboxHide('20261109-x y/v3/pick?')

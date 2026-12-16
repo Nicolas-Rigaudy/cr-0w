@@ -248,6 +248,9 @@ export interface Actions {
   missionStop(mission: string): Promise<unknown>
   // A note for the mission's next run (item_447): the brief and resume prompt list it.
   missionNote(mission: string, text: string): Promise<unknown>
+  // A reply to a mission with no row to answer (item_461): done, failed, or parked on a
+  // report that did not parse. Core writes it to answers.vN.md and queues the mission.
+  missionReply(mission: string, text: string, version: number): Promise<unknown>
   // Cancel replies with the mission plus warnings: one per run the kill failed on (item_279).
   missionCancel(mission: string, reason?: string): Promise<CancelReply>
   // Queue order (item_272): a place (1 = head) or one step; next = place 1; start = now, past the run cap.

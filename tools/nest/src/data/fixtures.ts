@@ -23,7 +23,7 @@ import type { NestBuild, NestKnown, NestSave, NestSaved, NestSettings, SettingsA
 import { EMPTY_REVIEW, postText, verdictOf, type Decision, type FindingState, type Review, type ReviewAction, type ReviewCommit, type ReviewRef, type ReviewStart } from './review'
 import type { DataSource } from './source'
 import type { WorkItem } from './work'
-import { CANCELLABLE } from './state'
+import { CANCELLABLE, replyVersion } from './state'
 import type { AgendaEvent, AskCards, GateAnswer, GateQuestion, InboxItem, InboxVerb, Mission, SectionBody, SectionName } from './types'
 import type { UsageData } from './usage'
 import { usageFixture } from './usageFixture'
@@ -58,7 +58,7 @@ const LIVE: LiveData = {
 // (404 unknown, 409 full slots) and change the section so a refetch shows the result.
 // The last answer sent, for headless checks (doc comments, item_351): fixtures only.
 const last = (a: { item: string; verb: string; text: string; words?: string[] }) => { (globalThis as { nestLastAnswer?: unknown }).nestLastAnswer = a }
-type MissionActions = 'missionAnswer' | 'missionNote' | 'missionStop' | 'missionCancel' | 'inboxHide' | 'askAnswer' | 'decisionAnswer'
+type MissionActions = 'missionAnswer' | 'missionNote' | 'missionReply' | 'missionStop' | 'missionCancel' | 'inboxHide' | 'askAnswer' | 'decisionAnswer'
 type QueueActions = 'missionMove' | 'missionNext' | 'missionStart'
 
 function fixtureActions(data: LiveData, bodies: Map<SectionName, SectionBody>, now: Date): Omit<Actions, MissionActions | QueueActions> {
@@ -725,6 +725,19 @@ function missionActions(rec: { missions: Mission[]; inbox: InboxItem[]; answers:
       if (!text.trim()) throw new ApiError(400, `${mission}: empty note`)
       last({ item: `note:${mission}`, verb: 'note', text })
       return { file: 'notes.md', notes: 1 }
+    },
+    async missionReply(mission: string, text: string, version: number) {
+      const m = find(mission)
+      const open = rec.inbox.find((x) => x.mission === mission && x.state === 'open' && x.type !== 'fyi')
+      if (m.state === 'waiting' && open) throw new ApiError(409, `${mission} waits on ${open.id}; answer that row`)
+      if (!['done', 'failed', 'waiting'].includes(m.state)) throw new ApiError(409, `${mission} is ${m.state}; a reply needs a done, failed or parked mission`)
+      const n = replyVersion(m)
+      if (n < 1) throw new ApiError(409, `${mission} has no run to answer`)
+      if (version > 0 && version !== n) throw new ApiError(409, `${mission}: answered from v${version}, the mission is at v${n}`)
+      if (!text.trim()) throw new ApiError(400, `${mission}: empty reply`)
+      put({ ...m, state: 'queued', updated: ts, incident: undefined })
+      last({ item: `reply:${mission}`, verb: 'msg', text })
+      return { file: `answers.v${n}.md`, verb: 'msg', state: 'queued' }
     },
     async missionStop(mission: string) {
       const m = find(mission)

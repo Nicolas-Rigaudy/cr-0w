@@ -23,6 +23,21 @@ export function lastRun(m: Mission) {
   return m.runs.length ? m.runs[m.runs.length - 1] : undefined
 }
 
+// The version a reply answers (item_461): a report that did not parse never bumps the
+// mission version, so the last run's version counts.
+export function replyVersion(m: Mission) {
+  return Math.max(m.version, lastRun(m)?.version ?? 0)
+}
+
+// A reply box shows on a mission with no row to answer (item_461): failed, parked on an
+// incident with no open row, or done after asking questions (asked = their count).
+export function replyable(m: Mission, inbox: InboxItem[], asked: number) {
+  if (replyVersion(m) < 1) return false
+  if (m.state === 'failed') return true
+  if (m.state === 'done') return asked > 0
+  return m.state === 'waiting' && !!m.incident && !inbox.some((r) => r.mission === m.id && r.state === 'open' && r.type !== 'fyi')
+}
+
 // sleeping = queued whose last run stopped on a usage limit: it waits for the account to reset.
 // needs = the mission waits on the owner (waiting, review) or has an open inbox row.
 export function uiState(m: Mission, inbox: InboxItem[] = []): UiState {
