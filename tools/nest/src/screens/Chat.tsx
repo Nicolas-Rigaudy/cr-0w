@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ApiError } from '../data/api'
-import { blocksOf, type Block, type ChatTarget, type Entry } from '../data/conversation'
+import { blocksOf, chatKey, type Block, type ChatTarget, type Entry } from '../data/conversation'
 import { deliveryOf, landedOf, pendingOf, type Pending } from '../data/delivery'
 import { dispatchOf, type Agent, type AskAnswer } from '../data/live'
 import type { InboxItem, InboxVerb, Mission } from '../data/types'
@@ -86,7 +86,7 @@ function useTarget(snap: Snapshot, target: ChatTarget) {
   if ('pid' in target) {
     agent = agents.find((a) => a.pid === target.pid)
     if (agent?.run_id) mission = missionOfRun(snap.missions, agent.run_id) ?? snap.missions.find((m) => m.runs.some((r) => r.run === agent!.run_id))
-  } else {
+  } else if ('mission' in target) {
     mission = snap.missions.find((m) => m.id === target.mission)
     const last = mission?.runs[mission.runs.length - 1]
     if (last && !last.ended) agent = runs.find((a) => a.run_id === last.run)
@@ -112,7 +112,7 @@ export function Chat({ snap, refresh, target, log }: { snap: Snapshot; refresh: 
   const [tab, setTab] = useState<'chat' | 'side'>('chat')
   const inner = log !== undefined
 
-  const name = agent ? (agent.kind === 'run' ? agent.label || agent.run_id || String(agent.pid) : agent.title || agent.project) : mission ? title(mission) : 'Conversation'
+  const name = agent ? (agent.kind === 'run' ? agent.label || agent.run_id || String(agent.pid) : agent.title || agent.project) : mission ? title(mission) : 'run' in target ? `Run ${target.run.slice(0, 8)}` : 'Conversation'
   const prompt = agent ? promptOf(agent) : undefined
   const mark = useMarkAnswered()
   const waits = !!prompt || !!answer.item
@@ -127,7 +127,7 @@ export function Chat({ snap, refresh, target, log }: { snap: Snapshot; refresh: 
   const tick = useDeliveryClock(sent.filter((p) => deliveryOf(p, conv.entries, Date.now()) === 'sending'))
   const sends = sent.map((p) => ({ p, state: deliveryOf(p, conv.entries, tick) }))
   const landed = new Set(sends.map((x) => landedOf(x.p, conv.entries)?.id).filter(Boolean))
-  const tkey = 'pid' in target ? `p${target.pid}` : `m${target.mission}`
+  const tkey = chatKey(target)
   useEffect(() => { setSent([]) }, [tkey])
 
   // Stay at the bottom while the owner reads the end; leave the scroll alone when they read back.
@@ -356,7 +356,7 @@ export function Chat({ snap, refresh, target, log }: { snap: Snapshot; refresh: 
       <form className="in" onSubmit={(e) => { e.preventDefault(); void send() }}>
         <textarea ref={input} className="f1" rows={rowsOf(text)} value={text} onKeyDown={enterSubmits}
           onChange={(e) => { setText(e.target.value); if (answer.item) answer.setText(e.target.value) }} disabled={!canType}
-          placeholder={!canType ? (agent?.kind === 'run' ? 'A run takes no messages' : 'Nothing to answer') : answers ? 'Or type an answer…' : notable ? 'Message the mission (a note for its next run)…' : `Tell ${slot || name}…`}
+          placeholder={!canType ? (agent?.kind === 'run' || 'run' in target ? 'A run takes no messages' : 'Nothing to answer') : answers ? 'Or type an answer…' : notable ? 'Message the mission (a note for its next run)…' : `Tell ${slot || name}…`}
           aria-label={`Text for ${name}`} />
         <span className="mic" aria-hidden="true"><Mic /></span>
         <button type="submit" className="btn p" disabled={!canType || !text.trim() || busy}>Send</button>

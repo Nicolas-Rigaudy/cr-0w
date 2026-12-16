@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { match } from '../router'
-import { blocksOf, conversationPath, imageOf, pageQuery, partsOf, spansOf, type Entry } from './conversation'
+import { pollsOf } from './useConversation'
+import { blocksOf, chatKey, conversationPath, imageOf, pageQuery, partsOf, spansOf, type Entry } from './conversation'
 import { CHAT, fixtureSource } from './fixtures'
 
 const e = (id: string, role: Entry['role'], text = '', tool_name?: string, tool_summary?: string): Entry =>
@@ -88,6 +89,7 @@ describe('paths and routes', () => {
   it('builds the core path and the page query, cursor first', () => {
     expect(conversationPath({ pid: 42 })).toBe('/sessions/42/conversation')
     expect(conversationPath({ mission: 'a b' })).toBe('/missions/a%20b/conversation')
+    expect(conversationPath({ run: '4c7497a8' })).toBe('/runs/4c7497a8/conversation')
     expect(pageQuery({ tail: 50, cursor: 'c1', before: 'b1' })).toBe('?cursor=c1')
     expect(pageQuery({ tail: 50, before: 'b 1' })).toBe('?before=b%201')
     expect(pageQuery({ tail: 50 })).toBe('?tail=50')
@@ -119,5 +121,17 @@ describe('fixture conversation pages', () => {
     const src = fixtureSource()
     await expect(src.conversation({ pid: 1 }, {})).rejects.toMatchObject({ status: 404 })
     await expect(src.conversation({ mission: 'nope' }, {})).rejects.toMatchObject({ status: 404 })
+  })
+})
+
+describe('run targets (item_318)', () => {
+  it('keys each target kind apart', () => {
+    expect([chatKey({ pid: 1 }), chatKey({ mission: '1' }), chatKey({ run: '1' })]).toEqual(['p1', 'm1', 'r1'])
+  })
+  it('polls live targets only: an ended run is read once', () => {
+    expect(pollsOf({ pid: 1 }, true)).toBe(true)
+    expect(pollsOf({ mission: 'm' }, true)).toBe(true)
+    expect(pollsOf({ run: '4c7497a8' }, true)).toBe(false)
+    expect(pollsOf({ pid: 1 }, 0)).toBe(false)
   })
 })
