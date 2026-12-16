@@ -64,3 +64,4 @@
 
 # R1 landing 2026-12-16
 - Exec row updated to succeeded. AC1 built (850e42d1). AC2 and AC3 remain: stays In progress.
+- 2026-12-16 roadmap driver (road_003 R1): stays open: AC2 and AC3 still to build (road_003 R1).

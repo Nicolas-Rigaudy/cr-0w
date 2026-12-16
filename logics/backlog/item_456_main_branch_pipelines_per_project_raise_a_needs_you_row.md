@@ -66,3 +66,4 @@
 
 # R1 landing 2026-12-16
 - Merged to main by 52f9f638. Left: main pipelines on the MRs screen (layout pick first), AC3 live check.
+- 2026-12-16 roadmap driver (road_003 R1): stays open: waits for the MRs screen layout pick.

@@ -71,3 +71,4 @@
 
 # R1 landing 2026-12-16
 - R1 check: AC2 comparison is due from 2026-12-29. Stays In progress.
+- 2026-12-16 roadmap driver (road_003 R1): stays open: the model comparison is due from 2026-12-29.

@@ -97,3 +97,4 @@
 
 # Audit 2026-12-08
 - Progress set to 75%. Built: steps 1-10 and 15 done (4fbef04, 99c977d, 06545b2, ec42f19, items 168 and 166 Done). Left: open: item_175 work approvals, 165 telemetry, 172 Work/System screens, 163 audit
+- 2026-12-16 roadmap driver (road_003 R1): stays open as the Nest umbrella; items 145, 163, 165, 175, 185 remain (road_003 R2a).

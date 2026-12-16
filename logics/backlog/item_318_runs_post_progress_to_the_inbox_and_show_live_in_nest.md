@@ -71,3 +71,4 @@
 # R1 landing 2026-12-16
 - Merged to main by 1a806a54.
 - Owner pick 2026-12-16 (Inbox): embed the transcript in Ops. Left: build that, then the shots.
+- 2026-12-16 roadmap driver (road_003 R1): stays open: the owner's pick (inline Ops transcript) is still to build (road_003 R1).

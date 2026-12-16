@@ -74,3 +74,4 @@
 
 # Audit 2026-12-08
 - Progress set to 35%. Built: step 1: items 364, 365 (56aa95f brief card, d704f4d), 384 receipts, afbd0e6 rituals; bin/crow-routine receipts. Left: 366-368, 386, 387 unbuilt
+- 2026-12-16 roadmap driver (road_003 R1): stays open as the daily automation umbrella; items 178, 366-368, 386, 387 remain.

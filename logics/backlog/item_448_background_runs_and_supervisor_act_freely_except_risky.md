@@ -75,3 +75,4 @@
 
 # R1 landing 2026-12-16
 - Branch afk-risky merged to main by fc1f95ae. Left: probe runs per kind trying risky actions (local/state/afk/reports/3999c457.md).
+- 2026-12-16 roadmap driver (road_003 R1): stays open: deny list on main; AC1/AC2 need one haiku probe run per kind once an account has a free slot.

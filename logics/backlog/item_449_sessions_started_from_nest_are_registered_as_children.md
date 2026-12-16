@@ -50,3 +50,4 @@
 
 # Progress (lane f, 2026-12-15)
 - Checked: all commits are on main (`git merge-base --is-ancestor afk-children main` true). Left: the live check with a running butler (needs a live session; not possible in a run). Stays In progress.
+- 2026-12-16 roadmap driver (road_003 R1): stays open: children registration proven; AC2 needs one butler child_send to a Nest-started session.

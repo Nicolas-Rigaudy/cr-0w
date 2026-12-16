@@ -76,3 +76,4 @@
 
 # R1 landing 2026-12-16
 - Merged to main by d44f0052. Left: AC2 owner pick among the candidate changes.
+- 2026-12-16 roadmap driver (road_003 R1): stays open: waits for the owner's pick and a two-week re-check.

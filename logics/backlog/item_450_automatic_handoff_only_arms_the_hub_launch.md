@@ -60,3 +60,4 @@
 
 # R1 landing 2026-12-16
 - Branch item-450-handoff-hub-only deleted: same patch as 03dc0517 on main. Left: live check of the next hub handoff at 120k.
+- 2026-12-16 roadmap driver (road_003 R1): stays open: code on main; AC2 is proven at the next hub restart near 120k.

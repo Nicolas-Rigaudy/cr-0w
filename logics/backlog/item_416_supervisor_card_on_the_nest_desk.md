@@ -70,3 +70,4 @@
 
 # R1 landing 2026-12-16
 - Merged to main by 28404991 (branch item-416-supervisor-card). Left: core feed for the fix log and usage limit, gundam stripe check, AC3 live check after the Nest build.
+- 2026-12-16 roadmap driver (road_003 R1): stays open: Desk strip on main; core feed for the fix log and limit still to build (road_003 R1).

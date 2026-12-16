@@ -70,3 +70,4 @@
 
 # R1 landing 2026-12-16
 - Merged to main by 26fa594d. sw.js keeps the item_178 notice (icon, badge, tag, /inbox fallback) and adds the reply buttons from sw-reply.js. Left: see Remains above.
+- 2026-12-16 roadmap driver (road_003 R1): stays open: continues in road_003 R2a.

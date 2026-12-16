@@ -75,3 +75,4 @@
 
 # R1 landing 2026-12-16
 - Merged to main by 19c5b2e2. Left: measure on the phone over the tailnet after the Nest build and core restart, write the numbers here.
+- 2026-12-16 roadmap driver (road_003 R1): stays open: needs the phone timing (AC2) and a laptop repeat (AC4).

@@ -58,3 +58,4 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+- 2026-12-16 roadmap driver (road_003 R1): stays open: slide-review half and a visual ask from a handoff repo session are unproven.

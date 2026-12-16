@@ -71,3 +71,4 @@
 
 # R1 landing 2026-12-16
 - Merged to main by ba0ca685 (owner OK 2026-12-16). modules/nest.yaml carries the /api/push routes. Left: Nest settings section (UI pick first) and the phone setup, AC1 live check.
+- 2026-12-16 roadmap driver (road_003 R1): stays open: continues in road_003 R2a.

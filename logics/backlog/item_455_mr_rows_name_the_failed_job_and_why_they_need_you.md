@@ -67,3 +67,4 @@
 
 # R1 landing 2026-12-16
 - Live check after the Nest build and core restart (11:12): no open MR on any forge, so AC1 to AC3 cannot be seen live. Check at the next MR with a failed pipeline, then close.
+- 2026-12-16 roadmap driver (road_003 R1): stays open: code on main (3b7f5036); the live check needs a real MR with a failed pipeline.
