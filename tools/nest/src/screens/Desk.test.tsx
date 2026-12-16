@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { feed, type Snapshot } from '../data/feed'
 import { fixtureSource } from '../data/fixtures'
 import { DataContext } from '../data/useData'
-import { Desk, lastRunOf } from './Desk'
+import { Desk, lastRunOf, openLabel } from './Desk'
 import type { WorkItem } from '../data/work'
 import type { Mission } from '../data/types'
 import { itemRefs } from '../data/deskPanes'
@@ -273,5 +273,14 @@ describe('mission links and the failed badge (item_292)', () => {
       expect(html).toContain('aria-label="Chat with Inbox filters"')
       expect(html).not.toContain('aria-label="night job"')
     }
+  })
+})
+
+describe('Main pipeline rows (item_456)', () => {
+  it('opens the pipeline page, an MR row opens the MR', () => {
+    const w = (section: WorkItem['source']['section']): WorkItem =>
+      ({ id: 'mr:u', kind: 'mr', project: 'cr-0w', state: 'failed', title: 'main pipeline', why: 'main pipeline failed: pytest', source: { section, ref: 'u' } })
+    expect(openLabel(w('pipelines'))).toBe('Open pipeline')
+    expect(openLabel(w('mrs'))).toBe('Open MR')
   })
 })

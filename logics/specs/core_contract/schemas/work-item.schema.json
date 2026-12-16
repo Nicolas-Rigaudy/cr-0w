@@ -23,7 +23,7 @@
       "additionalProperties": false,
       "required": ["section", "ref"],
       "properties": {
-        "section": {"enum": ["dispatch", "sessions", "mrs", "missions"]},
+        "section": {"enum": ["dispatch", "sessions", "mrs", "pipelines", "missions"]},
         "ref": {"type": "string", "description": "pid, run id, conversation id, MR url or mission id."}
       }
     }

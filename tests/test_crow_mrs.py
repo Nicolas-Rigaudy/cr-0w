@@ -109,7 +109,7 @@ def test_one_forge_failing_keeps_the_other_and_names_the_error():
 
     def broken(_projs):
         raise RuntimeError("401 unauthorized")
-    out = mod.list_all(PROJS, gl=broken, gh=lambda p: mod.github_rows(p, call=github_call))
+    out = mod.list_all(PROJS, gl=broken, gh=lambda p: mod.github_rows(p, call=github_call), mains=lambda p: [])
     assert out["forges"]["gitlab"] == "gitlab sync failed: 401 unauthorized" and out["forges"]["github"] == "ok"
     assert [r["ref"] for r in out["mrs"]] == ["#12", "#13"]
 
@@ -245,3 +245,78 @@ def test_live_row_matches_the_row_nest_renders_in_its_pipeline_tab():
         LIVE_ROW.parent.mkdir(parents=True, exist_ok=True)
         LIVE_ROW.write_text(json.dumps(r, indent=1) + "\n")
     assert json.loads(LIVE_ROW.read_text()) == r
+
+
+# ----- default-branch pipelines (item_456) -----
+
+def test_red_gitlab_main_names_the_failed_job():
+    mod = load()
+
+    def call(cmd):
+        path = cmd[2]
+        if path == "projects/grp%2Fdemo-service":
+            return {"default_branch": "develop"}
+        if path.startswith("projects/grp%2Fdemo-service/pipelines?ref=develop"):
+            return [{"id": 41, "status": "failed", "web_url": "https://gl/p/41", "updated_at": "2026-12-16T01:00:00Z", "sha": "abc"}]
+        if path.startswith("projects/grp%2Fdemo-service/pipelines/41/jobs"):
+            return [{"id": 2, "name": "deploy", "stage": "deploy", "status": "failed", "failure_reason": "script_failure"},
+                    {"id": 1, "name": "lint", "stage": "test", "status": "failed", "allow_failure": True}]
+        raise AssertionError(path)
+    r = mod.gitlab_main(PROJS[0], "grp/demo-service", call)
+    assert (r["project"], r["branch"], r["state"], r["url"]) == ("demo", "develop", "failed", "https://gl/p/41")
+    assert r["failure"] == "deploy (deploy): script failure"
+    assert [j["name"] for j in r["jobs"]] == ["lint", "deploy"]
+
+
+def test_github_main_merges_the_latest_run_of_each_workflow():
+    mod = load()
+    runs = [{"id": 3, "workflow_id": 1, "name": "ci", "event": "push", "status": "completed", "conclusion": "failure",
+             "html_url": "https://gh/r/3", "created_at": "2026-12-16T02:00:00Z", "head_sha": "s3"},
+            {"id": 2, "workflow_id": 2, "name": "docs", "event": "push", "status": "completed", "conclusion": "success",
+             "html_url": "https://gh/r/2", "created_at": "2026-12-16T01:30:00Z", "head_sha": "s2"},
+            {"id": 1, "workflow_id": 1, "name": "ci", "event": "push", "status": "completed", "conclusion": "success",
+             "html_url": "https://gh/r/1", "created_at": "2026-12-15T01:00:00Z", "head_sha": "s1"},
+            {"id": 9, "workflow_id": 3, "name": "pr", "event": "pull_request", "status": "completed", "conclusion": "failure"}]
+
+    def call(cmd):
+        path = cmd[2]
+        if path == "repos/me/cr":
+            return {"default_branch": "main"}
+        if path.startswith("repos/me/cr/actions/runs?branch=main"):
+            return {"workflow_runs": runs}
+        if path == "repos/me/cr/actions/runs/3/jobs?per_page=100":
+            return {"jobs": [{"name": "pytest", "status": "completed", "conclusion": "failure",
+                              "started_at": "2026-12-16T02:00:00Z", "completed_at": "2026-12-16T02:01:05Z"}]}
+        if path == "repos/me/cr/actions/runs/2/jobs?per_page=100":
+            return {"jobs": [{"name": "build", "status": "completed", "conclusion": "success"}]}
+        raise AssertionError(path)
+    r = mod.github_main({"name": "cr-0w", "aliases": ["crow"]}, "me/cr", call)
+    assert (r["project"], r["state"], r["url"], r["sha"]) == ("crow", "failed", "https://gh/r/3", "s3")
+    assert r["jobs"][0] == {"name": "pytest", "stage": "ci", "state": "failed", "duration": "1:05"}
+    assert r["failure"] == "pytest (ci)"
+
+
+def test_forge_none_repo_with_a_github_workflow_is_read(tmp_path):
+    mod = load()
+    import subprocess
+    repo = tmp_path / "hub"
+    (repo / ".github" / "workflows").mkdir(parents=True)
+    (repo / ".github" / "workflows" / "ci.yml").write_text("on: push\n")
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    subprocess.run(["git", "-C", str(repo), "remote", "add", "origin", "git@github.com:me/cr.git"], check=True)
+    bare = tmp_path / "plain"
+    subprocess.run(["git", "init", "-q", str(bare)], check=True)
+    subprocess.run(["git", "-C", str(bare), "remote", "add", "origin", "git@github.com:me/plain.git"], check=True)
+    reg = [{"name": "cr-0w", "forge": "none", "path": str(repo)}, {"name": "plain", "forge": "none", "path": str(bare)}]
+    cis = mod.ci_projects([], reg)
+    assert [(p["name"], f, r) for p, f, r in cis] == [("cr-0w", "github", "me/cr")]
+
+
+def test_a_failing_main_call_leaves_that_project_out():
+    mod = load()
+
+    def gl(p, remote):
+        raise RuntimeError("404")
+    out = mod.main_pipelines([(PROJS[0], "gitlab", "grp/demo-service"), (PROJS[1], "github", "me/demo-tool")],
+                             gl=gl, gh=lambda p, remote: {"project": p["name"], "state": "passed"})
+    assert out == [{"project": "demo-tool", "state": "passed"}]

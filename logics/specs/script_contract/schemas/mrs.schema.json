@@ -104,6 +104,84 @@
   },
   "schema": {
    "const": 1
+  },
+  "mains": {
+   "type": "array",
+   "description": "Latest default-branch pipeline per project with CI (item_456). Optional: caches written before it have none.",
+   "items": {
+    "type": "object",
+    "required": [
+     "project",
+     "name",
+     "scope",
+     "forge",
+     "repo",
+     "branch",
+     "state",
+     "url",
+     "at",
+     "jobs"
+    ],
+    "properties": {
+     "forge": {
+      "enum": [
+       "gitlab",
+       "github"
+      ]
+     },
+     "state": {
+      "enum": [
+       "passed",
+       "failed",
+       "running",
+       "none",
+       "skipped"
+      ]
+     },
+     "jobs": {
+      "type": "array",
+      "description": "Pipeline jobs in run order (GitLab jobs, GitHub checks).",
+      "items": {
+       "type": "object",
+       "required": [
+        "name",
+        "state"
+       ],
+       "properties": {
+        "name": {
+         "type": "string"
+        },
+        "stage": {
+         "type": "string"
+        },
+        "state": {
+         "enum": [
+          "passed",
+          "failed",
+          "running",
+          "none",
+          "skipped",
+          "manual"
+         ]
+        },
+        "duration": {
+         "type": "string"
+        },
+        "allowed": {
+         "type": "boolean"
+        },
+        "reason": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "failure": {
+      "type": "string",
+      "description": "First failed job that may not fail: \"name (stage): reason\"."
+     }
+    }
+   }
   }
  }
 }

@@ -25,7 +25,7 @@ type WorkItem struct {
 
 // WorkSource points back at the row a work item comes from: the section and its key there.
 type WorkSource struct {
-	Section string `json:"section"` // dispatch, sessions, mrs, missions
+	Section string `json:"section"` // dispatch, sessions, mrs, pipelines (main branch), missions
 	Ref     string `json:"ref"`     // pid, run id, conversation id, MR url, mission id
 }
 

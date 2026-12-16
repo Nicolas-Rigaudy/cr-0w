@@ -294,6 +294,11 @@ func Build(in Input) []contract.WorkItem {
 	for _, m := range rows(in.MRs, "mrs") {
 		b.add(b.mr(m))
 	}
+	for _, m := range rows(in.MRs, "mains") {
+		if str(m, "state") == "failed" {
+			b.add(b.mainPipeline(m))
+		}
+	}
 
 	for _, m := range in.Missions {
 		var it contract.WorkItem
@@ -644,16 +649,40 @@ func (b *builder) mr(m map[string]any) contract.WorkItem {
 	return it
 }
 
+// mainPipeline maps a red default-branch pipeline (crow-mrs mains, item_456): no MR carries it,
+// so it is its own row, named after the first failed job.
+func (b *builder) mainPipeline(m map[string]any) contract.WorkItem {
+	url := first(str(m, "url"), str(m, "repo")+"@"+str(m, "branch"))
+	why := "main pipeline failed"
+	if job := pipelineJob(m); job != "" {
+		why += ": " + job
+	}
+	return contract.WorkItem{
+		ID: contract.WorkMR + ":" + url, Kind: contract.WorkMR,
+		Project: projectByName(b.reg, str(m, "name"), str(m, "project")), State: "failed",
+		Title: strings.TrimSpace(str(m, "branch") + " pipeline"), Since: str(m, "at"), Why: why,
+		Source: contract.WorkSource{Section: "pipelines", Ref: url},
+	}
+}
+
 // pipelineWhy names the first failed job of a red pipeline (crow-mrs jobs), a job allowed to fail skipped.
 func pipelineWhy(m map[string]any) string {
+	if job := pipelineJob(m); job != "" {
+		return "pipeline failed: " + job
+	}
+	return "pipeline failed"
+}
+
+// pipelineJob is the first failed job that may not fail, else empty.
+func pipelineJob(m map[string]any) string {
 	jobs, _ := m["jobs"].([]any)
 	for _, j := range jobs {
 		job, _ := j.(map[string]any)
 		if allowed, _ := job["allowed"].(bool); str(job, "state") == "failed" && !allowed && str(job, "name") != "" {
-			return "pipeline failed: " + str(job, "name")
+			return str(job, "name")
 		}
 	}
-	return "pipeline failed"
+	return ""
 }
 
 func threadsWhy(n int) string {
