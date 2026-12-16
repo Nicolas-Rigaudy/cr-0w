@@ -1,10 +1,10 @@
 ## item_178_phone_push_when_something_needs_the_owner - Phone push when something needs the owner
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 80%
 > Confidence: 70%
-> Progress: 0%
+> Progress: 70%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -52,3 +52,20 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-16T02:35:21.574154+00:00 | cdx | c34faf3482b3468d930c4d1dacec1d87 | item-178-phone-push | running |  |  |
+
+# Notes
+- Branch `item-178-phone-push` (not on main yet). Commits: `fd77b615` core push, `70b45f68` Nest service worker and client.
+- Done: VAPID keys in `local/state/push/vapid.json` (0600, created on first start), Web Push (RFC 8291 aes128gcm, RFC 8292 VAPID) on the Go stdlib, devices in `subscriptions.json`, gone devices (404/410) dropped. Routes `GET /api/push`, `POST /api/push/subscribe|unsubscribe|settings|test` (contract README). Core watches every 5 s: open asks and approvals, permission prompts, missions done or failed. Signals and fyi rows never notify; the first pass seeds without sending. Payload `{kind, title, tag, url}`, title capped at 80 runes, no work text, no approve action (AC2). Quiet hours hold non-urgent notices in `held.json` and send one digest after (AC3); per-kind mutes. ntfy is the second channel through the same sender. The service worker shows the notice and opens Nest on the item (`/inbox?item=<id>`, `/desk/<pid>`, `/desk/m/<id>`). Nest client in `src/data/push.ts` (`enablePush`, `disablePush`, settings, test).
+- Tests: `go test ./...` in tools/crow-core and `vitest run` in tools/nest (731) all pass. The RFC 8291 appendix vector is checked.
+- Remains: the Nest settings section (enable on this device, quiet hours, mutes, send test) is not built; UI choices go to the owner first. Snooze action skipped. AC1 needs a live phone check once core runs this build.
+- Owner setup, once merged: restart core so it creates the VAPID key. On iPhone, add Nest to the Home Screen first (web push only works from the installed app), then tap enable in Nest settings once that section exists. Optional ntfy: add to `local/core.yaml`:
+  ```yaml
+  push:
+    ntfy_server: https://ntfy.sh
+    ntfy_topic: <private random topic>
+    nest_url: <tailnet Nest URL>
+    contact: mailto:<owner address>
+  ```
+  Then subscribe the ntfy phone app to that topic and restart core. `push: {off: true}` turns the feature off.
+

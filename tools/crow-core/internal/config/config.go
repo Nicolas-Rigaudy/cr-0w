@@ -27,6 +27,7 @@ type Config struct {
 	Prefs     string `json:"prefs" yaml:"prefs"`         // owner prefs for briefs, filtered by kind
 	Engine    string `json:"engine" yaml:"-"`            // CROW_ENGINE, holds bin/ (crow-runs stop)
 	Serve     Serve  `json:"serve" yaml:"serve"`         // crow-core serve
+	Push      Push   `json:"push" yaml:"push"`           // phone notices (item_178)
 	File      string `json:"file" yaml:"-"`              // config file read, empty when none
 }
 
@@ -42,6 +43,17 @@ type Serve struct {
 	// TTL is how often each external section is refreshed while a client reads it,
 	// keyed by section name ("120s"). Missing names keep DefaultTTL.
 	TTL map[string]time.Duration `json:"ttl" yaml:"ttl"`
+}
+
+// Push configures the phone notices. Web Push needs no setup here beyond Contact; ntfy is
+// on once NtfyServer and NtfyTopic are set.
+type Push struct {
+	Off        bool   `json:"off" yaml:"off"`
+	NtfyServer string `json:"ntfy_server" yaml:"ntfy_server"`
+	NtfyTopic  string `json:"ntfy_topic" yaml:"ntfy_topic"`
+	NtfyToken  string `json:"-" yaml:"ntfy_token"`
+	Contact    string `json:"contact" yaml:"contact"`   // VAPID subject, mailto: or https:
+	NestURL    string `json:"nest_url" yaml:"nest_url"` // public Nest URL for the ntfy tap link
 }
 
 // DefaultTTL is the starting refresh period of each external section, tuned against the

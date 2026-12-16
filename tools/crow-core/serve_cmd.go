@@ -25,7 +25,24 @@ import (
 	"crow-core/internal/api"
 	"crow-core/internal/config"
 	"crow-core/internal/mission"
+	"crow-core/internal/push"
 )
+
+// pushSender opens the phone notice sender under <state>/push, or nil when push is off
+// or the keys cannot be read.
+func pushSender(cfg config.Config, stateDir string) *push.Sender {
+	if cfg.Push.Off {
+		return nil
+	}
+	ps, err := push.Open(filepath.Join(stateDir, "push"), push.Config{NtfyServer: cfg.Push.NtfyServer, NtfyTopic: cfg.Push.NtfyTopic,
+		NtfyToken: cfg.Push.NtfyToken, Contact: cfg.Push.Contact, NestURL: cfg.Push.NestURL})
+	if err != nil {
+		log.Printf("push off: %v", err)
+		return nil
+	}
+	ps.Logf = log.Printf
+	return ps
+}
 
 // unitName is the systemd user unit `crow core install` writes.
 const unitName = "crow-core.service"
@@ -46,6 +63,7 @@ func serve(env mission.Env, cfg config.Config, stdout io.Writer) error {
 		return fmt.Errorf("core token: %w", err)
 	}
 	mods := api.LoadModules(cfg.Home, cfg.Engine)
+	ps := pushSender(cfg, stateDir)
 	bg, stopBg := context.WithCancel(context.Background())
 	defer stopBg()
 	// The supervisor agent (item_412): on in work hours, or while the owner uses Nest.
@@ -72,6 +90,7 @@ func serve(env mission.Env, cfg config.Config, stdout io.Writer) error {
 		Sources:    append(sources(cfg), brickSources(cfg)...),
 		Costs:      scriptFetch(cfg.Engine, costAudit),
 		MaxRuns:    func() int { return maxRuns(os.Getenv) },
+		Push:       ps,
 		Modules:    mods,
 		Home:       cfg.Home,
 		Engine:     cfg.Engine,
@@ -115,6 +134,8 @@ func serve(env mission.Env, cfg config.Config, stdout io.Writer) error {
 	go srv.Run(bg)
 	// Butler announces the supervisor's asks once; the supervisor watches runs (item_415).
 	go srv.AnnounceAsks(bg, 20*time.Second)
+	// Phone notices for what needs the owner (item_178): a 5 s pass keeps AC1 under 15 s.
+	go srv.PushOwner(bg, 5*time.Second)
 	var feed func() error // the hub event feed after every tick (item_337)
 	if hf, err := newHubFeed(cfg.Home, os.Getenv); err != nil {
 		log.Printf("hub feed off: %v", err)
