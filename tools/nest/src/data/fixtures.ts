@@ -26,6 +26,7 @@ import type { WorkItem } from './work'
 import { CANCELLABLE } from './state'
 import type { AgendaEvent, AskCards, GateAnswer, GateQuestion, InboxItem, InboxVerb, Mission, SectionBody, SectionName } from './types'
 import type { UsageData } from './usage'
+import type { SupervisorFeed } from './supervisorCard'
 import { usageFixture } from './usageFixture'
 
 // Shared core-contract records plus Nest-local records that cover every UI state.
@@ -683,6 +684,7 @@ export function fixtureSource(missions: Mission[] = MISSIONS, inbox: InboxItem[]
     now: () => now,
     butler: fixtureButler(now, BUTLER_SEED),
     supervisor: fixtureButler(now),
+    supervisorStatus: async () => fixtureSupervisorStatus(now),
     brief: fixtureBrief(now),
     settings: fixtureSettings(now, FIXTURE_KNOWN, { theme: keptTheme() }),
     ...(bricks && {
@@ -906,5 +908,17 @@ export function fixtureSettings(now: Date, known: NestKnown = FIXTURE_KNOWN, con
       }
       return { ...get(), changed, needs_build: needs, build: { ...build } }
     },
+  }
+}
+
+// item_416: the supervisor's status feed. Two fixes in its log, no usage limit.
+function fixtureSupervisorStatus(now: Date): SupervisorFeed {
+  const ago = (min: number) => new Date(now.getTime() - min * 60_000).toISOString()
+  return {
+    state: 'supervising', children: 1, asks: 0,
+    fixes: [
+      { at: ago(12), child: 'run-1', project: 'cr-0w', cause: 'stalled 20 min', action: 'nudged the run' },
+      { at: ago(55), child: 'h-20261209-151300-a1b2', project: 'cr-0w', cause: 'rebase conflict', action: 'asked the child to rebase on main' },
+    ],
   }
 }

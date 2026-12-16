@@ -4,7 +4,7 @@
 > Status: In progress
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 70%
+> Progress: 90%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -71,3 +71,9 @@
 # R1 landing 2026-12-16
 - Merged to main by 28404991 (branch item-416-supervisor-card). Left: core feed for the fix log and usage limit, gundam stripe check, AC3 live check after the Nest build.
 - 2026-12-16 roadmap driver (road_003 R1): stays open: Desk strip on main; core feed for the fix log and limit still to build (road_003 R1).
+- 2026-12-16 Run on branch `item-416-core-feed` (not merged): core feed for the fix log and the usage limit.
+  - Core: `GET /api/supervisor/status` (read only, 404 without a supervisor). State: limit, then failed, then waiting (open supervisor asks), then supervising (live children from the children section), else idle. Fixes: last 20 lines of `local/state/supervisor/fixes.jsonl`, newest first. Limit: latest limit still on the session's account (`butler.Manager.Limits`, reset time from the limit text when it carries one), or a failure whose text is a limit. Failed: why the last start failed (`supervisor.Controller.Failure`). Go tests cover each state, the tail and the limit.
+  - Nest: `supervisorStatus` on the data source (API and fixtures), polled every 15 s while visible. The fix log shows the Paris time, the action with its cause, and the child. The line reads `limit reached · back at HH:MM`, or `limit reached` when the reset is unknown. A feed failure reads failed. Same components and tokens, no new style. Vitest covers the fix log, both limit cases and a feed failure; the AC2 case stays green.
+  - Picks: a new `/api/supervisor/status` route, since `/api/supervisor` already serves the thread. Nest keeps its own children and asks counts (they follow the Desk units); it takes only the fix log, limit and failure from the feed. The limit account is not shown on the strip.
+  - Gundam hazard stripe and corner brackets around the strip: left as is, still for the owner to judge on the live check.
+  - Open: the limit list lives in core memory and is lost on a core restart. AC3 live check after the merge, the Nest build and the deploy.

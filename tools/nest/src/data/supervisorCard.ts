@@ -4,6 +4,7 @@
 import type { Mood } from '../hero/model'
 import type { Child } from '../motion/childLinks'
 import type { InboxAsk } from './butler'
+import { clock } from './ops'
 import type { UiState } from './state'
 import type { InboxItem } from './types'
 import type { WorkItem } from './work'
@@ -15,7 +16,7 @@ export interface SupFix { at: string; text: string; child?: string }
 export interface SupervisorView {
   alive: boolean
   failed?: string
-  limitUntil?: string
+  limit?: { until?: string } // the supervisor's account hit its usage limit; until is HH:MM
   ownerAsks: number
   children: SupChild[]
   fixes: SupFix[]
@@ -26,7 +27,7 @@ export interface SupStatus { state: SupState; mood: Mood; line: string }
 const live = (c: SupChild) => c.state !== 'done'
 
 export function supervisorStatus(v: SupervisorView): SupStatus {
-  if (v.limitUntil) return { state: 'limit', mood: 'fail', line: `limit reached · back at ${v.limitUntil}` }
+  if (v.limit) return { state: 'limit', mood: 'fail', line: v.limit.until ? `limit reached · back at ${v.limit.until}` : 'limit reached' }
   if (!v.alive || v.failed) return { state: 'failed', mood: 'fail', line: v.failed ? `failed · ${v.failed}` : 'failed' }
   if (v.ownerAsks > 0) return { state: 'waiting', mood: 'ask', line: v.ownerAsks > 1 ? `waiting for you · ${v.ownerAsks} questions` : 'waiting for you' }
   const n = v.children.filter(live).length
@@ -36,9 +37,29 @@ export function supervisorStatus(v: SupervisorView): SupStatus {
 
 export const liveChildren = (v: SupervisorView) => v.children.filter(live)
 
+// GET /api/supervisor/status: the core's view of the supervisor. Nest takes the fix log, the
+// usage limit and the failure from it; the children and asks it already reads itself.
+export interface SupervisorFeed {
+  state: SupState
+  children: number
+  asks: number
+  failed?: string
+  limit?: { account?: string; at: string; until?: string }
+  fixes: Array<{ at: string; child?: string; project?: string; cause?: string; action: string }>
+}
+
+// A fix-log line as the card shows it: the time, what the supervisor did and why, and the child.
+export function fixesOf(f: SupervisorFeed | undefined): SupFix[] {
+  return (f?.fixes ?? []).map((x) => ({
+    at: x.at ? clock(x.at) : '',
+    text: x.cause ? `${x.action} (${x.cause})` : x.action,
+    child: x.child || undefined,
+  }))
+}
+
 // The supervisor's view from what Nest already reads: the children registry (item_411) named
-// by their Desk units, and the asks Butler announced that are still open in the Inbox.
-// No feed yet for the fix log or a usage limit: both stay empty until the core serves them.
+// by their Desk units, and the asks Butler announced that are still open in the Inbox. The fix
+// log, the limit and the failure come from the status feed when the core serves one.
 export interface SupervisorInput {
   present: boolean
   error?: string
@@ -46,7 +67,7 @@ export interface SupervisorInput {
   work: WorkItem[] | null
   announced: InboxAsk[]
   inbox: InboxItem[]
-  fixes?: SupFix[]
+  feed?: SupervisorFeed
 }
 
 const KID_STATE: Partial<Record<UiState, SupChild['state']>> = { working: 'working', needs: 'needs', failed: 'failed', done: 'done' }
@@ -69,5 +90,8 @@ export function supervisorViewOf(i: SupervisorInput): SupervisorView {
   })
   const open = new Set(i.inbox.filter((r) => r.state === 'open').map((r) => r.id))
   const ownerAsks = new Set(i.announced.filter((a) => open.has(`ask/${a.id}`)).map((a) => a.id)).size
-  return { alive: i.present && !i.error, failed: i.error, ownerAsks, children, fixes: i.fixes ?? [] }
+  const failed = i.error || i.feed?.failed || undefined
+  const lim = i.feed?.limit
+  const limit = lim ? { until: lim.until ? clock(lim.until) : undefined } : undefined
+  return { alive: i.present && !failed, failed, limit, ownerAsks, children, fixes: fixesOf(i.feed) }
 }
