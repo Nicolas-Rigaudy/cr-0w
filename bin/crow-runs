@@ -1005,6 +1005,19 @@ def pid_started(pid, proc="/proc"):
     try:
         return (d / "cmdline").stat().st_mtime
     except OSError:
+        return ps_started(pid) if str(proc) == "/proc" and not Path(proc).is_dir() else None
+
+
+def ps_started(pid):
+    """Epoch the process started from `ps -o etime=` ([[dd-]hh:]mm:ss), for systems without /proc. None when gone."""
+    try:
+        out = subprocess.run(["ps", "-o", "etime=", "-p", str(int(pid))], capture_output=True, text=True, timeout=5).stdout.strip()
+        days, _, clock = out.rpartition("-")
+        secs = 0
+        for part in clock.split(":"):
+            secs = secs * 60 + int(part)
+        return time.time() - secs - int(days or 0) * 86400
+    except (OSError, ValueError, subprocess.SubprocessError):
         return None
 
 
