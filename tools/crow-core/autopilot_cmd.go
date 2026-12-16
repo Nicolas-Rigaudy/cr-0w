@@ -81,42 +81,7 @@ func autopilotDeps(home, engine string, slots func() (int, int, error)) autopilo
 		return items, nil
 	}
 	dispatch := func(project, label, prompt, logics string) (autopilot.Result, error) {
-		f, err := os.CreateTemp("", "crow-autopilot-*.md")
-		if err != nil {
-			return autopilot.Result{}, err
-		}
-		defer os.Remove(f.Name())
-		_, werr := f.WriteString(prompt)
-		if cerr := f.Close(); werr == nil {
-			werr = cerr
-		}
-		if werr != nil {
-			return autopilot.Result{}, werr
-		}
-		cmd := exec.Command(filepath.Join(engine, "bin", "crow-runs"), "dispatch", project, label,
-			"--prompt-file", f.Name(), "--logics", logics, "--json")
-		out, err := cmd.Output()
-		var r struct {
-			OK      bool   `json:"ok"`
-			RunID   string `json:"run_id"`
-			Account string `json:"account"`
-			Queued  bool   `json:"queued"`
-			QueueID string `json:"queue_id"`
-			Error   struct {
-				Message string `json:"message"`
-			} `json:"error"`
-		}
-		lines := strings.Split(strings.TrimSpace(string(out)), "\n")
-		if jerr := json.Unmarshal([]byte(lines[len(lines)-1]), &r); jerr != nil {
-			if err != nil {
-				return autopilot.Result{}, err
-			}
-			return autopilot.Result{}, jerr
-		}
-		if !r.OK {
-			return autopilot.Result{}, fmt.Errorf("dispatch refused: %s", r.Error.Message)
-		}
-		return autopilot.Result{RunID: r.RunID, Account: r.Account, QueueID: r.QueueID}, nil
+		return crowRunsDispatch(engine, project, label, prompt, "--logics", logics)
 	}
 	return autopilot.Deps{Ready: ready, Slots: slots, Dispatch: dispatch, Notes: notesOf, Home: home, Now: time.Now}
 }
@@ -152,4 +117,44 @@ func (a *autopilotRun) kick() {
 			a.logf("autopilot: skipped %s", s)
 		}
 	}()
+}
+
+// crowRunsDispatch starts one background run through crow-runs dispatch, which picks the
+// account and joins the launch queue when it is full. extra are more dispatch flags.
+func crowRunsDispatch(engine, project, label, prompt string, extra ...string) (autopilot.Result, error) {
+	f, err := os.CreateTemp("", "crow-dispatch-*.md")
+	if err != nil {
+		return autopilot.Result{}, err
+	}
+	defer os.Remove(f.Name())
+	_, werr := f.WriteString(prompt)
+	if cerr := f.Close(); werr == nil {
+		werr = cerr
+	}
+	if werr != nil {
+		return autopilot.Result{}, werr
+	}
+	args := append([]string{"dispatch", project, label, "--prompt-file", f.Name(), "--json"}, extra...)
+	out, err := exec.Command(filepath.Join(engine, "bin", "crow-runs"), args...).Output()
+	var r struct {
+		OK      bool   `json:"ok"`
+		RunID   string `json:"run_id"`
+		Account string `json:"account"`
+		Queued  bool   `json:"queued"`
+		QueueID string `json:"queue_id"`
+		Error   struct {
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
+	if jerr := json.Unmarshal([]byte(lines[len(lines)-1]), &r); jerr != nil {
+		if err != nil {
+			return autopilot.Result{}, err
+		}
+		return autopilot.Result{}, jerr
+	}
+	if !r.OK {
+		return autopilot.Result{}, fmt.Errorf("dispatch refused: %s", r.Error.Message)
+	}
+	return autopilot.Result{RunID: r.RunID, Account: r.Account, QueueID: r.QueueID}, nil
 }
