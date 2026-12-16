@@ -25,7 +25,7 @@ Landing rule (from the audit): work is done when it is on main, not when a branc
 - Then, after the Desk/Ops design picks (`req_087_see_core_decisions_quota_blockers_and_a_fuller_queue`): `item_416_supervisor_card_on_the_nest_desk` → `item_292_mission_rows_and_ops_badge_open_the_mission` → `item_251_dispatch_slots_and_the_409_refusal_from_nest` → `item_383_mr_rows_say_why_they_need_you_and_name_the_failed_job`.
 - Paused by this milestone: motion items `item_401`–`item_404` (`item_405_motion_layer_desk` only finishes), tower, design kit, release path, personal mail and budget, `item_207_nest_hero_marketing_reel`.
 - Exit signal: a typed order runs with no tap; a blocked run is fixed by R4-VN; the 2026-12-17 weekly reaches the Inbox unattended.
-- Progress: 19/31 closed
+- Progress: 20/31 closed
 - `item_449_sessions_started_from_nest_are_registered_as_children`: Sessions started from Nest are registered as children
 
 ## 0.9 - Finish what's started (Now)

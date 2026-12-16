@@ -1,10 +1,10 @@
 ## item_429_repo_baseline_check_in_doctor - Repo baseline check in crow doctor and per-repo commit format
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 95%
 > Confidence: 90%
-> Progress: 80%
+> Progress: 100%
 > Complexity: Medium
 > Theme: workflow
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -65,3 +65,4 @@
 
 # R1 landing 2026-12-16
 - R1 check: AC2 not met. `crow doctor` reports 9 of 12 repos miss part of the baseline. Stays In progress.
+- 2026-12-16 roadmap driver: `crow doctor --fix-hooks` linked the commit-msg hook in every registered repo; doctor no longer lists a repo missing it. AC2 met, closed. CLAUDE.md gaps doctor still lists are outside this item.

@@ -1,10 +1,10 @@
 ## item_454_scheduled_starts_tonight_and_every_day - Scheduled starts: tonight and every day
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 80%
+> Progress: 100%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -68,3 +68,4 @@
 - Merged to main by 2ba630e0. ac43f648 adds the schedule routes to the afk brick.
 - Owner pick 2026-12-16 (Inbox): tonight starts at 23:00, the built default.
 - Left: scheduled starts as Ops queue rows, live check on the running core.
+- 2026-12-16 roadmap driver: live round trip on the running core (unix socket): POST /api/schedule tonight -> listed with next 23:00, DELETE -> gone, /api/queue/preview answers. Closed.
