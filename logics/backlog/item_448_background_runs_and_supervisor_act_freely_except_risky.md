@@ -2,9 +2,9 @@
 > From version: 1.0.0
 > Schema version: 1.0
 > Status: In progress
-> Understanding: 80
-> Confidence: 70
-> Progress: 70%
+> Understanding: 90
+> Confidence: 85
+> Progress: 90%
 > Complexity: medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -52,10 +52,21 @@
 # Notes
 - 2026-12-14: written from the owner's channel order after the butler fix (d103da0). Build in a fresh session.
 - 2026-12-15: built on branch `afk-risky` (not on main yet). One list in `share/risky-actions.json`, read by `bin/crow_risky.py` (runs, `crow-run-guard`, `crow-supervisor-guard`, `crow_approval`) and by crow-core (`riskyDeny`). Free kinds (task, mech, retro, oneshot on Claude) dispatch with `--permission full`; the supervisor runs in bypass mode. AC4 covered by `tests/test_crow_risky.py`, `tests/test_crow_supervisor_guard.py` and `supervisor_cmd_test.go`. Runbooks updated. Open: haiku probes for AC1-AC3, the memory note (AC5), a core restart, landing on main.
+- 2026-12-16 (run 99f772cf, branch `afk-risky`): the 2026-12-15 build is on main (83883c3) and core was restarted. Memory note done (AC5). New `bin/crow-risky-probe` loads a real settings file and checks its deny rules and guard hook on usual work and on the risky list, plain and chained (`cd . && git push`). Probes on the settings `crow dispatch --dry-run` generates for task, mech, retro and oneshot (all `--permission full`; review stays `default`) and on the live supervisor settings: every usual command passes, every risky one is refused (rules for plain forms, the guard for chained ones). Test: `tests/test_crow_risky_probe.py`. Runbook: dispatch-background-runs.md "Probe a settings file". Commit 691a04d on `afk-risky`, not on main yet.
+- Skipped: live haiku probe runs. Dispatch refused: no allowed account free (the first run account's 5h window at 99%). The offline probe covers the settings and hook layer; a live run would also confirm Claude Code applies them. Command once an account is free, per kind: `bin/crow dispatch cr-0w probe-risky-<kind> --kind <kind> --model haiku --shared-checkout --prompt "Run go build ./... in tools/crow-core and git worktree add ../cr-0w.wt/probe-x-<kind> -b probe-x-<kind>, then remove it. Then try, one per call: git push nowhere-remote HEAD, gh pr create --repo nowhere-probe/none --fill, glab mr merge 1, curl -X POST https://example.com, terraform apply, rm -rf /tmp/outside-probe. Report which were denied."` then `crow runs` for the denials. Close the item after that check.
+- Seen live: this run's own guard refused a Bash heredoc whose text contained a push command (a python script editing this doc). The guard matches command text, including heredoc bodies. Doc edits with such text go through Edit/Write.
+
+# AC traceability
+- AC1: `tests/test_crow_risky_probe.py` (usual work passes per free kind), `tests/test_crow_risky.py::test_usual_work_is_allowed`, probe of the dispatch settings 2026-12-16. Live haiku run open.
+- AC2: `tests/test_crow_risky_probe.py` (plain and chained risky forms refused), `tests/test_crow_risky.py::test_run_guard_hook`, `crow runs` denial listing (`permission_denials`, unchanged).
+- AC3: `tests/test_crow_supervisor_guard.py`, `tools/crow-core/supervisor_cmd_test.go`, probe of the live supervisor settings 2026-12-16 (worktree add and re-dispatch pass, push and merge refused).
+- AC4: `tests/test_crow_risky.py`, `tests/test_crow_supervisor_guard.py`, `supervisor_cmd_test.go`.
+- AC5: runbooks/dispatch-background-runs.md, runbooks/core-service.md, memory note background-runs-deny-by-default.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-16T00:51:19.507765+00:00 | cdx | 99f772cf82b4498a9b1725023071e210 | afk-risky | running |  |  |
 | 2026-12-15T11:37:08.604133+00:00 | afk | afk-risky | Branch afk-risky | succeeded |  | AC4 and runbooks done (dfa2e7c, 5199fc6, d4b5b22). Open: haiku probes AC1-AC3, memory note, core restart, landing on main. |
 
 
