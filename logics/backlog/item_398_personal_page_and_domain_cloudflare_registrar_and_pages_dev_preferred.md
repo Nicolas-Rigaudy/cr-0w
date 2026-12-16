@@ -1,10 +1,10 @@
 ## item_398_personal_page_and_domain_cloudflare_registrar_and_pages_dev_preferred - Personal page and domain (Cloudflare Registrar and Pages, .dev preferred)
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 10%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -52,8 +52,12 @@
 
 # Notes
 - Created 2026-12-08 from the open-threads cleanup.
+- 2026-12-15 background run: the setup runbook `runbooks/personal-domain.md` (domain, Pages, tailnet-only subdomain with a DNS-01 wildcard cert, proof command per AC) is on branch `item-398-personal-domain-runbook`, commit a2375c8, not on main yet. The hub lands it.
+- Skipped, owner only: AC1 (buy the domain), AC2 (Cloudflare Pages project and custom domain, needs the domain and a public repo push), AC3 (DNS record, zone API token, cert on the homelab host). Each step is in the runbook.
+- Skipped: the page itself in the profile repo. It is a visual design (mockup options first) and the repo is outside this run's write roots.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-15T19:46:47.580359+00:00 | cdx | d939c72fcea84e40a18ad995ffbfccf8 | autopilot-item_398_personal_page_and_domain_cloudflare_registrar_and_pages_dev_preferred | succeeded |  |  |
 

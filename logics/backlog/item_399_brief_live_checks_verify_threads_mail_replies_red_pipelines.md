@@ -60,7 +60,7 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-15T18:59:57.437039+00:00 | cdx | 517de7624e134094ab12a15617af6f38 | autopilot-item_399_brief_live_checks_verify_threads_mail_replies_red_pipelines | running |  |  |
+| 2026-12-15T19:09:03.806575+00:00 | cdx | 517de7624e134094ab12a15617af6f38 | autopilot-item_399_brief_live_checks_verify_threads_mail_replies_red_pipelines | succeeded |  |  |
 
 # R1 landing 2026-12-16
 - Exec row updated to succeeded. AC1 built (850e42d1). AC2 and AC3 remain: stays In progress.
