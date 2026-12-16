@@ -1,7 +1,7 @@
 ## req_082_inbox_visual_pick_ux_refactor - Inbox visual picks: zoom, compare and pick in one place
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 90
 > Confidence: 85
 > Complexity: Medium
@@ -83,3 +83,6 @@ Owner feedback 2026-12-07, after picking the item_222 fold layout (ask 20261207-
 
 # Audit 2026-12-08 (reopened)
 - Closed by mistake in the audit. A first build sits unmerged on branch `inbox-board-pick` (2026-12-07). A second build landed on main (cd1c1e6) and a live hub session is still reworking it after owner feedback. That session closes it.
+
+# Close 2026-12-16 (R1 landing)
+- AC3 was met by item_392: a card click selects, Approve and send sends (owner OK, ask 20261216-091325-573259).

@@ -64,3 +64,5 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-15T23:41:19.482561+00:00 | cdx | cf2b5ca9fa5f45919b9b6ea96f0d6f43 | item-453-queue-account | running |  |  |
 
+# R1 landing 2026-12-16
+- Merged to main by 6ebee365. d68cc7b0 adds the queue preview route and plan section to the core-api brick. Left: Nest drawing (item_441, item_443).

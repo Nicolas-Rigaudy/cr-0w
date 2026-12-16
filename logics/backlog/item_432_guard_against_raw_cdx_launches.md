@@ -63,3 +63,6 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-15T21:24:03.972660+00:00 | cdx | 07ffdd3acd0c4877822ff48bf16f6efd | item-432-raw-cdx-guard | running |  |  |
+
+# R1 landing 2026-12-16
+- R1 check: AC1 met by tests. AC2 live check (a child started through crow dispatch shows on the Desk with its run id) after the core restart.

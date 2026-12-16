@@ -68,3 +68,5 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-16T00:35:19.523447+00:00 | cdx | d05f92ee6f3d43a1a2b19c4c6f7fbb01 | item-316-phone-reply | running |  |  |
 
+# R1 landing 2026-12-16
+- Merged to main by 26fa594d. sw.js keeps the item_178 notice (icon, badge, tag, /inbox fallback) and adds the reply buttons from sw-reply.js. Left: see Remains above.

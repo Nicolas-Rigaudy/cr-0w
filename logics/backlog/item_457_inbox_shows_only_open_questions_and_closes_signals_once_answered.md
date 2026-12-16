@@ -1,10 +1,10 @@
 ## item_457_inbox_shows_only_open_questions_and_closes_signals_once_answered - Inbox shows only open questions and closes signals once answered
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 85%
+> Progress: 100%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -81,3 +81,5 @@
 | 2026-12-15T19:26:17.348607+00:00 | cdx | 69b9d237dab4452ba2dfe9f7214321b8 | item-457-signals-out-of-inbox | running |  |  |
 | 2026-12-15T19:09:58.370075+00:00 | cdx | 9f45b0c626b148cc9ea1a9bfc508a4c3 | autopilot-item_457_inbox_shows_only_open_questions_and_closes_signals_once_answered | running |  |  |
 
+# R1 landing 2026-12-16
+- Closed: notes said land, then close. Work on main (cc322ac7, 04776c9a).

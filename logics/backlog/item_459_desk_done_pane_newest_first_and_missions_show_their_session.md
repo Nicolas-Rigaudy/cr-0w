@@ -1,10 +1,10 @@
 ## item_459_desk_done_pane_newest_first_and_missions_show_their_session - Desk Done pane newest first, and missions show their session
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 90%
+> Progress: 100%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -63,3 +63,6 @@
 - AC3/AC4: a done linked mission reads "session closed", "run done" or "report vN"; "no work started" only when nothing was linked. `work.Settle` applies closed sessions added after Build. A done core mission reads "report vN" or "run <cause>". Nest already shows `why` on the Desk row: no Nest change.
 - Remaining: the last session seen per mission lives in memory only; after a core restart a closed handoff session that left the scan falls back to the mission's versions or 409. The own conversation lists version summaries, questions and answers, not the report file body.
 - Tests: go test all pass, vitest 762 pass. Python: tests/test_crow_threads.py::test_daily_runs_once_and_feeds_the_brief fails on main too (date-bound, file untouched here). Full pytest suite not run (times out past 2 min); runs/work/mission/desk subset passes otherwise.
+
+# R1 landing 2026-12-16
+- Closed: merged by 34749370, every AC met. Known limit kept: the last session seen per mission lives in memory only.

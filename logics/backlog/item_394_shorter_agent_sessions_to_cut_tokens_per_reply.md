@@ -73,3 +73,5 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 
+# R1 landing 2026-12-16
+- Merged to main by d44f0052. Left: AC2 owner pick among the candidate changes.

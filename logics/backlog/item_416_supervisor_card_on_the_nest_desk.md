@@ -67,3 +67,6 @@
   - Data: `supervisorViewOf` builds the view from the children registry named by Desk units and the asks Butler announced still open in the Inbox; a thread error reads failed. Tests: 733 pass, AC2 case covered.
   - Removed: Lab boards for B and C, `sup-card-mockups.mjs`. Added `scripts/sup-strip-check.mjs` (fixtures, gundam dark, 8 checks pass). Shots: vault `CR-0W/Research/supervisor-card/build-A/`.
   - Open: no core feed yet for the fix log or a usage limit (both stay empty). The gundam theme draws a hazard stripe and corner brackets around the strip; check whether the owner wants them off. AC3 live check needs a merge, a build and the deploy.
+
+# R1 landing 2026-12-16
+- Merged to main by 28404991 (branch item-416-supervisor-card). Left: core feed for the fix log and usage limit, gundam stripe check, AC3 live check after the Nest build.

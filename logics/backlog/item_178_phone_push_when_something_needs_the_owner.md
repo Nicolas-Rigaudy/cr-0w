@@ -69,3 +69,5 @@
   ```
   Then subscribe the ntfy phone app to that topic and restart core. `push: {off: true}` turns the feature off.
 
+# R1 landing 2026-12-16
+- Merged to main by ba0ca685 (owner OK 2026-12-16). modules/nest.yaml carries the /api/push routes. Left: Nest settings section (UI pick first) and the phone setup, AC1 live check.

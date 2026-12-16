@@ -64,3 +64,5 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-16T00:21:19.505718+00:00 | cdx | ac2d87f468ff42ca8cf97a27efdcb773 | item-456-main-pipelines | running |  |  |
 
+# R1 landing 2026-12-16
+- Merged to main by 52f9f638. Left: main pipelines on the MRs screen (layout pick first), AC3 live check.

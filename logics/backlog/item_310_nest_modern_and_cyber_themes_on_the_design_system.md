@@ -1,10 +1,10 @@
 ## item_310_nest_modern_and_cyber_themes_on_the_design_system - Modern and Cyber themes brought to the design system
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 85%
 > Confidence: 80%
-> Progress: 90%
+> Progress: 100%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -74,3 +74,6 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-15T22:19:31.339572+00:00 | cdx | 76e463fe7a974426b9eb6b63ca8a081f | item-310-light-modes | running |  |  |
+
+# R1 landing 2026-12-16
+- Closed: owner OK on the light modes 2026-12-16 (Modern light OK, Cyber light OK). Merged by f21fae96.

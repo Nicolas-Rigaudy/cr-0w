@@ -68,3 +68,6 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-16T00:39:19.427062+00:00 | cdx | 4c7497a8d91645d78e769bf6a597587c | item-318-run-progress | running |  |  |
 
+# R1 landing 2026-12-16
+- Merged to main by 1a806a54.
+- Owner pick 2026-12-16 (Inbox): embed the transcript in Ops. Left: build that, then the shots.

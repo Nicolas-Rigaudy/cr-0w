@@ -72,3 +72,6 @@
 
 # Decision framing
 - 2026-12-15 AFK: risky list, bypass runs, run and supervisor guards landed (83883c3), crow-core restarted. Left: probe runs per kind trying risky actions (command in local/state/afk/reports/3999c457.md).
+
+# R1 landing 2026-12-16
+- Branch afk-risky merged to main by fc1f95ae. Left: probe runs per kind trying risky actions (local/state/afk/reports/3999c457.md).

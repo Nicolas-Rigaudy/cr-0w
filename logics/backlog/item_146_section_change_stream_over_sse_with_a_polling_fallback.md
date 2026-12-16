@@ -1,10 +1,10 @@
 ## item_146_section_change_stream_over_sse_with_a_polling_fallback - Section change stream over SSE with a polling fallback
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 100%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -56,3 +56,6 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# R1 landing 2026-12-16
+- Closed as merged into item_378 (Done). Core streams changes over SSE (5049f299).

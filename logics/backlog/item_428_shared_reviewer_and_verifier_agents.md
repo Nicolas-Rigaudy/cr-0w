@@ -1,10 +1,10 @@
 ## item_428_shared_reviewer_and_verifier_agents - Shared reviewer and verifier agents
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 95%
 > Confidence: 90%
-> Progress: 80%
+> Progress: 100%
 > Complexity: Medium
 > Theme: workflow
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -72,3 +72,6 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-15T21:52:12.544545+00:00 | cdx | b27c010dcce54b31baca14f9762acbfa | item-428-shared-agents | running |  |  |
+
+# R1 landing 2026-12-16
+- Closed: the cr-0w-reviewer and cr-0w-verifier agents both ran on a real diff (d68cc7b0) during the R1 landing.

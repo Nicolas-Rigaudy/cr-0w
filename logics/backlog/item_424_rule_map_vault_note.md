@@ -1,10 +1,10 @@
 ## item_424_rule_map_vault_note - Rule map: every hub rule, where it is enforced and who receives it
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 95%
 > Confidence: 90%
-> Progress: 90%
+> Progress: 100%
 > Complexity: Medium
 > Theme: workflow
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -63,3 +63,6 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-15T21:51:40.215437+00:00 | cdx | 9c030445e3ee4b9ba3f5ead025bce5c1 | item-424-rule-map | running |  |  |
+
+# R1 landing 2026-12-16
+- Closed: AC1 to AC3 met per the notes. Branch merged by 0bc8d340. Follow-ups (C1, C2, item_425) stay with the owner.

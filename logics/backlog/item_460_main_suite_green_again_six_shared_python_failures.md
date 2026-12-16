@@ -1,10 +1,10 @@
 ## item_460_main_suite_green_again_six_shared_python_failures - Main suite green again, six shared Python failures
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 95%
 > Confidence: 95%
-> Progress: 90%
+> Progress: 100%
 > Complexity: Low
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -47,3 +47,6 @@
 - After (AC1): `python -m pytest -q tests` on the branch: 1591 passed, 3 skipped, 0 failed.
 - AC2: nothing removed or skipped. The 3 skips predate this item (missing font, ImageMagick, PowerShell, cdx_manager on this machine).
 - Remains: land on main, then close.
+
+# R1 landing 2026-12-16
+- Closed: merged by 6d6bf25b. 5fb7acac also drops the session child and butler env from test launches. Suite green after every R1 merge.

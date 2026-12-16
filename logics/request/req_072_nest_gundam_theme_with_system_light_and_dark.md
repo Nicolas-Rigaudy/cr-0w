@@ -1,7 +1,7 @@
 ## req_072_nest_gundam_theme_with_system_light_and_dark - Nest Gundam theme with system light and dark
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
 > Complexity: Medium

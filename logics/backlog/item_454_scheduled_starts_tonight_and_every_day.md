@@ -64,3 +64,7 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-16T00:31:19.506779+00:00 | cdx | 2aa7eaa70eff4cf5a10110a4dbe3eb62 | item-454-tonight-starts | running |  |  |
 
+# R1 landing 2026-12-16
+- Merged to main by 2ba630e0. ac43f648 adds the schedule routes to the afk brick.
+- Owner pick 2026-12-16 (Inbox): tonight starts at 23:00, the built default.
+- Left: scheduled starts as Ops queue rows, live check on the running core.

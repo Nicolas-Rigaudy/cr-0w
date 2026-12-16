@@ -73,3 +73,5 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-16T00:07:20.001248+00:00 | cdx | 8dacb09dc3494584b749002952829806 | item-391-unpushed-wait | running |  |  |
 
+# R1 landing 2026-12-16
+- Merged to main by aeaaeb48. Left: core push endpoint, Nest Push and Keep local unit, fixture test (AC3).

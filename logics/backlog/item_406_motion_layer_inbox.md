@@ -55,3 +55,5 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 
+# R1 landing 2026-12-16
+- Skipped 2026-12-16: waits on item_405 (Desk motion layer), which the owner keeps In progress. The branch item-406-motion-inbox held no work and is deleted.

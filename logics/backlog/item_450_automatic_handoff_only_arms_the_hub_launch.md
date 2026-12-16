@@ -57,3 +57,6 @@
 
 # Progress (lane f, 2026-12-15)
 - Checked: 03dc051 is on main; branch `item-450-handoff-hub-only` holds the same patch (ca18d2d). Left: live check of the next hub handoff at 120k. Stays In progress.
+
+# R1 landing 2026-12-16
+- Branch item-450-handoff-hub-only deleted: same patch as 03dc0517 on main. Left: live check of the next hub handoff at 120k.

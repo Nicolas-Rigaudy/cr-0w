@@ -73,3 +73,5 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-15T23:51:19.528777+00:00 | cdx | 122a0c2cdbde490ca8382b74984b5ffc | item-332-chat-fast | running |  |  |
 
+# R1 landing 2026-12-16
+- Merged to main by 19c5b2e2. Left: measure on the phone over the tailnet after the Nest build and core restart, write the numbers here.

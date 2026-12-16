@@ -1,7 +1,7 @@
 ## item_339_hub_restarts_itself_through_cdx_automatic_handoff - Hub restarts itself through cdx automatic handoff
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Obsolete
 > Understanding: 95%
 > Confidence: 85%
 > Progress: 85%
@@ -62,3 +62,6 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-09T12:58:13.577480+00:00 | cdx | 452be41714a64f0fb044b82722671765 | hub restarts itself at 120k (item_339) | succeeded |  | committed on main; live trial and settings.json hook left to the owner |
+
+# Notes
+- Withdrawn as Obsolete on 2026-12-16: Withdrawn in its body on 2026-12-10; the hub handoff is item_450

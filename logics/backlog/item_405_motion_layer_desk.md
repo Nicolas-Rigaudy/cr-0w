@@ -82,3 +82,6 @@ Status 2026-12-10:
 - A7c radar is unblocked: crow-runs reports `subagents_active` on agents (subagent transcripts written in the last 60 s). Not built yet.
 - Pipeline row: Inbox ask 20261210-143856-8ecbb1 sent with three boards (vault Research/nest-motion/pipeline-row/). Build waits on the answer.
 - Pipeline row answer (2026-12-10): CI tag on the Moving row with small stage dots, the tag stays in every state, stages shown on Desk. The proposed page was rejected. Next: one design pass for the pipeline page and the MR page together (design-notes).
+
+# R1 landing 2026-12-16
+- Owner 2026-12-16 (ask 20261216-091325-573259): part built, not finished, continue. Stays In progress; item_406 waits on it.

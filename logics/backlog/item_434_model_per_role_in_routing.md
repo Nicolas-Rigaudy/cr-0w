@@ -68,3 +68,6 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-15T21:41:47.144360+00:00 | cdx | 4d21f3718a504d529604020018f3adf0 | item-434-model-per-role | running |  |  |
+
+# R1 landing 2026-12-16
+- R1 check: AC2 comparison is due from 2026-12-29. Stays In progress.

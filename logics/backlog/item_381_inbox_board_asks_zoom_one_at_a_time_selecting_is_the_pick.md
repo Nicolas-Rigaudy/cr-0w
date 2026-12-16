@@ -1,10 +1,10 @@
 ## item_381_inbox_board_asks_zoom_one_at_a_time_selecting_is_the_pick - Inbox board asks: zoom one at a time, selecting a board is the pick
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 85
 > Confidence: 80
-> Progress: 70%
+> Progress: 100%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -40,7 +40,7 @@
 # Acceptance criteria
 - AC1: Clicking a board image opens the zoom view on it; nothing flips on click.
 - AC2: In the zoom view, tabs and arrows reach every option without closing it, and selecting a tab picks that option.
-- AC3: Selecting a board is the only pick action; no Choose/Pick/Send button exists; the answer sends after 3 s unless undone or changed.
+- AC3: A click on a card selects it and a click on another card swaps the pick. Each board takes its own comment. Only Approve and send sends the answer (approved design, item_392, replaces the 3 s undo).
 - AC4: An answered ask shows the decision banner and no pick controls, also after a reload.
 - AC5: Two-option asks show both boards at once on a 1440 px laptop.
 - AC6: Mouse only end to end, overflow scrolls (audit:scroll), phone view is read only.
@@ -69,9 +69,15 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-07T19:16:55.197412+00:00 | cdx | 1de35262dc9b43cf98a37ef66de4cf06 | Inbox board asks: selecting is the pick (item_381) | succeeded |  |  |
 
 # Audit 2026-12-08
 - Closed: shipped and in use. Evidence: cd1c1e6 (main, 2026-12-08) Inbox board asks: tools/nest/src/screens/InboxBoards.tsx, Inbox.boards.test.tsx; a346406 (branch inbox-board-pick) closes item+req_082 and updates runbooks/ask-the-owner.md. Gaps noted: doc still Ready on main; close commit a346406 not merged to main (lives on worktree branch inbox-board-pick); ACs not individually re-verified
 
 # Audit 2026-12-08 (reopened)
 - Closed by mistake in the audit. A first build sits unmerged on branch `inbox-board-pick` (2026-12-07). A second build landed on main (cd1c1e6) and a live hub session is still reworking it after owner feedback. That session closes it.
+
+# Close 2026-12-16 (R1 landing)
+- Owner OK 2026-12-16 (ask 20261216-091325-573259): close on the build on main, AC rewritten to the approved design.
+- Built on main: cd1c1e6 (InboxBoards.tsx), then item_392 (card select, comment per board, Approve and send) and item_393. `runbooks/ask-the-owner.md` describes the flow.
+- The first build on branch `inbox-board-pick` was never merged and is deleted.
