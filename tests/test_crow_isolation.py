@@ -134,6 +134,7 @@ def args(**kw):
 
 def test_dispatch_refusals(tmp_path, monkeypatch):
     monkeypatch.setattr(crow_lib, "provider_of", lambda acct, status=None: "claude")
+    monkeypatch.setattr(shutil, "which", lambda tool, path=None: f"/usr/bin/{tool}")  # CI hosts lack bwrap, pasta, nft
     monkeypatch.setattr(cr, "ledger", lambda: [{"run_id": "abc123", "isolated": False}])
     assert "unisolated run" in cr.isolation_refusal(args(continue_run="abc"), "a", "/x", [])
     assert "--cwd" in cr.isolation_refusal(args(), "a", "/x", [])
