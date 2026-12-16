@@ -24,7 +24,7 @@ while IFS= read -r line; do
   echo '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"Sir"}}}'
   echo '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"mcp__core__mission_new","input":{"kind":"review","project":"api"}}]}}'
   echo '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"{\"mission_id\":\"20261118-review-api-412\",\"inbox\":true}"}]}}'
-  echo "{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"re: $1 $text\"}]}}"
+  printf '%s\n' "{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"re: $1 $text\"}]}}"
   echo '{"type":"result","subtype":"success","session_id":"S-'"$1"'"}'
 done
 `

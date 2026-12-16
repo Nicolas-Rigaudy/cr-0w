@@ -243,7 +243,8 @@ def instruction_gaps(path):
             if n.lower() in ("claude.md", "claude.local.md") and rel not in LOADED:
                 want = "CLAUDE.local.md" if n.lower() == "claude.local.md" else "CLAUDE.md"
                 gaps.append(f"{rel} is not loaded (Claude reads {want} only)")
-    if not any((root / f).is_file() for f in LOADED):
+    # Exact names: a case-insensitive disk (macOS) would match claude.md for CLAUDE.md.
+    if not any((root / f).is_file() and Path(f).name in os.listdir((root / f).parent) for f in LOADED):
         gaps.append("no CLAUDE.md" + (" (AGENTS.md only)" if (root / "AGENTS.md").is_file() else ""))
     return gaps
 
