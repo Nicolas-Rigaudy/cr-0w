@@ -237,6 +237,13 @@ func Build(in Input) []contract.WorkItem {
 				it.State, it.Why = "done", "idle 4h+, still open"
 			}
 		}
+		// A live session or run stopped by a usage limit sleeps until its reset, never moves (item_439).
+		if str(a, "state") == "limit" {
+			it.State, it.Why = "sleeping", "usage limit"
+			if r, ok := a["reset_at"].(float64); ok && r > 0 {
+				it.ResetsAt = time.Unix(int64(r), 0).UTC().Format(time.RFC3339)
+			}
+		}
 		// A session that posted a crow ask waits on the owner even when idle at its prompt.
 		if kind == contract.WorkSession && it.State != "needs" {
 			if t, ok := in.asking(str(a, "pid")); ok {
