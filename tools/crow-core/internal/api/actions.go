@@ -62,6 +62,7 @@ type Cancel struct {
 func (s *Server) routeActions(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/missions", s.dispatch)
 	mux.HandleFunc("POST /api/missions/{id}/answer", s.answer)
+	mux.HandleFunc("POST /api/missions/{id}/reply", s.reply)
 	mux.HandleFunc("POST /api/missions/{id}/stop", s.stop)
 	mux.HandleFunc("POST /api/missions/{id}/note", s.note)
 	mux.HandleFunc("POST /api/missions/{id}/cancel", s.cancel)
@@ -226,6 +227,34 @@ func (s *Server) answer(w http.ResponseWriter, r *http.Request) {
 			return nil, err
 		}
 		return env.InboxReply(it.ID, rep)
+	})
+}
+
+// ReplyBody is the body of POST /api/missions/{id}/reply (item_461): the owner answers a
+// done, failed or parked mission that has no open row. Words are points, one per
+// question; Text follows them. Version is the mission version the owner saw (0 skips
+// the check: a mission whose first report did not parse has none).
+type ReplyBody struct {
+	Text    string   `json:"text,omitempty"`
+	Words   []string `json:"words,omitempty"`
+	Version int      `json:"version"`
+}
+
+func (s *Server) reply(w http.ResponseWriter, r *http.Request) {
+	var b ReplyBody
+	if !decode(w, r, &b, false) {
+		return
+	}
+	words := append([]string{}, b.Words...)
+	if b.Text != "" {
+		words = append(words, b.Text)
+	}
+	id := r.PathValue("id")
+	s.act(w, http.StatusOK, func(env mission.Env) (any, error) {
+		if err := exact(env, id); err != nil {
+			return nil, err
+		}
+		return env.ReplyOpen(id, words, Surface, b.Version)
 	})
 }
 

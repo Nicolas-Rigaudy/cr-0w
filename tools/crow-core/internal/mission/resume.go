@@ -66,7 +66,7 @@ func (env Env) resume(r Runner, m contract.Mission, k *contract.Kind, cold, over
 	mode, fellBack := ResumeCold, ""
 	var s Started
 	if !cold {
-		retry, err := env.lastResponsesMiss(m.ID)
+		retry, err := env.lastRetry(m.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -119,13 +119,17 @@ func (env Env) resume(r Runner, m contract.Mission, k *contract.Kind, cold, over
 
 // writeResumeNote writes the prompt of a continued run: every answer given since version
 // last, quoted, the questions of the previous version that each need a response, and the
-// version to write next. retry is the coverage error of a version core sent back, or "".
-// It names no path: the answers are inline.
-func writeResumeNote(dir, id string, last, next int, answers []brief.Answer, retry string, notes []string) (string, error) {
+// version to write next. retry is the incident of a version core sent back (missing
+// responses, or a block that did not parse), or empty. It names no path: the answers are
+// inline.
+func writeResumeNote(dir, id string, last, next int, answers []brief.Answer, retry retry, notes []string) (string, error) {
 	var b strings.Builder
 	b.WriteString("# Resume\n\n")
-	if retry != "" {
-		fmt.Fprintf(&b, "core rejected your last file: %s. Write it again with a response for each ref named below.\n\n", retry)
+	switch retry.Cause {
+	case ResponsesMiss:
+		fmt.Fprintf(&b, "core rejected your last file: %s. Write it again with a response for each ref named below.\n\n", retry.Detail)
+	case ReportParse:
+		fmt.Fprintf(&b, "core could not read your last file: %s. Write the next version with a valid crow block and run `%s` on it before you end.\n\n", retry.Detail, brief.CheckCommand)
 	}
 	b.WriteString("The owner answered. Read the answers below, then continue the mission from the brief you already have.\n")
 	n := 0

@@ -293,6 +293,14 @@ func Coverage(dir, id string, n int, cb *contract.CrowBlock) error {
 // responses missed a ref.
 const ResponsesMiss = "responses_miss"
 
+// ReportParse is the incident of a version file whose crow block does not parse; the
+// mission waits for the owner with the file kept. ContractSlip names the shapes a parse
+// fixed in a block that did decode (contract.ParseCrowBlockWarn).
+const (
+	ReportParse  = "report_parse"
+	ContractSlip = "contract_slip"
+)
+
 // responsesMissed reports whether core already sent version n of mission id back for
 // missing responses.
 func (env Env) responsesMissed(id string, n int) (bool, error) {
@@ -308,12 +316,24 @@ func (env Env) responsesMissed(id string, n int) (bool, error) {
 
 // lastResponsesMiss is the responses_miss detail of the last run of mission id, or "".
 func (env Env) lastResponsesMiss(id string) (string, error) {
-	last := ""
+	r, err := env.lastRetry(id)
+	if r.Cause != ResponsesMiss {
+		return "", err
+	}
+	return r.Detail, err
+}
+
+// retry is the incident of the last run a resume must tell the run about: a version
+// core sent back for missing responses, or one that did not parse.
+type retry struct{ Cause, Detail string }
+
+func (env Env) lastRetry(id string) (retry, error) {
+	var last retry
 	err := env.eachIncident(id, func(c, detail string) {
-		if c == ResponsesMiss {
-			last = detail
+		if c == ResponsesMiss || c == ReportParse {
+			last = retry{c, detail}
 		}
-	}, func() { last = "" })
+	}, func() { last = retry{} })
 	return last, err
 }
 

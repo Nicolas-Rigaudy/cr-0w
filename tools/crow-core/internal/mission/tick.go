@@ -362,7 +362,27 @@ func (env Env) finish(r Runner, m contract.Mission) (line *TickLine, live bool, 
 		return out, false, move("waiting", "parked: questions")
 	}
 
-	file, cb, why := versionFile(dir, m.ID, run.Version)
+	vr := readVersion(dir, m.ID, run.Version)
+	file, cb, why := vr.File, vr.Block, vr.Why
+	if cb != nil && len(vr.Slips) > 0 {
+		if err := incident(ContractSlip, file+": "+strings.Join(vr.Slips, "; ")); err != nil {
+			return nil, false, err
+		}
+	}
+	if cb == nil && len(vr.Bad) > 0 {
+		// A report that does not parse is still the run's work: park it with the error
+		// and its files, so the owner can read it and answer (item_461).
+		detail := fmt.Sprintf("%s did not parse: %s. Files: %s", strings.Join(vr.Bad, ", "), why,
+			strings.Join(missionFiles(dir), ", "))
+		if err := endRun(); err != nil {
+			return nil, false, err
+		}
+		if err := incident(ReportParse, detail); err != nil {
+			return nil, false, err
+		}
+		out.State, out.Detail = "waiting", detail
+		return out, false, move("waiting", "parked: report did not parse")
+	}
 	if cb != nil {
 		if err := Coverage(dir, m.ID, run.Version, cb); err != nil {
 			miss := file + ": " + err.Error()
@@ -432,6 +452,21 @@ func exitText(p *int) string {
 // versionFile finds the plan, report or mockup file of version n in dir and checks its
 // crow block names the mission and the version. It returns why when none is valid.
 func versionFile(dir, id string, n int) (string, *contract.CrowBlock, string) {
+	v := readVersion(dir, id, n)
+	return v.File, v.Block, v.Why
+}
+
+// versionRead is what readVersion found for one version.
+type versionRead struct {
+	File  string              // the valid version file, or ""
+	Block *contract.CrowBlock // its block, or nil
+	Slips []string            // shapes the parse fixed (contract.ParseCrowBlockWarn)
+	Why   string              // why no file is valid
+	Bad   []string            // version files present that did not parse
+}
+
+func readVersion(dir, id string, n int) versionRead {
+	var v versionRead
 	var why []string
 	for _, src := range []string{"report", "plan", "mockup"} {
 		name := fmt.Sprintf("%s.v%d.md", src, n)
@@ -443,20 +478,45 @@ func versionFile(dir, id string, n int) (string, *contract.CrowBlock, string) {
 			why = append(why, name+": "+err.Error())
 			continue
 		}
-		cb, err := contract.ParseCrowBlock(b)
+		cb, slips, err := contract.ParseCrowBlockWarn(b)
 		switch {
 		case err != nil:
 			why = append(why, name+": "+err.Error())
+			v.Bad = append(v.Bad, name)
 		case cb.Mission != id:
 			why = append(why, fmt.Sprintf("%s: crow block names mission %s", name, cb.Mission))
 		case cb.Version != n:
 			why = append(why, fmt.Sprintf("%s: crow block says version %d", name, cb.Version))
 		default:
-			return name, cb, ""
+			v.File, v.Block, v.Slips, v.Bad = name, cb, slips, nil
+			return v
 		}
 	}
 	if len(why) == 0 {
-		return "", nil, fmt.Sprintf("no plan, report or mockup v%d", n)
+		v.Why = fmt.Sprintf("no plan, report or mockup v%d", n)
+	} else {
+		v.Why = strings.Join(why, "; ")
 	}
-	return "", nil, strings.Join(why, "; ")
+	return v
+}
+
+// missionFiles lists the version files and outbox files of a mission folder, for an
+// incident that keeps the work in view.
+func missionFiles(dir string) []string {
+	var out []string
+	if es, err := os.ReadDir(dir); err == nil {
+		for _, e := range es {
+			if _, _, ok := strings.Cut(e.Name(), ".v"); ok && strings.HasSuffix(e.Name(), ".md") && !e.IsDir() {
+				out = append(out, e.Name())
+			}
+		}
+	}
+	if es, err := os.ReadDir(filepath.Join(dir, "outbox")); err == nil {
+		for _, e := range es {
+			if !e.IsDir() {
+				out = append(out, "outbox/"+e.Name())
+			}
+		}
+	}
+	return out
 }
