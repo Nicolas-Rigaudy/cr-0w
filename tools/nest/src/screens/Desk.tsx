@@ -538,7 +538,7 @@ function Forms({ d }: { d: D }) {
 // Reads the session transcript while a Tell it send is open, then reports delivered or
 // not delivered and unmounts, which ends the reads.
 function Watch({ p, onDone }: { p: Pending; onDone: (s: Delivery) => void }) {
-  const conv = useConversation({ pid: p.pid })
+  const conv = useConversation({ pid: p.pid }, true)
   const s = deliveryOf(p, conv.entries, useDeliveryClock([p]))
   const done = useRef(onDone)
   done.current = onDone

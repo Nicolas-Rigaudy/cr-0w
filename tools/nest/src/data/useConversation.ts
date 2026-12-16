@@ -4,8 +4,13 @@ import { useSource } from './useData'
 
 // The chat of one target (item_177): the last 50 entries, then a read every few seconds
 // from the cursor that appends what came after. A reset reloads the tail. "Earlier"
-// pages back with the before cursor. Hidden pages stop reading.
+// pages back with the before cursor. Hidden pages stop reading. While the session works
+// or waits on the owner (fast) the reads come every second, as the terminal view does
+// (item_332); an idle chat keeps the slow pace.
 export const CHAT_POLL = 3000
+export const CHAT_FAST = 1000
+
+export const chatDelay = (fast: boolean) => (fast ? CHAT_FAST : CHAT_POLL)
 
 export interface ConversationView {
   entries: Entry[]
@@ -17,7 +22,7 @@ export interface ConversationView {
   refresh: () => Promise<void>
 }
 
-export function useConversation(target: ChatTarget): ConversationView {
+export function useConversation(target: ChatTarget, fast = false): ConversationView {
   const src = useSource()
   const key = 'pid' in target ? `p${target.pid}` : `m${target.mission}`
   const [entries, setEntries] = useState<Entry[]>([])
@@ -28,6 +33,9 @@ export function useConversation(target: ChatTarget): ConversationView {
   const st = useRef({ next: '', before: '', key: '', busy: false })
   const tgt = useRef(target)
   tgt.current = target
+  const pace = useRef(fast)
+  pace.current = fast
+  const kick = useRef<() => void>(() => {})
 
   const read = useCallback(async () => {
     const s = st.current
@@ -87,9 +95,13 @@ export function useConversation(target: ChatTarget): ConversationView {
     st.current = { next: '', before: '', key, busy: false }
     setEntries([]); setError(''); setLoading(true); setMore(false)
     void read()
-    let timer: ReturnType<typeof setInterval> | undefined
-    const start = () => { timer ??= setInterval(read, CHAT_POLL) }
-    const stop = () => { clearInterval(timer); timer = undefined }
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let on = false
+    const tick = () => { timer = undefined; void read(); if (on) timer = setTimeout(tick, chatDelay(pace.current)) }
+    const start = () => { on = true; timer ??= setTimeout(tick, chatDelay(pace.current)) }
+    const stop = () => { on = false; clearTimeout(timer); timer = undefined }
+    // A switch to fast reads now and keeps the fast pace from there.
+    kick.current = () => { if (!on) return; clearTimeout(timer); timer = undefined; tick() }
     const onVis = () => {
       if (document.visibilityState === 'hidden') return stop()
       void read()
@@ -99,10 +111,13 @@ export function useConversation(target: ChatTarget): ConversationView {
     if (src.poll) document.addEventListener('visibilitychange', onVis)
     return () => {
       st.current.key = ''
+      kick.current = () => {}
       stop()
       document.removeEventListener('visibilitychange', onVis)
     }
   }, [key, read, src])
+
+  useEffect(() => { if (fast) kick.current() }, [fast])
 
   return { entries, account, error, loading, more, earlier, refresh: read }
 }
