@@ -98,8 +98,11 @@ def hub(tmp_path):
 def run(hub, script, *args, input=None, env=None):
     home, profiles = hub
     # CROW_LAUNCH_QUEUED: a run drained from the launch queue sets it; a test launch must not inherit it.
+    # CROW_CHILD_*, CROW_PARENT, CROW_BUTLER_*: set in a session core or butler started; tests set their own.
     e = {k: v for k, v in os.environ.items() if k not in ("CROW_ACCOUNT", "CROW_SESSION_ACCOUNT", "CROW_TERMINAL", "TMUX",
-                                                       "INVOCATION_ID", "CROW_LAUNCH_QUEUED")}
+                                                       "INVOCATION_ID", "CROW_LAUNCH_QUEUED", "CROW_CHILD_ID",
+                                                       "CROW_CHILD_PARENT", "CROW_CHILD_END", "CROW_PARENT",
+                                                       "CROW_BUTLER_CONV", "CROW_BUTLER_TURN")}
     # The core is a fake by default: no test reaches a real `crow mission` (fixtures/fake_core.py).
     # CROW_CDX_HOME: crow-handoff-guard locks there, never in the real ~/.cdx (item_450)
     e.update(CROW_HOME=str(home), CDX_PROFILES=str(profiles), CROW_CDX_HOME=str(home / ".cdx"),
