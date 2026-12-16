@@ -85,8 +85,9 @@ def state_file(home=None):
     return Path(crow_lib.machine_dir(home)) / "threads-reconcile.json"
 
 
-def run_reconcile(path, apply=False, home=None, repos=None, mr_state=None, log=None):
-    """Reconcile the note at `path`. With apply: write it, log each drop, record the result for the brief."""
+def run_reconcile(path, apply=False, home=None, repos=None, mr_state=None, log=None, at=None):
+    """Reconcile the note at `path`. With apply: write it, log each drop, record the result for the brief.
+    at: the stamp to record (daily passes its day, so the once-a-day check reads the same day back)."""
     path = Path(path)
     body, dropped, proposed = reconcile(path.read_text(), repos or repos_of(home), mr_state)
     if apply:
@@ -98,7 +99,7 @@ def run_reconcile(path, apply=False, home=None, repos=None, mr_state=None, log=N
             (log or (lambda t: subprocess.run([str(Path(__file__).resolve().parent / "crow-log"), t], check=False)))(msg)
         sf = state_file(home)
         sf.parent.mkdir(parents=True, exist_ok=True)
-        sf.write_text(json.dumps({"at": datetime.now().isoformat(timespec="seconds"),
+        sf.write_text(json.dumps({"at": at or datetime.now().isoformat(timespec="seconds"),
                                   "dropped": [ln for ln, _ in dropped],
                                   "proposed": [ln for ln, _ in proposed]}, ensure_ascii=False))
     return dropped, proposed
@@ -116,7 +117,8 @@ def daily(home=None, today=None, **kw):
     path = Path(crow_lib.crow_path("threads", home=home))
     if not path.exists():
         return None
-    dropped, _ = run_reconcile(path, True, home, **kw)
+    stamp = datetime.now().isoformat(timespec="seconds")
+    dropped, _ = run_reconcile(path, True, home, at=stamp if stamp.startswith(today) else today, **kw)
     return len(dropped)
 
 
