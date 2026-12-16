@@ -6,6 +6,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -14,7 +15,7 @@ import (
 )
 
 func TestMCPLoop(t *testing.T) {
-	sock := filepath.Join(t.TempDir(), "core.sock")
+	sock := testSock(t, "core.sock")
 	l, err := net.Listen("unix", sock)
 	if err != nil {
 		t.Fatal(err)
@@ -80,7 +81,7 @@ func TestMCPLoop(t *testing.T) {
 }
 
 func TestPermissionPrompt(t *testing.T) {
-	sock := filepath.Join(t.TempDir(), "core.sock")
+	sock := testSock(t, "core.sock")
 	l, err := net.Listen("unix", sock)
 	if err != nil {
 		t.Fatal(err)
@@ -113,14 +114,14 @@ func TestPermissionPrompt(t *testing.T) {
 	if got := permissionPrompt(c, "", in("ls")); !strings.Contains(got, `"behavior":"deny"`) {
 		t.Fatalf("no conv %s", got)
 	}
-	if got := permissionPrompt(newCoreClient(filepath.Join(t.TempDir(), "none.sock")), "main", in("ls")); !strings.Contains(got, "could not ask the owner") {
+	if got := permissionPrompt(newCoreClient(testSock(t, "none.sock")), "main", in("ls")); !strings.Contains(got, "could not ask the owner") {
 		t.Fatalf("core down %s", got)
 	}
 }
 
 // item_449: session_new names butler (or the supervisor) as the parent and passes the end state.
 func TestSessionNewParent(t *testing.T) {
-	sock := filepath.Join(t.TempDir(), "core.sock")
+	sock := testSock(t, "core.sock")
 	l, err := net.Listen("unix", sock)
 	if err != nil {
 		t.Fatal(err)
@@ -155,4 +156,16 @@ func TestSessionNewParent(t *testing.T) {
 	if _, ok := body["end_state"]; ok {
 		t.Fatalf("empty end state sent %v", body)
 	}
+}
+
+// testSock returns a socket path short enough for macOS (104 bytes):
+// t.TempDir embeds the test name and overflows it.
+func testSock(t *testing.T, name string) string {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "cc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(dir) })
+	return filepath.Join(dir, name)
 }

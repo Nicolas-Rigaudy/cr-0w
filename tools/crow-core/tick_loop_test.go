@@ -9,7 +9,6 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -238,7 +237,7 @@ func TestMissionNewRefusesKindsAboveLivePhase(t *testing.T) {
 	}
 
 	srv := api.New(api.Options{Env: env, Owner: func() string { return owner }})
-	sock := filepath.Join(t.TempDir(), "core.sock")
+	sock := testSock(t, "core.sock")
 	ln, err := net.Listen("unix", sock)
 	if err != nil {
 		t.Fatal(err)
