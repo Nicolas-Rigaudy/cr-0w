@@ -39,6 +39,7 @@ One note in the vault crow folder: `Open Threads.md` (`bin/crow-state path threa
 |---|---|
 | `wrap`, `eod` | Write: add, update, move, remove done lines |
 | `brief` | Read: Me first, then Waiting with age in days. Write: answers on today's stale asks through `crow-threads close` / `refresh` |
+| `crow-gather brief` (`live_checks`) | Read: flags Me and Waiting lines that look done (item Done, branch or MR merged) or whose person replied by mail; lists replies to waited-on items and pipelines red since the last brief. Writes only its marker `local/state/brief-checks.json` |
 | `afk` | Read: the Crow section only |
 | `crow-threads reconcile` | Write: drops `## Crow` lines whose work landed (item Done, branch merged, MR merged) and logs each; proposes Me, Waiting and open-item lines. Daily from the supervisor sweep (`crow-supervise tick`); the brief shows the last result (`reconcile`) |
 | `crow-supervise done` | Write: files a child's done report under `## Crow`, task cut to its first sentence, MR state stated honestly |

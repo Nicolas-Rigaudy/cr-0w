@@ -26,6 +26,7 @@ from crow_vault import INBOX, WORK, crow_lines, daily_dir, daily_path, vault_pat
 import yaml  # noqa: E402
 
 BIN = Path(__file__).resolve().parent
+import crow_brief_checks  # noqa: E402
 import crow_lib  # noqa: E402
 import crow_pending  # noqa: E402
 import crow_threads  # noqa: E402
@@ -140,10 +141,13 @@ def threads(state, sections=None, width=None, tags=None):
     return out
 
 
-def pending():
-    """Pending items (crow_pending): counts per source, overdue follow-ups, settled rows to purge."""
+def pending(loaded=None):
+    """Pending items (crow_pending): counts per source, overdue follow-ups, settled rows to purge.
+    loaded: (docs, errors) already read by pending_load, so a brief parses the sources once."""
+    if isinstance(loaded, Exception):
+        return {"error": str(loaded)}
     try:
-        return crow_pending.brief(crow_pending.config(), note("threads"), TODAY)
+        return crow_pending.brief(crow_pending.config(), note("threads"), TODAY, loaded=loaded)
     except (OSError, ValueError, yaml.YAMLError) as exc:
         return {"error": str(exc)}
 
@@ -256,13 +260,51 @@ def mrs():
     data = run([str(BIN / "crow-mrs"), "json", "-f"], as_json=True, timeout=180)
     if not isinstance(data, dict) or "mrs" not in data:
         return data
-    keep = ("project", "ref", "title", "role", "draft", "pipeline", "threads_open", "updated")
+    keep = ("project", "ref", "title", "role", "draft", "pipeline", "failure", "threads_open", "updated")
     out = {"rows": [{k: m.get(k) for k in keep if k in m} for m in data["mrs"]],
-           "branches_without_mr": data.get("branches") or []}
+           "branches_without_mr": data.get("branches") or [],
+           "red_mains": [{k: m.get(k) for k in ("project", "branch", "failure", "url", "at")}
+                         for m in data.get("mains") or [] if m.get("state") == "failed"]}
     bad = {k: v for k, v in (data.get("forges") or {}).items() if v != "ok"}
     if bad:
         out["forge_errors"] = bad
     return out
+
+
+def mailbox(since):
+    """Inbox and sent mail since a date (crow-today mail, read only), or why it was not read."""
+    if not crow_lib.brick_on("mail"):
+        return "mail brick off"
+    data = run([str(BIN / "crow-today"), "mail", since, str(crow_brief_checks.MAIL_LIMIT)], timeout=60, as_json=True)
+    if isinstance(data, dict) and data.get("ok") and isinstance(data.get("mail"), list):
+        return data["mail"]
+    data = data if isinstance(data, dict) else {}
+    reason = data.get("error") or data.get("skipped") or "crow-today mail gave no rows"
+    if isinstance(reason, dict):
+        reason = reason.get("message") or reason.get("error") or json.dumps(reason, ensure_ascii=False)
+    return str(reason)
+
+
+def pending_load():
+    """(docs, errors) of every pending source, read once per brief; the exception when it failed."""
+    try:
+        return crow_pending.load(crow_pending.config(), note("threads"), TODAY)
+    except (OSError, ValueError, yaml.YAMLError) as exc:
+        return exc
+
+
+def live_checks(state, docs, mrs_data, mails, since_brief, apply, mail_start=None):
+    """Threads that look done or got a reply, replies to waited-on mail and new red pipelines (item_399).
+    Never raises: a bug here shows as {"error": ...} and the rest of the brief still gathers."""
+    try:
+        check = None
+        if not OFFLINE and crow_lib.brick_on("forge"):
+            bad = (mrs_data.get("forge_errors") or {}) if isinstance(mrs_data, dict) else {}
+            check = crow_brief_checks.mr_checker(crow_brief_checks.project_index(registry()), skip=set(bad))
+        return crow_brief_checks.live_checks(docs, registry(), mrs_data, mails, state, TODAY, fallback=since_brief,
+                                             check=check, write=apply, mail_start=mail_start)
+    except Exception as exc:  # noqa: BLE001
+        return {"error": f"{type(exc).__name__}: {exc}"}
 
 
 def fit(data, budget):
@@ -331,7 +373,14 @@ def brief(state, vault, apply=True):
     dated = bool(today_md and TODAY.isoformat() in today_md.splitlines()[0])
     since_brief = last_brief(state) or (TODAY - dt.timedelta(1)).isoformat()
     parent = str(ROOT.parent)
+    loaded = pending_load() if not {"live_checks", "pending"} <= OFF else ([], [])
+    docs = [] if "live_checks" in OFF or isinstance(loaded, Exception) else loaded[0]
+    try:
+        mail_from = crow_brief_checks.mail_since(crow_brief_checks.waiting_items(docs, TODAY), since_brief, TODAY)
+    except (KeyError, TypeError, ValueError):
+        mail_from = since_brief
     sources = gather({
+        "_mail": lambda: None if "live_checks" in OFF else mailbox(mail_from),
         "activity": lambda: run([str(BIN / "crow-activity"), "--since", "yesterday"], 9000, 180),
         "notes": lambda: run([str(BIN / "crow-notes"), "--since", "3d"], as_json=True),
         "releases": lambda: run([str(BIN / "crow-releases")], 2500),
@@ -347,14 +396,18 @@ def brief(state, vault, apply=True):
         "retros": lambda: retros(state, since_brief),
         "toolwatch": toolwatch,
     })
+    mails = sources.pop("_mail")
+    checks = lazy("live_checks", lambda: live_checks(state, docs, sources.get("mrs"), mails, since_brief, apply,
+                                                     mail_from))
     return {
         "today_priorities": today_md if dated else None,
         "afk": lazy("afk", lambda: afk(state)),
         "open_threads": lazy("open_threads", lambda: threads(state, {"Me", "Waiting"})),
         "stale_threads": lazy("stale_threads", lambda: crow_threads.ask_today(note("threads"))),
-        "pending": lazy("pending", pending),
+        "pending": lazy("pending", lambda: pending(loaded)),
         "status": lazy("status", lambda: read(note("status"), 4000)),
         **sources,
+        "live_checks": checks,
         "targets": {"activity_log": "bin/crow-log '[tag] text'"},
     }
 
