@@ -43,7 +43,7 @@ type ext struct {
 func (s *Server) readExt(e *ext) Section {
 	sec := s.extSection(e, true)
 	if e.src.Name == "dispatch" {
-		return s.withPrompts(sec)
+		return s.withPrompts(dedupeAgents(sec))
 	}
 	return sec
 }
