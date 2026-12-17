@@ -1,10 +1,10 @@
 ## item_473_work_scope_for_hub_work_sessions - Hub sessions doing work tasks pick accounts by work scope
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 95%
 > Confidence: 90%
-> Progress: 90%
+> Progress: 100%
 > Complexity: Low
 > Theme: agents
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -66,4 +66,3 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-17T18:29:44.921234+00:00 | cdx | bd41b931d39e4b3b8ea967db85d91251 | item-473-work-scope | succeeded |  |  |
-
