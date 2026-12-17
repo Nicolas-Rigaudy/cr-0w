@@ -60,9 +60,10 @@
   - Picks: an override equal to the registry scope reads `registry`. Only the first non-empty prompt line is checked for a work skill, so long briefs that merely mention one do not flip the scope. Mission scope still sets the mission's default data class (existing behaviour).
   - Left out: the ask-answer relaunch path (item_470 S4 sibling) is not wired; it can pass `--scope` once it exists.
   - Tests: pytest full suite green after the change (16 test doubles needed getattr defaults); `go test ./...` in tools/crow-core green.
+- 2026-12-17 driver pick: a core mission always passes its own scope as `--scope` (mission.go fills it from the project), so the work-skill rule does not apply to missions. A mission that needs work accounts sets `scope: work`. The ask-answer relaunch stays out of S2; a scheduled daily or weekly is refused when no work account has room, which keeps work quota rules strict.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-17T16:56:44.858063+00:00 | cdx | bd41b931d39e4b3b8ea967db85d91251 | item-473-work-scope | running |  |  |
+| 2026-12-17T18:29:44.921234+00:00 | cdx | bd41b931d39e4b3b8ea967db85d91251 | item-473-work-scope | succeeded |  |  |
 
