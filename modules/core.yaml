@@ -16,6 +16,8 @@ scripts:
   - crow_approval.py
   - crow_cdx_launch.py
   - crow-cdx-second
+  - crow_credentials.py
+  - crow-credwatch
   - crow-ctx
   - crow-dealwatch
   - crow-doctor
