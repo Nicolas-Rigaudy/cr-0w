@@ -4,7 +4,7 @@
 > Status: In progress
 > Understanding: 85%
 > Confidence: 75%
-> Progress: 75%
+> Progress: 80
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -53,12 +53,12 @@
 
 # Notes
 - Planned 2026-12-07 from the owner's feedback on Nest speed.
-- 2026-12-17, branch `item-380-vanish-dupes` (not on main yet):
+- 2026-12-17, branch `item-380-vanish-dupes`, merged to main in e4939bde, Nest rebuilt and crow-core restarted:
   - AC1: `ScreenBoundary` from item_464 already keeps the header and tabs and retries. Tests now cover retry (refetch, then clear, also when the refetch fails).
-  - AC2: live Nest posts render errors, uncaught errors and rejections to crow-core `POST /api/client-errors` (`src/data/clientErrors.ts`). Core appends them to `local/state/nest-client-errors.jsonl` (`internal/api/clienterrors.go`). Repeats within 10s are dropped, 20 reports per page load at most, the file stops at 1MB. A report does not mark the owner active.
-  - AC3: `dedupeAgents` (`internal/api/dedupe.go`) keeps one dispatch agent per key: `run_id`, else `session_id`, else `pid`. It runs in `readExt`, the single path for the work feed (Desk, Projects) and `/api/state` (Home). The kept row is the one waiting on the owner, else the newest. Fixture and tests in `dedupe_test.go`. Cause found: crow-runs lists processes, so a conversation resumed while its old process still runs shows under two pids.
+  - AC2: live Nest posts render errors, uncaught errors and rejections to crow-core `POST /api/client-errors` (`src/data/clientErrors.ts`). Core appends them to `local/state/nest-client-errors.jsonl` (`internal/api/clienterrors.go`). Repeats within 10s are dropped, 20 reports per page load at most, past 1MB the file rotates to `.1`. A report does not mark the owner active.
+  - AC3: `dedupeAgents` (`internal/api/dedupe.go`) keeps one dispatch agent per key: `run_id`, else `session_id`, else `pid`. It runs in `readExt` (work feed, Desk, Projects, `/api/state`) after the prompts merge, so a row with a pending prompt wins, and in `opsInput` (Ops, Desk forecast). The kept row is the one waiting on the owner, else the newest. Fixture and tests in `dedupe_test.go`. Cause found: crow-runs lists processes, so a conversation resumed while its old process still runs shows under two pids.
   - Gap: a closed session (`session:<pid>`, from closed.go) and a parked one (`parked:<conversation_id>`) for the same conversation can still both show. WorkItem carries no session id to match them.
-  - AC4 still needs a week of owner use, or reading `local/state/nest-client-errors.jsonl` after the next vanish.
+  - Kept In progress: AC4 still needs a week of owner use (check 2026-12-24), or reading `local/state/nest-client-errors.jsonl` after the next vanish.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
