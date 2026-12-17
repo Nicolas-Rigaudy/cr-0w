@@ -179,3 +179,39 @@ def test_other_turn_keeps_reads(hub, tmp_path, tool, inp):
 
 def test_no_turn_env_keeps_the_settings_decision(hub):
     assert decide(hub, "glab ci retry 4512") is None
+
+
+# item_458: the butler merges a personal repo on the owner's word; work repos stay refused.
+def _merge_hub(hub, tmp_path):
+    home, _ = hub
+    (home / "local" / "projects.yaml").write_text(
+        "projects:\n"
+        f"  - {{name: tool, path: {tmp_path}/tool, scope: personal, remote: me/tool}}\n"
+        f"  - {{name: job, path: {tmp_path}/job, scope: work, remote: corp/job}}\n")
+
+
+@pytest.mark.parametrize("who,command", [("owner", "git -C {t}/tool merge feature"),
+                                         ("owner", "cd {t}/tool.wt/main && git merge --no-ff feature")])
+def test_personal_merge_on_the_owner_turn_is_not_refused(hub, tmp_path, who, command):
+    _merge_hub(hub, tmp_path)
+    assert decide_turn(hub, tmp_path, who, "Bash", {"command": command.format(t=tmp_path)}) in (None, "allow")
+
+
+@pytest.mark.parametrize("who", ["owner", "other"])
+@pytest.mark.parametrize("command", ["git -C {t}/job merge feature", "env HOME=/h glab mr merge 4 -R corp/job",
+                                     "cd {t}/job.wt/x && git merge main"])
+def test_work_merge_is_refused(hub, tmp_path, who, command):
+    _merge_hub(hub, tmp_path)
+    assert decide_turn(hub, tmp_path, who, "Bash", {"command": command.format(t=tmp_path)}) == "deny"
+
+
+def test_personal_merge_on_an_agent_turn_waits_on_the_owner(hub, tmp_path):
+    _merge_hub(hub, tmp_path)
+    assert decide_turn(hub, tmp_path, "other", "Bash", {"command": f"git -C {tmp_path}/tool merge x"}) == "ask"
+
+
+def test_persona_lets_the_butler_merge_personal_repos():
+    from pathlib import Path
+    text = (Path(__file__).resolve().parents[1] / "tools/crow-core/internal/butler/persona.md").read_text()
+    assert "merges are refused" not in text and "You cannot push, merge" not in text
+    assert "merge only a personal repo" in text

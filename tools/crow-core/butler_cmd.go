@@ -207,15 +207,14 @@ func butlerArgs(claude, profile, model, mcpFile, settingsFile, persona, resume, 
 const normalSettingSources = "user,project,local"
 
 // butlerSettings is the --settings layer on top of a normal session's: the core tools, writes
-// to its own notes, the write guard that names the delegate path for a repo file (AC3), and
-// the merges refused. Every other call is decided as in a normal cr-0w session; what would
+// to its own notes and the write guard that names the delegate path for a repo file (AC3). The
+// guard also refuses merges outside personal repos (item_458). Every other call is decided as in a normal cr-0w session; what would
 // prompt there goes to Nest (item_253, item_421).
 func butlerSettings(home, engine, notes string) map[string]any {
 	allow := append([]string{butler.ToolPrefix + "*"}, notesWrites(home, notes)...)
-	deny := []string{"Bash(git merge:*)", "Bash(glab mr merge:*)", "Bash(gh pr merge:*)"}
 	guard := "CROW_HOME=" + shellQuote(home) + " " + shellQuote(filepath.Join(engine, "bin", "crow-butler-guard"))
 	return map[string]any{
-		"permissions": map[string]any{"allow": allow, "deny": deny},
+		"permissions": map[string]any{"allow": allow},
 		"hooks": map[string]any{"PreToolUse": []any{map[string]any{
 			"matcher": "*",
 			"hooks":   []any{map[string]any{"type": "command", "command": guard, "timeout": 10}},

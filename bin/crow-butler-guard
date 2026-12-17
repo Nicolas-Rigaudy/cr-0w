@@ -7,7 +7,9 @@ with the delegate path: a registered repo changes through `crow handoff` or `cro
 
 It also allows forge reads (CI job logs, pipelines, MRs, PRs, `glab api`/`gh api` GET) that its
 settings prefixes cannot express: an `env HOME=<path>` prefix, or an API call that must stay a GET.
-Any other Bash call falls through to the settings and the owner's Allow in Nest.
+Any other Bash call falls through to the settings and the owner's Allow in Nest. A merge in a
+repo that is not personal scope is denied (item_458); a personal merge on the owner's turn is
+decided by the hub guard as in a normal session.
 
 Wired by crow-core in the butler's --settings layer; reads the hook event on stdin.
 """
@@ -299,6 +301,29 @@ def _git_args_sub(args):
     return args[0] if args else ""
 
 
+MERGE = re.compile(r"\bgit\b[^|;&\n]*\smerge(?![\w-])|\bglab\s+mr\s+merge\b|\bgh\s+pr\s+merge\b")
+
+
+def merge_repo(event, home, reg):
+    """The registered project a merge command touches that is not personal scope, else None.
+    Paths come from the session cwd and absolute words in the command; remotes from the registry."""
+    cmd = (event.get("tool_input") or {}).get("command", "")
+    if not MERGE.search(cmd):
+        return None
+    projects = reg.get("projects") or []
+    for p in projects:
+        if p.get("scope") != "personal" and p.get("remote") and p["remote"] in cmd:
+            return p
+    paths = [event.get("cwd") or ""] + [w for w in re.split(r"[\s=:'\"]+", cmd) if w.startswith("/")]
+    for raw in paths:
+        if not raw:
+            continue
+        p = owner(Path(raw).resolve(), reg, home)
+        if p and p.get("scope") != "personal":
+            return p
+    return None
+
+
 # Tools a core or agent turn runs without the owner: reads and the core tools.
 READ_TOOLS = {"Read", "Grep", "Glob", "LS", "TodoWrite", "Task", "Agent", "ToolSearch", "Skill"}
 
@@ -327,6 +352,11 @@ def decide(event):
         why = verdict(event, home, crow_lib.registry(str(home)))
         return ("deny", why) if why else None
     if tool == "Bash":
+        home = Path(crow_lib.data_home()).resolve()
+        work = merge_repo(event, home, crow_lib.registry(str(home)))
+        if work:
+            return "deny", (f"{work['name']} is a {work.get('scope', 'work')}-scope repo: CR-0W never merges there "
+                            f"(CLAUDE.md autonomy). The owner merges it on the forge.")
         got = bash_decision(inp.get("command", ""))
         if owner is None or (got and got[0] == "allow"):
             return got
