@@ -84,6 +84,7 @@
   - AC3: in a live linked session run /wrap. Once the supervisor files it, `crow children` shows the child idle and live (last event "idle at its prompt"), and the mission detail on the Desk still shows Message.
   - AC5: with the session alive, type in the mission detail box. The text shows in the session transcript (`cdx conversation` or the Desk transcript). Stop the session, type again: the box says "Noted for the next run".
   - AC6: a mission with a session and an MR in threads shows one row on the Desk with its session and MR as children, no separate MR in the "MRs need you" line.
+- 2026-12-17 driver: landed on main, Nest rebuilt, core restarted. AC3, AC5, AC6 wait a live check (see notes above); close after it.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
