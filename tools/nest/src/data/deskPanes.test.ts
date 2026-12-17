@@ -3,7 +3,7 @@ import type { Agent, FinishedRun } from './live'
 import type { Mission } from './types'
 import type { OpsQueued } from './ops'
 import { workWhen, type WorkItem } from './work'
-import { agentOf, deskTag, flatOf, itemRef, mrSummaryOf, paneGroups, panesOf, summaryOf, unitOfAgent } from './deskPanes'
+import { agentOf, deskTag, flatOf, itemRef, liveSessionOf, missionMrLinks, mrSummaryOf, paneGroups, panesOf, summaryOf, unitOfAgent } from './deskPanes'
 
 const w = (id: string, state: WorkItem['state'], extra: Partial<WorkItem> = {}): WorkItem => {
   const [kind, ref] = id.split(':') as [WorkItem['kind'], string]
@@ -118,7 +118,8 @@ describe('desk row tags (item_304)', () => {
     expect(t('session:1', 'needs', 'asks AskUserQuestion')).toEqual({ tag: 'ASK', tone: 'n' })
     expect(t('session:1', 'needs', 'asks Bash')).toEqual({ tag: 'BASH', tone: 'n' })
     expect(t('mission:m', 'needs', 'choice')).toEqual({ tag: 'PICK', tone: 'n' })
-    expect(t('mr:1', 'needs', '2 threads open')).toEqual({ tag: 'REVW', tone: 't' })
+    expect(t('mr:1', 'needs', '2 threads open')).toEqual({ tag: 'THRD', tone: 't' })
+    expect(t('mr:1', 'needs', 'review asked')).toEqual({ tag: 'REVW', tone: 't' })
     expect(t('session:1', 'working').tag).toBe('LIVE')
     expect(t('run:a', 'working').tag).toBe('RUN')
     expect(t('parked:c', 'sleeping')).toEqual({ tag: 'HOLD', tone: 'q' })
@@ -156,5 +157,82 @@ describe('needs you MR line (item_312)', () => {
     expect(flatOf(p, false).map((x) => x.id)).toEqual(['mr:!263'])
     expect(deskTag(red)).toEqual({ tag: 'PIPE', tone: 'f' })
     expect(mrSummaryOf(p.needs)?.groups.flatMap((g) => g.links.map((l) => l.ref))).toEqual(['!251'])
+  })
+})
+
+describe('linked missions (item_472)', () => {
+  it('tags a mission by the reason it needs the owner', () => {
+    const t = (why: string) => deskTag(w('mission:m', 'needs', { why }))
+    expect(t('choice')).toEqual({ tag: 'PICK', tone: 'n' })
+    expect(t('approval')).toEqual({ tag: 'APPR', tone: 'n' })
+    expect(t('review')).toEqual({ tag: 'REVW', tone: 'n' })
+    expect(t('needs-input')).toEqual({ tag: 'ASK', tone: 'n' })
+    expect(t('waiting')).toEqual({ tag: 'ASK', tone: 'n' })
+    expect(t('session: asks Bash')).toEqual({ tag: 'BASH', tone: 'n' })
+    expect(t('session: waiting on you')).toEqual({ tag: 'ASK', tone: 'n' })
+    expect(t('run: question: which env?')).toEqual({ tag: 'ASK', tone: 'n' })
+    expect(t('mr: 2 threads open')).toEqual({ tag: 'THRD', tone: 't' })
+    expect(t('mr: review asked')).toEqual({ tag: 'REVW', tone: 't' })
+    expect(t('session: asks you in the Inbox: which env?')).toEqual({ tag: 'ASK', tone: 'n' })
+    expect(deskTag(w('session:1', 'needs', { why: 'asks you in the Inbox: which env?' }))).toEqual({ tag: 'ASK', tone: 'n' })
+  })
+
+  it('keeps a red pipeline MR its own failed row in Needs you', () => {
+    const work = [
+      w('mission:m', 'working', { mission: 'm', why: 'session', source: { section: 'missions', ref: 'm' } }),
+      w('session:7', 'working', { mission: 'm' }),
+      w('mr:275', 'failed', { mission: 'm', title: '!275 fix', why: 'pipeline failed: test', source: { section: 'mrs', ref: '275' } }),
+    ]
+    const p = panesOf(work, [], [])
+    expect(p.needs.map((x) => x.id)).toEqual(['mr:275'])
+    expect(p.moving.map((x) => x.id).sort()).toEqual(['mission:m', 'session:7'])
+    const together = [work[0], work[2]].map((x) => ({ ...x, state: 'failed' as const }))
+    expect(paneGroups(together).map((g) => [g.item.id, g.children.map((c) => c.id)])).toEqual([['mission:m', []], ['mr:275', []]])
+  })
+
+  it('links each MR of a mission to the tab that acts on it', () => {
+    const work = [
+      w('mr:275', 'needs', { mission: 'm', title: '!275 fix', why: '2 threads open' }),
+      w('mr:276', 'needs', { mission: 'm', title: '!276 more', why: 'review asked' }),
+      w('mr:277', 'queued', { mission: 'm', title: '!277 wait', why: 'waiting on review' }),
+      w('mr:9', 'needs', { title: '!9 other', why: '1 thread open' }),
+    ]
+    expect(missionMrLinks('m', work).map((l) => l.href)).toEqual(['/mrs?mr=275&tab=threads', '/mrs?mr=276&tab=review', '/mrs?mr=277&tab=overview'])
+  })
+
+  it('shows a mission, its session and its MR as one row', () => {
+    const work = [
+      w('mission:m', 'working', { mission: 'm', why: 'session', source: { section: 'missions', ref: 'm' } }),
+      w('session:7', 'working', { mission: 'm' }),
+      w('mr:275', 'needs', { mission: 'm', title: '!275 fix', why: '2 threads open', source: { section: 'mrs', ref: '275' } }),
+      w('mr:9', 'needs', { title: '!9 other', why: 'review asked', source: { section: 'mrs', ref: '9' } }),
+    ]
+    const p = panesOf(work, [], [])
+    expect(p.moving.map((x) => x.id).sort()).toEqual(['mission:m', 'mr:275', 'session:7'])
+    expect(p.needs.map((x) => x.id)).toEqual(['mr:9'])
+    expect(paneGroups(p.moving).map((g) => [g.item.id, g.children.map((c) => c.id)])).toEqual([['mission:m', ['mr:275', 'session:7']]])
+    expect(mrSummaryOf(p.needs)?.groups.flatMap((g) => g.links.map((l) => l.ref))).toEqual(['!9'])
+  })
+
+  it('keeps a mission MR out of the needs summary when the mission needs you too', () => {
+    const items = [
+      w('mission:m', 'needs', { why: 'choice', source: { section: 'missions', ref: 'm' } }),
+      w('mr:275', 'needs', { mission: 'm', title: '!275 fix', why: '2 threads open' }),
+    ]
+    expect(mrSummaryOf(items)).toBeNull()
+    expect(paneGroups(items).map((g) => [g.item.id, g.children.map((c) => c.id)])).toEqual([['mission:m', ['mr:275']]])
+  })
+
+  it('finds the live session a mission box tells', () => {
+    const work = [
+      w('session:7', 'idle', { mission: 'm' }),
+      w('session:8', 'needs', { mission: 'm' }),
+      w('session:9', 'working', { mission: 'other' }),
+    ]
+    const agents = [agent(7, 'session', 'idle'), agent(8, 'session', 'waiting'), agent(9, 'session', 'working')]
+    expect(liveSessionOf('m', work, agents)?.pid).toBe(8)
+    expect(liveSessionOf('m', work, agents.filter((a) => a.pid !== 8))?.pid).toBe(7)
+    expect(liveSessionOf('m', work, [])).toBeUndefined()
+    expect(liveSessionOf('x', work, agents)).toBeUndefined()
   })
 })

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { feed, type Snapshot } from '../data/feed'
 import { fixtureSource } from '../data/fixtures'
 import { DataContext } from '../data/useData'
-import { Chat } from './Chat'
+import { Chat, targetOf } from './Chat'
 
 const snapshot = async (src: ReturnType<typeof fixtureSource>): Promise<Snapshot> => {
   const box: { s?: Snapshot } = {}
@@ -43,5 +43,32 @@ describe('mission chat like a session (item_447)', () => {
     expect(h).not.toMatch(/<textarea[^>]*disabled/)
     await src.actions.missionNote(m.id, 'keep the old API')
     expect((globalThis as { nestLastAnswer?: { text: string } }).nestLastAnswer?.text).toBe('keep the old API')
+  })
+})
+
+describe('mission box on a live linked session (item_472)', () => {
+  const linked = async () => {
+    const src = fixtureSource()
+    const s = await snapshot(src)
+    const m = s.missions.find((x) => !['done', 'failed', 'cancelled'].includes(x.state)
+      && !s.inbox.some((r) => r.mission === x.id && r.state === 'open' && r.type !== 'fyi'))!
+    const work = (s.sections.work!.data as Array<Record<string, unknown>>).map((w) => (w.id === 'session:4242' ? { ...w, mission: m.id } : w))
+    const snap: Snapshot = { ...s, missions: s.missions.map((x) => (x.id === m.id ? { ...x, runs: [] } : x)), sections: { ...s.sections, work: { ...s.sections.work!, data: work } } }
+    return { snap, m }
+  }
+
+  it('tells the session and reads its conversation, so a sent turn shows delivered', async () => {
+    const { snap, m } = await linked()
+    const t = targetOf(snap, { mission: m.id })
+    expect(t.agent?.pid).toBe(4242)
+    expect(t.read).toEqual({ pid: 4242 })
+  })
+
+  it('keeps the mission conversation while an Inbox ask is open', async () => {
+    const { snap, m } = await linked()
+    const ask = { ...snap.inbox.find((r) => r.state === 'open' && r.type !== 'fyi')!, mission: m.id }
+    const t = targetOf({ ...snap, inbox: [...snap.inbox, ask] }, { mission: m.id })
+    expect(t.read).toEqual({ mission: m.id })
+    expect(t.agent?.kind).not.toBe('session')
   })
 })
