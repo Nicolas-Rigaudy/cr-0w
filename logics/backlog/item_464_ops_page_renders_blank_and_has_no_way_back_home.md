@@ -1,10 +1,10 @@
 ## item_464_ops_page_renders_blank_and_has_no_way_back_home - Ops page renders blank and has no way back home
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 80%
+> Progress: 100%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -71,4 +71,3 @@
 - The live payloads for today and W51 carry no unparseable time, so the bad value came from a transient feed or the cache. Core sends no bad field today.
 - Fix: every Nest date format goes through `fmt` (`src/format.ts`), which shows a dash for a missing or invalid time. Ops runs `cleanOps` on each load: it drops spans and days that do not parse and blanks a bad queued start.
 - Tests: `src/format.test.ts` feeds `bad`, empty, null and an invalid Date; `Ops.render.test.tsx` renders Ops with a bad span and queue time.
-
