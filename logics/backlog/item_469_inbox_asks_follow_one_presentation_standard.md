@@ -1,10 +1,10 @@
 ## item_469_inbox_asks_follow_one_presentation_standard - Inbox asks follow one presentation standard
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 100%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -69,3 +69,6 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+
+# Closing note
+- Landed 2026-12-17 in 48c1025b. Go, vitest (106 files, 841 tests), pytest and audit:scroll green. Core rebuilt and restarted, Nest rebuilt and live.
