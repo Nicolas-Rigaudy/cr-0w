@@ -1,10 +1,10 @@
 ## item_466_supervisor_filing_check_ignores_generated_files_and_never_repeats_a_message - Supervisor filing check ignores generated files and never repeats a message
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0
+> Progress: 100%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -65,3 +65,5 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 
+# Closing note
+- Landed on main: the filing check skips `filing_ignore` paths, each message goes out once per child state, and texts carry no tag. 59 supervisor tests pass. The real dotfiles checkout now reads clean.
