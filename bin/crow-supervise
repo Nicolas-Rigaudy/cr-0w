@@ -3,8 +3,10 @@
 
   crow-supervise repair --id CHILD             fix hub-side causes in the child's tree, tell it to retry
   crow-supervise answer --id CHILD --text T [--cause C]   send what the hub knows (owner-only grants refused)
-  crow-supervise ask --id CHILD --title T --question Q [--option L ...] [--recommend N]
-                                               one Nest Inbox ask naming the child; the answer goes to it
+  crow-supervise ask --id CHILD --title T --summary S --question Q [--option "label::why" ...] [--recommend N]
+                                               one Nest Inbox ask naming the child; the answer goes to it.
+                                               Standard (runbooks/ask-the-owner.md): a summary always, and a
+                                               choice needs --recommend and a reason on every option
   crow-supervise done --id CHILD               check a done report and file it in Open Threads
   crow-supervise tick                          resume children whose usage window reset (crow-core tick)
   crow-supervise fix-run --id RUN              fix a failed run's hub-side cause (missing worktree, sandbox
@@ -32,6 +34,7 @@ def main(argv):
     ap.add_argument("--cause", default="")
     ap.add_argument("--title", default="")
     ap.add_argument("--question", default="")
+    ap.add_argument("--summary", default="")
     ap.add_argument("--option", action="append", default=[])
     ap.add_argument("--recommend", type=int, default=0)
     a = ap.parse_args(argv)
@@ -55,7 +58,7 @@ def main(argv):
     elif a.cmd == "ask":
         if not (a.title and a.question):
             ap.error("ask needs --title and --question")
-        rc, out = cs.ask(a.id, a.title, a.question, a.option, a.recommend)
+        rc, out = cs.ask(a.id, a.title, a.question, a.option, a.recommend, summary=a.summary)
     else:
         rc, out = cs.done(a.id)
     print(json.dumps(out))

@@ -578,7 +578,7 @@ function Reader({ i, back }: { i: I; back?: () => void }) {
   return (
     <section className="pn read" aria-labelledby="rt" aria-live="polite">
       {back && <button type="button" className="btn back" onClick={back}>← Inbox</button>}
-      <h2 id="rt" className="rt">{l.title}</h2>
+      <h2 id="rt" className="rt">{headOf(p, l, i.opts.q)}</h2>
       <div className="meta">{meta.join(' · ')}</div>
       <Body i={i} />
       <div className="foot">
@@ -592,6 +592,19 @@ function Reader({ i, back }: { i: I; back?: () => void }) {
   )
 }
 
+// The reader heading: a crow ask's full title, never the clipped row text (item_469).
+const headOf = (p: NonNullable<I['picked']>, l: Line, q?: GateQuestion) => (p.kind === 'ask' && isAsk(p.item) && q?.title) || l.title
+
+// A crow ask's context, then its question (item_469): every ask reads the same way.
+export function AskContext({ q }: { q: GateQuestion }) {
+  return <>
+    <h3 className="sh">Context</h3>
+    <div className="body">{q.summary}</div>
+    <h3 className="sh">Question</h3>
+    <div className="body">{q.text}</div>
+  </>
+}
+
 function Body({ i }: { i: I }) {
   const p = i.picked!
   const inner = useMedia(INNER)
@@ -599,14 +612,16 @@ function Body({ i }: { i: I }) {
   if (p.kind === 'prompt') return <PromptBody i={i} why={p.item.why} />
   const r = i.a.item ?? p.item
   const { q, choices } = i.opts
-  if (i.design && i.boards) return <><div className="body">{r.ask}</div><BoardStage key={r.id} r={p.item} d={i.design} q={q} qs={q ? [q] : undefined} pick={i.pick} phone={!inner}
+  if (i.design && i.boards) return <>{q?.summary ? <AskContext q={q} /> : <div className="body">{r.ask}</div>}<BoardStage key={r.id} r={p.item} d={i.design} q={q} qs={q ? [q] : undefined} pick={i.pick} phone={!inner}
     report={docsOf(p.item).length > 0 ? <DocView r={p.item} /> : undefined} /></>
   if (viewerOf(i)) return <ViewerBody key={r.id} r={r} cm={i.docMode ? i.cm : undefined} />
   if (i.design) return <><Stage key={r.id} r={r} d={i.design} on={i.chosen?.id ?? i.design.letters[0]} go={i.setChoice} /><div className="body">{r.ask}</div></>
   return (
     <>
-      <h3 className="sh">Context</h3>
-      <div className="body">{q && q.text !== r.ask ? `${r.ask}\n\n${q.text}` : r.ask}</div>
+      {q?.summary ? <AskContext q={q} /> : <>
+        <h3 className="sh">Context</h3>
+        <div className="body">{q && q.text !== r.ask ? `${r.ask}\n\n${q.text}` : r.ask}</div>
+      </>}
       {i.planMode && <PlanQuestions i={i} />}
       <DocView key={r.id} r={r} cm={i.docMode ? i.cm : undefined} />
       {i.shots && <Figures key={`f:${r.id}`} r={r} />}
@@ -955,7 +970,7 @@ export function AskCardList({ q, choices, s, set, busy }: {
             value={s.notes[c.id] ?? ''} onChange={(e) => { const t = e.target.value; set((x) => ({ ...x, notes: { ...x.notes, [c.id]: t } })) }} />,
         ))}
         {q?.other && card('other', s.other,
-          <><b>{LETTERS[choices.length]}</b><span className="f1">Other</span></>,
+          <><b>{LETTERS[choices.length]}</b><span className="f1">None of these<span className="sm"> say what instead</span></span></>,
           () => set((x) => toggleOther(x, multi)),
           <input className="inote" placeholder="Your answer" aria-label="Other answer" disabled={busy}
             value={s.otherText} onChange={(e) => { const t = e.target.value; set((x) => ({ ...x, otherText: t })) }} />,
@@ -1184,7 +1199,7 @@ function GReader({ i, back }: { i: I; back?: () => void }) {
       <header className="rh">
         {back && <button type="button" className="back" onClick={back}>‹ Inbox</button>}
         {back && pager}
-        <h2 id="rt" className="rt">{l.title}</h2>
+        <h2 id="rt" className="rt">{headOf(p, l, i.opts.q)}</h2>
         {more.length > 0 && (
           <div className="rmore">
             <button type="button" className="btn" aria-label="More actions" aria-expanded={menu} onClick={() => setMenu((x) => !x)}>⋯</button>
@@ -1195,7 +1210,7 @@ function GReader({ i, back }: { i: I; back?: () => void }) {
       {/* item_374 A: no kind tag; project, time and the pager on one quiet line under the title. */}
       <div className="meta">{joined(meta)}{!back && pager}</div>
       {d && i.boards && p.kind === 'ask' ? <>
-        {p.item.ask.trim() !== l.title.trim() && <div className="body">{p.item.ask}</div>}
+        {i.opts.q?.summary ? <AskContext q={i.opts.q} /> : p.item.ask.trim() !== l.title.trim() && <div className="body">{p.item.ask}</div>}
         <BoardStage key={p.item.id} r={p.item} d={d} q={i.opts.q} qs={i.opts.q ? [i.opts.q] : undefined} pick={i.pick} phone={!!back}
           report={docsOf(p.item).length > 0 ? <DocView r={p.item} /> : undefined}
           bar={p.item.state === 'open' && !i.pick.sent && main.length > 0 ? <div className="av-send">

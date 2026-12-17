@@ -2,6 +2,21 @@
 
 For artifact-sized questions or choices that need a long answer. Small questions stay in AskUserQuestion.
 
+## The standard (every ask)
+`crow ask post` refuses an ask that breaks rules 1 to 3. Nest renders the rest the same way for every ask.
+1. Title: 80 characters at most, a plain statement of the decision. The reader shows it whole.
+2. `--summary`: the context the owner reads first. What this is, what was looked at (research,
+   data, renders) and what is at stake. Two to four sentences.
+3. A choice (`--option`) needs `--recommend N` and a reason on every option: `label::why it could
+   be right, and its cost`. The recommended option's reason says why it wins.
+4. Every choice offers "None of these": Nest adds it, with a field for what instead. No `--other` needed.
+5. The question is one line: the decision itself. Background goes in the summary, not the question.
+6. Visual picks: identify the problems on today's screen first (crops, what reads badly and why),
+   then propose options that each fix them. Name the problem in the summary.
+
+Nest shows, for every ask: the full title, Context (summary), Question, the options with their reasons
+and RECOMMENDED, then None of these. Board asks add the image stage and a reason list under the strip.
+
 ## Which tool
 - AskUserQuestion: one short question, three options or fewer, nothing to look at. The Inbox cuts
   long question text, so a list of items to decide goes in a questionnaire doc (doc mode below).
@@ -22,9 +37,10 @@ For artifact-sized questions or choices that need a long answer. Small questions
 
 ## Post and get the answer
 ```bash
-crow ask post --title "Short title" --question "The question" \
-  --option "label::what it changes" --option "label::what it changes" \
-  --recommend 1 [--multi] [--other] [--attach /abs/file ...] --project <project>
+crow ask post --title "Short title" --summary "What this is, what was looked at, what is at stake" \
+  --question "The question" \
+  --option "label::why it could be right" --option "label::why it could be right" \
+  --recommend 1 [--multi] [--attach /abs/file ...] --project <project>
 crow ask wait <id> --timeout 1800   # prints the answer JSON once picked
 ```
 - The ask shows in `crow inbox list` and the Nest Inbox as a row of kind `ask`.
@@ -48,7 +64,7 @@ crow ask wait <id> --timeout 1800   # prints the answer JSON once picked
   controls. It stays readable from Done today and after a reload. A changed answer needs a new ask.
 - Phone: read only. An A-D segment shows one board, a tap zooms, picks happen on the laptop.
 - Export boards at real size (e.g. 2000px wide): zoom shows the file's own pixels.
-- Add `--other` for a "none of these" answer: an extra option without an image would break the image order.
+- "None of these" shows on every board ask: never add an option without an image for it.
 - Mockups use the theme the owner is in (Gundam dark today) and real screen shots, not wireframes.
 - Check: `node scripts/ask-boards-check.mjs <vault out dir>` in `tools/nest` walks the flow on fixtures.
 

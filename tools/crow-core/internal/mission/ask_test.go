@@ -258,13 +258,12 @@ func TestAnswerAskCardsSendsEveryPickAndNote(t *testing.T) {
 // TestAnswerAskCardsChecksTheAsk refuses picks the ask does not allow.
 func TestAnswerAskCardsChecksTheAsk(t *testing.T) {
 	env, _ := askEnv(t, nil)
-	a := postOne(t, env, AskSession{}) // two options, one pick, no Other
+	a := postOne(t, env, AskSession{}) // two options, one pick, no Other flag: "none of these" still allowed (item_469)
 	for name, c := range map[string]AskCards{
 		"empty":     {Note: "just a note"},
 		"range":     {Picks: []AskPick{{Option: 3}}},
 		"twice":     {Picks: []AskPick{{Option: 1}, {Option: 1}}},
 		"multi":     {Picks: []AskPick{{Option: 1}, {Option: 2}}},
-		"other":     {Other: "something else"},
 		"pickOther": {Picks: []AskPick{{Option: 1}}, Other: "x"},
 	} {
 		if _, err := env.AnswerAskCards(a.ID, c, "nest"); !errors.Is(err, ErrInvalid) {
@@ -306,5 +305,28 @@ func TestAsksStampMovesOnEveryAskWrite(t *testing.T) {
 	}
 	if after, _ := env.AsksStamp(); after == before {
 		t.Fatal("answer kept the stamp")
+	}
+}
+
+func TestCheckAskStandard(t *testing.T) {
+	opts := []AskOption{{Label: "A", Description: "keeps the timeline wide"}, {Label: "B", Description: "fits the phone"}}
+	good := AskSpec{Title: "Ops layout", Summary: "Two layouts tried on live data.", Question: "Which one?", Options: opts, Recommend: 1}
+	if err := CheckAskStandard(&good); err != nil || !good.Other {
+		t.Fatalf("good choice: %v, other %v", err, good.Other)
+	}
+	free := AskSpec{Title: "Report", Summary: "The weekly rollup.", Question: "OK to send?"}
+	if err := CheckAskStandard(&free); err != nil || free.Other {
+		t.Fatalf("free text: %v, other %v", err, free.Other)
+	}
+	bad := map[string]AskSpec{
+		"no summary":   {Title: "T", Question: "Q"},
+		"long title":   {Title: strings.Repeat("x", AskTitleMax+1), Summary: "S", Question: "Q"},
+		"no recommend": {Title: "T", Summary: "S", Question: "Q", Options: opts},
+		"no rationale": {Title: "T", Summary: "S", Question: "Q", Recommend: 1, Options: []AskOption{{Label: "A"}, {Label: "B", Description: "d"}}},
+	}
+	for name, s := range bad {
+		if err := CheckAskStandard(&s); err == nil {
+			t.Errorf("%s: want an error", name)
+		}
 	}
 }

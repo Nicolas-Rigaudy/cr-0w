@@ -82,6 +82,7 @@ type AskDelivery struct {
 type Ask struct {
 	ID          string       `json:"id"`
 	Title       string       `json:"title"`
+	Summary     string       `json:"summary,omitempty"` // context the owner reads before the question (item_469)
 	Question    string       `json:"question"`
 	Options     []AskOption  `json:"options"`
 	Recommend   int          `json:"recommend,omitempty"` // 1-based option, 0 for none
@@ -101,6 +102,7 @@ type Ask struct {
 // AskSpec is what `crow ask post` gives.
 type AskSpec struct {
 	Title       string
+	Summary     string
 	Question    string
 	Options     []AskOption
 	Recommend   int
@@ -110,6 +112,34 @@ type AskSpec struct {
 	Project     string
 	Child       string // the answer goes to this child's session
 	Session     AskSession
+}
+
+// AskTitleMax is the longest ask title: it shows whole as the Inbox reader heading.
+const AskTitleMax = 80
+
+// CheckAskStandard holds an ask to the Inbox presentation standard (runbooks/ask-the-owner.md):
+// a title the reader shows whole, a context summary, and for a choice one recommended option
+// and a rationale on every option. A choice always offers "none of these": Other is set.
+func CheckAskStandard(spec *AskSpec) error {
+	if n := len([]rune(strings.TrimSpace(spec.Title))); n > AskTitleMax {
+		return failf(ErrInvalid, "title is %d characters: keep it to %d, put the rest in --summary", n, AskTitleMax)
+	}
+	if strings.TrimSpace(spec.Summary) == "" {
+		return failf(ErrInvalid, "an ask needs --summary: the context the owner reads before answering")
+	}
+	if len(spec.Options) == 0 {
+		return nil
+	}
+	if spec.Recommend < 1 {
+		return failf(ErrInvalid, "a choice needs --recommend N: the option you advise, its reason in that option's text")
+	}
+	for i, o := range spec.Options {
+		if strings.TrimSpace(o.Description) == "" {
+			return failf(ErrInvalid, "option %d %q has no rationale: write \"label::why it could be right\"", i+1, o.Label)
+		}
+	}
+	spec.Other = true
+	return nil
 }
 
 // Deliverer sends text to a live session as the owner's words.
@@ -162,7 +192,7 @@ func (env Env) PostAsk(spec AskSpec) (Ask, error) {
 		}
 	}
 	now := env.Now()
-	a := Ask{ID: newAskID(now), Title: title, Question: q, Options: spec.Options, Recommend: spec.Recommend,
+	a := Ask{ID: newAskID(now), Title: title, Summary: strings.TrimSpace(spec.Summary), Question: q, Options: spec.Options, Recommend: spec.Recommend,
 		Multi: spec.Multi, Other: spec.Other, Attachments: []string{}, Project: spec.Project,
 		Child: strings.TrimSpace(spec.Child), Session: spec.Session, State: "open", Created: now.Format(time.RFC3339)}
 	if a.Options == nil {
@@ -454,7 +484,8 @@ func (env Env) AnswerAskCards(ref string, c AskCards, surface string) (Ask, erro
 		parts = append(parts, part)
 	}
 	if ans.Other != "" {
-		if !a.Other {
+		// Every choice offers "none of these" (item_469), asks posted before the standard too.
+		if !a.Other && len(a.Options) == 0 {
 			return a, failf(ErrInvalid, "ask %s takes no Other answer", a.ID)
 		}
 		parts = append(parts, "Other: "+ans.Other)

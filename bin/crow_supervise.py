@@ -217,13 +217,14 @@ def answer(child_id, text, cause="", state=None, run=subprocess.run):
     return (0 if ok else 1), {"child": child_id, "sent": ok, **({} if ok else {"error": err})}
 
 
-def ask(child_id, title, question, options=(), recommend=0, state=None, run=subprocess.run):
+def ask(child_id, title, question, options=(), recommend=0, state=None, run=subprocess.run, summary=""):
     """One Nest Inbox ask naming the child; the owner's answer goes to the child's session."""
     entry = child(child_id, state)
     if not (entry.get("account") and entry.get("launch_pid")):
         return 1, {"child": child_id, "error": "child has no live launch: the answer would have nowhere to go"}
     crow = [os.environ.get("CROW_BIN", str(Path(crow_lib.ENGINE) / "bin" / "crow")), "ask", "post",
-            "--title", title, "--question", question, "--child", child_id,
+            "--title", title, "--summary", summary or f"Child {child_id} waits on this answer.",
+            "--question", question, "--child", child_id,
             "--session", f"{entry['account']}:{entry['launch_pid']}", "--project", entry.get("project") or ""]
     for o in options:
         crow += ["--option", o]
@@ -343,6 +344,7 @@ def fix_run(run_id, state=None, home=None, run=subprocess.run, report=None):
             return CAPPED_EXIT, out
         crow = [os.environ.get("CROW_BIN", str(Path(crow_lib.ENGINE) / "bin" / "crow")), "ask", "post",
                 "--title", f"Run {rid[:8]} blocked twice",
+                "--summary", f"The supervisor fixed '{cause}' once and the run hit it again.",
                 "--question", (f"{rec.get('label') or rid[:8]} failed twice on {cause}; the fix did not hold. "
                                f"Tell Butler 'relaunch run {rid[:8]}' to try again, or leave it."),
                 "--child", rid, "--project", rec.get("project") or ""]

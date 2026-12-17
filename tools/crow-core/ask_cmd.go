@@ -61,6 +61,7 @@ func askCmd(env mission.Env, args []string, getenv func(string) string, stdout i
 	timeout := fs.Int("timeout", 0, "seconds to wait, 0 waits until answered")
 	title := fs.String("title", "", "short title of the ask")
 	question := fs.String("question", "", "the question")
+	summary := fs.String("summary", "", "context the owner reads first: what this is, what was looked at, what is at stake")
 	recommend := fs.Int("recommend", 0, "recommended option number")
 	multi := fs.Bool("multi", false, "the owner may pick several options")
 	other := fs.Bool("other", false, "the owner may answer outside the options")
@@ -93,7 +94,7 @@ func askCmd(env mission.Env, args []string, getenv func(string) string, stdout i
 		if len(pos) != 0 {
 			return fmt.Errorf("ask post: unexpected argument %q", pos[0])
 		}
-		spec := mission.AskSpec{Title: *title, Question: *question, Recommend: *recommend, Multi: *multi,
+		spec := mission.AskSpec{Title: *title, Summary: *summary, Question: *question, Recommend: *recommend, Multi: *multi,
 			Other: *other, Attachments: attach, Project: *project, Child: *child, Session: askSession(getenv)}
 		if *session != "" {
 			s, err := parseAskSession(*session)
@@ -105,6 +106,9 @@ func askCmd(env mission.Env, args []string, getenv func(string) string, stdout i
 		for _, o := range options {
 			label, desc, _ := strings.Cut(o, "::")
 			spec.Options = append(spec.Options, mission.AskOption{Label: strings.TrimSpace(label), Description: strings.TrimSpace(desc)})
+		}
+		if err := mission.CheckAskStandard(&spec); err != nil {
+			return fmt.Errorf("ask post: %w", err)
 		}
 		a, err := env.PostAsk(spec)
 		if err != nil {
@@ -178,6 +182,9 @@ func askCmd(env mission.Env, args []string, getenv func(string) string, stdout i
 
 func printAsk(w io.Writer, a mission.Ask) {
 	fmt.Fprintf(w, "%s  %s, %s\n", a.ID, a.Title, a.State)
+	if a.Summary != "" {
+		fmt.Fprintf(w, "  summary   %s\n", a.Summary)
+	}
 	fmt.Fprintf(w, "  question  %s\n", a.Question)
 	for i, o := range a.Options {
 		mark := " "

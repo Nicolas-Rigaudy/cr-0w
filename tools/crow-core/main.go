@@ -41,9 +41,10 @@ const usage = `usage: crow-core <command>
   inbox answer <item|prefix> <verb> [words] [--json]
                     answer with a gate verb, or with plain words for a question
   inbox hide <item|prefix> [--json]     drop an open item without answering it
-  ask post --title T --question Q [--option "label::description" ...] [--recommend N]
+  ask post --title T --summary S --question Q [--option "label::rationale" ...] [--recommend N]
            [--multi] [--other] [--attach FILE ...] [--project P] [--json]
-                    put a question in the owner's inbox; the asking cdx session
+                    put a question in the owner's inbox (summary always; a choice needs
+                    --recommend and a rationale per option); the asking cdx session
                     (CDX_SESSION_NAME, CDX_AGENT_PID) gets the answer as the owner's words
   ask wait <id> [--timeout S] [--json]  block until answered, print the answer as JSON
   ask show|cancel <id> [--json]         ask list [--all] [--json]

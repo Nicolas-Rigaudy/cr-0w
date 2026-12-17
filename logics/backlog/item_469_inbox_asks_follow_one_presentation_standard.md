@@ -59,6 +59,12 @@
 # Notes
 - From the owner's answer to the item_465 ask on 2026-12-17.
 - Order: build before the item_465 redo ask is posted.
+- Picks (driver, per prefs, 2026-12-17):
+  - Core keeps the row text clipped at 200 runes; the reader heading reads the ask's own title from `GET /api/asks/{id}`.
+  - Title cap 80 characters, enforced in `crow ask post` with the summary and the option rules (`mission.CheckAskStandard`). `PostAsk` stays lenient for tests and old records.
+  - "None of these" is on for every choice ask, old asks included: core accepts an Other card answer on any ask with options, Nest sets `other` when choices exist. The card label reads "None of these", like the board button.
+  - Board asks keep the stage note and add a reason list under the strip, so every reason and the recommendation read side by side.
+  - Supervisor asks pass a summary (a default naming the child when the agent gives none). The ritual prompt names the standard.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |

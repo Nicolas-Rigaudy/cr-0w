@@ -63,7 +63,7 @@ Classic Outlook `ReplyAll()` inserts the owner's automatic signature. The COM br
 `save` writes `local/state/mail/connector/<stamp>.json` with the HTML, the tool to call and the readback path. A hub session creates the draft with the connector, adds `inline_images` as inline attachments with their `cid`, writes the readback JSON (`draft_id, html, body_text, attachments, is_draft, sent`) and runs `bin/crow-mail-draft check <draft file> --readback <readback>`. `signature: auto` needs a `recipients:` list in the draft file here.
 
 ## Rules
-- Owner review comes first: write the draft as a vault note, post it with `crow ask post --attach <note> --title <subject>` (doc mode, one ask per mail), and save it to the mailbox only after the owner approves it in the Inbox. Never ask the owner to open the note in Obsidian.
+- Owner review comes first: write the draft as a vault note, post it with `crow ask post --attach <note> --title <subject> --summary "<who, why, what it asks>"` (doc mode, one ask per mail), and save it to the mailbox only after the owner approves it in the Inbox. Never ask the owner to open the note in Obsidian.
 - A write whose answer is lost is reported `uncertain: true` and never retried. Look in Drafts before a new attempt.
 - `delete-draft <id>` refuses anything outside the Drafts folder.
 - Proofs land in `local/state/mail/drafts/` (expected values, readback, checks).

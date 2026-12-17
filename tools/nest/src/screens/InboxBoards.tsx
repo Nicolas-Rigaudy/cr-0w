@@ -148,6 +148,13 @@ export function BoardStage({ r, d, q, qs, pick, phone, report, bar }: {
             )
           })}
         </div>
+        {/* Why each option could be right, side by side with the recommendation (item_469). */}
+        {d.letters.some((l) => d.note(l)) && <ol className="av-why" aria-label="Why each option">
+          {d.letters.map((l) => <li key={l} className={l === at ? 'at' : ''}>
+            <b className="bl">{l}</b><span className="f1"><b>{d.label(l) ?? `Option ${l}`}</b>{d.note(l) && <span className="sm"> {d.note(l)}</span>}</span>
+            {l === d.recommend && <span className="btag rec">RECOMMENDED</span>}
+          </li>)}
+        </ol>}
         {pick?.err && <div className="err" role="alert">{pick.err}</div>}
       </>}
       {(bar || (can && questions && (q?.other || d.choice?.(at)))) && (

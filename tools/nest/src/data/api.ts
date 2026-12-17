@@ -267,7 +267,9 @@ export function apiSource(base = '/api', get: Fetch = (i, init) => fetch(i, init
       const res = await get(`${base}/asks/${encodeURIComponent(ask)}`, { cache: 'no-store' })
       if (!res.ok) return undefined
       const v = (await res.json()) as { question?: GateQuestion; ask?: CoreAsk }
-      return v.question && { ...v.question, multi: !!v.ask?.multi, other: !!v.ask?.other, answer: gateAnswerOf(v.ask), state: v.ask?.state }
+      // Every choice offers "none of these" (item_469), asks posted before the standard too.
+      return v.question && { ...v.question, multi: !!v.ask?.multi, other: !!v.ask?.other || !!v.question.choices?.length,
+        answer: gateAnswerOf(v.ask), state: v.ask?.state, title: v.ask?.title, summary: v.ask?.summary }
     },
     async decisionQuestion(d) {
       const res = await get(`${base}/decisions/${encodeURIComponent(d)}`, { cache: 'no-store' })

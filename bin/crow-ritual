@@ -35,7 +35,7 @@ PREPARED = ("Prepared run from a timer: read only. Do not write or edit any file
             "A source you cannot reach (Confluence, Jira, mail, Teams) goes on one `Missing:` line.")
 WRITING = ("Prepared run from a timer, no owner present. Do every step the skill lists, renders and the Inbox ask included: no owner present is no reason to skip one. Write files only under: {dirs}. Run each allowed command alone with absolute paths (no `cd ... &&`). Do not send mail, post on "
            "Teams, edit Confluence, commit or push. Do not ask questions in the chat and do not wait for an answer: "
-           "the one question allowed is a `crow ask post` (Inbox), then end the run without `crow ask wait`. "
+           "the one question allowed is a `crow ask post` (Inbox) with a `--summary`, and for a choice `--recommend` plus a reason on every option (`label::why`), then end the run without `crow ask wait`. "
            "A source you cannot reach (Confluence, Jira, mail, Teams) goes on one `Missing:` line. Return a short "
            "summary as your final message, in Markdown, starting with a `# ` title line.")
 ASK = ["crow ask post", "bin/crow ask post", os.path.join(BIN, "crow") + " ask post"]

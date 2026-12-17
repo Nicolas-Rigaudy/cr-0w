@@ -33,7 +33,11 @@
 .av-nav.prev { left: 8px; }
 .av-nav.next { right: 8px; }
 .av-cap { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 16px); display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: var(--panel-solid); border: 1px solid var(--line); }
-.av-cap .bt { flex: 0 1 auto; }
+.av-cap .bt { flex: 0 1 auto; white-space: normal; overflow-wrap: anywhere; }
+.av-why { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.av-why li { display: flex; gap: 8px; align-items: baseline; font-size: 13px; }
+.av-why li.at .f1 > b { color: var(--fg); }
+.av-why .f1 { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .av-n { flex: none; font-size: 12px; color: var(--sub); }
 .av-note { margin-top: -4px; }
 
