@@ -142,6 +142,15 @@ type InboxItem struct {
 	Compare *Compare `json:"compare,omitempty"`
 	// Followup is set on a follow-up row (item_238): who it waits on, the due date, the source line.
 	Followup *Followup `json:"followup,omitempty"`
+	// Session is the asking session of an ask row (item_470): Nest matches it to a live agent
+	// (account and launcher pid) for the hot or cold mark.
+	Session *InboxSession `json:"session,omitempty"`
+}
+
+// InboxSession is the cdx account and launcher pid of an asking session.
+type InboxSession struct {
+	Account string `json:"account"`
+	Pid     int    `json:"pid"`
 }
 
 // Followup is what a follow-up row waits on, read from a pending source line.

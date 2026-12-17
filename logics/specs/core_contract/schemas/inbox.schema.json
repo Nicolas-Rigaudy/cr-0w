@@ -42,6 +42,15 @@
           }}}
       }
     },
+    "session": {
+      "type": "object", "additionalProperties": false,
+      "description": "Set on an ask row (item_470): the asking session, matched to a live agent for the hot or cold mark.",
+      "required": ["account", "pid"],
+      "properties": {
+        "account": {"type": "string"},
+        "pid": {"type": "integer", "minimum": 1, "description": "cdx launcher pid of the session."}
+      }
+    },
     "followup": {
       "type": "object", "additionalProperties": false,
       "description": "Set on a followup row (item_238): a waiting item of crow-pending inbox, shown under Waiting on others.",

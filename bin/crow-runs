@@ -1234,6 +1234,46 @@ def open_background(lines):
     return len([t for t in dict.fromkeys(started) if t not in ended])
 
 
+CACHE_1H_WRITE, CACHE_5M_WRITE = 2.0, 1.25  # cache write price over input (Anthropic list prices)
+_usage_mod = None
+
+
+def input_price(model):
+    """USD per million input tokens for model, from crow-usage's price table (cdx's own plus extras); None when unknown."""
+    global _usage_mod
+    if not model:
+        return None
+    if _usage_mod is None:
+        try:
+            import importlib.machinery, importlib.util
+            loader = importlib.machinery.SourceFileLoader("crow_usage_lib", os.path.join(os.path.dirname(os.path.realpath(__file__)), "crow-usage"))
+            spec = importlib.util.spec_from_loader("crow_usage_lib", loader)
+            _usage_mod = importlib.util.module_from_spec(spec)
+            loader.exec_module(_usage_mod)
+        except Exception:  # noqa: BLE001  a broken price table leaves the cost out, never the row
+            _usage_mod = False
+    if not _usage_mod:
+        return None
+    try:
+        return (_usage_mod.all_prices().get(model) or {}).get("input")
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def cache_view(context_tokens, idle_s, one_hour, model, price=input_price):
+    """Prompt cache state of a session (item_470): hot while the last turn's cache lives, the seconds
+    until it cools, and the cost to resume cold (the whole context written to cache again).
+    TTL follows crow-ctx: 1h when the newest cache write was 1h, else 5 min; CROW_CACHE_TTL_MIN overrides."""
+    if not context_tokens:
+        return None
+    ttl = int(os.environ["CROW_CACHE_TTL_MIN"]) * 60 if os.environ.get("CROW_CACHE_TTL_MIN") else (3600 if one_hour is not False else 300)
+    cold_in = max(0, int(ttl - idle_s))
+    per_m = price(model)
+    write = CACHE_1H_WRITE if ttl > 300 else CACHE_5M_WRITE
+    cost = round(context_tokens * per_m * write / 1_000_000, 2) if per_m else None
+    return {"hot": cold_in > 0, "ttl_s": ttl, "cold_in_s": cold_in, "context_tokens": context_tokens, "resume_usd": cost}
+
+
 def read_transcript(path):
     """Last action, whether it ended on plain text (= waiting on the user), context size."""
     info = {"last_action": None, "last_tool": None, "ends_on_text": False, "context_tokens": None, "subagents_active": 0,
@@ -1270,6 +1310,10 @@ def read_transcript(path):
             if info["context_tokens"] is None and msg.get("usage"):
                 u = msg["usage"]
                 info["context_tokens"] = sum(u.get(k) or 0 for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"))
+                info["model"] = msg.get("model")
+            cc = (msg.get("usage") or {}).get("cache_creation") or {}
+            if info.get("cache_1h") is None and not e.get("isSidechain") and (cc.get("ephemeral_1h_input_tokens") or cc.get("ephemeral_5m_input_tokens")):
+                info["cache_1h"] = bool(cc.get("ephemeral_1h_input_tokens"))  # the newest turn that wrote cache sets the TTL
             if info["last_action"] is None:
                 for c in reversed(msg["content"]):
                     if c.get("type") == "tool_use":
@@ -1283,7 +1327,7 @@ def read_transcript(path):
         elif e.get("type") == "user" and info["last_action"] is None and isinstance(msg.get("content"), str):
             info["last_action"] = "you: " + msg["content"].strip().splitlines()[0] if msg["content"].strip() else None
         if (info["last_action"] and info["context_tokens"] is not None and len(info["recent"]) >= RECENT_N
-                and info["last_prompt"]):
+                and info["last_prompt"] and info.get("cache_1h") is not None):
             break
     info["recent"] = info["recent"][:RECENT_N][::-1]
     sub = path.with_suffix("") / "subagents"
@@ -1505,6 +1549,8 @@ def collect(since="today", include_unledgered=False):
             "state_source": "cdx" if cdx else "proc",
             "state_reason": (cdx or {}).get("reason"),
             "reset_at": crow_lib.cdx_reset_epoch((cdx or {}).get("reset_at")),
+            "launcher_pid": int(p["launcher"]) if str(p.get("launcher") or "").isdigit() else None,
+            "cache": cache_view(t.get("context_tokens"), idle, t.get("cache_1h"), t.get("model")) if p["provider"] == "claude" else None,
         }
         if kind == "run":
             for rec in reversed(recs):

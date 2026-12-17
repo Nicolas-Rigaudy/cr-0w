@@ -32,6 +32,20 @@ export interface Agent {
   prompt?: Prompt | null
   // tmux session holding a headless Nest session (item_188); attach opens a terminal on it.
   tmux?: string | null
+  // cdx launcher pid: an ask records it to find its session again (item_470).
+  launcher_pid?: number | null
+  // Prompt cache of a Claude session (item_470): hot until its TTL ends, resume cost when cold.
+  cache?: CacheView | null
+}
+
+// crow-runs agents[].cache: hot while the prompt cache lives, cold_in_s until it cools,
+// resume_usd the cost of re-reading context_tokens at the cache-write price.
+export interface CacheView {
+  hot: boolean
+  ttl_s: number
+  cold_in_s: number
+  context_tokens: number
+  resume_usd: number | null
 }
 
 // crow-runs last_tool: the last tool call with its arguments and, once it returned, a short result.

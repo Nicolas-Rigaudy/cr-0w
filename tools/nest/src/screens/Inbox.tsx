@@ -1,6 +1,7 @@
 import { createContext, Fragment, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ApiError } from '../data/api'
 import { answerOf, askDesignOf, designOf, docsOf, doneToday, followupTag, followupWhen, readingText, waitingOn, type RowDoc, inboxTag, isAskBoards, isAskFigures, images, isDesign, kindOf, kindWord, KINDS, type AnswerRow, type InboxKind } from '../data/inbox'
+import { askAgent, cacheLine } from '../data/cacheView'
 import { dispatchOf, type Agent, type AskAnswer, type LiveReply, type Mail, type MailThread } from '../data/live'
 import { promptOf, useMarkAnswered } from '../data/answered'
 import { agentOf } from '../data/deskPanes'
@@ -307,7 +308,7 @@ function useInbox(raw: Snapshot, refresh: () => Promise<void>) {
     if (await a.send(v, undefined, undefined, plan.words)) plan.reset()
   }
   const planOff = (v: InboxVerb) => VALIDATING.includes(v) && plan.open.length > 0
-  return { planMode, plan, planSend, planOff, said, prompt, filter, setFilter, rows, shown, waiting, done, decided, boards, pick, count, sel: picked?.key, setSel, picked, q, a, design, opts, chosen, setChoice, cardMode, cards, answer, review, shots, docMode, docRoute, cm, docSend, open, setOpen, step, missions, line, hide, flag, mail, sheet, setSheet }
+  return { planMode, plan, planSend, planOff, said, prompt, filter, setFilter, rows, shown, waiting, done, decided, boards, pick, count, sel: picked?.key, setSel, picked, q, a, design, opts, chosen, setChoice, cardMode, cards, answer, review, shots, docMode, docRoute, cm, docSend, open, setOpen, step, missions, line, hide, flag, mail, sheet, setSheet, agents }
 }
 type I = ReturnType<typeof useInbox>
 
@@ -423,12 +424,15 @@ function Chips({ i }: { i: I }) {
 }
 
 // ---- reader ----
+// The asking session's cache mark (item_470): hot with minutes left, or cold with the resume cost.
+const askCache = (q: InboxItem, agents: Agent[]) => cacheLine(askAgent(q.session, agents)?.cache)
+
 function Route({ i }: { i: I }) {
   const p = i.picked!
   if (p.kind === 'mail') return <div className="route">→ Save draft goes to Outlook Drafts · Done and Snooze change the flag · nothing is sent</div>
   if (p.kind === 'prompt') return <div className="route">{i.prompt.agent ? `→ answer goes to the waiting ${p.item.kind} · Open shows it` : `→ opens the waiting ${p.item.kind}`}</div>
   if (i.docMode) return <div className="route">→ {i.docRoute}</div>
-  if (isAsk(p.item)) return <div className="route">→ answer goes to the asking session · kept for crow ask wait if it closed</div>
+  if (isAsk(p.item)) return <div className="route">→ answer goes to the asking session · {askCache(p.item, i.agents) ?? 'kept for crow ask wait if it closed'}</div>
   if (isAfk(p.item)) return <div className="route">→ answer goes to the AFK queue · {p.item.file}</div>
   const m = i.missions.find((x) => x.id === p.item.mission)
   return <div className="route">→ answer goes to mission {m ? title(m) : short(p.item.mission)} · it resumes</div>
@@ -1251,7 +1255,7 @@ function GRoute({ i }: { i: I }) {
   if (p.kind === 'mail') return <span className="route">Save draft goes to Outlook Drafts. Nothing is sent.</span>
   if (p.kind === 'prompt') return <span className="route">{i.prompt.agent ? `The answer goes to the waiting ${p.item.kind}. Open shows it.` : `Opens the waiting ${p.item.kind}.`}</span>
   if (i.docMode) return <span className="route">{i.docRoute}</span>
-  if (isAsk(p.item)) return <span className="route">The answer goes to the asking session, kept for crow ask wait if it closed.</span>
+  if (isAsk(p.item)) return <span className="route">The answer goes to the asking session, {askCache(p.item, i.agents) ?? 'kept for crow ask wait if it closed'}.</span>
   if (isAfk(p.item)) return <span className="route">The answer goes to the AFK queue, {p.item.file}.</span>
   const m = i.missions.find((x) => x.id === p.item.mission)
   return <span className="route">The answer goes to {m ? title(m) : short(p.item.mission)}, it resumes.</span>
