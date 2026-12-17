@@ -1,10 +1,10 @@
 ## item_462_desk_permission_prompt_reaches_the_owner_with_allow - Desk permission prompt reaches the owner with Allow
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0
+> Progress: 100%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -61,3 +61,6 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 
+## Close note
+- Review fix: allow on a work approval is refused over the core unix socket (403), refused on a text cut at 2000 chars (`truncated`, Deny only in Nest), and `crow-prompt answer --option allow` is an owner-only risky action (`approve`), so agents and runs cannot approve.
+- Landed on main with the exact-command confirm on Desk, Chat and Inbox.
