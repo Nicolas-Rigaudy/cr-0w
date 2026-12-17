@@ -75,3 +75,4 @@
 | 2026-12-17T21:26:59.150334+00:00 | cdx | 4a587aaaad484d7a81af2405fed7e013 | item-471-review-fixes | running |  |  |
 | 2026-12-17T21:25:03.829014+00:00 | cdx | 1a256582c3b84ba8b11f25015dc29367 | item-471-threads-tab | succeeded |  |  |
 
+- 2026-12-17 driver: review findings fixed (5e81eb0c), merged to main and pushed, Nest rebuilt. Stays open until the three live checks above run on the real MR.
