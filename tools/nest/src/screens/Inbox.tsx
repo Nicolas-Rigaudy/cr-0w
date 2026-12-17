@@ -102,13 +102,16 @@ const pickVerb = (verbs: InboxVerb[]): InboxVerb | undefined =>
 // A design review answers with the letter and, from a compare spec, the option label.
 const leadOf = (i: I, r: InboxItem, c: GateChoice) => pickLead(r, i.opts.q?.id, c.id, i.design?.label(c.id) ? c.label : undefined)
 
+// A screenshot question (item_463) is answered in words: Answer waits for text.
+const ANSWER_HINT = 'Your answer'
+const answerOff = (i: { shots: boolean; a: { text: string } }, v: InboxVerb) => i.shots && v === 'answer' && !i.a.text.trim()
 // Questions already read, by row key: a revisit shows them at once, and a test can seed them.
 // Loaded tells an ask with no option (screenshots, item_463) from one still loading.
 const QS_SEEN = new Map<string, GateQuestion[]>()
 export const seedQuestions = (key: string, list: GateQuestion[]) => { QS_SEEN.set(key, list) }
 function useQuestions(r: InboxItem | undefined): { list: GateQuestion[]; loaded: boolean } {
   const src = useSource()
-  const [qs, setQs] = useState<{ key: string; list: GateQuestion[] }>({ key: '', list: [] })
+  const [qs, setQs] = useState<{ key: string; list: GateQuestion[]; ok: boolean }>({ key: '', list: [], ok: false })
   const key = !r ? '' : isAsk(r) || isAfk(r) ? r.id : `${r.mission}/v${r.version}`
   useEffect(() => {
     if (!r || key === qs.key) return
@@ -119,10 +122,10 @@ function useQuestions(r: InboxItem | undefined): { list: GateQuestion[]; loaded:
       : src.questions?.(r.mission, r.version)
     if (!load) return
     let live = true
-    load.then((list) => { QS_SEEN.set(key, list); if (live) setQs({ key, list }) }, () => { if (live) setQs({ key, list: [] }) })
+    load.then((list) => { QS_SEEN.set(key, list); if (live) setQs({ key, list, ok: true }) }, () => { if (live) setQs({ key, list: [], ok: false }) })
     return () => { live = false }
   }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
-  if (qs.key === key) return { list: qs.list, loaded: true }
+  if (qs.key === key) return { list: qs.list, loaded: qs.ok }
   const seen = QS_SEEN.get(key)
   return seen ? { list: seen, loaded: true } : { list: [], loaded: false }
 }
@@ -498,7 +501,7 @@ function Answer({ i }: { i: I }) {
   const rest = item.verbs.filter((v) => v !== pv)
   return (
     <>
-      <input className="inote" placeholder={i.shots ? 'Your answer' : 'Change or note (optional)'} aria-label={i.shots ? 'Your answer' : 'Change or note'}
+      <input className="inote" placeholder={i.shots ? ANSWER_HINT : 'Change or note (optional)'} aria-label={i.shots ? ANSWER_HINT : 'Change or note'}
         value={i.a.text} onChange={(e) => i.a.setText(e.target.value)} disabled={i.a.busy} />
       <div className="btnrow">
         {pv && i.chosen && (
@@ -511,7 +514,7 @@ function Answer({ i }: { i: I }) {
         ))}
         {rest.map((v, n) => (
           <button key={v} type="button" className={`btn${!pv && n === 0 ? ' p' : REJECT.includes(v) ? ' x' : ''}`}
-            onClick={() => i.a.send(v)} disabled={i.a.busy || (i.shots && v === 'answer' && !i.a.text.trim())} aria-busy={i.a.busy}>{!pv && n === 0 && i.a.busy ? 'Sending…' : verbLabel(v)}</button>
+            onClick={() => i.a.send(v)} disabled={i.a.busy || answerOff(i, v)} aria-busy={i.a.busy}>{!pv && n === 0 && i.a.busy ? 'Sending…' : verbLabel(v)}</button>
         ))}
         {r.state === 'open' && <button type="button" className="btn x hide" onClick={() => i.hide(r)} disabled={i.a.busy}>Hide</button>}
       </div>
@@ -1076,9 +1079,8 @@ export function actionsOf(i: I): { main: Act[]; more: Act[] } {
   }
   item.verbs.filter((v) => v !== pv).forEach((v) => {
     const first = all.length === 0
-    // A screenshot question (item_463) needs words before Answer sends.
     all.push({ key: v, label: first && i.a.busy ? 'Sending…' : gVerb(v), tone: first ? 'p' : REJECT.includes(v) ? 'x' : undefined, run: () => i.a.send(v),
-      off: i.shots && v === 'answer' && !i.a.text.trim() })
+      off: answerOff(i, v) })
   })
   if (viewerOf(i)) {
     // 393-A approval: Request changes then Approve on the bar, the rest behind ⋯.
@@ -1213,7 +1215,7 @@ function GReader({ i, back }: { i: I; back?: () => void }) {
           <div className="btnrow">{main.map((a) => <ActBtn key={a.key} a={a} busy={i.a.busy} />)}</div>
         </div> : <>
         {p.kind === 'ask' && i.a.item && !i.cardMode && !i.boards && (
-          <input className="inote" placeholder={i.shots ? 'Your answer' : i.docMode ? 'General note (optional)' : 'Change or note (optional)'} aria-label={i.shots ? 'Your answer' : i.docMode ? 'General note' : 'Change or note'}
+          <input className="inote" placeholder={i.shots ? ANSWER_HINT : i.docMode ? 'General note (optional)' : 'Change or note (optional)'} aria-label={i.shots ? ANSWER_HINT : i.docMode ? 'General note' : 'Change or note'}
             value={i.a.text} onChange={(e) => i.a.setText(e.target.value)} disabled={i.a.busy} />
         )}
         {!i.boards && (

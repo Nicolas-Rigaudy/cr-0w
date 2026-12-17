@@ -50,6 +50,8 @@ describe('an ask with screenshots and one option per image (item_463 AC2)', () =
   it('keeps the board pick', async () => {
     const html = await view('gundam', 1440, true)
     expect(html).toContain('class="bstage')
+    // AC2: the pick keeps its per-board comment.
+    expect(html).toMatch(/placeholder="Comment on [A-D] \(optional\)"/)
     expect(html).not.toContain('placeholder="Your answer"')
   })
 })

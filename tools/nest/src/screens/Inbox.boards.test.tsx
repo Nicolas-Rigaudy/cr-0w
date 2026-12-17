@@ -33,7 +33,7 @@ describe('askDesignOf (item_350)', () => {
   it('maps the ask choices to board letters, the recommended one first in view', async () => {
     const r = await row()
     const q = (await fixtureSource().askQuestion!('20261204-home-hero'))!
-    expect(isAskBoards(r, q.choices!.length)).toBe(true)
+    expect(isAskBoards(r, q.choices!.length, true)).toBe(true)
     const d = askDesignOf(r, q.choices!, q.recommended)
     expect(d.letters).toEqual(['A', 'B', 'C', 'D'])
     expect(d.recommend).toBe('B')
@@ -42,20 +42,20 @@ describe('askDesignOf (item_350)', () => {
   })
   it('needs more than one image', async () => {
     const r = await row()
-    expect(isAskBoards({ ...r, artifacts: r.artifacts.slice(0, 1) } as InboxItem)).toBe(false)
-    expect(isAskBoards({ ...r, source: 'plan' } as InboxItem)).toBe(false)
+    expect(isAskBoards({ ...r, artifacts: r.artifacts.slice(0, 1) } as InboxItem, 0, false)).toBe(false)
+    expect(isAskBoards({ ...r, source: 'plan' } as InboxItem, 0, false)).toBe(false)
   })
   it('reads images as figures of one plan when there are fewer options than images', async () => {
     const r = await row()
-    expect(isAskBoards(r, 4)).toBe(true)
-    expect(isAskBoards(r, 2)).toBe(false)
-    expect(isAskFigures(r, 2)).toBe(true)
-    expect(isAskFigures(r, 4)).toBe(false)
+    expect(isAskBoards(r, 4, true)).toBe(true)
+    expect(isAskBoards(r, 2, true)).toBe(false)
+    expect(isAskFigures(r, 2, true)).toBe(true)
+    expect(isAskFigures(r, 4, true)).toBe(false)
     // No option at all: screenshots to answer in words (item_463), never a board pick.
-    expect(isAskFigures(r, 0)).toBe(true)
+    expect(isAskFigures(r, 0, true)).toBe(true)
     expect(isAskBoards(r, 0, true)).toBe(false)
     // Still loading its question: the board stage stays.
-    expect(isAskBoards(r, 0)).toBe(true)
+    expect(isAskBoards(r, 0, false)).toBe(true)
     expect(isAskFigures(r, 0, false)).toBe(false)
   })
 })
