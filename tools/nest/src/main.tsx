@@ -8,6 +8,7 @@ import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { startBoot } from './boot/boot'
 import { apiSource } from './data/api'
+import { apiClientErrors, listenClientErrors, setClientErrorSink } from './data/clientErrors'
 import { DEMO_BRICKS, fixtureSource } from './data/fixtures'
 import { DataContext } from './data/useData'
 import { Router } from './router'
@@ -28,6 +29,12 @@ const slow = <A extends object>(a: A): A => new Proxy(a, {
   },
 })
 const source = lag ? { ...picked, actions: slow(picked.actions) } : picked
+
+// Live builds report client errors to core (item_380): the next vanish leaves a trace.
+if (live) {
+  setClientErrorSink(apiClientErrors())
+  listenClientErrors(window)
+}
 
 // Trace boot on the first Home load of a session; ?boot=1 replays it.
 startBoot()
