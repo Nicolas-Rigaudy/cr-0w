@@ -223,7 +223,10 @@ def test_work_merge_is_refused(hub, tmp_path, who, command):
                                      "R={t}/job; git -C $R merge x", "cd {t}/jo* && git merge x",
                                      "cd - && git merge x", "(cd {t}/job && git merge x)", "git -C {t}/job pull",
                                      "gh pr merge 3 -R Corp/Job", "gh pr merge 3 -R someone/else",
-                                     "glab api -X PUT projects/9/merge_requests/2/merge"])
+                                     "glab api -X PUT projects/9/merge_requests/2/merge",
+                                     "cd /srv/other && git merge x", "git --git-dir=/srv/other/.git merge x",
+                                     "GH_REPO=corp/job gh pr merge 3", "GIT_DIR=/srv/other/.git git merge x",
+                                     "gh pr merge https://github.com/corp/job/pull/3"])
 def test_unprovable_merge_is_refused(hub, tmp_path, who, command):
     _merge_hub(hub, tmp_path)
     inp = {"command": command.format(t=tmp_path)}
@@ -233,6 +236,12 @@ def test_unprovable_merge_is_refused(hub, tmp_path, who, command):
 def test_relative_cd_inside_a_personal_repo_merges(hub, tmp_path):
     _merge_hub(hub, tmp_path)
     inp = {"command": "cd ../tool.wt/main && git merge x && gh pr merge 2 -R me/tool"}
+    assert decide_turn(hub, tmp_path, "owner", "Bash", inp, cwd=tmp_path / "tool") in (None, "allow")
+
+
+def test_personal_pr_url_merges(hub, tmp_path):
+    _merge_hub(hub, tmp_path)
+    inp = {"command": "gh pr merge https://github.com/me/tool/pull/3 && git merge x"}
     assert decide_turn(hub, tmp_path, "owner", "Bash", inp, cwd=tmp_path / "tool") in (None, "allow")
 
 

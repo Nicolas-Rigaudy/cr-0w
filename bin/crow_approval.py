@@ -166,6 +166,9 @@ _SQ = re.compile(r"'[^']*'")
 _DQ = re.compile(r'"(?:[^"\\]|\\.)*"')
 _UNSAFE = re.compile(r"[$`*?\[\]{}~]|<\(")
 _PATH_FLAGS = ("-C", "--git-dir", "--work-tree")
+# Env assignments that point git or a forge CLI at another repo or host.
+_REPO_ENV = re.compile(r"(?<![\w])(?:GH_|GLAB_|GITLAB_|GIT_)\w*=")
+_URL = re.compile(r"(?:https?://|git@|ssh://)\S+")
 
 
 def _registry_projects(projects):
@@ -179,7 +182,14 @@ def _registry_projects(projects):
 
 
 def git_targets(event):
-    """Every directory a shell command acts in: the session cwd, each `cd` and each -C/--git-dir/
+    """Every directory a shell command acts in (see _git_targets), or None."""
+    found = _git_targets(event)
+    return found and found[0]
+
+
+def _git_targets(event):
+    """(targets, required) where required are the cd and path-flag targets.
+    Every directory a shell command acts in: the session cwd, each `cd` and each -C/--git-dir/
     --work-tree, relative ones resolved from the directory in force, plus absolute words.
     None when a target cannot be known: a variable, glob, tilde, subshell, `cd -` or pushd."""
     cmd = str((event.get("tool_input") or {}).get("command", ""))
@@ -196,6 +206,7 @@ def git_targets(event):
         return None
     here = os.path.normpath(event.get("cwd") or "/")
     out = [here]
+    required = set()  # cd and -C/--git-dir/--work-tree targets must belong to a registry project
     seg = 0  # index of the token inside the current simple command
     i = 0
     while i < len(toks):
@@ -213,6 +224,7 @@ def git_targets(event):
                 return None
             here = os.path.normpath(os.path.join(here, nxt))
             out.append(here)
+            required.add(here)
             seg, i = 2, i + 2
             continue
         val = None
@@ -224,8 +236,10 @@ def git_targets(event):
             val = t
         if val is not None:
             out.append(os.path.normpath(os.path.join(here, val)))
+            if not t.startswith("/"):
+                required.add(out[-1])
         seg, i = seg + 1, i + 1
-    return out
+    return out, required
 
 
 def proven_personal(event, projects=None):
@@ -241,11 +255,23 @@ def proven_personal(event, projects=None):
         repo = m.group(1).strip("'\"").removesuffix(".git")
         if not any(repo == r or repo.endswith("/" + r) for r in personal):
             return False
-    targets = git_targets(event)
-    if not targets:
+    raw = str((event.get("tool_input") or {}).get("command", ""))
+    if _REPO_ENV.search(raw):
         return False
-    owners = [_owner_project(x.rstrip("/") or "/", projects) for x in targets]
-    owners = [o for o in owners if o]
+    for url in _URL.findall(cmd):
+        if not any(r in url for r in personal):
+            return False
+    found = _git_targets(event)
+    if not found:
+        return False
+    targets, required = found
+    owners = []
+    for x in targets:
+        o = _owner_project(x.rstrip("/") or "/", projects)
+        if o is None and x in required:
+            return False
+        if o:
+            owners.append(o)
     return bool(owners) and all(o.get("scope") == "personal" for o in owners)
 
 
