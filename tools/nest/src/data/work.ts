@@ -22,6 +22,9 @@ export interface WorkItem {
   wait_s?: number
   // Usage limit reset, RFC 3339 (sleeping only).
   resets_at?: string
+  // Nest only (item_439): when a blocked unit can start, from the ops forecast; null when
+  // core does not know, so the row shows its reason alone.
+  starts_at?: string | null
   // Mission the item belongs to; a mission item names itself.
   mission?: string
   source: { section: 'dispatch' | 'sessions' | 'mrs' | 'pipelines' | 'missions'; ref: string }
@@ -86,6 +89,7 @@ export function workWhen(w: WorkItem, now: Date): string {
     return valid(w.since) ? `waits ${ago(w.since!, now)}` : ''
   }
   if (w.state === 'sleeping' && valid(w.resets_at)) return `resets ${time(w.resets_at!)}`
+  if (w.starts_at !== undefined) return valid(w.starts_at ?? undefined) ? `starts ${time(w.starts_at!)}` : ''
   return valid(w.since) ? ago(w.since!, now) : ''
 }
 

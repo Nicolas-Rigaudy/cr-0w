@@ -1646,7 +1646,7 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
 .dk.m-lp .p-done .mlist { max-height: 200px; }
 .dk.m-lp .mpanes .mlist > * { flex-shrink: 0; }
 .dk.m-ph .lrow .field { flex: 1 1 100%; }
-.dk.m-ph .ptabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.dk.m-ph .ptabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .dk.m-ph .ptabs .seg { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 6px 4px; text-align: center; font-size: 11px; letter-spacing: 0; min-width: 0; }
 
 /* Usage page (item_227, board usage.html option C): account list + tiles, window pane, analysis. */

@@ -55,6 +55,8 @@ type OpsQueued struct {
 	Account       string `json:"account,omitempty"`
 	ExpectedStart string `json:"expected_start,omitempty"`
 	Reason        string `json:"reason,omitempty"`
+	// Launches: what the queued command starts (run, session), empty when unknown.
+	LaunchKind string `json:"launch_kind,omitempty"`
 }
 
 // OpsTotal sums the lanes of one project or one kind.

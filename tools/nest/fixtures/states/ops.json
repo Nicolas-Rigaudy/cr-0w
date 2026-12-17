@@ -273,6 +273,22 @@
  "queue": [
   {
    "kind": "mission",
+   "id": "20261109-build-report-export",
+   "project": "demo",
+   "title": "Export reports as CSV",
+   "account": "work",
+   "expected_start": "2026-11-09T17:30:00+01:00",
+   "reason": "17:30 reset"
+  },
+  {
+   "kind": "mission",
+   "id": "20261109-research-vault-search",
+   "project": "cr-0w",
+   "title": "Compare local search engines for the vault",
+   "reason": "held: no account free"
+  },
+  {
+   "kind": "mission",
    "id": "20261109-refresh-docs",
    "project": "crow",
    "title": "Refresh the docs index"
@@ -288,6 +304,15 @@
    "id": "20261109-optional-tool-bricks",
    "project": "crow",
    "title": "Optional tool bricks"
+  },
+  {
+   "kind": "launch",
+   "id": "l-7f3a",
+   "project": "nest",
+   "title": "Wire the queue pane",
+   "launch_kind": "session",
+   "account": "main",
+   "reason": "after the child in its checkout ends"
   },
   {
    "kind": "routine",

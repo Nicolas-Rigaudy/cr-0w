@@ -14,7 +14,8 @@
             { "header": "Links", "question": "Which links stay?", "multiSelect": true, "options": [{ "label": "Blog", "description": "Moved to /news" }, { "label": "Careers", "description": null }, { "label": "Press", "description": "Two visits a month" }] }
           ] } },
       { "kind": "session", "pid": 7272, "account": "main", "project": "infra", "cwd": "/src/infra", "session_id": "s-infra", "run_id": null, "label": null, "title": "infra: dns check", "state": "waiting", "state_reason": "idle_prompt", "started_at": "2026-11-09T13:20:00+01:00", "last_action": "Bash: Check the DNS records", "last_prompt": "check the dns records" },
-      { "kind": "run", "pid": 7171, "account": "work", "project": "cr-0w", "cwd": "/src/cr-0w.wt/flaky-test", "session_id": "s-run", "run_id": "a1b2c3d4", "label": "flaky-test", "title": "Fix the flaky test", "state": "working", "started_at": "2026-11-09T16:06:00+01:00", "last_action": "Edit: tests/test_runs.py", "last_prompt": null }
+      { "kind": "run", "pid": 7171, "account": "work", "project": "cr-0w", "cwd": "/src/cr-0w.wt/flaky-test", "session_id": "s-run", "run_id": "a1b2c3d4", "label": "flaky-test", "title": "Fix the flaky test", "state": "working", "started_at": "2026-11-09T16:06:00+01:00", "last_action": "Edit: tests/test_runs.py", "last_prompt": null },
+      { "kind": "run", "pid": 7373, "account": "main", "project": "nest", "cwd": "/src/nest.wt/boot-tune", "session_id": "s-limit", "run_id": "e5f6a7b8", "label": "boot-tune", "title": "Tune the boot sequence", "state": "limit", "started_at": "2026-11-09T15:10:00+01:00", "last_action": "Read: src/boot.ts", "last_prompt": null, "reset_at": 1794243600 }
     ],
     "finished": [
       { "run_id": "0ff1ce01", "project": "cr-0w", "label": "night job", "account": "main", "status": "failed", "ended_at": "2026-11-09T06:12:00+01:00" },

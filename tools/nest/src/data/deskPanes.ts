@@ -1,25 +1,41 @@
 import { agentIdle, agentNeeds, agentSaid, type Agent, type FinishedRun } from './live'
+import type { OpsQueued } from './ops'
 import type { Mission } from './types'
 import type { WorkGroup, WorkItem } from './work'
 
-// Desk layout C (item_295): five deck panes over the work feed.
-// Needs you holds what waits on the owner, failures included. Moving holds what runs or
-// sleeps on a usage limit. Idle holds live sessions at their prompt (item_373). Queued holds
+// Desk layout C (item_295): six deck panes over the work feed.
+// Needs you holds what waits on the owner, failures included. Blocked holds what core stops
+// (item_439): a usage limit with its reset, a mission the tick holds, a launch refused for a
+// busy checkout or account, each with core's reason and its start when core knows it. Moving
+// holds what runs. Idle holds live sessions at their prompt (item_373). Queued holds
 // jobs that wait for a slot. Done is history: closed sessions, ended runs and missions; a failure
 // the owner dismissed stays there with a red DISM tag (live failures sit in Needs you).
 // An MR that waits on others (review, author, approved, draft) is not a job: it stays on the MRs screen.
-export type PaneId = 'needs' | 'moving' | 'idle' | 'queued' | 'done'
-export const PANE_IDS: PaneId[] = ['needs', 'moving', 'idle', 'queued', 'done']
-export const PANE_TITLE: Record<PaneId, string> = { needs: 'Needs you', moving: 'Moving', idle: 'Idle', queued: 'Queued', done: 'Done' }
+export type PaneId = 'needs' | 'blocked' | 'moving' | 'idle' | 'queued' | 'done'
+export const PANE_IDS: PaneId[] = ['needs', 'blocked', 'moving', 'idle', 'queued', 'done']
+export const PANE_TITLE: Record<PaneId, string> = { needs: 'Needs you', blocked: 'Blocked', moving: 'Moving', idle: 'Idle', queued: 'Queued', done: 'Done' }
 export type Panes = Record<PaneId, WorkItem[]>
 
-const PANE_OF: Record<WorkItem['state'], PaneId> = { needs: 'needs', failed: 'needs', working: 'moving', sleeping: 'moving', queued: 'queued', idle: 'idle', done: 'done' }
+const PANE_OF: Record<WorkItem['state'], PaneId> = { needs: 'needs', failed: 'needs', working: 'moving', sleeping: 'blocked', queued: 'queued', idle: 'idle', done: 'done' }
 
 // A queued mission the feed does not list yet (it only knows started work).
 const missionUnit = (m: Mission): WorkItem => ({
   id: `mission:${m.id}`, kind: 'mission', project: m.project, title: m.goal || m.id, state: 'queued',
   since: m.updated, why: m.state === 'preflight' ? 'preflight' : 'waits for a slot', mission: m.id,
   source: { section: 'missions', ref: m.id },
+})
+
+// A queued mission the tick holds (dispatch refused, Mission.held) is blocked: core's reason, and
+// the start the ops forecast gives (an account reset), null when core does not know one.
+const heldUnit = (w: WorkItem, m: Mission, f?: OpsQueued): WorkItem =>
+  ({ ...w, state: 'sleeping', why: `held: ${m.held}`, starts_at: f?.expected_start || null })
+
+// A launch core refused (launch-queue.json: checkout busy, account busy, 5h window).
+const RESET = /^\d\d:\d\d reset$/
+const launchUnit = (q: OpsQueued): WorkItem => ({
+  id: `launch:${q.id}`, kind: q.launch_kind === 'run' ? 'run' : 'session', project: q.project ?? '', title: q.title, state: 'sleeping',
+  why: !q.reason ? 'launch refused' : RESET.test(q.reason) ? 'usage limit' : q.reason, starts_at: q.expected_start || null,
+  source: { section: 'dispatch', ref: q.id },
 })
 
 // Without the feed (old core) the live agents stand in: a waiting session needs you, one at its
@@ -29,8 +45,10 @@ export const agentUnit = (a: Agent): WorkItem => {
   const waiting = agentNeeds(a)
   return {
     id: run ? `run:${a.run_id ?? a.pid}` : `session:${a.pid}`, kind: run ? 'run' : 'session', project: a.project,
-    title: (run ? a.label || a.run_id : a.title) || a.project, state: waiting ? 'needs' : !run && agentIdle(a) ? 'idle' : 'working',
+    title: (run ? a.label || a.run_id : a.title) || a.project,
+    state: a.state === 'limit' ? 'sleeping' : waiting ? 'needs' : !run && agentIdle(a) ? 'idle' : 'working',
     since: a.started_at ?? undefined, why: a.state === 'setup' || a.state === 'failed' || a.state === 'limit' ? agentSaid(a) : undefined,
+    resets_at: a.state === 'limit' && a.reset_at ? new Date(a.reset_at * 1000).toISOString() : undefined,
     source: { section: 'dispatch', ref: run ? String(a.run_id ?? a.pid) : String(a.pid) },
   }
 }
@@ -41,12 +59,21 @@ const finishedUnit = (f: FinishedRun): WorkItem => ({
   since: f.ended_at ?? undefined, why: f.status === 'done' ? undefined : f.status, source: { section: 'dispatch', ref: f.run_id },
 })
 
-export function panesOf(work: WorkItem[] | null, agents: Agent[], queue: Mission[], finished: FinishedRun[] = []): Panes {
-  const units = work ?? agents.map(agentUnit)
+// forecast is the ops queue (GET /api/state/ops): the start of a held mission and the refused launches.
+export function panesOf(work: WorkItem[] | null, agents: Agent[], queue: Mission[], finished: FinishedRun[] = [], forecast: OpsQueued[] = []): Panes {
+  const held = new Map(queue.filter((m) => m.state === 'queued' && m.held).map((m) => [m.id, m]))
+  const ahead = new Map(forecast.filter((q) => q.kind === 'mission').map((q) => [q.id, q]))
+  const block = (w: WorkItem): WorkItem => {
+    const m = w.kind === 'mission' && w.state === 'queued' ? held.get(w.source.ref) : undefined
+    return m ? heldUnit(w, m, ahead.get(m.id)) : w
+  }
+  const units = (work ?? agents.map(agentUnit)).map(block)
   const known = new Set(units.map((w) => w.id))
-  const p: Panes = { needs: [], moving: [], idle: [], queued: [], done: [] }
-  for (const w of units) if (!(w.kind === 'mr' && w.state === 'queued')) p[PANE_OF[w.state]].push(w)
-  for (const w of queue.map(missionUnit)) if (!known.has(w.id)) p.queued.push(w)
+  const p: Panes = { needs: [], blocked: [], moving: [], idle: [], queued: [], done: [] }
+  const put = (w: WorkItem) => p[PANE_OF[w.state]].push(w)
+  for (const w of units) if (!(w.kind === 'mr' && w.state === 'queued')) put(w)
+  for (const w of queue.map(missionUnit).map(block)) if (!known.has(w.id)) put(w)
+  for (const q of forecast) if (q.kind === 'launch') put(launchUnit(q))
   for (const w of finished.map(finishedUnit)) if (!known.has(w.id)) p.done.push(w)
   p.done = newestFirst(p.done)
   return p
@@ -110,7 +137,7 @@ export const itemRef = (s: string | null | undefined) => /\b(item|task|req)_\d+/
 // Every Logics ref a text names, first seen first, at most six.
 export const itemRefs = (s: string | null | undefined) => [...new Set(Array.from((s ?? '').matchAll(/\b(?:item|task|req)_\d+/g), (m) => m[0]))].slice(0, 6)
 
-export const summaryOf = (p: Panes) => ({ needs: p.needs.length, moving: p.moving.length, idle: p.idle.length, queued: p.queued.length, done: p.done.length })
+export const summaryOf = (p: Panes) => ({ needs: p.needs.length, blocked: p.blocked.length, moving: p.moving.length, idle: p.idle.length, queued: p.queued.length, done: p.done.length })
 
 // Text tag of a Desk row (design-system C-01): four caps letters and a state tone.
 // Tone is the state, except an MR waiting on review (t).

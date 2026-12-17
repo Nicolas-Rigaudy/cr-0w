@@ -465,10 +465,11 @@
 [data-theme='gundam'] .dk .deck.on .dt > span:first-child { color: var(--fg); }
 [data-theme='gundam'] .dk .deck .dt > span:first-child::after { margin-left: 10px; font: 400 12px var(--font-num); color: var(--sub); }
 [data-theme='gundam'] .dk .p-needs .dt > span:first-child::after { content: 'P-01'; }
-[data-theme='gundam'] .dk .p-moving .dt > span:first-child::after { content: 'P-02'; }
-[data-theme='gundam'] .dk .p-idle .dt > span:first-child::after { content: 'P-03'; }
-[data-theme='gundam'] .dk .p-queued .dt > span:first-child::after { content: 'P-04'; }
-[data-theme='gundam'] .dk .p-done .dt > span:first-child::after { content: 'P-05'; }
+[data-theme='gundam'] .dk .p-blocked .dt > span:first-child::after { content: 'P-02'; }
+[data-theme='gundam'] .dk .p-moving .dt > span:first-child::after { content: 'P-03'; }
+[data-theme='gundam'] .dk .p-idle .dt > span:first-child::after { content: 'P-04'; }
+[data-theme='gundam'] .dk .p-queued .dt > span:first-child::after { content: 'P-05'; }
+[data-theme='gundam'] .dk .p-done .dt > span:first-child::after { content: 'P-06'; }
 [data-theme='gundam'] .dk .deck .dt .num { font: 400 13px var(--font-num); color: var(--fg); }
 [data-theme='gundam'] .dk .p-detail > .dt { display: none; }
 [data-theme='gundam'] .dk .mpanes { gap: 16px; padding-top: 0; }
@@ -566,7 +567,7 @@
 
 /* Phone: full-width pane segments, rows in one plate, detail page with ‹ Desk and a 44px action bar. */
 [data-theme='gundam'] .dk.m-ph .mhead h1 { font-size: 28px; }
-[data-theme='gundam'] .dk.m-ph .ptabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+[data-theme='gundam'] .dk.m-ph .ptabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 [data-theme='gundam'] .dk.m-ph .ptabs .seg { text-align: center; padding: 8px 4px; min-height: 28px; }
 [data-theme='gundam'] .dk.m-ph .deck { margin-top: 0; padding: 8px 12px 4px; }
 [data-theme='gundam'] .dk.m-ph .mrow { min-height: 56px; grid-template-columns: 22px 48px minmax(0, 1fr) auto; }

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { Agent, FinishedRun } from './live'
 import type { Mission } from './types'
-import type { WorkItem } from './work'
+import type { OpsQueued } from './ops'
+import { workWhen, type WorkItem } from './work'
 import { agentOf, deskTag, flatOf, itemRef, mrSummaryOf, paneGroups, panesOf, summaryOf, unitOfAgent } from './deskPanes'
 
 const w = (id: string, state: WorkItem['state'], extra: Partial<WorkItem> = {}): WorkItem => {
@@ -21,10 +22,11 @@ describe('desk panes (item_295)', () => {
     expect(p.done.map((x) => x.id)).toEqual(['run:r1', 'session:s', 'run:r2', 'mission:old', 'mission:none'])
   })
 
-  it('sorts the feed into the five panes, failures with what needs you', () => {
+  it('sorts the feed into the six panes, failures with what needs you', () => {
     const p = panesOf([w('session:1', 'needs'), w('run:a', 'failed'), w('run:b', 'working'), w('parked:c', 'sleeping'), w('session:2', 'idle'), w('mission:q', 'queued'), w('mission:m', 'done')], [], [])
     expect(p.needs.map((x) => x.id)).toEqual(['session:1', 'run:a'])
-    expect(p.moving.map((x) => x.id)).toEqual(['run:b', 'parked:c'])
+    expect(p.blocked.map((x) => x.id)).toEqual(['parked:c'])
+    expect(p.moving.map((x) => x.id)).toEqual(['run:b'])
     expect(p.idle.map((x) => x.id)).toEqual(['session:2'])
     expect(p.queued.map((x) => x.id)).toEqual(['mission:q'])
     expect(p.done.map((x) => x.id)).toEqual(['mission:m'])
@@ -52,6 +54,36 @@ describe('desk panes (item_295)', () => {
     expect(p.moving.map((x) => x.id)).toEqual(['run:r3'])
     expect(p.idle.map((x) => x.id)).toEqual(['session:4'])
     expect(p.done).toEqual([])
+  })
+
+  it('blocks a held mission with the reason of the tick and the start of the forecast, never an invented one (item_439)', () => {
+    const held = (id: string, why: string) => ({ ...mission(id, 'queued'), held: why })
+    const forecast: OpsQueued[] = [
+      { kind: 'mission', id: 'h1', project: 'p', title: 'goal h1', account: 'work', expected_start: '2026-11-09T16:30:00Z', reason: '17:30 reset' },
+      { kind: 'mission', id: 'h2', project: 'p', title: 'goal h2', reason: 'held: no account free' },
+      { kind: 'launch', id: 'l1', project: 'p', title: 'run launch', launch_kind: 'run', account: 'main', reason: 'after the child in its checkout ends' },
+      { kind: 'launch', id: 'l2', project: 'p', title: 'Wire it', expected_start: '2026-11-09T18:00:00Z', reason: '19:00 reset' },
+      { kind: 'routine', id: 'r', project: 'p', title: 'routine' },
+    ]
+    const p = panesOf([w('mission:q', 'queued')], [], [held('h1', 'usage limit on work'), held('h2', 'no account free'), mission('q2', 'queued')], [], forecast)
+    expect(p.blocked.map((x) => [x.id, x.why, x.starts_at])).toEqual([
+      ['mission:h1', 'held: usage limit on work', '2026-11-09T16:30:00Z'],
+      ['mission:h2', 'held: no account free', null],
+      ['launch:l1', 'after the child in its checkout ends', null],
+      ['launch:l2', 'usage limit', '2026-11-09T18:00:00Z'],
+    ])
+    expect(p.blocked.map((x) => x.kind)).toEqual(['mission', 'mission', 'run', 'session'])
+    expect(p.queued.map((x) => x.id)).toEqual(['mission:q', 'mission:q2'])
+    expect(summaryOf(p).blocked).toBe(4)
+    expect(deskTag(p.blocked[0])).toEqual({ tag: 'HOLD', tone: 'q' })
+    expect(deskTag(p.queued[0])).toEqual({ tag: 'NEXT', tone: 'q' })
+    expect(workWhen(p.blocked[1], new Date('2026-11-09T15:00:00Z'))).toBe('')
+  })
+
+  it('blocks a live agent stopped by a usage limit with its reset, never moving (item_439)', () => {
+    const p = panesOf(null, [agent(1, 'run', 'limit', { run_id: 'r1', reset_at: 1794243600 }), agent(2, 'session', 'limit'), agent(3, 'run', 'working', { run_id: 'r3' })], [])
+    expect(p.blocked.map((x) => [x.id, x.state, x.resets_at])).toEqual([['run:r1', 'sleeping', '2026-11-09T17:00:00.000Z'], ['session:2', 'sleeping', undefined]])
+    expect(p.moving.map((x) => x.id)).toEqual(['run:r3'])
   })
 
   it('keeps every project in the panes', () => {
