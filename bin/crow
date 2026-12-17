@@ -3,14 +3,16 @@
 #
 # Start
 #   crow                 open the hub session
-#   crow open [--account A] [--model M] [--on-busy fail|allow] <project> [prompt | --task T --end-state E]
+#   crow open [--account A] [--model M] [--on-busy fail|allow] [--scope work|personal|hub] <project> [prompt | --task T --end-state E]
 #                        open a session in a registered project, optionally on a first message (model: opus, sonnet)
-#   crow term [--account A] [--model M] [--on-busy fail|allow] <project> [...]   same, in a new terminal window (safe to call from inside a Claude session)
-#   crow handoff [--account A] [--model M] <project> --task T --end-state E [--logics REF] [--context C]   hand the work to a repo session (crow term), linked to its mission; model: the role default (crow route), --model overrides
+#   crow term [--account A] [--model M] [--on-busy fail|allow] [--scope S] <project> [...]   same, in a new terminal window (safe to call from inside a Claude session)
+#   crow handoff [--account A] [--model M] [--scope S] <project> --task T --end-state E [--logics REF] [--context C]   hand the work to a repo session (crow term), linked to its mission; model: the role default (crow route), --model overrides
 #   open, term and handoff pick a free allowed account with quota left (crow-accounts pick);
 #   --account <name> forces one, even the calling session's own account (CROW_ACCOUNT=<name> also
 #   forces one, except when it is only inherited from the calling session). --on-busy fail never asks (scripts);
 #   --on-busy allow opens a second session on an account that already has one, without asking.
+#   --scope work|personal|hub picks by that scope instead of the project's registry scope; a work ritual or skill
+#   (/weekly, /daily, /mgmt-weekly, /review, /review-threads) started in the hub checkout picks by work scope.
 #   term, focus and relaunch open windows through CROW_TERMINAL=kitty|tmux|print (unset: kitty, else tmux, else print).
 #   CROW_TERMINAL=headless makes term start a detached tmux session and print one JSON line (core, Nest).
 #   crow work <project>  index of a repo's own tools (skills, CLAUDE.md, hooks) for hub work on it
@@ -145,35 +147,38 @@ launch() {
   fi
 }
 
-# project_scope <project>: registry scope (work | personal) of a project, empty when unknown.
-project_scope() {
-  python3 - "$REGISTRY" "$1" <<'PYEOF'
-import sys, yaml
-reg = yaml.safe_load(open(sys.argv[1]))["projects"]
-p = next((p for p in reg if p["name"] == sys.argv[2] or sys.argv[2] in p.get("aliases", [])), None)
-if p and p.get("planning"):
-    p = next((q for q in reg if q["name"] == p["planning"]), p)
-print(p.get("scope", "") if p else "")
-PYEOF
-}
-
-# pick_account [scope]: a free allowed account with quota left, unless CROW_ACCOUNT names one.
-# The scope (registry scope of the project, `hub` for the hub) routes by the ranks in accounts.yaml.
+# pick_account [scope] [source]: a free allowed account with quota left, unless CROW_ACCOUNT names one.
+# The scope routes by the ranks in accounts.yaml; the source (registry, override, work skill) only names it.
 pick_account() {
   [[ -n "$CROW_ACCOUNT_GIVEN" ]] && return 0
-  CROW_ACCOUNT="$("$CROW_ENGINE/bin/crow-accounts" pick --on-busy "$on_busy" ${1:+--scope "$1"})" || exit 1
+  CROW_ACCOUNT="$("$CROW_ENGINE/bin/crow-accounts" pick --on-busy "$on_busy" ${1:+--scope "$1"} ${2:+--scope-from "$2"})" || exit 1
   CROW_ACCOUNT_GIVEN="$CROW_ACCOUNT"
 }
 
-# launch_opts: leading --account A / --model M / --on-busy B of open, term and handoff.
+# pick_for <project> [args...]: pick_account by the launch scope (item_473): --scope wins, then work scope for a
+# work ritual or skill started in the hub checkout, then the registry scope of the project.
+pick_for() {
+  [[ -n "$CROW_ACCOUNT_GIVEN" ]] && return 0
+  local project="$1" task="" prev="" a line; shift
+  for a in "$@"; do [[ "$prev" == --task ]] && task="$a"; [[ "$a" == --task=* ]] && task="${a#--task=}"; prev="$a"; done
+  [[ -z "$task" && "${1:-}" != --* ]] && task="${1:-}"
+  line="$("$CROW_ENGINE/bin/crow-accounts" scope-of "$project" ${scope_override:+--scope "$scope_override"} --task "$task")" || exit 1
+  pick_account "${line%%$'\t'*}" "${line#*$'\t'}"
+}
+
+# launch_opts: leading --account A / --model M / --on-busy B / --scope S of open, term and handoff.
+# --scope work|personal|hub overrides the registry scope for the account pick (item_473).
 on_busy=ask
 model=()
+scope_override=""
 launch_opts() {
   n=0
   while :; do
     case "${1:-}" in
       --account) CROW_ACCOUNT="${2:?usage: --account <name>}"; CROW_ACCOUNT_GIVEN="$CROW_ACCOUNT"; shift 2; n=$((n+2)) ;;
       --model)   model=(--model "${2:?usage: crow open|term [--model M] [--on-busy fail] <project> ...}"); shift 2; n=$((n+2)) ;;
+      --scope)   scope_override="${2:?usage: --scope work|personal|hub}"; [[ "$scope_override" =~ ^(work|personal|hub)$ ]] \
+                   || { echo "crow: --scope must be work, personal or hub" >&2; exit 1; }; shift 2; n=$((n+2)) ;;
       --on-busy) on_busy="${2:?usage: --on-busy ask|fail|allow}"; [[ "$on_busy" =~ ^(ask|fail|allow)$ ]] \
                    || { echo "crow: --on-busy must be ask, fail or allow" >&2; exit 1; }; shift 2; n=$((n+2)) ;;
       *) break ;;
@@ -242,12 +247,16 @@ case "$cmd" in
             fi
             hub_launch=1 launch "$CROW_HOME" ;;
   brief)    oneshot brief ;;
-  daily)    oneshot daily "Draft only: write the draft where the skill says and print it. Do not post anything." ;;
-  weekly)   oneshot weekly ;;
+  daily|weekly)  # work rituals pick by work scope when accounts.yaml ranks scopes (item_473)
+            if [[ -z "$CROW_ACCOUNT_GIVEN" ]] && "$CROW_ENGINE/bin/crow-accounts" scoped 2>/dev/null; then
+              on_busy=allow; pick_account work "work skill"
+            fi
+            if [[ "$cmd" == daily ]]; then oneshot daily "Draft only: write the draft where the skill says and print it. Do not post anything."
+            else oneshot weekly; fi ;;
   open)     launch_opts "$@"; shift "$n"
             [[ ${#model[@]} -gt 0 ]] && export ANTHROPIC_MODEL="${model[1]}"
             dir="$(project_path "${1:?usage: crow open [--model M] <project> [prompt | --task T --end-state E]}")"
-            pick_account "$(project_scope "$1")"
+            pick_for "$@"
             if [[ "${2:-}" == --task ]]; then launch "$dir" --on-busy "$on_busy" "${@:2}"
             else launch "$dir" --on-busy "$on_busy" ${2:+--prompt "$2"}; fi ;;
   term)     # A new terminal window (crow_term backend: kitty, tmux, or print the command), detached
@@ -257,7 +266,7 @@ case "$cmd" in
             dir="$(project_path "${1:?usage: crow term [--model M] <project> [prompt | --task T --end-state E]}")"
             # Headless: nobody sees cdx's "second session on this account?" prompt, so ask means allow.
             [[ "$on_busy" == ask && "$(python3 "$CROW_ENGINE/bin/crow_term.py" backend 2>/dev/null)" == headless ]] && on_busy=allow
-            pick_account "$(project_scope "$1")"
+            pick_for "$@"
             # Headless: a session that exits at once prints a JSON error line (exit status, last pane lines).
             # A start from core (Nest, butler) joins the children registry (item_449), like a hand-off.
             child_parent="${CROW_CHILD_PARENT:-}"; child_end="${CROW_CHILD_END:-}"; registered=""
@@ -294,7 +303,7 @@ case "$cmd" in
   handoff)  # Pick before writing the note: a refusal leaves no orphan note.
             orig=("$@")
             launch_opts "$@"; shift "$n"
-            pick_account "$(project_scope "$1")"
+            pick_for "$@"
             # Launch admission (item_413): a full account queues the hand-off; the crow-core tick opens it later.
             # One live child per working tree (item_414): a busy checkout queues the hand-off too.
             tree="$(project_path "$1" 2>/dev/null)" || tree=""

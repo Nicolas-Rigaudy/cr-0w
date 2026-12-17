@@ -65,7 +65,8 @@ def commands_of(spec):
 
 def config(home=None):
     """local/rituals.yaml as {name: spec}. Each spec: skill, args, at, days, account, min_5h, min_week, once_a_day,
-    writes, commands, budget (USD), timeout_min (all optional but at)."""
+    writes, commands, budget (USD), timeout_min, scope (work | personal | hub; default work for a work skill, else hub)
+    (all optional but at)."""
     import yaml
     path = os.path.join(home or crow_lib.data_home(), "local", "rituals.yaml")
     try:
@@ -108,10 +109,20 @@ def save(name, text, meta, home=None):
     return p
 
 
+def ritual_scope(spec):
+    """`--scope S --scope-from SRC` of a ritual's pick (item_473): its own `scope:`, work for a work skill
+    (crow_lib.WORK_SKILLS: weekly, daily, mgmt-weekly, review, review-threads), else hub."""
+    if spec.get("scope"):
+        return ["--scope", spec["scope"], "--scope-from", "ritual"]
+    if spec.get("skill") in crow_lib.WORK_SKILLS:
+        return ["--scope", "work", "--scope-from", "work skill"]
+    return ["--scope", "hub"]
+
+
 def pick_account(spec):
     if spec.get("account"):
         return spec["account"]
-    r = subprocess.run([sys.executable, os.path.join(BIN, "crow-accounts"), "pick", "--scope", "hub", "--on-busy", "allow"],
+    r = subprocess.run([sys.executable, os.path.join(BIN, "crow-accounts"), "pick", *ritual_scope(spec), "--on-busy", "allow"],
                        capture_output=True, text=True, check=False)
     acct = r.stdout.strip().splitlines()[-1] if r.stdout.strip() else ""
     if r.returncode or not acct:

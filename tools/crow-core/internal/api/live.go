@@ -60,6 +60,23 @@ type NewSession struct {
 	EndState string `json:"end_state,omitempty"`
 	// Parent is the chat that opens the session: butler or supervisor through the MCP tool, else nest.
 	Parent string `json:"parent,omitempty"`
+	// Scope (work, personal, hub) overrides the project's registry scope for the account pick (item_473).
+	Scope string `json:"scope,omitempty"`
+}
+
+// launchScopes are the scopes a start may name for its account pick (crow --scope).
+var launchScopes = map[string]bool{"work": true, "personal": true, "hub": true}
+
+// scopeArgs is the crow --scope flag of a start, or an error for a scope crow does not know.
+func scopeArgs(scope string) ([]string, error) {
+	scope = strings.TrimSpace(scope)
+	if scope == "" {
+		return nil, nil
+	}
+	if !launchScopes[scope] {
+		return nil, fmt.Errorf("scope %q: work, personal or hub", scope)
+	}
+	return []string{"--scope", scope}, nil
 }
 
 // sessionParents are the parents a start may name; anything else records nest.
@@ -79,6 +96,8 @@ type RunRequest struct {
 	Model   string `json:"model,omitempty"`
 	// Account pins the run to one allowed account; empty lets crow-runs pick.
 	Account string `json:"account,omitempty"`
+	// Scope (work, personal, hub) overrides the project's registry scope for the account pick (item_473).
+	Scope string `json:"scope,omitempty"`
 }
 
 // PromptAnswer is the body of POST /api/sessions/{pid}/answer (item_174): the prompt id the
@@ -459,6 +478,11 @@ func (s *Server) newSession(w http.ResponseWriter, r *http.Request) {
 		liveFail(w, err, http.StatusBadRequest)
 		return
 	}
+	scope, err := scopeArgs(b.Scope)
+	if err != nil {
+		fail(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	// Headless: the session runs in a detached tmux session, no desktop window (item_188).
 	// Send, answer and stop reach it through its tmux pane; attach opens a terminal on it.
 	env := []string{"CROW_TERMINAL=headless"}
@@ -477,7 +501,7 @@ func (s *Server) newSession(w http.ResponseWriter, r *http.Request) {
 	}
 	// A live session on an account never blocks a launch: auto picks the account with the
 	// most room, busy or not, and never asks. Only quota and policy refuse.
-	args := []string{"term", "--on-busy", "allow", b.Project}
+	args := append(append([]string{"term", "--on-busy", "allow"}, scope...), b.Project)
 	if b.Prompt != "" {
 		args = append(args, b.Prompt)
 	}
@@ -501,6 +525,11 @@ func (s *Server) dispatchRun(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := s.account(b.Account); err != nil {
 		liveFail(w, err, http.StatusBadRequest)
+		return
+	}
+	scope, err := scopeArgs(b.Scope)
+	if err != nil {
+		fail(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	m, err := s.live("dispatch")
@@ -537,6 +566,7 @@ func (s *Server) dispatchRun(w http.ResponseWriter, r *http.Request) {
 	if b.Account != "" {
 		args = append(args, "--account", b.Account)
 	}
+	args = append(args, scope...)
 	ev := LiveAction{Action: "dispatch", Target: b.Project, Text: b.Prompt, Account: b.Account, Project: b.Project}
 	s.runAction(w, ev, nil, "crow-runs", args...)
 	go s.Refresh("dispatch") // the reply does not wait: Nest polls the new state

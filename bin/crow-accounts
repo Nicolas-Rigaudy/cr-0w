@@ -21,7 +21,10 @@
   crow-accounts prompt <name> <skill> [args]   prompt that runs a hub skill on that provider
   crow-accounts check-model <name> <model>     exit 1 when the model belongs to the other provider
   crow-accounts scoped             exit 0 when accounts.yaml ranks accounts per scope
-  crow-accounts pick [--scope S] [--on-busy ask|fail|allow] [--provider P]   account for crow open/term/handoff: skips accounts with no quota
+  crow-accounts scope-of <project> [--scope S] [--task T]   launch scope and its source, tab separated: --scope work|personal|hub
+                                   (override), work (work skill) for a work ritual or skill started in the hub checkout, else
+                                   the registry scope (registry); the pick and its refusal name both (item_473)
+  crow-accounts pick [--scope S] [--scope-from SRC] [--on-busy ask|fail|allow] [--provider P]   account for crow open/term/handoff: skips accounts with no quota
                                    left, ranks accounts with a live session after free ones, keeps the default while it has room,
                                    else the one with the most room; an ask-first pick asks on a terminal
                                    (fail: never ask); exits 1 with the reasons when none fits;
@@ -116,8 +119,9 @@ def ask(question):
         return False
 
 
-def pick(cfg, on_busy, scope=None, provider=None, skip=()):
+def pick(cfg, on_busy, scope=None, provider=None, skip=(), scope_from=None):
     from datetime import datetime
+    label = crow_lib.scope_label(scope, scope_from)
     default = cfg.get("default")
     rows, limit = crow_lib.status_rows()
     accts = accounts(cfg)
@@ -140,7 +144,7 @@ def pick(cfg, on_busy, scope=None, provider=None, skip=()):
     if provider and not st["accounts"]:
         sys.exit(f"crow: no allowed account runs {provider} ({skipped or 'none allowed'}).")
     if not name:
-        sys.exit(f"crow: no allowed account is free with quota left{f' for scope {scope}' if scope else ''} ({skipped}). "
+        sys.exit(f"crow: no allowed account is free with quota left{f' for {label}' if scope else ''} ({skipped}). "
                  "Wait for a reset or pick one: CROW_ACCOUNT=<name> crow ...")
     if p["ask"] and not (on_busy == "ask" and ask(f"crow: use ask-first account '{name}' ({p['room']}% left; {skipped})?")):
         sys.exit(f"crow: only ask-first account '{name}' is free ({p['room']}% left; {skipped}). "
@@ -148,9 +152,28 @@ def pick(cfg, on_busy, scope=None, provider=None, skip=()):
     if name != default or p["busy"] or scope or p.get("quota_note"):
         also = "; already has a live session" if p["busy"] else ""
         also += f"; {p['quota_note']}" if p.get("quota_note") else ""
-        sc = f", scope {scope}" if scope else ""
+        sc = f", {label}" if scope else ""
         print(f"crow: using '{name}' ({p['room']}% left{also}; decided by {p['factor']}{sc}; {skipped})", file=sys.stderr)
     print(name)
+
+
+def scope_of(args):
+    """`scope-of <project> [--scope S] [--task T]`: the launch scope and its source, tab separated (item_473)."""
+    name, override, task, rest = args[0], None, "", args[1:]
+    while len(rest) >= 2 and rest[0] in ("--scope", "--task"):
+        override, task = (rest[1], task) if rest[0] == "--scope" else (override, rest[1])
+        rest = rest[2:]
+    if rest:
+        sys.exit(__doc__)
+    try:
+        reg = (yaml.safe_load(open(os.path.join(HOME, "local", "projects.yaml"))) or {}).get("projects") or []
+    except FileNotFoundError:
+        reg = []
+    try:
+        scope, src = crow_lib.launch_scope(reg, name, task, override or None, HOME)
+    except ValueError as e:
+        sys.exit(f"crow: {e}")
+    print(f"{scope}\t{src}")
 
 
 def plan(cfg, default=None):
@@ -344,10 +367,12 @@ def main(argv):
         if why:
             sys.exit(f"crow: {why}")
     elif cmd == "pick":
-        rest, scope, busy, provider, skip = argv[1:], None, "ask", None, ()
-        while rest and rest[0] in ("--on-busy", "--scope", "--provider", "--skip") and len(rest) >= 2:
+        rest, scope, busy, provider, skip, scope_from = argv[1:], None, "ask", None, (), None
+        while rest and rest[0] in ("--on-busy", "--scope", "--scope-from", "--provider", "--skip") and len(rest) >= 2:
             if rest[0] == "--scope":
                 scope = rest[1]
+            elif rest[0] == "--scope-from":
+                scope_from = rest[1]
             elif rest[0] == "--skip":
                 skip = tuple(s for s in rest[1].split(",") if s)
             elif rest[0] == "--provider":
@@ -361,7 +386,9 @@ def main(argv):
             rest = rest[2:]
         if rest:
             sys.exit(__doc__)
-        pick(cfg, busy, scope, provider, skip)
+        pick(cfg, busy, scope, provider, skip, scope_from)
+    elif cmd == "scope-of" and len(argv) >= 2:
+        scope_of(argv[1:])
     elif cmd == "scoped":  # exit 0 when any account has a scopes map
         sys.exit(0 if any(a["scopes"] for a in accounts(cfg)) else 1)
     elif cmd == "plan":

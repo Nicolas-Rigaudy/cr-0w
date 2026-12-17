@@ -164,3 +164,11 @@ def test_a_writing_ritual_may_edit_its_folders_run_its_commands_and_post_one_ask
     assert not any(a.startswith("Bash(bin/crow-today draft") for a in allow)
     for d in ("Bash(git push:*)", "Bash(curl:*)", "WebFetch"):
         assert d in deny
+
+
+def test_ritual_scope_picks_work_for_work_skills():
+    # item_473 S2: work rituals pick by work scope, a ritual's own scope wins, others stay on the hub
+    mod = load()
+    assert mod.ritual_scope({"skill": "weekly"}) == ["--scope", "work", "--scope-from", "work skill"]
+    assert mod.ritual_scope({"skill": "brief"}) == ["--scope", "hub"]
+    assert mod.ritual_scope({"skill": "daily", "scope": "personal"}) == ["--scope", "personal", "--scope-from", "ritual"]

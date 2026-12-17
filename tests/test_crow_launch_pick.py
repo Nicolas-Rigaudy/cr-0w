@@ -500,3 +500,81 @@ def test_dispatch_no_queue_refuses_instead_of_queueing(hub, fake):
     r = run(hub, "crow-runs", "dispatch", "demo", "review-9", "--prompt", "p", "--account", "main", "--no-queue", env=env)
     assert r.returncode != 0 and "launch refused" in r.stderr and launches() == []
     assert not (hub[0] / "local/state/launch-queue.json").exists()
+
+
+# ---------- scope override and work skills (item_473) ----------
+
+def test_a_scope_override_picks_by_its_rank(hub, fake, tmp_path):
+    # AC1: a personal project launched for work starts on the work account, even under the personal floor
+    env, set_state, launches = fake
+    ranked(hub[0], tmp_path)
+    set_state([row("main", 80, 13), row("spare"), row("shared")])
+    r = run(hub, "crow", "handoff", "--scope", "work", "demo", "--task", "prep the weekly",
+            "--end-state", "e", env=env)
+    assert r.returncode == 0, r.stderr
+    assert launches()[-1]["argv"][0] == "main" and "scope work (override)" in r.stderr
+
+
+def test_term_takes_the_scope_override(hub, fake, tmp_path):
+    env, set_state, launches = fake
+    ranked(hub[0], tmp_path)
+    set_state([row("main", 80, 13), row("spare"), row("shared")])
+    assert run(hub, "crow", "term", "--scope", "work", "demo", "hi", env=env).returncode == 0
+    assert launches()[-1]["argv"][0] == "main"
+
+
+def test_an_unknown_scope_is_refused(hub, fake, tmp_path):
+    env, set_state, launches = fake
+    set_state([row("main")])
+    r = run(hub, "crow", "term", "--scope", "team", "demo", env=env)
+    assert r.returncode != 0 and "--scope must be work, personal or hub" in r.stderr and launches() == []
+
+
+def test_the_refusal_names_the_scope_and_its_source(hub, fake, tmp_path):
+    # AC3
+    env, set_state, launches = fake
+    ranked(hub[0], tmp_path)
+    set_state([row("main", 0), row("spare", 0), row("shared", 0)])
+    r = run(hub, "crow", "open", "--on-busy", "fail", "demo", env=env)
+    assert r.returncode == 1 and "scope personal (registry)" in r.stderr
+    r = run(hub, "crow", "open", "--on-busy", "fail", "--scope", "work", "demo", env=env)
+    assert r.returncode == 1 and "scope work (override)" in r.stderr
+
+
+def test_a_work_skill_from_the_hub_picks_by_work_scope(hub, fake, tmp_path):
+    # AC2: the hub project (path = data home) running /weekly picks by the work rank
+    env, set_state, launches = fake
+    ranked(hub[0], tmp_path)
+    reg = yaml.safe_load((hub[0] / "local/projects.yaml").read_text())
+    reg["projects"].append({"name": "hubrepo", "scope": "personal", "path": str(hub[0]), "forge": "none"})
+    (hub[0] / "local/projects.yaml").write_text(yaml.safe_dump(reg))
+    set_state([row("main", 80, 13), row("spare"), row("shared")])
+    r = run(hub, "crow", "term", "hubrepo", "/weekly", env=env)
+    assert r.returncode == 0, r.stderr
+    assert launches()[-1]["argv"][0] == "main" and "scope work (work skill)" in r.stderr
+    r = run(hub, "crow", "term", "hubrepo", "tidy the runbooks", env=env)
+    assert launches()[-1]["argv"][0] == "spare" and "scope personal" in r.stderr
+
+
+@pytest.mark.parametrize("text,hit", [
+    ("/weekly", True), ("/mgmt-weekly prep", True), ("run the review-threads skill on !12", True),
+    ("prep the daily", False), ("weekly slides", True), ("skill review", True),
+    ("tidy the runbooks", False), ("/reviewer", False), ("", False),
+])
+def test_work_skill_task(text, hit):
+    assert crow_lib.work_skill_task(text) is hit
+
+
+def test_launch_scope_sources():
+    projects = [{"name": "demo", "scope": "personal", "path": "/p/demo"},
+                {"name": "hub", "scope": "personal", "path": "/p/hub"}]
+    assert crow_lib.launch_scope(projects, "demo") == ("personal", "registry")
+    assert crow_lib.launch_scope(projects, "demo", override="personal") == ("personal", "registry")
+    assert crow_lib.launch_scope(projects, "demo", override="work") == ("work", "override")
+    assert crow_lib.launch_scope(projects, "demo", "/weekly") == ("personal", "registry")
+    assert crow_lib.launch_scope(projects, "hub", "/weekly", hub_path="/p/hub") == ("work", "work skill")
+    assert crow_lib.launch_scope(projects, "hub", "/weekly", override="hub") == ("hub", "override")
+    assert crow_lib.launch_scope(projects, "nope") == ("", "")
+    with pytest.raises(ValueError):
+        crow_lib.launch_scope(projects, "demo", override="team")
+    assert crow_lib.scope_label("work", "override") == "scope work (override)"

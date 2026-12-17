@@ -79,7 +79,11 @@ When relaunching an interrupted run, add `--resumes <run_id>` so the old run is 
   past 95% of its 5h window. It refuses a plain `ask-first` account: get the owner's OK, then pass `--account <name>`.
   When `local/accounts.yaml` has `scopes`, dispatch picks by the project's registry scope instead: usable now, then
   the account's rank for that scope, then cdx priority, then room (same pick as `crow-accounts pick --scope <scope>`,
-  which prints the deciding factor). An ask-first pick is never taken unasked. `--failover` is on every run.
+  which prints the deciding factor). An ask-first pick is never taken unasked.
+  `--scope work|personal|hub` overrides the registry scope (also on `crow open/term/handoff`, the core
+  `session_new`, `dispatch_run` and `mission_new` tools). A hub run whose first prompt line names a work skill
+  (weekly, daily, mgmt-weekly, review, review-threads) and work rituals pick by work scope. A refusal names the
+  scope and its source: `scope work (override)`, `scope personal (registry)`, `scope work (work skill)`. `--failover` is on every run.
   Core missions take the same pick: the tick names no account. A refusal (an account outside the policy, or none
   free) is `no_allowed_account` in `--json`; the mission stays queued and its reason shows as `held` in
   `crow mission show` and as the queued row's reason in Nest.

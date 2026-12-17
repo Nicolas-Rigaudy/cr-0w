@@ -777,6 +777,49 @@ def room(a):
     return min(a["remaining_5h_pct"] or 0, a["remaining_week_pct"] or 0)
 
 
+# Launch scope (item_473): the scope an account pick uses, and where it came from.
+LAUNCH_SCOPES = ("work", "personal", "hub")
+# Work rituals and skills: started from the hub they pick by work scope, whatever the hub's registry scope.
+WORK_SKILLS = ("mgmt-weekly", "review-threads", "weekly", "daily", "review")
+_WORK_SKILL_RE = re.compile(
+    r"(?<![\w/-])/(?:" + "|".join(map(re.escape, WORK_SKILLS)) + r")(?![\w-])"
+    r"|\b(?:" + "|".join(map(re.escape, WORK_SKILLS)) + r") (?:skill|slides)\b"
+    r"|\bskill (?:" + "|".join(map(re.escape, WORK_SKILLS)) + r")(?![\w-])", re.I)
+
+
+def work_skill_task(text):
+    """True when a task starts a work ritual or skill: `/weekly`, `the review-threads skill`, `weekly slides`."""
+    return bool(text and _WORK_SKILL_RE.search(text))
+
+
+def registry_project(projects, name):
+    """Registry entry by name or alias, through its `planning` target; None when unknown."""
+    p = next((p for p in projects if p.get("name") == name or name in (p.get("aliases") or [])), None)
+    if p and p.get("planning"):
+        p = next((q for q in projects if q.get("name") == p["planning"]), p)
+    return p
+
+
+def launch_scope(projects, name, text="", override=None, hub_path=None):
+    """(scope, source) of a launch in a project. source: override (--scope), work skill (a work ritual
+    or skill started in the hub checkout), registry (the project's entry, or an override equal to it);
+    ("", "") when unknown."""
+    p = registry_project(projects, name)
+    if override:
+        if override not in LAUNCH_SCOPES:
+            raise ValueError(f"scope must be one of {', '.join(LAUNCH_SCOPES)}, not '{override}'")
+        return override, "registry" if override == (p or {}).get("scope") else "override"
+    is_hub = name == "hub" or bool(p and hub_path and os.path.realpath(p.get("path") or "") == os.path.realpath(hub_path))
+    if is_hub and work_skill_task(text):
+        return "work", "work skill"
+    return ((p or {}).get("scope") or ""), ("registry" if (p or {}).get("scope") else "")
+
+
+def scope_label(scope, source=None):
+    """`scope work (override)`: how a pick or a refusal names its scope."""
+    return f"scope {scope}" + (f" ({source})" if source else "") if scope else ""
+
+
 PICK_FACTORS = ("policy", "scope rank", "live session", "policy", "priority", "room", "name")
 
 
