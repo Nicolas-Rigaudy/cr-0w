@@ -7,7 +7,9 @@ with the delegate path: a registered repo changes through `crow handoff` or `cro
 
 It also allows forge reads (CI job logs, pipelines, MRs, PRs, `glab api`/`gh api` GET) that its
 settings prefixes cannot express: an `env HOME=<path>` prefix, or an API call that must stay a GET.
-Any other Bash call falls through to the settings and the owner's Allow in Nest.
+Any other Bash call falls through to the settings and the owner's Allow in Nest. A merge in a
+repo that is not personal scope is denied (item_458); a personal merge on the owner's turn is
+decided by the hub guard as in a normal session.
 
 Wired by crow-core in the butler's --settings layer; reads the hook event on stdin.
 """
@@ -15,6 +17,7 @@ import json, os, re, shlex, sys
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import crow_approval  # noqa: E402
 import crow_lib  # noqa: E402
 
 
@@ -299,6 +302,27 @@ def _git_args_sub(args):
     return args[0] if args else ""
 
 
+MERGE = re.compile(r"\bgit\b[^|;&\n]*\s(?:merge|pull)(?![\w-])|\bglab\s+mr\s+merge\b|\bgh\s+pr\s+merge\b"
+                   r"|\b(?:gh|glab)\s+api\b[^|;&\n]*/merge\b")
+FORGE_API = re.compile(r"\b(?:gh|glab)\s+api\b")
+
+
+def merge_refusal(event, home, reg):
+    """Why a merge command is refused, else None. CR-0W merges only where every directory and forge
+    repo the command touches is proven personal scope (crow_approval.proven_personal); a work repo,
+    an unresolvable path or a forge API merge is refused."""
+    cmd = (event.get("tool_input") or {}).get("command", "")
+    if not MERGE.search(cmd):
+        return None
+    if FORGE_API.search(cmd):
+        return "A merge through the forge API is refused: use `gh pr merge -R <personal remote>` on a personal repo."
+    if crow_approval.proven_personal(event, reg.get("projects") or []):
+        return None
+    return ("CR-0W merges only a personal repo it can prove: every cd, -C and -R must name a personal "
+            "registry project, with no variable, glob or relative path it cannot resolve. Work repos are "
+            "never merged (CLAUDE.md autonomy): the owner merges them on the forge.")
+
+
 # Tools a core or agent turn runs without the owner: reads and the core tools.
 READ_TOOLS = {"Read", "Grep", "Glob", "LS", "TodoWrite", "Task", "Agent", "ToolSearch", "Skill"}
 
@@ -327,6 +351,10 @@ def decide(event):
         why = verdict(event, home, crow_lib.registry(str(home)))
         return ("deny", why) if why else None
     if tool == "Bash":
+        home = Path(crow_lib.data_home()).resolve()
+        why = merge_refusal(event, home, crow_lib.registry(str(home)))
+        if why:
+            return "deny", why
         got = bash_decision(inp.get("command", ""))
         if owner is None or (got and got[0] == "allow"):
             return got

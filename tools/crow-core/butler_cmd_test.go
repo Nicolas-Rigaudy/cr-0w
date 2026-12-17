@@ -132,9 +132,8 @@ func TestButlerSettingsWriteOnlyItsNotes(t *testing.T) {
 			t.Fatalf("allow misses %s", want)
 		}
 	}
-	deny := strings.Join(p["deny"].([]string), "\n")
-	if !strings.Contains(deny, "Bash(git merge:*)") || strings.Contains(deny, "git push") {
-		t.Fatal("merge not denied, or push still denied")
+	if _, ok := p["deny"]; ok { // merges are decided by the guards, not a blanket deny (item_458)
+		t.Fatal("settings still carry a deny list")
 	}
 	hook := s["hooks"].(map[string]any)["PreToolUse"].([]any)[0].(map[string]any)
 	if m := hook["matcher"].(string); m != "*" { // every tool: the guard asks on core and agent turns

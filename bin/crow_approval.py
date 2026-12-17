@@ -19,7 +19,9 @@ owner. Hooks combine both: an approval action whose latest instruction came from
 """
 import html
 import json
+import os
 import re
+import shlex
 
 import crow_risky
 
@@ -160,23 +162,124 @@ def _owner_project(path, projects):
     return best
 
 
+_SQ = re.compile(r"'[^']*'")
+_DQ = re.compile(r'"(?:[^"\\]|\\.)*"')
+_UNSAFE = re.compile(r"[$`*?\[\]{}~]|<\(")
+_PATH_FLAGS = ("-C", "--git-dir", "--work-tree")
+# Env assignments that point git or a forge CLI at another repo or host.
+_REPO_ENV = re.compile(r"(?<![\w])(?:GH_|GLAB_|GITLAB_|GIT_)\w*=")
+_URL = re.compile(r"(?:https?://|git@|ssh://)\S+")
+
+
+def _registry_projects(projects):
+    if projects is not None:
+        return projects
+    try:
+        import crow_lib
+        return (crow_lib.registry() or {}).get("projects") or []
+    except Exception:  # noqa: BLE001 - an unreadable registry means no personal repos
+        return []
+
+
+def git_targets(event):
+    """Every directory a shell command acts in (see _git_targets), or None."""
+    found = _git_targets(event)
+    return found and found[0]
+
+
+def _git_targets(event):
+    """(targets, required) where required are the cd and path-flag targets.
+    Every directory a shell command acts in: the session cwd, each `cd` and each -C/--git-dir/
+    --work-tree, relative ones resolved from the directory in force, plus absolute words.
+    None when a target cannot be known: a variable, glob, tilde, subshell, `cd -` or pushd."""
+    cmd = str((event.get("tool_input") or {}).get("command", ""))
+    bare = _SQ.sub("''", cmd)
+    if any("$" in q or "`" in q for q in _DQ.findall(bare)):
+        return None
+    if _UNSAFE.search(_DQ.sub('""', bare)):
+        return None
+    try:
+        lex = shlex.shlex(cmd, posix=True, punctuation_chars=True)
+        lex.whitespace_split = True
+        toks = list(lex)
+    except ValueError:
+        return None
+    here = os.path.normpath(event.get("cwd") or "/")
+    out = [here]
+    required = set()  # cd and -C/--git-dir/--work-tree targets must belong to a registry project
+    seg = 0  # index of the token inside the current simple command
+    i = 0
+    while i < len(toks):
+        t = toks[i]
+        if t and all(c in "();&|<>" for c in t):
+            if "(" in t:
+                return None
+            seg, i = 0, i + 1
+            continue
+        if seg == 0 and t in ("pushd", "popd", "eval", "source", "."):
+            return None
+        if seg == 0 and t == "cd":
+            nxt = toks[i + 1] if i + 1 < len(toks) else ""
+            if not nxt or nxt == "-" or all(c in "();&|<>" for c in nxt):
+                return None
+            here = os.path.normpath(os.path.join(here, nxt))
+            out.append(here)
+            required.add(here)
+            seg, i = 2, i + 2
+            continue
+        val = None
+        if t in _PATH_FLAGS and i + 1 < len(toks):
+            val, i = toks[i + 1], i + 1
+        elif any(t.startswith(f + "=") for f in _PATH_FLAGS[1:]):
+            val = t.split("=", 1)[1]
+        elif t.startswith("/"):
+            val = t
+        if val is not None:
+            out.append(os.path.normpath(os.path.join(here, val)))
+            if not t.startswith("/"):
+                required.add(out[-1])
+        seg, i = seg + 1, i + 1
+    return out, required
+
+
+def proven_personal(event, projects=None):
+    """True only when every directory and forge repo a command touches is a personal-scope registry
+    project. An unknown target (unresolvable path, -R/--repo naming no personal remote, a remote of
+    a non-personal project) is not proven."""
+    projects = _registry_projects(projects)
+    cmd = str((event.get("tool_input") or {}).get("command", "")).lower()
+    if any(p.get("scope") != "personal" and p.get("remote") and str(p["remote"]).lower() in cmd for p in projects):
+        return False
+    personal = {str(p["remote"]).lower() for p in projects if p.get("scope") == "personal" and p.get("remote")}
+    for m in re.finditer(r"\b(?:gh|glab)\b[^;&|\n]*?(?:\s-r|--repo)[=\s]+(\S+)", cmd):
+        repo = m.group(1).strip("'\"").removesuffix(".git")
+        if not any(repo == r or repo.endswith("/" + r) for r in personal):
+            return False
+    raw = str((event.get("tool_input") or {}).get("command", ""))
+    if _REPO_ENV.search(raw):
+        return False
+    for url in _URL.findall(cmd):
+        if not any(r in url for r in personal):
+            return False
+    found = _git_targets(event)
+    if not found:
+        return False
+    targets, required = found
+    owners = []
+    for x in targets:
+        o = _owner_project(x.rstrip("/") or "/", projects)
+        if o is None and x in required:
+            return False
+        if o:
+            owners.append(o)
+    return bool(owners) and all(o.get("scope") == "personal" for o in owners)
+
+
 def personal_git(action, event, projects=None):
-    """True when a push or merge only touches personal-scope registry repos (no owner OK needed)."""
+    """True when a push or merge provably touches only personal-scope registry repos (no owner OK needed)."""
     if action not in ("push", "merge"):
         return False
-    if projects is None:
-        try:
-            import crow_lib
-            projects = (crow_lib.registry() or {}).get("projects") or []
-        except Exception:  # noqa: BLE001 - an unreadable registry means no personal repos
-            projects = []
-    cmd =str((event.get("tool_input") or {}).get("command", ""))
-    if any(p.get("scope") != "personal" and p.get("remote") and p["remote"] in cmd for p in projects):
-        return False
-    paths = [event.get("cwd") or ""] + [w for w in re.split(r"[\s=:'\"]+", cmd) if w.startswith("/")]
-    owners = [_owner_project(x.rstrip("/"), projects) for x in paths if x]
-    owners = [o for o in owners if o]
-    return bool(owners) and all(o.get("scope") == "personal" for o in owners)
+    return proven_personal(event, projects)
 
 
 def agent_approval(event, projects=None):
