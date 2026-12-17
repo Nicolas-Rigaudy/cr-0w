@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from 'react'
+import { reportClientError } from '../data/clientErrors'
 import { Link } from '../router'
 
 type Props = { name: string; home?: boolean; retry?: () => Promise<void>; children: ReactNode }
@@ -9,7 +10,10 @@ type Props = { name: string; home?: boolean; retry?: () => Promise<void>; childr
 export class ScreenBoundary extends Component<Props, { error: Error | null }> {
   state: { error: Error | null } = { error: null }
   static getDerivedStateFromError(error: Error) { return { error } }
-  componentDidCatch(error: Error) { console.error(`nest: ${this.props.name} screen failed`, error) }
+  componentDidCatch(error: Error) {
+    console.error(`nest: ${this.props.name} screen failed`, error)
+    reportClientError({ kind: 'render', screen: this.props.name, message: error.message || String(error), stack: error.stack })
+  }
   // Try again refetches first, so a throw on stale data does not come straight back.
   private again = async () => {
     try { await this.props.retry?.() } catch { /* the card stays readable; the render below retries anyway */ }

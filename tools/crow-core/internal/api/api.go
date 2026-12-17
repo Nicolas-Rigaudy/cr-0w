@@ -184,6 +184,7 @@ func (s *Server) Handler(trusted bool) http.Handler {
 	s.routeUsage(mux)
 	s.routeBrief(mux)
 	s.routePush(mux)
+	s.routeClientErrors(mux)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "no route")
 	})

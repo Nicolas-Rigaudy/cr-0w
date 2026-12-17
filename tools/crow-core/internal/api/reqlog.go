@@ -49,7 +49,8 @@ func (s *Server) logRequests(trusted bool, next http.Handler) http.Handler {
 			return
 		}
 		start := s.o.Now()
-		if touch != nil {
+		// A client error report is Nest itself, not the owner acting (item_380).
+		if touch != nil && r.URL.Path != "/api/client-errors" {
 			touch(start)
 		}
 		if logf == nil {
