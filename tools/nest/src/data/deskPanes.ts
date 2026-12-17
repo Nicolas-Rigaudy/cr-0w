@@ -76,7 +76,7 @@ export function panesOf(work: WorkItem[] | null, agents: Agent[], queue: Mission
   for (const q of forecast) if (q.kind === 'launch') put(launchUnit(q))
   for (const w of finished.map(finishedUnit)) if (!known.has(w.id)) p.done.push(w)
   p.done = newestFirst(p.done)
-  return p
+  return foldLinked(p)
 }
 
 // Done is history: newest end first across missions, runs and sessions (item_459). No time sorts last.
@@ -93,17 +93,47 @@ export function paneGroups(items: WorkItem[]): WorkGroup[] {
   }))
 }
 
+// A linked mission is one Desk row (item_472): its sessions, runs and MRs leave their own panes
+// and sit under the mission, whose state core already rolls up from them. The MR screen keeps
+// every MR; the mission detail links to it.
+export function foldLinked(p: Panes): Panes {
+  const all = PANE_IDS.flatMap((id) => p[id])
+  const goal = new Map(all.filter((w) => w.kind === 'mission').map((w) => [w.source.ref, PANE_OF[w.state]] as const))
+  const out: Panes = { needs: [], blocked: [], moving: [], idle: [], queued: [], done: [] }
+  for (const id of PANE_IDS) {
+    for (const w of p[id]) {
+      const home = w.kind !== 'mission' && w.mission ? goal.get(w.mission) : undefined
+      out[home ?? id].push(w)
+    }
+  }
+  out.done = newestFirst(out.done)
+  return out
+}
+
+// The live session a mission's linked work runs in (item_472): the mission box tells it and the
+// mission detail offers its actions. A session waiting on the owner comes first, then a working
+// one, then one idle at its prompt.
+const SESSION_RANK: Partial<Record<WorkItem['state'], number>> = { needs: 0, working: 1, idle: 2, done: 3 }
+export function liveSessionOf(mission: string, work: WorkItem[] | null, agents: Agent[]): Agent | undefined {
+  const units = (work ?? []).filter((w) => w.kind === 'session' && w.mission === mission)
+    .map((w) => ({ w, a: agentOf(w, agents) })).filter((x) => !!x.a)
+    .sort((x, y) => (SESSION_RANK[x.w.state] ?? 9) - (SESSION_RANK[y.w.state] ?? 9))
+  return units[0]?.a
+}
+
 // Units a pane lists as rows: Needs you folds the MRs that wait on the owner into one summary
 // line (item_312). A red pipeline stays its own failed row (item_382).
+// An MR of a mission in the same pane is the mission's child, not a summary entry (item_472).
+const inMission = (w: WorkItem, items: WorkItem[]) => !!w.mission && items.some((m) => m.kind === 'mission' && m.source.ref === w.mission)
 const folded = (w: WorkItem) => w.kind === 'mr' && w.state !== 'failed'
-export const paneUnits = (id: PaneId, items: WorkItem[]) => (id === 'needs' ? items.filter((w) => !folded(w)) : items)
+export const paneUnits = (id: PaneId, items: WorkItem[]) => (id === 'needs' ? items.filter((w) => !folded(w) || inMission(w, items)) : items)
 
 // The MR summary line of Needs you: each ref opens the MRs screen on the tab that acts on it.
 export interface MrLink { ref: string; href: string }
 export interface MrSummary { n: number; groups: Array<{ say: string; links: MrLink[] }> }
 const MR_TAB = { review: 'review', threads: 'threads' } as const
 export function mrSummaryOf(items: WorkItem[]): MrSummary | null {
-  const mrs = items.filter(folded)
+  const mrs = items.filter((w) => folded(w) && !inMission(w, items))
   if (!mrs.length) return null
   const kind = (w: WorkItem): keyof typeof MR_TAB => (/thread/.test(w.why ?? '') ? 'threads' : 'review')
   const link = (w: WorkItem, k: keyof typeof MR_TAB): MrLink => {
@@ -139,19 +169,30 @@ export const itemRefs = (s: string | null | undefined) => [...new Set(Array.from
 
 export const summaryOf = (p: Panes) => ({ needs: p.needs.length, blocked: p.blocked.length, moving: p.moving.length, idle: p.idle.length, queued: p.queued.length, done: p.done.length })
 
+// The tag of a row that needs the owner says what it needs (item_472). A mission reads the
+// reason core gives: its own Inbox ask (choice PICK, approval APPR, review REVW, else ASK), or
+// the "<kind>: <why>" of the linked work it rolls up, tagged as that work would be.
+const INBOX_TAG: Record<string, string> = { choice: 'PICK', approval: 'APPR', review: 'REVW' }
+function needsTag(w: WorkItem): { tag: string; tone: TagTone } {
+  const why = w.why ?? ''
+  if (w.kind === 'mission') {
+    const linked = /^(session|run|mr|parked): ?(.*)$/.exec(why)
+    if (linked) return needsTag({ ...w, kind: linked[1] as WorkItem['kind'], why: linked[2] })
+    return { tag: INBOX_TAG[why] ?? 'ASK', tone: 'n' }
+  }
+  if (w.kind === 'mr') return { tag: /thread/.test(why) ? 'THRD' : 'REVW', tone: 't' }
+  if (w.push) return { tag: 'PUSH', tone: 'n' }
+  const tool = /\basks (\w+)/.exec(why)?.[1]
+  return { tag: !tool || tool === 'AskUserQuestion' ? 'ASK' : tool.slice(0, 4).toUpperCase(), tone: 'n' }
+}
+
 // Text tag of a Desk row (design-system C-01): four caps letters and a state tone.
 // Tone is the state, except an MR waiting on review (t).
 export type TagTone = 'f' | 'n' | 't' | 'w' | 'q' | 'i' | 'd'
 export function deskTag(w: WorkItem): { tag: string; tone: TagTone } {
   switch (w.state) {
     case 'failed': return { tag: w.kind === 'mr' ? 'PIPE' : 'FAIL', tone: 'f' }
-    case 'needs': {
-      if (w.kind === 'mr') return { tag: 'REVW', tone: 't' }
-      if (w.kind === 'mission') return { tag: 'PICK', tone: 'n' }
-      if (w.push) return { tag: 'PUSH', tone: 'n' }
-      const tool = /\basks (\w+)/.exec(w.why ?? '')?.[1]
-      return { tag: !tool || tool === 'AskUserQuestion' ? 'ASK' : tool.slice(0, 4).toUpperCase(), tone: 'n' }
-    }
+    case 'needs': return needsTag(w)
     case 'working': return { tag: w.kind === 'session' ? 'LIVE' : 'RUN', tone: 'w' }
     case 'sleeping': return { tag: 'HOLD', tone: 'q' }
     case 'queued': return { tag: 'NEXT', tone: 'q' }

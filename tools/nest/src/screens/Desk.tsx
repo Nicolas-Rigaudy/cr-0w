@@ -30,7 +30,7 @@ import { isCommand } from '../data/butler'
 import { setPicked } from '../data/view'
 import { deskPick, readPick, savePick } from '../data/deskPick'
 import {
-  PANE_IDS, PANE_TITLE, agentOf, agentUnit, deskTag, itemRef, itemRefs, mrSummaryOf, paneGroups, panesOf, paneUnits, summaryOf, unitOfAgent,
+  PANE_IDS, PANE_TITLE, agentOf, agentUnit, deskTag, itemRef, itemRefs, liveSessionOf, mrSummaryOf, paneGroups, panesOf, paneUnits, summaryOf, unitOfAgent,
   type PaneId, type Panes,
 } from '../data/deskPanes'
 import { failedOnly, missionUnitOf } from '../data/tabRows'
@@ -153,7 +153,9 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
   const picked = deskPick(agents, work, sel)
   const pickedUnit = picked ? unitOfAgent(panes, picked) ?? agentUnit(picked) : undefined
   const unit: WorkItem | undefined = units.find((w) => w.id === uid) ?? linked ?? pickedUnit ?? panes.needs[0] ?? panes.moving[0] ?? units[0]
-  const agent = unit && agentOf(unit, agents)
+  // A linked mission acts through its live session (item_472): Message, Pause, Wrap and the tell box.
+  const agentFor = (w: WorkItem) => agentOf(w, agents) ?? (w.kind === 'mission' ? liveSessionOf(w.source.ref, work, agents) : undefined)
+  const agent = unit && agentFor(unit)
   const focus: Focus = focusSet ?? (unit && paneOf(unit)) ?? 'needs'
   // The tag carries the registry id child_send takes (item_449).
   const childId = unit && childIdOf(unit, childrenOf(snap.sections.children?.data), agent?.session_id ?? undefined)
@@ -388,7 +390,13 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
       if (ap && allows(ap)) return { label: 'Allow', run: () => allow(a) }
       return { label: 'Answer', run: () => pick(a, !ap) }
     }
-    if (w.kind === 'mission' && w.state === 'needs') return { label: 'Answer', run: () => setTab('transcript') }
+    if (w.kind === 'mission' && w.state === 'needs') {
+      // A linked session waiting on a tool is allowed from the mission row (item_472).
+      const a = /^session:/.test(w.why ?? '') ? liveSessionOf(w.source.ref, work, agents) : undefined
+      const ap = a && promptOf(a)
+      if (a && ap && allows(ap)) return { label: 'Allow', run: () => allow(a) }
+      return { label: 'Answer', run: () => setTab('transcript') }
+    }
     if (w.kind === 'session' && w.state === 'idle') {
       const a = agents.find((x) => String(x.pid) === w.source.ref)
       if (a) return { label: 'Done', run: () => finish(a) }
@@ -400,7 +408,7 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
   const actsOf = (w: WorkItem): Act[] => {
     const out: Act[] = []
     const main = rowAct(w)
-    const a = agentOf(w, agents)
+    const a = agentFor(w)
     const mainBusy = !main ? '' : main.label === 'Retry' ? busyOf(`retry:${w.source.ref}`, 'Retrying…')
       : main.label === 'Done' && a ? busyOf(`stop:${a.pid}`, 'Closing…')
         : main.label === 'Allow' && a ? busyOf(`answer:${a.pid}`, 'Allowing…')

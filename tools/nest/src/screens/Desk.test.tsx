@@ -257,14 +257,16 @@ describe('Runs waiting on a push (item_391)', () => {
 })
 
 describe('Needs you MR line (item_312)', () => {
-  it('shows one MR line linking to the MRs screen, laptop and phone', async () => {
+  it('folds a mission MR under its mission, laptop and phone', async () => {
     const src = fixtureSource()
     const s = await snapshot(src)
     for (const w of [1300, 390]) {
       at(w, '')
       const html = renderToStaticMarkup(<DataContext.Provider value={src}><Desk snap={s} refresh={refresh} /></DataContext.Provider>)
-      expect(html).toMatch(/\d+ MRs? need you</)
-      expect(html).toMatch(/href="\/mrs\?mr=\w+&amp;tab=(review|threads|overview)"/)
+      // The fixture's one waiting MR belongs to a live mission: it sits under the mission row,
+      // tagged by its threads, and stays out of the MR line (item_472).
+      expect(html).not.toMatch(/\d+ MRs? need you</)
+      if (w > 900) expect(html).toMatch(/class="mrow unit needs child"><span class="kc k-pipeline"[^]*?data-tag="THRD"/)
       expect(html).not.toContain('Open MR')
     }
   })

@@ -1,10 +1,10 @@
 ## item_472_linked_mission_desk_state - Linked missions show the right state, tag and live session on the Desk
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 90%
 > Complexity: High
 > Theme: nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -65,8 +65,19 @@
 # Notes
 - 2026-12-17: raised by the owner on the !275 threads mission. Sibling of item_471.
 - 2026-12-17: owner added S4 (message box) and S5 (one row per piece of work instead of three).
+- 2026-12-17: built on branch `mission/item-472-linked-mission` (not on main yet).
+  - S1: work.go linkedMission skips an MR in needs (threads, review) while a live session or run of the mission works; a failed pipeline still rolls up. A live session the feed calls done (wrapped, idle 4h) reads idle in the roll-up. Test: TestLiveSessionHidesItsMRThreadsFromTheMission.
+  - S2: deskTag reads the mission reason: choice PICK, approval APPR, review REVW, other asks ASK; a linked roll-up "<kind>: <why>" takes that work's tag (BASH, ASK, THRD, REVW). An MR with open threads tags THRD.
+  - S3 root cause: crow_supervise done() filed the report and set the child done, live false, while the wrapped session still sat at its prompt. It now keeps a session whose launch pid is alive as idle and live. The Desk mission detail acts through its live session (Message, Pause, Wrap, Clear, Stop, tell box), and Allow on the mission row when the session waits on a tool.
+  - S4: the mission box (Chat useTarget) tells the live linked session when the mission has no live run; the placeholder then reads "Tell <session>…". With no live session it keeps "a note for its next run".
+  - S5: panesOf folds a mission's sessions, runs and MRs into the mission's pane, as children of its row; the "MRs need you" line skips an MR whose mission sits in the same pane. The MRs screen is unchanged.
+- Live checks still to run (AC3, AC5, AC6), after the branch lands and core plus Nest restart:
+  - AC3: in a live linked session run /wrap. Once the supervisor files it, `crow children` shows the child idle and live (last event "idle at its prompt"), and the mission detail on the Desk still shows Message.
+  - AC5: with the session alive, type in the mission detail box. The text shows in the session transcript (`cdx conversation` or the Desk transcript). Stop the session, type again: the box says "Noted for the next run".
+  - AC6: a mission with a session and an MR in threads shows one row on the Desk with its session and MR as children, no separate MR in the "MRs need you" line.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-17T20:48:18.771313+00:00 | cdx | 4c7a4393acc645ffafaf82b1cff3fbc1 | item-472-linked-mission | running |  |  |
 

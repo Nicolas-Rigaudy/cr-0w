@@ -178,7 +178,7 @@ func Build(in Input) []contract.WorkItem {
 	for _, m := range in.Missions {
 		known[m.Project] = true
 	}
-	b := builder{in: in, reg: reg, ids: map[string]bool{}}
+	b := builder{in: in, reg: reg, ids: map[string]bool{}, live: map[string]bool{}}
 	for _, m := range in.Missions {
 		b.ids[m.ID] = true
 	}
@@ -251,6 +251,7 @@ func Build(in Input) []contract.WorkItem {
 				it.State, it.Why = "needs", "asks you in the Inbox: "+t
 			}
 		}
+		b.live[it.ID] = true
 		b.addAt(it, str(a, "cwd"), str(a, "branch"))
 	}
 
@@ -336,11 +337,12 @@ func Build(in Input) []contract.WorkItem {
 }
 
 type builder struct {
-	in  Input
-	reg []Project
-	out []contract.WorkItem
-	at  []place         // where each item of out runs, same index
-	ids map[string]bool // known mission ids
+	in   Input
+	reg  []Project
+	out  []contract.WorkItem
+	at   []place         // where each item of out runs, same index
+	ids  map[string]bool // known mission ids
+	live map[string]bool // ids of items with a live process (dispatch agents)
 }
 
 // place is the cwd and git branch a work item runs in, when known.
@@ -464,18 +466,32 @@ func (b *builder) mission(m contract.Mission) contract.WorkItem {
 // done. A failure counts only while no newer work exists: after it, the state rolls up
 // from the newer work alone. An open inbox ask still makes it needs. With no work in
 // sight it is done since its last linked work ended, so it leaves the feed DoneFor later.
+// While a live session or run of the mission works, its MR needs (threads, review) stay out
+// of the roll-up: the session is the one fixing them (item_472). A live session filed done
+// (wrapped, idle 4h) still sits at its prompt: the mission reads idle.
 func (b *builder) linkedMission(m contract.Mission) contract.WorkItem {
 	if asked(m.ID, b.in.Inbox) != nil {
 		return b.mission(m)
 	}
 	it := b.mission(m)
+	live := false
+	for i := range b.out {
+		if b.out[i].Mission == m.ID && b.live[b.out[i].ID] {
+			live = true
+		}
+	}
 	var work []*contract.WorkItem
 	var failed *contract.WorkItem
 	latest := ""
 	for i := range b.out {
 		w := &b.out[i]
-		if w.Kind == contract.WorkMission || w.Mission != m.ID {
+		if w.Kind == contract.WorkMission || w.Mission != m.ID || (live && w.Kind == contract.WorkMR && w.State == "needs") {
 			continue
+		}
+		if b.live[w.ID] && w.Kind == contract.WorkSession && w.State == "done" {
+			c := *w
+			c.State = "idle"
+			w = &c
 		}
 		work = append(work, w)
 		if w.State == "failed" && (failed == nil || at(w.Since).After(at(failed.Since))) {

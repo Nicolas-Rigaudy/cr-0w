@@ -18,6 +18,8 @@ import { enterSubmits, rowsOf } from '../ui/keys'
 import { Sheet, type Confirm } from '../ui/Sheet'
 import { RITUAL_LABEL, refused, sessionRitual, stopMissionRun, type Ritual } from '../ui/missionSheets'
 import { missionOfRun } from '../data/state'
+import { liveSessionOf } from '../data/deskPanes'
+import { workOf } from '../data/work'
 import { Terminal } from '../ui/Terminal'
 import { useDraft } from '../ui/draft'
 import { Scene } from '../motion/Effects'
@@ -91,6 +93,8 @@ function useTarget(snap: Snapshot, target: ChatTarget) {
     mission = snap.missions.find((m) => m.id === target.mission)
     const last = mission?.runs[mission.runs.length - 1]
     if (last && !last.ended) agent = runs.find((a) => a.run_id === last.run)
+    // A linked mission works in a live session (item_472): the box tells that session.
+    if (!agent && mission) agent = liveSessionOf(mission.id, workOf(snap.sections.work), agents)
   }
   const asks = mission ? snap.inbox.filter((r) => r.mission === mission!.id && r.state === 'open' && r.type !== 'fyi') : []
   const slot = agent?.kind === 'run' ? `S${runs.indexOf(agent) + 1}` : ''

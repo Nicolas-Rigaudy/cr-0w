@@ -146,13 +146,26 @@ def test_done_report_is_checked_and_filed(world):
     (world.main / "b.txt").write_text("b\n")
     git(world.main, "add", "b.txt")
     git(world.main, "commit", "-q", "-m", "new[TXT]: b")
-    rc, out = cs.done("k1", state=world.st, home=world.home, run=Runner(), threads=world.threads)
+    rc, out = cs.done("k1", state=world.st, home=world.home, run=Runner(), threads=world.threads,
+                      proc=str(world.home / "noproc"))
     assert rc == 0 and out["filed"], out
     line = world.threads.read_text().strip()
     assert "[demo] Build item_001 (end state: item_001 on a branch)" in line
     assert "1 commit(s) on item-001, not on main → land item-001" in line
     kid = cc.read(world.st)["children"]["k1"]
     assert (kid["state"], kid["live"]) == ("done", False)
+
+
+# item_472 AC3: a session that reports done (after /wrap) while its launch still runs stays live as idle.
+def test_done_report_of_a_live_session_keeps_it_idle(world, tmp_path):
+    proc = tmp_path / "proc"
+    (proc / "4242").mkdir(parents=True)
+    git(world.main, "switch", "-q", "-c", "item-001")
+    rc, out = cs.done("k1", state=world.st, home=world.home, run=Runner(), threads=world.threads, proc=str(proc))
+    assert rc == 0 and out["filed"], out
+    kid = cc.read(world.st)["children"]["k1"]
+    assert (kid["state"], kid["live"]) == ("idle", True) and kid["filed"]
+    assert "idle at its prompt" in kid["last_event"]
 
 
 # AC6: done with uncommitted changes on main is not filed until main is clean.

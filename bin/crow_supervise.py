@@ -478,8 +478,10 @@ def file_under_crow(body, line):
     return "\n".join(lines) if body.endswith("\n") else "\n".join(lines) + "\n"
 
 
-def done(child_id, state=None, home=None, run=subprocess.run, threads=None):
-    """Check a done report against the tree; file it in Open Threads, or reopen on dirty work."""
+def done(child_id, state=None, home=None, run=subprocess.run, threads=None, proc="/proc"):
+    """Check a done report against the tree; file it in Open Threads, or reopen on dirty work.
+    A session whose launch still runs (wrapped, idle at its prompt) stays live as idle (item_472):
+    the owner can still message it, and the refresh ends it once the process is gone."""
     entry = child(child_id, state)
     cwd = child_cwd(entry, home)
     row = project_row(entry.get("project"), home)
@@ -510,7 +512,11 @@ def done(child_id, state=None, home=None, run=subprocess.run, threads=None):
     with cc._locked(state) as doc:
         e = doc["children"].get(child_id)
         if e:
-            cc._set(e, "done", f"filed in Open Threads ({now_iso()})", live=False)
+            pid = e.get("launch_pid")
+            if e.get("kind") == "session" and pid and os.path.isdir(os.path.join(proc, str(pid))):
+                cc._set(e, "idle", f"filed in Open Threads, idle at its prompt ({now_iso()})")
+            else:
+                cc._set(e, "done", f"filed in Open Threads ({now_iso()})", live=False)
             e["filed"] = line
     return 0, {"child": child_id, "filed": True, "line": line, "tree": st}
 
