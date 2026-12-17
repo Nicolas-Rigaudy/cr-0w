@@ -287,17 +287,17 @@ function useInbox(raw: Snapshot, refresh: () => Promise<void>) {
   const mail = useMail(picked?.kind === 'mail' ? picked.item : undefined)
   const pa = live(picked)
   const agent = pa && promptOf(pa) ? pa : undefined
-  const reply = (ag: Agent, call: (id: string) => Promise<LiveReply>) => {
+  const reply = (ag: Agent, call: (id: string, detail: string) => Promise<LiveReply>) => {
     const pr = promptOf(ag)
     if (!pr) return
-    void ua.run(promptId(ag.pid), () => call(pr.id), {
+    void ua.run(promptId(ag.pid), () => call(pr.id, pr.detail), {
       until: (s) => { const x = dispatchOf(s.sections.dispatch).agents.find((y) => y.pid === ag.pid); return !x || promptOf(x)?.id !== pr.id },
       done: () => mark(ag.pid, pr.id),
     })
   }
   const prompt = {
     agent, busy: !!agent && ua.pending(promptId(agent.pid)), error: agent ? ua.error(promptId(agent.pid)) : '',
-    answer: (ag: Agent, key: 'allow' | 'deny') => reply(ag, (id) => act.answer(ag.pid, id, key)),
+    answer: (ag: Agent, key: 'allow' | 'deny') => reply(ag, (id, detail) => act.answer(ag.pid, id, key, key === 'allow' ? detail : undefined)),
     ask: (ag: Agent, answers: AskAnswer[]) => reply(ag, (id) => act.ask(ag.pid, id, answers)),
   }
   const said = picked?.kind === 'mail' ? ua.error(mailId(picked.item.id)) : ''

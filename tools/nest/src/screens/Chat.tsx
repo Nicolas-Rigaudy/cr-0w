@@ -10,6 +10,7 @@ import { ago, elapsed, time, title } from '../format'
 import { Link, navigate } from '../router'
 import { REJECT, useAnswer, verbLabel } from '../ui/answer'
 import { AskDock } from '../ui/AskDock'
+import { PromptButtons } from '../ui/PromptAnswer'
 import { Reply } from '../ui/Reply'
 import { promptOf, useMarkAnswered } from '../data/answered'
 import { DeliveryLine, useDeliveryClock } from '../ui/Delivery'
@@ -192,7 +193,7 @@ export function Chat({ snap, refresh, target, log }: { snap: Snapshot; refresh: 
     if (!agent || !prompt) return
     setNote('')
     try {
-      refused(await act.answer(agent.pid, prompt.id, key))
+      refused(await act.answer(agent.pid, prompt.id, key, key === 'allow' ? prompt.detail : undefined))
       mark(agent.pid, prompt.id)
     } catch (e) {
       setNote(e instanceof Error ? e.message : String(e))
@@ -328,11 +329,7 @@ export function Chat({ snap, refresh, target, log }: { snap: Snapshot; refresh: 
           <div className="who"><span className="c-n">◆ {slot || 'Session'} waits on you</span></div>
           <div className="aq"><span className="c-n">{prompt.tool}</span> <code>{prompt.detail}</code></div>
           {prompt.agent_origin && <div className="sm">asked by agent [{prompt.agent_origin}], not by you.</div>}
-          <div className="gb">
-            {prompt.work_approval
-              ? <button type="button" className="btn p" disabled>Open in approvals</button>
-              : prompt.options.map((o) => <button type="button" key={o.key} className={`btn${o.key === 'allow' ? ' p' : ''}`} onClick={() => allow(o.key)}>{o.label}</button>)}
-          </div>
+          <PromptButtons p={prompt} busy={false} row="gb" onAnswer={(k) => void allow(k)} />
         </div>
       )}
       {!prompt && answer.item && (

@@ -275,7 +275,7 @@ func inboxEvent(it contract.InboxItem) (push.Event, bool) {
 }
 
 // promptEvent is the notice of a session waiting on a permission prompt. A work push or
-// MR prompt is an approval: Nest answers it in approvals, never from the notice.
+// MR prompt is an approval: Nest allows it on Desk on the exact text (item_462), never from the notice.
 func promptEvent(a map[string]any) (push.Event, bool) {
 	p, _ := a["prompt"].(map[string]any)
 	pid := str(a, "pid")

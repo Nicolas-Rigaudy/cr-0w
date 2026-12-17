@@ -56,7 +56,7 @@ def test_work_push_or_mr_is_an_approval():
     assert cp.work_approval("Bash", {"command": "git push origin main"}, "/p/toy", PROJECTS) is None
     assert cp.work_approval("Bash", {"command": "git status"}, "/w/lambda", PROJECTS) is None
     rec = cp.record(event("git push", cwd="/w/lambda"), 42, PROJECTS, now=1.0)
-    assert [o["key"] for o in rec["options"]] == ["deny"]
+    assert [o["key"] for o in rec["options"]] == ["allow", "deny"]
 
 
 def test_pending_needs_the_session_waiting_on_a_permission(tmp_path):
@@ -81,7 +81,11 @@ def test_answer_refuses_stale_or_work_allow_and_presses_nothing(tmp_path):
     wid = cp.pending(42, home=tmp_path, meta=WAITING)["id"]
     code, msg = cp.answer(42, wid, "allow", home=tmp_path, meta=WAITING)
     assert code == 1 and "work approval on lambda" in msg
+    assert cp.answer(42, wid, "allow", home=tmp_path, meta=WAITING, confirm="git push --force")[0] == 1
+    code, msg = cp.answer(42, wid, "allow", dry=True, backend="tmux", home=tmp_path, meta=WAITING, confirm="git push")
+    assert code == 0 and "press 1" in msg
     assert cp.answer(42, wid, "deny", dry=True, backend="tmux", home=tmp_path, meta=WAITING)[0] == 0
+    assert [o["key"] for o in cp.pending(42, home=tmp_path, meta=WAITING)["options"]] == ["allow", "deny"]
 
 
 def test_claude_pid_walks_up_to_the_claude_process(tmp_path):

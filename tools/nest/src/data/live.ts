@@ -70,7 +70,7 @@ export function agentSaid(a: Agent): string {
 }
 
 // The permission prompt a waiting session shows (item_174, crow-prompt). work_approval
-// names the work project of a push or MR: those are given in approvals, never here.
+// names the work project of a push or MR: allowed only on its exact text (item_462).
 export interface Prompt {
   id: string
   tool: string
@@ -209,7 +209,8 @@ export interface NewRun { project: string; label: string; prompt: string; model?
 export interface Actions {
   send(pid: number, text: string): Promise<LiveReply>
   interrupt(pid: number): Promise<LiveReply>
-  answer(pid: number, prompt: string, option: 'allow' | 'deny'): Promise<LiveReply>
+  // confirm: the exact prompt text the owner allowed, required on a work approval (item_462).
+  answer(pid: number, prompt: string, option: 'allow' | 'deny', confirm?: string): Promise<LiveReply>
   ask(pid: number, prompt: string, answers: AskAnswer[]): Promise<LiveReply>
   stop(pid: number): Promise<LiveReply>
   // Opens a terminal window on the desktop attached to the session's tmux session (item_188).

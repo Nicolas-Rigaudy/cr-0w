@@ -4,7 +4,7 @@
   crow-prompt hook                          PermissionRequest hook (stdin: the hook payload)
   crow-prompt show --pid PID [--json]       the prompt PID waits on now, or nothing (exit 1)
   crow-prompt json                          every live session's pending prompt, by pid (core "prompts" section)
-  crow-prompt answer --pid PID --prompt ID --option allow|deny [--dry-run] [--json]
+  crow-prompt answer --pid PID --prompt ID --option allow|deny [--confirm TEXT] [--dry-run] [--json]
   crow-prompt answer --pid PID --prompt ID --answers JSON [--dry-run] [--json]
 
 hook: records the exact tool and input of the prompt in <state>/prompts/<pid>.json, PID being
@@ -20,8 +20,9 @@ holds PID: allow = "1" (Yes, once), deny = Escape (No; the turn stops and the se
 the owner). "Always allow" is never offered: permission rules are not changed from here.
 A prompt is answered once: answer takes its file before pressing (a second answer is refused, since
 Claude's status file lags the dialog), and stops pressing once the status file no longer says waiting.
-Allow is refused on a work approval (push or MR/PR creation in a work repo): the owner gives
-those on the exact text (item_175). An owner-only action (push, merge, infra, mail, Teams) whose
+Allow on a work approval (push or MR/PR creation in a work repo) needs --confirm with the exact
+prompt text: the owner gives those on the exact text (item_175), and Nest sends the text its
+confirm sheet quoted (item_462). A missing or different text is refused. An owner-only action (push, merge, infra, mail, Teams) whose
 latest instruction was a labelled agent message carries `agent_origin` so the owner sees who asked;
 the owner's own click on allow is the approval (item_333).
 
@@ -48,7 +49,7 @@ import crow_lib  # noqa: E402
 import crow_term  # noqa: E402
 
 OPTIONS = [{"key": "allow", "label": "Allow once"}, {"key": "deny", "label": "Deny"}]
-APPROVAL_OPTIONS = [{"key": "deny", "label": "Deny"}]
+APPROVAL_OPTIONS = OPTIONS  # allow needs the exact text (answer confirm)
 ASK_OPTIONS = [{"key": "deny", "label": "Cancel"}]
 ASK = "AskUserQuestion"
 KEY_PAUSE = 0.35
@@ -307,8 +308,9 @@ def press_once(pid, p, steps, backend, home, live):
     return 0, None
 
 
-def answer(pid, prompt_id, option=None, dry=False, backend=None, home=None, meta=None, answers=None, live=None):
+def answer(pid, prompt_id, option=None, dry=False, backend=None, home=None, meta=None, answers=None, live=None, confirm=None):
     """(exit code, message). option allow|deny, or answers for an AskUserQuestion.
+    confirm: the exact prompt text the owner allowed; required to allow a work approval.
     live() reads Claude's status between keys (default: its status file when meta is not given)."""
     if answers is None and option not in ("allow", "deny"):
         return 2, f"option must be allow or deny, not {option!r}"
@@ -323,8 +325,8 @@ def answer(pid, prompt_id, option=None, dry=False, backend=None, home=None, meta
         return answer_questions(pid, p, answers, dry, backend, home, live)
     if option == "allow" and p.get("questions"):
         return 1, "an AskUserQuestion takes answers, not allow"
-    if option == "allow" and p.get("work_approval"):
-        return 1, f"work approval on {p['work_approval']}: give it on the exact text in approvals, not here"
+    if option == "allow" and p.get("work_approval") and confirm != p["detail"]:
+        return 1, f"work approval on {p['work_approval']}: allow it on the exact text it shows"
     backend = backend or crow_term.choose()
     what = "press 1 (allow once)" if option == "allow" else "press Escape (deny)"
     if dry:
@@ -390,7 +392,7 @@ def main(argv):
             except ValueError:
                 answers = "bad"
         code, msg = (2, "answers: not JSON") if answers == "bad" else \
-            answer(pid, opts["prompt"], opts.get("option"), dry="--dry-run" in flags, answers=answers)
+            answer(pid, opts["prompt"], opts.get("option"), dry="--dry-run" in flags, answers=answers, confirm=opts.get("confirm"))
         if as_json:
             return crow_lib.action_result(code == 0, "answer", pid, msg, code)
         print(msg if code == 0 else f"crow-prompt: {msg}", file=sys.stdout if code == 0 else sys.stderr)

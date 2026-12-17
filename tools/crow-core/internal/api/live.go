@@ -89,6 +89,8 @@ type PromptAnswer struct {
 	Prompt  string          `json:"prompt"`
 	Option  string          `json:"option,omitempty"`
 	Answers json.RawMessage `json:"answers,omitempty"`
+	// Confirm is the exact prompt text the owner allowed: required to allow a work approval (item_462).
+	Confirm string `json:"confirm,omitempty"`
 }
 
 // Send is the body of POST /api/sessions/{pid}/send. Files go to the session as attachments
@@ -346,7 +348,8 @@ func (s *Server) agentCtl(action string) http.HandlerFunc {
 
 // promptAnswer presses allow or deny on the permission prompt a session waits on. The prompt
 // must still be the one the owner saw (409 otherwise, nothing pressed); allow on a work
-// push or MR is refused here and again by the script (owner prefs: approvals only).
+// push or MR needs confirm equal to the exact prompt text, checked here and again by the
+// script (owner prefs: approvals on the exact text, item_462).
 func (s *Server) promptAnswer(w http.ResponseWriter, r *http.Request) {
 	var b PromptAnswer
 	if !decode(w, r, &b, false) {
@@ -376,8 +379,8 @@ func (s *Server) promptAnswer(w http.ResponseWriter, r *http.Request) {
 	case p == nil || str(p, "id") != b.Prompt:
 		fail(w, http.StatusConflict, "pid "+pid+" no longer waits on that prompt")
 		return
-	case b.Option == "allow" && str(p, "work_approval") != "":
-		fail(w, http.StatusConflict, "work approval on "+str(p, "work_approval")+": give it in approvals")
+	case b.Option == "allow" && str(p, "work_approval") != "" && b.Confirm != str(p, "detail"):
+		fail(w, http.StatusConflict, "work approval on "+str(p, "work_approval")+": allow it on the exact text it shows")
 		return
 	case asks && p["questions"] == nil:
 		fail(w, http.StatusConflict, "pid "+pid+": that prompt takes allow or deny")
@@ -387,6 +390,9 @@ func (s *Server) promptAnswer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	verb, args := b.Option, []string{"--option", b.Option}
+	if b.Option == "allow" && str(p, "work_approval") != "" {
+		args = append(args, "--confirm", b.Confirm)
+	}
 	if asks {
 		var compact bytes.Buffer
 		_ = json.Compact(&compact, b.Answers)

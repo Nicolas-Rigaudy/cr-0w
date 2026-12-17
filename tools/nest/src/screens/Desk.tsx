@@ -16,7 +16,7 @@ import { cancelMission, RITUAL_LABEL, sessionRitual, stopMissionRun, type Ritual
 import { agentName, PromptAnswer } from '../ui/PromptAnswer'
 import { promptOf, useMarkAnswered } from '../data/answered'
 import { REJECT, useAnswer, verbLabel } from '../ui/answer'
-import { promptView } from '../ui/prompt'
+import { allows, promptLine } from '../ui/prompt'
 import { enterSubmits, rowsOf } from '../ui/keys'
 import { Chat as AgentChat } from './Chat'
 import { Deck } from './Mrs'
@@ -317,11 +317,13 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fresh?.pid])
 
-  // A prompt answer is one tap: the card already shows the exact command (item_174).
+  // A prompt answer is one tap: the card already shows the exact command (item_174). Allow
+  // sends that text back: a work approval is allowed only on it (item_462).
   const answer = (a: Agent, key: 'allow' | 'deny') => {
     const p = a.prompt
     if (!p) return
-    void wrap(`answer:${a.pid}`, `${key === 'allow' ? 'Allow once' : 'Deny'} ${nameOf(a)}: ${p.tool} ${p.detail}`, () => act.answer(a.pid, p.id, key), () => mark(a.pid, p.id))()
+    void wrap(`answer:${a.pid}`, `${key === 'allow' ? 'Allow once' : 'Deny'} ${nameOf(a)}: ${p.tool} ${p.detail}`,
+      () => act.answer(a.pid, p.id, key, key === 'allow' ? p.detail : undefined), () => mark(a.pid, p.id))()
   }
   // An AskUserQuestion answer sends every step at once (item_193).
   const answerAsk = (a: Agent, answers: AskAnswer[]) => {
@@ -369,9 +371,9 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
     const p = a.prompt!
     setSheet({
       title: 'Allow once', lead: `${nameOf(a)} asks to run ${p.tool}${p.description ? `: ${p.description}` : ''}.`, quote: p.detail,
-      target: [['session', nameOf(a)], ['project', a.project], ['account', a.account]],
-      note: 'Same as Allow once in its window.', ok: 'Allow once',
-      run: wrap(`answer:${a.pid}`, `Allow once ${nameOf(a)}: ${p.tool} ${p.detail}`, () => act.answer(a.pid, p.id, 'allow'), () => mark(a.pid, p.id)),
+      target: [['session', nameOf(a)], ['project', a.project], ['account', a.account], ...(p.agent_origin ? [['asked by', `agent ${p.agent_origin}`] as [string, string]] : [])],
+      note: p.work_approval ? `Work repo ${p.work_approval}: allows exactly this text, once.` : 'Same as Allow once in its window.', ok: 'Allow once',
+      run: wrap(`answer:${a.pid}`, `Allow once ${nameOf(a)}: ${p.tool} ${p.detail}`, () => act.answer(a.pid, p.id, 'allow', p.detail), () => mark(a.pid, p.id)),
     })
   }
   // The main action of a unit (item_246): Retry a failed run, open an MR or a main pipeline (item_456), allow or answer a session.
@@ -383,7 +385,7 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
       const a = agents.find((x) => String(x.pid) === w.source.ref)
       if (!a) return undefined
       const ap = promptOf(a)
-      if (ap && promptView(ap) === 'options' && ap.options.some((o) => o.key === 'allow')) return { label: 'Allow', run: () => allow(a) }
+      if (ap && allows(ap)) return { label: 'Allow', run: () => allow(a) }
       return { label: 'Answer', run: () => pick(a, !ap) }
     }
     if (w.kind === 'mission' && w.state === 'needs') return { label: 'Answer', run: () => setTab('transcript') }
@@ -530,7 +532,7 @@ function TellBox({ d, a }: { d: D; a: Agent }) {
 }
 
 // The permission prompt of a waiting session: the exact command and one button per option.
-// A work push or MR shows only "Open in approvals" (item_175).
+// A work push or MR asks once more on the exact text before it allows (item_175, item_462).
 function Ask({ d, a }: { d: D; a: Agent }) {
   return <PromptAnswer a={a} who={nameOf(a)} busy={d.asking} onAnswer={(k) => d.answer(a, k)} onAsk={(x) => d.answerAsk(a, x)} />
 }
@@ -743,12 +745,15 @@ function Unit({ d, w, child }: { d: D; w: WorkItem; child?: boolean }) {
   const flash = useOutcome(w, row)
   const need = needKey(a)
   useNeedCue(w.id, need, row)
+  // A waiting prompt names its command on the row (item_462), not only the tool.
+  const ap = w.state === 'needs' && a ? promptOf(a) : undefined
+  const why = ap ? promptLine(ap) : w.why
   return (
     <button ref={row} type="button" className={`mrow unit ${w.state}${child ? ' child' : ''}${on ? ' on' : ''}${flash}`} aria-current={on || undefined} onClick={() => d.choose(w)}
       data-sess={a?.session_id ?? undefined} data-run={w.kind === 'run' ? w.source.ref : undefined}>
       <Kc kind={w.kind} />
       <Ki w={w} need={need} />
-      <span className="ti"><b>{w.title}</b><span className="sub"><Kw kind={w.kind} />{w.project}{w.sub && <><Sep />{w.sub}</>}{w.why && <><Sep />{w.why}</>}</span></span>
+      <span className="ti"><b>{w.title}</b><span className="sub"><Kw kind={w.kind} />{w.project}{w.sub && <><Sep />{w.sub}</>}{why && <><Sep />{why}</>}</span></span>
       <span className="st">{a?.state === 'working' && motionOn() && <Pulse pace={paceOf(a)} still={false} />}{workWhen(w, d.snap.now)}</span>
     </button>
   )

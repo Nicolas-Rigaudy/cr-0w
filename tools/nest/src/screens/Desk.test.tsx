@@ -396,3 +396,34 @@ describe('reply to a mission with no row (item_461)', () => {
     await expect(fixtureSource().actions.missionReply(ID, 'x', 1)).rejects.toThrow(/answer that row/)
   })
 })
+
+describe('permission prompts reach the owner with Allow (item_462)', () => {
+  const html = async (w: number, q = '') => {
+    const src = fixtureSource()
+    const s = await snapshot(src)
+    at(w, q)
+    return renderToStaticMarkup(<DataContext.Provider value={src}><Desk snap={s} refresh={refresh} /></DataContext.Provider>)
+  }
+
+  it.each([1300, 390])('a work push names its command on the Needs you row at %ipx', async (w) => {
+    const h = await html(w)
+    expect(h).toContain('asks Bash: git push -u origin fix-timeout')
+  })
+
+  it('puts Allow on the unit footer and Allow once in the chat card', async () => {
+    const over = await html(1300, '?pid=5252&tab=overview')
+    expect(over).toMatch(/class="btn sm p"[^>]*>Allow</)
+    expect(over).not.toContain('Open in approvals')
+    const chat = await html(1300, '?pid=5252')
+    expect(chat).toMatch(/class="btn p"[^>]*>Allow once</)
+    expect(chat).toContain('Allow asks again on this exact text')
+  })
+
+  it('allows a work approval only on its exact text', async () => {
+    const src = fixtureSource()
+    const pr = { id: 'p-push', detail: 'git push -u origin fix-timeout' }
+    await expect(src.actions.answer(5252, pr.id, 'allow')).rejects.toThrow(/exact text/)
+    await expect(src.actions.answer(5252, pr.id, 'allow', 'git push --force')).rejects.toThrow(/exact text/)
+    await expect(src.actions.answer(5252, pr.id, 'allow', pr.detail)).resolves.toMatchObject({ action: 'answer' })
+  })
+})

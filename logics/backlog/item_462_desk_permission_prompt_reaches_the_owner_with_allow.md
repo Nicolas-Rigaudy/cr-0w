@@ -52,6 +52,10 @@
 
 # Notes
 - Reported by the owner on 2026-12-17 through the hub.
+- Cause: a push in a work repo is a work approval. crow-prompt offered Deny only and Nest showed a disabled "Open in approvals" button for a screen that was never built, so Desk showed Answer and never Allow.
+- Pick (no owner question, per prefs): the owner's own click in Nest is the approval. A work approval offers Allow once and Deny; Allow needs a second step that quotes the exact command, and the core and crow-prompt refuse an allow whose confirm text differs from the prompt (409). The agent origin stays shown. Old records with Deny only still get Allow.
+- Desk row names the command ("asks Bash: git push ..."); Allow is the main action on the unit footer and in the chat card.
+- Shots: laptop and phone, gundam dark, rail folded (list, chat card, confirm step, sheet). Scroll audit clean.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |

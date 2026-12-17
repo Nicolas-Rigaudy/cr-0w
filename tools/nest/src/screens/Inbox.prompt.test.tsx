@@ -53,11 +53,14 @@ describe.each(['catppuccin', 'gundam'])('Inbox answers session prompts in place 
 })
 
 describe('answered prompt rows (item_358)', () => {
-  it('keeps a work approval in approvals', async () => {
+  it('offers Allow on a work approval, behind a second step on the exact text (item_462)', async () => {
     at(1440, '?item=w:session:5252')
     const r = reader(render(<Inbox snap={await snapshot()} refresh={refresh} />))
-    expect(r).toMatch(/<button[^>]*disabled[^>]*>Open in approvals<\/button>/)
-    expect(r).not.toContain('>Allow once</button>')
+    expect(r).not.toContain('Open in approvals')
+    expect(r).toContain('>Allow once</button>')
+    expect(r).toContain('>Deny</button>')
+    expect(r).toContain('Allow asks again on this exact text')
+    expect(r).toContain('git push -u origin fix-timeout')
   })
 
   it('drops the row as soon as the answer is accepted, before core clears the prompt', async () => {

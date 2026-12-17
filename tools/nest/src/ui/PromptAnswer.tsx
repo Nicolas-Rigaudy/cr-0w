@@ -1,7 +1,8 @@
-import type { Agent, AskAnswer } from '../data/live'
+import { useState } from 'react'
+import type { Agent, AskAnswer, Prompt } from '../data/live'
 import { promptOf } from '../data/answered'
 import { AskDock } from './AskDock'
-import { promptView } from './prompt'
+import { promptOptions, promptView } from './prompt'
 
 // How Nest names a live session or run.
 export const agentName = (a: Agent) => (a.kind === 'run' ? a.label || a.run_id || String(a.pid) : a.title || a.project)
@@ -32,16 +33,43 @@ export function PromptAnswer({ a, who, busy, onAnswer, onAsk }: {
       <div className="pq" role="group" aria-label={`Permission asked by ${who}`}>
         <div className="pqh"><span className="tool c-n">{p.tool}</span>{p.description && <span className="sm f1">{p.description}</span>}</div>
         <code className="pqc">{p.detail}</code>
-        <div className="btnrow">
-          {view === 'approval'
-            ? <button type="button" className="btn p" disabled title="Approvals arrive with the approvals screen">Open in approvals</button>
-            : p.options.map((o) => (
-              <button type="button" key={o.key} className={`btn${o.key === 'allow' ? ' p' : ' x'}`} disabled={busy} onClick={() => onAnswer(o.key)}>{o.label}</button>
-            ))}
-        </div>
+        <PromptButtons p={p} busy={busy} onAnswer={onAnswer} />
         {p.agent_origin && <div className="sm">asked by agent [{p.agent_origin}], not by you.</div>}
-        {p.work_approval && <div className="sm">Work repo {p.work_approval}: give it on the exact text in approvals.</div>}
       </div>
     </div>
+  )
+}
+
+// Allow once / Deny for a permission. A work approval (push or MR in a work repo) asks once
+// more on the exact text above before it allows (item_175, item_462).
+export function PromptButtons({ p, busy, onAnswer, row = 'btnrow' }: {
+  p: Prompt
+  busy: boolean
+  onAnswer: (key: 'allow' | 'deny') => void
+  row?: string
+}) {
+  const [sure, setSure] = useState('')
+  const approval = promptView(p) === 'approval'
+  if (approval && sure === p.id) {
+    return (
+      <>
+        <div className="sm">Work repo {p.work_approval}: allow exactly the command above, once.</div>
+        <div className={row}>
+          <button type="button" className="btn p" disabled={busy} onClick={() => onAnswer('allow')}>Allow this command</button>
+          <button type="button" className="btn" disabled={busy} onClick={() => setSure('')}>Back</button>
+        </div>
+      </>
+    )
+  }
+  return (
+    <>
+      <div className={row}>
+        {promptOptions(p).map((o) => (
+          <button type="button" key={o.key} className={`btn${o.key === 'allow' ? ' p' : ' x'}`} disabled={busy}
+            onClick={() => (approval && o.key === 'allow' ? setSure(p.id) : onAnswer(o.key))}>{o.label}</button>
+        ))}
+      </div>
+      {approval && <div className="sm">Work repo {p.work_approval}: Allow asks again on this exact text.</div>}
+    </>
   )
 }
