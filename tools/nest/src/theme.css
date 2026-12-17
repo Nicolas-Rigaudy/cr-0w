@@ -1641,7 +1641,7 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
 /* Phone: the transcript tab fills the screen, the chat scrolls inside and the reply box stays docked at the bottom. */
 .dk.m-ph:has(.mbody.tab-transcript) { height: 100%; min-height: 0; }
 .dk.m-ph .mdet.ph:has(> .mbody.tab-transcript) { min-height: 0; }
-.dk .mdet.ph .mbody.tab-transcript { overflow: hidden; }
+.dk .mdet.ph .mbody.tab-transcript { overflow: hidden; min-height: 200px; }
 .dk .mdet.ph .mbody.tab-transcript > .chat-cv { flex: 1; min-height: 0; }
 .dk .p-needs .dt > span:first-child { color: var(--c-n); }
 .dk .p-moving .dt > span:first-child { color: var(--c-w); }

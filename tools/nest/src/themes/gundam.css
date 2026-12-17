@@ -544,7 +544,7 @@
   [data-theme='gundam'] .dk.m-lp .mdet:has(> .mbody.tab-transcript) > .fx { grid-row: 2; }
   [data-theme='gundam'] .dk.m-lp .mdet:has(> .mbody.tab-transcript) > .mtabs { grid-row: 3; }
   [data-theme='gundam'] .dk.m-lp .mdet:has(> .mbody.tab-transcript) > .mmrs { grid-row: 4; }
-  [data-theme='gundam'] .dk.m-lp .mdet:has(> .mbody.tab-transcript) > .mbody { grid-row: -2; }
+  [data-theme='gundam'] .dk.m-lp .mdet:has(> .mbody.tab-transcript) > .mbody { grid-row: -2; } /* last explicit row: the 1fr */
 }
 
 /* Ask well (C-06 quote): row fill, question 17, option cards on the panel, key on the row fill. */

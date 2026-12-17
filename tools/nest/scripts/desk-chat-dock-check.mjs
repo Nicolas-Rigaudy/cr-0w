@@ -13,6 +13,7 @@ try {
     await page.addInitScript((t) => localStorage.setItem('nest.theme', t), theme)
     await page.goto(base + '/desk', { waitUntil: 'networkidle' })
     const n = await page.locator('button.mrow.unit').count()
+    let measured = 0
     for (let i = 0; i < n; i++) {
       await page.goto(base + '/desk', { waitUntil: 'networkidle' })
       const b = page.locator('button.mrow.unit').nth(i)
@@ -26,11 +27,13 @@ try {
         return { fb: Math.round(f.getBoundingClientRect().bottom), pb: Math.round(p.bottom), vb: Math.round(Math.min(innerHeight, main ? main.bottom : innerHeight)) }
       })
       if (!m) continue
+      measured++
       // Docked: the box ends within 16px of its pane bottom (theme padding) and inside the visible screen.
       const ok = m.fb >= m.pb - 16 && m.fb <= m.vb
       console.log(`${ok ? 'PASS' : 'FAIL'} ${theme} ${w} ${label.trim()} (box ${m.fb}, pane ${m.pb}, screen ${m.vb})`)
       if (!ok) failed.push(label)
     }
+    if (!measured) { console.log(`FAIL ${theme} ${w} no unit opened a reply box`); failed.push(`${theme} ${w}`) }
     await page.close()
   }
 } finally { await browser.close(); process.kill(-server.pid) }
