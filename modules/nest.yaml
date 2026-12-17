@@ -20,6 +20,7 @@ core_routes:
   - POST /api/push/unsubscribe
   - POST /api/push/settings
   - POST /api/push/test
+  - POST /api/client-errors
 apps: [tools/nest]
 integrations: []
 gather: {}
