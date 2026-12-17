@@ -51,6 +51,7 @@
 
 # Notes
 - Asked by the owner on 2026-12-17 through the hub.
+- 2026-12-17: layout pick posted to the Inbox (ask 20261217-100200-a70ed5), three boards on the live gundam page: A side by side (today), B stacked, C timeline and rail (recommended: everything on one laptop screen). The clarity pass follows the pick. Mock script: CSS grid over `.og-lp`, no DOM moves (they break React).
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
