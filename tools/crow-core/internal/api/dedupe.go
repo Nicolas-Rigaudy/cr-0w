@@ -2,8 +2,8 @@ package api
 
 // dedupeAgents keeps one dispatch agent per session (item_380). crow-runs lists
 // processes, so a conversation resumed while its old process still runs shows up
-// twice under two pids. Every reader (the work feed, /api/state, Nest's Home)
-// goes through readExt, so this is the one place the rule lives.
+// twice under two pids. readExt (the work feed, /api/state, Nest's Home), opsInput
+// apply it (the run report matches by run_id); prompts are merged first so a waiting row wins.
 //
 // Key: run_id for runs, else session_id, else pid. Among rows sharing a key the
 // one that needs the owner wins, then the newest started_at, then the first seen.

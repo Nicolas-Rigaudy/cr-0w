@@ -62,3 +62,21 @@ func TestClientErrorRefusals(t *testing.T) {
 		t.Errorf("message len %d, err %v", len(ev.Message), err)
 	}
 }
+
+// A full log rotates to <name>.1: the newest error is always kept.
+func TestClientErrorLogRotates(t *testing.T) {
+	p := filepath.Join(t.TempDir(), ClientErrorsName)
+	if err := os.WriteFile(p, []byte(strings.Repeat("x", clientErrorsMax+1)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := appendClientError(p, ClientError{Kind: "error", Message: "newest"}); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(p)
+	if !strings.Contains(string(b), "newest") || len(b) > 512 {
+		t.Fatalf("log = %d bytes, want only the newest line", len(b))
+	}
+	if _, err := os.Stat(p + ".1"); err != nil {
+		t.Fatal("old log not kept as .1")
+	}
+}

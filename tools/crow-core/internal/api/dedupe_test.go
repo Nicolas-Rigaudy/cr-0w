@@ -103,3 +103,23 @@ func TestDedupeLeavesUniqueAgents(t *testing.T) {
 		t.Fatalf("version moved: %s", out.Version)
 	}
 }
+
+// A pending prompt on the older process of a resumed session keeps that row: prompts
+// merge before dedupe, so the waiting row wins.
+func TestDedupeKeepsTheRowWithAPrompt(t *testing.T) {
+	dispatch := map[string]any{"agents": []any{
+		map[string]any{"kind": "session", "provider": "claude", "pid": float64(41), "session_id": "conv-d", "state": "idle", "started_at": "2026-12-17T08:00:00Z"},
+		map[string]any{"kind": "session", "provider": "claude", "pid": float64(42), "session_id": "conv-d", "state": "working", "started_at": "2026-12-17T09:00:00Z"},
+	}}
+	prompts := map[string]any{"prompts": map[string]any{"41": map[string]any{"id": "p", "tool": "Bash"}}}
+	srv := New(Options{Env: mission.Env{}, Sources: []Source{
+		{Name: "dispatch", TTL: time.Hour, Fetch: func() (any, error) { return dispatch, nil }},
+		{Name: PromptsSection, TTL: time.Hour, Fetch: func() (any, error) { return prompts, nil }},
+	}})
+	srv.Refresh("dispatch")
+	srv.Refresh(PromptsSection)
+	agents := srv.readExt(srv.ext["dispatch"]).Data.(map[string]any)["agents"].([]any)
+	if len(agents) != 1 || str(agents[0].(map[string]any), "pid") != "41" {
+		t.Fatalf("agents = %v, want only pid 41 with its prompt", agents)
+	}
+}

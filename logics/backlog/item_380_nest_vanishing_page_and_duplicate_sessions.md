@@ -63,5 +63,5 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-17T16:46:50.326491+00:00 | cdx | 94e41c92edc243528595a31039ea53a7 | item-380-vanish-dupes | running |  |  |
+| 2026-12-17T16:55:50.398982+00:00 | cdx | 94e41c92edc243528595a31039ea53a7 | item-380-vanish-dupes | succeeded |  |  |
 

@@ -5,13 +5,13 @@ package api
 
 import (
 	"encoding/json"
-	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 )
 
 // ClientErrorsName is the client error log under StateDir.
@@ -19,7 +19,7 @@ const ClientErrorsName = "nest-client-errors.jsonl"
 
 // Field caps keep one bad loop from filling the disk with stacks.
 const (
-	clientErrorsBody  = 16 << 10
+	clientErrorsBody  = 64 << 10
 	clientErrorsField = 4 << 10
 	clientErrorsMax   = 1 << 20
 )
@@ -60,7 +60,11 @@ func (s *Server) clientError(w http.ResponseWriter, r *http.Request) {
 	in.At = s.o.Now().UTC().Format(time.RFC3339)
 	for _, f := range []*string{&in.Screen, &in.Path, &in.Message, &in.Stack, &in.Build, &in.Agent} {
 		if len(*f) > clientErrorsField {
-			*f = (*f)[:clientErrorsField]
+			cut := clientErrorsField
+			for cut > 0 && !utf8.RuneStart((*f)[cut]) {
+				cut--
+			}
+			*f = (*f)[:cut]
 		}
 	}
 	if err := appendClientError(filepath.Join(s.o.StateDir, ClientErrorsName), in); err != nil {
@@ -70,9 +74,6 @@ func (s *Server) clientError(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
-// errClientErrorsFull refuses a line once the log passes clientErrorsMax.
-var errClientErrorsFull = errors.New("client error log full")
-
 func appendClientError(p string, ev ClientError) error {
 	line, err := json.Marshal(ev)
 	if err != nil {
@@ -81,7 +82,9 @@ func appendClientError(p string, ev ClientError) error {
 	clientErrorsMu.Lock()
 	defer clientErrorsMu.Unlock()
 	if fi, err := os.Stat(p); err == nil && fi.Size() > clientErrorsMax {
-		return errClientErrorsFull
+		if err := os.Rename(p, p+".1"); err != nil {
+			return err
+		}
 	}
 	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 		return err
