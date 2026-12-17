@@ -167,7 +167,7 @@ func serve(env mission.Env, cfg config.Config, stdout io.Writer) error {
 			}
 		}()
 	}
-	startTicker(bg, srv, env, cfg.Home, cfg.Engine, feed)
+	startTicker(bg, srv, env, cfg.Home, cfg.Engine, feed, cfg.AskCompact)
 	errc := make(chan error, 2)
 	for i, l := range []net.Listener{tcp, sock} {
 		go func(s *http.Server, l net.Listener) { errc <- s.Serve(l) }(servers[i], l)
@@ -197,7 +197,7 @@ func serve(env mission.Env, cfg config.Config, stdout io.Writer) error {
 // startTicker runs the mission tick every CROW_TICK_INTERVAL (default 2 min, 0 off)
 // until ctx ends. A pass that started or finished runs refreshes the dispatch section.
 // Every pass then appends live lane state changes to the ops state log.
-func startTicker(ctx context.Context, srv *api.Server, env mission.Env, home, engine string, feed func() error) {
+func startTicker(ctx context.Context, srv *api.Server, env mission.Env, home, engine string, feed func() error, compact config.AskCompact) {
 	every, err := tickInterval(os.Getenv)
 	if err != nil {
 		log.Printf("tick: %v; using %s", err, every)
@@ -214,6 +214,7 @@ func startTicker(ctx context.Context, srv *api.Server, env mission.Env, home, en
 	resume := newLimitResume(engine)
 	pilot := newAutopilotRun(home, engine, srv.DispatchSlots, log.Printf)
 	planned := newScheduleRun(home, engine, log.Printf)
+	asks := newAskCompactRun(compact, srv.CompactAsks, log.Printf)
 	t := &ticker{
 		env:     env,
 		runner:  crowRuns{bin: filepath.Join(engine, "bin", "crow-runs")},
@@ -228,6 +229,7 @@ func startTicker(ctx context.Context, srv *api.Server, env mission.Env, home, en
 			resume.kick()              // limit-cut children resume once their window reset (item_414)
 			pilot.kick()               // autopilot fills free slots from Ready items (item_445)
 			planned.kick()             // scheduled starts queue at their time (item_454)
+			asks.kick()                // long waits on an ask compact before the cache cools (item_470)
 		},
 		logf: log.Printf,
 	}

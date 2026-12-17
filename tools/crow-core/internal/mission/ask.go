@@ -80,23 +80,24 @@ type AskDelivery struct {
 
 // Ask is asks/<id>/ask.json.
 type Ask struct {
-	ID          string       `json:"id"`
-	Title       string       `json:"title"`
-	Summary     string       `json:"summary,omitempty"` // context the owner reads before the question (item_469)
-	Question    string       `json:"question"`
-	Options     []AskOption  `json:"options"`
-	Recommend   int          `json:"recommend,omitempty"` // 1-based option, 0 for none
-	Multi       bool         `json:"multi"`
-	Other       bool         `json:"other"`
-	Attachments []string     `json:"attachments"` // copies under the ask folder
-	Project     string       `json:"project"`
-	Child       string       `json:"child,omitempty"` // registry id of the child the supervisor asks for (item_414)
-	Session     AskSession   `json:"session"`
-	State       string       `json:"state"` // open, answered, dropped
-	Created     string       `json:"created"`
-	Answered    *string      `json:"answered"`
-	Answer      *AskAnswer   `json:"answer"`
-	Delivery    *AskDelivery `json:"delivery"`
+	ID          string         `json:"id"`
+	Title       string         `json:"title"`
+	Summary     string         `json:"summary,omitempty"` // context the owner reads before the question (item_469)
+	Question    string         `json:"question"`
+	Options     []AskOption    `json:"options"`
+	Recommend   int            `json:"recommend,omitempty"` // 1-based option, 0 for none
+	Multi       bool           `json:"multi"`
+	Other       bool           `json:"other"`
+	Attachments []string       `json:"attachments"` // copies under the ask folder
+	Project     string         `json:"project"`
+	Child       string         `json:"child,omitempty"` // registry id of the child the supervisor asks for (item_414)
+	Session     AskSession     `json:"session"`
+	State       string         `json:"state"` // open, answered, dropped
+	Created     string         `json:"created"`
+	Answered    *string        `json:"answered"`
+	Answer      *AskAnswer     `json:"answer"`
+	Delivery    *AskDelivery   `json:"delivery"`
+	Compacted   *AskCompaction `json:"compacted,omitempty"` // the /compact a long wait sent (item_470)
 }
 
 // AskSpec is what `crow ask post` gives.
@@ -345,6 +346,9 @@ func (a Ask) Row() contract.InboxItem {
 		Source: "ask", File: "ask.json", Ask: a.Title + ": " + strings.Join(strings.Fields(a.Question), " "),
 		Verbs: []string{"answer"}, Blocking: true, Artifacts: slices.Clone(a.Attachments), State: a.State,
 		Created: a.Created, Answered: a.Answered}
+	if a.Session.Account != "" && a.Session.Pid > 0 {
+		it.Session = &contract.InboxSession{Account: a.Session.Account, Pid: a.Session.Pid}
+	}
 	if it.Artifacts == nil {
 		it.Artifacts = []string{}
 	}

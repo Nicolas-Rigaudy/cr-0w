@@ -28,7 +28,9 @@ type Config struct {
 	Engine    string `json:"engine" yaml:"-"`            // CROW_ENGINE, holds bin/ (crow-runs stop)
 	Serve     Serve  `json:"serve" yaml:"serve"`         // crow-core serve
 	Push      Push   `json:"push" yaml:"push"`           // phone notices (item_178)
-	File      string `json:"file" yaml:"-"`              // config file read, empty when none
+	// AskCompact compacts a session that waits long on an open ask (item_470).
+	AskCompact AskCompact `json:"ask_compact" yaml:"ask_compact"`
+	File       string     `json:"file" yaml:"-"` // config file read, empty when none
 }
 
 // Serve configures the HTTP service. Listen is the loopback TCP port tailscale serve
@@ -55,6 +57,17 @@ type Push struct {
 	Contact    string `json:"contact" yaml:"contact"`   // VAPID subject, mailto: or https:
 	NestURL    string `json:"nest_url" yaml:"nest_url"` // public Nest URL for the ntfy tap link
 }
+
+// AskCompact holds the long-wait compaction thresholds: an ask open past After on a
+// session whose context holds at least MinTokens gets one /compact while its cache is hot.
+type AskCompact struct {
+	Off       bool          `json:"off" yaml:"off"`
+	After     time.Duration `json:"after" yaml:"after"`
+	MinTokens int           `json:"min_tokens" yaml:"min_tokens"`
+}
+
+// DefaultAskCompact is 45 minutes and 60k tokens: inside a 1h cache, past a quick answer.
+var DefaultAskCompact = AskCompact{After: 45 * time.Minute, MinTokens: 60_000}
 
 // DefaultTTL is the starting refresh period of each external section, tuned against the
 // measured script time (crow-mrs json takes ~10 s, crow-usage ~3 s, the rest under 1 s).
@@ -89,14 +102,15 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 	state := filepath.Join(home, "local", "state", "missions")
 	c := Config{
-		Home:      home,
-		Missions:  state,
-		Store:     filepath.Join(state, "core.db"),
-		Asks:      filepath.Join(home, "local", "state", "asks"),
-		Overrides: filepath.Join(home, "local", "kinds"),
-		Projects:  filepath.Join(home, "local", "projects.yaml"),
-		Prefs:     filepath.Join(home, "local", "mission-prefs.yaml"),
-		Serve:     Serve{Listen: DefaultListen, Socket: filepath.Join(home, "local", "state", "core.sock"), TTL: maps.Clone(DefaultTTL)},
+		Home:       home,
+		Missions:   state,
+		Store:      filepath.Join(state, "core.db"),
+		Asks:       filepath.Join(home, "local", "state", "asks"),
+		Overrides:  filepath.Join(home, "local", "kinds"),
+		Projects:   filepath.Join(home, "local", "projects.yaml"),
+		Prefs:      filepath.Join(home, "local", "mission-prefs.yaml"),
+		Serve:      Serve{Listen: DefaultListen, Socket: filepath.Join(home, "local", "state", "core.sock"), TTL: maps.Clone(DefaultTTL)},
+		AskCompact: DefaultAskCompact,
 	}
 	if engine := getenv("CROW_ENGINE"); engine != "" {
 		c.Engine = engine
@@ -147,6 +161,16 @@ func Load(getenv func(string) string) (Config, error) {
 			return Config{}, fmt.Errorf("%s: serve.ttl.%s must be positive", file, k)
 		}
 		c.Serve.TTL[k] = v
+	}
+	c.AskCompact.Off = f.AskCompact.Off
+	if f.AskCompact.After < 0 || f.AskCompact.MinTokens < 0 {
+		return Config{}, fmt.Errorf("%s: ask_compact: after and min_tokens must not be negative", file)
+	}
+	if f.AskCompact.After > 0 {
+		c.AskCompact.After = f.AskCompact.After
+	}
+	if f.AskCompact.MinTokens > 0 {
+		c.AskCompact.MinTokens = f.AskCompact.MinTokens
 	}
 	c.File = file
 	return c, nil
