@@ -73,8 +73,14 @@
 - Pick (S3): one rule line in share/agent-rules.md and a "Wait less, wait cheaper" section in runbooks/ask-the-owner.md (the ask guidance). `crow agent-rules write` to spread the rule after the merge.
 - Live checks left: a Nest screenshot of a hot and a cold Desk row and ask card (AC1 proof); one real long ask to confirm a `/compact` sent through `cdx send` runs as a command in the live session, not as plain text.
 
+## Review 2026-12-17 (fix before merge)
+- Blocking: `compactDue` accepts `waiting`, which crow-runs also gives a session parked on a permission prompt (bin/crow-runs ~1521). `/compact` would be typed into the dialog. Accept only `idle` (or `waiting` with no prompt and cdx reason `idle_prompt`); carry `agents[].prompt` into SessionCache; test a waiting agent with a prompt.
+- Should-fix: `CompactAsks` runs `cdx send` inside `s.Locked` with no timeout (api/askcompact.go:42, mission/ask.go:151). Collect due asks under the lock, send outside with a ~15s timeout, re-lock to record.
+- Should-fix: two open asks on one session can trigger a second `/compact` in a later pass (mission/askcompact.go:93). Mark every open ask of a compacted session; record the skipped one with its own state.
+- Should-fix: bin/crow-runs ~1329 early exit now waits for `cache_1h`; a transcript with no cache write is scanned to the top each collect. Cap the scan and treat unset as unknown.
+
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-17T21:46:03.748651+00:00 | cdx | 54fd77ea64c4407583c30e9d6f4523cb | item-470-ask-hot-cold | running |  |  |
+| 2026-12-17T22:03:13.400109+00:00 | cdx | 54fd77ea64c4407583c30e9d6f4523cb | item-470-ask-hot-cold | succeeded |  |  |
 
