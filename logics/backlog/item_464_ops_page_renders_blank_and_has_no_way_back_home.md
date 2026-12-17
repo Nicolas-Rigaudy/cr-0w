@@ -1,0 +1,59 @@
+## item_464_ops_page_renders_blank_and_has_no_way_back_home - Ops page renders blank and has no way back home
+> From version: 1.0.0
+> Schema version: 1.0
+> Status: Ready
+> Understanding: 90%
+> Confidence: 85%
+> Progress: 0
+> Complexity: Medium
+> Theme: General
+> Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+
+# AI Context
+- Summary: Nest Ops renders blank and the owner has to retype the URL to get back home.
+- Keywords: ops, page, renders, blank, way, back, home
+- Use when: Ops shows nothing or the nav is gone on Ops.
+- Skip when: the layout pass (item_465).
+
+# Problem
+- The owner opens Ops and gets a blank page. No nav is left, so getting back home means retyping the URL.
+
+# Scope
+- In:
+  - Live load of /ops on the tailnet build in every theme: console errors, failing API calls.
+  - Fix the cause. A render error on one screen keeps the app nav and shows the error (error boundary per screen).
+  - A test that fails on a blank Ops.
+- Out:
+  - Layout changes (item_465).
+
+# Acceptance criteria
+- AC1: Ops renders with live data in cyber, modern and gundam on laptop and phone.
+- AC2: A screen that throws keeps the nav and shows a readable error.
+- AC3: vitest test that fails on a blank Ops; shots every theme.
+
+# AC Traceability
+- AC1 -> this slice.
+- AC2 -> this slice.
+- AC3 -> this slice.
+
+# Decision framing
+- Product framing: Not needed
+- Architecture framing: Not needed
+
+# Links
+- Product brief(s): (none yet)
+- Architecture decision(s): (none yet)
+- Request: (to be linked)
+- Primary task(s): (none yet)
+
+# Priority
+- Priority: High
+- Rationale: Owner blocker on the daily work surface (road_003 R2a, top).
+
+# Notes
+- Asked by the owner on 2026-12-17 through the hub.
+
+# Executions
+| When | Runner | Run id | Title | State | PR | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+

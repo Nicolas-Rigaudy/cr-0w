@@ -1,10 +1,10 @@
 ## item_439_desk_blocked_pane - Desk Blocked pane shows core's reasons and reset times
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 85%
 > Confidence: 80%
-> Progress: 90%
+> Progress: 100%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -60,3 +60,4 @@
 - Pick: a launch reason "HH:MM reset" reads "usage limit", the reset time shows from expected_start.
 - Pick: phone pane tabs sit on two rows of three so the six labels and counts fit at 390px.
 - Open: the Ops queue draws launch rows with the afk glyph, and the phone Now tab "Next" can name a held mission.
+- 2026-12-17 landed on main (39452cae) after review fixes 519c8fde: a limited run with an open question stays in Needs you; held missions and refused launches carry state sleeping (no starts_at special case, ready for the Queued pane); core OpsQueued gains `launch_kind`; the Ops phone "Next" skips held missions. AC3 shots in vault Research/desk-blocked-pane. Follow-up nits: Desk reads the whole ops payload for the queue; the no-feed limited fallback says "paused" where Go says "usage limit".

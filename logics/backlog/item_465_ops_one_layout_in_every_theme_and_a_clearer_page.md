@@ -1,0 +1,58 @@
+## item_465_ops_one_layout_in_every_theme_and_a_clearer_page - Ops one layout in every theme and a clearer page
+> From version: 1.0.0
+> Schema version: 1.0
+> Status: Ready
+> Understanding: 90%
+> Confidence: 85%
+> Progress: 0
+> Complexity: Medium
+> Theme: General
+> Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+
+# AI Context
+- Summary: Ops gets one layout in every theme (cyber and modern stack timeline over info, gundam puts them side by side) and a general clarity pass.
+- Keywords: ops, layout, theme, clearer, page
+- Use when: reworking the Ops page layout or its clarity.
+- Skip when: the blank page bug (item_464).
+
+# Problem
+- Ops layout differs by theme: cyber and modern put the timeline on top and the info below, gundam puts pipeline and info side by side. The page is also hard to read in general.
+
+# Scope
+- In:
+  - 2 or 3 real-data mock options per local/prefs/design.md, sent to the Inbox as a board pick.
+  - Build the picked layout in every theme, each keeping its own identity.
+- Out:
+  - New data from core.
+
+# Acceptance criteria
+- AC1: The owner picks one option in the Inbox.
+- AC2: Ops uses that layout in every theme on laptop and phone.
+- AC3: vitest and audit:scroll pass; shots every theme.
+
+# AC Traceability
+- AC1 -> this slice.
+- AC2 -> this slice.
+- AC3 -> this slice.
+
+# Decision framing
+- Product framing: Not needed
+- Architecture framing: Not needed
+
+# Links
+- Product brief(s): (none yet)
+- Architecture decision(s): (none yet)
+- Request: (to be linked)
+- Primary task(s): (none yet)
+
+# Priority
+- Priority: High
+- Rationale: Owner ask, Ops is a daily screen (road_003 R2a).
+
+# Notes
+- Asked by the owner on 2026-12-17 through the hub.
+
+# Executions
+| When | Runner | Run id | Title | State | PR | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+
