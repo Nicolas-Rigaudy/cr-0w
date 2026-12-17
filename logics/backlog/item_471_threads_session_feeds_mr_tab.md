@@ -63,9 +63,15 @@
   - AC3: Nest already showed the refusal, only as a passing line under the MR row (fastConfirm said line), with no next step. Now a refused launch deletes the prompt and, when the file has no findings, writes `run.state: failed` with `Not started: <reason>. Start again on another account, or once a live run ends.` The threads tab shows it with its Start again button (account pick). A file with findings is left untouched. Queueing was left out: review runs dispatch `--no-queue` and sync has no queued state.
   - AC4: tests/test_crow_review_run.py green (51), full pytest 1732 passed, vitest 860 passed. No core route added; crow-core untouched.
   - Live check to run before closing: (1) on the hub, write the !275 session's decision table as JSON (threads by forge id), run `bin/crow-review-run record <remote> 275 --file <json> --worktree <checkout> --commit c37ed63f`, refresh Nest MRs > !275 > Threads: the findings show, fixed ones as applied with the commit, Send offers Push (or resolve/reply only, since the commit is pushed). Do not click send unless the owner wants it. (2) Nest shot (gundam dark) of that tab. (3) Fill an account to max live children, click Review on an own MR with open threads: the row line shows the reason, the Threads tab shows "Not started: ..." with Start again, and no `<repo>-<n>.prompt.md` is left in local/state/reviews.
+- 2026-12-17 (review fixes, same branch, not merged):
+  - `record` matches every thread with an id, resolved ones too (open ones keep T1..Tn, resolved ones follow), so `--commit <sha> --sent` after the session resolved keeps its threads.
+  - `record` refuses to replace a file holding the owner's decisions or a background run's findings unless `--force`. States `record` sets carry `by: session` and do not block the next record; `decide` drops the marker.
+  - A refused launch deletes the bundle too. One `thread_snapshot` helper builds the thread dict. Runbook `--sent` line matches the code.
+  - Driver pick: `apply` refuses session tables, so the Nest threads tab hides Edit (edited) and Ask crow (chat) on a table whose `run.source` is `session` (`fromSession` in data/review.ts, MrsReview.tsx). Accept, Refuse, Keep and Drop stay.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-17T21:15:27.939125+00:00 | cdx | 1a256582c3b84ba8b11f25015dc29367 | item-471-threads-tab | running |  |  |
+| 2026-12-17T21:26:59.150334+00:00 | cdx | 4a587aaaad484d7a81af2405fed7e013 | item-471-review-fixes | running |  |  |
+| 2026-12-17T21:25:03.829014+00:00 | cdx | 1a256582c3b84ba8b11f25015dc29367 | item-471-threads-tab | succeeded |  |  |
 

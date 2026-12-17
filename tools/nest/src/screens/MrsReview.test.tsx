@@ -80,6 +80,19 @@ describe('MR Review tab (item_301)', () => {
     expect(h).toContain('finding 4 of 6')
   })
 
+  it('offers no Edit or Ask crow on a table a review-threads session recorded (item_471)', async () => {
+    const r = await review()
+    const session: Review = { ...r, review: { id: 'session-abc12345', state: 'done', mode: 'threads', source: 'session' } }
+    const work = html(<ReviewWork rv={staticRv(session)} mr={mr} start={() => {}} />)
+    for (const b of ['Accept', 'Refuse']) expect(work).toContain(`>${b}</button>`)
+    for (const b of ['Edit', 'Ask crow']) expect(work).not.toContain(`>${b}</button>`)
+    const tab = html(<ReviewTab rv={staticRv(session, { actions: [] })} mr={mr} start={() => {}} />)
+    expect(tab).toContain('>Keep</button>')
+    expect(tab).not.toContain('>Edit</button>')
+    const run = { ...session, review: { ...session.review!, source: undefined } }
+    expect(html(<ReviewWork rv={staticRv(run)} mr={mr} start={() => {}} />)).toContain('>Ask crow</button>')
+  })
+
   it('lists every finding as a row with Keep, Drop and Edit, then one send bar', async () => {
     const r = await review()
     const actions = await fixtureSource().actions.reviewActions({ repo: 'team/api', number: 242 })

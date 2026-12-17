@@ -188,7 +188,7 @@ def to_findings(doc, threads=None):
             t = by_key.get(str(f.get("thread") or "").strip())
             if t is None:
                 continue
-            extra = {"thread": {k: t.get(k) for k in ("key", "id", "comment_id", "author", "body", "path", "line")},
+            extra = {"thread": thread_snapshot(t),
                      "agree": f.get("agree") if f.get("agree") in AGREE else "yes",
                      "test": (f.get("test") or "").strip(),
                      "pattern_kind": f.get("pattern_kind") if f.get("pattern_kind") in ("repeat", "new") else "",
@@ -227,12 +227,19 @@ def decided(doc):
     return [f for f in (doc or {}).get("findings") or [] if isinstance(f, dict) and f.get("state", "pending") != "pending"]
 
 
+def owner_decided(doc):
+    """Decisions the owner made: a state `record` set for a session (by: session) does not count."""
+    return [f for f in decided(doc) if f.get("by") != "session"]
+
+
 # ---------- start ----------
 
-def refused(a, p, path, old, prompt, msg):
-    """A launch crow-runs refused (account full, checkout busy): the prompt goes, the reason stays in the
+def refused(a, p, path, old, prompt, msg, bundle=None):
+    """A launch crow-runs refused (account full, checkout busy): the prompt and the bundle go, the reason stays in the
     findings file so the tab shows it with Start again. A file that holds findings is left as it was."""
     prompt.unlink(missing_ok=True)
+    if bundle:
+        bundle.unlink(missing_ok=True)
     if old and old.get("findings"):
         return
     why = re.sub(r"^(crow-review-run|crow):\s*", "", msg.strip().splitlines()[-1] if msg.strip() else "dispatch failed")
@@ -271,6 +278,19 @@ def open_threads(detail):
     """The unresolved threads of an MR, keyed T1..Tn in the order the forge lists them."""
     out = [t for t in detail.get("threads") or [] if not t.get("resolved") and t.get("id")]
     return [{**t, "key": f"T{i}"} for i, t in enumerate(out, 1)]
+
+
+def all_threads(detail):
+    """Every thread with an id: the open ones keyed T1..Tn as in the bundle, then the resolved ones
+    T(n+1).. (a session records after it resolved, so its threads may be closed by then)."""
+    done = [t for t in detail.get("threads") or [] if t.get("resolved") and t.get("id")]
+    out = open_threads(detail)
+    return out + [{**t, "key": f"T{i}"} for i, t in enumerate(done, len(out) + 1)]
+
+
+def thread_snapshot(t):
+    """The fields of a forge thread a findings file keeps."""
+    return {k: t.get(k) for k in ("key", "id", "comment_id", "author", "body", "path", "line")}
 
 
 def bundle_text(repo, number, mode, detail, ledger_files):
@@ -386,7 +406,7 @@ def start(a):
     try:
         run_id = dispatch(p["name"], f"review-{a.number}", prompt, a.model, a.power, cwd=wt, isolate=isolate, account=a.account)
     except SystemExit as e:
-        refused(a, p, path, old, prompt, str(e.code or "dispatch failed"))
+        refused(a, p, path, old, prompt, str(e.code or "dispatch failed"), bundle)
         raise
     doc = {"schema": SCHEMA, "repo": a.repo, "number": a.number, "project": p["name"], "mode": a.mode,
            "branch": a.branch or "", "worktree": str(wt or ""), "isolated": isolate,
@@ -394,7 +414,7 @@ def start(a):
                    "started_at": now(), "ended_at": ""},
            "summary": "", "findings": []}
     if threads is not None:
-        doc["threads"] = [{k: t.get(k) for k in ("key", "id", "comment_id", "author", "body", "path", "line")} for t in threads]
+        doc["threads"] = [thread_snapshot(t) for t in threads]
     save(path, doc)
     print(f"review {run_id[:8]} started for {a.repo} !{a.number}; findings go to {path}")
 
@@ -537,18 +557,22 @@ def record(repo, number, out, commit="", worktree="", branch="", sent=False, for
             sys.exit(f"crow-review-run: a run on {repo} !{number} is still going; --force to replace it")
         if any(f.get("posted") or f.get("resolved") for f in old.get("findings") or []):
             sys.exit(f"crow-review-run: {repo} !{number} already has sent replies or resolves; --force to replace them")
+        if old.get("findings") and (old.get("run") or {}).get("source") != "session":
+            sys.exit(f"crow-review-run: {repo} !{number} holds the findings of a background review run; --force to replace them")
+        if owner_decided(old):
+            sys.exit(f"crow-review-run: {len(owner_decided(old))} findings of {repo} !{number} already have your decision; --force to replace them")
     errs = validate_output(out)
     if errs:
         sys.exit("crow-review-run: invalid findings: " + "; ".join(errs[:3]))
     detail = detail if detail is not None else mr_detail(repo, number)
-    threads = open_threads(detail)
+    threads = all_threads(detail)
     by_id = {str(t[k]): t["key"] for t in threads for k in ("id", "comment_id") if t.get(k)}
     for f in out["findings"]:
         key = str(f.get("thread") or "").strip()
         f["thread"] = by_id.get(key, key)
     findings = to_findings(out, threads)
     if not findings:
-        sys.exit(f"crow-review-run: no finding matches an open thread of {repo} !{number}")
+        sys.exit(f"crow-review-run: no finding matches a thread of {repo} !{number}")
     wt = str(Path(worktree or p["path"]).resolve())
     branch = branch or sh("git", "branch", "--show-current", cwd=wt) or detail.get("branch") or ""
     sha = sh("git", "rev-parse", "--verify", f"{commit}^{{commit}}", cwd=wt) if commit else ""
@@ -557,10 +581,10 @@ def record(repo, number, out, commit="", worktree="", branch="", sent=False, for
     run_id = f"session-{sha[:8] or 'table'}"
     for f in findings:
         if sha and f["fix"]:
-            f["state"] = "accepted"
+            f["state"], f["by"] = "accepted", "session"
             f["apply"] = {"status": "fixed", "detail": f"in {sha[:8]}", "for": ["accepted", ""], "run": run_id}
         if sent:
-            f["state"] = "accepted" if f["state"] == "pending" else f["state"]
+            f["state"], f["by"] = "accepted", "session"
             if f["comment"]:
                 f["posted"] = {"at": now(), "text": f["comment"], "ref": "session"}
             if f.get("agree") != "no":
@@ -570,7 +594,7 @@ def record(repo, number, out, commit="", worktree="", branch="", sent=False, for
            "run": {"id": run_id, "state": "done", "reason": "", "model": "", "source": "session",
                    "started_at": now(), "ended_at": now()},
            "summary": (out.get("summary") or "").strip(), "findings": findings,
-           "threads": [{k: t.get(k) for k in ("key", "id", "comment_id", "author", "body", "path", "line")} for t in threads]}
+           "threads": [thread_snapshot(t) for t in threads]}
     if sha:
         pushed = branch and subprocess.run(["git", "merge-base", "--is-ancestor", sha, f"origin/{branch}"],
                                            cwd=wt, capture_output=True).returncode == 0
@@ -783,6 +807,7 @@ def decide(repo, number, fid, state, note=""):
     if state in ("edited", "chat") and not note.strip():
         sys.exit(f"crow-review-run: {state} needs --note")
     f["state"], f["note"] = state, note.strip()
+    f.pop("by", None)
     save(path, doc)
     return f
 

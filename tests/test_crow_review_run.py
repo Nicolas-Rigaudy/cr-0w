@@ -834,6 +834,46 @@ def test_record_refuses_unknown_threads_and_apply_of_a_session_table(rr):
         rr.apply(REPO, 243, run_dispatch=lambda *a, **k: pytest.fail("must not dispatch"))
 
 
+def test_record_sent_matches_threads_the_session_already_resolved(rr, forge):
+    sha = fix_commit(forge)
+    g(forge, "push", "-q", "origin", "feat")
+    detail = session_detail()
+    for t in detail["threads"]:
+        t["resolved"] = True
+    table = session_table()
+    table["findings"][0]["thread"] = "d1"
+    doc = rr.record(REPO, 247, table, commit=sha, worktree=str(forge), sent=True, detail=detail)
+    assert [f["thread"]["id"] for f in doc["findings"]] == ["d1", "d2"]
+    assert all(f["state"] == "accepted" for f in doc["findings"]) and rr.actions(doc) == []
+    assert doc["findings"][0]["resolved"] and "resolved" not in doc["findings"][1]
+
+
+def test_record_keeps_the_owner_decisions_unless_forced(rr, forge):
+    rr.record(REPO, 248, session_table(), detail=session_detail())
+    rr.decide(REPO, 248, "f1", "refused")
+    sha = fix_commit(forge)
+    with pytest.raises(SystemExit, match="already have your decision"):
+        rr.record(REPO, 248, session_table(), commit=sha, worktree=str(forge), detail=session_detail())
+    assert rr.load(rr.findings_path(REPO, 248))["findings"][0]["state"] == "refused"
+    doc = rr.record(REPO, 248, session_table(), commit=sha, worktree=str(forge), force=True, detail=session_detail())
+    assert doc["findings"][0]["state"] == "accepted"
+    # States the session set itself do not block the next record.
+    doc = rr.record(REPO, 248, session_table(), commit=sha, worktree=str(forge), sent=True, detail=session_detail())
+    assert doc["findings"][1]["posted"]["ref"] == "session" and rr.actions(doc) == []
+
+
+def test_record_keeps_a_background_run_unless_forced(rr):
+    path = rr.findings_path(REPO, 249)
+    rr.save(path, {"schema": rr.SCHEMA, "repo": REPO, "number": 249, "project": "p", "mode": "threads",
+                   "run": {"id": "abc", "state": "done", "reason": ""}, "summary": "",
+                   "findings": rr.to_findings(session_table() | {"findings": [{**session_table()["findings"][0]}]},
+                                              rr.open_threads(session_detail()))})
+    with pytest.raises(SystemExit, match="background review run"):
+        rr.record(REPO, 249, session_table(), detail=session_detail())
+    assert rr.load(path)["run"]["id"] == "abc"
+    assert rr.record(REPO, 249, session_table(), force=True, detail=session_detail())["run"]["source"] == "session"
+
+
 def test_record_cli_reads_the_table_from_a_file(rr, tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(rr, "mr_detail", lambda repo, n: session_detail())
     f = tmp_path / "table.md"
@@ -852,6 +892,7 @@ def test_refused_start_leaves_its_reason_not_a_prompt(rr, monkeypatch):
         rr.main(["start", REPO, "245", "--mode", "threads"])
     path = rr.findings_path(REPO, 245)
     assert not path.with_suffix(".prompt.md").exists()
+    assert not rr.bundle_path(rr.project_of(REPO)["path"], 245).exists()
     doc = rr.load(path)
     assert rr.validate_file(doc) == [] and doc["run"]["state"] == "failed"
     assert doc["run"]["reason"].startswith("Not started: launch refused: main already runs 2 live children")

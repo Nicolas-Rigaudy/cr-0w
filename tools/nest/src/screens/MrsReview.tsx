@@ -8,7 +8,7 @@ import { ApiError } from '../data/api'
 import type { Actions } from '../data/live'
 import type { Mr } from '../data/mrs'
 import {
-  EMPTY_REVIEW, SEV_TAG, STATE_TAG, decided, ends, excerpt, label, needsApply, postText, running, shortPath, stageOf, verdictOf,
+  EMPTY_REVIEW, SEV_TAG, STATE_TAG, decided, ends, excerpt, fromSession, label, needsApply, postText, running, shortPath, stageOf, verdictOf,
   type Decision, type Finding, type Review, type ReviewAction, type ReviewCommit, type Step,
 } from '../data/review'
 import type { Confirm } from '../ui/Sheet'
@@ -355,8 +355,10 @@ function Card({ rv, f, i }: { rv: RV; f: Finding; i: number }) {
         ) : <>
           <button type="button" className="btn p" onClick={() => void rv.decide(f, 'accept')}>Accept</button>
           <button type="button" className="btn" onClick={() => void rv.decide(f, 'refuse')}>Refuse</button>
-          <button type="button" className="btn" onClick={() => rv.setEdit({ mode: 'edit', text: f.note || f.comment || '' })}>Edit</button>
-          <button type="button" className="btn x" onClick={() => rv.setEdit({ mode: 'chat', text: '' })}>Ask crow</button>
+          {!fromSession(rv.r) && <>
+            <button type="button" className="btn" onClick={() => rv.setEdit({ mode: 'edit', text: f.note || f.comment || '' })}>Edit</button>
+            <button type="button" className="btn x" onClick={() => rv.setEdit({ mode: 'chat', text: '' })}>Ask crow</button>
+          </>}
         </>}
         {f.pattern && <span className="pat">pattern: {f.pattern}{f.seen ? `, seen ${f.seen}x` : ''}</span>}
       </div>
@@ -670,7 +672,7 @@ export function ReviewTab({ rv, mr, start, phone }: { rv: RV; mr: Mr; start: () 
                       : <>
                         <button type="button" className="btn p" onClick={() => void rv.decide(f, 'accept')}>Keep</button>
                         <button type="button" className="btn" onClick={() => void rv.decide(f, 'refuse')}>Drop</button>
-                        <button type="button" className="btn" onClick={() => editRow(f)}>Edit</button>
+                        {!fromSession(r) && <button type="button" className="btn" onClick={() => editRow(f)}>Edit</button>}
                       </>}
                   </span>}
                 </div>
