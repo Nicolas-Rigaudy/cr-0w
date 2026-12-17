@@ -19,6 +19,8 @@ import { Placeholder } from './screens/Placeholder'
 import { Settings } from './screens/Settings'
 import { Usage } from './screens/Usage'
 import { Shell } from './ui/Shell'
+import { ScreenBoundary } from './ui/ScreenBoundary'
+import { ALL_TABS } from './modules/nav'
 import { ButlerRail } from './ui/ButlerRail'
 import { ButlerBadge, ButlerSheet } from './ui/ButlerSheet'
 import { ButlerProvider } from './data/useButler'
@@ -34,7 +36,8 @@ const LATER: Record<string, [string, string]> = {
 
 export function App() {
   // A page left out of crow.yaml modules.nest.pages falls back to Home (item_267).
-  const route = shownRoute(match(usePath()))
+  const path = usePath()
+  const route = shownRoute(match(path))
   const [raw, refresh] = useFeed()
   // A new Nest build never reloads mid-edit (item_283): the header chip or the next route change does.
   const newBuild = !!raw?.newBuild
@@ -67,6 +70,9 @@ export function App() {
     if (route.tab === 'home' || route.tab === 'desk') body = <BrickModuleSections snap={snap} page={route.tab}>{body}</BrickModuleSections>
     // Generic brick sections go after the page's own panels (item_237).
     if (route.tab !== 'chat' && route.tab !== 'missing' && route.tab !== 'brick' && route.tab !== 'settings' && route.tab !== 'lab') body = listSections(snap.modules ?? null, route.tab).length ? <div className="with-bricks">{body}<BrickSections snap={snap} page={route.tab} /></div> : body
+    // A screen that throws keeps the nav and says so (item_464).
+    // Keyed by path: every brick page, chat and usage account starts clean.
+    body = <ScreenBoundary key={path} name={ALL_TABS.find((t) => t.key === active)?.label ?? 'This screen'} home={path === '/'} retry={refresh}>{body}</ScreenBoundary>
   }
   // Butler rail on every laptop screen (item_176).
   // Home has its own rail (item_259): keyed apart so its fold and width never leak to other pages.
