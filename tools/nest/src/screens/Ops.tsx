@@ -38,6 +38,11 @@ export function age(from: string, now: Date) {
 }
 
 // Data, navigation and queue confirms of the Ops page, shared by the cyber and gundam views.
+type OpsView = { query: string; mode: Mode; day: string; data: OpsData }
+const OPS_SEEN = new Map<string, OpsView>()
+/** Seeds the last-seen cache, so a static render draws Ops with its data loaded (tests). */
+export const seedOps = (v: OpsView) => { OPS_SEEN.set(v.query, v) }
+
 export function useOps(snap: Snapshot, refresh?: () => Promise<void>) {
   const src = useSource()
   const now = snap.now
@@ -50,7 +55,8 @@ export function useOps(snap: Snapshot, refresh?: () => Promise<void>) {
   const [day, setDay] = useState(/^\d{4}-\d{2}-\d{2}$/.test(q.get('day') ?? '') ? q.get('day')! : today)
   const [by, setBy] = useState<By>(q.get('by') === 'kind' ? 'kind' : 'project')
   useKeepQuery({ mode: mode === 'week' ? mode : null, day: day === today ? null : day, by: by === 'kind' ? by : null })
-  const [view, setView] = useState<{ query: string; mode: Mode; day: string; data: OpsData } | null>(null)
+  // The last payload per query paints at once on a return to Ops, before the reload (item_464).
+  const [view, setView] = useState<OpsView | null>(() => OPS_SEEN.get(mode === 'day' ? `day=${day}` : `week=${isoWeek(day)}`) ?? null)
   const data = view?.data ?? null
   const [error, setError] = useState('')
   const [open, setOpen] = useState<OpsLane | null>(null)
@@ -63,7 +69,9 @@ export function useOps(snap: Snapshot, refresh?: () => Promise<void>) {
     try {
       const d = await src.ops(query)
       if (want.current !== query) return
-      setView({ query, mode, day, data: d })
+      const v = { query, mode, day, data: d }
+      OPS_SEEN.set(query, v)
+      setView(v)
       setError('')
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))

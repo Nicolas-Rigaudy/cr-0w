@@ -17,4 +17,9 @@ describe('ScreenBoundary (item_464)', () => {
     expect(html).toContain('Try again')
     expect(html).not.toContain('ops body')
   })
+  it('drops the way home when Home itself failed', () => {
+    const b = new ScreenBoundary({ name: 'Home', home: true, children: null })
+    b.state = ScreenBoundary.getDerivedStateFromError(new Error('boom'))
+    expect(renderToStaticMarkup(<>{b.render()}</>)).not.toContain('Back to Home')
+  })
 })

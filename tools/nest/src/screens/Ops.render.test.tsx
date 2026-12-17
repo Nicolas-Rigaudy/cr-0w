@@ -3,7 +3,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { feed, type Snapshot } from '../data/feed'
 import { fixtureSource } from '../data/fixtures'
 import { DataContext } from '../data/useData'
-import { Ops } from './Ops'
+import stateOps from '../../fixtures/states/ops.json'
+import { parisDay, type Ops as OpsData } from '../data/ops'
+import { Ops, seedOps } from './Ops'
 
 // Ops must never render empty (item_464): every theme, laptop and phone, with the fixture state.
 const theme = vi.hoisted(() => ({ t: 'cyber' }))
@@ -28,8 +30,13 @@ describe('Ops is never blank (item_464)', () => {
       it(`${t} at ${w}px shows the page`, async () => {
         theme.t = t
         at(w)
-        const html = renderToStaticMarkup(<DataContext.Provider value={fixtureSource()}><Ops snap={await snapshot()} refresh={async () => {}} /></DataContext.Provider>)
+        const snap = await snapshot()
+        // A static render runs no effect: seed the loaded payload so the lanes really draw.
+        const day = parisDay(snap.now)
+        seedOps({ query: `day=${day}`, mode: 'day', day, data: { ...(stateOps as unknown as OpsData), days: [day], lanes: (stateOps as unknown as OpsData).lanes.map((l) => ({ ...l, day })) } })
+        const html = renderToStaticMarkup(<DataContext.Provider value={fixtureSource()}><Ops snap={snap} refresh={async () => {}} /></DataContext.Provider>)
         const text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
         expect(text.length).toBeGreaterThan(200)
+        expect(text).toContain('ops timeline design')
       })
 })
