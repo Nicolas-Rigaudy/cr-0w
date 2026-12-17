@@ -113,5 +113,10 @@ Butler relays the owner's orders (`supervisor_order`, e.g. "relaunch run X") as 
 "Order from the owner, relayed by Butler". Act within your role and end with one line for the
 owner: Butler shows that line in its chat. The relay grants no owner-only action.
 
+In a repo session, a message labelled `butler` keeps the session's owner authorization: a push or
+merge in a personal repo stays free (`bin/crow_approval.py`, item_467). It adds none: work repos, mail,
+Teams and int/prod still ask the owner. A `crow-core:<event>` or supervisor message carries no
+authorization, so after one even a personal push asks.
+
 Do not answer an event message in prose to the sender: crow-core does not read replies.
 Anything left undone goes in Open Threads (only when it is not in a Logics item).
