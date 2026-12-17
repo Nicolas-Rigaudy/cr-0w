@@ -1,10 +1,10 @@
 ## item_464_ops_page_renders_blank_and_has_no_way_back_home - Ops page renders blank and has no way back home
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0
+> Progress: 100%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -57,3 +57,10 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 
+
+## Closing note 2026-12-17
+- Live load: headless Ops loads in cyber, modern and gundam at 1440 and 390, plus a click walk, showed no page error, no console error and no failed API call. The blank did not reproduce.
+- Cause of "no way back": Nest had no error boundary, so any render throw unmounted the whole app, nav included.
+- Fix: `ScreenBoundary` wraps every screen inside Shell, keyed by path. A throw keeps the nav and shows the error, Try again (refetches the feed) and Back to Home.
+- Ops keeps its last payload per day or week and paints it at once on a return, before the reload.
+- Tests: `Ops.render.test.tsx` draws Ops with loaded lanes in every theme at laptop and phone and fails on a blank page; `ScreenBoundary.test.tsx` covers the error card. Live shots after the build: all six render.
