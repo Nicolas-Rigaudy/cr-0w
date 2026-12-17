@@ -137,16 +137,27 @@ def test_forge_read_runs_freely(hub, command):
     assert decide(hub, command) == "allow"
 
 
-@pytest.mark.parametrize("command", WRITES)
+MERGES = {f"{ENV}glab mr merge 42", f"{ENV}gh pr merge 7"}
+
+
+@pytest.mark.parametrize("command", [w for w in WRITES if w not in MERGES])
 def test_write_still_asks(hub, command):
     assert decide(hub, command) is None
 
 
-def decide_turn(hub, tmp_path, who, tool, inp):
+@pytest.mark.parametrize("command", sorted(MERGES))
+def test_merge_with_no_provable_personal_repo_is_refused(hub, command):
+    assert decide(hub, command) == "deny"
+
+
+def decide_turn(hub, tmp_path, who, tool, inp, cwd=None):
     turn = tmp_path / "turn"
     if who is not None:
         turn.write_text(who)
-    out = run(hub, "crow-butler-guard", input=json.dumps({"tool_name": tool, "tool_input": inp}),
+    event = {"tool_name": tool, "tool_input": inp}
+    if cwd:
+        event["cwd"] = str(cwd)
+    out = run(hub, "crow-butler-guard", input=json.dumps(event),
               env={"CROW_BUTLER_TURN": str(turn)})
     assert out.returncode == 0, out.stderr
     return json.loads(out.stdout)["hookSpecificOutput"]["permissionDecision"] if out.stdout.strip() else None
@@ -203,6 +214,26 @@ def test_personal_merge_on_the_owner_turn_is_not_refused(hub, tmp_path, who, com
 def test_work_merge_is_refused(hub, tmp_path, who, command):
     _merge_hub(hub, tmp_path)
     assert decide_turn(hub, tmp_path, who, "Bash", {"command": command.format(t=tmp_path)}) == "deny"
+
+
+# A merge is allowed only where every target is proven personal: a relative path, a glued `;`,
+# a variable, a glob, `cd -`, a subshell or a forge API merge cannot be proven and is refused.
+@pytest.mark.parametrize("who", ["owner", "other"])
+@pytest.mark.parametrize("command", ["cd ../job && git merge x", "git -C ../job merge x", "cd {t}/job;git merge x",
+                                     "R={t}/job; git -C $R merge x", "cd {t}/jo* && git merge x",
+                                     "cd - && git merge x", "(cd {t}/job && git merge x)", "git -C {t}/job pull",
+                                     "gh pr merge 3 -R Corp/Job", "gh pr merge 3 -R someone/else",
+                                     "glab api -X PUT projects/9/merge_requests/2/merge"])
+def test_unprovable_merge_is_refused(hub, tmp_path, who, command):
+    _merge_hub(hub, tmp_path)
+    inp = {"command": command.format(t=tmp_path)}
+    assert decide_turn(hub, tmp_path, who, "Bash", inp, cwd=tmp_path / "tool") == "deny"
+
+
+def test_relative_cd_inside_a_personal_repo_merges(hub, tmp_path):
+    _merge_hub(hub, tmp_path)
+    inp = {"command": "cd ../tool.wt/main && git merge x && gh pr merge 2 -R me/tool"}
+    assert decide_turn(hub, tmp_path, "owner", "Bash", inp, cwd=tmp_path / "tool") in (None, "allow")
 
 
 def test_personal_merge_on_an_agent_turn_waits_on_the_owner(hub, tmp_path):

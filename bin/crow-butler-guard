@@ -17,6 +17,7 @@ import json, os, re, shlex, sys
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import crow_approval  # noqa: E402
 import crow_lib  # noqa: E402
 
 
@@ -301,27 +302,25 @@ def _git_args_sub(args):
     return args[0] if args else ""
 
 
-MERGE = re.compile(r"\bgit\b[^|;&\n]*\smerge(?![\w-])|\bglab\s+mr\s+merge\b|\bgh\s+pr\s+merge\b")
+MERGE = re.compile(r"\bgit\b[^|;&\n]*\s(?:merge|pull)(?![\w-])|\bglab\s+mr\s+merge\b|\bgh\s+pr\s+merge\b"
+                   r"|\b(?:gh|glab)\s+api\b[^|;&\n]*/merge\b")
+FORGE_API = re.compile(r"\b(?:gh|glab)\s+api\b")
 
 
-def merge_repo(event, home, reg):
-    """The registered project a merge command touches that is not personal scope, else None.
-    Paths come from the session cwd and absolute words in the command; remotes from the registry."""
+def merge_refusal(event, home, reg):
+    """Why a merge command is refused, else None. CR-0W merges only where every directory and forge
+    repo the command touches is proven personal scope (crow_approval.proven_personal); a work repo,
+    an unresolvable path or a forge API merge is refused."""
     cmd = (event.get("tool_input") or {}).get("command", "")
     if not MERGE.search(cmd):
         return None
-    projects = reg.get("projects") or []
-    for p in projects:
-        if p.get("scope") != "personal" and p.get("remote") and p["remote"] in cmd:
-            return p
-    paths = [event.get("cwd") or ""] + [w for w in re.split(r"[\s=:'\"]+", cmd) if w.startswith("/")]
-    for raw in paths:
-        if not raw:
-            continue
-        p = owner(Path(raw).resolve(), reg, home)
-        if p and p.get("scope") != "personal":
-            return p
-    return None
+    if FORGE_API.search(cmd):
+        return "A merge through the forge API is refused: use `gh pr merge -R <personal remote>` on a personal repo."
+    if crow_approval.proven_personal(event, reg.get("projects") or []):
+        return None
+    return ("CR-0W merges only a personal repo it can prove: every cd, -C and -R must name a personal "
+            "registry project, with no variable, glob or relative path it cannot resolve. Work repos are "
+            "never merged (CLAUDE.md autonomy): the owner merges them on the forge.")
 
 
 # Tools a core or agent turn runs without the owner: reads and the core tools.
@@ -353,10 +352,9 @@ def decide(event):
         return ("deny", why) if why else None
     if tool == "Bash":
         home = Path(crow_lib.data_home()).resolve()
-        work = merge_repo(event, home, crow_lib.registry(str(home)))
-        if work:
-            return "deny", (f"{work['name']} is a {work.get('scope', 'work')}-scope repo: CR-0W never merges there "
-                            f"(CLAUDE.md autonomy). The owner merges it on the forge.")
+        why = merge_refusal(event, home, crow_lib.registry(str(home)))
+        if why:
+            return "deny", why
         got = bash_decision(inp.get("command", ""))
         if owner is None or (got and got[0] == "allow"):
             return got
