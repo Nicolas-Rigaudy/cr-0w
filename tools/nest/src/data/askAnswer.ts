@@ -3,6 +3,7 @@ import type { GateAnswer } from './types'
 // The answer part of GET /api/asks/{id} (core mission.Ask, item_381): option numbers become
 // choice ids ("1", "2", ...) as the question's choices use.
 export interface CoreAsk {
+  state?: 'open' | 'answered' | 'dropped'
   multi?: boolean
   other?: boolean
   answered?: string | null

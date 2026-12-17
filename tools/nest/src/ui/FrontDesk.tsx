@@ -4,7 +4,7 @@ import { partialText } from '../data/conversation'
 import { agentLine, askButtons, OPEN_SUPERVISOR, SUPERVISOR_NAME, threadKey, type Thread } from '../data/frontDesk'
 import { useButlerState } from '../data/useButler'
 import { useSource, type Snapshot } from '../data/useData'
-import type { InboxItem } from '../data/types'
+import type { GateQuestion, InboxItem } from '../data/types'
 import { time } from '../format'
 import { Link } from '../router'
 import { useDraft } from './draft'
@@ -83,7 +83,18 @@ export function InboxAskMsg({ m, inbox }: { m: ButlerMsg; inbox?: InboxItem[] })
   const [picked, setPicked] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
-  const closed = picked || (row && row.state !== 'open' ? row.state : '')
+  // The chat line alone does not know the ask was answered elsewhere (item_468): an ask that is
+  // no open Inbox row is read by id, and only an open ask keeps its link or buttons.
+  const [live, setLive] = useState<GateQuestion>()
+  const openRow = row?.state === 'open'
+  useEffect(() => {
+    if (openRow || !src.askQuestion) return
+    let on = true
+    src.askQuestion(a.id).then((q) => { if (on) setLive(q) }, () => {})
+    return () => { on = false }
+  }, [a.id, openRow, src])
+  const done = askDone(live)
+  const closed = picked || (row && row.state !== 'open' ? row.state : '') || done.state
   const answer = async (option: number, label: string) => {
     setBusy(true)
     setErr('')
@@ -100,10 +111,10 @@ export function InboxAskMsg({ m, inbox }: { m: ButlerMsg; inbox?: InboxItem[] })
     <li className="rl-msg ask inbox-ask" aria-label={`${who} asks: ${a.question}`}>
       <span className="rl-who"><i className="dot" aria-hidden="true" />{SUPERVISOR_NAME} · agent<span className="ts"> · for {who} · {time(m.ts)}</span></span>
       <p className="rl-q"><b>{a.question}</b></p>
-      {a.big ? (
+      {closed ? (
+        <p className="rl-ask-done">{picked ? `Answered: ${picked}` : done.text || `This ask is ${closed}.`}</p>
+      ) : a.big ? (
         <span className="rl-chips">{(m.chips ?? [{ label: 'Open inbox', href: '/inbox' }]).map((c) => <Link key={c.href + c.label} href={c.href} className="rl-chip">{c.label}</Link>)}</span>
-      ) : closed ? (
-        <p className="rl-ask-done">{picked ? `Answered: ${picked}` : `This ask is ${closed}.`}</p>
       ) : (
         <span className="rl-ask-opts">
           {askButtons(a).map((b) => (
@@ -117,6 +128,17 @@ export function InboxAskMsg({ m, inbox }: { m: ButlerMsg; inbox?: InboxItem[] })
       {err && <p className="rl-err c-f" role="alert">{err}</p>}
     </li>
   )
+}
+
+// The closed state of an ask read by id: Answered with the picked labels or the owner's words,
+// or Cancelled. Open or unknown: nothing, the card stays as announced.
+export function askDone(q: GateQuestion | undefined): { state: string; text: string } {
+  if (!q || !q.state || q.state === 'open') return { state: '', text: '' }
+  if (q.state === 'dropped') return { state: 'cancelled', text: 'Cancelled.' }
+  const x = q.answer
+  const picks = (x?.picks ?? []).map((p) => q.choices?.find((c) => c.id === p)?.label ?? p)
+  const words = [...picks, x?.other].filter(Boolean).join(', ')
+  return { state: 'answered', text: words ? `Answered: ${words}` : 'Answered.' }
 }
 
 function useStick(n: unknown[]) {
