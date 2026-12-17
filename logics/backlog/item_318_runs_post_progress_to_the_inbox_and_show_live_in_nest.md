@@ -1,10 +1,10 @@
 ## item_318_runs_post_progress_to_the_inbox_and_show_live_in_nest - Runs post progress to the inbox and show live in Nest
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 60%
+> Progress: 100%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -72,3 +72,4 @@
 - Merged to main by 1a806a54.
 - Owner pick 2026-12-16 (Inbox): embed the transcript in Ops. Left: build that, then the shots.
 - 2026-12-16 roadmap driver (road_003 R1): stays open: the owner's pick (inline Ops transcript) is still to build (road_003 R1).
+- 2026-12-17 owner decision (relayed from the hub): no live transcript in Ops. The 12/16 Inbox pick is reversed and the Ops branch `item-318-ops-transcript` (b77cd40d) is not landed and is deleted. The transcript stays on the Desk Transcript tab, landed by 1a806a54 (AC2). AC3 shots: no new screen ships here, the Desk chat look is the approved one. Closed on that basis.
