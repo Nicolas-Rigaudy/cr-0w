@@ -547,8 +547,12 @@ func (env Env) WaitAsk(ref string, timeout, every time.Duration) (Ask, error) {
 		return a, err
 	}
 	end := time.Now().Add(timeout)
-	for a.State == "open" {
+	// The answer is written before its delivery: wait for both, so the caller sees where it went.
+	for a.State == "open" || (a.State == "answered" && a.Delivery == nil) {
 		if timeout > 0 && !time.Now().Before(end) {
+			if a.State != "open" {
+				return a, nil
+			}
 			return a, failf(ErrConflict, "ask %s: no answer after %s", a.ID, timeout)
 		}
 		time.Sleep(every)
