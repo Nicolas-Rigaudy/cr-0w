@@ -89,7 +89,10 @@ Every verb prints JSON, and every fix is logged in `local/state/supervisor/fixes
   that names the child. The owner's pick is sent back to that child's session.
 - `done --id <child>`: checks the child's tree against its end state, then files one line in Open
   Threads. A dirty main or a dirty tree reopens the child instead (exit 3); file it
-  once the tree is clean.
+  once the tree is clean. Paths matching the project's `filing_ignore` globs in the registry
+  (generated files) never count as dirty.
+- Every supervisor message goes out once per child state: the same text to a child whose state has
+  not changed is skipped. cdx shows the `supervisor` label, so the text carries no tag.
 - `fix-run --id <run>`: a failed or blocked run with a hub-side cause is fixed and started again
   once on the same prompt (`crow-runs retry`): missing worktree or busy checkout gets its own
   worktree under `<repo>.wt/`; a sandbox that fails to start (bwrap) reruns without `--isolate`.

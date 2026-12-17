@@ -14,6 +14,7 @@ Repair cap: a second fix of the same cause on the same child, or one older than 
 cause still there, stops the resends: the supervisor reproduces and fixes it itself, or asks the owner.
 An approval relayed by a child or by Butler never counts: owner-only actions always go to the owner.
 """
+import fnmatch
 import json
 import os
 import re
@@ -121,9 +122,23 @@ def child_cwd(entry, home=None):
     return entry.get("cwd") or project_row(entry.get("project"), home).get("path") or ""
 
 
-def send(entry, text, run=subprocess.run):
-    """One `cdx send --from supervisor` to the child's launch. (ok, error)."""
-    return cc.send(entry, text, LABEL, run=run)
+def send(entry, text, run=subprocess.run, state=None):
+    """One `cdx send --from supervisor` to the child's launch. (ok, error).
+
+    cdx shows the `supervisor` label, so the text carries no tag of its own. The same text is never sent twice
+    to a child whose state has not changed since: the repeat is skipped and counts as sent."""
+    with cc._locked(state) as doc:
+        e = doc["children"].get(entry.get("id")) or {}
+        mark = {"text": text, "state": e.get("state")}
+        if e.get("last_sent") == mark:
+            return True, "skipped: already sent in this state"
+    ok, err = cc.send(entry, text, LABEL, run=run)
+    if ok:
+        with cc._locked(state) as doc:
+            e = doc["children"].get(entry.get("id"))
+            if e is not None:
+                e["last_sent"] = mark
+    return ok, err
 
 
 def _git(cwd, *args):
@@ -184,9 +199,9 @@ def repair(child_id, state=None, home=None, run=subprocess.run):
             continue
         fixed.append(log_fix(entry, cause, fix(), state))
     if fixed:
-        text = "[supervisor] Fixed: " + "; ".join(f"{f['cause']} ({f['action']})" for f in fixed) + \
+        text = "Fixed: " + "; ".join(f"{f['cause']} ({f['action']})" for f in fixed) + \
             ". Retry the step that failed."
-        ok, err = send(entry, text, run)
+        ok, err = send(entry, text, run, state)
         cc.note_event(child_id, f"supervisor fixed {', '.join(f['cause'] for f in fixed)}", state)
         if not ok:
             return 1, {"child": child_id, "fixed": fixed, "capped": stopped, "error": f"not sent: {err}"}
@@ -212,7 +227,7 @@ def answer(child_id, text, cause="", state=None, run=subprocess.run):
             return CAPPED_EXIT, {"child": child_id, "capped": why,
                                  "next": "reproduce and fix the cause yourself, or ask the owner"}
         log_fix(entry, cause, "instruction: " + text[:200], state)
-    ok, err = send(entry, "[supervisor] " + text, run)
+    ok, err = send(entry, text, run, state)
     cc.note_event(child_id, "supervisor: " + text[:80], state)
     return (0 if ok else 1), {"child": child_id, "sent": ok, **({} if ok else {"error": err})}
 
@@ -237,8 +252,8 @@ def ask(child_id, title, question, options=(), recommend=0, state=None, run=subp
     act = owner_action(f"{title} {question}")
     head = f"Refused: {act} needs the owner's own OK, and an approval relayed by an agent does not count. " \
         if act else ""
-    ok, err = send(entry, f"[supervisor] {head}I asked the owner in the Nest Inbox (ask {ask_id}). "
-                          "Their answer comes to this session; wait for it before that step.", run)
+    ok, err = send(entry, f"{head}I asked the owner in the Nest Inbox (ask {ask_id}). "
+                          "Their answer comes to this session; wait for it before that step.", run, state)
     cc.note_event(child_id, f"supervisor asked the owner ({ask_id})", state)
     return (0 if ok else 1), {"child": child_id, "ask": ask_id, "owner_action": act, "sent": ok,
                               **({} if ok else {"error": err})}
@@ -381,16 +396,25 @@ def fix_run(run_id, state=None, home=None, run=subprocess.run, report=None):
 MAIN = ("main", "master")
 
 
-def tree_state(cwd, branch=None):
+def dirty_paths(cwd, ignore=()):
+    """Uncommitted paths of a checkout, less those matching an `ignore` glob (generated files)."""
+    out = subprocess.run(["git", "-C", cwd, "status", "--porcelain", "--untracked-files=all"],
+                         capture_output=True, text=True, check=False).stdout
+    paths = [ln[3:].split(" -> ")[-1].strip('"') for ln in out.splitlines() if len(ln) > 3]
+    return [p for p in paths if not any(fnmatch.fnmatch(p, g) for g in ignore)]
+
+
+def tree_state(cwd, branch=None, ignore=()):
     """{branch, dirty, ahead, pushed} of a checkout; None when it is not a git tree.
 
     `branch` is the child's recorded branch: it is judged instead of the checked-out one.
+    `ignore`: globs of paths that never make the tree dirty (the registry's `filing_ignore`).
     ahead counts commits not in the base (origin main when present). pushed: the branch exists on origin."""
     cur = _git(cwd, "branch", "--show-current")
     if cur is None:
         return None
     branch = branch or cur
-    dirty = bool(_git(cwd, "status", "--porcelain"))
+    dirty = bool(dirty_paths(cwd, ignore))
     ahead, pushed = 0, False
     if branch and branch not in MAIN:
         base = next((m for m in ("origin/main", "origin/master", *MAIN)
@@ -458,21 +482,23 @@ def done(child_id, state=None, home=None, run=subprocess.run, threads=None):
     """Check a done report against the tree; file it in Open Threads, or reopen on dirty work."""
     entry = child(child_id, state)
     cwd = child_cwd(entry, home)
-    st = tree_state(cwd, entry.get("branch")) if cwd and os.path.isdir(cwd) else None
+    row = project_row(entry.get("project"), home)
+    ignore = tuple(row.get("filing_ignore") or ())
+    st = tree_state(cwd, entry.get("branch"), ignore) if cwd and os.path.isdir(cwd) else None
     if st is None:
         return 1, {"child": child_id, "error": f"no git tree at {cwd or '?'}"}
-    main_path = project_row(entry.get("project"), home).get("path") or cwd
-    main_st = st if os.path.realpath(main_path) == os.path.realpath(cwd) else (tree_state(main_path) or {})
+    main_path = row.get("path") or cwd
+    main_st = st if os.path.realpath(main_path) == os.path.realpath(cwd) else (tree_state(main_path, None, ignore) or {})
     dirty_main = (main_st.get("branch") in MAIN and main_st.get("dirty"))
     if dirty_main or st["dirty"]:
         where = "main" if dirty_main else st["branch"]
-        text = (f"[supervisor] Not filed: uncommitted changes on {where}. Commit them on a branch "
+        text = (f"Not filed: uncommitted changes on {where}. Commit them on a branch "
                 "(never on main for work repos), or ask the owner what to keep, then report done again.")
-        ok, err = send(entry, text, run)
         with cc._locked(state) as doc:
             e = doc["children"].get(child_id)
             if e:
                 cc._set(e, "reopened", f"reopened: dirty {where} ({now_iso()})")
+        ok, err = send(entry, text, run, state)
         return REOPENED_EXIT, {"child": child_id, "filed": False, "dirty": where, "sent": ok,
                                **({} if ok else {"error": err})}
     mr = mr_of(cwd, st["branch"], run) if st["branch"] not in MAIN and st["ahead"] else None
@@ -519,13 +545,15 @@ def tick(state=None, home=None, run=subprocess.run, now=None, proc="/proc", open
             continue
         cwd = child_cwd(entry, home)
         note = ""
-        main_path = project_row(entry.get("project"), home).get("path")
-        mst = tree_state(main_path) if main_path and os.path.isdir(main_path) else None
+        row = project_row(entry.get("project"), home)
+        main_path = row.get("path")
+        ignore = tuple(row.get("filing_ignore") or ())
+        mst = tree_state(main_path, None, ignore) if main_path and os.path.isdir(main_path) else None
         if mst and mst["branch"] in MAIN and mst["dirty"]:
             note = " Main has uncommitted changes: move them to a branch before anything else."
         pid = entry.get("launch_pid")
         if pid and os.path.isdir(os.path.join(proc, str(pid))):
-            ok, _ = send(entry, "[supervisor] Your usage window reset: continue the task." + note, run)
+            ok, _ = send(entry, "Your usage window reset: continue the task." + note, run, state)
             rc = 0 if ok else 1
         elif entry.get("conversation_id") and cwd:
             rc = opener(entry, cwd)

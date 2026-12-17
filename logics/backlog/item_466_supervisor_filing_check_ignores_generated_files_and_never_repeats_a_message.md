@@ -55,6 +55,11 @@
 
 # Notes
 - Asked by the owner on 2026-12-17 through the hub.
+- Picks (driver, 2026-12-17):
+  - The check lives in bin/crow_supervise.py (Python), so the tests are pytest, not Go. Nothing in crow-core changed, so no restart is needed.
+  - The ignore list is a `filing_ignore` glob list on the project row in the private registry. It holds the ten theme-switch outputs of the dotfiles checkout. Globs are used so real edits elsewhere in that repo still block filing.
+  - Dedupe: send() keeps the last text and the child state it was sent in, and skips an identical repeat. done() now sets `reopened` before it sends, so a repeated done report in the same state sends nothing.
+  - Double tag: cdx already shows the `supervisor` label, so the "[supervisor] " prefix is gone from every text.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |

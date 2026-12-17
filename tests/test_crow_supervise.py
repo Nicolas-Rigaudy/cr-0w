@@ -137,7 +137,7 @@ def test_push_request_is_refused_and_asked_to_the_owner(world):
     rc, out = cs.ask("k1", "Push", "The child asks to push item-001 to origin.", state=world.st, run=r)
     assert rc == 0 and out["owner_action"] == "push"
     ((_, text),) = r.sends()
-    assert text.startswith("[supervisor] Refused: push needs the owner's own OK")
+    assert text.startswith("Refused: push needs the owner's own OK")
 
 
 # AC4: a done report is checked against the tree and filed in Open Threads.
@@ -169,6 +169,37 @@ def test_dirty_main_reopens_the_child_before_filing(world):
     git(world.main, "commit", "-q", "-am", "chg[TXT]: a")
     assert cs.done("k1", state=world.st, home=world.home, run=Runner(), threads=world.threads)[0] == 0
     assert world.threads.exists()
+
+
+# item_466 AC1: dirty files matching the registry's filing_ignore globs do not block filing.
+def test_generated_files_in_filing_ignore_do_not_block_filing(world):
+    reg = world.home / "local" / "projects.yaml"
+    reg.write_text(reg.read_text() + "    filing_ignore: [gen/*.conf, theme.fish]\n")
+    (world.main / "gen").mkdir()
+    (world.main / "gen" / "cursor.conf").write_text("x\n")
+    (world.main / "theme.fish").write_text("x\n")
+    assert cs.done("k1", state=world.st, home=world.home, run=Runner(), threads=world.threads)[0] == 0
+    (world.main / "real.txt").write_text("work\n")
+    cc.add("session", "demo", "Build item_002", "", "acct", child_id="k2", state=world.st,
+           cwd=str(world.main), launch_pid=4243, env={"CROW_PARENT": "hub"})
+    assert cs.done("k2", state=world.st, home=world.home, run=Runner(), threads=world.threads)[0] == cs.REOPENED_EXIT
+
+
+# item_466 AC2/AC3: one message per child per state, with no tag of its own (cdx adds the label).
+def test_same_message_is_not_resent_until_the_state_changes(world):
+    (world.main / "a.txt").write_text("changed\n")
+    r = Runner()
+    for _ in range(3):
+        assert cs.done("k1", state=world.st, home=world.home, run=r, threads=world.threads)[0] == cs.REOPENED_EXIT
+    ((_, text),) = r.sends()
+    assert not text.startswith("[supervisor]")
+    with cc._locked(world.st) as doc:
+        doc["children"]["k1"]["state"] = "running"
+    cs.done("k1", state=world.st, home=world.home, run=r, threads=world.threads)
+    assert len(r.sends()) == 1  # back to reopened: same text, same state as the last send
+    cs.answer("k1", "rerun the tests", state=world.st, run=r)
+    cs.answer("k1", "rerun the tests", state=world.st, run=r)
+    assert [t for _, t in r.sends()].count("rerun the tests") == 1
 
 
 # AC5: a child cut by a usage limit resumes after the reset, in its own cwd and conversation.
