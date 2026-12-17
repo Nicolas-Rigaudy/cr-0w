@@ -88,6 +88,18 @@ def test_answer_refuses_stale_or_work_allow_and_presses_nothing(tmp_path):
     assert [o["key"] for o in cp.pending(42, home=tmp_path, meta=WAITING)["options"]] == ["allow", "deny"]
 
 
+def test_a_work_approval_too_long_to_show_whole_is_never_allowed(tmp_path):
+    long = "git push origin feat && " + "x" * cp.DETAIL_MAX
+    cp.hook(json.dumps(event(long, cwd="/w/lambda")), home=tmp_path, pid=42, projects=PROJECTS, now=1.0)
+    p = cp.pending(42, home=tmp_path, meta=WAITING)
+    assert p["truncated"] is True and len(p["detail"]) == cp.DETAIL_MAX
+    code, msg = cp.answer(42, p["id"], "allow", dry=True, backend="tmux", home=tmp_path, meta=WAITING, confirm=p["detail"])
+    assert code == 1 and "too long" in msg
+    assert cp.answer(42, p["id"], "deny", dry=True, backend="tmux", home=tmp_path, meta=WAITING)[0] == 0
+    cp.hook(json.dumps(event("git push", cwd="/w/lambda")), home=tmp_path, pid=42, projects=PROJECTS, now=2.0)
+    assert cp.pending(42, home=tmp_path, meta=WAITING)["truncated"] is False
+
+
 def test_claude_pid_walks_up_to_the_claude_process(tmp_path):
     for pid, ppid, argv in ((30, 20, b"bash\0-c\0hook"), (20, 10, b"node\0/usr/bin/claude\0"), (10, 1, b"fish")):
         d = tmp_path / str(pid)

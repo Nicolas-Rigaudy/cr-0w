@@ -349,7 +349,8 @@ func (s *Server) agentCtl(action string) http.HandlerFunc {
 // promptAnswer presses allow or deny on the permission prompt a session waits on. The prompt
 // must still be the one the owner saw (409 otherwise, nothing pressed); allow on a work
 // push or MR needs confirm equal to the exact prompt text, checked here and again by the
-// script (owner prefs: approvals on the exact text, item_462).
+// script (owner prefs: approvals on the exact text, item_462). That allow is refused over the
+// unix socket, where any local process may call, and on a text too long to keep whole.
 func (s *Server) promptAnswer(w http.ResponseWriter, r *http.Request) {
 	var b PromptAnswer
 	if !decode(w, r, &b, false) {
@@ -379,7 +380,10 @@ func (s *Server) promptAnswer(w http.ResponseWriter, r *http.Request) {
 	case p == nil || str(p, "id") != b.Prompt:
 		fail(w, http.StatusConflict, "pid "+pid+" no longer waits on that prompt")
 		return
-	case b.Option == "allow" && str(p, "work_approval") != "" && b.Confirm != str(p, "detail"):
+	case b.Option == "allow" && str(p, "work_approval") != "" && onUnix(r):
+		fail(w, http.StatusForbidden, "work approval on "+str(p, "work_approval")+": the owner allows it from Nest")
+		return
+	case b.Option == "allow" && str(p, "work_approval") != "" && (b.Confirm != str(p, "detail") || p["truncated"] == true):
 		fail(w, http.StatusConflict, "work approval on "+str(p, "work_approval")+": allow it on the exact text it shows")
 		return
 	case asks && p["questions"] == nil:

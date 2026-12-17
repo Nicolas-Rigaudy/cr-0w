@@ -93,6 +93,9 @@ def test_owner_only_subset_is_unchanged():
     assert crow_approval.approval_action("Bash", {"command": "tofu destroy"}) == "infra"
     assert crow_approval.approval_action("mcp__m365__send_mail", {}) == "mail"
     assert crow_approval.approval_action("mcp__teams__send", {}) == "teams"
+    # an agent answering a permission prompt with allow is the owner's call (item_462)
+    assert crow_approval.approval_action("Bash", {"command": "bin/crow-prompt answer --pid 1 --prompt p --option allow --confirm x"}) == "approve"
+    assert crow_approval.approval_action("Bash", {"command": "bin/crow-prompt answer --pid 1 --prompt p --option deny"}) is None
     # risky for runs, still the session's own call in an interactive session
     assert crow_approval.approval_action("Bash", {"command": "curl https://x"}) is None
     assert crow_approval.approval_action("Bash", {"command": "git reset --hard"}) is None

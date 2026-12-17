@@ -69,7 +69,9 @@ export function PromptButtons({ p, busy, onAnswer, row = 'btnrow' }: {
             onClick={() => (approval && o.key === 'allow' ? setSure(p.id) : onAnswer(o.key))}>{o.label}</button>
         ))}
       </div>
-      {approval && <div className="sm">Work repo {p.work_approval}: Allow asks again on this exact text.</div>}
+      {approval && <div className="sm">{p.truncated
+        ? `Work repo ${p.work_approval}: the command is too long to show whole. Allow it in its window.`
+        : `Work repo ${p.work_approval}: Allow asks again on this exact text.`}</div>}
     </>
   )
 }

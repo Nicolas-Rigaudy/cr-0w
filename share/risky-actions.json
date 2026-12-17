@@ -2,7 +2,7 @@
  "doc": "The one risky-action list (item_448). Background runs (crow_lib.sandbox_settings, bin/crow-run-guard), the supervisor (crow-core supervisorSettings, bin/crow-supervisor-guard) and the owner-approval check (crow_approval.approval_action) read it. Everything not listed is allowed in runs and the supervisor.",
  "run_hook_prefixes": ["git merge"],
  "run_hook_prefixes_doc": "Prefixes a run's static deny rules leave to bin/crow-run-guard: a local git merge is free in a personal-scope repo (approval matrix) and denied elsewhere. The supervisor keeps the deny rule.",
- "owner_only": ["push", "merge", "infra", "mail", "teams"],
+ "owner_only": ["push", "merge", "infra", "mail", "teams", "approve"],
  "bash_patterns": [
   ["push", "\\bgit\\b[^|;&\\n]*?\\spush(?![\\w-])"],
   ["merge", "\\bgit\\b[^|;&\\n]*?\\smerge(?![\\w-])|\\bgh\\s+pr\\s+merge\\b|\\bglab\\s+mr\\s+merge\\b"],
@@ -13,7 +13,8 @@
   ["http", "(?:^|[;&|(`]\\s*|-c\\s+[\"']\\s*|\\$\\(\\s*)(?:(?:rtk|sudo|env|xargs|nohup|command|exec|timeout\\s+\\S+|\\w+=\\S*)\\s+)*(?:curl|wget|http|https|xh)(?:\\s|$)"],
   ["jira", "(?:^|[;&|(`]\\s*|-c\\s+[\"']\\s*|\\$\\(\\s*)(?:(?:rtk|sudo|env|xargs|nohup|command|exec|timeout\\s+\\S+|\\w+=\\S*)\\s+)*(?:jira|acli)(?:\\s|$)"],
   ["mail", "(?:^|[;&|(`]\\s*|-c\\s+[\"']\\s*|\\$\\(\\s*)(?:(?:rtk|sudo|env|xargs|nohup|command|exec|timeout\\s+\\S+|\\w+=\\S*)\\s+)*(?:sendmail|mutt|msmtp|mailx|mail)(?:\\s|$)"],
-  ["git-destroy", "\\bgit\\b[^|;&\\n]*?\\s(reset\\s+[^|;&\\n]*--hard|clean\\s+[^|;&\\n]*-[a-zA-Z]*f[a-zA-Z]*|branch\\s+[^|;&\\n]*(-D|--delete\\s+--force)|stash\\s+(drop|clear))\\b"]
+  ["git-destroy", "\\bgit\\b[^|;&\\n]*?\\s(reset\\s+[^|;&\\n]*--hard|clean\\s+[^|;&\\n]*-[a-zA-Z]*f[a-zA-Z]*|branch\\s+[^|;&\\n]*(-D|--delete\\s+--force)|stash\\s+(drop|clear))\\b"],
+  ["approve", "\\bcrow-prompt\\b[^|;&\\n]*?\\sanswer\\b[^|;&\\n]*?--option[\\s=]+allow\\b"]
  ],
  "tool_patterns": [
   ["teams", "^mcp__.*teams.*(send|post|reply)"],

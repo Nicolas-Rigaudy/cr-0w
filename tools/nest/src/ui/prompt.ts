@@ -8,9 +8,10 @@ export function promptView(p: Prompt): 'questions' | 'approval' | 'options' {
 }
 
 // The buttons of a permission prompt. A work approval always offers Allow and Deny: a prompt
-// recorded before item_462 lists Deny only.
+// recorded before item_462 lists Deny only. A command too long to show whole offers Deny only.
 export function promptOptions(p: Prompt): Prompt['options'] {
   if (promptView(p) !== 'approval') return p.options
+  if (p.truncated) return [{ key: 'deny', label: 'Deny' }]
   return [{ key: 'allow', label: 'Allow once' }, { key: 'deny', label: 'Deny' }]
 }
 

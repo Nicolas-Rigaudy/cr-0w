@@ -6,6 +6,7 @@
 package api
 
 import (
+	"context"
 	"crow-core/internal/push"
 	"crypto/sha256"
 	"encoding/hex"
@@ -187,8 +188,23 @@ func (s *Server) Handler(trusted bool) http.Handler {
 		fail(w, http.StatusNotFound, "no route")
 	})
 	mux.HandleFunc("/", s.static)
-	return s.logRequests(trusted, s.guard(trusted, s.gate(mux)))
+	return s.logRequests(trusted, s.guard(trusted, s.gate(markUnix(trusted, mux))))
 }
+
+type unixKey struct{}
+
+// markUnix tags requests from the unix socket, where any local process may call.
+func markUnix(trusted bool, next http.Handler) http.Handler {
+	if !trusted {
+		return next
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), unixKey{}, true)))
+	})
+}
+
+// onUnix is true for a request that came through the unix socket.
+func onUnix(r *http.Request) bool { v, _ := r.Context().Value(unixKey{}).(bool); return v }
 
 // gate answers 404 "module off" on the routes of an off brick (adr_002).
 func (s *Server) gate(next http.Handler) http.Handler {

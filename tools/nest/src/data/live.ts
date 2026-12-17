@@ -77,6 +77,8 @@ export interface Prompt {
   detail: string
   description?: string | null
   work_approval?: string | null
+  // The command was longer than crow-prompt keeps: a work approval never takes Allow then.
+  truncated?: boolean
   // Label of the agent whose message asked for this action (item_333); the owner answers in the session.
   agent_origin?: string | null
   options: Array<{ key: 'allow' | 'deny'; label: string }>

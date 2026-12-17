@@ -30,6 +30,12 @@ describe('promptView', () => {
     expect(allows(ask)).toBe(false)
     expect(allows({ ...base, options: [{ key: 'deny', label: 'Deny' }] })).toBe(false)
   })
+
+  it('never offers Allow on a work approval too long to show whole', () => {
+    const long: Prompt = { ...base, work_approval: 'lambda', truncated: true }
+    expect(promptOptions(long).map((o) => o.key)).toEqual(['deny'])
+    expect(allows(long)).toBe(false)
+  })
 })
 
 describe('promptLine', () => {

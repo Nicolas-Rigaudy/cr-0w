@@ -329,7 +329,7 @@ export function Chat({ snap, refresh, target, log }: { snap: Snapshot; refresh: 
           <div className="who"><span className="c-n">◆ {slot || 'Session'} waits on you</span></div>
           <div className="aq"><span className="c-n">{prompt.tool}</span> <code>{prompt.detail}</code></div>
           {prompt.agent_origin && <div className="sm">asked by agent [{prompt.agent_origin}], not by you.</div>}
-          <PromptButtons p={prompt} busy={false} row="gb" onAnswer={(k) => void allow(k)} />
+          <PromptButtons p={prompt} busy={busy} row="gb" onAnswer={(k) => void allow(k)} />
         </div>
       )}
       {!prompt && answer.item && (
