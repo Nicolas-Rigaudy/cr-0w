@@ -1,7 +1,8 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { dispatchOf } from '../data/live'
+import { fmt } from '../format'
 import {
-  axis, clock, groups, hours, isLive, isoWeek, oneline, parisDay, parisHour, runId, shiftDay, shortPath, stats, usd,
+  axis, cleanOps, clock, groups, hours, isLive, isoWeek, oneline, parisDay, parisHour, runId, shiftDay, shortPath, stats, usd,
   type Changes, type DiffStat, type Ops as OpsData, type Scale, type OpsLane, type OpsQueued, type RunReport,
 } from '../data/ops'
 import { useAction, type ActionSpec } from '../data/useAction'
@@ -23,14 +24,14 @@ const GLYPH: Record<OpsLane['kind'], string> = { interactive: '◉', run: '▷',
 const LEGEND = [['working', 'working'], ['waiting', 'waits on you'], ['idle', 'idle'], ['stuck', 'stuck'], ['failed', 'failed'], ['done', 'done']] as const
 const WEEKDAY = new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone: 'UTC' })
 const LONG = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
-export const dayLabel = (d: string) => LONG.format(new Date(`${d}T12:00:00Z`))
+export const dayLabel = (d: string) => fmt(LONG, `${d}T12:00:00Z`)
 
 // Position of an hour on the [lo, hi] axis, in percent.
 export const pct = (h: number, [lo, hi]: [number, number]) => `${(Math.max(lo, Math.min(hi, h)) - lo) / (hi - lo) * 100}%`
 
 const dur = (s: number) => { const m = Math.round(s / 60); return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m` }
 const WHEN = new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone: 'Europe/Paris' })
-export const when = (t: string, now: Date) => `${parisDay(new Date(t)) === parisDay(now) ? 'today' : WHEN.format(new Date(t))} ${clock(t)}`
+export const when = (t: string, now: Date) => `${parisDay(new Date(t)) === parisDay(now) ? 'today' : fmt(WHEN, t)} ${clock(t)}`
 
 export function age(from: string, now: Date) {
   const m = Math.max(0, Math.round((now.getTime() - Date.parse(from)) / 60000))
@@ -67,7 +68,7 @@ export function useOps(snap: Snapshot, refresh?: () => Promise<void>) {
   want.current = query
   const load = useCallback(async () => {
     try {
-      const d = await src.ops(query)
+      const d = cleanOps(await src.ops(query))
       if (want.current !== query) return
       const v = { query, mode, day, data: d }
       OPS_SEEN.set(query, v)
@@ -806,7 +807,7 @@ export function Week({ days, lanes, today, now, scale, onDay }: { days: string[]
         return (
           <div key={d} className={`ops-row ops-wrow${future ? ' future' : ''}${d === today ? ' is-today' : ''}`}>
             <button type="button" className="ops-name" disabled={future} onClick={() => onDay(d)}>
-              <span className="ops-lt"><b>{WEEKDAY.format(new Date(`${d}T12:00:00Z`))} {d.slice(8)}</b></span>
+              <span className="ops-lt"><b>{fmt(WEEKDAY, `${d}T12:00:00Z`)} {d.slice(8)}</b></span>
               {!future && <span className="ops-wst num">{s.lanes ? `${s.lanes} lanes · ${hours(s.active_s)}h · ${usd(s.cost)}` : '—'}</span>}
             </button>
             <div className="ops-track" onClick={future ? undefined : () => onDay(d)}>

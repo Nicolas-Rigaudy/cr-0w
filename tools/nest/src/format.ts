@@ -4,9 +4,18 @@ const hm = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit'
 const day = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: '2-digit', month: 'short' })
 const dayShort = new Intl.DateTimeFormat('en-GB', { weekday: 'short' })
 
-export const time = (iso: string | Date) => hm.format(new Date(iso))
-export const date = (d: Date) => day.format(d)
-export const weekday = (d: Date) => dayShort.format(d)
+// Every date format in Nest goes through fmt: a missing or unreadable date shows a dash
+// instead of throwing "date value is not finite" and taking the screen down (item_464).
+export const DASH = '—'
+export function fmt(f: Intl.DateTimeFormat, d: Date | string | number | null | undefined): string {
+  if (d == null || d === '') return DASH
+  const t = d instanceof Date ? d.getTime() : typeof d === 'number' ? d : Date.parse(d)
+  return Number.isFinite(t) ? f.format(t) : DASH
+}
+
+export const time = (iso: string | Date) => fmt(hm, iso)
+export const date = (d: Date) => fmt(day, d)
+export const weekday = (d: Date) => fmt(dayShort, d)
 
 export function duration(fromIso: string, to: Date | string) {
   const min = Math.max(0, Math.round((new Date(to).getTime() - new Date(fromIso).getTime()) / 60000))
@@ -52,7 +61,7 @@ const dd = (d: Date) => String(d.getDate()).padStart(2, '0')
 
 // Laptop header clock: "MON 09 NOV · 14:32" (modern), "MON 09.11 · 14:32" (cyber).
 export function headerClock(d: Date, cyber: boolean) {
-  const day = wd.format(d).toUpperCase()
-  const md = cyber ? `${dd(d)}.${String(d.getMonth() + 1).padStart(2, '0')}` : `${dd(d)} ${mo.format(d).toUpperCase()}`
+  const day = fmt(wd, d).toUpperCase()
+  const md = cyber ? `${dd(d)}.${String(d.getMonth() + 1).padStart(2, '0')}` : `${dd(d)} ${fmt(mo, d).toUpperCase()}`
   return `${day} ${md} · ${time(d)}`
 }

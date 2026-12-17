@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react'
 import { countsOf, dueTag, dueWhy, hhmm, hoursOf, prepPrompt, type AgendaData, type AgendaDay, type Due, type Meeting } from '../data/agenda'
 import type { Snapshot } from '../data/useData'
-import { date, weekday } from '../format'
+import { date, fmt, weekday } from '../format'
 import { useKeepQuery, useQuery } from '../router'
 import { Sep } from '../ui/Sep'
 import { Sheet } from '../ui/Sheet'
@@ -34,7 +34,7 @@ function whenOf(a: AgendaData, m: Meeting): string {
 function weekRange(a: AgendaData): string {
   const f = a.days[0]?.date, l = a.days[a.days.length - 1]?.date
   if (!f || !l) return `Week ${a.week}`
-  const m0 = mon.format(f), m1 = mon.format(l)
+  const m0 = fmt(mon, f), m1 = fmt(mon, l)
   return `Week ${a.week}, ${pad(f.getDate())}${m0 === m1 ? '' : ` ${m0}`} to ${pad(l.getDate())} ${m1}`
 }
 

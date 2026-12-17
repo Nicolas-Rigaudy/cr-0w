@@ -1,4 +1,5 @@
 import type { SectionBody } from './types'
+import { fmt } from '../format'
 
 // Reports page (item_258): what is settled. Core serves the `reports` section (AFK
 // reports with no open decision, weekly rollups, retros); the `jobs` section says
@@ -98,7 +99,7 @@ const hm = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit'
 export function stamp(iso: string) {
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return iso
-  return `${wd.format(d)} ${String(d.getDate()).padStart(2, '0')} ${hm.format(d)}`
+  return `${fmt(wd, d)} ${String(d.getDate()).padStart(2, '0')} ${fmt(hm, d)}`
 }
 
 // A retro run started here is shown running until a newer retro appears (30 min cap).
@@ -193,7 +194,7 @@ export function titleOf(x: Report) {
   const m = /^AFK night\s*→\s*(\d{4}-\d{2}-\d{2})$/.exec(x.title)
   if (m) {
     const d = new Date(`${m[1]}T12:00:00`)
-    if (!Number.isNaN(d.getTime())) return `AFK night, ${d.getDate()} ${mon.format(d)}`
+    if (!Number.isNaN(d.getTime())) return `AFK night, ${d.getDate()} ${fmt(mon, d)}`
   }
   return commas(x.title)
 }

@@ -1,4 +1,5 @@
 // Ops timeline (item_190) over GET /api/state/ops and GET /api/runs/{id} (item_257).
+import { DASH, fmt } from '../format'
 
 export type SpanState = 'working' | 'idle' | 'waiting' | 'stuck' | 'failed' | 'done'
 export interface OpsSpan { state: SpanState; start: string; end: string }
@@ -36,6 +37,23 @@ export interface OpsQueued {
 }
 export interface OpsTotal { by: 'project' | 'kind'; name: string; lanes: number; active_s: number; wait_s: number; stuck: number; failed: number; cost_usd: number; tokens: number }
 export interface Ops { day?: string; week?: string; days: string[]; lanes: OpsLane[]; queue: OpsQueued[]; totals: OpsTotal[] }
+
+const readable = (t: unknown): t is string => typeof t === 'string' && Number.isFinite(Date.parse(t))
+
+// Drops what the timeline cannot place: a span or a queued start whose time does not parse
+// (item_464). The rest of the payload draws as sent.
+export function cleanOps(d: Ops): Ops {
+  return {
+    ...d,
+    days: (d.days ?? []).filter((x) => readable(`${x}T12:00:00Z`)),
+    lanes: (d.lanes ?? []).map((l) => ({ ...l, spans: (l.spans ?? []).filter((s) => readable(s.start) && readable(s.end)) })),
+    queue: (d.queue ?? []).map((q) => ({
+      ...q,
+      next: readable(q.next) ? q.next : undefined,
+      expected_start: readable(q.expected_start) ? q.expected_start : undefined,
+    })),
+  }
+}
 
 export interface RunReport {
   run: string
@@ -109,16 +127,19 @@ export const isLive = (l: OpsLane) => LIVE.has(l.state)
 // The owner reads the axis in Paris time, wherever the page runs.
 export const TZ = 'Europe/Paris'
 const hm = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
-export const clock = (t: Date | string) => hm.format(new Date(t))
+export const clock = (t: Date | string) => fmt(hm, t)
 
-// Hours since Paris midnight of the instant (DST-safe through the formatter).
+// Hours since Paris midnight of the instant (DST-safe through the formatter); NaN when unreadable.
 export function parisHour(t: Date | string): number {
-  const [h, m] = clock(t).split(':').map(Number)
+  const c = clock(t)
+  if (c === DASH) return NaN
+  const [h, m] = c.split(':').map(Number)
   return h + m / 60
 }
 
 // Today in Paris as YYYY-MM-DD.
-export const parisDay = (t: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(t)
+const ymd = new Intl.DateTimeFormat('en-CA', { timeZone: TZ })
+export const parisDay = (t: Date) => fmt(ymd, t)
 
 export function shiftDay(day: string, n: number): string {
   const d = new Date(`${day}T12:00:00Z`)

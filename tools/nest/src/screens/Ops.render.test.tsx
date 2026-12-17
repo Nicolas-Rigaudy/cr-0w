@@ -4,7 +4,7 @@ import { feed, type Snapshot } from '../data/feed'
 import { fixtureSource } from '../data/fixtures'
 import { DataContext } from '../data/useData'
 import stateOps from '../../fixtures/states/ops.json'
-import { parisDay, type Ops as OpsData } from '../data/ops'
+import { cleanOps, parisDay, type Ops as OpsData } from '../data/ops'
 import { Ops, seedOps } from './Ops'
 
 // Ops must never render empty (item_464): every theme, laptop and phone, with the fixture state.
@@ -39,4 +39,19 @@ describe('Ops is never blank (item_464)', () => {
         expect(text.length).toBeGreaterThan(200)
         expect(text).toContain('ops timeline design')
       })
+})
+
+describe('Ops with a bad time in the feed (item_464)', () => {
+  it('renders, with the bad span and queue time cleaned out', async () => {
+    theme.t = 'gundam'
+    at(1440)
+    const snap = await snapshot()
+    const day = parisDay(snap.now)
+    const base = stateOps as unknown as OpsData
+    const bad = { ...base, days: [day], lanes: base.lanes.map((l) => ({ ...l, day, spans: [...l.spans, { ...l.spans[0], start: 'bad', end: 'worse' }] })), queue: [{ ...(base.queue?.[0] ?? {}), next: 'bad', expected_start: 'nope' }] } as unknown as OpsData
+    seedOps({ query: `day=${day}`, mode: 'day', day, data: cleanOps(bad) })
+    const html = renderToStaticMarkup(<DataContext.Provider value={fixtureSource()}><Ops snap={snap} refresh={async () => {}} /></DataContext.Provider>)
+    expect(html).not.toContain('hit an error')
+    expect(html.replace(/<[^>]+>/g, ' ').length).toBeGreaterThan(200)
+  })
 })
