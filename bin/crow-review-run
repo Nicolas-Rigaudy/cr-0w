@@ -9,6 +9,8 @@
   crow-review-run actions REPO NUMBER    pending push and post actions, each with its exact text, command and hash
   crow-review-run act REPO NUMBER ID --hash H   run that one action (refused when it changed since shown)
   crow-review-run check FILE             validate a findings file against the schema (exit 1 on errors)
+  crow-review-run record REPO NUMBER [--file F] [--commit SHA] [--worktree W] [--branch B] [--sent]
+                                         write a review-threads session's table as a threads findings file
 
 REPO is the registry remote (group/name), NUMBER the MR or PR number. The findings file is
 <state>/reviews/<group>_<name>-<number>.json (schema: runbooks/review-findings.md).
@@ -227,6 +229,20 @@ def decided(doc):
 
 # ---------- start ----------
 
+def refused(a, p, path, old, prompt, msg):
+    """A launch crow-runs refused (account full, checkout busy): the prompt goes, the reason stays in the
+    findings file so the tab shows it with Start again. A file that holds findings is left as it was."""
+    prompt.unlink(missing_ok=True)
+    if old and old.get("findings"):
+        return
+    why = re.sub(r"^(crow-review-run|crow):\s*", "", msg.strip().splitlines()[-1] if msg.strip() else "dispatch failed")
+    reason = f"Not started: {why}. Start again on another account, or once a live run ends."
+    save(path, {"schema": SCHEMA, "repo": a.repo, "number": a.number, "project": p["name"], "mode": a.mode,
+                "branch": a.branch or "", "worktree": "", "isolated": False,
+                "run": {"id": "", "state": "failed", "reason": reason, "model": a.model, "started_at": now(), "ended_at": now()},
+                "summary": "", "findings": []})
+
+
 def sh(*args, cwd=None):
     r = subprocess.run(args, cwd=cwd, capture_output=True, text=True)
     return r.stdout.strip() if r.returncode == 0 else ""
@@ -367,7 +383,11 @@ def start(a):
     # threads reviews stay out of it, since apply resumes them with write rights (cdx keeps an isolated
     # continuation read-only).
     isolate = a.mode == "peer" and wt is not None
-    run_id = dispatch(p["name"], f"review-{a.number}", prompt, a.model, a.power, cwd=wt, isolate=isolate, account=a.account)
+    try:
+        run_id = dispatch(p["name"], f"review-{a.number}", prompt, a.model, a.power, cwd=wt, isolate=isolate, account=a.account)
+    except SystemExit as e:
+        refused(a, p, path, old, prompt, str(e.code or "dispatch failed"))
+        raise
     doc = {"schema": SCHEMA, "repo": a.repo, "number": a.number, "project": p["name"], "mode": a.mode,
            "branch": a.branch or "", "worktree": str(wt or ""), "isolated": isolate,
            "run": {"id": run_id, "state": "running", "reason": "", "model": a.model,
@@ -498,6 +518,74 @@ def sync(repo, number, lookup=None, message=None, checks=None):
         changed = True
     if changed:
         save(path, doc)
+    return doc
+
+
+# ---------- record (a session's review-threads table) ----------
+
+def record(repo, number, out, commit="", worktree="", branch="", sent=False, force=False, detail=None):
+    """Write the decision table of a review-threads session as a threads findings file, so the MR threads
+    tab shows it with its usual actions. out is the object a threads run prints; each finding names its
+    thread by bundle key (T1..Tn, in forge order) or by forge thread id. With commit, the findings that
+    carry a fix are accepted and applied in that commit; the rest wait for the owner's decision. With
+    sent, the session already pushed, replied and resolved: nothing is left to send."""
+    p = project_of(repo)
+    path = findings_path(repo, number)
+    old = load(path)
+    if not force and old:
+        if (old.get("run") or {}).get("state") == "running" or (old.get("apply") or {}).get("state") == "running":
+            sys.exit(f"crow-review-run: a run on {repo} !{number} is still going; --force to replace it")
+        if any(f.get("posted") or f.get("resolved") for f in old.get("findings") or []):
+            sys.exit(f"crow-review-run: {repo} !{number} already has sent replies or resolves; --force to replace them")
+    errs = validate_output(out)
+    if errs:
+        sys.exit("crow-review-run: invalid findings: " + "; ".join(errs[:3]))
+    detail = detail if detail is not None else mr_detail(repo, number)
+    threads = open_threads(detail)
+    by_id = {str(t[k]): t["key"] for t in threads for k in ("id", "comment_id") if t.get(k)}
+    for f in out["findings"]:
+        key = str(f.get("thread") or "").strip()
+        f["thread"] = by_id.get(key, key)
+    findings = to_findings(out, threads)
+    if not findings:
+        sys.exit(f"crow-review-run: no finding matches an open thread of {repo} !{number}")
+    wt = str(Path(worktree or p["path"]).resolve())
+    branch = branch or sh("git", "branch", "--show-current", cwd=wt) or detail.get("branch") or ""
+    sha = sh("git", "rev-parse", "--verify", f"{commit}^{{commit}}", cwd=wt) if commit else ""
+    if commit and not sha:
+        sys.exit(f"crow-review-run: {commit} is not a commit in {wt}")
+    run_id = f"session-{sha[:8] or 'table'}"
+    for f in findings:
+        if sha and f["fix"]:
+            f["state"] = "accepted"
+            f["apply"] = {"status": "fixed", "detail": f"in {sha[:8]}", "for": ["accepted", ""], "run": run_id}
+        if sent:
+            f["state"] = "accepted" if f["state"] == "pending" else f["state"]
+            if f["comment"]:
+                f["posted"] = {"at": now(), "text": f["comment"], "ref": "session"}
+            if f.get("agree") != "no":
+                f["resolved"] = {"at": now()}
+    doc = {"schema": SCHEMA, "repo": repo, "number": number, "project": p["name"], "mode": "threads",
+           "branch": branch, "worktree": wt, "isolated": False,
+           "run": {"id": run_id, "state": "done", "reason": "", "model": "", "source": "session",
+                   "started_at": now(), "ended_at": now()},
+           "summary": (out.get("summary") or "").strip(), "findings": findings,
+           "threads": [{k: t.get(k) for k in ("key", "id", "comment_id", "author", "body", "path", "line")} for t in threads]}
+    if sha:
+        pushed = branch and subprocess.run(["git", "merge-base", "--is-ancestor", sha, f"origin/{branch}"],
+                                           cwd=wt, capture_output=True).returncode == 0
+        doc["apply"] = {"id": run_id, "state": "done", "reason": "", "parent": "", "asked": {}, "amends": "",
+                        "started_at": now(), "ended_at": now(), "commit": sha,
+                        "subject": sh("git", "log", "-1", "--format=%s", sha, cwd=wt), "warnings": []}
+        if pushed or sent:
+            doc["apply"]["pushed"] = {"commit": sha, "at": now()}
+    errs = validate_file(doc)
+    if errs:
+        sys.exit("crow-review-run: " + "; ".join(errs[:3]))
+    save(path, doc)
+    applied = sum(1 for f in findings if f.get("apply"))
+    print(f"recorded {len(findings)} threads for {repo} !{number}" + (f", {applied} applied in {sha[:8]}" if sha else "")
+          + f"; findings go to {path}")
     return doc
 
 
@@ -648,6 +736,8 @@ def apply(repo, number, run_dispatch=None):
     prev = doc.get("apply") or {}
     if prev.get("state") == "running":
         sys.exit(f"crow-review-run: an apply run on {repo} !{number} is already running")
+    if (doc.get("run") or {}).get("source") == "session":
+        sys.exit("crow-review-run: this table came from a session: fix there, then record it again with --commit")
     if doc.get("findings") and not doc.get("worktree"):
         sys.exit("crow-review-run: this review ran in the main checkout; r runs it again in a worktree")
     items = todo(doc)
@@ -1008,6 +1098,14 @@ def main(argv=None):
         x = sub.add_parser(name)
         x.add_argument("repo"); x.add_argument("number", type=lambda v: int(v.lstrip("!#")))
     sub.add_parser("check").add_argument("file")
+    rc = sub.add_parser("record")
+    rc.add_argument("repo"); rc.add_argument("number", type=lambda v: int(v.lstrip("!#")))
+    rc.add_argument("--file", default="-", help="the decision table as a threads run's JSON object (- reads stdin)")
+    rc.add_argument("--commit", default="", help="the commit holding the fixes")
+    rc.add_argument("--worktree", default="", help="the checkout holding the commit (default: the registry path)")
+    rc.add_argument("--branch", default="", help="the MR's source branch (default: the checkout's branch)")
+    rc.add_argument("--sent", action="store_true", help="the session already pushed, replied and resolved")
+    rc.add_argument("--force", action="store_true")
     ac = sub.add_parser("act")
     ac.add_argument("repo"); ac.add_argument("number", type=lambda v: int(v.lstrip("!#")))
     ac.add_argument("id"); ac.add_argument("--hash", required=True)
@@ -1034,6 +1132,12 @@ def main(argv=None):
             json.dump(doc, sys.stdout, indent=1, ensure_ascii=False); print()
         else:
             print((doc or {}).get("run", {}).get("state", "none"))
+    elif a.cmd == "record":
+        text = sys.stdin.read() if a.file == "-" else Path(a.file).read_text()
+        out = parse_output(text)
+        if out is None:
+            sys.exit("crow-review-run: no findings JSON in the input")
+        record(a.repo, a.number, out, a.commit, a.worktree, a.branch, a.sent, a.force)
     elif a.cmd == "decide":
         f = decide(a.repo, a.number, a.id, a.state, a.note)
         print(f"{f['id']} {f['state']}")

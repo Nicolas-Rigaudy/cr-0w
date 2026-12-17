@@ -46,9 +46,17 @@ A red pipeline on the MR is part of the job: read the failed jobs and the env's 
 
 Then the diff, test/lint results, the commit message, and what gets posted.
 
+**Record the table for the MR threads tab** (every session, unasked): write the table as the JSON object a
+threads run prints (`runbooks/review-findings.md`, Threads mode: one finding per thread, `thread` = the forge
+thread id, `agree`, `fix`, `comment` empty when the fix answers it) to `$(git rev-parse --git-common-dir)/crow-review/<n>.table.json` (outside `git status`),
+then `<hub>/bin/crow-review-run record <registry remote> <n> --file <json> --worktree <checkout>`. Once the
+fixes are committed, run it again with `--commit <sha>`: the tab shows them applied, then offers the push,
+replies and resolves on the owner's clicks. The owner may validate there or here; send from one place only.
+
 ## 4. On approval ("go", "yes", "ok")
 Do everything without asking again: commit (short `review fixes` message in the repo's convention), push, post replies, resolve the fixed threads.
 - Fixed threads: resolve, no reply. Never post "done"/"fait".
 - Reply only when the answer comes without a change (disagreement, explanation) or adds something the diff doesn't show. Reply in the reviewer's language, 1–3 sentences.
 - Resolve after the push. Leave a thread open only when its fix is a manual step not done yet, and say which.
 - Never add AI attribution anywhere.
+- Sent from the session: record again with `--commit <sha> --sent`, so the tab offers nothing twice.
