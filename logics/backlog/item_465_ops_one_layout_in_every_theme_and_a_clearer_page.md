@@ -53,6 +53,12 @@
 - Asked by the owner on 2026-12-17 through the hub.
 - 2026-12-17: layout pick posted to the Inbox (ask 20261217-100200-a70ed5), three boards on the live gundam page: A side by side (today), B stacked, C timeline and rail (recommended: everything on one laptop screen). The clarity pass follows the pick. Mock script: CSS grid over `.og-lp`, no DOM moves (they break React).
 
+- 2026-12-17: the owner rejected boards A/B/C: no consistent UX or proper UI was proposed. Redo:
+  1. Identify what is wrong first, written down with crops (e.g. side by side makes the timeline read crammed).
+  2. Then design consistent proposals that fix those problems, each with its research context and why it could be good, and one recommendation.
+  3. Post the new ask only once item_469 (Inbox presentation standard) has landed, and follow it.
+- 2026-12-17: the Ops crash ("date value is not finite") was fixed under item_464 before this pass.
+
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
