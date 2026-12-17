@@ -29,6 +29,22 @@ and RECOMMENDED, then None of these. Board asks add the image stage and a reason
 - Repo sessions post with `--project <registry name>`, so the row carries the repo.
 - Post, then run `crow ask wait <id>` in the background and go on with other work.
 
+## Wait less, wait cheaper
+A session idle on an ask keeps its prompt cache for 1h (5 min on older sessions). An answer after
+that re-reads the whole context at the cache-write price. Nest shows the mark on the Desk row and
+on the ask card: `cache hot 23m · 114k · resume $0.91`, or `cache cold` once it cooled.
+- Batch: gather every open question of the task into one ask, not one ask per step. Several
+  decisions go in one questionnaire doc (doc mode below).
+- Keep working: after posting, carry on with every part that does not depend on the answer. Stop
+  only when nothing independent is left.
+- Long waits compact: core sends one `/compact` to a session whose ask stays open past
+  `ask_compact.after` (default 45m) while its context is above `ask_compact.min_tokens` (default
+  60000) and its cache is still hot. Smaller sessions, fresh asks and busy sessions are left alone.
+  Thresholds live in `local/core.yaml`:
+  ```yaml
+  ask_compact: {after: 45m, min_tokens: 60000}   # off: true turns it off
+  ```
+
 ## Recipes
 - Design pick: one `--option` and one `--attach` image per board, same order (see Visual choices).
 - One slide or render to OK (weekly slide, a single screen): attach the PNG, no `--option`. Nest shows

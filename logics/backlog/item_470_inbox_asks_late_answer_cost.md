@@ -1,10 +1,10 @@
 ## item_470_inbox_asks_late_answer_cost - Inbox asks stay cheap when answered late
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 70%
 > Complexity: Medium
 > Theme: agents
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -62,8 +62,19 @@
 # Notes
 - 2026-12-17 owner: parking on every ask is out; small asks answered fast stay live. Keep options 2, 3 and 4 of the hub proposal, plus a hot/cold indicator like Claude's.
 - Order: S1 first (it gives the numbers S2 needs), then S2, then S3.
+- 2026-12-17 run 54fd77ea, branch `mission/item-470-ask-hot-cold` (not on main yet). S1, S2, S3 built with tests; S4 not done.
+- Pick (resume cost): context tokens of the last turn x model input price (bin/crow-usage price table) x cache-write multiplier (2.0 for a 1h cache, 1.25 for 5 min). A cold resume rewrites the cache, so the write price is the honest estimate. Unknown model: no cost shown.
+- Pick (hot/cold source): bin/crow-runs agents[].cache, same TTL rule as bin/crow-ctx (1h when the last turn wrote 1h cache, else 5 min, CROW_CACHE_TTL_MIN overrides). Claude sessions only.
+- Pick (matching an ask to its session): account + cdx launcher pid. crow-runs agents gain `launcher_pid`; inbox ask rows gain `session {account, pid}` (contract + schema).
+- Pick (look): plain text in the existing sub line and route line, `<Sep />` separators, a Cache row in Desk facts. No new chip or colour. Row: `cache hot 23m · 114k · resume $0.91`, shown only for a session at its prompt (waiting or idle).
+- Pick (compaction channel): the ask Deliverer (`cdx send <account> --pid <pid> --stdin`), the path answers already use. Text: `/compact Keep the open ask <id> (<title>) ...`. Sent once per ask, recorded on ask.json `compacted` (sent or failed, never retried).
+- Pick (when): core serve tick (every 2 min) after the settle kicks. Due when the ask is open, older than `ask_compact.after`, its session context is at least `ask_compact.min_tokens`, the cache is still hot and the session is waiting or idle. Busy, cold, gone and small sessions are skipped.
+- Pick (settings): `local/core.yaml` `ask_compact: {after: 45m, min_tokens: 60000, off: false}`, defaults in config.Load.
+- Pick (S3): one rule line in share/agent-rules.md and a "Wait less, wait cheaper" section in runbooks/ask-the-owner.md (the ask guidance). `crow agent-rules write` to spread the rule after the merge.
+- Live checks left: a Nest screenshot of a hot and a cold Desk row and ask card (AC1 proof); one real long ask to confirm a `/compact` sent through `cdx send` runs as a command in the live session, not as plain text.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-17T21:46:03.748651+00:00 | cdx | 54fd77ea64c4407583c30e9d6f4523cb | item-470-ask-hot-cold | running |  |  |
 
