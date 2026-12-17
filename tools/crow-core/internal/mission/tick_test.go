@@ -366,3 +366,20 @@ func TestDispatchNamesNoAccount(t *testing.T) {
 		t.Fatal("Dispatch carries an account: the tick would bypass the dispatch policy")
 	}
 }
+
+// item_473: a mission's scope reaches its dispatch as the account-pick scope; crow means the hub.
+func TestDispatchForScope(t *testing.T) {
+	env, _ := newEnv(t)
+	k, err := env.Kinds("plan")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for scope, want := range map[string]string{"work": "work", "personal": "personal", "crow": "hub", "": ""} {
+		if d := dispatchFor(contract.Mission{ID: "x", Project: "demo", Scope: scope}, k, "/m/x", "x", "/b.md", true); d.Scope != want {
+			t.Errorf("scope %q dispatched as %q, want %q", scope, d.Scope, want)
+		}
+	}
+	if MissionScope("hub") != "crow" || MissionScope("work") != "work" {
+		t.Error("MissionScope does not map hub to crow")
+	}
+}

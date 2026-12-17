@@ -1,10 +1,10 @@
 ## item_473_work_scope_for_hub_work_sessions - Hub sessions doing work tasks pick accounts by work scope
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
-> Understanding: 85%
-> Confidence: 80%
-> Progress: 0%
+> Status: Done
+> Understanding: 95%
+> Confidence: 90%
+> Progress: 100%
 > Complexity: Low
 > Theme: agents
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -53,7 +53,16 @@
 
 # Notes
 - 2026-12-17: owner: "it's not personal scope, it's literally my work weekly slides". Sibling of item_470 S4 (answer relaunch).
+- 2026-12-17: built S1 to S3 on branch `mission/item-473-work-scope` (not merged; item stays open until it lands on main).
+  - S1: `--scope work|personal|hub` on `crow open/term/handoff` and `crow dispatch` (`crow-runs --scope`, kept on retry and requeue). Core: `session_new`, `dispatch_run`, `mission_new` take `scope`; POST /api/sessions and /api/dispatch pass `--scope`, 400 on an unknown scope. Mission scope `crow` maps to pick scope `hub` (and back for `mission_new`); the tick dispatches with the mission's scope.
+  - S2: one rule in `crow_lib.launch_scope`: a session on the hub project (registry path = data home, or name `hub`) whose task or first prompt line names a work skill (`/weekly`, `weekly slides`, `skill review`, ...) picks by work scope. `crow-ritual` picks work for weekly, daily, mgmt-weekly, review, review-threads (a ritual's own `scope:` wins). `crow daily|weekly` oneshots pick by work scope.
+  - S3: refusals and the "using" line read `scope work (override)`, `scope personal (registry)`, `scope work (work skill)`.
+  - Picks: an override equal to the registry scope reads `registry`. Only the first non-empty prompt line is checked for a work skill, so long briefs that merely mention one do not flip the scope. Mission scope still sets the mission's default data class (existing behaviour).
+  - Left out: the ask-answer relaunch path (item_470 S4 sibling) is not wired; it can pass `--scope` once it exists.
+  - Tests: pytest full suite green after the change (16 test doubles needed getattr defaults); `go test ./...` in tools/crow-core green.
+- 2026-12-17 driver pick: a core mission always passes its own scope as `--scope` (mission.go fills it from the project), so the work-skill rule does not apply to missions. A mission that needs work accounts sets `scope: work`. The ask-answer relaunch stays out of S2; a scheduled daily or weekly is refused when no work account has room, which keeps work quota rules strict.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-17T18:29:44.921234+00:00 | cdx | bd41b931d39e4b3b8ea967db85d91251 | item-473-work-scope | succeeded |  |  |

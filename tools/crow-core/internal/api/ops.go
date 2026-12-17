@@ -68,6 +68,9 @@ func (s *Server) opsInput(now time.Time, days []string, ask bool) (in ops.Input,
 			continue
 		}
 		sec := s.extSection(e, ask)
+		if name == "dispatch" {
+			sec = dedupeAgents(sec)
+		}
 		if sec.Stale {
 			stale = append(stale, name+": "+sec.Error)
 		}

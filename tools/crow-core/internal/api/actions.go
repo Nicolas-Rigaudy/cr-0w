@@ -33,6 +33,8 @@ type Dispatch struct {
 	Autonomy string    `json:"autonomy,omitempty"`
 	Key      string    `json:"key,omitempty"`
 	Gates    *[]string `json:"gates,omitempty"`
+	// Scope overrides the project's registry scope (work, personal, hub); it drives the account pick (item_473).
+	Scope string `json:"scope,omitempty"`
 }
 
 // Answer is the body of POST /api/missions/{id}/answer. Item names the row (its full id
@@ -199,7 +201,7 @@ func (s *Server) dispatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	spec := mission.Spec{Kind: b.Kind, Project: b.Project, Goal: b.Goal, EndState: b.EndState,
-		Autonomy: b.Autonomy, Key: b.Key, Gates: b.Gates, Surface: Surface}
+		Autonomy: b.Autonomy, Key: b.Key, Gates: b.Gates, Surface: Surface, Scope: mission.MissionScope(b.Scope)}
 	s.act(w, http.StatusCreated, func(env mission.Env) (any, error) { return env.NewLive(spec) })
 }
 

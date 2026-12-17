@@ -202,6 +202,19 @@ def test_dispatch_routes_by_the_project_scope(tmp_path, monkeypatch):
     assert cmd[2] == "home"  # personal project: the personal rank beats the default account
 
 
+def test_dispatch_scope_override_routes_by_its_rank(tmp_path, monkeypatch):
+    # item_473 S1: --scope work sends a personal project's run to the work rank
+    cmd = _dispatch(tmp_path, monkeypatch, extra=["--scope", "work"], state=[row("work"), row("home"), row("shared")])
+    assert cmd[2] == "work"
+
+
+def test_dispatch_of_a_work_skill_from_the_hub_routes_by_work(tmp_path, monkeypatch):
+    # item_473 S2: the hub project (path = data home) running /weekly picks by the work rank
+    cmd = _dispatch(tmp_path, monkeypatch, extra=["--prompt", "/weekly\nprep the slides"],
+                    state=[row("work"), row("home"), row("shared")])
+    assert cmd[2] == "work"
+
+
 # ---------- min_room: a floor for every account, scoped or not ----------
 
 def test_min_room_skips_a_nearly_out_account_without_a_scope():

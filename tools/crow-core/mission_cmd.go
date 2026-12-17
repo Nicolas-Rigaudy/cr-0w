@@ -88,7 +88,7 @@ func missionCmd(env mission.Env, args []string, stdout io.Writer) error {
 		fs.StringVar(&spec.Project, "project", "", "registry name or alias")
 		fs.StringVar(&spec.EndState, "end-state", "", "what done looks like")
 		fs.StringVar(&spec.Key, "key", "", "short part of the id (default: from the goal)")
-		fs.StringVar(&spec.Scope, "scope", "", "work, personal or crow (default: the project's)")
+		fs.StringVar(&spec.Scope, "scope", "", "work, personal or crow (hub is crow; default: the project's); drives the account pick")
 		fs.StringVar(&spec.DataClass, "data-class", "", "work, personal or private")
 		fs.StringVar(&gates, "gates", "\x00", "comma list of plan, report, mockup (empty for none)")
 		fs.StringVar(&spec.Autonomy, "autonomy", "", "ask, notify or auto")
@@ -136,6 +136,7 @@ func missionCmd(env mission.Env, args []string, stdout io.Writer) error {
 			}
 			spec.Gates = &g
 		}
+		spec.Scope = mission.MissionScope(spec.Scope)
 		m, err := env.NewLive(spec)
 		if err != nil {
 			return err
