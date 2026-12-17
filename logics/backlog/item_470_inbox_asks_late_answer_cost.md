@@ -1,0 +1,69 @@
+## item_470_inbox_asks_late_answer_cost - Inbox asks stay cheap when answered late
+> From version: 1.0.0
+> Schema version: 1.0
+> Status: Ready
+> Understanding: 90%
+> Confidence: 85%
+> Progress: 0%
+> Complexity: Medium
+> Theme: agents
+> Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+
+# AI Context
+- Summary: A session that waits on an inbox ask loses its prompt cache after about an hour, so a late answer re-reads its whole context at full price. Show that cost, trim the context before it goes cold, and cut the waits.
+- Keywords: inbox, asks, prompt cache, hot, cold, compact, resume cost
+- Use when: changing how sessions wait on `crow ask`, the ask card in Nest, or session state on the Desk.
+- Skip when: mission questions (missions already resume from files).
+
+# Problem
+- A session posts an ask and idles at its prompt. The prompt cache lives about an hour. An answer after that re-reads the full context uncached: a large session costs several dollars to wake up.
+- The owner answers small asks (a prompt, a yes/no, an AskUserQuestion) fast. Those must keep the live session as is: no park, no context loss.
+
+# Scope
+- In:
+  - S1 Hot/cold indicator: every waiting session and every ask card shows hot (cache warm, cheap to answer) or cold, the minutes left before it cools, and the estimated cost to resume (context tokens x uncached price). Desk rows and the ask card both carry it, in the spirit of Claude's own hot/cold session marker.
+  - S2 Compact on long waits: an ask still open past a threshold (default 45 min, setting) on a session whose context is large (default over 60k tokens) gets compacted by its session before it goes cold, so a late answer re-reads the summary, not the history. Small sessions and fresh asks are never touched.
+  - S3 Fewer waits: sessions ask everything they need up front (one batched ask) and keep working on what does not depend on the answer instead of idling. Written into the shared agent rules and the ask skill text.
+- Out:
+  - Parking a session (close it, resume a fresh one from a note) on ask. Rejected by the owner: it re-reads context too and can lose information.
+  - Keep-alive pings to hold the cache warm.
+
+# Acceptance criteria
+- AC1: The Desk and the Inbox ask card show hot or cold for a waiting session, minutes until cold, and the resume cost estimate; the values match the transcript's last activity and size.
+- AC2: An ask open past the threshold on a session above the size floor triggers one compaction before the hour ends; an ask under the floor or under the threshold triggers nothing. Thresholds live in settings.
+- AC3: A short ask answered within minutes reaches the live session unchanged, as today.
+- AC4: The agent rules and the ask guidance tell sessions to batch their questions and continue on independent work while an ask is open.
+
+# AC Traceability
+- AC1 -> S1. Proof: Nest screenshot of a hot and a cold row, cost value checked against the transcript size.
+- AC2 -> S2. Proof: test with a fake clock on the threshold and size floor.
+- AC3 -> S2. Proof: test that a fresh small ask is never compacted.
+- AC4 -> S3. Proof: diff of share/agent-rules.md and the ask guidance.
+
+# Decision framing
+- Product framing: Not needed
+- Architecture framing: Not needed
+
+# Links
+- Product brief(s): (none yet)
+- Architecture decision(s): (none yet)
+- Request: (none, raised by the owner in the hub on 2026-12-17)
+- Primary task(s): (none yet)
+
+# Priority
+- Priority: Medium
+- Rationale: Late answers on large sessions cost real quota (the main account at 15% of its week). Fits R2b, an agent system you can trust.
+
+# Addendum 2026-12-17: answer to a dead session
+- Case: ask 20261217-130535-cc6156 (weekly slides S51). The posting session (pid 3823176, the main account) had ended before the owner answered at 15:08. Delivery went to "kept" ("No remote-control launch of the main account with launcher pid 3823176") and nothing ran. Nest showed no warning.
+- S4 When an answer cannot reach its session, core starts a new session in the ask's project, seeded with the ask (title, summary, attachments), the owner's answer verbatim and the original session's transcript path, on an allowed account. With no account free, it queues the start and Nest says so on the ask card.
+- AC: answering an ask whose session ended starts (or queues) a session within a minute, and the ask card shows "delivered to <new session>" or "queued: <reason>", never a silent "kept".
+
+# Notes
+- 2026-12-17 owner: parking on every ask is out; small asks answered fast stay live. Keep options 2, 3 and 4 of the hub proposal, plus a hot/cold indicator like Claude's.
+- Order: S1 first (it gives the numbers S2 needs), then S2, then S3.
+
+# Executions
+| When | Runner | Run id | Title | State | PR | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+
