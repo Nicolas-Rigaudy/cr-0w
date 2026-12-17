@@ -33,7 +33,7 @@ describe('askDesignOf (item_350)', () => {
   it('maps the ask choices to board letters, the recommended one first in view', async () => {
     const r = await row()
     const q = (await fixtureSource().askQuestion!('20261204-home-hero'))!
-    expect(isAskBoards(r)).toBe(true)
+    expect(isAskBoards(r, q.choices!.length)).toBe(true)
     const d = askDesignOf(r, q.choices!, q.recommended)
     expect(d.letters).toEqual(['A', 'B', 'C', 'D'])
     expect(d.recommend).toBe('B')
@@ -51,7 +51,12 @@ describe('askDesignOf (item_350)', () => {
     expect(isAskBoards(r, 2)).toBe(false)
     expect(isAskFigures(r, 2)).toBe(true)
     expect(isAskFigures(r, 4)).toBe(false)
-    expect(isAskFigures(r, 0)).toBe(false)
+    // No option at all: screenshots to answer in words (item_463), never a board pick.
+    expect(isAskFigures(r, 0)).toBe(true)
+    expect(isAskBoards(r, 0, true)).toBe(false)
+    // Still loading its question: the board stage stays.
+    expect(isAskBoards(r, 0)).toBe(true)
+    expect(isAskFigures(r, 0, false)).toBe(false)
   })
 })
 

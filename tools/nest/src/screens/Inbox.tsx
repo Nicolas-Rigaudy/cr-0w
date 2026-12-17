@@ -102,7 +102,11 @@ const pickVerb = (verbs: InboxVerb[]): InboxVerb | undefined =>
 // A design review answers with the letter and, from a compare spec, the option label.
 const leadOf = (i: I, r: InboxItem, c: GateChoice) => pickLead(r, i.opts.q?.id, c.id, i.design?.label(c.id) ? c.label : undefined)
 
-function useQuestions(r: InboxItem | undefined) {
+// Questions already read, by row key: a revisit shows them at once, and a test can seed them.
+// Loaded tells an ask with no option (screenshots, item_463) from one still loading.
+const QS_SEEN = new Map<string, GateQuestion[]>()
+export const seedQuestions = (key: string, list: GateQuestion[]) => { QS_SEEN.set(key, list) }
+function useQuestions(r: InboxItem | undefined): { list: GateQuestion[]; loaded: boolean } {
   const src = useSource()
   const [qs, setQs] = useState<{ key: string; list: GateQuestion[] }>({ key: '', list: [] })
   const key = !r ? '' : isAsk(r) || isAfk(r) ? r.id : `${r.mission}/v${r.version}`
@@ -115,10 +119,12 @@ function useQuestions(r: InboxItem | undefined) {
       : src.questions?.(r.mission, r.version)
     if (!load) return
     let live = true
-    load.then((list) => { if (live) setQs({ key, list }) }, () => { if (live) setQs({ key, list: [] }) })
+    load.then((list) => { QS_SEEN.set(key, list); if (live) setQs({ key, list }) }, () => { if (live) setQs({ key, list: [] }) })
     return () => { live = false }
   }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
-  return qs.key === key ? qs.list : []
+  if (qs.key === key) return { list: qs.list, loaded: true }
+  const seen = QS_SEEN.get(key)
+  return seen ? { list: seen, loaded: true } : { list: [], loaded: false }
 }
 
 // Mail in the Inbox (item_224): the thread, newest first, and a reply draft kept per mail
@@ -198,7 +204,7 @@ function useInbox(raw: Snapshot, refresh: () => Promise<void>) {
   const [sel, setSelRaw] = useState<string | undefined>(linked ?? shown[0]?.key)
   const picked = shown.find((r) => r.key === sel) ?? decided.find((r) => r.key === sel) ?? shown[0]
   const q = picked?.kind === 'ask' ? picked.item : undefined
-  const qs = useQuestions(q)
+  const { list: qs, loaded } = useQuestions(q)
   // A design review offers its option letters (item_211); other rows their version questions.
   const plain = q && isDesign(q) ? designOf(q) : undefined
   // A plan, report or mockup version shows every question of its version, each answered in
@@ -209,7 +215,7 @@ function useInbox(raw: Snapshot, refresh: () => Promise<void>) {
     ? { choices: plain.letters.map((l) => ({ id: l, label: plain.label(l) ?? `Option ${l}` })) }
     : q && !planMode ? optionsOf(qs, q) : { choices: [] }
   // A crow ask with images shows them on the same stage (item_350), answered with its cards.
-  const design = plain ?? (q && isAsk(q) && isAskBoards(q, opts.choices.length) ? askDesignOf(q, opts.choices, opts.q?.recommended) : undefined)
+  const design = plain ?? (q && isAsk(q) && isAskBoards(q, opts.choices.length, loaded) ? askDesignOf(q, opts.choices, opts.q?.recommended) : undefined)
   const a = useAnswer(q, inbox, missions, refresh, design ? undefined : ua)
   // A board ask (item_392): select a card, comment per board, Approve. The reader
   // stays on the ask, now under Done today, with its decision.
@@ -232,7 +238,9 @@ function useInbox(raw: Snapshot, refresh: () => Promise<void>) {
   // A doc on a row without options reads with paragraph and page comments (item_351, option A):
   // Approve, Ask for changes or Reject send them numbered, each with its quote.
   const docs = q && !design && !cardMode && !planMode && opts.choices.length === 0 ? docsOf(q) : []
-  const docMode = docs.length > 0 && answerable(a.item, a.mission)
+  // Screenshots on a question (item_463) are answered in words, not approved like a report.
+  const shots = !!q && isAsk(q) && isAskFigures(q, opts.choices.length, loaded)
+  const docMode = docs.length > 0 && !shots && answerable(a.item, a.mission)
   const docRoute = docs.every((d) => d.img) ? 'The note goes with the answer.' : 'Comments go with the quoted paragraph.'
   const cm = useDocComments(docMode ? q!.id : undefined)
   const docSend = async (k: DocAction) => {
@@ -296,7 +304,7 @@ function useInbox(raw: Snapshot, refresh: () => Promise<void>) {
     if (await a.send(v, undefined, undefined, plan.words)) plan.reset()
   }
   const planOff = (v: InboxVerb) => VALIDATING.includes(v) && plan.open.length > 0
-  return { planMode, plan, planSend, planOff, said, prompt, filter, setFilter, rows, shown, waiting, done, decided, boards, pick, count, sel: picked?.key, setSel, picked, q, a, design, opts, chosen, setChoice, cardMode, cards, answer, review, docMode, docRoute, cm, docSend, open, setOpen, step, missions, line, hide, flag, mail, sheet, setSheet }
+  return { planMode, plan, planSend, planOff, said, prompt, filter, setFilter, rows, shown, waiting, done, decided, boards, pick, count, sel: picked?.key, setSel, picked, q, a, design, opts, chosen, setChoice, cardMode, cards, answer, review, shots, docMode, docRoute, cm, docSend, open, setOpen, step, missions, line, hide, flag, mail, sheet, setSheet }
 }
 type I = ReturnType<typeof useInbox>
 
@@ -490,7 +498,7 @@ function Answer({ i }: { i: I }) {
   const rest = item.verbs.filter((v) => v !== pv)
   return (
     <>
-      <input className="inote" placeholder="Change or note (optional)" aria-label="Change or note"
+      <input className="inote" placeholder={i.shots ? 'Your answer' : 'Change or note (optional)'} aria-label={i.shots ? 'Your answer' : 'Change or note'}
         value={i.a.text} onChange={(e) => i.a.setText(e.target.value)} disabled={i.a.busy} />
       <div className="btnrow">
         {pv && i.chosen && (
@@ -503,7 +511,7 @@ function Answer({ i }: { i: I }) {
         ))}
         {rest.map((v, n) => (
           <button key={v} type="button" className={`btn${!pv && n === 0 ? ' p' : REJECT.includes(v) ? ' x' : ''}`}
-            onClick={() => i.a.send(v)} disabled={i.a.busy} aria-busy={i.a.busy}>{!pv && n === 0 && i.a.busy ? 'Sending…' : verbLabel(v)}</button>
+            onClick={() => i.a.send(v)} disabled={i.a.busy || (i.shots && v === 'answer' && !i.a.text.trim())} aria-busy={i.a.busy}>{!pv && n === 0 && i.a.busy ? 'Sending…' : verbLabel(v)}</button>
         ))}
         {r.state === 'open' && <button type="button" className="btn x hide" onClick={() => i.hide(r)} disabled={i.a.busy}>Hide</button>}
       </div>
@@ -538,6 +546,8 @@ function DocAnswer({ i }: { i: I }) {
 // the row cannot pick (no pick verb) stays out.
 const viewerOf = (i: I) => !!i.picked && i.picked.kind === 'ask' && !i.design && !i.cardMode && !i.planMode
   && !(i.opts.choices.length && pickVerb(i.picked.item.verbs)) && docsOf(i.picked.item).length > 0
+  // Screenshots on a question (item_463) are figures answered in words, not a report to approve.
+  && !i.shots
 // The approval verbs under their answer names; anything else keeps its own.
 const VIEW_VERB: Partial<Record<InboxVerb, string>> = { go: 'Approve', approve: 'Approve', ok: 'Approve', dig: 'Request changes', change: 'Request changes', no: 'Reject' }
 
@@ -596,7 +606,7 @@ function Body({ i }: { i: I }) {
       <div className="body">{q && q.text !== r.ask ? `${r.ask}\n\n${q.text}` : r.ask}</div>
       {i.planMode && <PlanQuestions i={i} />}
       <DocView key={r.id} r={r} cm={i.docMode ? i.cm : undefined} />
-      {isAskFigures(r, choices.length) && <Figures key={`f:${r.id}`} r={r} />}
+      {i.shots && <Figures key={`f:${r.id}`} r={r} />}
       {i.cardMode && <Cards i={i} />}
       {!i.cardMode && choices.length > 0 && (
         <>
@@ -1066,7 +1076,9 @@ export function actionsOf(i: I): { main: Act[]; more: Act[] } {
   }
   item.verbs.filter((v) => v !== pv).forEach((v) => {
     const first = all.length === 0
-    all.push({ key: v, label: first && i.a.busy ? 'Sending…' : gVerb(v), tone: first ? 'p' : REJECT.includes(v) ? 'x' : undefined, run: () => i.a.send(v) })
+    // A screenshot question (item_463) needs words before Answer sends.
+    all.push({ key: v, label: first && i.a.busy ? 'Sending…' : gVerb(v), tone: first ? 'p' : REJECT.includes(v) ? 'x' : undefined, run: () => i.a.send(v),
+      off: i.shots && v === 'answer' && !i.a.text.trim() })
   })
   if (viewerOf(i)) {
     // 393-A approval: Request changes then Approve on the bar, the rest behind ⋯.
@@ -1201,7 +1213,7 @@ function GReader({ i, back }: { i: I; back?: () => void }) {
           <div className="btnrow">{main.map((a) => <ActBtn key={a.key} a={a} busy={i.a.busy} />)}</div>
         </div> : <>
         {p.kind === 'ask' && i.a.item && !i.cardMode && !i.boards && (
-          <input className="inote" placeholder={i.docMode ? 'General note (optional)' : 'Change or note (optional)'} aria-label={i.docMode ? 'General note' : 'Change or note'}
+          <input className="inote" placeholder={i.shots ? 'Your answer' : i.docMode ? 'General note (optional)' : 'Change or note (optional)'} aria-label={i.shots ? 'Your answer' : i.docMode ? 'General note' : 'Change or note'}
             value={i.a.text} onChange={(e) => i.a.setText(e.target.value)} disabled={i.a.busy} />
         )}
         {!i.boards && (

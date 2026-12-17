@@ -129,9 +129,13 @@ export function designOf(r: InboxItem): Design {
 
 // A crow ask with two or more images (item_350): image n is option n, shown on the flip
 // stage one at a time. Labels, notes and the recommended option come from the ask.
-// With fewer options than images the images are figures of one plan, not options.
-export const isAskBoards = (r: InboxItem, choices = 0) => r.source === 'ask' && images(r).length > 1 && (choices === 0 || choices >= images(r).length)
-export const isAskFigures = (r: InboxItem, choices: number) => r.source === 'ask' && images(r).length > 1 && choices > 0 && choices < images(r).length
+// With fewer options than images the images are figures of one plan, not options. An ask that
+// loaded with no option at all attaches screenshots (item_463): figures, answered in words.
+// Until its question loads, an ask with images keeps the board stage.
+export const isAskBoards = (r: InboxItem, choices = 0, loaded = false) =>
+  r.source === 'ask' && images(r).length > 1 && (choices === 0 ? !loaded : choices >= images(r).length)
+export const isAskFigures = (r: InboxItem, choices: number, loaded = true) =>
+  r.source === 'ask' && images(r).length > 1 && (choices === 0 ? loaded : choices < images(r).length)
 export function askDesignOf(r: InboxItem, choices: GateChoice[], recommended?: string): Design {
   const files = images(r)
   const at = (l: string) => l.charCodeAt(0) - 65
