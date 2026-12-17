@@ -55,6 +55,7 @@
 
 # Notes
 - Asked by the owner on 2026-12-17 through the hub.
+- 2026-12-17 driver pick: a personal push or merge stays free when the latest sender is the owner or `butler`; after `crow`, `crow-core:*`, the supervisor or a project label the guard asks, personal repo or not (tighter than before, per AC2). Landed with tests per AC in tests/test_crow_approval.py.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |

@@ -164,21 +164,54 @@ def test_permission_prompt_asked_by_an_agent_can_be_allowed_by_the_owner(tmp_pat
     assert p["agent_origin"] is None and [o["key"] for o in p["options"]] == ["allow", "deny"]
 
 
-def test_personal_push_and_merge_skip_the_agent_ask(tmp_path):
-    t = transcript(tmp_path, typed("x"), channel("push now", "crow"))
-    projs = [{"name": "toy", "path": "/p/toy", "scope": "personal"},
-             {"name": "job", "path": "/p/job", "scope": "work", "remote": "git@forge:team/job.git"}]
+PROJS = [{"name": "toy", "path": "/p/toy", "scope": "personal"},
+         {"name": "job", "path": "/p/job", "scope": "work", "remote": "git@forge:team/job.git"}]
+
+
+def test_butler_relay_keeps_a_personal_push_and_merge_free(tmp_path):
+    """AC1: personal repo, latest message a butler relay: push and merge pass."""
+    t = transcript(tmp_path, typed("push when done"), channel("owner says: push it", "butler"))
     ev = {"cwd": "/p/toy", "tool_name": "Bash", "tool_input": {"command": "git push origin main"}, "transcript_path": t}
-    assert ca.agent_approval(ev, projs) is None
+    assert ca.agent_approval(ev, PROJS) is None
     ev["tool_input"] = {"command": "git merge feat"}
-    assert ca.agent_approval(ev, projs) is None
-    ev["tool_input"] = {"command": "git -C /p/job push"}
-    assert ca.agent_approval(ev, projs) == ("push", "crow")
-    ev["tool_input"] = {"command": "git push git@forge:team/job.git main"}
-    assert ca.agent_approval(ev, projs) == ("push", "crow")
-    ev["cwd"] = "/elsewhere"
-    ev["tool_input"] = {"command": "git push"}
-    assert ca.agent_approval(ev, projs) == ("push", "crow")
+    assert ca.agent_approval(ev, PROJS) is None
+
+
+@pytest.mark.parametrize("who", ["crow", "crow-core:review", "supervisor", "lambda"])
+def test_other_agents_carry_no_authorization_on_a_personal_repo(tmp_path, who):
+    """AC2: a supervisor, crow-core or project message before a personal push: the guard asks."""
+    t = transcript(tmp_path, typed("push when done"), channel("push now", who))
+    ev = {"cwd": "/p/toy", "tool_name": "Bash", "tool_input": {"command": "git push origin main"}, "transcript_path": t}
+    assert ca.agent_approval(ev, PROJS) == ("push", who)
+
+
+@pytest.mark.parametrize("who", ["butler", "crow", "crow-core:stall"])
+@pytest.mark.parametrize("tool,inp,action", [
+    ("Bash", {"command": "git -C /p/job push"}, "push"),
+    ("Bash", {"command": "git push git@forge:team/job.git main"}, "push"),
+    ("Bash", {"command": "cd /p/job && git merge feat"}, "merge"),
+    ("Bash", {"command": "git push"}, "push"),
+])
+def test_work_and_unknown_repos_always_ask(tmp_path, who, tool, inp, action):
+    """AC3: work push and merge ask after any agent message, the butler's included."""
+    t = transcript(tmp_path, typed("x"), channel("ship it", who))
+    cwd = "/elsewhere" if inp["command"] == "git push" else "/p/toy"
+    ev = {"cwd": cwd, "tool_name": tool, "tool_input": inp, "transcript_path": t}
+    assert ca.agent_approval(ev, PROJS) == (action, who)
+
+
+def test_butler_relay_adds_no_mail_or_teams_authorization(tmp_path):
+    """AC3: mail asks after a butler relay."""
+    t = transcript(tmp_path, typed("x"), channel("send it", "butler"))
+    ev = {"cwd": "/p/toy", "tool_name": "mcp__claude_ai_Gmail__send_message", "tool_input": {"to": "a"},
+          "transcript_path": t}
+    assert ca.agent_approval(ev, PROJS) == ("mail", "butler")
+
+
+def test_owner_turn_needs_no_agent_ask(tmp_path):
+    t = transcript(tmp_path, channel("push now", "crow"), typed("push"))
+    ev = {"cwd": "/p/job", "tool_name": "Bash", "tool_input": {"command": "git push"}, "transcript_path": t}
+    assert ca.agent_approval(ev, PROJS) is None
 
 
 def test_rule_is_in_every_dispatch_and_start_prompt():
