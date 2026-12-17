@@ -65,12 +65,16 @@ func mcpTools() []mcpTool {
 			InputSchema: obj([]string{"kind", "project", "goal", "end_state"}, map[string]any{
 				"kind": strProp("review, plan, design or research"), "project": strProp("registry project name (see brief projects)"),
 				"goal": strProp("one line, the owner's words"), "end_state": strProp("what done looks like"),
-				"key": strProp("short id part, e.g. api-412; optional"),
+				"key":   strProp("short id part, e.g. api-412; optional"),
+				"scope": strProp("work, personal or hub: overrides the project's registry scope for the account pick; work for work rituals and skills (weekly, daily, mgmt-weekly, review, review-threads) started in the hub; optional"),
 			}),
 			call: func(c *coreClient, in map[string]any) (string, error) {
 				body := map[string]any{"kind": arg(in, "kind"), "project": arg(in, "project"), "goal": arg(in, "goal"), "end_state": arg(in, "end_state")}
 				if k := arg(in, "key"); k != "" {
 					body["key"] = k
+				}
+				if sc := arg(in, "scope"); sc != "" {
+					body["scope"] = sc
 				}
 				out, err := c.post("/api/missions", body)
 				if err != nil {
@@ -94,7 +98,7 @@ func mcpTools() []mcpTool {
 			}},
 		{Name: "session_new", Description: "Open a live Claude session in a project, only when the owner asks for a session. It joins children: the reply's child is the id child_send takes.",
 			InputSchema: obj([]string{"project"}, map[string]any{"project": strProp("registry project name"), "prompt": strProp("first message; optional"),
-				"end_state": strProp("what done looks like; optional")}),
+				"end_state": strProp("what done looks like; optional"), "scope": strProp("work, personal or hub: overrides the project's registry scope for the account pick; work for work rituals and skills (weekly, daily, mgmt-weekly, review, review-threads) started in the hub; optional")}),
 			call: func(c *coreClient, in map[string]any) (string, error) {
 				body := map[string]any{"project": arg(in, "project"), "prompt": arg(in, "prompt"), "parent": "butler"}
 				if os.Getenv(butler.ConvEnv) == "supervisor" {
@@ -103,14 +107,20 @@ func mcpTools() []mcpTool {
 				if e := arg(in, "end_state"); e != "" {
 					body["end_state"] = e
 				}
+				if sc := arg(in, "scope"); sc != "" {
+					body["scope"] = sc
+				}
 				return c.post("/api/sessions", body)
 			}},
 		{Name: "dispatch_run", Description: "Start a background run in a project, only when the owner asks for one. crow picks an allowed account unless you name one. A refusal carries its cause: quote it.",
-			InputSchema: obj([]string{"project", "label", "prompt"}, map[string]any{"project": strProp("registry project name"), "label": strProp("short label"), "prompt": strProp("the run's task"), "account": strProp("allowed account to run on; omit to let crow pick")}),
+			InputSchema: obj([]string{"project", "label", "prompt"}, map[string]any{"project": strProp("registry project name"), "label": strProp("short label"), "prompt": strProp("the run's task"), "account": strProp("allowed account to run on; omit to let crow pick"), "scope": strProp("work, personal or hub: overrides the project's registry scope for the account pick; work for work rituals and skills (weekly, daily, mgmt-weekly, review, review-threads) started in the hub; optional")}),
 			call: func(c *coreClient, in map[string]any) (string, error) {
 				body := map[string]any{"project": arg(in, "project"), "label": arg(in, "label"), "prompt": arg(in, "prompt")}
 				if a := arg(in, "account"); a != "" {
 					body["account"] = a
+				}
+				if sc := arg(in, "scope"); sc != "" {
+					body["scope"] = sc
 				}
 				return c.post("/api/dispatch", body)
 			}},

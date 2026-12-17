@@ -41,6 +41,23 @@ type Dispatch struct {
 	OverCap                             bool   // the owner started it now: past the run cap
 	Resumes                             string // a cold run that resumes this run (crow-runs ledger chain)
 	Worktree                            string // run in <repo>.wt/<Worktree> on branch mission/<Worktree> (kinds with worktree: true)
+	Scope                               string // crow-runs --scope: the mission scope as an account-pick scope (item_473)
+}
+
+// PickScope is the crow account-pick scope of a mission scope: crow is the hub, others pass.
+func PickScope(scope string) string {
+	if scope == "crow" {
+		return "hub"
+	}
+	return scope
+}
+
+// MissionScope is the mission scope of a pick scope a start names (hub is crow); empty stays empty.
+func MissionScope(scope string) string {
+	if scope == "hub" {
+		return "crow"
+	}
+	return scope
 }
 
 // Started is what crow-runs reports for a dispatched run.
@@ -211,6 +228,7 @@ func dispatchFor(m contract.Mission, k *contract.Kind, dir, label, prompt string
 	d := Dispatch{
 		Mission: m.ID, Project: m.Project, Label: label, PromptFile: prompt, Kind: "task", WriteDir: dir,
 		Model: k.Account.Model, Power: k.Effort, BudgetUSD: m.Budget.BudgetUSD, TimeoutMin: m.Budget.TimeMin,
+		Scope: PickScope(m.Scope),
 	}
 	if k.Permission != nil && (*k.Permission == "read-only" || *k.Permission == "review") {
 		d.Kind = "review"

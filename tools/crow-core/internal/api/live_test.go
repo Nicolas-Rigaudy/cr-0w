@@ -164,6 +164,8 @@ func TestLiveActionsRunTheirScript(t *testing.T) {
 		{"/api/sessions", `{"project":"demo","prompt":"check","parent":"butler","end_state":"build green"}`, "crow",
 			[]string{"term", "--on-busy", "allow", "demo", "check"}, []string{"CROW_TERMINAL=headless", "CROW_CHILD_PARENT=butler", "CROW_CHILD_END=build green"}},
 		{"/api/sessions", `{"project":"demo","parent":"evil\nX=1"}`, "crow", []string{"term", "--on-busy", "allow", "demo"}, []string{"CROW_TERMINAL=headless", "CROW_CHILD_PARENT=nest"}},
+		// item_473: a scope override reaches crow term as --scope.
+		{"/api/sessions", `{"project":"demo","scope":"work"}`, "crow", []string{"term", "--on-busy", "allow", "--scope", "work", "demo"}, []string{"CROW_TERMINAL=headless", "CROW_CHILD_PARENT=nest"}},
 		{"/api/sessions/4242/attach", "", "crow-focus", []string{"--pid", "4242", "--attach", "--json"}, nil},
 	}
 	for _, tc := range cases {
@@ -261,6 +263,8 @@ func TestDispatchAccount(t *testing.T) {
 	cases := []struct{ body, want, tail string }{
 		{`{"project":"demo","label":"fix","prompt":"p","account":"spare"}`, "spare", "--json --account spare"},
 		{`{"project":"demo","label":"fix","prompt":"p"}`, "", "--json"},
+		// item_473: a scope override reaches crow-runs as --scope.
+		{`{"project":"demo","label":"fix","prompt":"p","scope":"work"}`, "", "--json --scope work"},
 	}
 	for _, tc := range cases {
 		s, calls, log := liveServer(t, nil)
@@ -284,6 +288,8 @@ func TestLiveRefusalsRunNothing(t *testing.T) {
 		code int
 	}{
 		{post("/api/sessions/9999/stop", ""), 404},
+		{post("/api/sessions", `{"project":"demo","scope":"team"}`), 400},
+		{post("/api/dispatch", `{"project":"demo","label":"fix","prompt":"p","scope":"team"}`), 400},
 		{post("/api/sessions/abc/send", `{"text":"x"}`), 404},
 		{post("/api/sessions/4242/send", `{"text":"  "}`), 400},
 		{post("/api/sessions/4242/send", `{"text":"x","files":[{"name":"../a.png","data":"aGk="}]}`), 400},
