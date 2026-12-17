@@ -80,12 +80,15 @@ function LiveFold({ agent }: { agent?: Agent }) {
 
 const TEXT_VERBS: InboxVerb[] = ['answer', 'msg', 'dig', 'change']
 
+const openAsks = (snap: Snapshot, mission: string) => snap.inbox.filter((r) => r.mission === mission && r.state === 'open' && r.type !== 'fyi')
+
 // The chat target resolved against the feed: the live agent, the mission, its open asks.
-function useTarget(snap: Snapshot, target: ChatTarget) {
+export function targetOf(snap: Snapshot, target: ChatTarget) {
   const { agents } = dispatchOf(snap.sections.dispatch)
   const runs = agents.filter((a) => a.kind === 'run')
   let agent: Agent | undefined
   let mission: Mission | undefined
+  let read: ChatTarget = target
   if ('pid' in target) {
     agent = agents.find((a) => a.pid === target.pid)
     if (agent?.run_id) mission = missionOfRun(snap.missions, agent.run_id) ?? snap.missions.find((m) => m.runs.some((r) => r.run === agent!.run_id))
@@ -93,18 +96,23 @@ function useTarget(snap: Snapshot, target: ChatTarget) {
     mission = snap.missions.find((m) => m.id === target.mission)
     const last = mission?.runs[mission.runs.length - 1]
     if (last && !last.ended) agent = runs.find((a) => a.run_id === last.run)
-    // A linked mission works in a live session (item_472): the box tells that session.
-    if (!agent && mission) agent = liveSessionOf(mission.id, workOf(snap.sections.work), agents)
+    // A linked mission works in a live session (item_472): the box tells that session and the
+    // log reads its conversation, so a sent turn shows as delivered. An open Inbox ask keeps the
+    // mission conversation and its answer box (owner pick).
+    if (!agent && mission && !openAsks(snap, mission.id).length) {
+      agent = liveSessionOf(mission.id, workOf(snap.sections.work), agents)
+      if (agent) read = { pid: agent.pid }
+    }
   }
-  const asks = mission ? snap.inbox.filter((r) => r.mission === mission!.id && r.state === 'open' && r.type !== 'fyi') : []
+  const asks = mission ? openAsks(snap, mission.id) : []
   const slot = agent?.kind === 'run' ? `S${runs.indexOf(agent) + 1}` : ''
-  return { agent, mission, asks, slot }
+  return { agent, mission, asks, slot, read }
 }
 
 export function Chat({ snap, refresh, target, log }: { snap: Snapshot; refresh: () => Promise<void>; target: ChatTarget; log?: ReactNode }) {
   const act = useSource().actions
-  const { agent, mission, asks, slot } = useTarget(snap, target)
-  const conv = useConversation(target, agent?.state === 'working' || agent?.state === 'waiting')
+  const { agent, mission, asks, slot, read } = targetOf(snap, target)
+  const conv = useConversation(read, agent?.state === 'working' || agent?.state === 'waiting')
   const ask: InboxItem | undefined = asks[0]
   const answer = useAnswer(ask, snap.inbox, snap.missions, refresh)
   const [text, setText] = useDraft(`chat.${JSON.stringify(target)}`)

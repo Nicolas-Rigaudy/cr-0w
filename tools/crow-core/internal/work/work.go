@@ -304,7 +304,7 @@ func Build(in Input) []contract.WorkItem {
 	b.byWorktree()
 
 	for _, m := range rows(in.MRs, "mrs") {
-		b.add(b.mr(m))
+		b.addAt(b.mr(m), "", str(m, "branch"))
 	}
 	for _, m := range rows(in.MRs, "mains") {
 		if str(m, "state") == "failed" {
@@ -466,18 +466,17 @@ func (b *builder) mission(m contract.Mission) contract.WorkItem {
 // done. A failure counts only while no newer work exists: after it, the state rolls up
 // from the newer work alone. An open inbox ask still makes it needs. With no work in
 // sight it is done since its last linked work ended, so it leaves the feed DoneFor later.
-// While a live session or run of the mission works, its MR needs (threads, review) stay out
-// of the roll-up: the session is the one fixing them (item_472). A live session filed done
-// (wrapped, idle 4h) still sits at its prompt: the mission reads idle.
+// Skipped: an MR in needs on a branch a live session or run of the mission, not done, works on (item_472).
+// A live session filed done reads idle.
 func (b *builder) linkedMission(m contract.Mission) contract.WorkItem {
 	if asked(m.ID, b.in.Inbox) != nil {
 		return b.mission(m)
 	}
 	it := b.mission(m)
-	live := false
-	for i := range b.out {
-		if b.out[i].Mission == m.ID && b.live[b.out[i].ID] {
-			live = true
+	working := map[string]bool{} // branches a live session or run of the mission works on
+	for i, w := range b.out {
+		if w.Mission == m.ID && b.live[w.ID] && w.State != "done" && b.at[i].branch != "" {
+			working[b.at[i].branch] = true
 		}
 	}
 	var work []*contract.WorkItem
@@ -485,7 +484,8 @@ func (b *builder) linkedMission(m contract.Mission) contract.WorkItem {
 	latest := ""
 	for i := range b.out {
 		w := &b.out[i]
-		if w.Kind == contract.WorkMission || w.Mission != m.ID || (live && w.Kind == contract.WorkMR && w.State == "needs") {
+		if w.Kind == contract.WorkMission || w.Mission != m.ID ||
+			(w.Kind == contract.WorkMR && w.State == "needs" && working[b.at[i].branch]) {
 			continue
 		}
 		if b.live[w.ID] && w.Kind == contract.WorkSession && w.State == "done" {

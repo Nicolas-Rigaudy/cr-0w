@@ -71,6 +71,15 @@
   - S3 root cause: crow_supervise done() filed the report and set the child done, live false, while the wrapped session still sat at its prompt. It now keeps a session whose launch pid is alive as idle and live. The Desk mission detail acts through its live session (Message, Pause, Wrap, Clear, Stop, tell box), and Allow on the mission row when the session waits on a tool.
   - S4: the mission box (Chat useTarget) tells the live linked session when the mission has no live run; the placeholder then reads "Tell <session>…". With no live session it keeps "a note for its next run".
   - S5: panesOf folds a mission's sessions, runs and MRs into the mission's pane, as children of its row; the "MRs need you" line skips an MR whose mission sits in the same pane. The MRs screen is unchanged.
+- 2026-12-17: driver picks after the review of the first build:
+  - A mission with an open Inbox ask: its Answer act opens the mission conversation (the Inbox answer box), not the session chat.
+  - A red pipeline MR stays its own failed row in Needs you (item_382), never folded under a working mission.
+- 2026-12-17: review fixes on the same branch:
+  - S1: only a live session or run that is not done (working, idle at its prompt, needs) hides MR needs, and only for the MR on its own branch. A wrapped or idle 4h+ session lets the threads roll up again; a second MR on another branch still rolls up. Tests: TestLiveSessionHidesItsMRThreadsFromTheMission, TestLiveSessionHidesOnlyTheMROnItsBranch.
+  - S4: the mission box reads the live session's conversation when it tells that session, so a sent turn shows delivered and Retry does not send twice. An open Inbox ask keeps the mission conversation.
+  - S5/AC6: the mission detail links each of its MRs to the MRs screen tab that acts on it (threads, review, overview). A red pipeline MR is never folded.
+  - S2: "asks you in the Inbox" tags ASK.
+  - S3: done() finds the launch pid by CROW_CHILD_ID when the registry has none yet.
 - Live checks still to run (AC3, AC5, AC6), after the branch lands and core plus Nest restart:
   - AC3: in a live linked session run /wrap. Once the supervisor files it, `crow children` shows the child idle and live (last event "idle at its prompt"), and the mission detail on the Desk still shows Message.
   - AC5: with the session alive, type in the mission detail box. The text shows in the session transcript (`cdx conversation` or the Desk transcript). Stop the session, type again: the box says "Noted for the next run".
@@ -79,5 +88,6 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-17T20:48:18.771313+00:00 | cdx | 4c7a4393acc645ffafaf82b1cff3fbc1 | item-472-linked-mission | running |  |  |
+| 2026-12-17T21:05:47.945947+00:00 | cdx | d4e4895da25343029a8b9d124f5805e1 | item-472-fixes | running |  |  |
+| 2026-12-17T21:00:49.790576+00:00 | cdx | 4c7a4393acc645ffafaf82b1cff3fbc1 | item-472-linked-mission | succeeded |  |  |
 

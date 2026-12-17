@@ -30,7 +30,7 @@ import { isCommand } from '../data/butler'
 import { setPicked } from '../data/view'
 import { deskPick, readPick, savePick } from '../data/deskPick'
 import {
-  PANE_IDS, PANE_TITLE, agentOf, agentUnit, deskTag, itemRef, itemRefs, liveSessionOf, mrSummaryOf, paneGroups, panesOf, paneUnits, summaryOf, unitOfAgent,
+  PANE_IDS, PANE_TITLE, agentOf, agentUnit, deskTag, itemRef, itemRefs, liveSessionOf, missionMrLinks, mrSummaryOf, paneGroups, panesOf, paneUnits, summaryOf, unitOfAgent,
   type PaneId, type Panes,
 } from '../data/deskPanes'
 import { failedOnly, missionUnitOf } from '../data/tabRows'
@@ -1004,6 +1004,20 @@ function Body({ d, w, a }: { d: D; w: WorkItem; a?: Agent }) {
   return <Overview d={d} w={w} a={a} />
 }
 
+// A mission with an open Inbox ask is answered in its own conversation, not its session chat (owner pick, item_472).
+const asksOwner = (d: D, w: WorkItem) => w.kind === 'mission' && d.snap.inbox.some((r) => r.mission === w.source.ref && r.state === 'open' && r.type !== 'fyi')
+
+// The MRs a mission works on, each opening the MRs screen on the tab that acts on it (item_472 AC6).
+function MissionMrs({ d, w }: { d: D; w: WorkItem }) {
+  const links = missionMrLinks(w.source.ref, d.work)
+  if (!links.length) return null
+  return (
+    <div className="mrrefs mmrs">
+      {links.map((l) => <Link key={l.href} className="ref" href={l.href}>{l.ref} {l.tab}</Link>)}
+    </div>
+  )
+}
+
 function Detail({ d, w, phone }: { d: D; w: WorkItem; phone?: boolean }) {
   const a = d.agent
   // The session chat carries its own reply box, Pause, Wrap, Clear and Stop; the footer keeps the rest.
@@ -1026,7 +1040,8 @@ function Detail({ d, w, phone }: { d: D; w: WorkItem; phone?: boolean }) {
           <button type="button" role="tab" key={t} className={`mtab${d.tab === t ? ' on' : ''}`} aria-selected={d.tab === t} onClick={() => d.setTab(t)}>{label}</button>
         ))}
       </div>
-      <div className={`mbody tab-${d.tab}`}><Body d={d} w={w} a={a} /></div>
+      {w.kind === 'mission' && <MissionMrs d={d} w={w} />}
+      <div className={`mbody tab-${d.tab}`}><Body d={d} w={w} a={asksOwner(d, w) ? undefined : a} /></div>
       {acts.length > 0 && (
         <div className="macts">
           <div className="btnrow">

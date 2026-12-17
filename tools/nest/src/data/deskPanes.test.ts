@@ -3,7 +3,7 @@ import type { Agent, FinishedRun } from './live'
 import type { Mission } from './types'
 import type { OpsQueued } from './ops'
 import { workWhen, type WorkItem } from './work'
-import { agentOf, deskTag, flatOf, itemRef, liveSessionOf, mrSummaryOf, paneGroups, panesOf, summaryOf, unitOfAgent } from './deskPanes'
+import { agentOf, deskTag, flatOf, itemRef, liveSessionOf, missionMrLinks, mrSummaryOf, paneGroups, panesOf, summaryOf, unitOfAgent } from './deskPanes'
 
 const w = (id: string, state: WorkItem['state'], extra: Partial<WorkItem> = {}): WorkItem => {
   const [kind, ref] = id.split(':') as [WorkItem['kind'], string]
@@ -173,6 +173,31 @@ describe('linked missions (item_472)', () => {
     expect(t('run: question: which env?')).toEqual({ tag: 'ASK', tone: 'n' })
     expect(t('mr: 2 threads open')).toEqual({ tag: 'THRD', tone: 't' })
     expect(t('mr: review asked')).toEqual({ tag: 'REVW', tone: 't' })
+    expect(t('session: asks you in the Inbox: which env?')).toEqual({ tag: 'ASK', tone: 'n' })
+    expect(deskTag(w('session:1', 'needs', { why: 'asks you in the Inbox: which env?' }))).toEqual({ tag: 'ASK', tone: 'n' })
+  })
+
+  it('keeps a red pipeline MR its own failed row in Needs you', () => {
+    const work = [
+      w('mission:m', 'working', { mission: 'm', why: 'session', source: { section: 'missions', ref: 'm' } }),
+      w('session:7', 'working', { mission: 'm' }),
+      w('mr:275', 'failed', { mission: 'm', title: '!275 fix', why: 'pipeline failed: test', source: { section: 'mrs', ref: '275' } }),
+    ]
+    const p = panesOf(work, [], [])
+    expect(p.needs.map((x) => x.id)).toEqual(['mr:275'])
+    expect(p.moving.map((x) => x.id).sort()).toEqual(['mission:m', 'session:7'])
+    const together = [work[0], work[2]].map((x) => ({ ...x, state: 'failed' as const }))
+    expect(paneGroups(together).map((g) => [g.item.id, g.children.map((c) => c.id)])).toEqual([['mission:m', []], ['mr:275', []]])
+  })
+
+  it('links each MR of a mission to the tab that acts on it', () => {
+    const work = [
+      w('mr:275', 'needs', { mission: 'm', title: '!275 fix', why: '2 threads open' }),
+      w('mr:276', 'needs', { mission: 'm', title: '!276 more', why: 'review asked' }),
+      w('mr:277', 'queued', { mission: 'm', title: '!277 wait', why: 'waiting on review' }),
+      w('mr:9', 'needs', { title: '!9 other', why: '1 thread open' }),
+    ]
+    expect(missionMrLinks('m', work).map((l) => l.href)).toEqual(['/mrs?mr=275&tab=threads', '/mrs?mr=276&tab=review', '/mrs?mr=277&tab=overview'])
   })
 
   it('shows a mission, its session and its MR as one row', () => {

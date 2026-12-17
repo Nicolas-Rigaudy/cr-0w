@@ -389,9 +389,9 @@ func TestDoneMissionNamesItsOutcome(t *testing.T) {
 // item_472 AC1: a live linked session on the MR branch keeps the mission working or idle while
 // the MR's open threads keep the MR row in needs. Once no session is live the MR needs rolls up.
 func TestLiveSessionHidesItsMRThreadsFromTheMission(t *testing.T) {
-	session := func(state, prompt string) any {
+	session := func(state, prompt string, idleS float64) any {
 		return map[string]any{"kind": "session", "pid": 801.0, "session_id": "s801", "cwd": "/p/demo.wt/m", "state": state,
-			"mission": linkedID, "branch": "fix", "last_prompt": prompt, "started_at": "2026-11-13T11:00:00Z"}
+			"mission": linkedID, "branch": "fix", "last_prompt": prompt, "last_activity_s": idleS, "started_at": "2026-11-13T11:00:00Z"}
 	}
 	mrs := []any{map[string]any{"name": "demo", "url": "https://forge/demo/275", "branch": "fix", "role": "AUTHOR",
 		"pipeline": "passed", "threads_open": 2.0, "updated": "2026-11-13T10:00:00Z"}}
@@ -401,9 +401,11 @@ func TestLiveSessionHidesItsMRThreadsFromTheMission(t *testing.T) {
 		name, state, why string
 		agents, fin      []any
 	}{
-		{"working session", "working", "session", []any{session("working", "")}, nil},
-		{"idle session", "idle", "session: idle at its prompt", []any{session("idle", "")}, nil},
-		{"wrapped session still open", "idle", "session: wrapped, still open", []any{session("idle", "/wrap")}, nil},
+		{"working session", "working", "session", []any{session("working", "", 0)}, nil},
+		{"idle session", "idle", "session: idle at its prompt", []any{session("idle", "", 60)}, nil},
+		// a session filed done no longer works on the MR: its threads roll up again
+		{"wrapped session still open", "needs", "mr: 2 threads open", []any{session("idle", "/wrap", 0)}, nil},
+		{"session idle 4h+", "needs", "mr: 2 threads open", []any{session("idle", "", 5*3600)}, nil},
 		{"no live session", "needs", "mr: 2 threads open", nil, fin},
 	} {
 		items := byID(Build(linkedInput(c.agents, c.fin, nil, mrs)))
@@ -413,5 +415,29 @@ func TestLiveSessionHidesItsMRThreadsFromTheMission(t *testing.T) {
 		if mr := items["mr:https://forge/demo/275"]; mr.State != "needs" || mr.Mission != linkedID {
 			t.Errorf("%s: MR = %s mission %q, want needs %s", c.name, mr.State, mr.Mission, linkedID)
 		}
+	}
+}
+
+// item_472: a live session hides only the MR on its own branch. A second MR of the mission on
+// another branch still rolls its needs up.
+func TestLiveSessionHidesOnlyTheMROnItsBranch(t *testing.T) {
+	agents := []any{map[string]any{"kind": "session", "pid": 802.0, "session_id": "s802", "cwd": "/p/demo.wt/m", "state": "working",
+		"mission": linkedID, "branch": "fix", "started_at": "2026-11-13T11:00:00Z"}}
+	fin := []any{map[string]any{"run_id": "r2", "project": "demo", "status": "done", "ended_at": "2026-11-13T08:00:00Z",
+		"mission": linkedID, "branch": "other"}}
+	mrs := []any{
+		map[string]any{"name": "demo", "url": "https://forge/demo/275", "branch": "fix", "role": "AUTHOR",
+			"pipeline": "passed", "threads_open": 2.0, "updated": "2026-11-13T10:00:00Z"},
+		map[string]any{"name": "demo", "url": "https://forge/demo/276", "branch": "other", "role": "AUTHOR",
+			"pipeline": "passed", "threads_open": 1.0, "updated": "2026-11-13T10:00:00Z"},
+	}
+	items := byID(Build(linkedInput(agents, fin, nil, mrs)))
+	for _, u := range []string{"275", "276"} {
+		if mr := items["mr:https://forge/demo/"+u]; mr.Mission != linkedID {
+			t.Fatalf("MR %s mission = %q, want %s", u, mr.Mission, linkedID)
+		}
+	}
+	if m := items["mission:"+linkedID]; m.State != "needs" || m.Why != "mr: 1 thread open" {
+		t.Errorf("mission = %s %q, want needs %q", m.State, m.Why, "mr: 1 thread open")
 	}
 }

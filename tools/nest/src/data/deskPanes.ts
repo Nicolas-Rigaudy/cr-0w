@@ -85,24 +85,27 @@ export const newestFirst = (items: WorkItem[]) => items.map((w, i) => ({ w, i, t
   .sort((a, b) => (b.t === a.t ? a.i - b.i : b.t > a.t ? 1 : -1)).map((x) => x.w)
 
 // A pane's rows: a mission's units sit under its goal when the goal is in the same pane.
+// A red pipeline MR stays its own row (item_382).
+const redMr = (w: WorkItem) => w.kind === 'mr' && w.state === 'failed'
 export function paneGroups(items: WorkItem[]): WorkGroup[] {
   const goals = new Set(items.filter((w) => w.kind === 'mission').map((w) => w.source.ref))
-  const under = (w: WorkItem) => w.kind !== 'mission' && !!w.mission && goals.has(w.mission)
+  const under = (w: WorkItem) => w.kind !== 'mission' && !redMr(w) && !!w.mission && goals.has(w.mission)
   return items.filter((w) => !under(w)).map((w) => ({
     item: w, children: w.kind === 'mission' ? items.filter((c) => under(c) && c.mission === w.source.ref) : [],
   }))
 }
 
 // A linked mission is one Desk row (item_472): its sessions, runs and MRs leave their own panes
-// and sit under the mission, whose state core already rolls up from them. The MR screen keeps
-// every MR; the mission detail links to it.
+// and sit under the mission, whose state core already rolls up from them. A red pipeline MR stays
+// its own failed row in Needs you (item_382). The MR screen keeps every MR; the mission detail
+// links to each MR's tab (missionMrLinks).
 export function foldLinked(p: Panes): Panes {
   const all = PANE_IDS.flatMap((id) => p[id])
   const goal = new Map(all.filter((w) => w.kind === 'mission').map((w) => [w.source.ref, PANE_OF[w.state]] as const))
   const out: Panes = { needs: [], blocked: [], moving: [], idle: [], queued: [], done: [] }
   for (const id of PANE_IDS) {
     for (const w of p[id]) {
-      const home = w.kind !== 'mission' && w.mission ? goal.get(w.mission) : undefined
+      const home = w.kind !== 'mission' && w.mission && !redMr(w) ? goal.get(w.mission) : undefined
       out[home ?? id].push(w)
     }
   }
@@ -136,15 +139,24 @@ export function mrSummaryOf(items: WorkItem[]): MrSummary | null {
   const mrs = items.filter((w) => folded(w) && !inMission(w, items))
   if (!mrs.length) return null
   const kind = (w: WorkItem): keyof typeof MR_TAB => (/thread/.test(w.why ?? '') ? 'threads' : 'review')
-  const link = (w: WorkItem, k: keyof typeof MR_TAB): MrLink => {
-    const ref = w.title.split(' ')[0] || w.title
-    return { ref, href: `/mrs?mr=${encodeURIComponent(ref.replace(/^[!#]/, ''))}&tab=${MR_TAB[k]}` }
-  }
   const groups = (Object.keys(MR_TAB) as Array<keyof typeof MR_TAB>)
-    .map((k) => ({ say: k, links: mrs.filter((w) => kind(w) === k).map((w) => link(w, k)) }))
+    .map((k) => ({ say: k, links: mrs.filter((w) => kind(w) === k).map((w) => mrLink(w, MR_TAB[k])) }))
     .filter((g) => g.links.length)
   return { n: mrs.length, groups }
 }
+
+const mrLink = (w: WorkItem, tab: string): MrLink => {
+  const ref = w.title.split(' ')[0] || w.title
+  return { ref, href: `/mrs?mr=${encodeURIComponent(ref.replace(/^[!#]/, ''))}&tab=${tab}` }
+}
+
+// The MRs a mission works on, each linked to the MRs screen tab that acts on it (item_472 AC6):
+// threads when threads are open, review when a review waits, else the overview.
+export const missionMrLinks = (mission: string, work: WorkItem[] | null): Array<MrLink & { tab: string }> =>
+  (work ?? []).filter((w) => w.kind === 'mr' && w.mission === mission).map((w) => {
+    const tab = /thread/.test(w.why ?? '') ? 'threads' : w.state === 'needs' ? 'review' : 'overview'
+    return { ...mrLink(w, tab), tab }
+  })
 
 // Row order across panes for j / k: the pane order, each pane in its own order.
 export const flatOf = (p: Panes, folded: boolean): WorkItem[] =>
@@ -182,6 +194,7 @@ function needsTag(w: WorkItem): { tag: string; tone: TagTone } {
   }
   if (w.kind === 'mr') return { tag: /thread/.test(why) ? 'THRD' : 'REVW', tone: 't' }
   if (w.push) return { tag: 'PUSH', tone: 'n' }
+  if (/\basks you in the Inbox\b/.test(why)) return { tag: 'ASK', tone: 'n' }
   const tool = /\basks (\w+)/.exec(why)?.[1]
   return { tag: !tool || tool === 'AskUserQuestion' ? 'ASK' : tool.slice(0, 4).toUpperCase(), tone: 'n' }
 }

@@ -168,6 +168,20 @@ def test_done_report_of_a_live_session_keeps_it_idle(world, tmp_path):
     assert "idle at its prompt" in kid["last_event"]
 
 
+# item_472: a live session whose launch pid was not recorded yet is found by its CROW_CHILD_ID.
+def test_done_report_finds_the_launch_pid_of_a_live_session(world, tmp_path):
+    with cc._locked(world.st) as doc:
+        doc["children"]["k1"].pop("launch_pid", None)
+    proc = tmp_path / "proc"
+    (proc / "4243").mkdir(parents=True)
+    (proc / "4243" / "environ").write_bytes(b"CROW_CHILD_ID=k1\0CDX_AGENT_PID=4243\0")
+    git(world.main, "switch", "-q", "-c", "item-001")
+    rc, out = cs.done("k1", state=world.st, home=world.home, run=Runner(), threads=world.threads, proc=str(proc))
+    assert rc == 0 and out["filed"], out
+    kid = cc.read(world.st)["children"]["k1"]
+    assert (kid["state"], kid["live"], kid["launch_pid"]) == ("idle", True, 4243)
+
+
 # AC6: done with uncommitted changes on main is not filed until main is clean.
 def test_dirty_main_reopens_the_child_before_filing(world):
     (world.main / "a.txt").write_text("changed\n")
