@@ -19,6 +19,7 @@ import { Placeholder } from './screens/Placeholder'
 import { Settings } from './screens/Settings'
 import { Usage } from './screens/Usage'
 import { Shell } from './ui/Shell'
+import { ScreenBoundary } from './ui/ScreenBoundary'
 import { ButlerRail } from './ui/ButlerRail'
 import { ButlerBadge, ButlerSheet } from './ui/ButlerSheet'
 import { ButlerProvider } from './data/useButler'
@@ -67,6 +68,8 @@ export function App() {
     if (route.tab === 'home' || route.tab === 'desk') body = <BrickModuleSections snap={snap} page={route.tab}>{body}</BrickModuleSections>
     // Generic brick sections go after the page's own panels (item_237).
     if (route.tab !== 'chat' && route.tab !== 'missing' && route.tab !== 'brick' && route.tab !== 'settings' && route.tab !== 'lab') body = listSections(snap.modules ?? null, route.tab).length ? <div className="with-bricks">{body}<BrickSections snap={snap} page={route.tab} /></div> : body
+    // A screen that throws keeps the nav and says so (item_464).
+    body = <ScreenBoundary key={route.tab} name={active ? active.charAt(0).toUpperCase() + active.slice(1) : 'This screen'}>{body}</ScreenBoundary>
   }
   // Butler rail on every laptop screen (item_176).
   // Home has its own rail (item_259): keyed apart so its fold and width never leak to other pages.
