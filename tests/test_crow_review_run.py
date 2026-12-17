@@ -763,3 +763,143 @@ def test_cdx_run_finds_a_running_run(home, monkeypatch):
     lists = {"--since": [{"run_id": "old1"}], "--running": [{"run_id": "abc123full", "ended_at": None}]}
     monkeypatch.setattr(mod, "sh", lambda *a: json.dumps({"runs": lists[a[2]]}))
     assert mod.cdx_run("abc123")["run_id"] == "abc123full" and mod.cdx_run("zzz") is None
+
+
+# ---------- record (item_471: a review-threads session feeds the threads tab) ----------
+
+def session_detail():
+    return {"files": [], "threads": [
+        {"id": "d1", "author": "sam", "path": "a.py", "line": 1, "body": "x should be 3", "resolved": False},
+        {"id": "d2", "author": "sam", "path": "", "line": 0, "body": "why feat?", "resolved": False},
+        {"id": "d0", "author": "sam", "body": "old", "resolved": True}]}
+
+
+def session_table():
+    return {"summary": "Threads: 2 open, 1 fix, 1 reply.", "findings": [
+        {"thread": "T1", "title": "x value", "severity": "suggestion", "agree": "yes", "path": "a.py", "line": 1,
+         "body": "x must be 3.", "comment": "", "fix": "-x = 2\n+x = 3"},
+        {"thread": "d2", "title": "branch name", "severity": "question", "agree": "no",
+         "body": "feat is the convention.", "comment": "feat follows the repo naming."}]}
+
+
+def fix_commit(checkout):
+    g(checkout, "checkout", "-q", "feat")
+    (checkout / "a.py").write_text("x = 3\n")
+    g(checkout, "commit", "-qam", "fix[PY]: x is 3")
+    return g(checkout, "rev-parse", "HEAD")
+
+
+def test_record_writes_a_threads_file_from_a_session_table(rr):
+    doc = rr.record(REPO, 240, session_table(), detail=session_detail())
+    assert rr.validate_file(doc) == []
+    assert rr.load(rr.findings_path(REPO, 240)) == doc
+    assert doc["mode"] == "threads" and doc["run"]["state"] == "done" and doc["run"]["source"] == "session"
+    assert [f["thread"]["id"] for f in doc["findings"]] == ["d1", "d2"]
+    assert all(f["state"] == "pending" for f in doc["findings"]) and "apply" not in doc
+    rr.decide(REPO, 240, "f2", "accepted")
+    assert [a["kind"] for a in rr.actions(rr.load(rr.findings_path(REPO, 240)))] == ["reply"]
+
+
+def test_record_with_a_commit_marks_fixes_applied_and_waits_for_the_push(rr, forge):
+    sha = fix_commit(forge)
+    doc = rr.record(REPO, 241, session_table(), commit=sha, worktree=str(forge), detail=session_detail())
+    f1, f2 = doc["findings"]
+    assert f1["state"] == "accepted" and f1["apply"]["status"] == "fixed" and f2["state"] == "pending"
+    assert doc["branch"] == "feat" and doc["apply"]["commit"] == sha and "pushed" not in doc["apply"]
+    assert rr.actions(doc) == []
+    push = rr.push_action(doc)
+    assert push["cmd"][-1] == f"{sha}:refs/heads/feat"
+    doc["apply"]["pushed"] = {"commit": sha, "at": "t"}
+    assert [a["id"] for a in rr.actions(doc)] == ["resolve-f1"]
+
+
+def test_record_sees_a_pushed_commit_and_sent_actions(rr, forge):
+    sha = fix_commit(forge)
+    g(forge, "push", "-q", "origin", "feat")
+    doc = rr.record(REPO, 242, session_table(), commit=sha, worktree=str(forge), detail=session_detail())
+    assert doc["apply"]["pushed"]["commit"] == sha and rr.push_action(doc) is None
+    assert [a["id"] for a in rr.actions(doc)] == ["resolve-f1"]
+    doc = rr.record(REPO, 242, session_table(), commit=sha, worktree=str(forge), sent=True, detail=session_detail())
+    assert rr.actions(doc) == [] and doc["findings"][1]["posted"]["text"] == "feat follows the repo naming."
+    with pytest.raises(SystemExit, match="already has sent"):
+        rr.record(REPO, 242, session_table(), detail=session_detail())
+
+
+def test_record_refuses_unknown_threads_and_apply_of_a_session_table(rr):
+    with pytest.raises(SystemExit, match="no finding matches"):
+        rr.record(REPO, 243, {"findings": [{**session_table()["findings"][0], "thread": "T9"}]}, detail=session_detail())
+    rr.record(REPO, 243, session_table(), detail=session_detail())
+    rr.decide(REPO, 243, "f1", "accepted")
+    with pytest.raises(SystemExit, match="came from a session"):
+        rr.apply(REPO, 243, run_dispatch=lambda *a, **k: pytest.fail("must not dispatch"))
+
+
+def test_record_sent_matches_threads_the_session_already_resolved(rr, forge):
+    sha = fix_commit(forge)
+    g(forge, "push", "-q", "origin", "feat")
+    detail = session_detail()
+    for t in detail["threads"]:
+        t["resolved"] = True
+    table = session_table()
+    table["findings"][0]["thread"] = "d1"
+    doc = rr.record(REPO, 247, table, commit=sha, worktree=str(forge), sent=True, detail=detail)
+    assert [f["thread"]["id"] for f in doc["findings"]] == ["d1", "d2"]
+    assert all(f["state"] == "accepted" for f in doc["findings"]) and rr.actions(doc) == []
+    assert doc["findings"][0]["resolved"] and "resolved" not in doc["findings"][1]
+
+
+def test_record_keeps_the_owner_decisions_unless_forced(rr, forge):
+    rr.record(REPO, 248, session_table(), detail=session_detail())
+    rr.decide(REPO, 248, "f1", "refused")
+    sha = fix_commit(forge)
+    with pytest.raises(SystemExit, match="already have your decision"):
+        rr.record(REPO, 248, session_table(), commit=sha, worktree=str(forge), detail=session_detail())
+    assert rr.load(rr.findings_path(REPO, 248))["findings"][0]["state"] == "refused"
+    doc = rr.record(REPO, 248, session_table(), commit=sha, worktree=str(forge), force=True, detail=session_detail())
+    assert doc["findings"][0]["state"] == "accepted"
+    # States the session set itself do not block the next record.
+    doc = rr.record(REPO, 248, session_table(), commit=sha, worktree=str(forge), sent=True, detail=session_detail())
+    assert doc["findings"][1]["posted"]["ref"] == "session" and rr.actions(doc) == []
+
+
+def test_record_keeps_a_background_run_unless_forced(rr):
+    path = rr.findings_path(REPO, 249)
+    rr.save(path, {"schema": rr.SCHEMA, "repo": REPO, "number": 249, "project": "p", "mode": "threads",
+                   "run": {"id": "abc", "state": "done", "reason": ""}, "summary": "",
+                   "findings": rr.to_findings(session_table() | {"findings": [{**session_table()["findings"][0]}]},
+                                              rr.open_threads(session_detail()))})
+    with pytest.raises(SystemExit, match="background review run"):
+        rr.record(REPO, 249, session_table(), detail=session_detail())
+    assert rr.load(path)["run"]["id"] == "abc"
+    assert rr.record(REPO, 249, session_table(), force=True, detail=session_detail())["run"]["source"] == "session"
+
+
+def test_record_cli_reads_the_table_from_a_file(rr, tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(rr, "mr_detail", lambda repo, n: session_detail())
+    f = tmp_path / "table.md"
+    f.write_text("Decision table below.\n```json\n" + json.dumps(session_table()) + "\n```\n")
+    rr.main(["record", REPO, "!244", "--file", str(f)])
+    assert "recorded 2 threads" in capsys.readouterr().out
+    assert len(rr.load(rr.findings_path(REPO, 244))["findings"]) == 2
+
+
+def test_refused_start_leaves_its_reason_not_a_prompt(rr, monkeypatch):
+    monkeypatch.setattr(rr, "mr_detail", lambda repo, n: session_detail())
+    def refuse(*a, **k):
+        sys.exit("crow: launch refused: main already runs 2 live children (max 2)")
+    monkeypatch.setattr(rr, "dispatch", refuse)
+    with pytest.raises(SystemExit, match="launch refused"):
+        rr.main(["start", REPO, "245", "--mode", "threads"])
+    path = rr.findings_path(REPO, 245)
+    assert not path.with_suffix(".prompt.md").exists()
+    assert not rr.bundle_path(rr.project_of(REPO)["path"], 245).exists()
+    doc = rr.load(path)
+    assert rr.validate_file(doc) == [] and doc["run"]["state"] == "failed"
+    assert doc["run"]["reason"].startswith("Not started: launch refused: main already runs 2 live children")
+    assert "another account" in doc["run"]["reason"]
+    # A file that holds findings stays as it was.
+    rr.record(REPO, 246, session_table(), detail=session_detail())
+    before = rr.load(rr.findings_path(REPO, 246))
+    with pytest.raises(SystemExit):
+        rr.main(["start", REPO, "246", "--mode", "threads"])
+    assert rr.load(rr.findings_path(REPO, 246)) == before

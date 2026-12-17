@@ -1,10 +1,10 @@
 ## item_471_threads_session_feeds_mr_tab - Review threads done in a repo session show in the MR threads tab
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 80%
 > Complexity: Medium
 > Theme: nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -57,7 +57,21 @@
 # Notes
 - 2026-12-17: raised by the owner on MR !275. Evidence: local/state/reviews/<group>_<work-repo>-275.prompt.md with no .json; actions.jsonl review_start refused at 14:23Z.
 
+- 2026-12-17 (run, branch item-471-threads-tab, not merged): built.
+  - AC1: `bin/crow-review-run record REPO N --file <json> [--commit SHA] [--worktree W] [--branch B] [--sent]` writes the same findings file and schema as a threads run (`mode: threads`, `run.source: session`). Input is the object a threads run prints; `thread` is the T-key or the forge thread id. The review-threads skill records its table unasked (step 3), then again with `--commit` after the fix commit, and with `--sent` when it posted itself. Runbook: review-findings.md.
+  - AC2: with `--commit`, findings with a fix are accepted with `apply.status: fixed` and the commit sits on `apply` (marked pushed when already on origin/<branch>). The tab lands on Send: Push, then reply and resolve, each on the owner's click. Reply-only threads stay pending for the owner's decision. `apply` refuses a session table.
+  - AC3: Nest already showed the refusal, only as a passing line under the MR row (fastConfirm said line), with no next step. Now a refused launch deletes the prompt and, when the file has no findings, writes `run.state: failed` with `Not started: <reason>. Start again on another account, or once a live run ends.` The threads tab shows it with its Start again button (account pick). A file with findings is left untouched. Queueing was left out: review runs dispatch `--no-queue` and sync has no queued state.
+  - AC4: tests/test_crow_review_run.py green (51), full pytest 1732 passed, vitest 860 passed. No core route added; crow-core untouched.
+  - Live check to run before closing: (1) on the hub, write the !275 session's decision table as JSON (threads by forge id), run `bin/crow-review-run record <remote> 275 --file <json> --worktree <checkout> --commit c37ed63f`, refresh Nest MRs > !275 > Threads: the findings show, fixed ones as applied with the commit, Send offers Push (or resolve/reply only, since the commit is pushed). Do not click send unless the owner wants it. (2) Nest shot (gundam dark) of that tab. (3) Fill an account to max live children, click Review on an own MR with open threads: the row line shows the reason, the Threads tab shows "Not started: ..." with Start again, and no `<repo>-<n>.prompt.md` is left in local/state/reviews.
+- 2026-12-17 (review fixes, same branch, not merged):
+  - `record` matches every thread with an id, resolved ones too (open ones keep T1..Tn, resolved ones follow), so `--commit <sha> --sent` after the session resolved keeps its threads.
+  - `record` refuses to replace a file holding the owner's decisions or a background run's findings unless `--force`. States `record` sets carry `by: session` and do not block the next record; `decide` drops the marker.
+  - A refused launch deletes the bundle too. One `thread_snapshot` helper builds the thread dict. Runbook `--sent` line matches the code.
+  - Driver pick: `apply` refuses session tables, so the Nest threads tab hides Edit (edited) and Ask crow (chat) on a table whose `run.source` is `session` (`fromSession` in data/review.ts, MrsReview.tsx). Accept, Refuse, Keep and Drop stay.
+
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-17T21:26:59.150334+00:00 | cdx | 4a587aaaad484d7a81af2405fed7e013 | item-471-review-fixes | running |  |  |
+| 2026-12-17T21:25:03.829014+00:00 | cdx | 1a256582c3b84ba8b11f25015dc29367 | item-471-threads-tab | succeeded |  |  |
 

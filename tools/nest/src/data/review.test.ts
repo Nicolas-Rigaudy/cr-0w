@@ -21,6 +21,18 @@ describe('review helpers (item_301)', () => {
     expect(stageOf(done([f({ state: 'accepted', comment: 'c' })])).move).toBe('Check the batch, then send')
   })
 
+  it('takes a table a review-threads session recorded: fixes applied in its commit, then push (item_471)', () => {
+    const fixed = f({ state: 'accepted', fix: 'x', apply: { status: 'fixed', detail: 'in abc12345' } })
+    const session: Review = { ...done([fixed], 'self'), review: { id: 'session-abc12345', state: 'done', mode: 'threads' },
+      apply: { id: 'session-abc12345', state: 'done', commit: 'abc12345' } }
+    expect(stageOf(session)).toMatchObject({ step: 'send', move: 'Review the commit, then push' })
+    const reply = { ...session, findings: [fixed, f({ id: 'f2' })] }
+    expect(stageOf(reply)).toMatchObject({ step: 'findings', move: 'Decide F2' })
+    const refused = { ...EMPTY_REVIEW, review: { id: '', state: 'failed' as const, reason: 'Not started: launch refused: main already runs 2 live children (max 2). Start again on another account, or once a live run ends.' } }
+    expect(stageOf(refused)).toMatchObject({ step: 'summary', move: 'Start the review again' })
+    expect(stageOf(refused).say).toContain('another account')
+  })
+
   it('picks peer on others, threads on your MR with open threads, self otherwise', () => {
     expect(modeOf({ role: 'REVIEWER', threads_open: 3 })).toBe('peer')
     expect(modeOf({ role: 'AUTHOR', threads_open: 2 })).toBe('threads')

@@ -38,6 +38,8 @@ export interface ReviewRun {
   finished?: { as: 'approved' | 'waiting'; at: string; head?: string }
   started_at?: string
   ended_at?: string
+  // 'session' when a review-threads session recorded the table (item_471).
+  source?: string
 }
 export interface ApplyRun { id?: string; state: RunState; reason?: string; commit?: string; pushed?: { commit?: string; at?: string }; warnings?: string[] }
 export interface ReviewFile { path: string; add: number; del: number; diff: string }
@@ -100,6 +102,9 @@ export const STATE_TAG: Record<FindingState, [string, string] | null> = {
 
 export const label = (f: Finding) => f.id.toUpperCase()
 export const decided = (f: Finding) => f.state !== 'pending' && f.state !== 'chat'
+// A table a review-threads session recorded: apply refuses it (fixes happen in the session), so the tab
+// offers no Edit (edited) or Ask crow (chat) there (item_471).
+export const fromSession = (r: Pick<Review, 'review'>) => r.review?.source === 'session'
 export const needsApply = (mode: ReviewMode | '' | undefined) => mode === 'self' || mode === 'threads'
 // The text that would post: the owner's note on an edit, crow's comment otherwise.
 export const postText = (f: Finding) => ((f.state === 'edited' ? f.note : f.comment) ?? '').trim()
