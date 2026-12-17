@@ -90,4 +90,11 @@ describe('Ops in gundam (item_304, design-system/ops)', () => {
     expect(html).toContain('Slot 2 free. Next: Export reports as CSV.')
     expect(html).not.toContain(' · ')
   })
+
+  it('skips a held mission for the free slot on the phone Now tab', () => {
+    const first = ops.queue.find((q) => q.kind === 'mission')!
+    const accts = { accounts: [], unplaced: [{ id: first.id, title: first.title, reason: 'usage limit', since: '2026-11-09T09:00:00Z' }] }
+    const html = renderToStaticMarkup(<NowG lanes={[]} queue={ops.queue} accts={accts as never} dispatch={{ slots: { busy: 1, max: 2 }, agents: [] } as never} now={now} onOpen={() => {}} />)
+    expect(html).not.toContain(`Next: ${first.title}.`)
+  })
 })

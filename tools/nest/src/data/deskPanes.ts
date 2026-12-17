@@ -28,13 +28,12 @@ const missionUnit = (m: Mission): WorkItem => ({
 // A queued mission the tick holds (dispatch refused, Mission.held) is blocked: core's reason, and
 // the start the ops forecast gives (an account reset), null when core does not know one.
 const heldUnit = (w: WorkItem, m: Mission, f?: OpsQueued): WorkItem =>
-  ({ ...w, why: `held: ${m.held}`, starts_at: f?.expected_start || null })
+  ({ ...w, state: 'sleeping', why: `held: ${m.held}`, starts_at: f?.expected_start || null })
 
-// A launch core refused (launch-queue.json: checkout busy, account busy, 5h window). The ops
-// queue does not carry its kind; a run launch is titled "run launch".
+// A launch core refused (launch-queue.json: checkout busy, account busy, 5h window).
 const RESET = /^\d\d:\d\d reset$/
 const launchUnit = (q: OpsQueued): WorkItem => ({
-  id: `launch:${q.id}`, kind: q.title === 'run launch' ? 'run' : 'session', project: q.project ?? '', title: q.title, state: 'queued',
+  id: `launch:${q.id}`, kind: q.launch_kind === 'run' ? 'run' : 'session', project: q.project ?? '', title: q.title, state: 'sleeping',
   why: !q.reason ? 'launch refused' : RESET.test(q.reason) ? 'usage limit' : q.reason, starts_at: q.expected_start || null,
   source: { section: 'dispatch', ref: q.id },
 })
@@ -71,7 +70,7 @@ export function panesOf(work: WorkItem[] | null, agents: Agent[], queue: Mission
   const units = (work ?? agents.map(agentUnit)).map(block)
   const known = new Set(units.map((w) => w.id))
   const p: Panes = { needs: [], blocked: [], moving: [], idle: [], queued: [], done: [] }
-  const put = (w: WorkItem) => p[w.starts_at !== undefined ? 'blocked' : PANE_OF[w.state]].push(w)
+  const put = (w: WorkItem) => p[PANE_OF[w.state]].push(w)
   for (const w of units) if (!(w.kind === 'mr' && w.state === 'queued')) put(w)
   for (const w of queue.map(missionUnit).map(block)) if (!known.has(w.id)) put(w)
   for (const q of forecast) if (q.kind === 'launch') put(launchUnit(q))
@@ -155,7 +154,7 @@ export function deskTag(w: WorkItem): { tag: string; tone: TagTone } {
     }
     case 'working': return { tag: w.kind === 'session' ? 'LIVE' : 'RUN', tone: 'w' }
     case 'sleeping': return { tag: 'HOLD', tone: 'q' }
-    case 'queued': return w.starts_at !== undefined ? { tag: 'HOLD', tone: 'q' } : { tag: 'NEXT', tone: 'q' }
+    case 'queued': return { tag: 'NEXT', tone: 'q' }
     case 'idle': return { tag: 'IDLE', tone: 'i' }
     default: return /dismissed/.test(w.why ?? '') ? { tag: 'DISM', tone: 'f' } : { tag: 'DONE', tone: 'd' }
   }

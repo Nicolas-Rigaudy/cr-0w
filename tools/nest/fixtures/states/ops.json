@@ -310,6 +310,7 @@
    "id": "l-7f3a",
    "project": "nest",
    "title": "Wire the queue pane",
+   "launch_kind": "session",
    "account": "main",
    "reason": "after the child in its checkout ends"
   },

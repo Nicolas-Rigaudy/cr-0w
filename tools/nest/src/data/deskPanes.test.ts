@@ -61,7 +61,7 @@ describe('desk panes (item_295)', () => {
     const forecast: OpsQueued[] = [
       { kind: 'mission', id: 'h1', project: 'p', title: 'goal h1', account: 'work', expected_start: '2026-11-09T16:30:00Z', reason: '17:30 reset' },
       { kind: 'mission', id: 'h2', project: 'p', title: 'goal h2', reason: 'held: no account free' },
-      { kind: 'launch', id: 'l1', project: 'p', title: 'run launch', account: 'main', reason: 'after the child in its checkout ends' },
+      { kind: 'launch', id: 'l1', project: 'p', title: 'run launch', launch_kind: 'run', account: 'main', reason: 'after the child in its checkout ends' },
       { kind: 'launch', id: 'l2', project: 'p', title: 'Wire it', expected_start: '2026-11-09T18:00:00Z', reason: '19:00 reset' },
       { kind: 'routine', id: 'r', project: 'p', title: 'routine' },
     ]

@@ -318,7 +318,9 @@ export function OpsG({ snap, refresh }: { snap: Snapshot; refresh?: () => Promis
 export function NowG({ lanes, queue, accts, dispatch, now, onOpen }: { lanes: OpsLane[]; queue: OpsQueued[]; accts?: { accounts: AccountLane[]; unplaced: HeldMission[] }; dispatch: Dispatch; now: Date; onOpen: (l: OpsLane) => void }) {
   const { busy, max } = dispatch.slots
   const free = Math.max(0, max - busy)
-  const head = queue.find((q) => q.kind === 'mission')
+  // A mission the tick holds never takes a free slot (item_439).
+  const held = new Set(accts ? [...accts.accounts.flatMap((a) => a.held), ...accts.unplaced].map((h) => h.id) : [])
+  const head = queue.find((q) => q.kind === 'mission' && !held.has(q.id) && !q.reason?.startsWith('held: '))
   return (
     <section className="og-pn og-now" aria-labelledby="on">
       <h2 className="og-ph" id="on"><span>Now</span><span className="n">{lanes.length}</span><span className="pc">O-04</span></h2>
