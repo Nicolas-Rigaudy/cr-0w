@@ -35,6 +35,7 @@ export function AskRow({ a, answer }: { a: ButlerAsk; answer: (id: string, allow
   if (a.questions?.length) {
     return (
       <li className="rl-msg q">
+        <span className="rl-who"><span className="ts">no answer by {time(a.expires)}: CR-0W asks again in text</span></span>
         <div className="dk pa">
           <AskDock key={a.id} id={`butler.${a.id}`} who="CR-0W" questions={a.questions} busy={false}
             onSend={(x) => void answer(a.id, true, x)} onCancel={() => void answer(a.id, false)} />

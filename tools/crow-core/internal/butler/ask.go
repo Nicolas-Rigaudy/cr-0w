@@ -87,7 +87,13 @@ func (m *Manager) Permission(ctx context.Context, id, tool string, input json.Ra
 	a := &Ask{ID: hex.EncodeToString(b[:]), Tool: tool, Text: AskText(tool, input),
 		TS: now.Format(time.RFC3339), Expires: now.Add(wait).Format(time.RFC3339), input: input, answer: make(chan reply, 1)}
 	if tool == AskTool {
-		a.Questions = questionsOf(input)
+		if a.Questions = questionsOf(input); len(a.Questions) == 0 {
+			// Allow without answers is the "did not answer" bug: refuse at once instead.
+			c.mu.Lock()
+			c.note(now, "Questions Nest could not show: "+a.Text)
+			c.mu.Unlock()
+			return false, "Nest could not show these questions. Ask them again in plain text in your reply.", nil, nil
+		}
 	}
 	q := len(a.Questions) > 0
 	c.mu.Lock()
@@ -101,9 +107,8 @@ func (m *Manager) Permission(ctx context.Context, id, tool string, input json.Ra
 	var out json.RawMessage
 	t := time.NewTimer(wait)
 	defer t.Stop()
-	select {
-	case r := <-a.answer:
-		allow, out = r.allow, r.input
+	answered := func(r reply) {
+		allow, out, why = r.allow, r.input, ""
 		switch {
 		case allow && q:
 			note = "Answered: " + r.note
@@ -114,6 +119,10 @@ func (m *Manager) Permission(ctx context.Context, id, tool string, input json.Ra
 		default:
 			why, note = "The owner denied this in Nest.", "Denied: "+a.Text
 		}
+	}
+	select {
+	case r := <-a.answer:
+		answered(r)
 	case <-t.C:
 		mins := int(wait.Round(time.Minute) / time.Minute)
 		if q {
@@ -128,6 +137,12 @@ func (m *Manager) Permission(ctx context.Context, id, tool string, input json.Ra
 	}
 	c.mu.Lock()
 	delete(c.asks, a.ID)
+	// An answer that landed while the timer fired wins over the expiry.
+	select {
+	case r := <-a.answer:
+		answered(r)
+	default:
+	}
 	c.note(m.o.Now(), note)
 	c.mu.Unlock()
 	return allow, why, out, nil

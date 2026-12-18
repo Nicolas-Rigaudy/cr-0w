@@ -2,7 +2,8 @@
 // phone sheet. Core runs the claude process (internal/butler) and serves
 // GET /api/butler/<conv>?after=N, POST /api/butler/<conv>/say and POST /api/butler/<conv>/clear.
 // A call the butler's settings ask about waits as an open ask until the owner taps
-// Allow or Deny (POST /api/butler/<conv>/ask/<id>, item_253).
+// Allow or Deny (POST /api/butler/<conv>/ask/<id>, item_253). An AskUserQuestion waits for
+// the owner's picks on the same route (item_474).
 
 import type { AskAnswer, Question } from './live'
 import { viewNow } from './view'

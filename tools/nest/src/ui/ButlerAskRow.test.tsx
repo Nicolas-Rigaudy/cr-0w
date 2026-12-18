@@ -19,8 +19,8 @@ type DockProps = Parameters<typeof AskDock>[0]
 
 // The AskDock element inside an AskRow, reached through the rendered tree (no DOM in vitest).
 const dockOf = (el: ReactElement): ReactElement<DockProps> => {
-  const li = el.props as { children: ReactElement<{ children: ReactElement<DockProps> }> }
-  return li.children.props.children
+  const li = el.props as { children: ReactElement<{ children: ReactElement<DockProps> }>[] }
+  return li.children[1].props.children
 }
 
 describe('butler question ask (item_474)', () => {
@@ -32,6 +32,7 @@ describe('butler question ask (item_474)', () => {
     expect(html).toContain('<b>Small</b>')
     expect(html).toContain('one file')
     expect(html).toContain('Other answer')
+    expect(html).toContain('asks again in text')
     expect(html).not.toContain('>Allow<')
     expect(html).not.toContain('{&quot;questions')
   })

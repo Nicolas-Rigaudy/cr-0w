@@ -268,3 +268,15 @@ func TestQuestionAskExpiryAndCancel(t *testing.T) {
 	_ = m.Answer("main", b.ID, false)
 	<-done
 }
+
+// An AskUserQuestion Nest cannot show is refused at once: Allow would return no answers.
+func TestQuestionAskUnreadable(t *testing.T) {
+	m := New(Options{Dir: t.TempDir(), AskWait: time.Minute})
+	defer m.Close()
+	for _, in := range []string{`{}`, `{"questions":[{"question":"Which?","options":[]}]}`} {
+		allow, why, out, err := m.Permission(context.Background(), "main", AskTool, json.RawMessage(in))
+		if err != nil || allow || out != nil || !strings.Contains(why, "plain text") {
+			t.Fatalf("%s: %v %q %s %v", in, allow, why, out, err)
+		}
+	}
+}
