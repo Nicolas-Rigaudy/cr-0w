@@ -3,6 +3,7 @@
 
   crow-doctor           identity, accounts, stale worktrees, one line each
   crow-doctor --json    the same checks as JSON: {ok, checks: [{area, level, summary, details}]}
+  crow-doctor --credentials [--json]   only the credentials check (the daily watch, bin/crow-credwatch)
   crow-doctor --fix-hooks   link bin/crow-commit-msg-check as the commit-msg hook of every registered repo
                             that lacks it (never replaces another script), then run the checks
 
@@ -17,6 +18,9 @@ profiles   each claude `use` account with permanent memory: memory links into lo
            empty commit/PR attribution, skills of on modules linked, none of off ones (fix: crow-memory link <account>, copy settings from the default)
 data       the data repo (<CROW_HOME>/local): warn when it is not a git repo, has no remote, uncommitted changes
            or commits not pushed to its upstream (restore on a new machine needs it pushed)
+credentials  only with --credentials (it calls gh and glab): cdx account logins, gh and glab tokens, keyring
+           tokens of local/tokens.yaml; fail when one is broken, warn when one expires within 7 days, each with
+           its fix command (bin/crow_credentials.py). Never prints a secret.
 modules    crow.yaml (CROW_HOME root, else local/crow.yaml): fail on a parse error, unknown brick or key,
            or an unmet `requires`, naming file and key; warn when a brick that is on misses a tool it needs
 
@@ -409,17 +413,39 @@ def modules():
     return check("modules", "ok", f"{len(on)} of {len(st['modules'])} bricks on ({where})")
 
 
+def credentials():
+    import crow_credentials
+    try:
+        found = crow_credentials.findings()
+    except crow_credentials.SourceDown as e:
+        c = check("credentials", "fail", str(e), [])
+        c["findings"] = None  # crow-credwatch keeps its last alerts
+        return c
+    level = "fail" if any(f["level"] == "fail" for f in found) else ("warn" if found else "ok")
+    summary = (f"{len(found)} credential(s) need the owner" if found
+               else "cdx logins, forge and keyring tokens are fine")
+    c = check("credentials", level, summary, [f"{f['service']}: {f['problem']} (fix: {f['fix']})" for f in found])
+    c["findings"] = found
+    return c
+
+
 def main(argv):
-    if argv not in ([], ["--json"], ["--fix-hooks"]):
+    creds = "--credentials" in argv
+    if creds:
+        argv = [a for a in argv if a != "--credentials"]
+    if argv not in ([], ["--json"], ["--fix-hooks"]) or (creds and argv == ["--fix-hooks"]):
         sys.exit(__doc__)
     if argv == ["--fix-hooks"]:
         fix_hooks()
         argv = []
-    mod = load_registry()
-    reg = mod.load()
-    acc = accounts_json()
-    checks = [identity(reg), layouts(), accounts(acc), quota((acc or {}).get("default")), profiles(acc),
-              repo_baseline(), stale_worktrees(reg, mod), unlanded_work(reg), data_repo(), modules()]
+    if creds:
+        checks = [credentials()]
+    else:
+        mod = load_registry()
+        reg = mod.load()
+        acc = accounts_json()
+        checks = [identity(reg), layouts(), accounts(acc), quota((acc or {}).get("default")), profiles(acc),
+                  repo_baseline(), stale_worktrees(reg, mod), unlanded_work(reg), data_repo(), modules()]
     ok = all(c["level"] != "fail" for c in checks)
     if argv:
         json.dump({"ok": ok, "checks": checks}, sys.stdout)

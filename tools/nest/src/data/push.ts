@@ -5,7 +5,7 @@ import { ApiError } from './api'
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>
 
-export type PushKind = 'ask' | 'approval' | 'prompt' | 'mission'
+export type PushKind = 'ask' | 'approval' | 'prompt' | 'mission' | 'alert'
 
 export interface PushSettings {
   quiet?: { start: string; end: string } | null

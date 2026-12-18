@@ -21,10 +21,11 @@ const (
 	KindApproval = "approval" // a gate or a work approval: never answered from the notice
 	KindPrompt   = "prompt"   // a session waits on a permission prompt
 	KindMission  = "mission"  // a mission ended (done or failed)
+	KindAlert    = "alert"    // a watcher found something broken (credentials, item_386)
 )
 
 // Kinds lists every kind, in settings order.
-var Kinds = []string{KindAsk, KindApproval, KindPrompt, KindMission}
+var Kinds = []string{KindAsk, KindApproval, KindPrompt, KindMission, KindAlert}
 
 // Event is one thing that needs the owner. Title names the kind and the project only.
 type Event struct {

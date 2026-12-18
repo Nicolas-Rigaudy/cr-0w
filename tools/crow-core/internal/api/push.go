@@ -213,6 +213,7 @@ func (s *Server) pushOnce(ctx context.Context) int {
 		sent++
 	}
 	s.push.seeded = s.push.seeded || ok
+	sent += s.pushAlerts(ctx)
 	if _, err := s.o.Push.Flush(ctx); err != nil && s.o.Logf != nil {
 		s.o.Logf("push digest: %v", err)
 	}
