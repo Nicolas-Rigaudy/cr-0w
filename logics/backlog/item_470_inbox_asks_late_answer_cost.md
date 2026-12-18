@@ -1,10 +1,10 @@
 ## item_470_inbox_asks_late_answer_cost - Inbox asks stay cheap when answered late
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 70%
+> Progress: 100%
 > Complexity: Medium
 > Theme: agents
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -89,3 +89,7 @@
 | 2026-12-18T09:14:05.217849+00:00 | cdx | 5ad5f9137f454d2bb38fc13fdeb68547 | item-470-review-fixes | succeeded |  |  |
 | 2026-12-17T22:03:13.400109+00:00 | cdx | 54fd77ea64c4407583c30e9d6f4523cb | item-470-ask-hot-cold | succeeded |  |  |
 
+
+## Closed 2026-12-18
+- Merged on main in dfb08451 with the four review fixes. Live checks pending: a Nest screenshot of a hot and a cold Desk row and ask card; one real /compact typed through crow-screen.
+- Open owner questions: skip a session with an unsent draft line; retry a failed send or keep no retry.
