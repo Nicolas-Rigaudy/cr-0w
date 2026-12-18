@@ -28,10 +28,12 @@ type PermissionAsk struct {
 	Input    json.RawMessage `json:"input"`
 }
 
-// Decision answers a PermissionAsk.
+// Decision answers a PermissionAsk. UpdatedInput is set on an answered AskUserQuestion:
+// the call's input with the owner's answers (item_474).
 type Decision struct {
-	Allow bool   `json:"allow"`
-	Why   string `json:"why,omitempty"`
+	Allow        bool            `json:"allow"`
+	Why          string          `json:"why,omitempty"`
+	UpdatedInput json.RawMessage `json:"updated_input,omitempty"`
 }
 
 func (s *Server) butlerPermission(w http.ResponseWriter, r *http.Request) {
@@ -47,17 +49,20 @@ func (s *Server) butlerPermission(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "tool_name: required")
 		return
 	}
-	allow, why, err := s.o.Butler.Permission(r.Context(), r.PathValue("conv"), in.ToolName, in.Input)
+	allow, why, upd, err := s.o.Butler.Permission(r.Context(), r.PathValue("conv"), in.ToolName, in.Input)
 	if err != nil {
 		fail(w, butlerStatus(err), err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, Decision{Allow: allow, Why: why})
+	writeJSON(w, http.StatusOK, Decision{Allow: allow, Why: why, UpdatedInput: upd})
 }
 
-// AskAnswer is POST /api/butler/{conv}/ask/{id}: the owner's tap on an open ask.
+// AskAnswer is POST /api/butler/{conv}/ask/{id}: the owner's tap on an open ask. A question
+// ask (AskUserQuestion) takes answers instead, in the session prompt format (item_193):
+// one entry per question, option indexes or {"other": text, "options": [...]}.
 type AskAnswer struct {
-	Allow bool `json:"allow"`
+	Allow   bool            `json:"allow"`
+	Answers json.RawMessage `json:"answers,omitempty"`
 }
 
 func (s *Server) butlerAnswer(w http.ResponseWriter, r *http.Request) {
@@ -70,10 +75,19 @@ func (s *Server) butlerAnswer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	conv := r.PathValue("conv")
-	if err := s.o.Butler.Answer(conv, r.PathValue("id"), in.Allow); err != nil {
+	var err error
+	if len(in.Answers) > 0 && string(in.Answers) != "null" {
+		err = s.o.Butler.AnswerQuestions(conv, r.PathValue("id"), in.Answers)
+	} else {
+		err = s.o.Butler.Answer(conv, r.PathValue("id"), in.Allow)
+	}
+	if err != nil {
 		code := butlerStatus(err)
-		if errors.Is(err, butler.ErrNoAsk) {
+		switch {
+		case errors.Is(err, butler.ErrNoAsk):
 			code = http.StatusConflict
+		case errors.Is(err, butler.ErrAnswers):
+			code = http.StatusBadRequest
 		}
 		fail(w, code, err.Error())
 		return

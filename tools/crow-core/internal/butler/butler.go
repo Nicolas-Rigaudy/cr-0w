@@ -103,7 +103,7 @@ type View struct {
 	Last     int      `json:"last"`    // highest seq
 	Cleared  int      `json:"cleared"` // seq of the last clear; messages up to it are hidden
 	Tools    []string `json:"tools,omitempty"`
-	Asks     []Ask    `json:"asks"`          // open permission asks (item_253)
+	Asks     []Ask    `json:"asks"`          // open permission and question asks (item_253, item_474)
 	Ctx      int      `json:"ctx,omitempty"` // context tokens of the live session
 }
 

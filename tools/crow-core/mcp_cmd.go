@@ -171,8 +171,9 @@ func permissionPrompt(c *coreClient, conv string, in map[string]any) string {
 		return deny("could not ask the owner: " + err.Error())
 	}
 	var r struct {
-		Allow bool   `json:"allow"`
-		Why   string `json:"why"`
+		Allow   bool            `json:"allow"`
+		Why     string          `json:"why"`
+		Updated json.RawMessage `json:"updated_input"`
 	}
 	if json.Unmarshal([]byte(out), &r) != nil {
 		return deny("core gave no decision")
@@ -180,7 +181,12 @@ func permissionPrompt(c *coreClient, conv string, in map[string]any) string {
 	if !r.Allow {
 		return deny(r.Why)
 	}
-	a, _ := json.Marshal(map[string]any{"behavior": "allow", "updatedInput": input})
+	// An answered AskUserQuestion runs with the owner's answers (item_474).
+	var upd any = input
+	if len(r.Updated) > 0 && string(r.Updated) != "null" {
+		upd = r.Updated
+	}
+	a, _ := json.Marshal(map[string]any{"behavior": "allow", "updatedInput": upd})
 	return string(a)
 }
 

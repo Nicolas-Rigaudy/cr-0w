@@ -1,5 +1,6 @@
 import { createContext, createElement, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { mergeMsgs, type ButlerApi, type ButlerAsk, type ButlerMsg, type Surface } from './butler'
+import type { AskAnswer } from './live'
 import { useSource } from './useData'
 
 export interface Butler {
@@ -8,9 +9,9 @@ export interface Butler {
   busy: boolean
   account: string
   error: string
-  // Open permission asks, oldest first: each waits on Allow or Deny.
+  // Open asks, oldest first: each waits on Allow or Deny, or on answers (AskUserQuestion).
   asks: ButlerAsk[]
-  answer(id: string, allow: boolean): Promise<void>
+  answer(id: string, allow: boolean, answers?: AskAnswer[]): Promise<void>
   // account: undefined keeps the current one, '' means auto.
   say(text: string, surface: Surface, account?: string): Promise<void>
   // Start over: CR-0W forgets the conversation and the view empties.
@@ -107,11 +108,11 @@ export function useButlerState(api: ButlerApi | undefined, conv: string): Butler
     }
   }, [api, conv])
 
-  const answer = useCallback(async (id: string, allow: boolean) => {
+  const answer = useCallback(async (id: string, allow: boolean, answers?: AskAnswer[]) => {
     if (!api) return
     setAsks((h) => h.filter((a) => a.id !== id))
     try {
-      await api.answer(conv, id, allow)
+      await api.answer(conv, id, allow, answers)
       setError('')
     } catch (e) {
       setError((e as Error).message)

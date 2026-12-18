@@ -103,3 +103,40 @@ func TestButlerPermissionRoutes(t *testing.T) {
 		t.Fatalf("decision %s", b)
 	}
 }
+
+// An AskUserQuestion ask is answered with answers and returns the updated input (item_474).
+func TestButlerQuestionRoutes(t *testing.T) {
+	s, _, _ := liveServer(t, nil)
+	s.o.Butler = butler.New(butler.Options{Dir: t.TempDir(), AskWait: time.Minute})
+	defer s.o.Butler.Close()
+	got := make(chan string, 1)
+	go func() {
+		got <- do(t, s, post("/api/butler/main/permission", `{"tool_name":"AskUserQuestion","input":{"questions":[
+			{"header":"A","question":"First?","multiSelect":false,"options":[{"label":"Yes"},{"label":"No"}]},
+			{"header":"B","question":"Second?","multiSelect":false,"options":[{"label":"Red"},{"label":"Blue"}]}]}}`)).Body.String()
+	}()
+	var v butler.View
+	for deadline := time.Now().Add(2 * time.Second); len(v.Asks) == 0; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("no ask in the view")
+		}
+		_ = json.Unmarshal(do(t, s, call{method: http.MethodGet, path: "/api/butler/main"}).Body.Bytes(), &v)
+	}
+	if len(v.Asks[0].Questions) != 2 {
+		t.Fatalf("ask %+v", v.Asks[0])
+	}
+	id := v.Asks[0].ID
+	if w := do(t, s, post("/api/butler/main/ask/"+id, `{"allow":true}`)); w.Code != 400 {
+		t.Fatalf("allow on questions: %d %s", w.Code, w.Body)
+	}
+	if w := do(t, s, post("/api/butler/main/ask/"+id, `{"answers":[[5],[0]]}`)); w.Code != 400 {
+		t.Fatalf("bad answers: %d %s", w.Code, w.Body)
+	}
+	if w := do(t, s, post("/api/butler/main/ask/"+id, `{"answers":[[0],[1]]}`)); w.Code != 200 {
+		t.Fatalf("answers: %d %s", w.Code, w.Body)
+	}
+	b := <-got
+	if !strings.Contains(b, `"allow":true`) || !strings.Contains(b, `"answers":{"First?":"Yes","Second?":"Blue"}`) {
+		t.Fatalf("decision %s", b)
+	}
+}

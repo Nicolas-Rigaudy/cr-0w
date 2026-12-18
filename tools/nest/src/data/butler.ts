@@ -2,8 +2,10 @@
 // phone sheet. Core runs the claude process (internal/butler) and serves
 // GET /api/butler/<conv>?after=N, POST /api/butler/<conv>/say and POST /api/butler/<conv>/clear.
 // A call the butler's settings ask about waits as an open ask until the owner taps
-// Allow or Deny (POST /api/butler/<conv>/ask/<id>, item_253).
+// Allow or Deny (POST /api/butler/<conv>/ask/<id>, item_253). An AskUserQuestion waits for
+// the owner's picks on the same route (item_474).
 
+import type { AskAnswer, Question } from './live'
 import { viewNow } from './view'
 
 export type ButlerRole = 'you' | 'crow' | 'tool' | 'note' | 'fresh' | 'ask'
@@ -41,6 +43,8 @@ export interface ButlerAsk {
   text: string
   ts: string
   expires: string
+  // AskUserQuestion (item_474): answered with the option cards, not Allow or Deny.
+  questions?: Question[] | null
 }
 
 export interface ButlerView {
@@ -63,8 +67,8 @@ export interface ButlerApi {
   say(conv: string, text: string, surface: Surface, account?: string): Promise<ButlerMsg>
   // A fresh conversation: the next reply starts with no context. The core keeps the transcript.
   clear(conv: string): Promise<ButlerView>
-  // The owner's tap on an open ask.
-  answer(conv: string, id: string, allow: boolean): Promise<void>
+  // The owner's tap on an open ask; a question ask takes answers (Cancel is a deny).
+  answer(conv: string, id: string, allow: boolean, answers?: AskAnswer[]): Promise<void>
 }
 
 // Merge a page of new messages into the list by seq: replays and overlaps are dropped.
@@ -110,11 +114,11 @@ export function apiButler(base = '/api', get: Fetch = (i, init) => fetch(i, init
       if (!res.ok) throw await failure(res)
       return (await res.json()) as ButlerView
     },
-    async answer(conv, id, allow) {
+    async answer(conv, id, allow, answers) {
       const res = await get(`${at(conv)}/ask/${encodeURIComponent(id)}`, {
         method: 'POST',
         headers: { 'X-Crow': '1', 'Content-Type': 'application/json' },
-        body: JSON.stringify({ allow }),
+        body: JSON.stringify(answers ? { answers } : { allow }),
         cache: 'no-store',
       })
       if (!res.ok) throw await failure(res)
@@ -159,12 +163,13 @@ export function fixtureButler(now: Date, seed: ButlerMsg[] = [], asks: ButlerAsk
       v.cleared = ++v.seq
       return { conv: c, messages: [], busy: false, account: v.account, last: v.seq, cleared: v.cleared }
     },
-    async answer(c, id, allow) {
+    async answer(c, id, allow, answers) {
       const v = conv(c)
       const a = v.asks.find((x) => x.id === id)
       if (!a) throw new Error('no open ask with this id')
       v.asks = v.asks.filter((x) => x !== a)
-      v.msgs.push({ seq: ++v.seq, ts, role: 'note', text: `${allow ? 'Allowed' : 'Denied'}: ${a.text}` })
+      const text = answers ? `Answered: ${a.text}` : `${allow ? 'Allowed' : 'Denied'}: ${a.text}`
+      v.msgs.push({ seq: ++v.seq, ts, role: 'note', text })
     },
   }
 }
