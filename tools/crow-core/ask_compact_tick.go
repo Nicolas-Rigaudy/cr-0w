@@ -36,7 +36,7 @@ func (r *askCompactRun) kick() (done <-chan struct{}) {
 			r.logf("ask compact: %v", err)
 		}
 		if len(ids) > 0 {
-			r.logf("ask compact: sent /compact for %s", strings.Join(ids, ", "))
+			r.logf("ask compact: recorded on %s (sent, shared or failed in ask.json)", strings.Join(ids, ", "))
 		}
 	}()
 	return ch

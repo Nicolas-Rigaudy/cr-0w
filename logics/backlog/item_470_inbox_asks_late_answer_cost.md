@@ -67,11 +67,11 @@
 - Pick (hot/cold source): bin/crow-runs agents[].cache, same TTL rule as bin/crow-ctx (1h when the last turn wrote 1h cache, else 5 min, CROW_CACHE_TTL_MIN overrides). Claude sessions only.
 - Pick (matching an ask to its session): account + cdx launcher pid. crow-runs agents gain `launcher_pid`; inbox ask rows gain `session {account, pid}` (contract + schema).
 - Pick (look): plain text in the existing sub line and route line, `<Sep />` separators, a Cache row in Desk facts. No new chip or colour. Row: `cache hot 23m · 114k · resume $0.91`, shown only for a session at its prompt (waiting or idle).
-- Pick (compaction channel): the ask Deliverer (`cdx send <account> --pid <pid> --stdin`), the path answers already use. Text: `/compact Keep the open ask <id> (<title>) ...`. Sent once per ask, recorded on ask.json `compacted` (sent or failed, never retried).
-- Pick (when): core serve tick (every 2 min) after the settle kicks. Due when the ask is open, older than `ask_compact.after`, its session context is at least `ask_compact.min_tokens`, the cache is still hot and the session is waiting or idle. Busy, cold, gone and small sessions are skipped.
+- Pick (compaction channel): keystrokes through `crow-screen keys --pid <agent pid>` (tmux pane or kitty window, the Nest Terminal path), text then Enter, 15 s bound, outside the core lock. The cdx channel is out: a channel message reaches the model as text, so `/compact` there never runs (review 2026-12-18). Text: `/compact Keep the open ask <id> (<title>) ...`. Once per session: every open ask of it is recorded on ask.json `compacted` (sent on the due ask, shared on the others, failed on all when the send fails; never retried).
+- Pick (when): core serve tick (every 2 min) after the settle kicks. Due when the ask is open, older than `ask_compact.after`, its session context is at least `ask_compact.min_tokens`, the cache is still hot (unknown TTL counts as cold), the session is at an empty prompt (idle, or waiting with cdx reason idle_prompt, and no dialog open) and its transcript has not moved for 10 minutes. Busy, cold, recent, gone, small and dialog sessions are skipped.
 - Pick (settings): `local/core.yaml` `ask_compact: {after: 45m, min_tokens: 60000, off: false}`, defaults in config.Load.
 - Pick (S3): one rule line in share/agent-rules.md and a "Wait less, wait cheaper" section in runbooks/ask-the-owner.md (the ask guidance). `crow agent-rules write` to spread the rule after the merge.
-- Live checks left: a Nest screenshot of a hot and a cold Desk row and ask card (AC1 proof); one real long ask to confirm a `/compact` sent through `cdx send` runs as a command in the live session, not as plain text.
+- Live checks left: a Nest screenshot of a hot and a cold Desk row and ask card (AC1 proof); one real long ask to confirm the typed `/compact` runs (a `compact_boundary` record in the transcript).
 
 ## Review 2026-12-17 (fix before merge)
 - Blocking: `compactDue` accepts `waiting`, which crow-runs also gives a session parked on a permission prompt (bin/crow-runs ~1521). `/compact` would be typed into the dialog. Accept only `idle` (or `waiting` with no prompt and cdx reason `idle_prompt`); carry `agents[].prompt` into SessionCache; test a waiting agent with a prompt.
@@ -79,9 +79,13 @@
 - Should-fix: two open asks on one session can trigger a second `/compact` in a later pass (mission/askcompact.go:93). Mark every open ask of a compacted session; record the skipped one with its own state.
 - Should-fix: bin/crow-runs ~1329 early exit now waits for `cache_1h`; a transcript with no cache write is scanned to the top each collect. Cap the scan and treat unset as unknown.
 
+## Review fixes 2026-12-18
+- The four findings above are fixed with tests (commit 6b716f1c). crow-runs stops looking for a cache write after 20 main-chain assistant entries; no write gives `hot`, `ttl_s`, `cold_in_s` null and Nest shows `cache ?`. `cdx send` (answers) is bounded at 15 s.
+- The cr-0w-reviewer pass then found the cdx channel delivers `/compact` as text. The send moved to `crow-screen keys`, with a 10 min quiet gate and failed recorded on every ask of a failed send.
+
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-18T09:14:05.217849+00:00 | cdx | 5ad5f9137f454d2bb38fc13fdeb68547 | item-470-review-fixes | running |  |  |
+| 2026-12-18T09:14:05.217849+00:00 | cdx | 5ad5f9137f454d2bb38fc13fdeb68547 | item-470-review-fixes | succeeded |  |  |
 | 2026-12-17T22:03:13.400109+00:00 | cdx | 54fd77ea64c4407583c30e9d6f4523cb | item-470-ask-hot-cold | succeeded |  |  |
 

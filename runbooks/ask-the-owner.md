@@ -37,9 +37,12 @@ on the ask card: `cache hot 23m · 114k · resume $0.91`, or `cache cold` once i
   decisions go in one questionnaire doc (doc mode below).
 - Keep working: after posting, carry on with every part that does not depend on the answer. Stop
   only when nothing independent is left.
-- Long waits compact: core sends one `/compact` to a session whose ask stays open past
-  `ask_compact.after` (default 45m) while its context is above `ask_compact.min_tokens` (default
-  60000) and its cache is still hot. Smaller sessions, fresh asks and busy sessions are left alone.
+- Long waits compact: core types one `/compact` into the terminal of a session whose ask stays open
+  past `ask_compact.after` (default 45m) while its context is above `ask_compact.min_tokens` (default
+  60000) and its cache is still hot. It types through `crow-screen keys` (tmux or kitty), never the
+  cdx channel: a channel message reaches the model as text and a slash command there does not run.
+  Only a session at an empty prompt (idle, no dialog open) and unchanged for 10 minutes gets it.
+  Every open ask of that session is marked (`compacted.state` sent, shared or failed), never retried.
   Thresholds live in `local/core.yaml`:
   ```yaml
   ask_compact: {after: 45m, min_tokens: 60000}   # off: true turns it off
