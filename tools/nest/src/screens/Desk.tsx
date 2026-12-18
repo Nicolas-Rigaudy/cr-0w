@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useRef, useState, type RefObject } from 'react'
+import { Reply } from '../ui/Reply'
 import { changed, cue, react } from '../hero/roam'
 import { deliveryOf, pendingOf, type Delivery, type Pending } from '../data/delivery'
 import { useConversation } from '../data/useConversation'
@@ -856,7 +857,7 @@ function Facts({ d, w, a }: { d: D; w: WorkItem; a?: Agent }) {
         {end && <div><dt>End state</dt><dd>{end}</dd></div>}
       </dl>
       {w.kind === 'run' && <RunSignals signals={rep?.signals} label={rep?.label || w.title} report={`/ops?run=${encodeURIComponent(w.source.ref)}`} />}
-      {w.kind === 'run' && rep?.report && <div><div className="lbl"><span>Report</span></div><div className="quote">{rep.report}</div></div>}
+      {w.kind === 'run' && rep?.report && <div><div className="lbl"><span>Report</span></div><div className="quote md"><Reply text={rep.report} /></div></div>}
     </>
   )
 }

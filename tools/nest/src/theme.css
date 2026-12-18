@@ -2502,3 +2502,19 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
 /* Desk failed-only view (item_292): Show all in the Needs you title. */
 .desk .dt .lnk { font: inherit; background: none; border: 0; padding: 0 2px; color: var(--sub); cursor: pointer; text-decoration: underline; }
 .desk .dt .lnk:hover { color: var(--accent); }
+
+/* Run reports render as Markdown (Reply): lists, bold, code, tables. */
+.quote.md { white-space: normal; }
+.quote.md p { margin: 0 0 6px; white-space: pre-wrap; }
+.quote.md > :last-child { margin-bottom: 0; }
+.quote.md p.h { font-weight: 600; margin-top: 4px; }
+.quote.md b { font-weight: 600; }
+.quote.md code { font: 11.5px var(--font-head); background: rgba(127, 127, 127, 0.16); padding: 0 3px; border-radius: 3px; }
+.quote.md pre { margin: 0 0 6px; padding: 6px 8px; background: rgba(127, 127, 127, 0.14); border-radius: 4px; font: 11.5px/1.4 var(--font-head); overflow-x: auto; white-space: pre; }
+.quote.md .li { display: flex; gap: 0.6em; margin: 0 0 2px; }
+.quote.md .li + :not(.li) { margin-top: 6px; }
+.quote.md .li > b { flex: none; min-width: 1em; color: var(--c-d); font-weight: 500; }
+.quote.md .tbl { margin: 0 0 6px; max-width: 100%; overflow-x: auto; }
+.quote.md table { border-collapse: collapse; font-size: 12px; overflow-wrap: normal; }
+.quote.md :is(th, td) { padding: 3px 10px; border: 1px solid var(--line); text-align: left; vertical-align: top; }
+.quote.md th { font-weight: 600; background: rgba(127, 127, 127, 0.14); }

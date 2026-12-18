@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Reply } from '../ui/Reply'
 import { dispatchOf } from '../data/live'
 import { fmt } from '../format'
 import {
@@ -900,7 +901,7 @@ function LaneSheet({ lane, now, pid, onClose }: { lane: OpsLane; now: Date; pid?
           <dl className="props">{props.map(([k, v]) => [<dt key={`${k}-t`}>{k}</dt>, <dd key={`${k}-d`}>{v}</dd>])}</dl>
           {rid && rep === undefined && <div className="sub">Loading the run report…</div>}
           {rep && <RunSignals signals={rep.signals} label={rep.label || lane.title} />}
-          {rep && <><div className="sub">Run report · {rep.status}</div><div className="quote">{rep.report || 'No report.'}</div></>}
+          {rep && <><div className="sub">Run report · {rep.status}</div><div className="quote md">{rep.report ? <Reply text={rep.report} /> : 'No report.'}</div></>}
           {rid && rep === null && <div className="sub">No run report for this run.</div>}
         </>}
         {shown === 'changes' && <>
