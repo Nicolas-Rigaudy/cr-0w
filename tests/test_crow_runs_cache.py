@@ -13,6 +13,7 @@ def cr(tmp_path, monkeypatch):
     (tmp_path / "local" / "projects.yaml").write_text("projects: {}\n")
     monkeypatch.setenv("CROW_HOME", str(tmp_path))
     monkeypatch.delenv("CROW_CACHE_TTL_MIN", raising=False)
+    monkeypatch.setenv("CROW_ACCOUNT", "test")
     loader = importlib.machinery.SourceFileLoader("crow_runs", str(BIN / "crow-runs"))
     spec = importlib.util.spec_from_loader("crow_runs", loader)
     mod = importlib.util.module_from_spec(spec)
@@ -57,3 +58,25 @@ def test_ttl_override_and_unknown_price(cr, monkeypatch):
 
 def test_real_price_table_knows_opus(cr):
     assert cr.input_price("claude-opus-5-5") > 0
+
+
+def test_no_cache_write_leaves_the_ttl_unknown(cr):
+    v = cr.cache_view(80000, 60, None, "m", price=lambda m: 2.0)
+    assert v["hot"] is None and v["ttl_s"] is None and v["cold_in_s"] is None
+    assert v["context_tokens"] == 80000 and v["resume_usd"] == round(80000 * 2.0 * 2.0 / 1e6, 2)
+
+
+def test_scan_for_a_cache_write_stops_after_the_cap(cr, tmp_path):
+    def plain(i):
+        t = _turn(True)
+        t["message"]["usage"]["cache_creation"] = {"ephemeral_1h_input_tokens": 0, "ephemeral_5m_input_tokens": 0}
+        t["message"]["content"] = [{"type": "tool_use", "name": "Bash", "input": {"command": f"echo {i}"}}]
+        return t
+    old = _turn(False)  # the only cache write, far above the cap
+    rows = [old] + [plain(i) for i in range(cr.CACHE_SCAN_TURNS + cr.RECENT_N + 5)]
+    rows.append({"type": "last-prompt", "lastPrompt": "go"})
+    p = tmp_path / "t.jsonl"
+    p.write_text("\n".join(json.dumps(x) for x in rows) + "\n")
+    t = cr.read_transcript(p)
+    assert t.get("cache_1h") is None and t["context_tokens"] == 104000
+    assert cr.cache_view(t["context_tokens"], 0, t.get("cache_1h"), t["model"], price=lambda m: None)["hot"] is None

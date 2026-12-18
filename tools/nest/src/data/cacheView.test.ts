@@ -12,6 +12,9 @@ describe('cacheLine', () => {
   it('rounds the last seconds up to one minute', () => {
     expect(cacheLine({ hot: true, ttl_s: 300, cold_in_s: 20, context_tokens: 5000, resume_usd: null })).toBe('cache hot 1m · 5k')
   })
+  it('marks an unknown TTL', () => {
+    expect(cacheLine({ hot: null, ttl_s: null, cold_in_s: null, context_tokens: 82142, resume_usd: 0.66 })).toBe('cache ? · 82k · resume $0.66')
+  })
   it('hides without a cache or context', () => {
     expect(cacheLine(null)).toBeNull()
     expect(cacheLine({ hot: true, ttl_s: 3600, cold_in_s: 60, context_tokens: 0, resume_usd: 0 })).toBeNull()

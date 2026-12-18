@@ -11,6 +11,7 @@ package mission
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -149,7 +150,9 @@ type Deliverer func(s AskSession, text string) error
 // CdxSend delivers through `cdx send <account> --pid <pid> --stdin`: no --from, so the
 // session reads the owner's words. The text goes on stdin to stay out of argv.
 func CdxSend(s AskSession, text string) error {
-	cmd := exec.Command("cdx", CdxSendArgs(s)...)
+	ctx, cancel := context.WithTimeout(context.Background(), CdxSendTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "cdx", CdxSendArgs(s)...)
 	cmd.Stdin = strings.NewReader(text)
 	var out bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &out
@@ -158,6 +161,9 @@ func CdxSend(s AskSession, text string) error {
 	}
 	return nil
 }
+
+// CdxSendTimeout bounds one cdx send: a stuck send must not hold the caller.
+var CdxSendTimeout = 15 * time.Second
 
 // CdxSendArgs is the argv of CdxSend after cdx.
 func CdxSendArgs(s AskSession) []string {

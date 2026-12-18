@@ -39,11 +39,12 @@ export interface Agent {
 }
 
 // crow-runs agents[].cache: hot while the prompt cache lives, cold_in_s until it cools,
-// resume_usd the cost of re-reading context_tokens at the cache-write price.
+// resume_usd the cost of re-reading context_tokens at the cache-write price. hot, ttl_s and
+// cold_in_s are null when no recent turn wrote cache (TTL unknown).
 export interface CacheView {
-  hot: boolean
-  ttl_s: number
-  cold_in_s: number
+  hot: boolean | null
+  ttl_s: number | null
+  cold_in_s: number | null
   context_tokens: number
   resume_usd: number | null
 }

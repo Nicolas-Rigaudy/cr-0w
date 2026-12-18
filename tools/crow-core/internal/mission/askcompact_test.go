@@ -2,6 +2,9 @@ package mission
 
 import (
 	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -25,11 +28,11 @@ func TestLongAskOnBigSessionIsCompactedOnce(t *testing.T) {
 	r := DefaultAskCompact
 
 	askAt(&env, a, 44*time.Minute)
-	if ids, err := env.CompactAsks(r, live(120_000, true, "waiting")); err != nil || len(ids) != 0 || len(*got) != 0 {
+	if ids, err := env.CompactAsks(r, live(120_000, true, "idle")); err != nil || len(ids) != 0 || len(*got) != 0 {
 		t.Fatalf("before the threshold: %v %v %+v", ids, err, *got)
 	}
 	askAt(&env, a, 46*time.Minute)
-	ids, err := env.CompactAsks(r, live(120_000, true, "waiting"))
+	ids, err := env.CompactAsks(r, live(120_000, true, "idle"))
 	if err != nil || len(ids) != 1 || len(*got) != 1 || (*got)[0].s != s {
 		t.Fatalf("past the threshold: %v %v %+v", ids, err, *got)
 	}
@@ -41,7 +44,7 @@ func TestLongAskOnBigSessionIsCompactedOnce(t *testing.T) {
 		t.Fatalf("record %+v state %s", b.Compacted, b.State)
 	}
 	askAt(&env, a, 50*time.Minute)
-	if ids, _ := env.CompactAsks(r, live(120_000, true, "waiting")); len(ids) != 0 || len(*got) != 1 {
+	if ids, _ := env.CompactAsks(r, live(120_000, true, "idle")); len(ids) != 0 || len(*got) != 1 {
 		t.Fatalf("second pass compacted again: %v", ids)
 	}
 }
@@ -55,9 +58,9 @@ func TestFreshOrSmallAskIsNeverCompacted(t *testing.T) {
 		after time.Duration
 		look  func(AskSession) (SessionCache, bool)
 	}{
-		{"fresh big", 10 * time.Minute, live(200_000, true, "waiting")},
-		{"old small", 3 * time.Hour, live(30_000, true, "waiting")},
-		{"fresh small", time.Minute, live(30_000, true, "waiting")},
+		{"fresh big", 10 * time.Minute, live(200_000, true, "idle")},
+		{"old small", 3 * time.Hour, live(30_000, true, "idle")},
+		{"fresh small", time.Minute, live(30_000, true, "idle")},
 		{"cold", 2 * time.Hour, live(200_000, false, "idle")},
 		{"busy", time.Hour, live(200_000, true, "working")},
 		{"gone", time.Hour, func(AskSession) (SessionCache, bool) { return SessionCache{}, false }},
@@ -71,7 +74,7 @@ func TestFreshOrSmallAskIsNeverCompacted(t *testing.T) {
 	off := r
 	off.Off = true
 	askAt(&env, a, time.Hour)
-	if ids, _ := env.CompactAsks(off, live(200_000, true, "waiting")); len(ids) != 0 {
+	if ids, _ := env.CompactAsks(off, live(200_000, true, "idle")); len(ids) != 0 {
 		t.Fatal("off still compacts")
 	}
 	if len(*got) != 0 {
@@ -88,7 +91,7 @@ func TestAnsweredOrSessionlessAskIsNotCompacted(t *testing.T) {
 	b := postOne(t, env, AskSession{})
 	askAt(&env, b, 2*time.Hour)
 	*got = nil
-	if ids, _ := env.CompactAsks(DefaultAskCompact, live(200_000, true, "waiting")); len(ids) != 0 || len(*got) != 0 {
+	if ids, _ := env.CompactAsks(DefaultAskCompact, live(200_000, true, "idle")); len(ids) != 0 || len(*got) != 0 {
 		t.Fatalf("compacted %v", ids)
 	}
 }
@@ -106,5 +109,92 @@ func TestFailedCompactionIsRecordedAndNotRetried(t *testing.T) {
 	}
 	if ids, _ := env.CompactAsks(DefaultAskCompact, live(90_000, true, "idle")); len(ids) != 0 || len(*got) != 1 {
 		t.Fatalf("retried %v", ids)
+	}
+}
+
+func TestSessionInADialogIsNeverCompacted(t *testing.T) {
+	env, got := askEnv(t, nil)
+	a := postOne(t, env, AskSession{Account: "acct", Pid: 11})
+	askAt(&env, a, time.Hour)
+	dialog := []SessionCache{
+		{Context: 200_000, Hot: true, State: "waiting", Prompt: true},
+		{Context: 200_000, Hot: true, State: "waiting", Reason: "idle_prompt", Prompt: true},
+		{Context: 200_000, Hot: true, State: "waiting", Reason: "permission_prompt"},
+		{Context: 200_000, Hot: true, State: "idle", Prompt: true},
+	}
+	for i, s := range dialog {
+		look := func(AskSession) (SessionCache, bool) { return s, true }
+		if ids, err := env.CompactAsks(DefaultAskCompact, look); err != nil || len(ids) != 0 {
+			t.Fatalf("case %d compacted %v %v", i, ids, err)
+		}
+	}
+	if len(*got) != 0 {
+		t.Fatalf("deliveries %+v", *got)
+	}
+	idle := func(AskSession) (SessionCache, bool) {
+		return SessionCache{Context: 200_000, Hot: true, State: "waiting", Reason: "idle_prompt"}, true
+	}
+	if ids, _ := env.CompactAsks(DefaultAskCompact, idle); len(ids) != 1 || len(*got) != 1 {
+		t.Fatalf("waiting at an empty prompt not compacted: %v", ids)
+	}
+}
+
+func TestTwoOpenAsksShareOneCompaction(t *testing.T) {
+	env, got := askEnv(t, nil)
+	s := AskSession{Account: "acct", Pid: 21}
+	a := postOne(t, env, s)
+	askAt(&env, a, 30*time.Minute)
+	b := postOne(t, env, s)
+	askAt(&env, a, time.Hour) // a is due, b is still fresh
+	ids, err := env.CompactAsks(DefaultAskCompact, live(150_000, true, "idle"))
+	if err != nil || len(ids) != 2 || len(*got) != 1 {
+		t.Fatalf("ids %v err %v sent %+v", ids, err, *got)
+	}
+	ra, _ := env.FindAsk(a.ID)
+	rb, _ := env.FindAsk(b.ID)
+	if ra.Compacted == nil || ra.Compacted.State != "sent" || rb.Compacted == nil || rb.Compacted.State != "shared" {
+		t.Fatalf("records %+v %+v", ra.Compacted, rb.Compacted)
+	}
+	askAt(&env, b, 2*time.Hour) // b is now due itself
+	if ids, _ := env.CompactAsks(DefaultAskCompact, live(150_000, true, "idle")); len(ids) != 0 || len(*got) != 1 {
+		t.Fatalf("second /compact for the same session: %v", ids)
+	}
+}
+
+func TestAskAnsweredDuringTheSendIsNotRecorded(t *testing.T) {
+	env, _ := askEnv(t, nil)
+	a := postOne(t, env, AskSession{Account: "acct", Pid: 31})
+	askAt(&env, a, time.Hour)
+	jobs, err := env.PlanCompactions(DefaultAskCompact, live(150_000, true, "idle"))
+	if err != nil || len(jobs) != 1 {
+		t.Fatalf("jobs %+v %v", jobs, err)
+	}
+	if _, err := env.AnswerAsk(a.ID, []string{"1"}, "cli"); err != nil {
+		t.Fatal(err)
+	}
+	if ids, err := env.RecordCompactions(jobs); err != nil || len(ids) != 0 {
+		t.Fatalf("recorded on an answered ask: %v %v", ids, err)
+	}
+}
+
+func TestCdxSendStopsAtItsTimeout(t *testing.T) {
+	sleep, err := exec.LookPath("sleep")
+	if err != nil {
+		t.Skip("no sleep")
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "cdx"), []byte("#!/bin/sh\nexec "+sleep+" 10\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir)
+	old := CdxSendTimeout
+	CdxSendTimeout = 200 * time.Millisecond
+	defer func() { CdxSendTimeout = old }()
+	start := time.Now()
+	if err := CdxSend(AskSession{Account: "acct", Pid: 1}, "/compact"); err == nil {
+		t.Fatal("a stuck send returned no error")
+	}
+	if d := time.Since(start); d > 5*time.Second {
+		t.Fatalf("send took %s", d)
 	}
 }

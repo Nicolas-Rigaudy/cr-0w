@@ -25,18 +25,29 @@ type AskCompact struct {
 // DefaultAskCompact is 45 minutes and 60k tokens: inside a 1h cache, past a quick answer.
 var DefaultAskCompact = AskCompact{After: 45 * time.Minute, MinTokens: 60_000}
 
-// SessionCache is the live state of an asking session, read from crow-runs (agents[].cache).
+// SessionCache is the live state of an asking session, read from crow-runs agents[].
 type SessionCache struct {
 	Context int    // context tokens of the last turn
 	Hot     bool   // the prompt cache still lives
-	State   string // crow-runs state: waiting and idle are at the prompt
+	State   string // crow-runs state: idle is at the prompt
+	Reason  string // cdx state reason (idle_prompt: a finished turn at the prompt)
+	Prompt  bool   // a permission or question dialog is open
+}
+
+// atPrompt says whether typed text lands on the session's empty prompt. A waiting session
+// may sit in a permission dialog: /compact would answer it.
+func (s SessionCache) atPrompt() bool {
+	if s.Prompt {
+		return false
+	}
+	return s.State == "idle" || (s.State == "waiting" && s.Reason == "idle_prompt")
 }
 
 // AskCompaction records the one compaction an ask triggered.
 type AskCompaction struct {
 	At      string `json:"at"`
 	Context int    `json:"context_tokens"`
-	State   string `json:"state"` // sent or failed
+	State   string `json:"state"` // sent, failed, or shared (another open ask of the session sent it)
 	Error   string `json:"error,omitempty"`
 }
 
@@ -67,15 +78,27 @@ func (r AskCompact) compactDue(a Ask, s SessionCache, ok bool, now time.Time) (b
 		return false, "small"
 	case !s.Hot:
 		return false, "cold" // a compaction past the TTL re-reads it all anyway
-	case s.State != "waiting" && s.State != "idle":
+	case s.Prompt:
+		return false, "dialog" // the text would answer a permission or question dialog
+	case !s.atPrompt():
 		return false, "busy" // a session at work gets its text queued mid-turn
 	}
 	return true, ""
 }
 
-// CompactAsks sends one /compact to each session whose open ask is due. sessions finds the
-// live state of an ask's session. It returns the ids of the asks it compacted (sent or failed).
-func (env Env) CompactAsks(r AskCompact, sessions func(AskSession) (SessionCache, bool)) ([]string, error) {
+// CompactJob is one /compact to send: the session, the text, and every open ask of that
+// session it covers. Asks[0] is the due ask that named the text.
+type CompactJob struct {
+	Session AskSession
+	Text    string
+	Context int
+	Asks    []string
+	Err     error // set by the send
+}
+
+// PlanCompactions lists the /compact to send this pass, one per session with a due ask.
+// sessions finds the live state of an ask's session. It writes nothing.
+func (env Env) PlanCompactions(r AskCompact, sessions func(AskSession) (SessionCache, bool)) ([]CompactJob, error) {
 	if r.Off || env.Deliver == nil {
 		return nil, nil
 	}
@@ -84,27 +107,74 @@ func (env Env) CompactAsks(r AskCompact, sessions func(AskSession) (SessionCache
 		return nil, err
 	}
 	now := env.Now()
-	var out []string
-	seen := map[AskSession]bool{} // one compaction per session per pass, however many asks it has open
+	var jobs []CompactJob
+	at := map[AskSession]int{}
 	for _, a := range all {
 		key := AskSession{Account: a.Session.Account, Pid: a.Session.Pid}
-		s, ok := sessions(key)
-		due, _ := r.compactDue(a, s, ok, now)
-		if !due {
+		if _, done := at[key]; done {
 			continue
 		}
-		c := &AskCompaction{At: now.Format(time.RFC3339), Context: s.Context, State: "sent"}
-		if !seen[key] { // a second ask of the same session shares the /compact sent this pass
-			if err := env.Deliver(a.Session, CompactText(a)); err != nil {
-				c.State, c.Error = "failed", strings.TrimSpace(err.Error())
+		s, ok := sessions(key)
+		if due, _ := r.compactDue(a, s, ok, now); due {
+			at[key] = len(jobs)
+			jobs = append(jobs, CompactJob{Session: a.Session, Text: CompactText(a), Context: s.Context, Asks: []string{a.ID}})
+		}
+	}
+	// Every other open ask of a compacted session is covered by the same /compact.
+	for _, a := range all {
+		i, hit := at[AskSession{Account: a.Session.Account, Pid: a.Session.Pid}]
+		if hit && a.State == "open" && a.Compacted == nil && a.ID != jobs[i].Asks[0] {
+			jobs[i].Asks = append(jobs[i].Asks, a.ID)
+		}
+	}
+	return jobs, nil
+}
+
+// SendCompactions sends each job through deliver and keeps its error. It takes no lock.
+func SendCompactions(jobs []CompactJob, deliver Deliverer) {
+	for i := range jobs {
+		jobs[i].Err = deliver(jobs[i].Session, jobs[i].Text)
+	}
+}
+
+// RecordCompactions writes the outcome on each ask of the sent jobs: sent or failed on the
+// due ask, shared on the others. An ask answered or compacted meanwhile is left alone.
+// It returns the ids it wrote.
+func (env Env) RecordCompactions(jobs []CompactJob) ([]string, error) {
+	now := env.Now().Format(time.RFC3339)
+	var out []string
+	for _, j := range jobs {
+		for k, id := range j.Asks {
+			a, err := env.FindAsk(id)
+			if err != nil || a.State != "open" || a.Compacted != nil {
+				continue
 			}
+			c := &AskCompaction{At: now, Context: j.Context, State: "sent"}
+			switch {
+			case k > 0:
+				c.State = "shared"
+			case j.Err != nil:
+				c.State = "failed"
+			}
+			if j.Err != nil {
+				c.Error = strings.TrimSpace(j.Err.Error())
+			}
+			a.Compacted = c
+			if err := env.writeAsk(a); err != nil {
+				return out, err
+			}
+			out = append(out, a.ID)
 		}
-		seen[key] = true
-		a.Compacted = c
-		if err := env.writeAsk(a); err != nil {
-			return out, err
-		}
-		out = append(out, a.ID)
 	}
 	return out, nil
+}
+
+// CompactAsks plans, sends and records in one go, for callers that hold no shared lock.
+func (env Env) CompactAsks(r AskCompact, sessions func(AskSession) (SessionCache, bool)) ([]string, error) {
+	jobs, err := env.PlanCompactions(r, sessions)
+	if err != nil || len(jobs) == 0 {
+		return nil, err
+	}
+	SendCompactions(jobs, env.Deliver)
+	return env.RecordCompactions(jobs)
 }

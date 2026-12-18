@@ -45,6 +45,7 @@ LEDGER = STATE / "runs.jsonl"
 MAX_PARALLEL = int(os.environ.get("CROW_MAX_RUNS", "2"))
 WORKING_S = 20      # transcript touched this recently = working
 TAIL_BYTES = 2_000_000  # tool results are big; enough tail for ~30 recent actions
+CACHE_SCAN_TURNS = 20  # main-chain assistant turns read back for a cache write before the TTL stays unknown
 FINISHED_SHOWN = 5
 RECENT_N = 30
 
@@ -1263,15 +1264,19 @@ def input_price(model):
 def cache_view(context_tokens, idle_s, one_hour, model, price=input_price):
     """Prompt cache state of a session (item_470): hot while the last turn's cache lives, the seconds
     until it cools, and the cost to resume cold (the whole context written to cache again).
-    TTL follows crow-ctx: 1h when the newest cache write was 1h, else 5 min; CROW_CACHE_TTL_MIN overrides."""
+    TTL follows crow-ctx: 1h when the newest cache write was 1h, 5 min when it was 5m; CROW_CACHE_TTL_MIN overrides.
+    No cache write in the scanned tail (one_hour None) leaves hot, ttl_s and cold_in_s unknown (None)."""
     if not context_tokens:
         return None
-    ttl = int(os.environ["CROW_CACHE_TTL_MIN"]) * 60 if os.environ.get("CROW_CACHE_TTL_MIN") else (3600 if one_hour is not False else 300)
-    cold_in = max(0, int(ttl - idle_s))
+    if os.environ.get("CROW_CACHE_TTL_MIN"):
+        ttl = int(os.environ["CROW_CACHE_TTL_MIN"]) * 60
+    else:
+        ttl = None if one_hour is None else (3600 if one_hour else 300)
+    cold_in = max(0, int(ttl - idle_s)) if ttl else None
     per_m = price(model)
-    write = CACHE_1H_WRITE if ttl > 300 else CACHE_5M_WRITE
+    write = CACHE_5M_WRITE if ttl == 300 else CACHE_1H_WRITE
     cost = round(context_tokens * per_m * write / 1_000_000, 2) if per_m else None
-    return {"hot": cold_in > 0, "ttl_s": ttl, "cold_in_s": cold_in, "context_tokens": context_tokens, "resume_usd": cost}
+    return {"hot": cold_in > 0 if ttl else None, "ttl_s": ttl, "cold_in_s": cold_in, "context_tokens": context_tokens, "resume_usd": cost}
 
 
 def read_transcript(path):
@@ -1286,6 +1291,7 @@ def read_transcript(path):
         f.seek(max(0, size - TAIL_BYTES))
         lines = f.read().decode(errors="replace").splitlines()[1:] if size > TAIL_BYTES else f.read().decode(errors="replace").splitlines()
     info["bg_open"] = open_background(lines)
+    turns = 0  # main-chain assistant turns read, caps the search for a cache write
     for line in reversed(lines):
         try:
             e = json.loads(line)
@@ -1311,6 +1317,8 @@ def read_transcript(path):
                 u = msg["usage"]
                 info["context_tokens"] = sum(u.get(k) or 0 for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"))
                 info["model"] = msg.get("model")
+            if not e.get("isSidechain"):
+                turns += 1
             cc = (msg.get("usage") or {}).get("cache_creation") or {}
             if info.get("cache_1h") is None and not e.get("isSidechain") and (cc.get("ephemeral_1h_input_tokens") or cc.get("ephemeral_5m_input_tokens")):
                 info["cache_1h"] = bool(cc.get("ephemeral_1h_input_tokens"))  # the newest turn that wrote cache sets the TTL
@@ -1327,7 +1335,7 @@ def read_transcript(path):
         elif e.get("type") == "user" and info["last_action"] is None and isinstance(msg.get("content"), str):
             info["last_action"] = "you: " + msg["content"].strip().splitlines()[0] if msg["content"].strip() else None
         if (info["last_action"] and info["context_tokens"] is not None and len(info["recent"]) >= RECENT_N
-                and info["last_prompt"] and info.get("cache_1h") is not None):
+                and info["last_prompt"] and (info.get("cache_1h") is not None or turns >= CACHE_SCAN_TURNS)):
             break
     info["recent"] = info["recent"][:RECENT_N][::-1]
     sub = path.with_suffix("") / "subagents"
