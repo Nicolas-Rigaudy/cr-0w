@@ -8,6 +8,7 @@
 > Complexity: Medium
 > Theme: Hub strategy
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-18 10:20:00
 
 # AI Context
 - Summary: crow-core dispatches every mission unisolated; workspace-write kinds (build, design, plan, repair, review-fix) should run isolated in a worktree, write their version files, and resume cold from files.
@@ -57,8 +58,8 @@
 
 # Notes
 - Split from item_135 on 2026-11-10 after its read-only e2e passed.
+- 2026-12-18 (req_089, Tool updates reports): cdx 0.30.0 adds `--ro-input NAME=PATH` and isolated user toolchains. An isolated run failed on 2026-12-09 with "Executable is outside the permitted toolchains" after a Claude Code update. Read-only inputs are planned in item_479.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-

@@ -8,6 +8,7 @@
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-18 10:20:01
 
 # AI Context
 - Summary: the retro becomes a mission kind: the daily batch from `crow-retro` runs as a retro mission, each proposed crow fix lands in the Nest inbox, an approved fix runs as a build mission on cr-0w, and the owner can start a retro on any session from Nest.
@@ -49,6 +50,9 @@
 # Priority
 - Priority: Medium
 - Rationale: makes every day's friction cheaper to fix.
+
+# Notes
+- 2026-12-18 (req_089, Tool updates reports): cause of the `budget_unverifiable` failures found. The default account hit its weekly limit and cdx masked the 429 `usage_limit_reached` as an unpriceable budget. The fix for the retro batch lives in item_474.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |

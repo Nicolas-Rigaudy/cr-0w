@@ -8,6 +8,7 @@
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-18 10:20:01
 
 # AI Context
 - Summary: crow loads private skills from `local/skills/*/SKILL.md` (or `skills_dirs` in config) without symlinks; accounts get capabilities (mail, m365, network, ...) and a dispatch that needs a missing one is refused; `--account` flag replaces the per-account wrapper scripts.
@@ -45,6 +46,9 @@
 # Priority
 - Priority: Medium
 - Rationale: Little code, removes most of Paul's local workarounds.
+
+# Notes
+- 2026-12-18 (req_089, Tool updates reports): Claude Code 2.1.332 (beta) serves skills from MCP servers as `server:skill`. This is a delivery path for private skills per account.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |

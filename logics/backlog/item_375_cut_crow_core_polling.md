@@ -8,6 +8,7 @@
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-18 10:20:00
 
 # AI Context
 - Summary: crow-core refreshes ten deck sections by running bin/ scripts on short TTLs; each run starts a Python interpreter and costs 35-140% of a core for a moment, around the clock.
@@ -55,8 +56,8 @@
 
 # Notes
 - Owner picked fix G of the laptop perf report on 2026-12-04.
+- 2026-12-18 (req_089, Tool updates reports): cdx 0.31.0 adds `cdx serve` plus `cdx call` (about 2 ms per call instead of 82 ms per CLI start) and cached incremental conversation reads. crow-core and crow-runs polling can use them instead of a CLI start per tick.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-

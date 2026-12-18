@@ -8,6 +8,7 @@
 > Complexity: small
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-18 10:20:00
 
 # AI Context
 - Summary: `crow hub` turns cdx automatic handoff on per account (profile), at a threshold computed from the hub's context window. Any later repo session on that account inherits it, with a threshold far below its own baseline, and restarts itself after every turn.
@@ -61,3 +62,6 @@
 # R1 landing 2026-12-16
 - Branch item-450-handoff-hub-only deleted: same patch as 03dc0517 on main. Left: live check of the next hub handoff at 120k.
 - 2026-12-16 roadmap driver (road_003 R1): stays open: code on main; AC2 is proven at the next hub restart near 120k.
+
+# Notes
+- 2026-12-18 (req_089, Tool updates reports): cdx 0.30.0 adds `cdx restart <name> --wait --status --json`. It is a per-launch handoff that crow controls, which fits arming more than the hub launch.

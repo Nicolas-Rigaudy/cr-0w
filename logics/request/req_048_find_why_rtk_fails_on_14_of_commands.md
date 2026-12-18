@@ -7,6 +7,7 @@
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence and linked backlog/task references when you edit this doc.
+> Indicators reviewed: 2026-12-18 10:20:01
 
 # AI Context
 - Summary: rtk failed on 14% of the commands in one week of the daily-efficiency research; find the causes and fix or exclude them.
@@ -43,7 +44,9 @@
 # Backlog
 - none
 
+# Notes
+- 2026-12-18 (req_089, Tool updates reports): rtk 1.0 to 1.4 changed the measure: oversized outputs leave `rtk gain`, `make` keeps its tail, `git diff` errors pass verbatim, and several hook fixes landed. Re-measure the failure rate on rtk 1.4.0 before building.
+
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-
