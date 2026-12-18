@@ -1,10 +1,10 @@
 ## item_474_butler_ask_user_question_options - Butler shows AskUserQuestion as option buttons
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 100%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -55,7 +55,11 @@
 - Rationale: the butler cannot ask the owner a question at all.
 
 # Notes
-- Branch: fix/butler-ask-questions (worktree cr-0w.wt/butler-ask-questions).
+- Branch: fix/butler-ask-questions (worktree cr-0w.wt/butler-ask-questions), merged on main 2026-12-18. Push to origin pending: the run guard blocks push from a background run.
+- An AskUserQuestion input Nest cannot read is refused at once with an "ask again in plain text" deny (Allow would carry no answers).
+- An answer that lands while the timer fires wins over the expiry.
+- Landed: crow-core rebuilt and restarted (runbooks/core-service.md), Nest rebuilt.
+- AC5 pending live check: the run guard blocks HTTP calls to core, so no butler turn was driven. To do: in Nest, ask the butler to call AskUserQuestion with 2 questions (one multiSelect), answer both, check the reply quotes both picks.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
