@@ -71,7 +71,7 @@ func (s *Server) typeCompact(j mission.CompactJob) error {
 	case err := <-done:
 		return err
 	case <-time.After(compactSendTimeout):
-		return fmt.Errorf("crow-screen: no reply in %s", compactSendTimeout)
+		return fmt.Errorf("crow-screen: no reply in %s, the keys may still land", compactSendTimeout)
 	}
 }
 

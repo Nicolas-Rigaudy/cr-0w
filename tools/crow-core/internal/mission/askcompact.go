@@ -39,8 +39,9 @@ type SessionCache struct {
 // an owner talking to the session between turns is never cut off.
 const CompactQuiet = 10 * time.Minute
 
-// atPrompt says whether typed text lands on the session's empty prompt. A waiting session
-// may sit in a permission dialog: /compact would answer it.
+// atPrompt says whether typed text lands on the session's input line, not in a dialog. A waiting
+// session may sit in a permission dialog: /compact would answer it. A draft left in the input
+// line is not seen: /compact is appended to it.
 func (s SessionCache) atPrompt() bool {
 	if s.Prompt {
 		return false
@@ -59,7 +60,7 @@ type AskCompaction struct {
 // CompactText is the command sent to the session: Claude Code runs a leading /compact
 // with the rest as what the summary must keep.
 func CompactText(a Ask) string {
-	return fmt.Sprintf("/compact Keep the open ask %s (%s) and what it waits on, the plan, decisions, open steps and file paths.", a.ID, a.Title)
+	return fmt.Sprintf("/compact Keep the open ask %s (%s) and what it waits on, the plan, decisions, open steps and file paths.", a.ID, strings.Join(strings.Fields(a.Title), " "))
 }
 
 // compactDue says whether ask a gets a compaction now, and why not.

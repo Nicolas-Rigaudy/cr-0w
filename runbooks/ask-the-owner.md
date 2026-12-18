@@ -41,7 +41,8 @@ on the ask card: `cache hot 23m · 114k · resume $0.91`, or `cache cold` once i
   past `ask_compact.after` (default 45m) while its context is above `ask_compact.min_tokens` (default
   60000) and its cache is still hot. It types through `crow-screen keys` (tmux or kitty), never the
   cdx channel: a channel message reaches the model as text and a slash command there does not run.
-  Only a session at an empty prompt (idle, no dialog open) and unchanged for 10 minutes gets it.
+  Only a session at its input line (idle, no dialog open) and unchanged for 10 minutes gets it.
+  A draft left in the input line is not detected.
   Every open ask of that session is marked (`compacted.state` sent, shared or failed), never retried.
   Thresholds live in `local/core.yaml`:
   ```yaml
