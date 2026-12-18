@@ -90,6 +90,10 @@ func TestPermissionPrompt(t *testing.T) {
 	srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
 		path, body = r.URL.Path, string(b)
+		if strings.Contains(body, "AskUserQuestion") {
+			w.Write([]byte(`{"allow":true,"updated_input":{"questions":[],"answers":{"Which?":"A"}}}`))
+			return
+		}
 		if strings.Contains(body, "rm") {
 			w.Write([]byte(`{"allow":false,"why":"The owner denied this in Nest."}`))
 			return
@@ -110,6 +114,10 @@ func TestPermissionPrompt(t *testing.T) {
 	}
 	if got := permissionPrompt(c, "main", in("rm -rf x")); got != `{"behavior":"deny","message":"The owner denied this in Nest."}` {
 		t.Fatalf("deny %s", got)
+	}
+	ask := map[string]any{"tool_name": "AskUserQuestion", "input": map[string]any{"questions": []any{}}}
+	if got := permissionPrompt(c, "main", ask); got != `{"behavior":"allow","updatedInput":{"questions":[],"answers":{"Which?":"A"}}}` {
+		t.Fatalf("answers %s", got)
 	}
 	if got := permissionPrompt(c, "", in("ls")); !strings.Contains(got, `"behavior":"deny"`) {
 		t.Fatalf("no conv %s", got)

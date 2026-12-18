@@ -1142,6 +1142,7 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
   .rl-msg.fresh::before, .rl-msg.fresh::after { content: ''; flex: 1; border-top: 1px dashed var(--line); }
   .rl-msg.ask { align-self: stretch; max-width: none; padding: 8px 10px; border: 1px solid var(--c-n); border-radius: var(--r-row); background: color-mix(in srgb, var(--c-n) 8%, transparent); }
   .rl-msg.ask .rl-who { margin-top: 0; color: var(--c-n); }
+  .rl-msg.q { align-self: stretch; max-width: none; }
   .rl-msg.ask .rl-code { margin-top: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
   .rl-ask-btns { display: flex; gap: 8px; }
   /* Front desk (item_415): the thread strip, the announced asks. */

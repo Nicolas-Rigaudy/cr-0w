@@ -41,6 +41,17 @@ describe('butler permission asks (item_253)', () => {
     expect(JSON.parse(String(calls[0][1]?.body))).toEqual({ allow: false })
   })
 
+  it('sends question answers as answers, not allow (item_474)', async () => {
+    const calls: [string, RequestInit | undefined][] = []
+    const api = apiButler('/api', async (i, init) => {
+      calls.push([i, init])
+      return new Response('{"ok":true}', { status: 200 })
+    })
+    await api.answer('main', 'q1', true, [[1], { other: 'Docs', options: [0] }])
+    expect(calls[0][0]).toBe('/api/butler/main/ask/q1')
+    expect(JSON.parse(String(calls[0][1]?.body))).toEqual({ answers: [[1], { other: 'Docs', options: [0] }] })
+  })
+
   it('a second tap fails like core does', async () => {
     const api = apiButler('/api', async () => new Response('{"error":"no open ask with this id"}', { status: 409 }))
     await expect(api.answer('main', 'x', true)).rejects.toThrow('no open ask')

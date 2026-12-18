@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { partialText } from '../data/conversation'
 import { isCommand, type ButlerAsk, type ButlerMsg } from '../data/butler'
 import { agentLine, OPEN_SUPERVISOR, threadsOf } from '../data/frontDesk'
-import { accountsOf } from '../data/live'
+import { accountsOf, type AskAnswer } from '../data/live'
 import type { InboxItem } from '../data/types'
 import { useButler } from '../data/useButler'
 import { useSource, type Snapshot } from '../data/useData'
@@ -20,6 +20,7 @@ import { Reply } from './Reply'
 import { HOME_W, HOME_W_KEY, RAIL_W, RAIL_W_KEY, useRailWidth } from './railWidth'
 import { stickBottom } from './stickBottom'
 import { useDraft } from './draft'
+import { AskDock } from './AskDock'
 
 const FOLD_KEY = 'nest.rail'
 // Home keeps its own fold (item_259).
@@ -28,8 +29,19 @@ const HOME_FOLD_KEY = 'nest.rail.home'
 type Fold = 'folded' | 'open' | null
 
 // An open permission ask (item_253): the exact command and Allow / Deny. Unanswered, core
-// denies it at the expiry time.
-function AskRow({ a, answer }: { a: ButlerAsk; answer: (id: string, allow: boolean) => Promise<void> }) {
+// denies it at the expiry time. An AskUserQuestion (item_474) shows the option cards Desk and
+// Inbox use; Cancel is a deny.
+export function AskRow({ a, answer }: { a: ButlerAsk; answer: (id: string, allow: boolean, answers?: AskAnswer[]) => Promise<void> }) {
+  if (a.questions?.length) {
+    return (
+      <li className="rl-msg q">
+        <div className="dk pa">
+          <AskDock key={a.id} id={`butler.${a.id}`} who="CR-0W" questions={a.questions} busy={false}
+            onSend={(x) => void answer(a.id, true, x)} onCancel={() => void answer(a.id, false)} />
+        </div>
+      </li>
+    )
+  }
   return (
     <li className="rl-msg ask" aria-label={`CR-0W asks to run ${a.tool}`}>
       <span className="rl-who"><i className="dot" aria-hidden="true" />cr-0w asks<span className="ts"> · {a.tool} · denied at {time(a.expires)} if unanswered</span></span>

@@ -3,6 +3,7 @@ package butler
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -47,7 +48,7 @@ func TestPermissionAllowDenyTimeout(t *testing.T) {
 	ask := func() chan res {
 		ch := make(chan res, 1)
 		go func() {
-			a, w, err := m.Permission(context.Background(), "main", "Bash", push)
+			a, w, _, err := m.Permission(context.Background(), "main", "Bash", push)
 			if err != nil {
 				t.Error(err)
 			}
@@ -95,7 +96,7 @@ func TestPermissionAllowDenyTimeout(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan bool)
 	go func() {
-		a, _, _ := m.Permission(ctx, "main", "Write", json.RawMessage(`{"file_path":"/x"}`))
+		a, _, _, _ := m.Permission(ctx, "main", "Write", json.RawMessage(`{"file_path":"/x"}`))
 		done <- a
 	}()
 	openAsk(t, m, "main")
@@ -106,7 +107,7 @@ func TestPermissionAllowDenyTimeout(t *testing.T) {
 	if n := lastNote(t, m, "main"); n != "Ask dropped (the reply ended): Write /x" {
 		t.Fatalf("note %q", n)
 	}
-	if _, _, err := m.Permission(context.Background(), "../x", "Bash", push); err != ErrConv {
+	if _, _, _, err := m.Permission(context.Background(), "../x", "Bash", push); err != ErrConv {
 		t.Fatalf("bad conv %v", err)
 	}
 }
@@ -142,7 +143,7 @@ func TestHookAskOnOwnerTurnStillAsks(t *testing.T) {
 	c.mu.Unlock()
 	ch := make(chan bool, 1)
 	go func() {
-		a, _, _ := m.Permission(context.Background(), "main", "Bash", json.RawMessage(`{"command":"git push"}`))
+		a, _, _, _ := m.Permission(context.Background(), "main", "Bash", json.RawMessage(`{"command":"git push"}`))
 		ch <- a
 	}()
 	a := openAsk(t, m, "main")
@@ -164,4 +165,106 @@ func TestAskText(t *testing.T) {
 			t.Errorf("%v: %q", in, got)
 		}
 	}
+}
+
+const twoQuestions = `{"questions":[
+ {"header":"Scope","question":"Which scope?","multiSelect":false,"options":[{"label":"Small","description":"one file"},{"label":"Large"}]},
+ {"header":"Parts","question":"Which parts?","multiSelect":true,"options":[{"label":"Core"},{"label":"Nest"},{"label":"Phone"}]}]}`
+
+// An AskUserQuestion parks as a question ask (item_474): answers come back as allow with
+// the input plus answers keyed by question text; Allow alone and bad answers are refused.
+func TestQuestionAskAnswers(t *testing.T) {
+	m := New(Options{Dir: t.TempDir(), AskWait: time.Minute})
+	defer m.Close()
+	type res struct {
+		allow bool
+		why   string
+		in    json.RawMessage
+	}
+	ch := make(chan res, 1)
+	go func() {
+		a, w, in, err := m.Permission(context.Background(), "main", AskTool, json.RawMessage(twoQuestions))
+		if err != nil {
+			t.Error(err)
+		}
+		ch <- res{a, w, in}
+	}()
+	a := openAsk(t, m, "main")
+	if len(a.Questions) != 2 || a.Questions[0].Options[0].Description != "one file" || !a.Questions[1].MultiSelect {
+		t.Fatalf("questions %+v", a.Questions)
+	}
+	if a.Text != "Which scope? / Which parts?" {
+		t.Fatalf("text %q", a.Text)
+	}
+	if err := m.Answer("main", a.ID, true); !errors.Is(err, ErrAnswers) {
+		t.Fatalf("allow without answers: %v", err)
+	}
+	for _, bad := range []string{`[[0]]`, `[[0,1],[0]]`, `[[2],[0]]`, `[[0],[]]`, `[{"other":" "},[0]]`, `[{"other":"x","options":[0]},[0]]`, `{}`} {
+		if err := m.AnswerQuestions("main", a.ID, json.RawMessage(bad)); !errors.Is(err, ErrAnswers) {
+			t.Fatalf("%s: %v", bad, err)
+		}
+	}
+	if err := m.AnswerQuestions("main", a.ID, json.RawMessage(`[[1],{"other":"Docs","options":[2,0]}]`)); err != nil {
+		t.Fatal(err)
+	}
+	r := <-ch
+	if !r.allow || r.why != "" {
+		t.Fatalf("decision %+v", r)
+	}
+	var got struct {
+		Questions []Question        `json:"questions"`
+		Answers   map[string]string `json:"answers"`
+	}
+	if err := json.Unmarshal(r.in, &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Questions) != 2 || got.Answers["Which scope?"] != "Large" || got.Answers["Which parts?"] != "Core, Phone, Docs" {
+		t.Fatalf("updated input %s", r.in)
+	}
+	if n := lastNote(t, m, "main"); n != "Answered: Scope → Large; Parts → Core, Phone, Docs" {
+		t.Fatalf("note %q", n)
+	}
+	if err := m.AnswerQuestions("main", a.ID, json.RawMessage(`[[0],[0]]`)); err != ErrNoAsk {
+		t.Fatalf("second answer: %v", err)
+	}
+}
+
+// Unanswered or cancelled, a question ask tells the model to ask again in text.
+func TestQuestionAskExpiryAndCancel(t *testing.T) {
+	m := New(Options{Dir: t.TempDir(), AskWait: 200 * time.Millisecond})
+	defer m.Close()
+	allow, why, in, err := m.Permission(context.Background(), "main", AskTool, json.RawMessage(twoQuestions))
+	if err != nil || allow || in != nil || !strings.Contains(why, "Ask again in plain text") {
+		t.Fatalf("expiry: %v %q %s %v", allow, why, in, err)
+	}
+	if n := lastNote(t, m, "main"); !strings.Contains(n, "No answer in 0 min to: Which scope?") {
+		t.Fatalf("note %q", n)
+	}
+	ch := make(chan string, 1)
+	go func() {
+		_, w, _, _ := m.Permission(context.Background(), "main", AskTool, json.RawMessage(twoQuestions))
+		ch <- w
+	}()
+	a := openAsk(t, m, "main")
+	if err := m.Answer("main", a.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	if w := <-ch; !strings.Contains(w, "dismissed") || !strings.Contains(w, "plain text") {
+		t.Fatalf("cancel %q", w)
+	}
+	// A permission ask refuses answers.
+	done := make(chan struct{})
+	go func() {
+		_, _, _, _ = m.Permission(context.Background(), "main", "Bash", json.RawMessage(`{"command":"ls"}`))
+		close(done)
+	}()
+	b := openAsk(t, m, "main")
+	if len(b.Questions) != 0 {
+		t.Fatalf("bash ask with questions %+v", b)
+	}
+	if err := m.AnswerQuestions("main", b.ID, json.RawMessage(`[[0]]`)); !errors.Is(err, ErrAnswers) {
+		t.Fatalf("answers on bash: %v", err)
+	}
+	_ = m.Answer("main", b.ID, false)
+	<-done
 }
