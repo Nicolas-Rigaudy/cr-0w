@@ -1,10 +1,10 @@
 ## item_470_inbox_asks_late_answer_cost - Inbox asks stay cheap when answered late
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 70%
 > Complexity: Medium
 > Theme: agents
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -62,8 +62,30 @@
 # Notes
 - 2026-12-17 owner: parking on every ask is out; small asks answered fast stay live. Keep options 2, 3 and 4 of the hub proposal, plus a hot/cold indicator like Claude's.
 - Order: S1 first (it gives the numbers S2 needs), then S2, then S3.
+- 2026-12-17 run 54fd77ea, branch `mission/item-470-ask-hot-cold` (not on main yet). S1, S2, S3 built with tests; S4 not done.
+- Pick (resume cost): context tokens of the last turn x model input price (bin/crow-usage price table) x cache-write multiplier (2.0 for a 1h cache, 1.25 for 5 min). A cold resume rewrites the cache, so the write price is the honest estimate. Unknown model: no cost shown.
+- Pick (hot/cold source): bin/crow-runs agents[].cache, same TTL rule as bin/crow-ctx (1h when the last turn wrote 1h cache, else 5 min, CROW_CACHE_TTL_MIN overrides). Claude sessions only.
+- Pick (matching an ask to its session): account + cdx launcher pid. crow-runs agents gain `launcher_pid`; inbox ask rows gain `session {account, pid}` (contract + schema).
+- Pick (look): plain text in the existing sub line and route line, `<Sep />` separators, a Cache row in Desk facts. No new chip or colour. Row: `cache hot 23m · 114k · resume $0.91`, shown only for a session at its prompt (waiting or idle).
+- Pick (compaction channel): keystrokes through `crow-screen keys --pid <agent pid>` (tmux pane or kitty window, the Nest Terminal path), text then Enter, 15 s bound, outside the core lock. The cdx channel is out: a channel message reaches the model as text, so `/compact` there never runs (review 2026-12-18). Text: `/compact Keep the open ask <id> (<title>) ...`. Once per session: every open ask of it is recorded on ask.json `compacted` (sent on the due ask, shared on the others, failed on all when the send fails; never retried).
+- Pick (when): core serve tick (every 2 min) after the settle kicks. Due when the ask is open, older than `ask_compact.after`, its session context is at least `ask_compact.min_tokens`, the cache is still hot (unknown TTL counts as cold), the session is at its input line (idle, or waiting with cdx reason idle_prompt, and no dialog open) and its transcript has not moved for 10 minutes. Busy, cold, recent, gone, small and dialog sessions are skipped.
+- Pick (settings): `local/core.yaml` `ask_compact: {after: 45m, min_tokens: 60000, off: false}`, defaults in config.Load.
+- Pick (S3): one rule line in share/agent-rules.md and a "Wait less, wait cheaper" section in runbooks/ask-the-owner.md (the ask guidance). `crow agent-rules write` to spread the rule after the merge.
+- Live checks left: a Nest screenshot of a hot and a cold Desk row and ask card (AC1 proof); one real long ask to confirm the typed `/compact` runs (a `compact_boundary` record in the transcript).
+
+## Review 2026-12-17 (fix before merge)
+- Blocking: `compactDue` accepts `waiting`, which crow-runs also gives a session parked on a permission prompt (bin/crow-runs ~1521). `/compact` would be typed into the dialog. Accept only `idle` (or `waiting` with no prompt and cdx reason `idle_prompt`); carry `agents[].prompt` into SessionCache; test a waiting agent with a prompt.
+- Should-fix: `CompactAsks` runs `cdx send` inside `s.Locked` with no timeout (api/askcompact.go:42, mission/ask.go:151). Collect due asks under the lock, send outside with a ~15s timeout, re-lock to record.
+- Should-fix: two open asks on one session can trigger a second `/compact` in a later pass (mission/askcompact.go:93). Mark every open ask of a compacted session; record the skipped one with its own state.
+- Should-fix: bin/crow-runs ~1329 early exit now waits for `cache_1h`; a transcript with no cache write is scanned to the top each collect. Cap the scan and treat unset as unknown.
+
+## Review fixes 2026-12-18
+- The four findings above are fixed with tests (commit 6b716f1c). crow-runs stops looking for a cache write after 20 main-chain assistant entries; no write gives `hot`, `ttl_s`, `cold_in_s` null and Nest shows `cache ?`. `cdx send` (answers) is bounded at 15 s.
+- The cr-0w-reviewer pass then found the cdx channel delivers `/compact` as text. The send moved to `crow-screen keys`, with a 10 min quiet gate and failed recorded on every ask of a failed send.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-18T09:14:05.217849+00:00 | cdx | 5ad5f9137f454d2bb38fc13fdeb68547 | item-470-review-fixes | succeeded |  |  |
+| 2026-12-17T22:03:13.400109+00:00 | cdx | 54fd77ea64c4407583c30e9d6f4523cb | item-470-ask-hot-cold | succeeded |  |  |
 

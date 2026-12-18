@@ -116,6 +116,9 @@ export interface InboxItem {
   compare?: Compare
   // Set on a followup row: who it waits on, the due date, the source line.
   followup?: Followup
+  // Set on an ask row (item_470): the asking session, matched to a live agent by
+  // account and launcher pid for the hot or cold mark.
+  session?: { account: string; pid: number }
 }
 
 export interface Followup {

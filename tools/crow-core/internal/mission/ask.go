@@ -11,6 +11,7 @@ package mission
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -80,23 +81,24 @@ type AskDelivery struct {
 
 // Ask is asks/<id>/ask.json.
 type Ask struct {
-	ID          string       `json:"id"`
-	Title       string       `json:"title"`
-	Summary     string       `json:"summary,omitempty"` // context the owner reads before the question (item_469)
-	Question    string       `json:"question"`
-	Options     []AskOption  `json:"options"`
-	Recommend   int          `json:"recommend,omitempty"` // 1-based option, 0 for none
-	Multi       bool         `json:"multi"`
-	Other       bool         `json:"other"`
-	Attachments []string     `json:"attachments"` // copies under the ask folder
-	Project     string       `json:"project"`
-	Child       string       `json:"child,omitempty"` // registry id of the child the supervisor asks for (item_414)
-	Session     AskSession   `json:"session"`
-	State       string       `json:"state"` // open, answered, dropped
-	Created     string       `json:"created"`
-	Answered    *string      `json:"answered"`
-	Answer      *AskAnswer   `json:"answer"`
-	Delivery    *AskDelivery `json:"delivery"`
+	ID          string         `json:"id"`
+	Title       string         `json:"title"`
+	Summary     string         `json:"summary,omitempty"` // context the owner reads before the question (item_469)
+	Question    string         `json:"question"`
+	Options     []AskOption    `json:"options"`
+	Recommend   int            `json:"recommend,omitempty"` // 1-based option, 0 for none
+	Multi       bool           `json:"multi"`
+	Other       bool           `json:"other"`
+	Attachments []string       `json:"attachments"` // copies under the ask folder
+	Project     string         `json:"project"`
+	Child       string         `json:"child,omitempty"` // registry id of the child the supervisor asks for (item_414)
+	Session     AskSession     `json:"session"`
+	State       string         `json:"state"` // open, answered, dropped
+	Created     string         `json:"created"`
+	Answered    *string        `json:"answered"`
+	Answer      *AskAnswer     `json:"answer"`
+	Delivery    *AskDelivery   `json:"delivery"`
+	Compacted   *AskCompaction `json:"compacted,omitempty"` // the /compact a long wait sent (item_470)
 }
 
 // AskSpec is what `crow ask post` gives.
@@ -148,7 +150,9 @@ type Deliverer func(s AskSession, text string) error
 // CdxSend delivers through `cdx send <account> --pid <pid> --stdin`: no --from, so the
 // session reads the owner's words. The text goes on stdin to stay out of argv.
 func CdxSend(s AskSession, text string) error {
-	cmd := exec.Command("cdx", CdxSendArgs(s)...)
+	ctx, cancel := context.WithTimeout(context.Background(), CdxSendTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "cdx", CdxSendArgs(s)...)
 	cmd.Stdin = strings.NewReader(text)
 	var out bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &out
@@ -157,6 +161,9 @@ func CdxSend(s AskSession, text string) error {
 	}
 	return nil
 }
+
+// CdxSendTimeout bounds one cdx send: a stuck send must not hold the caller.
+var CdxSendTimeout = 15 * time.Second
 
 // CdxSendArgs is the argv of CdxSend after cdx.
 func CdxSendArgs(s AskSession) []string {
@@ -345,6 +352,9 @@ func (a Ask) Row() contract.InboxItem {
 		Source: "ask", File: "ask.json", Ask: a.Title + ": " + strings.Join(strings.Fields(a.Question), " "),
 		Verbs: []string{"answer"}, Blocking: true, Artifacts: slices.Clone(a.Attachments), State: a.State,
 		Created: a.Created, Answered: a.Answered}
+	if a.Session.Account != "" && a.Session.Pid > 0 {
+		it.Session = &contract.InboxSession{Account: a.Session.Account, Pid: a.Session.Pid}
+	}
 	if it.Artifacts == nil {
 		it.Artifacts = []string{}
 	}

@@ -69,3 +69,28 @@ func TestSectionTTL(t *testing.T) {
 		t.Error("zero ttl accepted")
 	}
 }
+
+func TestAskCompactDefaultsAndOverrides(t *testing.T) {
+	home := t.TempDir()
+	os.MkdirAll(filepath.Join(home, "local"), 0o700)
+	f := filepath.Join(home, "local/core.yaml")
+	load := func(body string) (Config, error) {
+		os.WriteFile(f, []byte(body), 0o600)
+		return Load(env(map[string]string{"CROW_HOME": home}))
+	}
+	c, err := load("store: x.db\n")
+	if err != nil || c.AskCompact.After != 45*time.Minute || c.AskCompact.MinTokens != 60_000 || c.AskCompact.Off {
+		t.Errorf("defaults %+v, err %v", c.AskCompact, err)
+	}
+	c, err = load("ask_compact:\n  after: 30m\n  min_tokens: 80000\n")
+	if err != nil || c.AskCompact.After != 30*time.Minute || c.AskCompact.MinTokens != 80_000 {
+		t.Errorf("override %+v, err %v", c.AskCompact, err)
+	}
+	c, err = load("ask_compact:\n  off: true\n")
+	if err != nil || !c.AskCompact.Off || c.AskCompact.After != 45*time.Minute {
+		t.Errorf("off %+v, err %v", c.AskCompact, err)
+	}
+	if _, err := load("ask_compact:\n  min_tokens: -1\n"); err == nil {
+		t.Error("negative floor accepted")
+	}
+}

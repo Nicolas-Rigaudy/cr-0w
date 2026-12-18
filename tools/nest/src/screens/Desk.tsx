@@ -37,6 +37,7 @@ import { failedOnly, missionUnitOf } from '../data/tabRows'
 import { readDraft, useDraft, writeDraft } from '../ui/draft'
 import { useAction } from '../data/useAction'
 import { Sep } from '../ui/Sep'
+import { cacheLine } from '../data/cacheView'
 import { Pulse, type Pace } from '../motion/Effects'
 import { Wires } from '../motion/Wires'
 import { childIdOf, childrenOf } from '../motion/childLinks'
@@ -756,12 +757,14 @@ function Unit({ d, w, child }: { d: D; w: WorkItem; child?: boolean }) {
   // A waiting prompt names its command on the row (item_462), not only the tool.
   const ap = w.state === 'needs' && a ? promptOf(a) : undefined
   const why = ap ? promptLine(ap) : w.why
+  // A session at its prompt shows how long its cache stays hot and what a late resume costs (item_470).
+  const cache = a && (a.state === 'waiting' || a.state === 'idle') ? cacheLine(a.cache) : null
   return (
     <button ref={row} type="button" className={`mrow unit ${w.state}${child ? ' child' : ''}${on ? ' on' : ''}${flash}`} aria-current={on || undefined} onClick={() => d.choose(w)}
       data-sess={a?.session_id ?? undefined} data-run={w.kind === 'run' ? w.source.ref : undefined}>
       <Kc kind={w.kind} />
       <Ki w={w} need={need} />
-      <span className="ti"><b>{w.title}</b><span className="sub"><Kw kind={w.kind} />{w.project}{w.sub && <><Sep />{w.sub}</>}{why && <><Sep />{why}</>}</span></span>
+      <span className="ti"><b>{w.title}</b><span className="sub"><Kw kind={w.kind} />{w.project}{w.sub && <><Sep />{w.sub}</>}{why && <><Sep />{why}</>}{cache && <><Sep />{cache}</>}</span></span>
       <span className="st">{a?.state === 'working' && motionOn() && <Pulse pace={paceOf(a)} still={false} />}{workWhen(w, d.snap.now)}</span>
     </button>
   )
@@ -848,6 +851,7 @@ function Facts({ d, w, a }: { d: D; w: WorkItem; a?: Agent }) {
         <div><dt>Account</dt><dd>{a?.account ?? f?.account ?? rep?.account ?? '—'}</dd></div>
         {rep?.model && <div><dt>Model</dt><dd>{rep.model}</dd></div>}
         <div><dt>Last action</dt><dd>{a?.last_action ?? '—'}</dd></div>
+        {cacheLine(a?.cache) && <div><dt>Cache</dt><dd>{cacheLine(a?.cache)?.replace(/^cache /, '')}</dd></div>}
         <div><dt>Item</dt><dd>{items.length > 1 ? items.join(', ') : (item ?? '—')}</dd></div>
         {end && <div><dt>End state</dt><dd>{end}</dd></div>}
       </dl>
