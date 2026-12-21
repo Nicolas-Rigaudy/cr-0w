@@ -36,6 +36,7 @@ message. They can continue on another allowed account through a cdx handoff.
   (`use` accounts first, then `ask-first`). `never` accounts are not shown and are always refused.
 
 ## Relaunch
+0. List live panes for the project first (`crow children`, `tmux ls`). If an older or newer copy of the same subject is live, do not relaunch: keep the newest copy and close the others. After a relaunch, Escape the source pane's "continuing automatically" banner and close it, so it cannot wake at the reset with stale context.
 1. `crow runs relaunch <id> <account> --dry-run`: runs only the read-only cdx checks
    (`can-resume`, `status`) and prints the exact handoff. Nothing is prepared or launched.
 2. `crow runs relaunch <id> <account>`: asks first. A `use` account takes `y` (or `--yes`); an `ask-first`
