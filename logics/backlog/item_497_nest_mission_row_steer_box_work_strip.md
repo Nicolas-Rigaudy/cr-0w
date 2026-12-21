@@ -2,8 +2,8 @@
 > From version: 1.0.0
 > Schema version: 1.0
 > Status: Draft
-> Understanding: 85%
-> Confidence: 80%
+> Understanding: 90%
+> Confidence: 85%
 > Progress: 0%
 > Complexity: High
 > Theme: workflow
@@ -21,7 +21,7 @@
 
 # Scope
 - In:
-  - Boards first: the mission row, the Steer box and the Work strip get boards in the Nest design system, approved by the owner, before any build (where they come from is the plan's question).
+  - Boards first: the mission row, the Steer box and the Work strip get boards in the Nest design system, approved by the owner, before any build. They come from the queue flow Nest design mission (owner decision, 21 Dec plan answer), which runs before any Nest screen of the queue flow. That mission takes these three screens as inputs; this item builds from its approved boards and runs no mockup round of its own.
   - Desk: one row per mission from the item_494 units: kind badge (research, plan, design, build, review, write, repair), round of cap, cost of budget, attempts folded under the row. Sessions keep their row with a live badge.
   - Steer box on a running mission row, posting to the item_495 endpoint; the sent note shows in the row.
   - Projects card: Work strip from the item_496 endpoint, last 7 days by kind, cost and outcome; a flagged kind is marked.
@@ -53,7 +53,7 @@
 
 # Priority
 - Priority: Medium
-- Rationale: Last step; waits on core data and approved boards.
+- Rationale: Last step; waits on core data and on the boards approved by the queue flow Nest design mission.
 
 # Notes
 - Read `local/owner-prefs.md` first.

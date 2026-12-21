@@ -2,8 +2,8 @@
 > From version: 1.0.0
 > Schema version: 1.0
 > Status: Draft
-> Understanding: 90
-> Confidence: 80
+> Understanding: 95
+> Confidence: 88
 > Complexity: High
 > Theme: workflow
 > Reminder: Update status/understanding/confidence and linked backlog/task references when you edit this doc.
@@ -26,7 +26,8 @@
 - Source: vault `CR-0W/Research/2026-12-18 Queue flow research.md`, section "Runs, sessions, missions and kinds", points 1 to 6. This request is queue flow migration step 2 plus the Nest and reporting parts of the same section.
 - Owner decisions already taken (21 Dec Inbox ask): research runs get WebSearch and WebFetch, scrubbed, no MCP. Run slots and caps belong to the matcher (queue flow step 5), not here.
 - Builds on: the mission kind contract (req_037), kind file loading in core (item_104, done), sandboxed runs with tools per kind (item_077, done), chat inside a run from Nest (item_177, done: it sends to parked missions and live sessions, never to a running headless mission), core ops lanes with week totals (item_257, done), model per role (item_434, in progress), kind overrides in `local/` (item_117, draft).
-- Nest screens follow the Nest design system rule: no screen is built before its board is approved.
+- Nest screens follow the Nest design system rule: no screen is built before its board is approved. The boards come from the queue flow Nest design mission (owner decision, 21 Dec).
+- Owner corrections in the weekly kind table count dig answers, answers that change a plan or report after round 1, review-fix rounds and retro corrections tied to the run (owner decision, 21 Dec).
 
 # Acceptance criteria
 - AC1: Every run and mission gets its tools, bash rules, MCP, network, model, budget and preamble from one kind file. `RUN_SANDBOX` and `RUN_KINDS` are gone.
@@ -63,7 +64,7 @@ Execution order (each line waits on the lines above it unless marked parallel):
 5. `item_494_core_serves_one_unit_per_mission`: core API with one unit per mission. Parallel with lines 1 to 4.
 6. `item_495_steer_a_running_mission`: `crow steer` and the core endpoint. Parallel with lines 1 to 4.
 7. `item_496_kind_scorecard_per_project_and_week`: scorecard in code and the weekly table. Needs item_494.
-8. `item_497_nest_mission_row_steer_box_work_strip`: the Nest screens. Needs items 494, 495, 496 and approved boards.
+8. `item_497_nest_mission_row_steer_box_work_strip`: the Nest screens. Needs items 494, 495, 496 and the boards approved by the queue flow Nest design mission.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |

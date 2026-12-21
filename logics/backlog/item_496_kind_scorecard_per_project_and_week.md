@@ -2,8 +2,8 @@
 > From version: 1.0.0
 > Schema version: 1.0
 > Status: Draft
-> Understanding: 85%
-> Confidence: 80%
+> Understanding: 92%
+> Confidence: 85%
 > Progress: 0%
 > Complexity: Medium
 > Theme: workflow
@@ -22,7 +22,7 @@
 - In:
   - Core: `GET /api/state/kinds?project=<p>&days=7` and `?week=YYYY-Www`, built on the item_257 lanes and the item_494 units.
   - Per kind: count, done, failed, abandoned, mean and total cost, mean rounds, owner corrections.
-  - Owner corrections: the definition the owner picks (see the plan's question). The counted sources are listed in the API answer.
+  - Owner corrections (owner decision, 21 Dec plan answer): dig answers, answers that change a plan or report after round 1, review-fix rounds, and retro corrections tied to the run. The API answer lists the counted sources per kind.
   - Flag: a kind with at least 3 units in the week and a success rate under 60% or mean rounds over 2 is `needs_work`. Thresholds in `local/policy.yaml` (req_047).
   - Weekly rollup (`weekly` skill) adds one table per kind from this endpoint and names the flagged kinds.
 - Out:
@@ -32,6 +32,7 @@
 # Acceptance criteria
 - AC1: The endpoint for cr-0w over a past week returns every kind that ran, with counts that match `crow runs` and the mission store for that week (counts and what was counted in the item).
 - AC2: A fixture with a failing kind is flagged (test).
+- AC2b: A fixture with one of each correction source (dig answer, round-2 answer that changes a plan, review-fix round, retro correction) counts four corrections for its kind (test).
 - AC3: The weekly rollup draft shows the table; merged to main.
 
 # AC Traceability
