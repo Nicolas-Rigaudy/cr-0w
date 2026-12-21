@@ -4,7 +4,8 @@ import { feed, type Snapshot } from '../data/feed'
 import { fixtureSource } from '../data/fixtures'
 import { hasPreviews, previewAnswer, previewBoardsOf } from '../data/inbox'
 import type { GateQuestion, InboxItem, Mission } from '../data/types'
-import { DataContext, type DataSource } from '../data/useData'
+import type { DataSource } from '../data/source'
+import { DataContext } from '../data/useData'
 import { cardsOf, EMPTY } from '../ui/askCards'
 import { Inbox, seedQuestions } from './Inbox'
 import { arrowOf, stepOf } from './InboxBoards'
@@ -109,7 +110,7 @@ describe('the answer of a board pick (item_487 AC2)', () => {
     const b = previewBoardsOf(Q1)
     const text = previewAnswer(cardsOf({ ...EMPTY, picked: ['2'] }, b.choices, true), b.real)
     await src.actions.missionAnswer(M, r.id, 'pick', text, 2)
-    expect((await src.inbox()).find((x) => x.id === r.id)?.state).toBe('answered')
+    expect((await src.inbox()).find((x: InboxItem) => x.id === r.id)?.state).toBe('answered')
   })
 })
 
