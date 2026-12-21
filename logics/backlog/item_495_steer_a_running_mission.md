@@ -1,7 +1,7 @@
 ## item_495_steer_a_running_mission - Steer a running mission with a note it reads next
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Draft
+> Status: Ready
 > Understanding: 85%
 > Confidence: 80%
 > Progress: 0%

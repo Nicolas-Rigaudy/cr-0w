@@ -1,7 +1,7 @@
 ## item_491_dispatch_kinds_become_kind_files - Dispatch kinds become kind files and RUN_SANDBOX retires
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Draft
+> Status: Ready
 > Understanding: 85%
 > Confidence: 80%
 > Progress: 0%

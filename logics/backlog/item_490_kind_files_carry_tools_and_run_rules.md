@@ -1,7 +1,7 @@
 ## item_490_kind_files_carry_tools_and_run_rules - Kind files carry tools, bash, MCP, network and preamble, read by both loaders
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Draft
+> Status: Ready
 > Understanding: 85%
 > Confidence: 80%
 > Progress: 0%

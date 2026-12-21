@@ -1,7 +1,7 @@
 ## item_496_kind_scorecard_per_project_and_week - Kind scorecard per project and per week, with kinds that need work flagged
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Draft
+> Status: Ready
 > Understanding: 92%
 > Confidence: 85%
 > Progress: 0%

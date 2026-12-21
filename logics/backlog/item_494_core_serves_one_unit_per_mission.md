@@ -1,7 +1,7 @@
 ## item_494_core_serves_one_unit_per_mission - Core serves one work unit per mission with kind, round, cost and attempts
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Draft
+> Status: Ready
 > Understanding: 85%
 > Confidence: 80%
 > Progress: 0%

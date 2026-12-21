@@ -1,7 +1,7 @@
 ## item_493_research_budget_follows_preflight_depth - Research budget follows the preflight depth
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Draft
+> Status: Ready
 > Understanding: 85%
 > Confidence: 80%
 > Progress: 0%
