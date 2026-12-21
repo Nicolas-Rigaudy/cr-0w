@@ -44,7 +44,7 @@
 - request-AC1 -> AC1, AC2, AC3, AC4. Proof: one source for tools and preamble.
 
 # Evidence
-- Branch: `item-490-kind-files` (commits 561f9f96, 5e67c64b). Not on main yet.
+- Branch: `item-490-kind-files` (commits f2edc90b, 6db14ab3, 5eb76346). Not on main yet: the run guard refuses a merge from a background run, the hub lands it.
 - AC1: `crow core contract check share/kinds/<kind>.yaml` prints `research.yaml: ok (tools Read, Grep, Glob, TodoWrite; 43 bash prefixes; mcp none; network none)` for the 8 kinds. With `network: wifi` it exits 1: `research.yaml: run.network: want one of none, web, got "wifi"`. Tests: `contract.TestCheckKindFileNamesField` (network, isolate, tools, bash, call_cap, preamble, missing tools) and `test_a_malformed_run_block_names_the_field` (11 cases).
 - AC2: `tests/fixtures/kind_runs.json` holds the resolved run of every kind. `contract.TestKindRunsMatchFixture` (Go) and `test_every_shipped_kind_matches_the_shared_fixture` (Python) both compare against it. Each kind still gets the exact `RUN_SANDBOX` lists of its crow-runs kind (`test_kind_keeps_the_sandbox_of_its_crow_runs_kind`).
 - AC3: crow-core passes `--mission-kind <kind>` (`TestCrowRunsDispatchFlags`, `TestDispatchForWritableKind`). `crow-runs dispatch ... --mission-kind <kind> --dry-run` prints `kind build: tools Read, Grep, Glob, Edit, Write, NotebookEdit, TodoWrite; mcp none; network none; 77 bash prefixes` and writes `run-sandbox/kind-<kind>*.json`; `test_dry_run_shows_the_kind_settings` checks the tools and Bash rules in that file for all 8 kinds. A missing kind or an MCP server without config refuses the dispatch (`bad_kind`).
