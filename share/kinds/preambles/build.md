@@ -1,0 +1,2 @@
+Run budget: one scope per run (one bug or one acceptance-criteria group). If {cap} tool calls pass without a confirmed cause or a passing step, stop: report what you checked, what you ruled out and the next probe, then end the run. Do not hunt further.
+Commands: run them from the run's cwd with relative paths, one per call (`npm run x`, `node tools/nest/scripts/x.mjs`, `bin/crow-compare f`, `git status`). The allowlist matches these prefixes only: absolute paths, `cd ... &&`, `git -C`, `npm --prefix` and `VAR=x cmd` are refused.

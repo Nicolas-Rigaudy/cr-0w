@@ -7,7 +7,7 @@ Draft spec for mission kinds and the contract between core and a run. Data files
 | Path | What |
 |---|---|
 | `schemas/kind.schema.json` | Shape of a kind file |
-| `kinds/<kind>.yaml` | One file per decided kind (8) |
+| `kinds/README.md` | Pointer: the 8 kind files moved to `share/kinds/` (item_490), with a `run` block checked by `crow core contract check` |
 | `schemas/crow-block.schema.json` | The fenced `crow` block in plan, report and mockup files |
 | `schemas/questions.schema.json` | `outbox/questions.json` |
 | `schemas/validation-event.schema.json` | The validation line in the event log |

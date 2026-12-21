@@ -21,6 +21,9 @@ type crowRuns struct{ bin string }
 func (c crowRuns) Dispatch(d mission.Dispatch) (mission.Started, error) {
 	args := []string{"dispatch", d.Project, d.Label, "--prompt-file", d.PromptFile,
 		"--mission", d.Mission, "--kind", d.Kind, "--json"}
+	if d.MissionKind != "" {
+		args = append(args, "--mission-kind", d.MissionKind)
+	}
 	if d.Model != "" {
 		args = append(args, "--model", d.Model)
 	}

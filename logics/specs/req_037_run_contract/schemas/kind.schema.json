@@ -90,6 +90,27 @@
         }
       }
     },
+    "run": {
+      "type": "object",
+      "description": "What a run of this kind may use (item_490). Read by bin/kinds.py and crow-core; bash names a group of share/kind-groups.yaml or a command prefix.",
+      "additionalProperties": false,
+      "required": ["tools"],
+      "properties": {
+        "tools": {"type": "array", "items": {"type": "string", "pattern": "^[A-Z][A-Za-z]+$"}, "uniqueItems": true},
+        "bash": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "mcp": {"type": "array", "items": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*$"}, "uniqueItems": true},
+        "network": {"enum": ["none", "web"]},
+        "isolate": {"enum": ["rw", "ro", "none"]},
+        "checkout": {"enum": ["own", "shared"]},
+        "call_cap": {"type": "integer", "minimum": 1},
+        "preamble": {
+          "type": "object",
+          "description": "Text appended to the brief instead of the generic run footer: inline text, or a file relative to the kind file. {cap} is the call cap.",
+          "additionalProperties": false,
+          "properties": {"text": {"type": "string", "minLength": 1}, "file": {"type": "string", "minLength": 1}}
+        }
+      }
+    },
     "by_scope": {
       "type": "object",
       "propertyNames": {"enum": ["work", "personal", "crow"]},

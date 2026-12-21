@@ -296,7 +296,7 @@ func TestDispatchForWritableKind(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := dispatchFor(contract.Mission{ID: "x", Project: "demo"}, k, "/m/x", "x", "/b.md", true)
-	if d.Kind != "task" || d.Permission != "" || d.WriteDir != "/m/x" {
+	if d.Kind != "task" || d.MissionKind != "plan" || d.Permission != "" || d.WriteDir != "/m/x" {
 		t.Errorf("dispatch = %+v", d)
 	}
 	// item_431: a plan run starts in the mission's own worktree, as its brief states.

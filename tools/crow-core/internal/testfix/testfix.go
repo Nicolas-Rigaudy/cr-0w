@@ -20,7 +20,7 @@ var (
 	RunSpec  = filepath.Join(Repo(), "logics", "specs", "req_037_run_contract")
 	// ScriptSpec holds the deck scripts' JSON schemas and synthetic payloads (item_173).
 	ScriptSpec = filepath.Join(Repo(), "logics", "specs", "script_contract")
-	KindsDir   = filepath.Join(RunSpec, "kinds")
+	KindsDir   = filepath.Join(Repo(), "share", "kinds")
 	Records    = filepath.Join(CoreSpec, "fixtures", "records")
 )
 

@@ -21,3 +21,12 @@ preflight: []
 by_scope:
   personal: {gates: [], autonomy: auto, publish: {actions: [push], needs_validation: false}, sensitive_paths_ask: true}
   crow: {gates: [], autonomy: auto, publish: {actions: [push], needs_validation: false}, sensitive_paths_ask: true}
+run:
+  tools: [Read, Grep, Glob, Edit, Write, NotebookEdit, TodoWrite]
+  bash: [git_read, shell_read, task_write, forge_read]
+  mcp: []
+  network: none
+  isolate: rw
+  checkout: own
+  call_cap: 60
+  preamble: {file: preambles/build.md}

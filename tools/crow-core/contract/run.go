@@ -109,6 +109,7 @@ type Kind struct {
 	Publish       KindPublish               `json:"publish"`
 	Preflight     []Preflight               `json:"preflight"`
 	ByScope       *map[string]ScopeOverride `json:"by_scope,omitempty"`
+	Run           *KindRun                  `json:"run,omitempty"`
 }
 
 type KindSkill struct {

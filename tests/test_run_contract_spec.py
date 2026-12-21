@@ -26,7 +26,7 @@ def check(name, data, label):
     assert not errs, f"{label}: " + "; ".join(errs)
 
 
-KINDS = sorted((SPEC / "kinds").glob("*.yaml"))
+KINDS = sorted((REPO / "share" / "kinds").glob("*.yaml"))
 BLOCK_FILES = sorted(SPEC.glob("examples/**/*.v[0-9]*.md"))
 BLOCK_FILES = [p for p in BLOCK_FILES if p.name.startswith(("plan", "report", "mockup")) or ".plan." in p.name
                or ".report." in p.name or ".mockup." in p.name]
@@ -79,7 +79,7 @@ def test_every_schema_is_covered():
 # negative cases
 
 def build():
-    return yaml.safe_load((SPEC / "kinds" / "build.yaml").read_text())
+    return yaml.safe_load((REPO / "share" / "kinds" / "build.yaml").read_text())
 
 
 def test_rejects_bad_phase_with_path():

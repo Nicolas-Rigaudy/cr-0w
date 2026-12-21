@@ -31,6 +31,7 @@ func (env Env) NewLive(s Spec) (contract.Mission, error) {
 type Dispatch struct {
 	Mission, Project, Label, PromptFile string
 	Kind                                string // crow-runs run kind: task or review
+	MissionKind                         string // the mission kind name: crow-runs takes its tools and preamble from share/kinds (item_490)
 	Model, Power                        string
 	Permission                          string // "review" for a plan-mode run, else empty
 	WriteDir                            string // the mission folder: the run may edit only there besides its kind's rights
@@ -226,7 +227,7 @@ func (env Env) Tick(r Runner, maxRuns int) (TickReport, error) {
 // runs in plan mode, which refuses every edit.
 func dispatchFor(m contract.Mission, k *contract.Kind, dir, label, prompt string, notes bool) Dispatch {
 	d := Dispatch{
-		Mission: m.ID, Project: m.Project, Label: label, PromptFile: prompt, Kind: "task", WriteDir: dir,
+		Mission: m.ID, Project: m.Project, Label: label, PromptFile: prompt, Kind: "task", MissionKind: k.Name, WriteDir: dir,
 		Model: k.Account.Model, Power: k.Effort, BudgetUSD: m.Budget.BudgetUSD, TimeoutMin: m.Budget.TimeMin,
 		Scope: PickScope(m.Scope),
 	}

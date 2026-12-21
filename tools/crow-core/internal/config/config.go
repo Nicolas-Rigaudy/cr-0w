@@ -114,7 +114,7 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 	if engine := getenv("CROW_ENGINE"); engine != "" {
 		c.Engine = engine
-		c.Kinds = filepath.Join(engine, "logics", "specs", "req_037_run_contract", "kinds")
+		c.Kinds = filepath.Join(engine, "share", "kinds")
 		c.Serve.Nest = filepath.Join(engine, "tools", "nest", "dist")
 	}
 	file := getenv("CROW_CORE_CONFIG")

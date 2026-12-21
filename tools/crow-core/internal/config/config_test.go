@@ -21,7 +21,7 @@ func TestDefaults(t *testing.T) {
 	if c.Prefs != filepath.Join(home, "local/mission-prefs.yaml") {
 		t.Errorf("prefs: %s", c.Prefs)
 	}
-	if c.Kinds != "/engine/logics/specs/req_037_run_contract/kinds" {
+	if c.Kinds != "/engine/share/kinds" {
 		t.Errorf("kinds: %s", c.Kinds)
 	}
 }

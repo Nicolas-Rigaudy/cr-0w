@@ -18,3 +18,11 @@ outputs: [report.vN.md]
 publish: {actions: [post-comments], needs_validation: true}
 preflight:
   - {id: focus, text: "Anything to focus on or skip?", safest: full ledger pass}
+run:
+  tools: [Read, Grep, Glob, TodoWrite]
+  bash: [git_read, shell_read, git fetch, gh pr diff, logics-manager, forge_read, contract_check]
+  mcp: []
+  network: none
+  isolate: ro
+  checkout: own
+  preamble: {text: "Commands: one per call, relative to the run's cwd. Absolute paths, `cd ... &&`, `git -C` and `VAR=x cmd` are refused.\n"}

@@ -21,3 +21,11 @@ preflight:
   - {id: audience, text: "Who reads it?", safest: the owner only}
   - {id: language, text: "Language?", choices: [French, English], safest: "French for work scope, English otherwise"}
   - {id: target, text: "Where does it land?", safest: vault draft only}
+run:
+  tools: [Read, Grep, Glob, TodoWrite]
+  bash: [git_read, shell_read, git fetch, gh pr diff, logics-manager, forge_read, contract_check]
+  mcp: []
+  network: none
+  isolate: ro
+  checkout: own
+  preamble: {text: "Commands: one per call, relative to the run's cwd. Absolute paths, `cd ... &&`, `git -C` and `VAR=x cmd` are refused.\n"}

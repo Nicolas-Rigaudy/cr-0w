@@ -20,3 +20,11 @@ preflight:
   - {id: options, text: "How many options?", choices: ["2", "3", "4"], safest: "3"}
   - {id: states, text: "Which screens and states?", safest: main state at phone and desktop width}
   - {id: rules, text: "Design rules to follow?", safest: the repo's design rules file}
+run:
+  tools: [Read, Grep, Glob, Edit, Write, NotebookEdit, TodoWrite]
+  bash: [git_read, shell_read, task_write, forge_read]
+  mcp: []
+  network: none
+  isolate: rw
+  checkout: own
+  preamble: {text: "Commands: one per call, relative to the run's cwd. Absolute paths, `cd ... &&`, `git -C` and `VAR=x cmd` are refused.\n"}

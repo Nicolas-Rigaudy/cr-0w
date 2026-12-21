@@ -1,0 +1,20 @@
+# Named Bash prefix groups a kind file lists in run.bash (share/kinds/*.yaml). Both loaders resolve them:
+# bin/kinds.py and crow-core contract.ResolveRun. "{engine}" is the engine checkout. Every kind gets `signal`.
+git_read: [git status, git log, git diff, git show, git branch, git rev-parse, git ls-files, git blame,
+           git merge-base, git remote -v]
+shell_read: [ls, cat, head, tail, wc, grep, rg, sort, uniq, cut, jq, pwd, echo, date, diff]
+# Hub scripts that write the activity log, daily notes and state paths.
+crow_log: [bin/crow-log, bin/crow-note, bin/crow-state]
+# Read-only forge data (MR threads, pipeline jobs, job log); the forge api command stays denied.
+forge_read: [bin/crow-forge-read, "{engine}/bin/crow-forge-read", glab ci view, glab ci get, glab ci list,
+             glab ci trace, glab mr view, glab mr diff, gh pr view, gh pr checks, gh run view]
+# A mission run checks its crow block before it ends (item_461).
+contract_check: [crow core contract check, "{engine}/bin/crow core contract check"]
+# Every kind may raise a signal to the owner's inbox (item_336).
+signal: [bin/crow-signal, "{engine}/bin/crow-signal"]
+# Write, test and commit in the run's own checkout.
+task_write: [git add, git commit, git switch, git checkout, git restore, git stash, git rebase, git mv, git rm,
+             mkdir, touch, cp, mv, python3 -m pytest, pytest, go test, go build, go vet, gofmt, make, npm test,
+             npm run, logics-manager, bin/crow-check, ruff check, ruff format, node scripts/hero-table.mjs,
+             node tools/nest/scripts/hero-table.mjs, npx tsc, npx vitest, node scripts/, node tools/nest/scripts/,
+             python3 scripts/, python3 -I scripts/, bin/crow-compare, git config user.email, ps, top -b, uptime]

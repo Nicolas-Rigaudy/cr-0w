@@ -21,3 +21,12 @@ preflight:
   - {id: skip, text: "Threads to leave alone?", safest: none}
 by_scope:
   personal: {gates: [], autonomy: auto, publish: {actions: [push, reply-resolve], needs_validation: false, ask_actions: [reply-resolve]}}
+run:
+  tools: [Read, Grep, Glob, Edit, Write, NotebookEdit, TodoWrite]
+  bash: [git_read, shell_read, task_write, forge_read]
+  mcp: []
+  network: none
+  isolate: rw
+  checkout: own
+  call_cap: 60
+  preamble: {file: preambles/build.md}

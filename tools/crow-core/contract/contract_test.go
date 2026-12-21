@@ -218,7 +218,7 @@ func TestRecordFixtures(t *testing.T) {
 }
 
 func TestRunContractExamples(t *testing.T) {
-	for _, p := range glob(t, filepath.Join(runSpec, "kinds", "*.yaml")) {
+	for _, p := range glob(t, filepath.Join(repo, "share", "kinds", "*.yaml")) {
 		j, err := YAMLToJSON(read(t, p))
 		if err != nil {
 			t.Fatal(err)

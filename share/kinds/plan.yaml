@@ -20,3 +20,11 @@ publish: {actions: [commit-docs], needs_validation: true}
 preflight:
   - {id: milestone, text: "Roadmap milestone to place it under?", safest: none (left unplaced)}
   - {id: ready, text: "May items be set Ready when nothing waits on you?", choices: ["yes", "no"], safest: "no"}
+run:
+  tools: [Read, Grep, Glob, Edit, Write, NotebookEdit, TodoWrite]
+  bash: [git_read, shell_read, task_write, forge_read]
+  mcp: []
+  network: none
+  isolate: rw
+  checkout: own
+  preamble: {text: "Commands: one per call, relative to the run's cwd. Absolute paths, `cd ... &&`, `git -C` and `VAR=x cmd` are refused.\n"}
