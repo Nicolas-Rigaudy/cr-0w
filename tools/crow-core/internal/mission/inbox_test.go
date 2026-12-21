@@ -293,3 +293,43 @@ func TestInboxMatchesTheFixtureShape(t *testing.T) {
 		}
 	}
 }
+
+// item_487 AC2: a question whose choices carry previews lists them as the row's artifacts,
+// and the board pick Nest sends ("pick: b. b: comment") lands as "q1: pick: b. b: comment"
+// in answers.v1.md; the next tick resumes the mission with it.
+func TestInboxPreviewQuestionTakesTheBoardPick(t *testing.T) {
+	env, root, id := parked(t, false)
+	p := filepath.Join(root, id, QuestionsFile)
+	b, _ := os.ReadFile(p)
+	s := strings.Replace(string(b), `"label": "Skip it",`, `"label": "Skip it", "preview": "outbox/shots/board-A.png",`, 1)
+	s = strings.Replace(s, `"label": "Wait for a login",`, `"label": "Wait for a login", "preview": "outbox/shots/board-B.png",`, 1)
+	if err := os.WriteFile(p, []byte(s), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	items, err := env.Inbox(false)
+	if err != nil || len(items) != 1 {
+		t.Fatalf("inbox = %+v, %v", items, err)
+	}
+	it := items[0]
+	if !reflect.DeepEqual(it.Artifacts, []string{"outbox/shots/board-A.png", "outbox/shots/board-B.png"}) {
+		t.Errorf("artifacts = %v", it.Artifacts)
+	}
+	verb := "answer"
+	if slices.Contains(it.Verbs, "pick") {
+		verb = "pick"
+	}
+	if _, err := env.InboxReply(it.ID, Reply{Verb: verb, Words: []string{"pick: wait. wait: log in tonight"}, Surface: "nest"}); err != nil {
+		t.Fatal(err)
+	}
+	a, err := os.ReadFile(filepath.Join(root, id, "answers.v1.md"))
+	if err != nil || !strings.HasSuffix(string(a), "1. q1: pick: wait. wait: log in tonight\n") {
+		t.Errorf("answers.v1.md = %q, %v", a, err)
+	}
+	rep, err := env.Tick(&seqRunner{}, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rep.Started) != 1 || !strings.Contains(rep.Started[0].Detail, "resume of r1") {
+		t.Errorf("tick = %+v", rep)
+	}
+}

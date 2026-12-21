@@ -1,7 +1,7 @@
 import type { Snapshot } from './feed'
 import { deskTag, type TagTone } from './deskPanes'
 import { mailOf, type Mail } from './live'
-import type { GateChoice, InboxItem } from './types'
+import type { AskCards, GateChoice, GateQuestion, InboxItem } from './types'
 import { workOf, type WorkItem } from './work'
 
 // The Inbox "To answer" list (item_204, owner 2026-11-16 second review): only what the
@@ -91,6 +91,8 @@ export type Design = {
   file: (letter: string, scenario: string) => string | undefined
   // The ask choice id of a letter (item_350): set on an ask's boards, answered with cards.
   choice?: (letter: string) => string | undefined
+  // Choices without an image (item_487): plain options beside the boards, by pick id.
+  extra?: GateChoice[]
 }
 const LETTER = (n: number) => String.fromCharCode(65 + n)
 export function designOf(r: InboxItem): Design {
@@ -149,6 +151,48 @@ export function askDesignOf(r: InboxItem, choices: GateChoice[], recommended?: s
     file: (l) => files[at(l)],
     choice: (l) => choices[at(l)]?.id,
   }
+}
+
+// A mission question whose choices carry a `preview` image (item_487) shows on the boards
+// of a crow ask. The board pick works on option numbers: choices with a preview come first
+// (boards A, B, C), the others follow as plain options. `real` maps a pick id back.
+export const hasPreviews = (q: GateQuestion | undefined): q is GateQuestion => !!q?.choices?.some((c) => c.preview)
+export interface PreviewBoards { design: Design; choices: GateChoice[]; real: (id: string) => GateChoice | undefined }
+export function previewBoardsOf(q: GateQuestion): PreviewBoards {
+  const all = q.choices ?? []
+  const order = [...all.filter((c) => c.preview), ...all.filter((c) => !c.preview)]
+  const boards = order.filter((c) => c.preview)
+  // A label that repeats its board letter ("A. Stage columns") drops it: the stage shows the letter.
+  const strip = (c: GateChoice, n: number) => c.label.replace(new RegExp(`^${LETTER(n)}[.):]\\s+`, 'i'), '')
+  const choices = order.map((c, n) => ({ id: String(n + 1), label: n < boards.length ? strip(c, n) : c.label, ...(c.note ? { note: c.note } : {}) }))
+  const at = (l: string) => l.charCodeAt(0) - 65
+  const rec = boards.findIndex((c) => c.id === q.recommended)
+  return {
+    design: {
+      letters: boards.map((_, n) => LETTER(n)),
+      scenarios: [''],
+      label: (l) => choices[at(l)]?.label,
+      note: (l) => boards[at(l)]?.note || undefined,
+      recommend: rec >= 0 ? LETTER(rec) : undefined,
+      file: (l) => boards[at(l)]?.preview,
+      choice: (l) => choices[at(l)]?.id,
+      extra: choices.slice(boards.length),
+    },
+    choices,
+    real: (id) => order[Number(id) - 1],
+  }
+}
+
+// The mission answer of a board pick (item_487), in the shape core records as "q1: <text>":
+// "pick: b", then each board comment as "b: comment", Other, the general note.
+export function previewAnswer(c: AskCards, real: PreviewBoards['real']): string {
+  const id = (o: number) => real(String(o))?.id ?? String(o)
+  return [
+    c.picks.length ? `pick: ${c.picks.map((p) => id(p.option)).join(', ')}` : '',
+    ...c.picks.flatMap((p) => (p.note ? [`${id(p.option)}: ${p.note}`] : [])),
+    c.other ? `other: ${c.other}` : '',
+    c.note,
+  ].filter(Boolean).join('. ')
 }
 
 export function kindOfItem(r: InboxItem): InboxKind {

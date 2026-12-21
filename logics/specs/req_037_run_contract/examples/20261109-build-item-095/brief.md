@@ -63,6 +63,7 @@ proof:
   {"id": "q1", "text": "<question>", "blocking": true, "choices": [{"id": "a", "label": "<choice>"}, {"id": "b", "label": "<choice>"}], "recommended": "a"}
 ]}
 ```
+- Images to choose between: set `preview` (a file under `outbox/`) on each choice, or ask through `crow ask post --attach`. Either way the Inbox shows them as boards the owner flips through, zooms and comments one by one.
 - Never wait for an answer inside the run. End the turn. core resumes you with `answers.v1.md`.
 - From version 2, start the file with a `## Responses` section and fill `responses`.
 - Every question of the previous version gets its own `responses` entry with `ref: qK`: outcome `done` when answered, `withdrawn` when dropped, `replaced` when rewritten as a new question (note: `replaced by q4`).

@@ -30,7 +30,7 @@ const name = (d: Design, l: string) => `Option ${l}${d.label(l) ? `, ${d.label(l
 
 // ---- crow ask boards ----
 
-interface Decided { letters: string[]; notes?: string[]; other?: string; note?: string; at?: string; surface?: string; delivery?: string }
+interface Decided { letters: string[]; plain?: string[]; notes?: string[]; other?: string; note?: string; at?: string; surface?: string; delivery?: string }
 
 // decidedOf reads the answer: the one just sent here first, else the ask's own record.
 // A row answered with no record loaded yet still reads as answered.
@@ -41,12 +41,24 @@ function decidedOf(d: Design, r: InboxItem, q: GateQuestion | undefined, pick: B
     ? { picks: sent.cards.picks.map((p) => String(p.option)), notes: sent.cards.picks.map((p) => p.note ?? ''), other: sent.cards.other || undefined, note: sent.cards.note || undefined, at: sent.at, surface: 'nest' }
     : q?.answer
   // A comment stays with its board: "A: comment".
-  if (a) return { ...a, letters: a.picks.flatMap((id) => letterOf(id) ?? []), notes: a.picks.flatMap((id, n) => { const l = letterOf(id); const t = a.notes?.[n]?.trim(); return l && t ? [`${l}: ${t}`] : [] }) }
+  // A plain option (no image, item_487) reads by its label.
+  const plain = (ids: string[]) => ids.flatMap((id) => d.extra?.find((c) => c.id === id)?.label ?? [])
+  if (a) return { ...a, letters: a.picks.flatMap((id) => letterOf(id) ?? []), plain: plain(a.picks), notes: a.picks.flatMap((id, n) => { const l = letterOf(id); const t = a.notes?.[n]?.trim(); return l && t ? [`${l}: ${t}`] : [] }) }
   return r.state !== 'open' ? { letters: [], at: r.answered ?? undefined } : undefined
 }
 
 // typing: arrows and other keys are left alone while the owner types.
-const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))
+const typing = (t: EventTarget | null) => typeof HTMLElement !== 'undefined' && t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))
+
+// arrowOf: the step of a key, Left -1 and Right +1, none with a modifier or while typing.
+export const arrowOf = (e: Pick<KeyboardEvent, 'key' | 'altKey' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'target'>): 1 | -1 | undefined =>
+  (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || typing(e.target) ? undefined
+    : e.key === 'ArrowRight' ? 1 : -1
+// stepOf: the board k steps from at, wrapping at both ends.
+export const stepOf = (letters: string[], at: string, k: number) => {
+  const n = letters.indexOf(at)
+  return letters[(n + k + letters.length) % letters.length]
+}
 
 // useArrows: Left and Right step through the options (owner exception to the no-keybind rule,
 // item_393). The pop-up listens in capture and stops the key, so the viewer under it does not move too.
@@ -54,10 +66,11 @@ function useArrows(on: boolean, step: (k: 1 | -1) => void, capture = false) {
   useEffect(() => {
     if (!on) return
     const key = (e: KeyboardEvent) => {
-      if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || typing(e.target)) return
+      const k = arrowOf(e)
+      if (!k) return
       e.preventDefault()
       if (capture) e.stopImmediatePropagation()
-      step(e.key === 'ArrowRight' ? 1 : -1)
+      step(k)
     }
     window.addEventListener('keydown', key, capture)
     return () => window.removeEventListener('keydown', key, capture)
@@ -87,7 +100,7 @@ export function BoardStage({ r, d, q, qs, pick, phone, report, bar }: {
   const chosen = (l: string) => !!done?.letters.includes(l)
   const select = (l: string) => { const c = d.choice?.(l); if (can && c) pick!.select(c, multi) }
   const n = d.letters.indexOf(at)
-  const step = (k: number) => setAt(d.letters[(n + k + d.letters.length) % d.letters.length])
+  const step = (k: number) => setAt(stepOf(d.letters, at, k))
   const questions = tab === 'questions' || !report
   useArrows(questions && !zoom && d.letters.length > 1, step)
   const img = url(at)
@@ -161,6 +174,11 @@ export function BoardStage({ r, d, q, qs, pick, phone, report, bar }: {
         <div className="foot av-bar">
           {can && questions && (q?.other || d.choice?.(at)) && (
             <div className="av-row">
+              {d.extra?.map((c) => {
+                const on = pick!.v.picked.includes(c.id)
+                return <button key={c.id} type="button" className={`btn${on ? ' p' : ''}`} role={multi ? 'checkbox' : 'radio'} aria-checked={on}
+                  disabled={pick!.busy} onClick={() => pick!.select(c.id, multi)}>{c.label}</button>
+              })}
               {q?.other && (
                 <button type="button" className={`btn${pick!.v.other ? ' p' : ''}`} role={multi ? 'checkbox' : 'radio'} aria-checked={pick!.v.other}
                   disabled={pick!.busy} onClick={() => pick!.other(multi)}>None of these</button>
@@ -185,7 +203,8 @@ export function BoardStage({ r, d, q, qs, pick, phone, report, bar }: {
 // The decision of an answered ask: letter, label, time and surface, the note (board-A, panel 4).
 function Banner({ d, done }: { d: Design; done: Decided }) {
   const l = done.letters
-  const what = l.length ? l.map((x) => `${x}, ${d.label(x) ?? `Option ${x}`}`).join(' + ') : done.other ? 'None of these' : 'Answered'
+  const named = [...l.map((x) => `${x}, ${d.label(x) ?? `Option ${x}`}`), ...(done.plain ?? [])]
+  const what = named.length ? named.join(' + ') : done.other ? 'None of these' : 'Answered'
   const how = [
     done.at && (what === 'Answered' ? time(done.at) : `Answered ${time(done.at)}`),
     done.surface && `from ${done.surface === 'nest' ? 'Nest' : done.surface}`,

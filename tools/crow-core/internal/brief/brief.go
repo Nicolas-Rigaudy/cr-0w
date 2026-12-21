@@ -344,6 +344,7 @@ func Render(in Input) string {
 	line("- A choice you cannot make: add it to `questions` with `blocking: true`, set `verdict: needs-input`, and end the turn. Outside a plan or report, write `%s`.", at("outbox/questions.json"))
 	line("- `questions.json` shape (JSON; `choices`, `default` and `recommended` are optional; ids are `q<N>`, choice ids lowercase):")
 	line("%s", questionsShape(m.ID, n))
+	line("- Images to choose between: set `preview` (a file under `%s/`) on each choice, or ask through `crow ask post --attach`. Either way the Inbox shows them as boards the owner flips through, zooms and comments one by one.", at("outbox"))
 	line("- Never wait for an answer inside the run. End the turn. core resumes you with `answers.v%d.md`.", n)
 	line("- From version 2, start the file with a `## Responses` section and fill `responses`.")
 	line("- Every question of the previous version gets its own `responses` entry with `ref: qK`: outcome `done` when answered, `withdrawn` when dropped, `replaced` when rewritten as a new question (note: `replaced by q4`).")

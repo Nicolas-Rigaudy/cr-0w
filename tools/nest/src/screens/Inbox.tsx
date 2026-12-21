@@ -1,6 +1,6 @@
 import { createContext, Fragment, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ApiError } from '../data/api'
-import { answerOf, askDesignOf, designOf, docsOf, doneToday, followupTag, followupWhen, readingText, waitingOn, type RowDoc, inboxTag, isAskBoards, isAskFigures, images, isDesign, kindOf, kindWord, KINDS, type AnswerRow, type InboxKind } from '../data/inbox'
+import { answerOf, askDesignOf, designOf, hasPreviews, previewAnswer, previewBoardsOf, docsOf, doneToday, followupTag, followupWhen, readingText, waitingOn, type RowDoc, inboxTag, isAskBoards, isAskFigures, images, isDesign, kindOf, kindWord, KINDS, type AnswerRow, type InboxKind } from '../data/inbox'
 import { askAgent, cacheLine } from '../data/cacheView'
 import { dispatchOf, type Agent, type AskAnswer, type LiveReply, type Mail, type MailThread } from '../data/live'
 import { promptOf, useMarkAnswered } from '../data/answered'
@@ -193,7 +193,7 @@ function useInbox(raw: Snapshot, refresh: () => Promise<void>) {
     const id = new URLSearchParams(globalThis.location?.search ?? '').get('item')
     if (!id) return undefined
     // An answered crow ask opens read only (item_381).
-    const ans = doneToday(inbox, snap.now).find((r) => r.id === id && r.source === 'ask')
+    const ans = doneToday(inbox, snap.now).find((r) => r.id === id && opensDone(r))
     return rows.find((r) => r.key === id || (r.kind === 'ask' && r.item.id === id))?.key ?? (ans && `q:${ans.id}`)
   })
   const [open, setOpen] = useState(!!linked)
@@ -201,7 +201,8 @@ function useInbox(raw: Snapshot, refresh: () => Promise<void>) {
   const shown = filter === 'all' ? rows : rows.filter((r) => kindOf(r) === filter)
   const done = filter === 'all' ? doneToday(inbox, snap.now) : []
   // An answered crow ask stays readable (item_381): its done row opens it, read only.
-  const decided: AnswerRow[] = done.filter((r) => r.source === 'ask').map((r) => ({ key: `q:${r.id}`, kind: 'ask', at: r.answered!, item: r }))
+  // So does a mission question answered on its boards (item_487).
+  const decided: AnswerRow[] = done.filter(opensDone).map((r) => ({ key: `q:${r.id}`, kind: 'ask', at: r.answered!, item: r }))
   // Follow-ups wait on someone else (item_238): their own list, most overdue first.
   const waiting = waitingOn(inbox)
   const count = (k: InboxKind) => k === 'followup' ? waiting.length : rows.filter((r) => kindOf(r) === k).length
@@ -210,23 +211,31 @@ function useInbox(raw: Snapshot, refresh: () => Promise<void>) {
   const q = picked?.kind === 'ask' ? picked.item : undefined
   const { list: qs, loaded } = useQuestions(q)
   // A design review offers its option letters (item_211); other rows their version questions.
-  const plain = q && isDesign(q) ? designOf(q) : undefined
+  // A mission question with choice previews (item_487) answers on the boards of a crow ask.
+  const asked = q?.source === 'questions' ? optionsOf(qs, q).q : undefined
+  const prev = hasPreviews(asked) ? previewBoardsOf(asked) : undefined
+  const plain = q && !prev && isDesign(q) ? designOf(q) : undefined
   // A plan, report or mockup version shows every question of its version, each answered in
   // place (item_423). A questions row keeps its one question.
   const plan = usePlanAnswers(q && !plain && !isAsk(q) && !isAfk(q) && q.source !== 'questions' && qs.length ? q.id : undefined, qs)
   const planMode = !!q && plan.qs.length > 0 && !plain && !isAsk(q) && !isAfk(q) && q.source !== 'questions'
-  const opts: { q?: GateQuestion; choices: GateChoice[] } = plain
-    ? { choices: plain.letters.map((l) => ({ id: l, label: plain.label(l) ?? `Option ${l}` })) }
+  const opts: { q?: GateQuestion; choices: GateChoice[] } = prev ? { q: asked, choices: prev.choices }
+    : plain ? { choices: plain.letters.map((l) => ({ id: l, label: plain.label(l) ?? `Option ${l}` })) }
     : q && !planMode ? optionsOf(qs, q) : { choices: [] }
   // A crow ask with images shows them on the same stage (item_350), answered with its cards.
-  const design = plain ?? (q && isAsk(q) && isAskBoards(q, opts.choices.length, loaded) ? askDesignOf(q, opts.choices, opts.q?.recommended) : undefined)
+  const design = prev?.design ?? plain ?? (q && isAsk(q) && isAskBoards(q, opts.choices.length, loaded) ? askDesignOf(q, opts.choices, opts.q?.recommended) : undefined)
   const a = useAnswer(q, inbox, missions, refresh, design ? undefined : ua)
   // A board ask (item_392): select a card, comment per board, Approve. The reader
   // stays on the ask, now under Done today, with its decision.
   const boards = !!q && !!design && !plain
   const pick = useBoardPick(boards ? q!.id : undefined, opts.choices, async (c) => {
     try {
-      await act.askAnswer(q!.id.slice(q!.id.indexOf('/') + 1), c)
+      // A mission question keeps its answer path: "q1: pick: b. b: comment" (item_487).
+      if (prev) {
+        const item = a.item, m = a.mission
+        if (!item || !m) throw new Error('This question is no longer open.')
+        await act.missionAnswer(m.id, item.id, pickVerb(item.verbs) ?? 'answer', previewAnswer(c, prev.real), m.version)
+      } else await act.askAnswer(q!.id.slice(q!.id.indexOf('/') + 1), c)
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) void refresh()
       throw e
@@ -312,6 +321,9 @@ function useInbox(raw: Snapshot, refresh: () => Promise<void>) {
 }
 type I = ReturnType<typeof useInbox>
 
+// A done row the reader opens read only: a crow ask (item_381), a mission question with
+// boards (item_487).
+const opensDone = (r: InboxItem) => r.source === 'ask' || (r.source === 'questions' && images(r).length > 0)
 const mailId = (id: string) => `mail:${id}`
 const promptId = (pid: number) => `prompt:${pid}`
 // The row is answered or hidden in the server data.
