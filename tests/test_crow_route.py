@@ -272,7 +272,7 @@ def test_background_models_come_from_the_dispatch_kinds():
 def test_mission_models_match_the_kind_files():
     import re
     from pathlib import Path
-    kinds = Path(BIN).parent / "logics" / "specs" / "req_037_run_contract" / "kinds"
+    kinds = Path(BIN).parent / "share" / "kinds"
     for kind, model in cr.MISSION_MODELS.items():
         m = re.search(r"model:\s*(\w+)", (kinds / f"{kind}.yaml").read_text())
         assert m and m.group(1) == model, kind

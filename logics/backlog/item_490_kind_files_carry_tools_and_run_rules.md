@@ -1,10 +1,10 @@
 ## item_490_kind_files_carry_tools_and_run_rules - Kind files carry tools, bash, MCP, network and preamble, read by both loaders
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
-> Understanding: 85%
-> Confidence: 80%
-> Progress: 0%
+> Status: In progress
+> Understanding: 95%
+> Confidence: 90%
+> Progress: 90%
 > Complexity: High
 > Theme: workflow
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -43,6 +43,14 @@
 # AC Traceability
 - request-AC1 -> AC1, AC2, AC3, AC4. Proof: one source for tools and preamble.
 
+# Evidence
+- Branch: `item-490-kind-files` (commits 561f9f96, 5e67c64b). Not on main yet.
+- AC1: `crow core contract check share/kinds/<kind>.yaml` prints `research.yaml: ok (tools Read, Grep, Glob, TodoWrite; 43 bash prefixes; mcp none; network none)` for the 8 kinds. With `network: wifi` it exits 1: `research.yaml: run.network: want one of none, web, got "wifi"`. Tests: `contract.TestCheckKindFileNamesField` (network, isolate, tools, bash, call_cap, preamble, missing tools) and `test_a_malformed_run_block_names_the_field` (11 cases).
+- AC2: `tests/fixtures/kind_runs.json` holds the resolved run of every kind. `contract.TestKindRunsMatchFixture` (Go) and `test_every_shipped_kind_matches_the_shared_fixture` (Python) both compare against it. Each kind still gets the exact `RUN_SANDBOX` lists of its crow-runs kind (`test_kind_keeps_the_sandbox_of_its_crow_runs_kind`).
+- AC3: crow-core passes `--mission-kind <kind>` (`TestCrowRunsDispatchFlags`, `TestDispatchForWritableKind`). `crow-runs dispatch ... --mission-kind <kind> --dry-run` prints `kind build: tools Read, Grep, Glob, Edit, Write, NotebookEdit, TodoWrite; mcp none; network none; 77 bash prefixes` and writes `run-sandbox/kind-<kind>*.json`; `test_dry_run_shows_the_kind_settings` checks the tools and Bash rules in that file for all 8 kinds. A missing kind or an MCP server without config refuses the dispatch (`bad_kind`).
+- AC4: footer before and after, separator included. `RUN_FOOTER` (task runs: build, plan, design, repair, review-fix): 538 chars. Research and plan preamble: 124 chars. Build keeps the budget and test lines (538 chars, from `share/kinds/preambles/build.md`). Note: research ran as a crow-runs `review` run with no call cap, so it got no footer before (6 chars); its brief grows by 118 chars with the commands line. Plan and design drop 414 chars each.
+- AC5: see Executions.
+
 # Decision framing
 - Product framing: Not needed
 - Architecture framing: Not needed
@@ -65,3 +73,4 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-21T18:03:23+01:00 | background run | item-490-kind-files | Kind files carry the run block | succeeded |  | pytest tests: 1786 passed, 3 skipped after fixing 2 path failures (test_crow_route, module inventory); crow-core go test ./...: all packages ok; ruff: only hits that predate the branch; logics-manager review check: 0 hits |
