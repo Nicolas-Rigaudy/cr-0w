@@ -7,6 +7,7 @@
 > Complexity: High
 > Theme: workflow
 > Reminder: Update status/understanding/confidence and linked backlog/task references when you edit this doc.
+> Indicators reviewed: 2026-12-21 17:58:54
 
 # AI Context
 - Summary: Rework how runs, sessions and missions are typed. One kind file per kind holds tools, bash rules, MCP, network, model, budget and preamble. Research runs get web search. Budget follows preflight depth. Nest shows one row per mission with its kind and lets the owner talk to a running mission. A kind scorecard flags the kinds that need work; the supervisor tells the owner.
