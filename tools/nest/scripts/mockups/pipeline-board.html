@@ -1,0 +1,283 @@
+<!doctype html><meta charset="utf-8"><title>Nest MR pipeline board</title>
+<!-- MR Pipeline tab, mockups. Data: a real main pipeline (27 jobs, 11 stages) from local/state/mrs.json, 2026-12-18.
+     ?v=now|A|B|C|B1|B2|B3  B1-B3: v3 stylings of B (rail, track, segmented).  now: the current Stages row.  A: stage columns.  B: stage strip + open stage.  C: grouped job list.
+     ?f=laptop|phone   Gundam dark tokens (tools/nest/src/themes/gundam.css). -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=B612+Mono:wght@400;700&family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap">
+<style>
+*{box-sizing:border-box}
+:root{--bg:#0d0d0f;--grid:color-mix(in srgb,#ecebe6 3.5%,transparent);--fg:#ecebe6;--dim:#a3a2a9;--sub:#8d8c94;--panel:#17171a;--line:#2e2e34;--line2:#3c3c44;--row:#202024;--well:#121214;
+ --acc:#b99cf2;--acc-ink:#17121f;--acc-soft:#2a2336;--hdr:#141416;--hdr-ink:#ecebe6;--hdr-dim:#a3a2a9;--w:#8fb4ff;--n:#f2c230;--f:#ff6470;--d:#86d3a0;--q:#8a8991;--tag-ink:#121214;--ret:#b99cf2}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font:14px/1.45 Barlow,system-ui,sans-serif}
+.scr{background:linear-gradient(var(--grid) 1px,transparent 1px) 0 0/24px 24px,linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/24px 24px,var(--bg);min-height:100vh;display:flex;flex-direction:column}
+.mono{font-family:'B612 Mono',monospace}
+.top{height:56px;flex:0 0 auto;background:var(--hdr);display:flex;align-items:center;gap:22px;padding:0 20px;border-bottom:1px solid var(--line)}
+.logo{font:700 21px 'Barlow Condensed';letter-spacing:.04em}.logo::before{content:'\\/ ';color:var(--acc)}
+.nav{display:flex;gap:20px;font:500 17px 'Barlow Condensed';color:var(--hdr-dim)}.nav .on{color:var(--hdr-ink);border-bottom:2px solid var(--acc);padding-bottom:3px}
+.top .r{margin-left:auto;font:13px 'B612 Mono';color:var(--hdr-dim)}
+.body{flex:1;display:flex;gap:16px;padding:16px 24px 24px;min-width:0}
+.pn{background:var(--panel);border:1px solid var(--line);clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px);padding:16px}
+.list{width:460px;flex:0 0 460px;display:flex;flex-direction:column;gap:2px;align-self:flex-start}
+.ph3{font:600 20px 'Barlow Condensed';display:flex;gap:8px;align-items:baseline;margin:0 0 8px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.ph3 small{font:12px 'B612 Mono';color:var(--sub)}
+.it{display:grid;grid-template-columns:52px 1fr auto;gap:2px 12px;align-items:center;padding:8px 10px;min-height:52px}
+.it.on{background:var(--acc-soft)}
+.it b{font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.it .s{grid-column:2/4;font-size:13px;color:var(--dim)}
+.tag{font:700 12px 'B612 Mono';padding:2px 6px;color:var(--tag-ink);clip-path:polygon(6px 0,100% 0,100% 100%,0 100%,0 6px);white-space:nowrap;display:inline-block;min-width:44px;text-align:center}
+.t-d{background:var(--d)}.t-t{background:var(--acc)}.t-n{background:var(--n)}.t-f{background:var(--f)}.t-q{background:var(--q)}
+.t-o{background:transparent;color:var(--sub);box-shadow:inset 0 0 0 1px var(--line2)}
+.det{flex:1;min-width:0;display:flex;flex-direction:column;gap:12px}
+.hdr{display:flex;align-items:flex-start;gap:12px}
+.hdr h1{margin:0;font:600 26px/1.15 'Barlow Condensed';flex:1}.hdr .ref{font:400 20px 'B612 Mono';color:var(--sub);margin-right:6px}
+.sum{font:13px 'B612 Mono';color:var(--sub)}.sum b{color:var(--fg);font-weight:400}
+.seg{display:flex;background:var(--row);width:max-content}
+.seg span{font:600 15px 'Barlow Condensed';padding:6px 16px;color:var(--dim)}.seg .on{background:var(--panel);color:var(--fg);box-shadow:inset 0 -2px 0 var(--acc)}
+.seg .c{font:12px 'B612 Mono';color:var(--sub);margin-left:6px}
+.sec{display:flex;flex-direction:column;gap:12px;min-width:0}
+.h3{display:flex;align-items:baseline;gap:8px;margin:0;font:700 16px 'Barlow Condensed'}
+.h3 .pc{font:400 13px 'B612 Mono'}.h3 .side{margin-left:auto;font:400 13px Barlow;color:var(--sub)}
+.readline{display:flex;gap:16px;flex-wrap:wrap;font:13px 'B612 Mono';color:var(--sub)}.readline b{color:var(--fg);font-weight:400}
+.btn{display:inline-flex;align-items:center;gap:6px;font:600 14px 'Barlow Condensed';padding:5px 12px;border:1px solid var(--line2);background:var(--row);color:var(--fg);white-space:nowrap;clip-path:polygon(0 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%)}
+.btn.g{background:transparent}
+
+/* hatch fills by state (C-10 language: outline + 45deg hatch, colour only for run/need/fail) */
+.h-d{background:repeating-linear-gradient(135deg,var(--line2) 0 1.5px,var(--panel) 1.5px 6px)}
+.h-t{background:repeating-linear-gradient(135deg,var(--acc-soft) 0 1.5px,var(--panel) 1.5px 6px);border-color:var(--acc)!important}
+.h-f{border-color:var(--f)!important}
+.h-q{border-style:dashed!important;border-color:var(--line2)!important}
+
+/* NOW: the current Stages row (copy of gundam.css .mg-stages) */
+.now{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:20px}
+.now .st{position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;padding:8px 10px;border:1.5px solid var(--sub);background:var(--panel)}
+.now .st+.st::before{content:'';position:absolute;left:-21.5px;width:20px;top:50%;border-top:1.5px solid var(--line2)}
+.now .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:14px 'B612 Mono';background:var(--panel);padding:0 2px}
+.now .sv{font:13px 'B612 Mono';color:var(--dim);white-space:nowrap;background:var(--panel);padding:0 2px}
+.ph .now .st{flex-direction:column;align-items:flex-start;gap:2px}
+
+/* A: stage columns, scroll sideways */
+.cols{display:flex;gap:0;overflow-x:auto;padding-bottom:8px}
+.col{flex:0 0 172px;display:flex;flex-direction:column;gap:6px;padding:0 14px;border-left:1px solid var(--line)}
+.col:first-child{border-left:0;padding-left:0}
+.col .ch{display:flex;align-items:center;gap:6px;font:600 15px 'Barlow Condensed';min-height:24px}
+.col .ch .n{margin-left:auto;font:12px 'B612 Mono';color:var(--sub)}
+.job{display:flex;align-items:center;gap:6px;padding:5px 8px;border:1px solid var(--sub);min-width:0;font:12px 'B612 Mono'}
+.job .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--fg)}
+.job .du{color:var(--dim)}
+.job .gl{width:12px;text-align:center}
+.job.s-running .gl{color:var(--acc)}.job.s-failed .gl{color:var(--f)}.job.s-passed .gl{color:var(--d)}.job.s-none .gl{color:var(--sub)}
+.job .al{color:var(--sub);font-size:11px}
+.scrollhint{font:12px 'B612 Mono';color:var(--sub)}
+.ph .col{flex-basis:200px}
+
+/* B: stage strip + open stage */
+.strip{display:flex;gap:0;align-items:stretch;overflow-x:auto;padding-bottom:6px}
+.sg{flex:1 1 0;min-width:62px;display:flex;flex-direction:column;gap:6px;padding:8px 8px 10px;border:1.5px solid var(--sub);position:relative;margin-right:10px}
+.sg:last-child{margin-right:0}
+.sg+.sg::before{content:'';position:absolute;left:-11.5px;width:10px;top:22px;border-top:1.5px solid var(--line2)}
+.sg .sn{font:600 14px 'Barlow Condensed';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:var(--panel);padding:0 2px;width:max-content;max-width:100%}
+.sg .sc{font:12px 'B612 Mono';color:var(--dim);background:var(--panel);padding:0 2px;width:max-content}
+.sg .ticks{display:flex;gap:2px;flex-wrap:wrap}
+.sg .ticks i{width:8px;height:8px;border:1px solid var(--sub);background:var(--panel)}
+.sg .ticks i.p{background:var(--d);border-color:var(--d)}.sg .ticks i.r{background:var(--acc);border-color:var(--acc)}.sg .ticks i.f{background:var(--f);border-color:var(--f)}
+.sg.sel{outline:2px solid var(--ret);outline-offset:2px}
+.open{background:var(--well);padding:12px 14px;display:flex;flex-direction:column;gap:2px}
+.open .oh{display:flex;align-items:baseline;gap:10px;font:700 16px 'Barlow Condensed';margin-bottom:6px}
+.open .oh small{font:12px 'B612 Mono';color:var(--sub);font-weight:400}
+.jr{display:grid;grid-template-columns:52px 1fr auto auto;gap:12px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+.jr:last-child{border-bottom:0}
+.jr .nm{font:13px 'B612 Mono';overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jr .du{font:13px 'B612 Mono';color:var(--dim);text-align:right;min-width:40px}
+.jr .x{font:12px 'B612 Mono';color:var(--sub)}
+.ph .strip{flex-wrap:wrap;gap:16px 10px;overflow:visible}
+.ph .sg{flex:0 0 calc(33.33% - 7px);margin-right:0}
+.ph .sg+.sg::before{display:none}
+
+/* C: grouped job list */
+.gl{display:flex;flex-direction:column}
+.gh{display:grid;grid-template-columns:16px 52px 1fr auto auto;gap:12px;align-items:center;padding:8px 4px;border-bottom:1px solid var(--line);min-height:40px}
+.gh .car{font:13px 'B612 Mono';color:var(--acc)}
+.gh .nm{font:600 16px 'Barlow Condensed'}
+.gh .bar{display:flex;gap:2px;width:120px}
+.gh .bar i{flex:1;height:10px;border:1px solid var(--sub);background:var(--panel)}
+.gh .bar i.p{background:repeating-linear-gradient(135deg,var(--d) 0 1.5px,var(--panel) 1.5px 4px);border-color:var(--d)}
+.gh .bar i.r{background:repeating-linear-gradient(135deg,var(--acc) 0 1.5px,var(--panel) 1.5px 4px);border-color:var(--acc)}
+.gh .bar i.f{background:var(--f);border-color:var(--f)}
+.gh .bar i.q{border-style:dashed}
+.gh .ct{font:13px 'B612 Mono';color:var(--dim);min-width:92px;text-align:right}
+.gh.cl .nm{color:var(--dim)}
+.gj{display:grid;grid-template-columns:16px 52px 1fr auto;gap:12px;align-items:center;padding:6px 4px 6px 4px;border-bottom:1px solid var(--line);background:var(--well)}
+.gj .nm{font:13px 'B612 Mono';overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gj .du{font:13px 'B612 Mono';color:var(--dim)}
+.gj .x{font:12px 'B612 Mono';color:var(--sub);margin-left:8px}
+.ph .gh{grid-template-columns:14px 52px 1fr auto}.ph .gh .bar{display:none}
+.ph .gh .ct{min-width:0}
+
+/* phone frame */
+.ph .top{height:52px;padding:0 14px}
+.ph .body{padding:12px;flex-direction:column}
+.ph .list{display:none}
+.back{font:500 13px Barlow;color:var(--acc)}
+.pbar{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line);background:var(--hdr);}
+.pbar .btn{flex:1;justify-content:center;height:44px;font-size:16px}
+.note{font:12px 'B612 Mono';color:var(--sub)}
+
+/* v3: stylings of B without framed boxes (rule 1). Shared open-stage list: plain rows in the plate. */
+.ostage{display:flex;flex-direction:column}
+.ostage .oh{display:flex;align-items:baseline;gap:10px;font:700 16px 'Barlow Condensed';padding:4px 0 8px;border-bottom:1px solid var(--line)}
+.ostage .oh small{font:12px 'B612 Mono';color:var(--sub);font-weight:400}
+.ostage .jr{padding:7px 0}
+.st-d{color:var(--d)}.st-t{color:var(--acc)}.st-f{color:var(--f)}.st-o{color:var(--sub)}
+
+/* B1 rail: one hairline, a square node per stage, label under */
+.rail{display:grid;grid-template-columns:repeat(11,1fr);position:relative;padding-top:4px}
+.rail .nd{display:flex;flex-direction:column;align-items:center;gap:6px;padding:0 2px 10px;position:relative;min-width:0}
+.rail .nd::before{content:'';position:absolute;top:13px;left:0;right:0;border-top:1.5px solid var(--line2)}
+.rail .nd:first-child::before{left:50%}.rail .nd:last-child::before{right:50%}
+.rail .nd.dn::before{border-top-color:var(--d)}
+.rail .sq{position:relative;z-index:1;width:20px;height:20px;display:grid;place-items:center;font:700 12px 'B612 Mono';background:var(--panel);border:1.5px solid var(--sub);color:var(--sub)}
+.rail .sq.d{background:var(--d);border-color:var(--d);color:var(--tag-ink)}
+.rail .sq.t{border-color:var(--acc);color:var(--acc);background:repeating-linear-gradient(135deg,var(--acc-soft) 0 1.5px,var(--panel) 1.5px 5px)}
+.rail .sq.f{background:var(--f);border-color:var(--f);color:var(--tag-ink)}
+.rail .sq.o{border-style:dashed}
+.rail .lb{font:600 15px 'Barlow Condensed';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.rail .ct{font:12px 'B612 Mono';color:var(--dim)}
+.rail .nd.o .lb{color:var(--dim)}
+.rail .nd.sel{background:var(--acc-soft)}
+.rail .nd.sel::after{content:'';position:absolute;bottom:-8px;left:50%;margin-left:-8px;border:8px solid transparent;border-bottom:0;border-top-color:var(--acc-soft)}
+.ph .rail{grid-template-columns:repeat(4,1fr);row-gap:14px}
+.ph .rail .nd:nth-child(4n+1)::before{left:50%}.ph .rail .nd:nth-child(4n)::before{right:50%}
+
+/* B2 track: one hatched track, a segment per stage sized by job count, a block per job */
+.trk{display:flex;gap:6px;align-items:stretch}
+.trk .seg2{display:flex;flex-direction:column;gap:6px;min-width:0;padding:6px 6px 8px}
+.trk .seg2 .lb{display:flex;align-items:baseline;gap:6px;font:600 14px 'Barlow Condensed';white-space:nowrap;overflow:hidden}
+.trk .seg2 .lb span{overflow:hidden;text-overflow:ellipsis}
+.trk .seg2 .cn{font:11px 'B612 Mono';color:var(--sub)}
+.trk .seg2.o .lb{color:var(--dim)}
+.trk .bl{display:flex;gap:2px;height:14px}
+.trk .bl i{flex:1;min-width:4px;border:1px dashed var(--line2)}
+.trk .bl i.p{background:var(--d);border:1px solid var(--d)}
+.trk .bl i.r{border:1px solid var(--acc);background:repeating-linear-gradient(135deg,var(--acc) 0 1.5px,var(--panel) 1.5px 4px)}
+.trk .bl i.f{background:var(--f);border:1px solid var(--f)}
+.trk .seg2.sel{background:var(--acc-soft)}
+.taxis{display:flex;justify-content:space-between;font:11px 'B612 Mono';color:var(--sub);border-top:1px solid var(--line);padding-top:4px;margin-top:-4px}
+.ph .trk{flex-wrap:wrap;row-gap:8px}
+
+/* B3 segmented: C-04 row-fill track, current stage panel fill with acc underline, meter ticks */
+.sgs{display:flex;background:var(--row);overflow-x:auto}
+.sgs .s{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:5px;padding:8px 8px 9px;border-left:1px solid var(--bg)}
+.sgs .s:first-child{border-left:0}
+.sgs .s .hd{display:flex;align-items:center;gap:4px 6px;min-width:0;flex-wrap:wrap}
+.sgs .s .lb{font:600 14px 'Barlow Condensed';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--dim)}
+.sgs .s .hd small{font:11px 'B612 Mono';color:var(--sub);white-space:nowrap}
+.sgs .s .ln{display:flex;align-items:center;gap:6px;font:11px 'B612 Mono';color:var(--sub)}
+.sgs .s .mt{display:flex;gap:2px;flex:0 0 auto}
+.sgs .s .mt i{width:3px;height:10px;background:var(--line2)}
+.sgs .s .mt i.p{background:var(--d)}.sgs .s .mt i.r{background:var(--acc)}.sgs .s .mt i.f{background:var(--f)}
+.sgs .s.d .lb{color:var(--fg)}
+.sgs .s.sel{background:var(--panel);box-shadow:inset 0 -2px 0 var(--acc)}.sgs .s.sel .lb{color:var(--fg)}
+.ph .sgs{flex-wrap:wrap;background:transparent;gap:2px}
+.ph .sgs .s{flex:0 0 calc(25% - 1.5px);background:var(--row);border-left:0}
+.ph .sgs .s.sel{background:var(--panel)}
+</style>
+<body>
+<div id="app"></div>
+<script>
+const q = new URLSearchParams(location.search)
+const V = q.get('v') || 'A', F = q.get('f') || 'laptop', PH = F === 'phone'
+// real data: main pipeline 3217485956, local/state/mrs.json 2026-12-18 10:08
+const J = [
+ ['ruff','lint','passed','0:34'],['pyright','lint','passed','1:11'],['observability-conventions','lint','passed','0:09'],['migration-downgrades','lint','passed','0:10'],
+ ['role-matrix','lint','passed','0:15'],['deploy-scripts-check','lint','passed','0:18'],['terraform-fmt','lint','passed','0:10'],['tflint','lint','passed','0:11',1],['yamllint','lint','passed','0:10'],
+ ['sonar','validate','running','2:22'],['openapi-spec','validate','passed','0:59'],['terraform-validate','validate','passed','1:49'],
+ ['bandit','security','passed','0:52'],['pip-audit','security','running','0:25'],['trufflehog','security','passed','0:19'],['checkov','security','running','0:02'],
+ ['plan','plan','none'],['apply','apply','none'],['backup-db:int','migrate','none'],['migrate','migrate','none'],['snapshot:int','snapshot','none','',1],
+ ['test','test','none'],['smoke','test','none'],['restore-snapshot:int','restore','none','',1],['rollback:int','restore','none'],['data','data','none'],['save-success-sha:int','release','none'],
+].map(([name,stage,state,duration,allowed]) => ({name,stage,state,duration,allowed:!!allowed}))
+const TAG = { passed:['PASS','d'], failed:['FAIL','f'], running:['RUN','t'], none:['NEXT','o'], skipped:['SKIP','o'], manual:['HOLD','n'] }
+const GLY = { passed:'✓', failed:'✕', running:'●', none:'○' }
+const stages = []; for (const j of J) { let s = stages.find(x => x.name === j.stage); if (!s) stages.push(s = { name: j.stage, jobs: [] }); s.jobs.push(j) }
+const sec = t => { const [m, s] = t.split(':').map(Number); return m * 60 + s }
+const fmt = n => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`
+for (const s of stages) {
+  const c = k => s.jobs.filter(j => j.state === k).length
+  s.p = c('passed'); s.r = c('running'); s.f = c('failed'); s.n = s.jobs.length
+  s.state = s.f ? 'failed' : s.r ? 'running' : s.p === s.n ? 'passed' : 'none'
+  s.dur = s.jobs.filter(j => j.duration).reduce((a, j) => Math.max(a, sec(j.duration)), 0)
+}
+const tag = st => `<span class="tag t-${TAG[st][1]}">${TAG[st][0]}</span>`
+const H = { passed: 'h-d', running: 'h-t', failed: 'h-f', none: 'h-q' }
+const done = J.filter(j => j.state === 'passed').length, run = J.filter(j => j.state === 'running').length
+
+function head() {
+  return `<h3 class="h3"><span>Pipeline</span><span class="pc">#3217485956</span><span class="side">running, started 4 min ago</span></h3>
+  <div class="readline"><span><b>${done}</b>/27 passed</span><span><b>${run}</b> running</span><span><b>11</b> to come</span><span><b>3</b> allowed to fail</span></div>`
+}
+function vNow() { return `<div class="now">${J.map(j => `<div class="st ${H[j.state]}"><span class="nm">${j.name}</span><span class="sv">${TAG[j.state][0]}${!PH && j.duration ? ' ' + j.duration : ''}</span></div>`).join('')}</div>` }
+function vA() {
+  return `<div class="cols">${stages.map(s => `<div class="col"><div class="ch">${tag(s.state)}<span>${s.name}</span><span class="n">${s.p}/${s.n}</span></div>
+    ${s.jobs.map(j => `<div class="job s-${j.state} ${H[j.state]}"><span class="gl">${GLY[j.state]}</span><span class="nm">${j.name}</span>${j.allowed ? '<span class="al">may fail</span>' : ''}<span class="du">${j.duration || ''}</span></div>`).join('')}</div>`).join('')}</div>
+    <div class="scrollhint">11 stages, scroll sideways for the rest</div>`
+}
+function vB() {
+  const sel = stages.find(s => s.state === 'failed') || stages.find(s => s.state === 'running')
+  const ticks = s => s.jobs.map(j => `<i class="${{ passed: 'p', running: 'r', failed: 'f' }[j.state] || ''}"></i>`).join('')
+  return `<div class="strip">${stages.map(s => `<div class="sg ${H[s.state]}${s === sel ? ' sel' : ''}"><span class="sn">${s.name}</span><span class="sc">${s.state === 'none' ? 'next' : `${s.p}/${s.n}`}</span><div class="ticks">${ticks(s)}</div></div>`).join('')}</div>
+  <div class="open"><div class="oh">${sel.name}<small>stage 2 of 11, ${sel.p} of ${sel.n} passed, ${sel.r} running</small></div>
+  ${sel.jobs.map(j => `<div class="jr">${tag(j.state)}<span class="nm">${j.name}</span><span class="x">${j.allowed ? 'may fail' : ''}</span><span class="du">${j.duration || ''}</span></div>`).join('')}</div>
+  <div class="note">Click a stage to open its jobs. The failed or running stage opens first.</div>`
+}
+function vC() {
+  const openSet = new Set(stages.filter(s => s.state === 'running' || s.state === 'failed').map(s => s.name))
+  const bar = s => `<div class="bar">${s.jobs.map(j => `<i class="${{ passed: 'p', running: 'r', failed: 'f' }[j.state] || 'q'}"></i>`).join('')}</div>`
+  const ct = s => s.state === 'none' ? `${s.n} job${s.n > 1 ? 's' : ''}` : `${s.p}/${s.n}${s.dur ? ' ' + fmt(s.dur) : ''}`
+  return `<div class="gl">${stages.map(s => {
+    const o = openSet.has(s.name)
+    return `<div class="gh${o ? '' : ' cl'}"><span class="car">${o ? '▾' : '▸'}</span>${tag(s.state)}<span class="nm">${s.name}</span>${bar(s)}<span class="ct">${ct(s)}</span></div>` +
+      (o ? s.jobs.map(j => `<div class="gj"><span></span>${tag(j.state)}<span class="nm">${j.name}${j.allowed ? '<span class="x">may fail</span>' : ''}</span><span class="du">${j.duration || ''}</span></div>`).join('') : '')
+  }).join('')}</div>`
+}
+
+const SC = { passed:'d', running:'t', failed:'f', none:'o' }
+const selStage = () => stages.find(s => s.state === 'failed') || stages.find(s => s.state === 'running')
+const ctl = s => s.state === 'none' ? 'next' : s.state === 'passed' ? `${s.p}/${s.n} pass` : `${s.p}/${s.n} ${s.state === 'running' ? 'run' : 'fail'}`
+function openStage(sel) {
+  const i = stages.indexOf(sel) + 1
+  return `<div class="ostage"><div class="oh">${sel.name}<small>stage ${i} of ${stages.length}, ${sel.p} of ${sel.n} passed, ${sel.r} running</small></div>
+  ${sel.jobs.map(j => `<div class="jr">${tag(j.state)}<span class="nm">${j.name}</span><span class="x">${j.allowed ? 'may fail' : ''}</span><span class="du">${j.duration || ''}</span></div>`).join('')}</div>`
+}
+function vB1() {
+  const sel = selStage()
+  return `<div class="rail">${stages.map((s, i) => {
+    const line = s.state === 'passed' ? ' dn' : ''
+    return `<div class="nd ${SC[s.state]}${line}${s === sel ? ' sel' : ''}"><span class="sq ${SC[s.state]}">${GLY[s.state]}</span><span class="lb">${s.name}</span><span class="ct">${ctl(s)}</span></div>`
+  }).join('')}</div>${openStage(sel)}`
+}
+function vB2() {
+  const sel = selStage()
+  const bl = s => s.jobs.map(j => `<i class="${{ passed: 'p', running: 'r', failed: 'f' }[j.state] || ''}"></i>`).join('')
+  const w = s => PH ? `flex:${s.n} 1 ${s === stages[0] ? '100%' : '76px'}` : `flex:${s.n} 1 62px`
+  return `<div class="trk">${stages.map(s => `<div class="seg2 ${SC[s.state]}${s === sel ? ' sel' : ''}" style="${w(s)}"><div class="lb"><span>${s.name}</span></div><div class="bl">${bl(s)}</div><span class="cn">${s.state === 'none' ? 'next' : `${s.p}/${s.n}`}</span></div>`).join('')}</div>
+  ${PH ? '' : `<div class="taxis"><span>start 10:08</span><span>now 10:12</span><span>11 jobs to come</span></div>`}${openStage(sel)}`
+}
+function vB3() {
+  const sel = selStage()
+  const mt = s => s.jobs.map(j => `<i class="${{ passed: 'p', running: 'r', failed: 'f' }[j.state] || ''}"></i>`).join('')
+  return `<div class="sgs">${stages.map(s => `<div class="s ${SC[s.state]}${s === sel ? ' sel' : ''}"><span class="lb">${s.name}</span><span class="hd"><span class="mt">${mt(s)}</span><small>${s.state === 'none' ? 'next' : `${s.p}/${s.n}`}</small></span></div>`).join('')}</div>${openStage(sel)}`
+}
+const VIEW = { now: vNow, A: vA, B: vB, C: vC, B1: vB1, B2: vB2, B3: vB3 }[V]
+const LIST = [['RUN','t','main','api, pipeline running'],['PASS','d','main','web, passed yesterday'],['PASS','d','main','mobile, passed'],['PASS','d','main','tui, passed'],['PASS','d','main','shell, passed']]
+const tabs = `<div class="seg"><span>Threads<span class="c">0</span></span><span class="on">Pipeline</span><span>Patterns</span><span>History</span></div>`
+const pipe = `<div class="pn sec">${head()}${VIEW()}</div>`
+document.getElementById('app').innerHTML = PH
+ ? `<div class="scr ph"><div class="top"><span class="logo">CR-0W</span><span class="r">NEED 2   MOV 3</span></div>
+    <div class="body" style="gap:12px"><span class="back">‹ MRs</span>
+    <div class="hdr"><h1><span class="ref">main</span>platform-api</h1>${tag('running')}</div>
+    <div class="sum">main at <b>d844829</b>, pushed 10:08</div>${tabs}${pipe}</div>
+    <div class="pbar"><span class="btn">Open on forge</span></div></div>`
+ : `<div class="scr"><div class="top"><span class="logo">CR-0W</span><div class="nav"><span>Desk</span><span>Inbox</span><span class="on">MRs</span><span>Projects</span><span>Ops</span></div><span class="r">NEED 2   MOV 3</span></div>
+    <div class="body"><div class="pn list"><div class="ph3">Mains<small>9</small></div>${LIST.map(([t, c, b, s], i) => `<div class="it${i ? '' : ' on'}"><span class="tag t-${c}">${t}</span><b>${b}</b><span></span><span class="s">${s}</span></div>`).join('')}</div>
+    <div class="det"><div class="hdr"><h1><span class="ref">main</span>platform-api</h1><span class="btn g">Open on forge</span><span class="btn g">⋯</span></div>
+    <div class="sum">main at <b>d844829</b>, pushed <b>10:08</b>, pipeline <b>#3217485956</b></div>${tabs}${pipe}</div></div></div>`
+</script>
+</body>
