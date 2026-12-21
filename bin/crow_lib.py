@@ -1067,9 +1067,10 @@ RUN_KEEP_ENV = {}
 _RTK_ALIAS = {"cat": ["read"], "head": ["read"], "rg": ["grep", "rg"], "npx tsc": ["tsc"], "npx vitest": ["vitest"]}
 
 
-def sandbox_allow(kind):
-    """The kind's allow rules. Each Bash prefix also appears as `rtk <prefix>`: the RTK hook rewrites commands first."""
-    k = RUN_SANDBOX[kind]
+def sandbox_allow(kind, spec=None):
+    """The kind's allow rules. Each Bash prefix also appears as `rtk <prefix>`: the RTK hook rewrites commands first.
+    spec (kinds.run_spec of a mission kind file, item_490) replaces RUN_SANDBOX[kind]."""
+    k = spec or RUN_SANDBOX[kind]
     bash = list(dict.fromkeys(p for c in k["bash"] for p in (c, *(f"rtk {a}" for a in _RTK_ALIAS.get(c, [c])))))
     # `:*` matches only at a word boundary, so a prefix ending in "/" (a script folder) needs the glob form.
     return list(k["tools"]) + [f"Bash({c}*)" if c.endswith("/") else f"Bash({c}:*)" for c in bash] + \
@@ -1087,14 +1088,15 @@ def _dirs(write_dir):
     return [] if not write_dir else [write_dir] if isinstance(write_dir, (str, os.PathLike)) else list(write_dir)
 
 
-def sandbox_settings(kind, write_dir=None, bash=None, shared=False, guard=None, steer=None):
+def sandbox_settings(kind, write_dir=None, bash=None, shared=False, guard=None, steer=None, spec=None):
     """Claude settings for a sandboxed run of this kind: its allow rules and the shared denials.
     With write_dir (one folder or a list), edits are also allowed under those folders (a mission run's own
     folder, a ritual's output folders). bash adds Bash prefixes for this run only (a ritual's own commands).
     shared (a shared-checkout run) denies the git commands that commit or move the checkout.
     guard (write_roots, rm_roots) adds crow-run-guard as a PreToolUse hook: a free run in bypass mode.
-    steer (a mission folder) adds the PostToolUse hook that shows its owner notes."""
-    allow = sandbox_allow(kind) + [r for d in _dirs(write_dir) for r in write_dir_allow(d)]
+    steer (a mission folder) adds the PostToolUse hook that shows its owner notes.
+    spec: a mission kind's run block (sandbox_allow)."""
+    allow = sandbox_allow(kind, spec) + [r for d in _dirs(write_dir) for r in write_dir_allow(d)]
     allow += [f"Bash({c}:*)" for c in bash or [] if f"Bash({c}:*)" not in allow]
     run = run_deny()
     deny = run + ([r for r in SHARED_DENY if r not in run] if shared else [])
@@ -1118,7 +1120,7 @@ def free_roots(cwd, write_dir=None, home=None):
     return write, list(dict.fromkeys(own))
 
 
-def sandbox_args(kind, state=None, write_dir=None, bash=None, shared=False, guard=None, steer=None):
+def sandbox_args(kind, state=None, write_dir=None, bash=None, shared=False, guard=None, steer=None, spec=None):
     """Claude CLI arguments for a sandboxed run of this kind: --settings with the allowlist and denials, no MCP
     server it does not list. The rules go in files under <state>/run-sandbox/: cdx caps --extra-args at
     CDX_EXTRA_ARGS_MAX characters and the lists are longer. With write_dir, the run may also edit under that
@@ -1128,18 +1130,18 @@ def sandbox_args(kind, state=None, write_dir=None, bash=None, shared=False, guar
     d = Path(state or machine_dir()) / "run-sandbox"
     d.mkdir(parents=True, exist_ok=True)
     dirs = [os.path.realpath(x) for x in _dirs(write_dir)]
-    name = kind + ("-shared" if shared else "") + ("-free" if guard else "") + ("-steer" if steer else "")
+    name = (f"kind-{spec['name']}" if spec else kind) + ("-shared" if shared else "") + ("-free" if guard else "") + ("-steer" if steer else "")
     if dirs or bash or guard or steer:
         roots = [r for g in (guard or ()) for r in [*g, "--"]]
         name += "-" + hashlib.sha256("\0".join(dirs + ["--"] + list(bash or []) + roots + ([os.path.realpath(steer)] if steer else [])).encode()).hexdigest()[:10]
     f = d / f"{name}.json"
-    f.write_text(json.dumps(sandbox_settings(kind, dirs, bash, shared, guard, steer), indent=1) + "\n")
+    f.write_text(json.dumps(sandbox_settings(kind, dirs, bash, shared, guard, steer, spec), indent=1) + "\n")
     args = ["--strict-mcp-config", "--settings", str(f)]
     for x in dirs:
         args += ["--add-dir", x]
-    servers = RUN_SANDBOX[kind]["mcp"]
+    servers = (spec or RUN_SANDBOX[kind])["mcp"]
     if servers:
-        m = d / f"{kind}.mcp.json"
+        m = d / f"{'kind-' + spec['name'] if spec else kind}.mcp.json"
         m.write_text(json.dumps({"mcpServers": {s: MCP_SERVERS[s] for s in servers}}, indent=1) + "\n")
         args += ["--mcp-config", str(m)]
     return args
@@ -1165,7 +1167,7 @@ def model_id(model):
 
 
 def run_flags(kind, provider="claude", model=None, power=None, continue_run=None, env=None, budget=None, state=None,
-              write_dir=None, bash=None, shared=False, guard=None, steer=None):
+              write_dir=None, bash=None, shared=False, guard=None, steer=None, spec=None):
     """cdx run arguments and environment every headless launch carries.
     guard (write_roots, rm_roots, from free_roots) marks a free run: bypass mode, the risky list only.
     steer (a mission folder) shows its owner notes mid-run, on a fresh run only: cdx refuses hooks with --continue-run.
@@ -1177,7 +1179,8 @@ def run_flags(kind, provider="claude", model=None, power=None, continue_run=None
     for this run (Claude only, see sandbox_args). shared marks a shared-checkout run: no commit, and
     SHARED_ENV in its environment for the pre-commit guard.
     A Claude run, fresh or continued, carries the kind's sandbox (sandbox_args) through --extra-args: since
-    cdx 0.26.11 --continue-run accepts a --settings that only sets permissions."""
+    cdx 0.26.11 --continue-run accepts a --settings that only sets permissions.
+    spec (kinds.run_spec of a mission kind) sets the tools, Bash prefixes and MCP servers instead of RUN_SANDBOX."""
     env = os.environ if env is None else env
     k = RUN_KINDS[kind]
     shared = shared_checkout(kind, shared)
@@ -1193,7 +1196,7 @@ def run_flags(kind, provider="claude", model=None, power=None, continue_run=None
     if provider == "claude":  # cdx measures spend from Claude usage; Codex budgets fail as unverifiable without model evidence
         args += ["--budget", f"{budget:g}"]
         extra = shlex.join(sandbox_args(kind, state, write_dir, bash, shared, guard,
-                                         None if continue_run else steer))
+                                         None if continue_run else steer, spec))
         if len(extra) > CDX_EXTRA_ARGS_MAX:
             raise ValueError(f"sandbox args for {kind} exceed cdx's {CDX_EXTRA_ARGS_MAX}-character --extra-args cap")
         args += ["--extra-args", extra]
@@ -1234,15 +1237,19 @@ def prefs_rule(home=None):
     return PREFS_RULE.format(prefs=prefs) + "\n" if os.path.isfile(prefs) else ""
 
 
-def run_brief(kind, text):
+def run_brief(kind, text, spec=None):
     """The prompt a run gets: the brief, the kind's stop-and-report footer (kinds with a call_cap),
     the owner-prefs line (item_422), the starting-more-work rule (item_432) and the agent-message rule
-    (every kind, item_333)."""
+    (every kind, item_333). spec (a mission kind's run block, item_490) puts its preamble in place of the
+    footer, with its call_cap as {cap}."""
     import crow_approval
     import crow_cdx_launch
-    cap = RUN_KINDS.get(kind, {}).get("call_cap")
+    cap = spec.get("call_cap") if spec else RUN_KINDS.get(kind, {}).get("call_cap")
     cap = int(os.environ.get(f"CROW_{kind.upper()}_CALL_CAP") or 0) or cap  # AFK nights raise it
-    footer = RUN_FOOTER.format(cap=cap) if cap else "\n\n---\n"
+    if spec and spec.get("preamble"):
+        footer = "\n\n---\n" + spec["preamble"].replace("{cap}", str(cap)).rstrip("\n") + "\n"
+    else:
+        footer = RUN_FOOTER.format(cap=cap) if cap else "\n\n---\n"
     landing = "" if kind in ("review", "retro") else LANDING_RULE + "\n"  # read-only kinds land nothing
     signal = SIGNAL_RULE.format(bin=os.path.join(_ENGINE_BIN, "crow-signal")) + "\n"
     return (text.rstrip() + footer + landing + signal + prefs_rule() + crow_cdx_launch.RULE + "\n"

@@ -6,7 +6,7 @@ may do, what it must ask, who hands it work, who it reports to and its default m
 message (`from` label, `crow-core:<event>`) never carries it.
 
 Sources: the kinds (which-kind-when.md), the routes (hub-routing.md), the event triage (hub-events.md) and the
-run kinds (`RUN_KINDS` in `bin/crow_lib.py`, mission kind files in `logics/specs/req_037_run_contract/kinds/`).
+run kinds (`RUN_KINDS` in `bin/crow_lib.py`, mission kind files in `share/kinds/` with their `run` block: tools, Bash groups from `share/kind-groups.yaml`, MCP, preamble; `local/kinds/` overrides).
 
 ## Summary
 

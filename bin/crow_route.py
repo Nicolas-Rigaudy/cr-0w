@@ -49,7 +49,7 @@ _REF = re.compile(r"\b(item|task|req)_(\d+)\b", re.IGNORECASE)
 READY = ("ready", "in progress")
 
 # Roles and default models (item_434). Role cards: runbooks/agent-roles.md. Background runs take the model of their
-# dispatch kind (crow_lib.RUN_KINDS); missions the model of their kind file (logics/specs/req_037_run_contract/kinds).
+# dispatch kind (crow_lib.RUN_KINDS); missions the model of their kind file (share/kinds).
 CHIEF, PLANNER, BUILDER, REVIEWER, DESIGNER = "chief of staff", "planner", "builder", "reviewer", "designer"
 ROLE_MODELS = {CHIEF: "opus", PLANNER: "opus", DESIGNER: "opus", REVIEWER: "opus"}
 MISSION_MODELS = {"plan": "opus", "research": "opus", "design": "opus", "review": "opus", "write": "sonnet"}

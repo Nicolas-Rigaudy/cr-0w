@@ -35,6 +35,7 @@ import crow_lib  # noqa: E402
 import crow_receipts  # noqa: E402
 import crow_route  # noqa: E402
 import crow_term  # noqa: E402
+import kinds  # noqa: E402
 
 HOME = Path(crow_lib.data_home())
 ACCOUNT = os.environ.get("CROW_ACCOUNT") or os.environ.get("CROW_SESSION_ACCOUNT") or subprocess.check_output([sys.executable, os.path.join(os.path.dirname(os.path.realpath(__file__)), "crow-accounts"), "default"], text=True).strip()
@@ -783,7 +784,8 @@ def requeue(rec, deadline):
                                         "reset_5h_at": row.get("reset_5h_at_iso"), "reset_in_min": left})
     base += ["--context", ctx, *(["--isolate"] if rec.get("isolated") else []),
              *(["--write-dir", rec["write_dir"]] if rec.get("write_dir") else []),
-             *(["--notes"] if rec.get("notes") else [])]
+             *(["--notes"] if rec.get("notes") else []),
+             *(["--mission-kind", rec["mission_kind"]] if rec.get("mission_kind") else [])]
 
     def fresh(account):
         """A new run from the brief plus the resume note (isolated runs cannot continue a conversation)."""
@@ -2010,6 +2012,15 @@ def dispatch(a):
         elif a.continue_run:  # cdx refuses any permission but the parent's
             a.permission = parent_run(a.continue_run).get("permission") or crow_lib.permission(crow_lib.provider_of(acct))
     provider = crow_lib.provider_of(acct)
+    # item_490: a mission run gets the tools, Bash prefixes, MCP servers and preamble of its kind file.
+    spec = None
+    if getattr(a, "mission_kind", None):
+        try:
+            spec = kinds.run_spec(a.mission_kind)
+        except (kinds.KindError, OSError) as e:
+            dispatch_fail(a, "bad_kind", f"kind file: {e}")
+        if unknown := [s for s in spec["mcp"] if s not in crow_lib.MCP_SERVERS]:
+            dispatch_fail(a, "bad_kind", f"kind {a.mission_kind}: run.mcp: no server config for {', '.join(unknown)}")
     a.write_dir = getattr(a, "write_dir", None)  # callers that build the namespace by hand may omit it
     if a.write_dir:
         a.write_dir = os.path.realpath(a.write_dir)
@@ -2067,7 +2078,7 @@ def dispatch(a):
     footer = not a.continue_run
     if (footer or provider == "codex") and (a.prompt or Path(a.prompt_file).is_file()):
         task = Path(a.prompt_file).read_text() if a.prompt_file else a.prompt
-        task = crow_lib.run_brief(a.kind, task) if footer else task
+        task = crow_lib.run_brief(a.kind, task, spec) if footer else task
         if provider == "codex":
             task = "Read these files first: " + ", ".join(crow_lib.read_first(str(HOME), cwd)) + ".\n\n" + task
         pre = Path(STATE / "dispatch")
@@ -2081,7 +2092,7 @@ def dispatch(a):
     over = {f"CROW_{a.kind.upper()}_TIMEOUT_MIN": str(a.timeout_min)} if a.timeout_min else {}
     flags, env = crow_lib.run_flags(a.kind, provider, a.model, a.power, a.continue_run, env={**os.environ, **over},
                                     budget=a.budget, state=state, write_dir=write_dirs, shared=a.shared, guard=guard,
-                                    steer=steer)
+                                    steer=steer, spec=spec)
     if a.isolate:  # cdx failover could land on a full-login account, which refuses isolation; requeue moves it
         flags = [f for f in flags if f != "--failover"]
         # cdx allowlists toolchains under Path.home(); a crow session's HOME is the cdx profile home, which
@@ -2095,6 +2106,9 @@ def dispatch(a):
            *(["--isolate-workspace"] if a.isolate else [])]
     if a.dry_run:
         print(" ".join(f"{k}={v}" for k, v in env.items()), " ".join(cmd))
+        if spec:  # the sandbox the kind file gave this run
+            print(f"kind {spec['name']}: tools {', '.join(spec['tools'])}; mcp {', '.join(spec['mcp']) or 'none'}; "
+                  f"network {spec['network']}; {len(spec['bash'])} bash prefixes")
         return
     # own scope: under crow-core the cdx worker would stay in the service cgroup and die on a core restart
     out = subprocess.run(crow_term.own_scope(cmd), capture_output=True, text=True,
@@ -2118,6 +2132,8 @@ def dispatch(a):
         "account": acct, "prompt_file": a.prompt_file, "power": a.power, "model": a.model, "permission": a.permission or "",
         "kind": a.kind, "context": a.context,
     }
+    if spec:
+        rec["mission_kind"] = spec["name"]
     if getattr(a, "scope", None):
         rec["scope"] = a.scope
     if a.account and (not a.resumes or parent_run(a.resumes).get("pinned")):  # owner-chosen account: a limit waits for its reset
@@ -2346,6 +2362,8 @@ def main():
                    "a review run then leaves plan mode and keeps the project read only through its allowlist)")
     d.add_argument("--notes", action="store_true", help="with --write-dir, the run may also write in the vault crow "
                    "folder (owner documents go straight there; the shared deny list still applies)")
+    d.add_argument("--mission-kind", metavar="NAME", help="mission kind file (share/kinds/NAME.yaml, local/kinds "
+                   "first) whose run block sets the tools, Bash prefixes, MCP servers and preamble (item_490)")
     d.add_argument("--mission", metavar="ID", help="crow-core mission this run belongs to (the tick finishes it: no notify, no requeue)")
     d.add_argument("--end-state", metavar="E", help="what done looks like: links the run to the mission of its project and "
                    "--logics ref (else this end state), created when missing (crow mission ensure)")
