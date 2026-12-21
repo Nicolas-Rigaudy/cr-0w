@@ -1,6 +1,6 @@
 // Renders mockups/pipeline-board.html (MR Pipeline tab options) to PNGs: now, A, B, C at laptop and phone,
 // plus a side-by-side board per size and 2x zoom crops of each pipeline plate for the contrast check.
-// Usage: node scripts/pipeline-board-mockups.mjs <out-dir>
+// Usage: node scripts/pipeline-board-mockups.mjs <out-dir> [variants, default now,A,B,C]
 import { mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
@@ -10,12 +10,13 @@ const { chromium } = await import('playwright-core')
 const here = path.dirname(fileURLToPath(import.meta.url))
 const src = path.join(here, 'mockups', 'pipeline-board.html')
 const out = process.argv[2]
+const VARS = (process.argv[3] || 'now,A,B,C').split(',')
 if (!out) { console.error('usage: pipeline-board-mockups.mjs <out-dir>'); process.exit(2) }
 mkdirSync(path.join(out, 'zoom'), { recursive: true })
 
 const SIZES = { laptop: { width: 1440, height: 900 }, phone: { width: 390, height: 844 } }
 const browser = await chromium.launch({ headless: true })
-for (const f of Object.keys(SIZES)) for (const v of ['now', 'A', 'B', 'C']) {
+for (const f of Object.keys(SIZES)) for (const v of VARS) {
   const ctx = await browser.newContext({ viewport: SIZES[f], deviceScaleFactor: 1 })
   const page = await ctx.newPage()
   const errors = []
@@ -38,8 +39,11 @@ const IDEA = {
   A: 'A. Stage columns: one column per stage, jobs stacked under it. Scrolls sideways past 4 stages.',
   B: 'B. Stage strip: one box per stage with a tick per job. The running or failed stage opens its jobs below.',
   C: 'C. Grouped list: one row per stage with a job bar. Running and failed stages unfold their jobs.',
+  B1: 'B1. Rail: one line, a square node per stage with its state glyph. The open stage gets a filled column and a notch.',
+  B2: 'B2. Track: one block per job, grouped by stage, segment width follows the job count. Time axis under it.',
+  B3: 'B3. Segmented: stages as one segmented bar with meter ticks. The open stage is the raised segment.',
 }
-for (const v of Object.keys(IDEA)) {
+for (const v of VARS) {
   const ctx = await browser.newContext({ viewport: { width: 1900, height: 900 }, deviceScaleFactor: 1 })
   const page = await ctx.newPage()
   const img = f => `pipeline-${v}-${f}.png`
