@@ -8,10 +8,11 @@
 > Complexity: Medium
 > Theme: workflow
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-21 17:58:46
 
 # AI Context
 - Summary: Code computes, per project and per kind, the last 7 days of work (count, cost, outcome) and a weekly per-kind table (success rate, mean cost, owner corrections). Kinds under a threshold are flagged. The weekly rollup prints the table.
-- Keywords: scorecard, kind, success rate, cost, owner corrections, weekly, rollup, flag, work strip, ops
+- Keywords: scorecard, kind, success rate, cost, owner corrections, weekly, rollup, flag, supervisor, ops
 - Use when: measuring how well each kind of work performs.
 - Skip when: the Nest strip itself (item_497).
 
@@ -25,14 +26,16 @@
   - Owner corrections (owner decision, 21 Dec plan answer): dig answers, answers that change a plan or report after round 1, review-fix rounds, and retro corrections tied to the run. The API answer lists the counted sources per kind.
   - Flag: a kind with at least 3 units in the week and a success rate under 60% or mean rounds over 2 is `needs_work`. Thresholds in `local/policy.yaml` (req_047).
   - Weekly rollup (`weekly` skill) adds one table per kind from this endpoint and names the flagged kinds.
+  - Supervisor (owner decision, 21 Dec, replaces the Nest Work strip): when a kind turns `needs_work`, the supervisor posts one Inbox note naming the kind, the project and why. Once per kind per week.
 - Out:
-  - Nest screens (item_497).
+  - Nest screens (item_497). No per-kind view in Nest.
   - Queue log and the one report (queue flow step 8).
 
 # Acceptance criteria
 - AC1: The endpoint for cr-0w over a past week returns every kind that ran, with counts that match `crow runs` and the mission store for that week (counts and what was counted in the item).
 - AC2: A fixture with a failing kind is flagged (test).
 - AC2b: A fixture with one of each correction source (dig answer, round-2 answer that changes a plan, review-fix round, retro correction) counts four corrections for its kind (test).
+- AC2c: A kind turning `needs_work` makes the supervisor post one Inbox note, not two in the same week (test).
 - AC3: The weekly rollup draft shows the table; merged to main.
 
 # AC Traceability

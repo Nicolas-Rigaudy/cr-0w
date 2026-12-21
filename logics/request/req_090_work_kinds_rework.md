@@ -9,8 +9,8 @@
 > Reminder: Update status/understanding/confidence and linked backlog/task references when you edit this doc.
 
 # AI Context
-- Summary: Rework how runs, sessions and missions are typed. One kind file per kind holds tools, bash rules, MCP, network, model, budget and preamble. Research runs get web search. Budget follows preflight depth. Nest shows one row per mission with its kind, a Steer box, and a Work strip per project. A kind scorecard flags the kinds that need work.
-- Keywords: mission kind, run kind, RUN_SANDBOX, kind yaml, research, web search, budget, depth, nest desk, mission row, steer, work strip, scorecard
+- Summary: Rework how runs, sessions and missions are typed. One kind file per kind holds tools, bash rules, MCP, network, model, budget and preamble. Research runs get web search. Budget follows preflight depth. Nest shows one row per mission with its kind and lets the owner talk to a running mission. A kind scorecard flags the kinds that need work; the supervisor tells the owner.
+- Keywords: mission kind, run kind, RUN_SANDBOX, kind yaml, research, web search, budget, depth, nest desk, mission row, steer, scorecard
 - Use when: changing what tools, model or budget a run gets, how Nest lists missions, or how work is reported per kind.
 - Skip when: the queue file, matcher and land stage (queue flow steps 3 to 8, other requests).
 
@@ -20,7 +20,7 @@
 3. Budget from depth. Research is capped at 5 USD whatever its preflight depth. Depth quick, standard and thorough set 2, 5 and 15 USD. The Start card can override.
 4. One Nest row per mission. Desk lists a mission and its run as two rows, neither with the kind. One row per mission: kind badge, round, cost so far, runs as attempts inside the row. Sessions keep their own row with a live badge.
 5. Steer. A running mission reads the owner's answers only at round boundaries. `crow steer <mission> "text"` and a Steer box append a note the mission reads at its next round.
-6. See and improve. A Work strip per project (last 7 days by kind, cost, outcome) and one weekly table per kind (success rate, mean cost, owner corrections). Kinds below the line are flagged.
+6. See and improve. One weekly table per kind (success rate, mean cost, owner corrections). Kinds below the line are flagged and the supervisor posts an Inbox note. No Work strip in Nest (owner, 21 Dec).
 
 # Context
 - Source: vault `CR-0W/Research/2026-12-18 Queue flow research.md`, section "Runs, sessions, missions and kinds", points 1 to 6. This request is queue flow migration step 2 plus the Nest and reporting parts of the same section.
@@ -35,7 +35,7 @@
 - AC3: A research mission's budget matches its preflight depth.
 - AC4: Nest Desk shows one row per mission with its kind, round and cost; its runs are attempts inside the row.
 - AC5: The owner can steer a running mission from the CLI and from Nest; the next round reads the note.
-- AC6: Each project shows its last 7 days of work by kind; the weekly rollup has a per-kind table with flagged kinds.
+- AC6: The weekly rollup has a per-kind table with flagged kinds; a flagged kind reaches the Inbox through the supervisor.
 
 # Definition of Ready (DoR)
 - [x] Problem statement is explicit and user impact is clear.
