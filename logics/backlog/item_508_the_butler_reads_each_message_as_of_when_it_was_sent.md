@@ -63,4 +63,5 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-22T14:35:03.142950+00:00 | cdx | 0075460a9bfd44589c1b4b9a56d58cfa | item-508 butler reads messages as of when sent | running |  |  |
+| 2026-12-22T14:59:39.892390+00:00 | cdx | 0075460a9bfd44589c1b4b9a56d58cfa | item-508 butler reads messages as of when sent | succeeded |  |  |
+
