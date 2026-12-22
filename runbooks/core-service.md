@@ -53,6 +53,7 @@
 ## Butler messages and Stop
 - An owner message never waits for the running turn (`internal/butler/steer.go`). During an owner turn it goes to claude's stdin at once, with a `background_tasks` control request: the command claude waits on goes on in the background, and claude reads the message there. During a core turn it cuts the turn, which runs again after the answer.
 - Stop: the button in the chat, Escape in the message box, `/stop`, or `POST /api/butler/<conv>/interrupt`. A process that has not stopped after 10 s (`CutWait`) is ended; its session resumes on the next message.
+- Unread owner messages live in `<conv dir>/unread.json` (`internal/butler/unread.go`), written before each send. A core start sends them again in order (`Resume`), minus those the claude session file shows as read (`sessionRead`). Clear moves them to the new chat, except a bare `stop` or `/stop`. Only the core holding `unread.lock` keeps the file. A message claude read before the restart is not sent again, even without an answer.
 - The butler's shell commands move to the background after 15 s (`butlerShellEnv`). Their end opens a turn by itself.
 - Progress of a message: `command_lifecycle` events (`queued`, `started`, `completed`) under the uuid core gave it.
 - After a claude update, check `background_tasks` and `command_lifecycle` still answer: send a message during a 25 s command and time the reply.

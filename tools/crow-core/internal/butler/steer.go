@@ -35,6 +35,8 @@ type written struct {
 	uuid string
 	t    turn
 	lead bool // opens a turn; the others join the running one
+
+	begun bool // claude replies to it without having reported the read
 }
 
 // newUUID is a random v4 UUID: claude reports a message's progress under it.
@@ -51,8 +53,8 @@ func (m *Manager) write(c *conv, t turn, lead bool) error {
 	if t.again {
 		text = "(sent again: the owner's message cut this turn. Do not repeat what you already did.)\n" + text
 	}
-	if t.sent != nil {
-		text = c.asOfLine(t.sent, m.o.Now()) + text // after the surface tag, which readers expect first
+	if t.sent != nil && t.late != onTime {
+		text = c.asOfLine(t.sent, t.late, m.o.Now()) + text // after the surface tag, which readers expect first
 	}
 	if tag := t.surface; tag != "" {
 		if t.view != "" {
@@ -71,10 +73,13 @@ func (m *Manager) write(c *conv, t turn, lead bool) error {
 	w := written{uuid: newUUID(), t: t, lead: lead}
 	line, _ := json.Marshal(map[string]any{"type": "user", "uuid": w.uuid,
 		"message": map[string]any{"role": "user", "content": text}})
+	c.proc.unread = append(c.proc.unread, w)
+	c.sending = nil
+	m.saveUnread(c) // before the write: a crash in between sends it again
 	if _, err := c.proc.stdin.Write(append(line, '\n')); err != nil {
+		c.proc.unread = c.proc.unread[:len(c.proc.unread)-1]
 		return err
 	}
-	c.proc.unread = append(c.proc.unread, w)
 	return nil
 }
 
@@ -195,6 +200,7 @@ func (m *Manager) interrupt(c *conv, why cut) {
 		c.requeueUnread(p)
 		c.stop()
 		m.finish(c, m.o.Now(), why, true)
+		m.saveUnread(c)
 	})
 }
 

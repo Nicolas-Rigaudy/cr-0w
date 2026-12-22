@@ -58,6 +58,9 @@ func serve(env mission.Env, cfg config.Config, stdout io.Writer) error {
 		log.Printf("butler disabled: %v", err)
 	} else {
 		defer bm.Close()
+		if err := bm.Resume(); err != nil { // the owner messages unread at the last stop
+			log.Printf("butler unread messages: %v", err)
+		}
 	}
 	token, err := api.EnsureToken(stateDir)
 	if err != nil {

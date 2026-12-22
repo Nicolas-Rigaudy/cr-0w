@@ -7,6 +7,7 @@ package main
 // session's (user, project and local settings, item_421) plus the core tools and its notes.
 
 import (
+	"bytes"
 	"crypto/sha256"
 	_ "embed"
 	"encoding/hex"
@@ -128,7 +129,34 @@ func butlerManager(cfg config.Config, actionLog string) (*butler.Manager, error)
 		threads = filepath.Join(notes, "Open Threads.md")
 	}
 	return butler.New(butler.Options{Dir: state, Launch: launch, Pick: butlerPick(cfg.Engine), LoginHint: hint, Gen: butlerGen, Threads: threads,
-		OwnerFirst: true, Mode: butler.OwnerMode, Acted: actedLog(actionLog)}), nil
+		OwnerFirst: true, Mode: butler.OwnerMode, Acted: actedLog(actionLog), Delivered: sessionRead(profiles)}), nil
+}
+
+// sessionRead finds which message uuids claude's session files show as read. claude writes a
+// message's uuid there when it reads it; an "enqueue" line is only its arrival.
+func sessionRead(profiles string) func(account, session string, uuids []string) map[string]bool {
+	return func(account, session string, uuids []string) map[string]bool {
+		read := map[string]bool{}
+		paths, _ := filepath.Glob(filepath.Join(profiles, account, "claude-home", ".claude", "projects", "*", session+".jsonl"))
+		for _, p := range paths {
+			b, err := os.ReadFile(p)
+			if err != nil {
+				log.Printf("butler session %s: %v", session, err)
+				continue
+			}
+			for _, line := range bytes.Split(b, []byte("\n")) {
+				if bytes.Contains(line, []byte(`"operation":"enqueue"`)) {
+					continue
+				}
+				for _, u := range uuids {
+					if bytes.Contains(line, []byte(u)) {
+						read[u] = true
+					}
+				}
+			}
+		}
+		return read
+	}
 }
 
 // actedLog records a call run on the owner's order in the core action log with the

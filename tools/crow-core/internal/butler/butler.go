@@ -147,6 +147,8 @@ type Options struct {
 	OwnerFirst bool
 	// CutWait is how long an interrupted turn may take to end (default CutWait).
 	CutWait time.Duration
+	// Delivered reports which messages claude's own record of a session shows as read (Resume).
+	Delivered func(account, session string, uuids []string) map[string]bool
 	// Name is the agent named in transcript notes (default "butler").
 	Name string
 }
@@ -159,6 +161,7 @@ type Manager struct {
 	o     Options
 	mu    sync.Mutex
 	convs map[string]*conv
+	lock  *os.File // held by the manager that keeps unread.json (Resume)
 }
 
 // New returns a manager.
@@ -216,17 +219,23 @@ type conv struct {
 	resets   map[string]time.Time // reset time a limit result named, by account
 	reset    time.Time            // reset time of the current turn's limit result
 	joined   []turn               // owner messages read during the running turn, after last
+
+	sending    *turn  // out of the queue, its process not started yet
+	unreadDisk []byte // unread.json as last written
+	closed     bool   // Close ran: unread.json stays for the next core
 }
 
 type turn struct {
 	text, surface, view string
+	seq                 int   // its message in the transcript
 	wrap                bool  // core wrap turn: the session ends after it
-	sent                *asOf // set on an owner turn sent while another ran (item_508)
+	sent                *asOf // set on an owner turn (item_508)
+	late                late  // why claude reads it after it was sent; the timing line says so
 	again               bool  // a core turn the owner's message cut, sent again
 	tries               int   // times its process died before reading it
 }
 
-// asOf is what the owner had read when they sent a queued message.
+// asOf is what the owner had read when they sent a message.
 type asOf struct {
 	at      time.Time
 	seq     int    // the message's own seq: replies past it came later
@@ -251,7 +260,7 @@ func (c *conv) asOf(msg Msg, at time.Time) *asOf {
 
 // asOfLine tells the model when a queued message was sent and what the owner had read by then.
 // c.mu is held.
-func (c *conv) asOfLine(a *asOf, now time.Time) string {
+func (c *conv) asOfLine(a *asOf, why late, now time.Time) string {
 	n := 0
 	for i := len(c.msgs) - 1; i >= 0 && c.msgs[i].Seq > a.seq; i-- {
 		if c.msgs[i].Role == "crow" {
@@ -264,7 +273,17 @@ func (c *conv) asOfLine(a *asOf, now time.Time) string {
 	} else if n > 1 {
 		when = fmt.Sprintf("before your last %d replies finished", n)
 	}
-	line := fmt.Sprintf("(sent %s, %s", a.at.Format(time.TimeOnly), when)
+	switch why {
+	case lateRestart:
+		when = "before the core restarted"
+	case lateNewChat:
+		when = "before the owner cleared the chat"
+	}
+	layout := time.TimeOnly
+	if a.at.Format(time.DateOnly) != now.Format(time.DateOnly) {
+		layout = time.DateTime
+	}
+	line := fmt.Sprintf("(sent %s, %s", a.at.Format(layout), when)
 	if n > 0 || now.Sub(a.at) >= time.Second {
 		line += "; delivered " + now.Format(time.TimeOnly)
 	}
@@ -354,7 +373,8 @@ func (c *conv) view(after int) View {
 
 // Clear starts the conversation over: it stops the process, drops queued turns and
 // forgets the session, so the next turn runs on a fresh one with no seed. The transcript
-// stays on disk with a clear marker; views only show what follows it.
+// stays on disk with a clear marker; views only show what follows it. The owner messages
+// claude had not read open the new chat, a stop order aside (item_539).
 func (m *Manager) Clear(id string) (View, error) {
 	c, err := m.get(id)
 	if err != nil {
@@ -362,6 +382,11 @@ func (m *Manager) Clear(id string) (View, error) {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	defer m.saveUnread(c)
+	unread := c.unreadOwner()
+	if c.proc != nil && len(unread) > 0 {
+		_ = c.proc.cmd.Process.Kill() // on a closed stdin claude would still answer them, in the old session
+	}
 	c.stop()
 	if c.timer != nil {
 		c.timer.Stop()
@@ -372,7 +397,8 @@ func (m *Manager) Clear(id string) (View, error) {
 	c.meta.SessionID = ""
 	c.meta.Ctx = 0
 	c.saveMeta()
-	c.add(Msg{TS: m.o.Now().Format(time.RFC3339), Role: "clear"})
+	c.queue = c.carry(unread, Msg{TS: m.o.Now().Format(time.RFC3339), Role: "clear"})
+	_ = m.sendQueue(c) // a failure is a note, and the messages stay queued
 	return c.view(0), nil
 }
 
@@ -414,14 +440,21 @@ func (m *Manager) Say(id, text, surface, view string) (Msg, error) {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	defer m.saveUnread(c)
 	now := m.o.Now()
 	msg := c.add(Msg{TS: now.Format(time.RFC3339), Role: "you", Text: text, Surface: surface, Account: c.want})
-	t := turn{text: text, surface: surface, view: oneLine(view, 200)}
+	t := turn{text: text, surface: surface, view: oneLine(view, 200), seq: msg.Seq}
+	if t.owner() {
+		t.sent = c.asOf(msg, now)
+	}
 	if c.busy {
-		if t.owner() {
-			t.sent = c.asOf(msg, now)
-		}
+		t.late = lateBusy
 		m.sayBusy(c, t)
+		return msg, nil
+	}
+	if n := c.owners(); n > 0 { // unread messages wait for a process: they go first
+		c.queue = slices.Insert(c.queue, n, t)
+		_ = m.sendQueue(c)
 		return msg, nil
 	}
 	if err := m.send(c, t); err != nil {
@@ -433,6 +466,9 @@ func (m *Manager) Say(id, text, surface, view string) (Msg, error) {
 
 // send writes one turn to the process, starting it first when needed. c.mu is held.
 func (m *Manager) send(c *conv, t turn) error {
+	c.sending = &t
+	defer func() { c.sending = nil }()
+	m.saveUnread(c)
 	if c.proc == nil {
 		if err := m.start(c); err != nil {
 			return err
@@ -454,36 +490,28 @@ func (m *Manager) send(c *conv, t turn) error {
 	return nil
 }
 
-// seedText replays the last turns into a fresh session.
+// seedText replays the last turns into a fresh session, without the messages still to be sent.
+// c.mu is held.
 func (c *conv) seedText() string {
-	var b strings.Builder
-	n := 0
-	for i := len(c.msgs) - 2; i >= 0 && n < 10; i-- { // the last message is the one being sent
-		if c.msgs[i].Role == "clear" {
-			break
-		}
-		if r := c.msgs[i].Role; r == "you" || r == "crow" {
-			n++
+	wait := map[int]bool{}
+	for _, t := range c.queue {
+		wait[t.seq] = true
+	}
+	if c.sending != nil {
+		wait[c.sending.seq] = true
+	}
+	var lines []string
+	for i := len(c.msgs) - 1; i >= 0 && len(lines) < 10 && c.msgs[i].Role != "clear"; i-- {
+		who := map[string]string{"you": "owner", "crow": "you"}[c.msgs[i].Role]
+		if who != "" && !wait[c.msgs[i].Seq] {
+			lines = append(lines, who+": "+oneLine(c.msgs[i].Text, 400)+"\n")
 		}
 	}
-	if n == 0 {
+	if len(lines) == 0 {
 		return ""
 	}
-	b.WriteString("[earlier in this conversation, for context only]\n")
-	start := len(c.msgs) - 1
-	for n > 0 && start > 0 {
-		start--
-		if r := c.msgs[start].Role; r == "you" || r == "crow" {
-			n--
-		}
-	}
-	for _, msg := range c.msgs[start : len(c.msgs)-1] {
-		if msg.Role == "you" || msg.Role == "crow" {
-			fmt.Fprintf(&b, "%s: %s\n", map[string]string{"you": "owner", "crow": "you"}[msg.Role], oneLine(msg.Text, 400))
-		}
-	}
-	b.WriteString("[now]\n")
-	return b.String()
+	slices.Reverse(lines)
+	return "[earlier in this conversation, for context only]\n" + strings.Join(lines, "") + "[now]\n"
 }
 
 func (m *Manager) start(c *conv) error {
@@ -558,6 +586,7 @@ func (m *Manager) read(c *conv, p *proc, stdout io.Reader) {
 		c.mu.Lock()
 		if c.proc == p {
 			m.handle(c, ev)
+			m.saveUnread(c)
 		}
 		c.mu.Unlock()
 	}
@@ -580,6 +609,7 @@ func (m *Manager) read(c *conv, p *proc, stdout io.Reader) {
 		c.wrapping, c.joined = false, nil
 		c.requeueUnread(p)
 		m.next(c, m.o.Now())
+		m.saveUnread(c)
 	}
 }
 
@@ -632,6 +662,9 @@ func (m *Manager) handle(c *conv, ev event) {
 		if c.timer != nil {
 			c.timer.Stop()
 		}
+	}
+	if p := c.proc; !p.reports && len(p.unread) > 0 && ev.Parent == "" && (ev.Type == "stream_event" || ev.Type == "assistant") {
+		p.unread[0].begun = true // this claude does not say what it read: its reply does
 	}
 	switch ev.Type {
 	case "command_lifecycle":
@@ -1079,8 +1112,12 @@ func (m *Manager) Close() {
 	defer m.mu.Unlock()
 	for _, c := range m.convs {
 		c.mu.Lock()
+		c.closed = true
 		c.stop()
 		c.mu.Unlock()
+	}
+	if m.lock != nil {
+		m.lock.Close()
 	}
 }
 
