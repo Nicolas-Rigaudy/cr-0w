@@ -4,7 +4,7 @@ import importlib.util
 import json
 import os
 import subprocess
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from conftest import BIN
@@ -185,7 +185,7 @@ def test_branch_merged_on_local_main_not_pushed_still_counts(repo):
 
 def ended_run(cwd, monkeypatch, n):
     """A run of n commits made an hour ago: (start, commits, ended_at)."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     for k in ("GIT_AUTHOR_DATE", "GIT_COMMITTER_DATE"):
         monkeypatch.setenv(k, (now - timedelta(hours=1)).isoformat(timespec="seconds"))
     start, commits = run_on(cwd, n)
