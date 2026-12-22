@@ -1,10 +1,10 @@
 ## item_522_cost_baseline_per_item_and_dollars_per_quota_point - Cost baseline per item and dollars per quota point
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 90%
 > Confidence: 80%
-> Progress: 0%
+> Progress: 90%
 > Complexity: Medium
 > Theme: workflow
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -54,9 +54,18 @@
 - Source: vault `CR-0W/Research/2026-12-18 Queue flow research.md`. Read the sections that cover this part before building.
 - It has to run early: it is the figure the last switch is compared with.
 
+- 2026-12-22: built on branch `mission/night-522`. Not merged. Stays open until its commits are on main.
+- `crow item-cost items|quota|log|install` (`bin/crow-item-cost`, runbooks/cost-audit.md). Landed = the commit on main that sets the doc to Done.
+- AC1, last 7 days of real data: 58 items with a trace, $259.66, $4.48 each, driver $133.95 (52%). 7 more items left no trace. $74.74 of the same sessions belongs to no single item.
+- AC2, last 14 days of real data: the three accounts in use each have a figure. 5h point $0.21 to $0.27 (27 to 65 samples), weekly point $1.88 to $2.41 (28 to 61 samples). `crow item-cost quota` prints them by account.
+- AC3, `log --days 14` in a scratch home: 98 rows, landing dates 2026-12-09 to 2026-12-22. Left: the same backfill on the live state, then the daily routine.
+- After landing, from the main checkout: `bin/crow item-cost log --days 14`, then `bin/crow item-cost install`.
+
 # Dependencies
 - (none)
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-22T16:58:55.369151+00:00 | cdx | 79a11a1af63048be86121a7285594e08 | night-522 | running |  |  |
+
