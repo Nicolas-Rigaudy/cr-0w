@@ -1,10 +1,10 @@
 ## item_494_core_serves_one_unit_per_mission - Core serves one work unit per mission with kind, round, cost and attempts
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 95%
 > Confidence: 90%
-> Progress: 90%
+> Progress: 100%
 > Complexity: Medium
 > Theme: workflow
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -57,7 +57,7 @@
 - Before designing the fields, read the current work state answer from core on the tailnet and the Desk joins.
 
 # Progress
-- Built on branch `item-494-unit-per-mission`. Not on main yet: land that branch, do not rebuild it.
+- Built on branch `item-494-unit-per-mission`. On main since 2026-12-22.
 - The mission or dispatch kind is served as `work_kind`. `kind` keeps the unit type (mission, run, session...).
 - `attempts` lists every run of the mission of the last 30 days, oldest first. `cost_usd` sums the runs with a known cost; a live run has none yet.
 - A listed attempt keeps its row state and its Push, Land and Open MR actions.
@@ -66,6 +66,9 @@
 - Nest: `workOf` (`tools/nest/src/data/work.ts`) turns the attempts back into run rows, so screens stay as they are. item_497 removes that step.
 - Open: item_491 is not landed. The dispatch kind is read from the ledger's current `kind`.
 - AC1: done, `TestMissionIsOneUnit`. AC2: done, `TestEveryUnitHasItsKind`. AC3: contract test passes; the merge is left.
+
+# Landed
+- On main since 2026-12-22: 4a04d617.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
