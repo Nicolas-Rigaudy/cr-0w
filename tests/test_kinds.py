@@ -16,8 +16,11 @@ import crow_lib
 import kinds
 
 SHIPPED = sorted(p.stem for p in (REPO / "share" / "kinds").glob("*.yaml"))
-MAPPED = {"research": "review", "write": "review", "review": "review", "build": "task", "design": "task",
-          "plan": "task", "repair": "task", "review-fix": "task"}
+MAPPED = {"research": "review", "write": "review", "review": "review", "build": "build", "design": "build",
+          "plan": "build", "repair": "build", "review-fix": "build", "retro": "retro", "oneshot": "oneshot",
+          "ritual": "ritual"}
+# What each old `crow dispatch --kind` gave before the lists moved to the kind files (item_491).
+BEFORE = json.loads((FIXTURES / "dispatch_kinds.json").read_text())
 
 
 def _resolve(name, engine="/ENGINE"):
@@ -36,9 +39,9 @@ def test_every_shipped_kind_matches_the_shared_fixture():
 
 @pytest.mark.parametrize("name", SHIPPED)
 def test_kind_keeps_the_sandbox_of_its_crow_runs_kind(name):
-    """Moving the lists into the kind files changes no run's rights (RUN_SANDBOX goes in item_491)."""
-    run = kinds.run_spec(name)
-    box = crow_lib.RUN_SANDBOX[MAPPED[name]]
+    """Moving the lists into the kind files changed no run's rights."""
+    run = _resolve(name)
+    box = BEFORE[{"build": "task"}.get(MAPPED[name], MAPPED[name])]
     assert (run["tools"], run["bash"], run["mcp"]) == (box["tools"], box["bash"], box["mcp"])
 
 
@@ -88,7 +91,7 @@ def test_research_brief_gets_the_short_preamble(monkeypatch):
 
 def test_build_brief_keeps_the_budget_line(monkeypatch):
     monkeypatch.delenv("CROW_TASK_CALL_CAP", raising=False)
-    brief = crow_lib.run_brief("task", "Fix X.", kinds.run_spec("build"))
+    brief = crow_lib.run_brief("build", "Fix X.", kinds.run_spec("build"))
     assert "If 60 tool calls pass without a confirmed cause" in brief
     assert brief.count("Run budget") == 1
 
@@ -125,7 +128,7 @@ def cr(tmp_path, monkeypatch):
 
 
 def _args(**kw):
-    base = {"project": "repo", "label": "t", "prompt": "go", "prompt_file": None, "kind": "task", "power": None,
+    base = {"project": "repo", "label": "t", "prompt": "go", "prompt_file": None, "kind": "build", "power": None,
             "model": None, "budget": None, "context": "day", "dry_run": True, "permission": None, "force": False,
             "logics": None, "resumes": None, "cwd": None, "account": None, "isolate": False, "continue_run": None,
             "write_dir": None, "mission": None, "end_state": None, "timeout_min": None, "json": False,
@@ -158,6 +161,71 @@ def test_dry_run_refuses_an_mcp_server_without_config(cr, tmp_path, monkeypatch)
     (tmp_path / "local" / "kinds").mkdir()
     src = (REPO / "share" / "kinds" / "research.yaml").read_text().replace("mcp: []", "mcp: [nowhere]")
     (tmp_path / "local" / "kinds" / "research.yaml").write_text(src)
-    monkeypatch.setattr(cr.kinds, "kind_dirs", lambda home=None: [str(tmp_path / "local" / "kinds")])
+    monkeypatch.setattr(cr.kinds, "kind_dirs", lambda home=None: [str(tmp_path / "local" / "kinds"), str(REPO / "share" / "kinds")])
     with pytest.raises(SystemExit, match=r"run\.mcp: no server config for nowhere"):
         cr.dispatch(_args(kind="review", mission_kind="research"))
+
+
+@pytest.mark.parametrize("old", sorted(BEFORE))
+def test_old_kind_names_keep_their_settings(old):
+    """item_491 AC2: same tools, model, effort, budget and caps as before the kind files."""
+    kind, profile = crow_lib.canonical_kind(old)
+    got, want = kinds.dispatch_settings(kind, profile), BEFORE[old]
+    for k in ("model", "effort", "budget_usd", "time_min", "call_cap"):
+        assert got[k] == want[k], k
+    run = _resolve(kind)
+    for k in ("tools", "bash", "mcp", "isolate", "checkout"):
+        assert run[k] == want[k], k
+    assert (kind in crow_lib.FREE_KINDS) == want["free"]
+
+
+@pytest.mark.parametrize("old,new", [("task", "build"), ("mech", "build --profile mech")])
+def test_an_old_kind_name_hints_once_and_runs(cr, capsys, monkeypatch, old, new):
+    """AC3; a queued launch re-run by the drain already said it."""
+    cr.dispatch(_args(kind=old))
+    r = capsys.readouterr()
+    assert r.err.count(f"crow: kind '{old}' is now '{new}'") == 1
+    assert "is now" not in r.out and "/build-free-" in r.out
+    monkeypatch.setenv("CROW_LAUNCH_QUEUED", "q1")
+    cr.dispatch(_args(kind=old))
+    assert "is now" not in capsys.readouterr().err
+
+
+def test_new_kind_names_print_no_hint(cr, capsys):
+    cr.dispatch(_args(kind="build", profile="mech"))
+    r = capsys.readouterr()
+    assert "is now" not in r.err and "claude-sonnet" in r.out
+
+
+def test_an_unknown_profile_is_refused(cr):
+    with pytest.raises(SystemExit, match=r"unknown profile 'nope' \(valid: mech\)"):
+        cr.dispatch(_args(kind="build", profile="nope"))
+
+
+def test_a_restarted_run_keeps_its_kind_and_profile(cr):
+    assert cr.kind_args({"kind": "build", "profile": "mech"}) == ["--kind", "build", "--profile", "mech"]
+    assert cr.kind_args({"kind": "mech"}) == ["--kind", "build", "--profile", "mech"]  # rows from before the rename
+    assert cr.kind_args({"kind": "task"}) == cr.kind_args({}) == ["--kind", "build"]
+    assert cr.kind_args({"kind": "ritual"}) == ["--kind", "ritual"]
+
+
+@pytest.mark.parametrize("change,field", [
+    ({"mech": {"model": "gpt"}}, "profiles.mech.model"), ({"mech": {"effort": "max"}}, "profiles.mech.effort"),
+    ({"mech": {"budget_usd": 0}}, "profiles.mech.budget_usd"), ({"mech": {"tools": ["Bash"]}}, "profiles.mech.tools"),
+    ({"mech": 3}, "profiles.mech")])
+def test_a_malformed_profile_names_the_field(change, field):
+    with pytest.raises(kinds.KindError, match=field.replace(".", r"\.")):
+        kinds.check_profiles(change)
+
+
+def test_mech_reads_its_own_overrides_and_build_the_old_names():
+    env = {"CROW_TASK_BUDGET": "9", "CROW_MECH_BUDGET": "4"}
+
+    def budget(kind, profile=None):
+        flags, _ = crow_lib.run_flags(kind, "claude", env=env, profile=profile)
+        return flags[flags.index("--budget") + 1]
+
+    assert budget("build") == budget("task") == "9"
+    assert budget("build", profile="mech") == budget("mech") == "4"
+    env["CROW_BUILD_BUDGET"] = "11"
+    assert budget("task") == "11"

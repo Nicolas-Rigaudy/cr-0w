@@ -71,8 +71,8 @@ def test_crow_signal_appends_a_line(tmp_path):
 
 
 def test_every_kind_allows_crow_signal_and_brief_explains_it():
-    for kind, box in crow_lib.RUN_SANDBOX.items():
-        assert "bin/crow-signal" in box["bash"], kind
+    for kind in crow_lib.DISPATCH_KINDS:
+        assert "bin/crow-signal" in crow_lib.kind_settings(kind)["run"]["bash"], kind
     brief = crow_lib.run_brief("task", "do it")
     assert "/crow-signal <level>" in brief and "question" in brief and "{bin}" not in brief
 

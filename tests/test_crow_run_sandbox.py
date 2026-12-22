@@ -12,9 +12,9 @@ import crow_lib
 
 
 def test_every_dispatch_kind_has_an_allowlist():
-    for kind in ("review", "task", "retro", "oneshot"):
-        assert kind in crow_lib.RUN_SANDBOX
-        assert crow_lib.RUN_SANDBOX[kind]["mcp"] == []
+    for kind in crow_lib.DISPATCH_KINDS:
+        assert crow_lib.sandbox_allow(kind)
+        assert crow_lib.kind_settings(kind)["run"]["mcp"] == []
 
 
 def test_bash_rules_get_an_rtk_twin():
@@ -52,15 +52,15 @@ def test_sandbox_args_write_a_settings_file(tmp_path):
 
 def test_listed_mcp_server_is_passed(monkeypatch, tmp_path):
     import json
-    monkeypatch.setitem(crow_lib.RUN_SANDBOX, "retro", {**crow_lib.RUN_SANDBOX["retro"], "mcp": ["echo"]})
+    spec = {**crow_lib.kind_settings("retro")["run"], "mcp": ["echo"], "name": "retro"}
     monkeypatch.setattr(crow_lib, "MCP_SERVERS", {"echo": {"command": "echo"}})
-    args = crow_lib.sandbox_args("retro", tmp_path)
+    args = crow_lib.sandbox_args("retro", tmp_path, spec=spec)
     assert "mcp__echo" in json.loads(Path(args[2]).read_text())["permissions"]["allow"]
     assert json.loads(Path(args[args.index("--mcp-config") + 1]).read_text())["mcpServers"] == {"echo": {"command": "echo"}}
 
 
 def test_run_flags_extra_args_fit_cdx_cap(tmp_path):
-    for kind in crow_lib.RUN_SANDBOX:
+    for kind in (*crow_lib.DISPATCH_KINDS, *crow_lib.KIND_ALIASES):
         flags, _ = crow_lib.run_flags(kind, "claude", state=tmp_path)
         extra = flags[flags.index("--extra-args") + 1]
         assert len(extra) <= crow_lib.CDX_EXTRA_ARGS_MAX

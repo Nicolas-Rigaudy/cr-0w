@@ -944,20 +944,51 @@ EXTRA_PRICES = {
     "claude-sonnet-5-5": {"input": 2.0, "output": 10.0, "cache_read": 0.10},
     "claude-fable-5-1": {"input": 10.0, "output": 50.0, "cache_read": 0.25},
 }
-# kind: default model, effort, budget in USD, wall-clock cap in minutes. Env CROW_<KIND>_BUDGET / _TIMEOUT_MIN override.
-RUN_KINDS = {
-    "task": {"model": "opus", "power": "medium", "budget": 25.0, "timeout_min": 120, "isolate": "rw", "call_cap": 60},
-    # mech: mechanical edits (cleanup, rename, wiring, recordings) on Sonnet; design and debugging stay on task.
-    "mech": {"model": "sonnet", "power": "medium", "budget": 8.0, "timeout_min": 60, "isolate": "rw", "call_cap": 40},
-    "review": {"model": "opus", "power": "high", "budget": 10.0, "timeout_min": 60, "isolate": "ro"},
-    "retro": {"model": "sonnet", "power": "low", "budget": 2.0, "timeout_min": 45},
-    "oneshot": {"model": "sonnet", "power": "medium", "budget": 3.0, "timeout_min": 20},
-    # ritual: a prepared brief, daily or weekly from a timer (bin/crow-ritual). Read only; the script saves the output.
-    "ritual": {"model": "sonnet", "power": "medium", "budget": 3.0, "timeout_min": 20, "checkout": "shared"},
-}
-# "checkout": "shared": the kind only reads the checkout (its outputs go to the vault or local/state), so it
-# starts beside a run that holds it and may not commit or move it (SHARED_DENY, SHARED_ENV, item_431).
-# "isolate": the kind may run under `cdx run --isolate-workspace` (rw tree, or ro for review). retro and oneshot
+# Kinds `crow dispatch` starts. Model, effort, budget, time cap, call cap and tools of each are in its kind file
+# (share/kinds/<kind>.yaml, item_491), read through kind_settings(). Env CROW_<KIND>_BUDGET / _TIMEOUT_MIN / _CALL_CAP
+# override (kind_env).
+DISPATCH_KINDS = ("build", "review", "retro", "oneshot", "ritual")
+# Old names, still accepted everywhere: old name -> (kind, profile). Ledger rows from before the rename hold them.
+KIND_ALIASES = {"task": ("build", None), "mech": ("build", "mech")}
+
+
+def canonical_kind(kind, profile=None):
+    """(kind, profile) with an old kind name replaced; other names pass through."""
+    new, prof = KIND_ALIASES.get(kind, (kind, None))
+    return new, profile or prof
+
+
+def kind_label(kind, profile=None):
+    """How a kind is written on a command line: "build", or "build --profile mech"."""
+    kind, profile = canonical_kind(kind, profile)
+    return f"{kind} --profile {profile}" if profile else kind
+
+
+def kind_settings(kind, profile=None):
+    """The dispatch settings of a kind (kinds.dispatch_settings), old names included. Raises kinds.KindError.
+    Loaded on use: a minimal engine (package install, crow update) has no share/ folder."""
+    import kinds
+    return kinds.dispatch_settings(*canonical_kind(kind, profile))
+
+
+def kind_env_names(kind, profile, suffix):
+    """Env names that override a setting, first match wins: CROW_BUILD_X then the older CROW_TASK_X; a profile
+    has its own (CROW_MECH_X)."""
+    kind, profile = canonical_kind(kind, profile)
+    if profile:
+        return [f"CROW_{profile.upper()}_{suffix}"]
+    old = [k for k, v in KIND_ALIASES.items() if v == (kind, None)]
+    return [f"CROW_{k.upper()}_{suffix}" for k in (kind, *old)]
+
+
+def kind_env(env, kind, profile, suffix):
+    """The value of the first override set in env (kind_env_names), or None."""
+    return next((env[n] for n in kind_env_names(kind, profile, suffix) if env.get(n)), None)
+
+
+# run.checkout "shared" in a kind file: the kind only reads the checkout (its outputs go to the vault or local/state),
+# so it starts beside a run that holds it and may not commit or move it (SHARED_DENY, SHARED_ENV, item_431).
+# run.isolate: the kind may run under `cdx run --isolate-workspace` (rw tree, or ro for review). retro and oneshot
 # read host data (transcripts, vault) and never isolate.
 # crow kinds that map to a cdx --kind (cdx knows assistant|code-review|retro; the rest keep its default).
 CDX_KINDS = {"retro": "retro"}
@@ -966,62 +997,8 @@ HEADLESS_ENV = {"CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1", "ENABLE_CLAUDEAI_MC
 
 # Allowlist kinds (review, ritual, isolated and Codex runs) start in Claude's default permission mode and may use
 # only their kind's tools. Free kinds (FREE_KINDS) run in bypass mode with the shared risky list only (item_448).
-# Bash rules are prefixes (`Bash(git log:*)`). MCP servers load only when the kind lists them (none today).
-_GIT_READ = ["git status", "git log", "git diff", "git show", "git branch", "git rev-parse", "git ls-files",
-             "git blame", "git merge-base", "git remote -v"]
-_SHELL_READ = ["ls", "cat", "head", "tail", "wc", "grep", "rg", "sort", "uniq", "cut", "jq", "pwd", "echo",
-               "date", "diff"]
-# Hub scripts that write the activity log, daily notes and state paths.
-_CROW_LOG = ["bin/crow-log", "bin/crow-note", "bin/crow-state"]
-# Read-only forge data (MR threads, pipeline jobs, job log) for runs in any project; glab api stays denied.
-_FORGE_READ = ["bin/crow-forge-read", os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))),
-                                                    "bin", "crow-forge-read"),
-               "glab ci view", "glab ci get", "glab ci list", "glab ci trace", "glab mr view", "glab mr diff",
-               "gh pr view", "gh pr checks", "gh run view"]
+# Bash rules are prefixes (`Bash(git log:*)`), listed in the kind file's run block and share/kind-groups.yaml.
 _ENGINE_BIN = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "bin")
-# A mission run checks its crow block before it ends (item_461); the check only reads the file.
-_CONTRACT_CHECK = ["crow core contract check", os.path.join(_ENGINE_BIN, "crow") + " core contract check"]
-RUN_SANDBOX = {
-    "review": {"tools": ["Read", "Grep", "Glob", "TodoWrite"],
-               "bash": _GIT_READ + _SHELL_READ + ["git fetch", "gh pr diff", "logics-manager"] + _FORGE_READ +
-               _CONTRACT_CHECK, "mcp": []},
-    "task": {"tools": ["Read", "Grep", "Glob", "Edit", "Write", "NotebookEdit", "TodoWrite"],
-             "bash": _GIT_READ + _SHELL_READ + ["git add", "git commit", "git switch", "git checkout", "git restore",
-                                                "git stash", "git rebase", "git mv", "git rm", "mkdir", "touch", "cp",
-                                                "mv", "python3 -m pytest", "pytest", "go test", "go build",
-                                                "go vet", "gofmt", "make", "npm test", "npm run", "logics-manager",
-                                                # quality gate and Nest bench/typecheck (owner OK 2026-11-17)
-                                                "bin/crow-check", "ruff check", "ruff format",
-                                                "node scripts/hero-table.mjs", "node tools/nest/scripts/hero-table.mjs",
-                                                "npx tsc", "npx vitest",
-                                                # Nest render and check scripts, mockup generators (AFK 2026-11-24)
-                                                "node scripts/", "node tools/nest/scripts/",
-                                                "python3 scripts/", "python3 -I scripts/",
-                                                # compare page for visual picks (owner OK 2026-11-27)
-                                                "bin/crow-compare",
-                                                "git config user.email",
-                                                # load check before a bench (owner OK 2026-11-17)
-                                                "ps", "top -b", "uptime"] + _FORGE_READ,
-             "mcp": []},
-    "retro": {"tools": ["Read", "Grep", "Glob", "Edit", "Write", "TodoWrite", "Skill"],
-              "bash": _SHELL_READ + _CROW_LOG + ["bin/crow-digest", "git status", "git diff", "git add",
-                                                 "git check-ignore"], "mcp": []},
-    # brief, daily, weekly: their skills allow bin/crow-gather and bin/crow-mrs themselves (allowed-tools).
-    "oneshot": {"tools": ["Read", "Grep", "Glob", "Edit", "Write", "TodoWrite", "Skill"],
-                "bash": _SHELL_READ + _GIT_READ + _CROW_LOG + ["git fetch"], "mcp": []},
-    # Timer runs read only: no Edit or Write, no log writers. bin/crow-ritual saves the final message itself.
-    # Skills call hub scripts by relative or absolute path: both forms are allowed.
-    "ritual": {"tools": ["Read", "Grep", "Glob", "TodoWrite", "Skill"],
-               "bash": _SHELL_READ + _GIT_READ + ["git fetch", "logics-manager status"] + _FORGE_READ +
-               [f for c in ("crow-gather", "crow-mrs", "crow-activity", "crow-notes", "crow-state path",
-                            "crow-routine since")
-                for f in (f"bin/{c}", os.path.join(_ENGINE_BIN, c))], "mcp": []},
-}
-# Every kind may raise a signal to the owner's inbox (item_336), by relative or absolute path.
-_SIGNAL = ["bin/crow-signal", os.path.join(_ENGINE_BIN, "crow-signal")]
-for _k in RUN_SANDBOX.values():
-    _k["bash"] += _SIGNAL
-RUN_SANDBOX["mech"] = RUN_SANDBOX["task"]  # same tree access as task; only the model and budget differ
 # Denied for every kind: the shared risky list (share/risky-actions.json, item_448), each Bash prefix also as
 # `rtk <prefix>`. A deny rule beats an allow rule, a hook's allow and bypass mode. Loaded on first use
 # (crow_lib.RUN_DENY or run_deny()): a minimal engine (package install, crow update) has no share/ folder.
@@ -1036,13 +1013,13 @@ def __getattr__(name):
     raise AttributeError(name)
 # Kinds that run in bypass mode (cdx --permission full) on Claude: everything but the risky list is allowed.
 # The allowlist above still applies to review and ritual (read only) and to isolated runs.
-FREE_KINDS = ("task", "mech", "retro", "oneshot")
+FREE_KINDS = ("build", "retro", "oneshot")
 RUN_GUARD = os.path.join(_ENGINE_BIN, "crow-run-guard")
 
 
 def free_run(kind, provider, permission, isolate=False):
     """True when a run goes in bypass mode with the risky list only (Claude, a FREE_KINDS kind, not isolated)."""
-    return provider == "claude" and kind in FREE_KINDS and permission == "full" and not isolate
+    return provider == "claude" and canonical_kind(kind)[0] in FREE_KINDS and permission == "full" and not isolate
 
 
 def run_guard_hook(write_roots, rm_roots):
@@ -1068,7 +1045,8 @@ SHARED_ENV = "CROW_SHARED_CHECKOUT"
 
 def shared_checkout(kind, flag=False):
     """True when a run of this kind (or one dispatched with --shared-checkout) only reads its checkout."""
-    return bool(flag) or RUN_KINDS.get(kind, {}).get("checkout") == "shared"
+    return bool(flag) or (canonical_kind(kind)[0] in DISPATCH_KINDS
+                          and kind_settings(kind)["run"]["checkout"] == "shared")
 # Env names a run never inherits: forge, cloud and other credentials. The provider login is cdx's own.
 CREDENTIAL_ENV = re.compile(r"TOKEN|SECRET|PASSW|CREDENTIAL|API_?KEY|ACCESS_KEY|PRIVATE_KEY|^AWS_|^SSH_AUTH_SOCK$|"
                             r"^AZURE_CLIENT|^GOOGLE_APPLICATION_CREDENTIALS$")
@@ -1083,8 +1061,8 @@ _RTK_ALIAS = {"cat": ["read"], "head": ["read"], "rg": ["grep", "rg"], "npx tsc"
 
 def sandbox_allow(kind, spec=None):
     """The kind's allow rules. Each Bash prefix also appears as `rtk <prefix>`: the RTK hook rewrites commands first.
-    spec (kinds.run_spec of a mission kind file, item_490) replaces RUN_SANDBOX[kind]."""
-    k = spec or RUN_SANDBOX[kind]
+    spec (kinds.run_spec of a mission kind file, item_490) replaces the dispatch kind's own run block."""
+    k = spec or kind_settings(kind)["run"]
     bash = list(dict.fromkeys(p for c in k["bash"] for p in (c, *(f"rtk {a}" for a in _RTK_ALIAS.get(c, [c])))))
     # `:*` matches only at a word boundary, so a prefix ending in "/" (a script folder) needs the glob form.
     return list(k["tools"]) + [f"Bash({c}*)" if c.endswith("/") else f"Bash({c}:*)" for c in bash] + \
@@ -1153,7 +1131,7 @@ def sandbox_args(kind, state=None, write_dir=None, bash=None, shared=False, guar
     args = ["--strict-mcp-config", "--settings", str(f)]
     for x in dirs:
         args += ["--add-dir", x]
-    servers = (spec or RUN_SANDBOX[kind])["mcp"]
+    servers = (spec or kind_settings(kind)["run"])["mcp"]
     if servers:
         m = d / f"{'kind-' + spec['name'] if spec else kind}.mcp.json"
         m.write_text(json.dumps({"mcpServers": {s: MCP_SERVERS[s] for s in servers}}, indent=1) + "\n")
@@ -1164,7 +1142,7 @@ def sandbox_args(kind, state=None, write_dir=None, bash=None, shared=False, guar
 CDX_EXTRA_ARGS_MAX = 512
 
 
-# MCP server definitions a kind may list in RUN_SANDBOX[kind]["mcp"] (name -> .mcp.json server entry).
+# MCP server definitions a kind file may list in run.mcp (name -> .mcp.json server entry).
 MCP_SERVERS = {}
 
 
@@ -1181,7 +1159,7 @@ def model_id(model):
 
 
 def run_flags(kind, provider="claude", model=None, power=None, continue_run=None, env=None, budget=None, state=None,
-              write_dir=None, bash=None, shared=False, guard=None, steer=None, spec=None):
+              write_dir=None, bash=None, shared=False, guard=None, steer=None, spec=None, profile=None):
     """cdx run arguments and environment every headless launch carries.
     guard (write_roots, rm_roots, from free_roots) marks a free run: bypass mode, the risky list only.
     steer (a mission folder) shows its owner notes mid-run, on a fresh run only: cdx refuses hooks with --continue-run.
@@ -1194,16 +1172,18 @@ def run_flags(kind, provider="claude", model=None, power=None, continue_run=None
     SHARED_ENV in its environment for the pre-commit guard.
     A Claude run, fresh or continued, carries the kind's sandbox (sandbox_args) through --extra-args: since
     cdx 0.26.11 --continue-run accepts a --settings that only sets permissions.
-    spec (kinds.run_spec of a mission kind) sets the tools, Bash prefixes and MCP servers instead of RUN_SANDBOX."""
+    spec (kinds.run_spec of a mission kind) sets the tools, Bash prefixes and MCP servers instead of the kind's own.
+    profile: a profile of the kind file (build has `mech`)."""
     env = os.environ if env is None else env
-    k = RUN_KINDS[kind]
+    kind, profile = canonical_kind(kind, profile)
+    k = kind_settings(kind, profile)
     shared = shared_checkout(kind, shared)
-    budget = float(budget if budget is not None else env.get(f"CROW_{kind.upper()}_BUDGET") or k["budget"])
-    timeout = int(env.get(f"CROW_{kind.upper()}_TIMEOUT_MIN") or k["timeout_min"])
+    budget = float(budget if budget is not None else kind_env(env, kind, profile, "BUDGET") or k["budget_usd"])
+    timeout = int(kind_env(env, kind, profile, "TIMEOUT_MIN") or k["time_min"])
     args = []
     if not continue_run:
         m = model or (k["model"] if provider == "claude" else None)
-        args += (["--model", model_id(m) if provider == "claude" else m] if m else []) + ["--power", power or k["power"]]
+        args += (["--model", model_id(m) if provider == "claude" else m] if m else []) + ["--power", power or k["effort"]]
     args += ["--timeout-seconds", str(timeout * 60)] + ([] if continue_run else ["--failover"])
     if kind in CDX_KINDS:
         args += ["--kind", CDX_KINDS[kind]]
@@ -1251,15 +1231,16 @@ def prefs_rule(home=None):
     return PREFS_RULE.format(prefs=prefs) + "\n" if os.path.isfile(prefs) else ""
 
 
-def run_brief(kind, text, spec=None):
+def run_brief(kind, text, spec=None, profile=None):
     """The prompt a run gets: the brief, the kind's stop-and-report footer (kinds with a call_cap),
     the owner-prefs line (item_422), the starting-more-work rule (item_432) and the agent-message rule
     (every kind, item_333). spec (a mission kind's run block, item_490) puts its preamble in place of the
     footer, with its call_cap as {cap}."""
     import crow_approval
     import crow_cdx_launch
-    cap = spec.get("call_cap") if spec else RUN_KINDS.get(kind, {}).get("call_cap")
-    cap = int(os.environ.get(f"CROW_{kind.upper()}_CALL_CAP") or 0) or cap  # AFK nights raise it
+    kind, profile = canonical_kind(kind, profile)
+    cap = spec.get("call_cap") if spec else kind_settings(kind, profile)["call_cap"]
+    cap = int(kind_env(os.environ, kind, profile, "CALL_CAP") or 0) or cap  # AFK nights raise it
     if spec and spec.get("preamble"):
         footer = "\n\n---\n" + spec["preamble"].replace("{cap}", str(cap)).rstrip("\n") + "\n"
     else:
@@ -1345,7 +1326,10 @@ ISOLATION_TOOLS = {"bwrap": "bubblewrap", "pasta": "passt", "nft": "nftables", "
 
 def isolation_mode(kind):
     """"rw" or "ro" when the kind may run isolated, else None."""
-    return RUN_KINDS.get(kind, {}).get("isolate")
+    if canonical_kind(kind)[0] not in DISPATCH_KINDS:
+        return None
+    mode = kind_settings(kind)["run"]["isolate"]
+    return None if mode == "none" else mode
 
 
 def isolated_state_dir(cwd):
@@ -1373,7 +1357,7 @@ def isolation_preflight(provider, auth_type, path=None, kind=None, account=None)
     import shutil
     if kind is not None and not isolation_mode(kind):
         return f"kind {kind} cannot run isolated (it reads host data); isolated kinds: " + \
-            ", ".join(k for k in RUN_KINDS if isolation_mode(k))
+            ", ".join(k for k in DISPATCH_KINDS if isolation_mode(k))
     missing = [t for t in ISOLATION_TOOLS if not shutil.which(t, path=path)]
     if missing:
         pkgs = " ".join(dict.fromkeys(ISOLATION_TOOLS[t] for t in missing))

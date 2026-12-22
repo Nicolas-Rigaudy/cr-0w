@@ -38,7 +38,7 @@ def test_design_change_in_a_repo_goes_to_a_supervised_session():
 def test_ready_backlog_item_goes_to_a_background_run():
     r = cr.decide("build item_900", project="deck", ref="item_900", ref_status="Ready")
     assert r["route"] == cr.BACKGROUND
-    assert r["line"] == ("Route: background run in deck on item_900, builder (kind task) on claude-opus-5-6: "
+    assert r["line"] == ("Route: background run in deck on item_900, builder (kind build) on claude-opus-5-6: "
                          "item_900 is Ready, no owner decision or owner-gated action expected.")
 
 
@@ -144,7 +144,7 @@ def test_cli_prints_one_line_per_route(reg):
 def test_crow_route_subcommand(reg):
     r = run(reg, "crow", "route", "build item_900 in deck")
     assert r.returncode == 0, r.stderr
-    assert r.stdout.startswith("Route: background run in deck on item_900, builder (kind task) on claude-opus-5-6")
+    assert r.stdout.startswith("Route: background run in deck on item_900, builder (kind build) on claude-opus-5-6")
 
 
 def test_cli_refuses_an_unknown_project(reg):
@@ -175,7 +175,7 @@ def runs(tmp_path, monkeypatch):
 
 
 def _args(**kw):
-    base = {"project": "repo", "label": "t", "prompt": "go", "prompt_file": None, "kind": "task", "power": None,
+    base = {"project": "repo", "label": "t", "prompt": "go", "prompt_file": None, "kind": "build", "power": None,
             "model": None, "budget": None, "context": "day", "dry_run": True, "permission": None, "force": False,
             "logics": None, "resumes": None, "cwd": None, "account": None, "isolate": False, "continue_run": None,
             "write_dir": None, "mission": None, "end_state": None, "timeout_min": None, "json": False}
@@ -238,13 +238,13 @@ def test_outward_asks_lets_a_personal_repo_merge():
 
 @pytest.mark.parametrize("ask,kw,role,kind,model", [
     ("what is open in deck?", {"project": "deck"}, cr.CHIEF, "", "claude-opus-5-6"),
-    ("build item_900", {"project": "deck", "ref": "item_900", "ref_status": "Ready"}, cr.BUILDER, "task",
+    ("build item_900", {"project": "deck", "ref": "item_900", "ref_status": "Ready"}, cr.BUILDER, "build",
      "claude-opus-5-6"),
     ("rename the export flag in item_900", {"project": "deck", "ref": "item_900", "ref_status": "Ready"},
-     cr.BUILDER, "mech", "claude-sonnet-5-6"),
+     cr.BUILDER, "build --profile mech", "claude-sonnet-5-6"),
     ("debug why the flag crashes in item_900", {"project": "deck", "ref": "item_900", "ref_status": "Ready"},
-     cr.BUILDER, "task", "claude-opus-5-6"),
-    ("clean the stale worktrees", {"project": "deck", "runbook": "repo-tidy"}, cr.BUILDER, "task", "claude-opus-5-6"),
+     cr.BUILDER, "build", "claude-opus-5-6"),
+    ("clean the stale worktrees", {"project": "deck", "runbook": "repo-tidy"}, cr.BUILDER, "build", "claude-opus-5-6"),
     ("write a plan for the deck offline mode", {"project": "deck"}, cr.PLANNER, "plan", "claude-opus-5-6"),
     ("research the options for the hub search", {}, cr.PLANNER, "research", "claude-opus-5-6"),
     ("write a report on last month's runs", {}, cr.PLANNER, "write", "claude-sonnet-5-6"),
@@ -257,16 +257,16 @@ def test_outward_asks_lets_a_personal_repo_merge():
 ])
 def test_route_names_the_role_and_its_model(ask, kw, role, kind, model):
     r = cr.decide(ask, **kw)
-    assert (r["role"], r["kind"], r["model"]) == (role, kind, model)
+    assert (r["role"], " --profile ".join(filter(None, (r["kind"], r["profile"]))), r["model"]) == (role, kind, model)
     assert f", {role}" in r["line"] and f" on {model}: " in r["line"]
 
 
 def test_background_models_come_from_the_dispatch_kinds():
     import crow_lib
-    for kind in ("task", "mech", "review"):
-        assert cr.crow_lib.model_id(crow_lib.RUN_KINDS[kind]["model"]).startswith("claude-")
+    for kind in ("build", "mech", "review"):
+        assert cr.crow_lib.model_id(crow_lib.kind_settings(kind)["model"]).startswith("claude-")
     r = cr.role_model(cr.BACKGROUND, "rename the flag")
-    assert r["model_id"] == crow_lib.model_id(crow_lib.RUN_KINDS["mech"]["model"])
+    assert r["model_id"] == crow_lib.model_id(crow_lib.kind_settings("build", "mech")["model"])
 
 
 def test_mission_models_match_the_kind_files():

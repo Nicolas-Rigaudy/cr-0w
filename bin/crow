@@ -29,7 +29,7 @@
 # Delegate
 #   crow route [--project P] [--logics REF] [--runbook R] "<ask>"   where an ask runs: inline, supervised session,
 #                        background run or mission, as the one line the hub states (read only; runbooks/hub-routing.md)
-#   crow dispatch <project> <label> --prompt-file F [--kind task|mech|review] [--model M]   start a tracked background run (mech = Sonnet)
+#   crow dispatch <project> <label> --prompt-file F [--kind build|review] [--profile mech] [--model M]   start a tracked background run (mech = Sonnet)
 #   crow runs relaunch <id> <account> [--dry-run] [--here]   continue a cut-off session on another allowed account; relaunch status
 #   crow runs stop <run_id>   stop a running background run (SIGTERM to cdx and its agent)
 #   crow rescue <account> [--to T] [--dry-run]   move every session the account lost in its last 5h window, one OK

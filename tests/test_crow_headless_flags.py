@@ -26,7 +26,7 @@ def opt(args, flag):
 
 
 def test_every_kind_pins_model_id_effort_budget_timeout():
-    for kind in crow_lib.RUN_KINDS:
+    for kind in (*crow_lib.DISPATCH_KINDS, *crow_lib.KIND_ALIASES):
         args, env = crow_lib.run_flags(kind, "claude", env={})
         assert opt(args, "--model").startswith("claude-")
         assert opt(args, "--power")
@@ -91,7 +91,7 @@ def test_watchdog_kills_idle_run_and_spares_young_one(monkeypatch, tmp_path, sle
 
 
 def test_every_run_carries_failover_and_retro_kind():
-    for kind in crow_lib.RUN_KINDS:
+    for kind in (*crow_lib.DISPATCH_KINDS, *crow_lib.KIND_ALIASES):
         for provider in ("claude", "codex"):
             args, _ = crow_lib.run_flags(kind, provider, model="gpt-5.5" if provider == "codex" else None, env={})
             assert "--failover" in args
@@ -134,7 +134,7 @@ def test_stop_refuses_an_empty_id_and_records_the_stopped_run(monkeypatch, tmp_p
 
 def test_every_default_model_carries_a_price_to_cdx():
     """cdx stops a budgeted run on a model it cannot price: each run names the price of every default model."""
-    for kind in crow_lib.RUN_KINDS:
+    for kind in (*crow_lib.DISPATCH_KINDS, *crow_lib.KIND_ALIASES):
         _, env = crow_lib.run_flags(kind, "claude", env={})
         kept = crow_lib.run_env(env, kind)[crow_lib.PRICES_ENV]
         assert " " not in kept

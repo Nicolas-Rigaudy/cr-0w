@@ -81,7 +81,7 @@ def test_plain_dispatch_keeps_notify_and_text(fake, capsys):
     out = capsys.readouterr().out
     assert out.startswith("dispatched abcdef01") and len(fake.popen) == 1
     cdx = next(c for c in fake.calls if c["cmd"][:2] == ["cdx", "run"])["cmd"]
-    assert cdx[cdx.index("--timeout-seconds") + 1] == str(crow_lib.RUN_KINDS["task"]["timeout_min"] * 60)
+    assert cdx[cdx.index("--timeout-seconds") + 1] == str(crow_lib.kind_settings("build")["time_min"] * 60)
 
 
 def test_state_of_a_live_a_done_and_a_limit_run(fake, monkeypatch):

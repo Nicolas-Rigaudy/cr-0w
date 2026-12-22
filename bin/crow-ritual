@@ -6,7 +6,7 @@
   crow-ritual install [<name>...]      add or update the crow-routine timer of each ritual (ritual-<name>)
   crow-ritual path <name> [--date D]   file the ritual saves to on a date (default today)
 
-A run is read only (crow_lib RUN_SANDBOX["ritual"]): the model returns the output as its final message and this
+A run is read only (share/kinds/ritual.yaml): the model returns the output as its final message and this
 script writes it as `<notes>/Rituals/<YYYY-MM-DD> <name>.md` with front matter (kind, at, account, run_id, status),
 then logs `[hub] <name> (prepared)` with crow-log (the run itself may not write).
 A ritual that makes files of its own (the weekly: rollup, slide, note) lists them in local/rituals.yaml:

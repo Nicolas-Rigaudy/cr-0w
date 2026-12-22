@@ -215,7 +215,7 @@ def test_owner_turn_needs_no_agent_ask(tmp_path):
 
 
 def test_rule_is_in_every_dispatch_and_start_prompt():
-    for kind in ("task", "mech", "review", "retro"):
+    for kind in ("build", "mech", "review", "retro"):
         assert crow_lib.run_brief(kind, "do X").rstrip().endswith(ca.RULE)
     si = load_script("crow-start-item", "crow_start_item_approval")
     assert ca.RULE in si.build_prompt("item_1", "T", "logics/backlog/item_1_t.md", "/hub")

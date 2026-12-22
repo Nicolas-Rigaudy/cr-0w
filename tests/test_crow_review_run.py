@@ -371,7 +371,7 @@ def test_apply_result_lands_on_the_findings(rr, forge):
     calls = []
     rr.apply(REPO, 230, run_dispatch=lambda *a, **k: calls.append(k) or "ap000003-full")
     assert calls[0]["continue_run"] == "ap000002-full"
-    assert calls[0]["kind"] == "task"  # the review sandbox reads only; apply edits and commits
+    assert calls[0]["kind"] == "build"  # the review sandbox reads only; apply edits and commits
 
 
 def test_todo_retries_a_failed_apply_for_the_same_decision(rr):

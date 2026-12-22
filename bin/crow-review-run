@@ -449,7 +449,7 @@ def review_worktree(project_path, number, branch, force=False):
 def dispatch(project, label, prompt, model, power, cwd=None, continue_run=None, permission="review", isolate=False, account=None,
              kind="review"):
     """crow-runs dispatch (review permission unless told); returns the full run id.
-    kind picks the run's tool sandbox: review reads only, apply needs task (Edit, Write, git commit).
+    kind picks the run's tool sandbox: review reads only, apply needs build (Edit, Write, git commit).
     With continue_run, cdx pins the parent's model and effort, so none are passed (and an isolated parent's
     sandbox: crow-runs isolates the continuation itself)."""
     args = [str(BIN / "crow-runs"), "dispatch", project, label, "--prompt-file", str(prompt), "--no-queue"]
@@ -776,7 +776,7 @@ def apply(repo, number, run_dispatch=None):
     asked = {f["id"]: [f["state"], f.get("note", "")] for f in items}
     try:
         run_id = (run_dispatch or dispatch)(doc["project"], f"apply-{number}", prompt, None, None,
-                                            cwd=doc.get("worktree") or None, continue_run=parent, permission=None, kind="task")
+                                            cwd=doc.get("worktree") or None, continue_run=parent, permission=None, kind="build")
     except SystemExit as e:
         reason = str(e.code or "dispatch failed")
         if "continue_run" in reason:

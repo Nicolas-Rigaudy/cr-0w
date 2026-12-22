@@ -11,12 +11,12 @@ def test_mech_kind_runs_sonnet_with_task_access():
     flags, _ = crow_lib.run_flags("mech", "claude", env={})
     assert flags[flags.index("--model") + 1] == "claude-sonnet-5-6"
     assert flags[flags.index("--budget") + 1] == "8"
-    assert crow_lib.RUN_SANDBOX["mech"] == crow_lib.RUN_SANDBOX["task"]
+    assert crow_lib.sandbox_allow("mech") == crow_lib.sandbox_allow("build")
     assert crow_lib.isolation_mode("mech") == "rw"
 
 
 def test_run_brief_adds_footer_only_for_capped_kinds(monkeypatch):
-    for k in ("TASK", "MECH", "REVIEW"):
+    for k in ("BUILD", "TASK", "MECH", "REVIEW"):
         monkeypatch.delenv(f"CROW_{k}_CALL_CAP", raising=False)
     assert "60 tool calls" in crow_lib.run_brief("task", "do X")
     assert "40 tool calls" in crow_lib.run_brief("mech", "do X")

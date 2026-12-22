@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """crow-runs: dispatch background runs and see what every agent is doing.
 
-  crow-runs dispatch <project> <label> (--prompt-file F | --prompt T) [--kind task|mech|review|retro] [--power P] [--model M]
+  crow-runs dispatch <project> <label> (--prompt-file F | --prompt T) [--kind build|review|retro|oneshot|ritual] [--profile mech] [--power P] [--model M]
                      [--permission review] [--logics REF] [--mission ID | --end-state E] [--write-dir DIR] [--timeout-min N]
                      [--json] [--dry-run]
                                                      every run carries crow_lib.run_flags (model id, effort, budget, timeout, env)
@@ -787,14 +787,14 @@ def requeue(rec, deadline):
     base += ["--context", ctx, *(["--isolate"] if rec.get("isolated") else []),
              *(["--write-dir", rec["write_dir"]] if rec.get("write_dir") else []),
              *(["--notes"] if rec.get("notes") else []),
-             *(["--mission-kind", rec["mission_kind"]] if rec.get("mission_kind") else [])]
+             *(["--mission-kind", rec["mission_kind"]] if rec.get("mission_kind") else []), *kind_args(rec)]
 
     def fresh(account):
         """A new run from the brief plus the resume note (isolated runs cannot continue a conversation)."""
         f = STATE / "dispatch" / f"resume-{rec['run_id'][:8]}.md"
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(RESUME_NOTE + Path(rec["prompt_file"]).read_text())
-        return base + ["--prompt-file", str(f), "--kind", rec.get("kind") or "task", "--account", account,
+        return base + ["--prompt-file", str(f), "--account", account,
                        *(["--power", rec["power"]] if rec.get("power") else []),
                        *(["--model", rec["model"]] if rec.get("model") else []),
                        *(["--permission", "review"] if rec.get("permission") == "review" else [])]
@@ -813,7 +813,7 @@ def requeue(rec, deadline):
             cmd = fresh(acct)
             where = f"restarted{' isolated' if rec.get('isolated') else ''} on {acct} after the reset"
         else:
-            cmd = base + ["--continue-run", rec["run_id"], "--account", acct, "--kind", rec.get("kind") or "task",
+            cmd = base + ["--continue-run", rec["run_id"], "--account", acct,
                           "--prompt", RESUME_NOTE + "Continue the task from where it stopped."]
             where = f"continued on {acct} after the reset"
     r = subprocess.run(cmd, capture_output=True, text=True)
@@ -1231,7 +1231,7 @@ def mission_runs(recs, done, running, now):
     out = []
     for rec in mine:
         rid, r = rec["run_id"], done.get(rec["run_id"])
-        out.append({"run_id": rid, "mission": run_mission(rec), "run_kind": rec.get("kind"), "account": rec.get("account"),
+        out.append({"run_id": rid, "mission": run_mission(rec), "run_kind": rec.get("kind"), "run_profile": rec.get("profile"), "account": rec.get("account"),
                     "started_at": rec.get("started_at"), "ended_at": r.get("ended_at") if r else None,
                     "status": run_state(r) if r else "running" if rid in running else "lost",
                     "cost_usd": run_cost(r), "budget_usd": rec.get("budget_usd"), "cold": run_cold(rec)})
@@ -1634,7 +1634,7 @@ def collect(since="today", include_unledgered=False):
                     a.update(run_id=rec["run_id"], label=rec["label"], title=rec["label"],
                              commits=commits_since(rec["cwd"], rec.get("start_sha")),
                              mission=run_mission(rec), branch=rec.get("branch") or None,
-                             run_kind=rec.get("kind"), budget_usd=rec.get("budget_usd"), cold=run_cold(rec))
+                             run_kind=rec.get("kind"), run_profile=rec.get("profile"), budget_usd=rec.get("budget_usd"), cold=run_cold(rec))
                     break
         agents.append(a)
 
@@ -1680,7 +1680,7 @@ def collect(since="today", include_unledgered=False):
             "mission": run_mission(rec), "branch": rec.get("branch") or None, "cwd": rec.get("cwd") or None,
             "worktree_removed": not os.path.isdir(rec.get("cwd") or ""),
             "superseded_by": by, "dismissed": rec["run_id"] in dismissed, "land": landed.get(rec["run_id"]),
-            "run_kind": rec.get("kind"), "account": rec.get("account"), "started_at": rec.get("started_at"), "cold": run_cold(rec),
+            "run_kind": rec.get("kind"), "run_profile": rec.get("profile"), "account": rec.get("account"), "started_at": rec.get("started_at"), "cold": run_cold(rec),
         })
     if include_unledgered:
         known = {rec["run_id"] for rec in recs}
@@ -1783,6 +1783,24 @@ def isolation_refusal(a, acct, cwd, rows):
     return crow_lib.isolation_preflight(provider, crow_lib.account_auth(acct, rows), kind=a.kind, account=acct)
 
 
+def kind_args(rec):
+    """`--kind` (and `--profile`) that start a ledger row's kind again; a row from before item_491 gets the new name."""
+    kind, profile = crow_lib.canonical_kind(rec.get("kind") or "build", rec.get("profile"))
+    return ["--kind", kind, *(["--profile", profile] if profile else [])]
+
+
+def use_kind(a):
+    """Put the run's kind and profile on a: an old kind name becomes the new one, with a hint on stderr."""
+    asked, given = a.kind, getattr(a, "profile", None)  # callers that build the namespace by hand may omit it
+    a.kind, a.profile = crow_lib.canonical_kind(asked, given)
+    if asked in crow_lib.KIND_ALIASES and not os.environ.get("CROW_LAUNCH_QUEUED"):  # a drain re-run: already said
+        print(f"crow: kind '{asked}' is now '{crow_lib.kind_label(asked)}' (the old name still works)", file=sys.stderr)
+    try:
+        crow_lib.kind_settings(a.kind, a.profile)
+    except (kinds.KindError, OSError) as e:
+        dispatch_fail(a, "bad_kind", f"kind file: {e}")
+
+
 def parent_run(run_id):
     return next((r for r in ledger() if r["run_id"].startswith(run_id)), {})
 
@@ -1828,7 +1846,7 @@ def retry_args(rec, account=None, cwd=None, isolate=None):
     if not src:
         return None, "no prompt file left to restart from"
     args = ["dispatch", rec["project"], rec["label"], "--prompt-file", src, "--resumes", rec["run_id"],
-            "--kind", rec.get("kind") or "task", "--context", rec.get("context") or "day"]
+            *kind_args(rec), "--context", rec.get("context") or "day"]
     for flag, key in (("--account", "account"), ("--model", "model"), ("--power", "power"), ("--logics", "logics_ref"),
                       ("--scope", "scope")):
         if (v := account if key == "account" and account else rec.get(key)):
@@ -1849,7 +1867,7 @@ def continue_args(rec):
     if not budget:
         return None, "no budget on record to raise"
     args = ["dispatch", rec["project"], rec["label"], "--prompt", CONTINUE_PROMPT, "--continue-run", rec["run_id"],
-            "--resumes", rec["run_id"], "--budget", f"{2 * budget:g}", "--kind", rec.get("kind") or "task",
+            "--resumes", rec["run_id"], "--budget", f"{2 * budget:g}", *kind_args(rec),
             "--context", rec.get("context") or "day"]
     for flag, key in (("--account", "account"), ("--logics", "logics_ref"), ("--scope", "scope"),
                       ("--write-dir", "write_dir"), ("--mission-kind", "mission_kind")):
@@ -2020,6 +2038,7 @@ def bare_label_warning(a):
 
 
 def dispatch(a):
+    use_kind(a)
     if warn := bare_label_warning(a):
         print(warn, file=sys.stderr)
     if a.continue_run:  # cdx only knows full run ids; `crow runs` prints the 8-char prefix
@@ -2084,7 +2103,7 @@ def dispatch(a):
         if not a.write_dir:
             dispatch_fail(a, "write_dir_unsupported", "--notes goes with --write-dir (the run's own folder)")
         write_dirs.append(notes)
-    # item_448: task, mech, retro and oneshot runs on Claude go in bypass mode with the shared risky list only.
+    # item_448: build, retro and oneshot runs on Claude go in bypass mode with the shared risky list only.
     # A continued run keeps its parent's permission (cdx refuses another one).
     if not a.permission and not a.isolate and provider == "claude" and a.kind in crow_lib.FREE_KINDS:
         a.permission = (parent_run(a.continue_run).get("permission") or None) if a.continue_run else "full"
@@ -2121,7 +2140,7 @@ def dispatch(a):
     footer = not a.continue_run
     if (footer or provider == "codex") and (a.prompt or Path(a.prompt_file).is_file()):
         task = Path(a.prompt_file).read_text() if a.prompt_file else a.prompt
-        task = crow_lib.run_brief(a.kind, task, spec) if footer else task
+        task = crow_lib.run_brief(a.kind, task, spec, a.profile) if footer else task
         if provider == "codex":
             task = "Read these files first: " + ", ".join(crow_lib.read_first(str(HOME), cwd)) + ".\n\n" + task
         pre = Path(STATE / "dispatch")
@@ -2132,10 +2151,10 @@ def dispatch(a):
     # --continue-run pins the parent's model and effort: cdx refuses any other value.
     # The sandbox mounts only the worktree: an isolated run reads its settings file from there.
     state = crow_lib.isolated_state_dir(cwd) if a.isolate else STATE
-    over = {f"CROW_{a.kind.upper()}_TIMEOUT_MIN": str(a.timeout_min)} if a.timeout_min else {}
+    over = {crow_lib.kind_env_names(a.kind, a.profile, "TIMEOUT_MIN")[0]: str(a.timeout_min)} if a.timeout_min else {}
     flags, env = crow_lib.run_flags(a.kind, provider, a.model, a.power, a.continue_run, env={**os.environ, **over},
                                     budget=a.budget, state=state, write_dir=write_dirs, shared=a.shared, guard=guard,
-                                    steer=steer, spec=spec)
+                                    steer=steer, spec=spec, profile=a.profile)
     if a.isolate:  # cdx failover could land on a full-login account, which refuses isolation; requeue moves it
         flags = [f for f in flags if f != "--failover"]
         # cdx allowlists toolchains under Path.home(); a crow session's HOME is the cdx profile home, which
@@ -2175,6 +2194,8 @@ def dispatch(a):
         "account": acct, "prompt_file": a.prompt_file, "power": a.power, "model": a.model, "permission": a.permission or "",
         "kind": a.kind, "context": a.context,
     }
+    if a.profile:
+        rec["profile"] = a.profile
     if spec:
         rec["mission_kind"] = spec["name"]
     if getattr(a, "scope", None):
@@ -2222,7 +2243,7 @@ def dispatch(a):
     if a.json:
         return
     shown = flags[flags.index("--model") + 1].replace("claude-", "") if "--model" in flags else "parent's model"
-    print(f"dispatched {rec['run_id'][:8]}  {p['name']}  {a.label}  {a.kind} on {shown}"
+    print(f"dispatched {rec['run_id'][:8]}  {p['name']}  {a.label}  {crow_lib.kind_label(a.kind, a.profile)} on {shown}"
           + ("" if acct == ACCOUNT else f"  on {acct}"))
     print(f"NEXT: start `bin/crow-runs wait {rec['run_id'][:8]}` as a background Bash command now (wakes this session when the run ends)")
 
@@ -2378,10 +2399,12 @@ def main():
     d.add_argument("project"); d.add_argument("label")
     g = d.add_mutually_exclusive_group(required=True)
     g.add_argument("--prompt-file"); g.add_argument("--prompt")
-    d.add_argument("--power", help="effort; default from the run kind (crow_lib.RUN_KINDS)")
-    d.add_argument("--model", help="model for this run (opus, sonnet); default from the run kind, pinned to its exact id")
-    d.add_argument("--budget", type=float, help="USD cap for this run (default: the kind's budget, crow_lib.RUN_KINDS)")
-    d.add_argument("--kind", choices=tuple(crow_lib.RUN_KINDS), default="task", help="budget, timeout and defaults (crow_lib.RUN_KINDS)")
+    d.add_argument("--power", help="effort; default from the kind file (share/kinds)")
+    d.add_argument("--model", help="model for this run (opus, sonnet); default from the kind file, pinned to its exact id")
+    d.add_argument("--budget", type=float, help="USD cap for this run (default: the budget in the kind file, share/kinds)")
+    d.add_argument("--kind", choices=(*crow_lib.DISPATCH_KINDS, *crow_lib.KIND_ALIASES), default="build",
+                   help="kind file (share/kinds) that sets the tools, model, effort, budget and time cap; task and mech are old names")
+    d.add_argument("--profile", metavar="NAME", help="named settings of the kind file: build has mech (Sonnet, smaller budget and call cap)")
     d.add_argument("--context", choices=("afk", "day"), default="day", help="afk: a usage limit waits for the reset on the same account; day: moves to the next account when the reset is over an hour away")
     d.add_argument("--dry-run", action="store_true", help="print the cdx command and env, start nothing")
     d.add_argument("--permission", choices=("review",), help="review: read only (Claude plan mode, Codex read-only sandbox)")
@@ -2399,7 +2422,7 @@ def main():
     d.add_argument("--scope", choices=crow_lib.LAUNCH_SCOPES, help="pick the account by this scope instead of the "
                    "project's registry scope (item_473)")
     d.add_argument("--isolate", action="store_true", help="run in cdx's OS sandbox (--isolate-workspace): no credentials, "
-                   "no git push, public internet minus LAN; crow commits the diff after the run. Kinds: task (rw), review (ro)")
+                   "no git push, public internet minus LAN; crow commits the diff after the run. Kinds: build (rw), review (ro)")
     d.add_argument("--continue-run", metavar="RUN_ID", help="resume that finished run's conversation (cdx --continue-run; its model and effort)")
     d.add_argument("--write-dir", metavar="DIR", help="the run may also edit files under this folder (Claude only; "
                    "a review run then leaves plan mode and keeps the project read only through its allowlist)")

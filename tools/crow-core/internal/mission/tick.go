@@ -226,11 +226,11 @@ func (env Env) Tick(r Runner, maxRuns int) (TickReport, error) {
 
 // dispatchFor turns a kind into crow-runs flags. A read-only or review permission runs as
 // a crow-runs review run: its allowlist keeps the project read only. Every other kind runs
-// as a task run. Both may write in the mission folder dir (version file, outbox), so none
+// as a build run. Both may write in the mission folder dir (version file, outbox), so none
 // runs in plan mode, which refuses every edit.
 func dispatchFor(m contract.Mission, k *contract.Kind, dir, label, prompt string, notes bool) Dispatch {
 	d := Dispatch{
-		Mission: m.ID, Project: m.Project, Label: label, PromptFile: prompt, Kind: "task", MissionKind: k.Name, WriteDir: dir,
+		Mission: m.ID, Project: m.Project, Label: label, PromptFile: prompt, Kind: "build", MissionKind: k.Name, WriteDir: dir,
 		Model: k.Account.Model, Power: k.Effort, BudgetUSD: m.RunBudget(), TimeoutMin: m.Budget.TimeMin,
 		Scope: PickScope(m.Scope),
 	}

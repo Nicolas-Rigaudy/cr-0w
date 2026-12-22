@@ -49,7 +49,7 @@ _REF = re.compile(r"\b(item|task|req)_(\d+)\b", re.IGNORECASE)
 READY = ("ready", "in progress")
 
 # Roles and default models (item_434). Role cards: runbooks/agent-roles.md. Background runs take the model of their
-# dispatch kind (crow_lib.RUN_KINDS); missions the model of their kind file (share/kinds).
+# dispatch kind and profile; missions the model of their kind file (share/kinds).
 CHIEF, PLANNER, BUILDER, REVIEWER, DESIGNER = "chief of staff", "planner", "builder", "reviewer", "designer"
 ROLE_MODELS = {CHIEF: "opus", PLANNER: "opus", DESIGNER: "opus", REVIEWER: "opus"}
 MISSION_MODELS = {"plan": "opus", "research": "opus", "design": "opus", "review": "opus", "write": "sonnet"}
@@ -92,21 +92,22 @@ def logics_ref(text):
 
 
 def _build_kind(ask):
-    """Dispatch kind a builder gets: mech for mechanical edits, task otherwise (runbooks/agent-roles.md)."""
-    return "mech" if _MECH.search(ask) and not _HARD.search(ask) else "task"
+    """(kind, profile) a builder gets: the mech profile for mechanical edits, plain build otherwise
+    (runbooks/agent-roles.md)."""
+    return "build", "mech" if _MECH.search(ask) and not _HARD.search(ask) else ""
 
 
 def role_model(route, ask, personal=False):
-    """{role, kind, model, model_id}: the role a route puts on for this ask and its default model.
+    """{role, kind, profile, model, model_id}: the role a route puts on for this ask and its default model.
 
-    kind is the dispatch kind of a background run (task, mech, review) or the mission kind, "" otherwise.
+    kind is the dispatch kind of a background run (build, review) or the mission kind, "" otherwise.
     personal: the project is personal (the reviewer card runs a personal self-review on Sonnet)."""
-    kind = ""
+    kind = profile = ""
     if route == INLINE:
         role, model = CHIEF, ROLE_MODELS[CHIEF]
     elif route == BACKGROUND:
-        kind = "review" if _REVIEW.search(ask) and not _CHANGE.search(ask) else _build_kind(ask)
-        role, model = (REVIEWER if kind == "review" else BUILDER), crow_lib.RUN_KINDS[kind]["model"]
+        kind, profile = ("review", "") if _REVIEW.search(ask) and not _CHANGE.search(ask) else _build_kind(ask)
+        role, model = (REVIEWER if kind == "review" else BUILDER), crow_lib.kind_settings(kind, profile)["model"]
     elif route == MISSION:
         kind = ("design" if _DESIGN.search(ask) else "research" if _RESEARCH.search(ask)
                 else "write" if _WRITE.search(ask) and not _PLAN.search(ask)
@@ -119,8 +120,8 @@ def role_model(route, ask, personal=False):
     elif _DESIGN.search(ask):
         role, model = DESIGNER, ROLE_MODELS[DESIGNER]
     else:
-        role, model = BUILDER, crow_lib.RUN_KINDS[_build_kind(ask)]["model"]
-    return {"role": role, "kind": kind, "model": model, "model_id": crow_lib.model_id(model)}
+        role, model = BUILDER, crow_lib.kind_settings(*_build_kind(ask))["model"]
+    return {"role": role, "kind": kind, "profile": profile, "model": model, "model_id": crow_lib.model_id(model)}
 
 
 def decide(ask, project="", hub=False, ref="", ref_status="", runbook="", unlanded_branch="", personal=False):
@@ -163,7 +164,7 @@ def decide(ask, project="", hub=False, ref="", ref_status="", runbook="", unland
         why = "; ".join(reasons) or "repo work beyond a small fix"
     who = role_model(route, ask, personal)
     return {"route": route, "project": project, "ref": ref, "outward": outward, "why": why,
-            "role": who["role"], "kind": who["kind"], "model": who["model_id"],
+            "role": who["role"], "kind": who["kind"], "profile": who["profile"], "model": who["model_id"],
             "line": line(route, project, ref, why, who)}
 
 
@@ -178,7 +179,7 @@ def line(route, project, ref, why, who=None):
     else:
         head = "Route: inline in the hub"
     if who:
-        head += f", {who['role']}" + (f" (kind {who['kind']})" if who.get("kind") else "") + f" on {who['model_id']}"
+        head += f", {who['role']}" + (f" (kind {crow_lib.kind_label(who['kind'], who.get('profile'))})" if who.get("kind") else "") + f" on {who['model_id']}"
     return f"{head}: {why}."
 
 
