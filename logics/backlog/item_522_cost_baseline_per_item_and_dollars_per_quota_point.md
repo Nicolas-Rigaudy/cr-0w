@@ -1,10 +1,10 @@
 ## item_522_cost_baseline_per_item_and_dollars_per_quota_point - Cost baseline per item and dollars per quota point
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 90%
 > Confidence: 80%
-> Progress: 90%
+> Progress: 100%
 > Complexity: Medium
 > Theme: workflow
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -64,6 +64,7 @@
 
 # Dependencies
 - (none)
+- 2026-12-22, night: on main `7e4048fa`. The log holds 14 days (104 items) and the daily timer runs at 06:45. One run of its service under systemd: exit 0, nothing logged twice.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
