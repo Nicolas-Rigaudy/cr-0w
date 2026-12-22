@@ -28,6 +28,7 @@ want to trigger it by name.
 - [agent-tooling](agent-tooling.md): third-party agent tools installed (code graph, graphify, ast-grep, claude-hud), pinned versions, verdicts, undo
 - [service-tokens](service-tokens.md): personal API tokens in the keyring via `crow secret` (store, read without printing, rotate, revoke), registry in local/tokens.yaml
 - [ci-secrets](ci-secrets.md): prod-scoped CI variables and secrets (owner runs the generator script; scope/protect rules)
+- [reproduce-ci](reproduce-ci.md): run the tests as the GitHub runner sees them (bwrap, fresh clone, Python 3.12, no cdx, no `local/`) when a test is red only in CI
 - [interrupted-sessions](interrupted-sessions.md): quota warning before a usage limit, `crow rescue` for every session it stopped, relaunch one by id
 - [new-account](new-account.md): bring a fresh cdx profile up to crow parity (memory links, env, hooks, skills, MCP); `crow doctor` checks it
 - [memory](memory.md): memory lives in local/memory, linked into allowed cdx profiles (never copied)
