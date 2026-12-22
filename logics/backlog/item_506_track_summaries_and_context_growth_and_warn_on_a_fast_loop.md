@@ -1,0 +1,59 @@
+## item_506_track_summaries_and_context_growth_and_warn_on_a_fast_loop - Track summaries and context growth and warn on a fast loop
+> From version: 1.0.0
+> Schema version: 1.0
+> Status: Ready
+> Understanding: 90
+> Confidence: 85
+> Progress: 0%
+> Complexity: Medium
+> Theme: workflow
+> Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+
+# AI Context
+- Summary: Report summaries, growth per call and reload size per day and model, and warn once when a session loops.
+- Keywords: track, summaries, context, growth, warn, fast, loop
+- Use when: measuring token use or adding usage alarms
+- Skip when: quota display per account (usage screen)
+
+# Problem
+- The loop ran for about four hours before anyone saw it. Cost totals did not show it: `crow-cost-audit` has no figure for summaries or growth.
+
+# Scope
+- In:
+  - `bin/crow-cost-audit`: per day and model, the number of summaries, calls per summary, tokens added per call, tokens written per reload, and the top tool outputs by kind. Port `local/state/leak2.py` and `leak4.py`.
+  - Core: a session or run with 3 summaries in 60 minutes raises one notice naming it, its account and its largest outputs. Thresholds in `local/policy.yaml`. One notice per session.
+  - The weekly rollup prints the per-model line.
+- Out:
+  - Stopping a session by itself. The notice informs, the owner decides.
+
+# Acceptance criteria
+- AC1: The report for 2026-12-22 gives the figures in the request, within 5%, for the same hours.
+- AC2: A fixture with 3 summaries in 60 minutes raises one notice; a fourth raises none (test).
+- AC3: A fixture with 2 summaries raises none (test).
+- AC4: Merged to main.
+
+# AC Traceability
+- request-AC3 -> AC1, AC2, AC3. Proof: the report and the notice.
+
+# Decision framing
+- Product framing: Not needed
+- Architecture framing: Not needed
+
+# Links
+- Product brief(s): (none yet)
+- Architecture decision(s): (none yet)
+- Request: `req_092_usage_system_pass_sessions_fill_and_reload_too_fast`
+- Related: `item_504_cap_large_tool_outputs_in_every_session`, `item_072_token_baseline_cache_split`
+- Primary task(s): (none yet)
+
+# Priority
+- Priority: High
+- Rationale: Shows whether 504 and 505 work, and catches the next model change the same day.
+
+# Notes
+- Transcripts repeat a message once per content block: count each message id once.
+
+# Executions
+| When | Runner | Run id | Title | State | PR | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+
