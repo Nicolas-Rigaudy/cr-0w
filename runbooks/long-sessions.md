@@ -20,7 +20,7 @@ Cache reads on a long context are most of the spend: Opus turns above 150k token
 - cdx change that would remove the guard: a per-launch handoff switch and threshold (flag or env) that the handoff restart keeps. Then `crow hub` passes it and the profile config stays off.
 
 ## Limits
-- Cap: auto-compact window at 150k tokens in every allowed cdx profile (`env.CLAUDE_CODE_AUTO_COMPACT_WINDOW` in the profile's `settings.json`).
+- Cap: auto-compact window at 200k tokens (150k until 2026-12-22: Opus 5.6 summarised every 10 calls or so; it fires about 33k below the window) in every allowed cdx profile (`env.CLAUDE_CODE_AUTO_COMPACT_WINDOW` in the profile's `settings.json`).
 - Warning: 120k tokens. Override with `CROW_CTX_WARN` and `CROW_CTX_CAP` (read by `crow-usage` and `crow-ctx`).
 - Context size is the last turn's input + cache read + cache write tokens of the session itself (subagents excluded).
 

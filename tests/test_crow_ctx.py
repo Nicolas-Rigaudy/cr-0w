@@ -21,7 +21,7 @@ def session(hub, sid, *turns):
 def test_usage_reports_last_turn_context_and_level(hub):
     session(hub, "short", ctx_turn("a", 30_000, 10, 500))
     session(hub, "long", ctx_turn("b", 50_000), ctx_turn("c", 119_000, 900, 100))  # 120_000 exactly
-    session(hub, "over", ctx_turn("d", 160_000, 1))
+    session(hub, "over", ctx_turn("d", 210_000, 1))
     by_id = {s["id"]: s for s in usage(hub)["sessions"]}
     assert by_id["short"]["context_tokens"] == 30_510 and by_id["short"]["context_level"] == "ok"
     assert by_id["long"]["context_tokens"] == 120_000 and by_id["long"]["context_level"] == "warn"
@@ -48,7 +48,7 @@ def sess(sid, tokens, active=True):
 
 
 def test_ctx_lists_only_live_sessions_past_the_warning(hub, tmp_path):
-    env = fake_usage(tmp_path, [sess("a1", 119_999), sess("b2", 130_000), sess("c3", 160_000), sess("d4", 300_000, active=False)])
+    env = fake_usage(tmp_path, [sess("a1", 119_999), sess("b2", 130_000), sess("c3", 210_000), sess("d4", 300_000, active=False)])
     out = run(hub, "crow-ctx", "--json", env=env)
     rows = json.loads(out.stdout)
     assert [r["id"] for r in rows] == ["c3", "b2"]
@@ -74,11 +74,11 @@ def test_cap_apply_sets_allowed_profiles_only_and_keeps_other_settings(hub):
     settings(profiles, "main").write_text(json.dumps({"env": {"KEEP": "1"}, "hooks": {}}))
     assert run(hub, "crow-ctx", "cap", "check").returncode == 1
     r = run(hub, "crow-ctx", "cap", "apply")
-    assert r.returncode == 0 and "main: set 150000" in r.stdout
+    assert r.returncode == 0 and "main: set 200000" in r.stdout
     data = json.loads(settings(profiles, "main").read_text())
-    assert data["env"] == {"KEEP": "1", "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "150000"} and data["hooks"] == {}
-    assert json.loads(settings(profiles, "shared").read_text())["env"]["CLAUDE_CODE_AUTO_COMPACT_WINDOW"] == "150000"
+    assert data["env"] == {"KEEP": "1", "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "200000"} and data["hooks"] == {}
+    assert json.loads(settings(profiles, "shared").read_text())["env"]["CLAUDE_CODE_AUTO_COMPACT_WINDOW"] == "200000"
     assert not settings(profiles, "mate").exists()  # policy never
     assert run(hub, "crow-ctx", "cap", "check").returncode == 0
     again = run(hub, "crow-ctx", "cap", "apply")
-    assert "main: already 150000" in again.stdout
+    assert "main: already 200000" in again.stdout

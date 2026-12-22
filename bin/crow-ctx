@@ -13,7 +13,7 @@
 The hub restarts itself through cdx's automatic handoff near 120k (item_339, `crow-accounts handoff`). The cap and
 the warning below are the fallback for repo sessions and for a hub launched outside tmux.
 
-Thresholds: CROW_CTX_WARN (default 120000) and CROW_CTX_CAP (default 150000), shared with crow-usage.
+Thresholds: CROW_CTX_WARN (default 120000) and CROW_CTX_CAP (default 200000), shared with crow-usage.
 Compact advice (levers 9, 10): `compact` past CROW_CTX_HOT (65000) while the cache is warm, past CROW_CTX_COLD
 (125000) once it expired; `reload` between the two when cold (a compaction costs more than the reload); else `none`.
 Cache TTL is 1h when the session wrote 1h cache, else 5 min (CROW_CACHE_TTL_MIN overrides). The idle nudge fires
@@ -29,7 +29,7 @@ import crow_lib  # noqa: E402
 
 BIN = os.path.dirname(os.path.realpath(__file__))
 WARN = int(os.environ.get("CROW_CTX_WARN", 120_000))
-CAP = int(os.environ.get("CROW_CTX_CAP", 150_000))
+CAP = int(os.environ.get("CROW_CTX_CAP", 200_000))
 ENV_KEY = "CLAUDE_CODE_AUTO_COMPACT_WINDOW"
 HOT = int(os.environ.get("CROW_CTX_HOT", 65_000))
 COLD = int(os.environ.get("CROW_CTX_COLD", 125_000))
