@@ -197,6 +197,27 @@ func TestButlerStateCountsAnAskOnce(t *testing.T) {
 
 }
 
+func TestButlerStateFoldsAnAskWithATitle(t *testing.T) {
+	ask := contract.InboxItem{State: "open", Ask: "Valve switch: Which one gets built?", Session: &contract.InboxSession{Pid: 7}}
+	other := contract.InboxItem{State: "open", Ask: "Valve switches: How many?", Session: &contract.InboxSession{Pid: 8}}
+	sec := Section{Data: []contract.WorkItem{{Kind: contract.WorkSession, State: "needs", Title: "demo", Why: "asks you in the Inbox: Valve switch"}}}
+	items, left := foldAsks(sec, []contract.InboxItem{ask, other})
+	if items[0].Why != ask.Ask || len(left) != 1 || left[0].Ask != other.Ask {
+		t.Errorf("rows %+v left %+v", items, left)
+	}
+}
+
+func TestButlerStateTellsSameTitleSessionsApart(t *testing.T) {
+	sec := Section{Data: []contract.WorkItem{
+		{Kind: contract.WorkSession, State: "working", Title: "demo: Read", Source: contract.WorkSource{Ref: "1111"}},
+		{Kind: contract.WorkSession, State: "needs", Title: "demo: Read", Why: "asks", Source: contract.WorkSource{Ref: "2222"}},
+	}}
+	l := workLists(sec, time.Now())
+	if !strings.Contains(l[0].rows[0], "session 1111") || !strings.Contains(l[1].rows[0], "session 2222") {
+		t.Errorf("rows %q %q", l[0].rows, l[1].rows)
+	}
+}
+
 func TestButlerStateAsksInTheBlock(t *testing.T) {
 	s := stateServer(t)
 	s.ButlerState()

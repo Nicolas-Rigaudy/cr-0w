@@ -108,7 +108,11 @@ func workLists(sec Section, now time.Time) []stateList {
 		case "working":
 			moving.rows = append(moving.rows, row)
 		case "needs":
-			needs.rows = append(needs.rows, stateRow(it.Title, it.Project, it.Kind, it.Why))
+			kind := it.Kind
+			if kind == contract.WorkSession { // two sessions can carry the same title
+				kind += " " + string(id[:min(8, len(id))])
+			}
+			needs.rows = append(needs.rows, stateRow(it.Title, it.Project, kind, it.Why))
 		case "failed":
 			failed.rows = append(failed.rows, stateRow(it.Title, it.Project, it.Kind, it.Why))
 		case "sleeping", "paused", "queued", "idle":
@@ -151,7 +155,7 @@ func foldAsks(sec Section, inbox []contract.InboxItem) ([]contract.WorkItem, []c
 				if shown < 0 || r.Created < left[shown].Created { // the feed shows the oldest one
 					shown = j
 				}
-			case it.Kind == contract.WorkSession && r.Session != nil && r.Ask != "" && strings.HasSuffix(it.Why, ": "+r.Ask):
+			case it.Kind == contract.WorkSession && r.Session != nil && sessionAsks(it.Why, r.Ask):
 				shown = j
 			}
 		}
@@ -161,6 +165,13 @@ func foldAsks(sec Section, inbox []contract.InboxItem) ([]contract.WorkItem, []c
 		}
 	}
 	return items, left
+}
+
+// sessionAsks says whether a session's reason is this ask. The feed gives the title alone, the
+// inbox "title: question".
+func sessionAsks(why, ask string) bool {
+	title, ok := strings.CutPrefix(why, "asks you in the Inbox: ")
+	return ok && title != "" && (ask == title || strings.HasPrefix(ask, title+": "))
 }
 
 // inboxList is the asks no other line shows.
