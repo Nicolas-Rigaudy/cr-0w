@@ -18,6 +18,7 @@ core_routes:
   - GET /api/butler/{conv}
   - POST /api/butler/{conv}/say
   - POST /api/butler/{conv}/clear
+  - POST /api/butler/{conv}/interrupt
   - POST /api/butler/{conv}/permission
   - POST /api/butler/{conv}/ask/{id}
   - POST /api/routines/{unit}/{verb}
