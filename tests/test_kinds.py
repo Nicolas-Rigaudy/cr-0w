@@ -182,6 +182,7 @@ def test_old_kind_names_keep_their_settings(old):
 @pytest.mark.parametrize("old,new", [("task", "build"), ("mech", "build --profile mech")])
 def test_an_old_kind_name_hints_once_and_runs(cr, capsys, monkeypatch, old, new):
     """AC3; a queued launch re-run by the drain already said it."""
+    monkeypatch.delenv("CROW_LAUNCH_QUEUED", raising=False)  # set in a run the launch queue started
     cr.dispatch(_args(kind=old))
     r = capsys.readouterr()
     assert r.err.count(f"crow: kind '{old}' is now '{new}'") == 1
