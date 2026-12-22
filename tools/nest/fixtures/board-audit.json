@@ -1,0 +1,178 @@
+[
+ {
+  "name": "plain plate",
+  "html": "<div style=\"width:300px;height:60px;background:var(--panel);clip-path:var(--clip-pn)\">card</div>",
+  "want": []
+ },
+ {
+  "name": "neutral divider",
+  "html": "<div style=\"width:300px;height:60px;background:var(--panel);border-left:1px solid var(--line)\">card</div>",
+  "want": []
+ },
+ {
+  "name": "full outline in a state colour",
+  "html": "<div style=\"width:300px;height:60px;background:var(--panel);border:1px solid var(--c-n)\">card</div>",
+  "want": []
+ },
+ {
+  "name": "neutral drop shadow",
+  "html": "<div style=\"width:300px;height:60px;background:var(--panel);box-shadow:0 3px 8px #0009\">card</div>",
+  "want": []
+ },
+ {
+  "name": "status dot",
+  "html": "<i style=\"display:block;width:8px;height:8px;border-radius:50%;background:var(--c-d)\"></i>",
+  "want": []
+ },
+ {
+  "name": "tint of a token",
+  "html": "<div style=\"width:300px;height:60px;background:var(--panel);background:color-mix(in srgb,var(--c-d) 25%,var(--panel))\">card</div>",
+  "want": []
+ },
+ {
+  "name": "two buttons in a row",
+  "html": "<div><button class=\"btn\" style=\"background:var(--accent-soft);color:var(--accent);clip-path:var(--clip-btn);border:0;font:600 14px var(--font-head);border-radius:0;box-shadow:none\">Merge</button><button class=\"btn\" style=\"background:var(--accent-soft);color:var(--accent);clip-path:var(--clip-btn);border:0;font:600 14px var(--font-head);border-radius:0;box-shadow:none\">Ask</button></div>",
+  "want": []
+ },
+ {
+  "name": "two buttons and a more button",
+  "html": "<div><button class=\"btn\" style=\"background:var(--accent-soft);color:var(--accent);clip-path:var(--clip-btn);border:0;font:600 14px var(--font-head);border-radius:0;box-shadow:none\">Merge</button><button class=\"btn\" style=\"background:var(--accent-soft);color:var(--accent);clip-path:var(--clip-btn);border:0;font:600 14px var(--font-head);border-radius:0;box-shadow:none\">Ask</button><button class=\"btn\" style=\"background:var(--accent-soft);color:var(--accent);clip-path:var(--clip-btn);border:0;font:600 14px var(--font-head);border-radius:0;box-shadow:none\">⋯</button></div>",
+  "want": []
+ },
+ {
+  "name": "three tabs",
+  "html": "<div role=\"tablist\"><button role=\"tab\" class=\"btn\" style=\"background:var(--accent-soft);color:var(--accent);clip-path:var(--clip-btn);border:0;font:600 14px var(--font-head);border-radius:0;box-shadow:none\">A</button><button role=\"tab\" class=\"btn\" style=\"background:var(--accent-soft);color:var(--accent);clip-path:var(--clip-btn);border:0;font:600 14px var(--font-head);border-radius:0;box-shadow:none\">B</button><button role=\"tab\" class=\"btn\" style=\"background:var(--accent-soft);color:var(--accent);clip-path:var(--clip-btn);border:0;font:600 14px var(--font-head);border-radius:0;box-shadow:none\">C</button></div>",
+  "want": []
+ },
+ {
+  "name": "selected list row",
+  "html": "<button style=\"display:flex;width:300px;border:0;border-radius:0;background:var(--accent-soft);color:var(--fg);font:400 14px var(--font-body)\"><span>Footer links</span><span>14:02</span></button>",
+  "want": []
+ },
+ {
+  "name": "left border",
+  "html": "<div style=\"width:300px;height:60px;background:var(--panel);border-left:3px solid var(--c-d)\">card</div>",
+  "want": [
+   "SIDE-LINE"
+  ]
+ },
+ {
+  "name": "inset shadow edge",
+  "html": "<div style=\"width:300px;height:60px;background:var(--panel);box-shadow:inset 3px 0 0 var(--c-n)\">card</div>",
+  "want": [
+   "SIDE-LINE"
+  ]
+ },
+ {
+  "name": "bar element",
+  "html": "<div style=\"position:relative;width:300px;height:60px;background:var(--panel)\"><i style=\"position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c-f)\"></i></div>",
+  "want": [
+   "SIDE-LINE"
+  ]
+ },
+ {
+  "name": "bar pseudo-element",
+  "html": "<style>.bt1{position:relative;width:300px;height:60px;background:var(--panel)}.bt1::before{content:\"\";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--c-w)}</style><div class=\"bt1\">card</div>",
+  "want": [
+   "SIDE-LINE"
+  ]
+ },
+ {
+  "name": "gradient edge",
+  "html": "<div style=\"width:300px;height:60px;background:var(--panel);background:linear-gradient(90deg,var(--c-d) 0px,var(--c-d) 4px,var(--panel) 4px)\">card</div>",
+  "want": [
+   "SIDE-LINE"
+  ]
+ },
+ {
+  "name": "box glow",
+  "html": "<div style=\"width:300px;height:60px;background:var(--panel);box-shadow:0 0 14px var(--c-d)\">card</div>",
+  "want": [
+   "GLOW"
+  ]
+ },
+ {
+  "name": "inset glow",
+  "html": "<div style=\"width:300px;height:60px;background:var(--panel);box-shadow:inset 0 0 12px var(--c-w)\">card</div>",
+  "want": [
+   "GLOW"
+  ]
+ },
+ {
+  "name": "text glow",
+  "html": "<div style=\"width:300px;height:60px;background:var(--panel);text-shadow:0 0 8px var(--c-w)\">card</div>",
+  "want": [
+   "GLOW"
+  ]
+ },
+ {
+  "name": "drop-shadow glow",
+  "html": "<div style=\"width:300px;height:60px;background:var(--panel);filter:drop-shadow(0 0 6px var(--c-f))\">card</div>",
+  "want": [
+   "GLOW"
+  ]
+ },
+ {
+  "name": "radius",
+  "html": "<div style=\"width:300px;height:60px;background:var(--panel);border-radius:8px\">card</div>",
+  "want": [
+   "CORNER"
+  ]
+ },
+ {
+  "name": "pill switch",
+  "html": "<i style=\"display:block;width:36px;height:20px;border-radius:10px;background:var(--accent)\"></i>",
+  "want": [
+   "CORNER"
+  ]
+ },
+ {
+  "name": "own cut",
+  "html": "<div style=\"width:300px;height:60px;background:var(--panel);clip-path:polygon(20px 0,100% 0,100% 100%,0 100%,0 20px)\">card</div>",
+  "want": [
+   "CORNER"
+  ]
+ },
+ {
+  "name": "square filled button",
+  "html": "<button class=\"btn\" style=\"background:var(--accent);color:var(--accent-ink);clip-path:none;border:0;font:600 14px var(--font-head);border-radius:0;box-shadow:none\">Merge</button>",
+  "want": [
+   "CORNER"
+  ]
+ },
+ {
+  "name": "small text",
+  "html": "<div style=\"width:300px;height:60px;background:var(--panel);font-size:10px\">card</div>",
+  "want": [
+   "TYPE"
+  ]
+ },
+ {
+  "name": "size off the scale",
+  "html": "<div style=\"width:300px;height:60px;background:var(--panel);font-size:16px\">card</div>",
+  "want": [
+   "TYPE"
+  ]
+ },
+ {
+  "name": "foreign colour",
+  "html": "<div style=\"width:300px;height:60px;background:var(--panel);background:#ff00aa\">card</div>",
+  "want": [
+   "COLOUR"
+  ]
+ },
+ {
+  "name": "foreign font",
+  "html": "<div style=\"width:300px;height:60px;background:var(--panel);font-family:Georgia,serif\">card</div>",
+  "want": [
+   "FONT"
+  ]
+ },
+ {
+  "name": "three buttons in a row",
+  "html": "<div><button class=\"btn\" style=\"background:var(--accent-soft);color:var(--accent);clip-path:var(--clip-btn);border:0;font:600 14px var(--font-head);border-radius:0;box-shadow:none\">Merge</button><button class=\"btn\" style=\"background:var(--accent-soft);color:var(--accent);clip-path:var(--clip-btn);border:0;font:600 14px var(--font-head);border-radius:0;box-shadow:none\">Ask</button><button class=\"btn\" style=\"background:var(--accent-soft);color:var(--accent);clip-path:var(--clip-btn);border:0;font:600 14px var(--font-head);border-radius:0;box-shadow:none\">Later</button></div>",
+  "want": [
+   "BUTTONS"
+  ]
+ }
+]

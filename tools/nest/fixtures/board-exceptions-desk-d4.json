@@ -1,0 +1,32 @@
+[
+ {
+  "rule": "TYPE",
+  "match": "22px",
+  "why": "Approved Desk D4 mock, not a size to reuse. New boards use the type scale"
+ },
+ {
+  "rule": "TYPE",
+  "match": "12.5px",
+  "why": "Approved Desk D4 mock, not a size to reuse. New boards use the type scale"
+ },
+ {
+  "rule": "TYPE",
+  "match": "11.5px",
+  "why": "Approved Desk D4 mock, not a size to reuse. New boards use the type scale"
+ },
+ {
+  "rule": "TYPE",
+  "match": "10.5px",
+  "why": "Approved Desk D4 mock, not a size to reuse. New boards use the type scale"
+ },
+ {
+  "rule": "TYPE",
+  "match": "10px",
+  "why": "Approved Desk D4 mock, not a size to reuse. New boards use the type scale"
+ },
+ {
+  "rule": "TYPE",
+  "match": "9.5px",
+  "why": "Approved Desk D4 mock, not a size to reuse. New boards use the type scale"
+ }
+]
