@@ -337,3 +337,39 @@ func TestFinishedRows(t *testing.T) {
 		t.Fatalf("got %+v", got)
 	}
 }
+
+// item_499: the tick never lands a project the owner's tap is landing.
+func TestTickSkipsABusyProject(t *testing.T) {
+	f := newFake(t, true)
+	st := f.on("proj")
+	if !TryStart("proj", "other") {
+		t.Fatal("project already claimed")
+	}
+	rep, err := Tick(st, f.deps(f.run()))
+	Finish("proj")
+	if err != nil || len(rep.Outcomes) != 0 {
+		t.Fatalf("tick landed a busy project: %+v %v", rep, err)
+	}
+	if TryStart("proj", "x") {
+		Finish("proj")
+	} else {
+		t.Error("Finish did not release the project")
+	}
+}
+
+func TestFindRefusals(t *testing.T) {
+	f := newFake(t, true)
+	r := f.run()
+	job := r
+	job.RunID, job.Project = "r2", "job"
+	empty := r
+	empty.RunID, empty.Unlanded, empty.Unpushed = "r3", 0, 0
+	plain := r
+	plain.RunID, plain.Label = "r4", "fix" // any label lands on the owner's tap
+	d := f.deps(r, job, empty, plain)
+	for id, want := range map[string]error{"nope": ErrUnknown, "r2": ErrScope, "r3": ErrNothing, "r4": nil, "r1": nil} {
+		if _, _, err := Find(d, id); !errors.Is(err, want) {
+			t.Errorf("%s: %v, want %v", id, err, want)
+		}
+	}
+}

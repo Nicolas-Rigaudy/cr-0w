@@ -1,0 +1,197 @@
+package api
+
+import (
+	"encoding/json"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"crow-core/contract"
+	"crow-core/internal/land"
+)
+
+// landServer serves finished runs of a personal project "demo" and a work project "job":
+// a repo on main with a bare remote and the run's worktree one commit ahead on item-7.
+// Check blocks until release is closed when hold is set.
+type landFix struct {
+	s              *Server
+	repo, bare, wt string
+	home           string
+	release        chan struct{}
+	checkStarted   chan struct{}
+	checkOnce      sync.Once
+}
+
+func landServer(t *testing.T, hold bool) *landFix {
+	t.Helper()
+	t.Setenv("GIT_AUTHOR_NAME", "t")
+	t.Setenv("GIT_AUTHOR_EMAIL", "t@example.invalid")
+	t.Setenv("GIT_COMMITTER_NAME", "t")
+	t.Setenv("GIT_COMMITTER_EMAIL", "t@example.invalid")
+	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+	tmp := t.TempDir()
+	f := &landFix{bare: filepath.Join(tmp, "remote.git"), repo: filepath.Join(tmp, "repo"), wt: filepath.Join(tmp, "repo.wt", "item-7"),
+		home: filepath.Join(tmp, "home"), release: make(chan struct{}), checkStarted: make(chan struct{})}
+	gitT(t, tmp, "init", "-q", "--bare", "-b", "main", f.bare)
+	gitT(t, tmp, "init", "-q", "-b", "main", f.repo)
+	gitT(t, f.repo, "commit", "-q", "--allow-empty", "-m", "base")
+	gitT(t, f.repo, "remote", "add", "origin", f.bare)
+	gitT(t, f.repo, "push", "-q", "origin", "main")
+	gitT(t, f.repo, "worktree", "add", "-q", "-b", "item-7", f.wt, "main")
+	gitT(t, f.wt, "commit", "-q", "--allow-empty", "-m", "run work")
+	tip := gitT(t, f.wt, "log", "--oneline", "-1")
+	s, _, _ := liveServer(t, nil)
+	run := func(id, project string) map[string]any {
+		return map[string]any{"run_id": id, "project": project, "account": "main", "status": "done", "label": "fix",
+			"ended_at": "2026-11-10T08:00:00Z", "cwd": f.wt,
+			"shipping": map[string]any{"branch": "item-7", "main": "main", "remote": "origin",
+				"unpushed": 1.0, "unlanded": 1.0, "to_push": []any{tip}}}
+	}
+	empty := run("c0de0003", "demo")
+	empty["shipping"] = map[string]any{"branch": "item-8", "main": "main", "unpushed": 0.0, "unlanded": 0.0}
+	data := map[string]any{
+		"projects": map[string]any{"projects": []any{
+			map[string]any{"name": "demo", "scope": "personal", "path": f.repo},
+			map[string]any{"name": "job", "scope": "work", "path": f.repo}}},
+		"dispatch": map[string]any{"agents": []any{}, "finished": []any{run("c0de0001", "demo"), run("c0de0002", "job"), empty}},
+	}
+	for name, v := range data {
+		b, _ := json.Marshal(v)
+		s.ext[name].src.Fetch = func() (any, error) {
+			var out any
+			return out, json.Unmarshal(b, &out)
+		}
+		s.Refresh(name)
+	}
+	s.SetLand(land.NewStore(f.home), land.Deps{
+		Finished: s.FinishedRuns,
+		Projects: s.RegistryProjects,
+		Check: func(string) (string, error) {
+			f.checkOnce.Do(func() { close(f.checkStarted) })
+			if hold {
+				<-f.release
+			}
+			return "", nil
+		},
+		Prepush: func(string, string) (string, error) { return "", nil },
+		Now:     func() time.Time { return time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC) },
+	})
+	f.s = s
+	return f
+}
+
+func (f *landFix) item(t *testing.T, run string) contract.WorkItem {
+	t.Helper()
+	sec, err := f.s.work()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, it := range sec.Data.([]contract.WorkItem) {
+		if it.Source.Ref == run {
+			return it
+		}
+	}
+	t.Fatalf("no work item for run %s", run)
+	return contract.WorkItem{}
+}
+
+// AC2, AC4 (item_499): one tap lands the run on local and remote main, answered at once
+// while the check runs; the row shows landing, then the run turns done with the commit.
+func TestLandRunLandsOnMain(t *testing.T) {
+	f := landServer(t, true)
+	if it := f.item(t, "c0de0001"); it.State != "needs" || it.Land == nil || it.Push != nil {
+		t.Fatalf("before: %+v", it)
+	}
+	done := make(chan *strings.Builder)
+	go func() {
+		w := do(t, f.s, post("/api/dispatch/c0de0001/land", ""))
+		b := &strings.Builder{}
+		b.WriteString(w.Body.String())
+		if w.Code != 202 {
+			b.WriteString(" status " + w.Result().Status)
+		}
+		done <- b
+	}()
+	select {
+	case b := <-done:
+		if strings.Contains(b.String(), "status") {
+			t.Fatalf("land: %s", b)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the request waited for the check")
+	}
+	<-f.checkStarted
+	if it := f.item(t, "c0de0001"); it.Land == nil || it.Land.State != "landing" || !strings.HasPrefix(it.Why, "Landing 1 commit from item-7") {
+		t.Errorf("during: %+v", it)
+	}
+	if w := do(t, f.s, post("/api/dispatch/c0de0001/land", "")); w.Code != 409 {
+		t.Errorf("second landing: status %d, want 409", w.Code)
+	}
+	close(f.release)
+	f.s.lands.runs.Wait()
+	tip := gitT(t, f.wt, "rev-parse", "HEAD")
+	if gitT(t, f.repo, "rev-parse", "main") != tip || gitT(t, f.bare, "rev-parse", "main") != tip {
+		t.Error("main and origin/main do not carry the run's commit")
+	}
+	outs, err := land.NewStore(f.home).Outcomes()
+	if err != nil || outs["c0de0001"].State != "landed" {
+		t.Fatalf("outcome %+v %v", outs["c0de0001"], err)
+	}
+	ev := logLines(t, f.s.o.ActionLog)
+	if len(ev) != 2 || ev[0].Action != "run_land" || !ev[1].OK || !strings.Contains(ev[1].Message, "landed on main") {
+		t.Errorf("log = %+v", ev)
+	}
+}
+
+// AC4: unknown run, work project and a run with nothing to land are refused, nothing moves.
+func TestLandRunRefusals(t *testing.T) {
+	f := landServer(t, false)
+	before := gitT(t, f.bare, "rev-parse", "main")
+	for run, code := range map[string]int{"nope": 404, "c0de0002": 403, "c0de0003": 409} {
+		if w := do(t, f.s, post("/api/dispatch/"+run+"/land", "")); w.Code != code {
+			t.Errorf("%s: status %d, want %d: %s", run, w.Code, code, w.Body)
+		}
+	}
+	if gitT(t, f.bare, "rev-parse", "main") != before || gitT(t, f.repo, "rev-parse", "main") != before {
+		t.Error("a refused landing moved main")
+	}
+	if ev := logLines(t, f.s.o.ActionLog); len(ev) != 0 {
+		t.Errorf("refused landings logged %+v", ev)
+	}
+}
+
+// AC3: a red check stops the landing, main is untouched, the row names step and reason.
+func TestLandRunStopped(t *testing.T) {
+	f := landServer(t, false)
+	f.s.lands.d.Check = func(string) (string, error) { return "FAIL go test ./...", errCheck }
+	before := gitT(t, f.bare, "rev-parse", "main")
+	if w := do(t, f.s, post("/api/dispatch/c0de0001/land", "")); w.Code != 202 {
+		t.Fatalf("status %d: %s", w.Code, w.Body)
+	}
+	f.s.lands.runs.Wait()
+	if gitT(t, f.bare, "rev-parse", "main") != before || gitT(t, f.repo, "rev-parse", "main") != before {
+		t.Error("a stopped landing moved main")
+	}
+	// The dispatch section reads the outcome from the landings log (crow-runs); feed it here.
+	o, _ := land.NewStore(f.home).Outcomes()
+	f.s.ext["dispatch"].src.Fetch = func() (any, error) {
+		m := map[string]any{"agents": []any{}, "finished": []any{map[string]any{"run_id": "c0de0001", "project": "demo",
+			"status": "done", "label": "fix", "ended_at": "2026-11-10T08:00:00Z", "cwd": f.wt,
+			"land":     map[string]any{"state": o["c0de0001"].State, "step": o["c0de0001"].Step, "reason": o["c0de0001"].Reason},
+			"shipping": map[string]any{"branch": "item-7", "main": "main", "unpushed": 1.0, "unlanded": 1.0}}}}
+		return m, nil
+	}
+	f.s.Refresh("dispatch")
+	it := f.item(t, "c0de0001")
+	if it.State != "needs" || it.Land == nil || it.Land.State != "stopped" || it.Land.Step != "check" || !strings.HasPrefix(it.Why, "Landing stopped at check") {
+		t.Errorf("row = %+v land %+v", it, it.Land)
+	}
+}
+
+var errCheck = &checkErr{}
+
+type checkErr struct{}
+
+func (*checkErr) Error() string { return "exit status 1" }

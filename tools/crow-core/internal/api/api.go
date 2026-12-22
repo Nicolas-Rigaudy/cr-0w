@@ -96,12 +96,14 @@ type Server struct {
 	opsLog *ops.Log
 	// tickNow runs a tick now (start now); nil when serve runs no tick.
 	tickNow func()
-	build   builder         // Nest rebuilds (build.go)
-	closed  *closedSessions // sessions that left the scan, done for a day (closed.go)
-	linked  missionSessions // last session seen per mission (conversation.go)
-	forge   forgeCache      // forge part of the review screen per MR (review_cache.go)
-	hub     hub             // GET /api/stream clients and their watch loop (stream.go)
-	fresh   chan struct{}   // a source fetched a new body: the watch loop pulses at once
+	// lands lands a finished run on the owner's tap (item_499); nil when serve has none.
+	lands  *landTap
+	build  builder         // Nest rebuilds (build.go)
+	closed *closedSessions // sessions that left the scan, done for a day (closed.go)
+	linked missionSessions // last session seen per mission (conversation.go)
+	forge  forgeCache      // forge part of the review screen per MR (review_cache.go)
+	hub    hub             // GET /api/stream clients and their watch loop (stream.go)
+	fresh  chan struct{}   // a source fetched a new body: the watch loop pulses at once
 }
 
 // SetKick sets what start now calls to run a tick at once. Set it before serving.

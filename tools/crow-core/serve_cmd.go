@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crow-core/internal/hubfeed"
+	"crow-core/internal/land"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -213,7 +214,9 @@ func startTicker(ctx context.Context, srv *api.Server, env mission.Env, home, en
 	drain := newLaunchDrain(engine)
 	resume := newLimitResume(engine)
 	pilot := newAutopilotRun(home, engine, srv.DispatchSlots, log.Printf)
-	lands := newLandRun(home, landDeps(engine, srv.FinishedRuns, srv.RegistryProjects), log.Printf)
+	ld := landDeps(engine, srv.FinishedRuns, srv.RegistryProjects)
+	lands := newLandRun(home, ld, log.Printf)
+	srv.SetLand(land.NewStore(home), ld) // Land on main from Desk (item_499)
 	planned := newScheduleRun(home, engine, log.Printf)
 	asks := newAskCompactRun(compact, srv.CompactAsks, log.Printf)
 	t := &ticker{

@@ -4,6 +4,13 @@ package api
 // project registry. The tick itself lives in crow-core serve (land_cmd.go).
 
 import (
+	"errors"
+	"fmt"
+	"net/http"
+	"sync"
+	"time"
+
+	"crow-core/contract"
 	"crow-core/internal/land"
 	"crow-core/internal/work"
 )
@@ -29,4 +36,87 @@ func (s *Server) RegistryProjects() ([]land.Project, error) {
 		out = append(out, land.Project{Name: p.Name, Path: p.Path, Scope: p.Scope})
 	}
 	return out, nil
+}
+
+// landTap lands one run on the owner's tap: the same land.Land as the tick, any label.
+type landTap struct {
+	st   land.Store
+	d    land.Deps
+	runs sync.WaitGroup // landings started and not finished, waited on by tests
+}
+
+// SetLand wires the owner's land tap (item_499). Set it before serving.
+func (s *Server) SetLand(st land.Store, d land.Deps) { s.lands = &landTap{st: st, d: d} }
+
+// landRun lands a finished personal run on main (item_499). It refuses an unknown run, a
+// work project, a run with nothing to land and a second landing of the same project, then
+// answers 202 at once: the check can run for minutes, the work feed shows it as landing.
+func (s *Server) landRun(w http.ResponseWriter, r *http.Request) {
+	if !decode(w, r, &struct{}{}, true) {
+		return
+	}
+	if s.lands == nil {
+		fail(w, http.StatusServiceUnavailable, "landing is not wired in this server")
+		return
+	}
+	run := r.PathValue("run")
+	lt := s.lands
+	rn, p, err := land.Find(lt.d, run)
+	code := http.StatusInternalServerError
+	switch {
+	case errors.Is(err, land.ErrUnknown):
+		code = http.StatusNotFound
+	case errors.Is(err, land.ErrScope):
+		code = http.StatusForbidden
+	case errors.Is(err, land.ErrNothing):
+		code = http.StatusConflict
+	}
+	if err != nil {
+		fail(w, code, fmt.Sprintf("run %s: %v", run, err))
+		return
+	}
+	if !land.TryStart(rn.Project, rn.RunID) {
+		fail(w, http.StatusConflict, fmt.Sprintf("run %s: %v", run, land.ErrBusy))
+		return
+	}
+	ev := LiveAction{Action: "run_land", Target: run, Project: rn.Project, OK: true,
+		TS: s.o.Now().UTC().Format(time.RFC3339), Actor: "owner", Surface: Surface,
+		Message: fmt.Sprintf("landing %s on %s", rn.Branch, rn.Main)}
+	if lerr := s.logAction(ev); lerr != nil {
+		land.Finish(rn.Project)
+		fail(w, http.StatusInternalServerError, "landing not started, not logged: "+lerr.Error())
+		return
+	}
+	lt.runs.Add(1)
+	go func() {
+		defer lt.runs.Done()
+		o := land.Land(rn, p, lt.d)
+		rerr := lt.st.Record(o)
+		land.Finish(rn.Project)
+		done := LiveAction{Action: "run_land", Target: run, Project: rn.Project, OK: o.State == "landed" && rerr == nil,
+			TS: s.o.Now().UTC().Format(time.RFC3339), Actor: "owner", Surface: Surface, Message: o.Line()}
+		if rerr != nil {
+			done.Code, done.Message = 2, "landing ran but was not recorded: "+rerr.Error()
+		} else if o.State != "landed" {
+			done.Code = 2
+		}
+		_ = s.logAction(done)
+		s.Refresh("dispatch")
+	}()
+	go s.Refresh("dispatch") // the row turns to landing
+	writeJSON(w, http.StatusAccepted, ev)
+}
+
+// markLanding shows a landing in progress on its run row.
+func markLanding(items []contract.WorkItem, running map[string]bool) {
+	for i := range items {
+		if l := items[i].Land; l != nil && running[items[i].Source.Ref] {
+			l.State, l.Step, l.Reason = "landing", "", ""
+			n := fmt.Sprintf("%d commits", l.Count)
+			if l.Count == 1 {
+				n = "1 commit"
+			}
+			items[i].Why = fmt.Sprintf("Landing %s from %s on %s", n, l.Branch, l.Main)
+		}
+	}
 }
