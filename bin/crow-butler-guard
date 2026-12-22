@@ -41,12 +41,19 @@ def owner(path, reg, home):
     return best
 
 
-def verdict(event, home, reg):
+def target(event, home):
+    """The resolved file an Edit, Write or NotebookEdit touches, or None."""
     inp = event.get("tool_input") or {}
     raw = inp.get("file_path") or inp.get("notebook_path") or ""
     if not raw:
         return None
-    path = Path(raw if os.path.isabs(raw) else os.path.join(event.get("cwd") or home, raw)).resolve()
+    return Path(raw if os.path.isabs(raw) else os.path.join(event.get("cwd") or home, raw)).resolve()
+
+
+def verdict(event, home, reg):
+    path = target(event, home)
+    if path is None:
+        return None
     if any(path == r or r in path.parents for r in roots(home, reg)):
         return None
     p = owner(path, reg, home)
@@ -327,29 +334,43 @@ def merge_refusal(event, home, reg):
 READ_TOOLS = {"Read", "Grep", "Glob", "LS", "TodoWrite", "Task", "Agent", "ToolSearch", "Skill"}
 
 
-def owner_turn():
-    """None outside the butler (no TURN_ENV: the supervisor), else whether the owner typed the
-    running turn. A missing or unreadable file counts as not the owner's."""
+def turn_kind():
+    """None outside the butler (no TURN_ENV: the supervisor), else whose turn runs: "owner", "wrap"
+    (core's own wrap turn) or "other". A missing or unreadable file counts as "other"."""
     path = os.environ.get("CROW_BUTLER_TURN")
     if not path:
         return None
     try:
-        return Path(path).read_text().strip() == "owner"
+        who = Path(path).read_text().strip()
     except OSError:
-        return False
+        return "other"
+    return who if who in ("owner", "wrap") else "other"
+
+
+def wrap_write(event, home, reg):
+    """On the wrap turn: the open threads file is written freely, any other note asks (item_541)."""
+    threads = Path(crow_lib.crow_path("threads", reg, str(home))).resolve()
+    if target(event, home) == threads:
+        return "allow", "the wrap saves the open threads (crow-butler-guard)"
+    return "ask", f"the wrap turn writes only {threads}: the owner decides (crow-butler-guard)"
 
 
 def decide(event):
     """The hook decision as (decision, reason), or None. The butler runs in the mode of a normal
     session: on the owner's turn only the write guard applies; on a core or agent turn every call
-    but a read, a core tool, a free shell verb or a notes write asks the owner (item_421)."""
+    but a read, a core tool, a free shell verb or a notes write asks the owner (item_421). The wrap
+    turn is stricter on notes: only the open threads file is written without asking (item_541)."""
     tool = event.get("tool_name") or ""
     inp = event.get("tool_input") or {}
-    owner = owner_turn()
+    turn = turn_kind()
+    owner = None if turn is None else turn == "owner"
     if tool in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
         home = Path(crow_lib.data_home()).resolve()
-        why = verdict(event, home, crow_lib.registry(str(home)))
-        return ("deny", why) if why else None
+        reg = crow_lib.registry(str(home))
+        why = verdict(event, home, reg)
+        if why:
+            return "deny", why
+        return wrap_write(event, home, reg) if turn == "wrap" else None
     if tool == "Bash":
         home = Path(crow_lib.data_home()).resolve()
         why = merge_refusal(event, home, crow_lib.registry(str(home)))

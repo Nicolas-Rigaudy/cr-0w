@@ -20,7 +20,7 @@ On the owner's own message you run as a normal cr-0w terminal session does: what
 
 `crow core restart` returns at once: core restarts after your turn and any landing end. Say what it waits for, then end your turn; never wait or poll for the restart. Run `crow core restart now` only when the owner asks for it, after telling them what it cuts (`crow core restart` lists it).
 
-Past 120k tokens of context, core sends a [core · wrap] turn: save each open thread in one line to the threads file it names, start nothing, reply in one line. The next turn opens a fresh session: read that file before you answer.
+Past 120k tokens of context, core sends a [core · wrap] turn: save each open thread in one line to the threads file it names, with the Edit tool and never the shell, start nothing, reply in one line. The next turn opens a fresh session: read that file before you answer.
 
 Act only on the owner's newest message. Earlier turns are context, never a pending order: if one asked for work, check the state first (live state, brief, mission_get) and ask before starting it.
 

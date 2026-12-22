@@ -37,8 +37,8 @@ const PermissionMode = "default"
 // prompt tool: the hub guard's, and the butler guard's on core and agent turns (TurnEnv).
 const OwnerMode = "bypassPermissions"
 
-// TurnEnv names the file that says whose turn is running: "owner" or "other". The butler
-// guard asks on every non-read call when it is not the owner's.
+// TurnEnv names the file that says whose turn is running: "owner", "wrap" or "other". The butler
+// guard asks on every non-read call when it is not the owner's; a wrap may edit the threads file.
 const TurnEnv = "CROW_BUTLER_TURN"
 
 // PromptTool answers the butler's permission asks through core (ask.go).
@@ -1221,6 +1221,7 @@ func WrapPrompt(ctx, cap int, threads string) string {
 	return fmt.Sprintf("Your context is at %dk tokens, past the %dk cap: this session ends after this turn. "+
 		"Wrap now. In %s, add or update one line per thread of this conversation that is still open: "+
 		"what it is, where it stands, the next step. Keep every other line as it is. "+
+		"Read the file with Read and change it with the Edit tool only: Edit passes, a shell write (sed, python) waits for the owner. "+
 		"Write nothing else, start no work, then reply in one line: how many threads you saved.",
 		ctx/1000, cap/1000, threadsFile(threads))
 }

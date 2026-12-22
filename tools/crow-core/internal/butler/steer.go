@@ -343,7 +343,10 @@ func (c *conv) move(now time.Time) {
 // writeTurn tells the guard whose turn runs. c.mu is held.
 func (c *conv) writeTurn(t turn) {
 	who := "other"
-	if t.owner() {
+	switch {
+	case t.wrap:
+		who = "wrap" // the guard lets it write the threads file (item_541)
+	case t.owner():
 		who = "owner"
 	}
 	writeAtomic(filepath.Join(c.dir, "turn"), []byte(who))

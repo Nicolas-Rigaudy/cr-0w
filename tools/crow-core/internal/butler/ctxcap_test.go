@@ -15,6 +15,7 @@ func TestContextCapWrapsAndStartsFresh(t *testing.T) {
 	dir := t.TempDir()
 	log := filepath.Join(dir, "in.log")
 	script := filepath.Join(dir, "claude.sh")
+	state, wrapTurn := t.TempDir(), filepath.Join(dir, "wrap-turn")
 	body := `#!/bin/sh
 echo '{"type":"system","subtype":"init","session_id":"S-'"$2"'","tools":[]}'
 while IFS= read -r line; do
@@ -22,6 +23,7 @@ while IFS= read -r line; do
   printf '%s\n' "$line" >> "` + log + `"
   n=4000
   case "$line" in *'content":"[nest] big'*|*'content":"[nest] (sent'*) n=130000; sleep 0.3;; esac
+  case "$line" in *'Wrap now'*) sleep 0.3; cp "` + filepath.Join(state, "main", "turn") + `" "` + wrapTurn + `";; esac
   echo "{\"type\":\"assistant\",\"message\":{\"usage\":{\"input_tokens\":12,\"cache_read_input_tokens\":$n,\"cache_creation_input_tokens\":300},\"content\":[{\"type\":\"text\",\"text\":\"ok\"}]}}"
   echo '{"type":"result","subtype":"success","session_id":"S-'"$2"'"}'
 done
@@ -31,7 +33,7 @@ done
 	}
 	var calls []launch
 	gen := 0
-	m := New(Options{Dir: t.TempDir(), Pick: func() (string, error) { return "auto1", nil },
+	m := New(Options{Dir: state, Pick: func() (string, error) { return "auto1", nil },
 		Threads: "/vault/crow/Open Threads.md",
 		Launch: func(account, resume string) (*exec.Cmd, error) {
 			calls = append(calls, launch{account, resume})
@@ -58,6 +60,12 @@ done
 	}
 	if !strings.Contains(lines[2], "past the 120k cap") || !strings.Contains(lines[2], "/vault/crow/Open Threads.md") {
 		t.Fatalf("turn 3 must be the wrap: %s", lines[2])
+	}
+	if !strings.Contains(lines[2], "with the Edit tool only") {
+		t.Fatalf("the wrap must name the tool the guard lets through: %s", lines[2])
+	}
+	if got, _ := os.ReadFile(wrapTurn); string(got) != "wrap" {
+		t.Fatalf("turn file during the wrap: %q", got)
 	}
 	if !strings.Contains(lines[3], "fresh session") || !strings.Contains(lines[3], "Read `/vault/crow/Open Threads.md`") ||
 		!strings.Contains(lines[3], "next one") || !strings.Contains(lines[3], "[earlier in this conversation") {

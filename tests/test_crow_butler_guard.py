@@ -188,6 +188,44 @@ def test_other_turn_keeps_reads(hub, tmp_path, tool, inp):
     assert decide_turn(hub, tmp_path, "other", tool, inp) in (None, "allow")
 
 
+# item_541: the wrap turn saves the open threads with no tap; nothing else new passes.
+def _vault_hub(hub, tmp_path):
+    home, _ = hub
+    notes = tmp_path / "vault" / "CR-0W"
+    notes.mkdir(parents=True)
+    (home / "local" / "projects.yaml").write_text(
+        f"vault: {{path: {tmp_path}/vault, crow_dir: CR-0W}}\n"
+        f"projects:\n  - {{name: tool, path: {tmp_path}/tool, scope: personal, remote: me/tool}}\n")
+    return home, notes
+
+
+@pytest.mark.parametrize("tool", ["Edit", "Write"])
+def test_wrap_turn_writes_the_threads_file_only(hub, tmp_path, tool):
+    home, notes = _vault_hub(hub, tmp_path)
+
+    def on(who, path):
+        return decide_turn(hub, tmp_path, who, tool, {"file_path": str(path)})
+    assert on("wrap", notes / "Open Threads.md") == "allow"
+    assert on("wrap", notes / "Status.md") == "ask"
+    assert on("wrap", notes / "Research" / "Open Threads.md") == "ask"
+    assert on("wrap", home / "local" / "owner-prefs.md") == "ask"
+    assert on("wrap", tmp_path / "tool" / "a.py") == "deny"
+    assert on("other", notes / "Status.md") is None
+    assert on("owner", notes / "Status.md") is None
+
+
+@pytest.mark.parametrize("tool,inp", [("Bash", {"command": "sed -i s/a/b/ 'Open Threads.md'"}),
+                                      ("Bash", {"command": "glab ci retry 4512"}), ("WebFetch", {})])
+def test_wrap_turn_still_asks_for_the_rest(hub, tmp_path, tool, inp):
+    _vault_hub(hub, tmp_path)
+    assert decide_turn(hub, tmp_path, "wrap", tool, inp) == "ask"
+
+
+@pytest.mark.parametrize("tool,inp", [("Read", {"file_path": "/x"}), ("Bash", {"command": "git status"})])
+def test_wrap_turn_keeps_reads(hub, tmp_path, tool, inp):
+    assert decide_turn(hub, tmp_path, "wrap", tool, inp) in (None, "allow")
+
+
 def test_no_turn_env_keeps_the_settings_decision(hub):
     assert decide(hub, "glab ci retry 4512") is None
 
