@@ -1298,32 +1298,99 @@ def transcript_mission(path):
     return None
 
 
-BG_START = re.compile(r"background \(ID: (\w+)\)|running in background with ID: (\w+)")
-BG_END = re.compile(r"<task-id>(\w+)</task-id>.*?<status>(?:completed|failed|killed|stopped)", re.S)
+BG_START = re.compile(r"Command [^\n]*?(?:background \(ID: (\w+)\)|running in background with ID: (\w+))")
+AGENT_START = re.compile(r"Async agent launched successfully.*?\bagentId: ([\w-]+)", re.S)
+AGENT_RESUMED = re.compile(r'\{.*?"resumedAgentId":\s*"([\w-]+)"', re.S)
+BG_STOPPED = re.compile(r'\{"message":\s*"Successfully stopped task: ([\w-]+)')
+BG_END = re.compile(r"<task-id>([\w-]+)</task-id>(?:\s*<tool-use-id>([\w-]*)</tool-use-id>)?"
+                    r"(?:(?!<task-id>).)*?<status>(?:completed|failed|killed|stopped)", re.S)
 
 
-def open_background(lines):
-    """Background tasks the session started (tool results) with no end notification yet."""
-    started, ended = [], set()
+def result_text(block):
+    """Text of a tool_result block: a plain string or a list of text parts."""
+    c = block.get("content")
+    return "\n".join(str(x.get("text") or "") for x in c if isinstance(x, dict)) if isinstance(c, list) else str(c or "")
+
+
+def background_start(text, res):
+    """(id, kind) of the task a tool result started, else None. res is Claude's structured result. Without one the
+    text must open with the launch line: a file or a log that quotes it starts nothing."""
+    if isinstance(res, dict):
+        agent = (res.get("agentId") if res.get("isAsync") or res.get("status") == "async_launched" else None) or res.get("resumedAgentId")
+        if agent:
+            return agent, "agent"
+        if res.get("backgroundTaskId"):
+            return res["backgroundTaskId"], "command"
+    if res is not None:
+        return None
+    m = AGENT_START.match(text) or AGENT_RESUMED.match(text)
+    if m:
+        return m[1], "agent"
+    m = BG_START.match(text)
+    return (m[1] or m[2], "command") if m else None
+
+
+def open_tasks(lines, since=None):
+    """Kinds ("agent", "command") of the background tasks the session started with no end notification yet.
+    since: the process start (epoch); a task launched before it died with the earlier process."""
+    tasks, seen = {}, set()
+
+    def end(text):
+        # One end is written up to three times (queued, removed, delivered). A repeat must not close an agent resumed since.
+        for note in BG_END.findall(text):
+            if note not in seen:
+                seen.add(note)
+                tasks.pop(note[0], None)
+
     for line in lines:
         try:
             e = json.loads(line)
         except ValueError:
             continue
         if e.get("type") == "queue-operation":  # the notification is queued as soon as the task ends
-            ended |= set(BG_END.findall(str(e.get("content") or "")))
+            end(str(e.get("content") or ""))
             continue
         if e.get("type") != "user":
             continue
         c = (e.get("message") or {}).get("content")
-        if isinstance(c, list):
-            text = "\n".join(str(x.get("content")) for x in c if isinstance(x, dict) and x.get("type") == "tool_result")
-            started += [a or b for a, b in BG_START.findall(text)]
-            text = "\n".join(str(x.get("text")) for x in c if isinstance(x, dict) and x.get("type") == "text")
-        else:
-            text = str(c or "")
-        ended |= set(BG_END.findall(text))
-    return len([t for t in dict.fromkeys(started) if t not in ended])
+        if not isinstance(c, list):
+            end(str(c or ""))
+            continue
+        for x in c:
+            if not isinstance(x, dict):
+                continue
+            if x.get("type") == "text":
+                end(str(x.get("text")))
+            elif x.get("type") == "tool_result":
+                text = result_text(x)
+                stopped = BG_STOPPED.match(text)
+                if stopped:
+                    tasks.pop(stopped[1], None)
+                    continue
+                start = background_start(text, e.get("toolUseResult"))
+                if start and not (since and started_before(e.get("timestamp"), since)):
+                    tasks[start[0]] = start[1]
+    return list(tasks.values())
+
+
+def started_before(ts, epoch):
+    try:
+        return datetime.fromisoformat(ts).timestamp() < epoch
+    except (TypeError, ValueError):
+        return False
+
+
+def open_background(lines, since=None):
+    return len(open_tasks(lines, since))
+
+
+def own_wait(kinds):
+    """What a session at rest waits on while its own background tasks run."""
+    for kind in ("agent", "command"):
+        n = kinds.count(kind)
+        if n:
+            return f"waiting on its own {kind}" if n == 1 else f"waiting on {n} of its own {kind}s"
+    return None
 
 
 CACHE_1H_WRITE, CACHE_5M_WRITE = 2.0, 1.25  # cache write price over input (Anthropic list prices)
@@ -1370,8 +1437,9 @@ def cache_view(context_tokens, idle_s, one_hour, model, price=input_price):
     return {"hot": cold_in > 0 if ttl else None, "ttl_s": ttl, "cold_in_s": cold_in, "context_tokens": context_tokens, "resume_usd": cost}
 
 
-def read_transcript(path):
-    """Last action, whether it ended on plain text (= waiting on the user), context size."""
+def read_transcript(path, since=None):
+    """Last action, whether it ended on plain text (= waiting on the user), context size.
+    since: start of the process that owns the session, for its open background tasks."""
     info = {"last_action": None, "last_tool": None, "ends_on_text": False, "context_tokens": None, "subagents_active": 0,
             "recent": [], "last_prompt": None, "branch": None}
     results = {}  # tool_use_id -> tool_result, met before their call when reading backwards
@@ -1381,7 +1449,8 @@ def read_transcript(path):
     with path.open("rb") as f:
         f.seek(max(0, size - TAIL_BYTES))
         lines = f.read().decode(errors="replace").splitlines()[1:] if size > TAIL_BYTES else f.read().decode(errors="replace").splitlines()
-    info["bg_open"] = open_background(lines)
+    tasks = open_tasks(lines, since)
+    info["bg_open"], info["bg_wait"] = len(tasks), own_wait(tasks)
     turns = 0  # main-chain assistant turns read, caps the search for a cache write
     for line in reversed(lines):
         try:
@@ -1695,12 +1764,13 @@ def collect(since="today", include_unledgered=False):
                 and is_young_helper(p["started"], now, tpath, (titles.get(sid) or {}).get("title"))):
             continue
         mtime = tpath.stat().st_mtime if tpath and tpath.exists() else p["started"]
-        t = read_transcript(tpath) if tpath else {}
+        t = read_transcript(tpath, p["started"]) if tpath else {}
         idle = now - mtime
         prompt = crow_lib.pending_prompt(p["pid"], meta)
         # cdx hooks record working / waiting / done / failed / limit per launch (`cdx agents`);
         # /proc and the transcript only guess for agents without a record (headless runs, plain claude).
         cdx = crow_lib.cdx_agent_record(p.get("account"), p.get("launcher")) if not setup else None
+        reason = (cdx or {}).get("reason")
         if setup:
             state = "setup"
         elif cdx:
@@ -1710,15 +1780,18 @@ def collect(since="today", include_unledgered=False):
         elif meta.get("status") == "busy" or idle < WORKING_S:
             state = "working"
         elif t.get("bg_open"):
-            state = "working"  # waiting on its own background command, not on the owner
+            state, reason = "working", t.get("bg_wait")  # waiting on its own task, not on the owner
         else:
             state = "idle" if kind == "session" else "quiet"
         # A session at its prompt after a finished turn is idle: cdx's idle_prompt notification is not an ask.
-        if kind == "session" and state == "waiting" and not prompt and (cdx or {}).get("reason") == "idle_prompt":
+        if kind == "session" and state == "waiting" and not prompt and reason == "idle_prompt":
             state = "idle"
         # cdx's Stop hook marks every finished turn "done"; a live interactive session is only idle at its prompt.
         if kind == "session" and state == "done":
             state = "idle"
+        # The turn ended while an agent or command it launched still runs: the session works, it does not wait (item_507).
+        if kind == "session" and state == "idle" and t.get("bg_open"):
+            state, reason = "working", t.get("bg_wait")
         # A headless run never asks the owner: cdx's idle Notification hook (fired during a long tool call) is not a wait.
         if kind == "run" and state == "waiting":
             state = "working"
@@ -1735,7 +1808,7 @@ def collect(since="today", include_unledgered=False):
             # The owner has it open (item_494): a tmux client is attached; outside tmux it is its own terminal window.
             "attached": kind == "session" and (tmux is None or tmux in attached),
             "state_source": "cdx" if cdx else "proc",
-            "state_reason": (cdx or {}).get("reason"),
+            "state_reason": reason,
             "reset_at": crow_lib.cdx_reset_epoch((cdx or {}).get("reset_at")),
             "launcher_pid": int(p["launcher"]) if str(p.get("launcher") or "").isdigit() else None,
             "cache": cache_view(t.get("context_tokens"), idle, t.get("cache_1h"), t.get("model")) if p["provider"] == "claude" else None,
@@ -2433,6 +2506,8 @@ def render(data, color=True, width=None):
         ctx = f" · context {a['context_tokens'] // 1000}k tokens" if a.get("context_tokens") else ""
         subs = f" · {a['subagents_active']} subagents" if a.get("subagents_active") else ""
         meta = f"{a['state']} {fmt_age(a['last_activity_s'])} ago · up {fmt_age(iso_age(a['started_at']))}{ctx}{subs} · {a['account']}"
+        if a["state"] == "working" and str(a.get("state_reason") or "").startswith("waiting on "):
+            meta = f"{a['state_reason']} · {meta}"
         out.append(clip(f"{c[col]}{sym}{c['0']} {c['b']}{a['project']:<20}{c['0']} {title}") )
         out.append(clip(f"    {c['dim']}{meta}{c['0']}", 0))
         if a.get("stall_reason"):

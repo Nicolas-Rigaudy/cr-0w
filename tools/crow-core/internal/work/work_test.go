@@ -203,6 +203,30 @@ func TestAskingSessionNeeds(t *testing.T) {
 	}
 }
 
+// A session at rest while its own agent runs (item_507): working with its reason, never filed done
+// after 4h; an open ask still needs the owner.
+func TestSessionWaitingOnItsOwnAgent(t *testing.T) {
+	agent := func(pid int) map[string]any {
+		return map[string]any{"kind": "session", "pid": float64(pid), "state": "working", "title": "s", "project": "cr-0w",
+			"state_reason": "waiting on its own agent", "last_activity_s": float64(5 * 3600)}
+	}
+	got := map[string]contract.WorkItem{}
+	for _, it := range Build(Input{
+		Dispatch: map[string]any{"agents": []any{agent(500), agent(600)}},
+		Asking:   map[int]string{600: "Doc comments"},
+		Parent:   func(int) int { return 1 },
+		Now:      now,
+	}) {
+		got[it.ID] = it
+	}
+	if a := got["session:500"]; a.State != "working" || a.Why != "waiting on its own agent" {
+		t.Errorf("session with an open agent: %s %q", a.State, a.Why)
+	}
+	if b := got["session:600"]; b.State != "needs" {
+		t.Errorf("asking session with an open agent: %s", b.State)
+	}
+}
+
 // TestRunOpenQuestion (item_457): a live run whose last stored signal is an open question needs
 // the owner on Desk; a closed question or a warning leaves it working.
 func TestRunOpenQuestion(t *testing.T) {

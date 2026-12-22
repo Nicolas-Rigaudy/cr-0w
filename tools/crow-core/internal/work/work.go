@@ -241,6 +241,10 @@ func Build(in Input) []contract.WorkItem {
 				}
 			}
 		}
+		// At rest while its own agent or command still runs: working, and the row says so (item_507).
+		if why := str(a, "state_reason"); kind == contract.WorkSession && it.State == "working" && strings.HasPrefix(why, "waiting on ") {
+			it.Why = why
+		}
 		// A session that finished its turn sits idle at its prompt: idle, never needs, and
 		// done only once it closes and leaves the feed (item_373).
 		if st := str(a, "state"); kind == contract.WorkSession && (st == "idle" || st == "done") {
