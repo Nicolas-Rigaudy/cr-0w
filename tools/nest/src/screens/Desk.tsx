@@ -792,7 +792,7 @@ function useNeedCue(id: string, need: string | undefined, row: RefObject<HTMLEle
 // The row of a unit that ended over budget leaves out a bare "report v<N>": both do not fit on a laptop.
 const rowWhy = (w: WorkItem) => (w.over_budget && /^report v\d+$/.test(w.why ?? '') ? undefined : w.why)
 
-function Unit({ d, w, child }: { d: D; w: WorkItem; child?: boolean }) {
+function Unit({ d, w, child, phone }: { d: D; w: WorkItem; child?: boolean; phone?: boolean }) {
   const on = d.unit?.id === w.id
   const a = agentOf(w, d.agents)
   const row = useRef<HTMLButtonElement>(null)
@@ -804,12 +804,14 @@ function Unit({ d, w, child }: { d: D; w: WorkItem; child?: boolean }) {
   const why = ap ? promptLine(ap) : rowWhy(w)
   // A session at its prompt shows how long its cache stays hot and what a late resume costs (item_470).
   const cache = a && (a.state === 'waiting' || a.state === 'idle') ? cacheLine(a.cache) : null
+  // The phone row is too narrow for "over budget $X of $Y".
+  const over = phone ? w.over_budget?.replace(/^over budget /, 'over ') : w.over_budget
   return (
     <button ref={row} type="button" className={`mrow unit ${w.state}${child ? ' child' : ''}${on ? ' on' : ''}${flash}`} aria-current={on || undefined} onClick={() => d.choose(w)}
       data-sess={a?.session_id ?? undefined} data-run={w.kind === 'run' ? w.source.ref : undefined}>
       <Kc kind={w.kind} />
       <Ki w={w} need={need} />
-      <span className="ti"><b>{w.title}</b><span className="sub"><Kw kind={w.kind} />{w.project}{w.sub && <><Sep />{w.sub}</>}{why && <><Sep />{why}</>}{w.over_budget && <><Sep /><span className="c-n">{w.over_budget}</span></>}{cache && <><Sep />{cache}</>}</span></span>
+      <span className="ti"><b>{w.title}</b><span className="sub"><Kw kind={w.kind} />{w.project}{w.sub && <><Sep />{w.sub}</>}{why && <><Sep />{why}</>}{w.over_budget && <><Sep /><span className="c-n">{over}</span></>}{cache && <><Sep />{cache}</>}</span></span>
       <span className="st">{a?.state === 'working' && motionOn() && <Pulse pace={paceOf(a)} still={false} />}{workWhen(w, d.snap.now)}</span>
     </button>
   )
@@ -871,8 +873,8 @@ function Pane({ d, id, phone }: { d: D; id: PaneId; phone?: boolean }) {
         {id === 'needs' && <MrLine items={items} />}
         {paneGroups(paneUnits(id, items)).map((g) => (
           <Fragment key={g.item.id}>
-            <Unit d={d} w={g.item} />
-            {g.children.map((c) => <Unit key={c.id} d={d} w={c} child />)}
+            <Unit d={d} w={g.item} phone={phone} />
+            {g.children.map((c) => <Unit key={c.id} d={d} w={c} child phone={phone} />)}
           </Fragment>
         ))}
       </div>

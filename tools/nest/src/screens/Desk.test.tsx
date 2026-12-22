@@ -280,6 +280,17 @@ describe('Budget ends (item_486)', () => {
     expect(row(html({ why: 'report v1', over_budget: undefined }), 'Docs')).toContain('report v1')
   })
 
+  it('the phone row says over $X of $Y; the detail keeps the full text', async () => {
+    const src = fixtureSource()
+    const s = await snapshot(src)
+    const phone = (search: string) => {
+      at(390, search)
+      return renderToStaticMarkup(<DataContext.Provider value={src}><Desk snap={s} refresh={refresh} /></DataContext.Provider>)
+    }
+    expect(row(phone('?pane=done'), 'Docs')).toContain('<span class="c-n">over $5.02 of $5</span>')
+    expect(phone('?mission=20261109-research-docs&tab=overview')).toContain('over budget $5.02 of $5')
+  })
+
   it('a failed run keeps FAIL and Retry (AC3)', async () => {
     const src = fixtureSource()
     const h = page(src, await snapshot(src), 'run:0ff1ce01')

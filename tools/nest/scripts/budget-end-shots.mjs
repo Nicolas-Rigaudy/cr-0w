@@ -1,6 +1,7 @@
 // Budget ends (item_486) on fixture data, gundam dark, butler chat folded: the Ops rows and the
 // run detail of a paused run, a run done over budget and a failed one, then the Desk detail of the
 // paused run and mission (Continue and Cancel, no Retry) and of the mission done over budget.
+// On the phone, the Desk row done over budget must show its spend and cap uncut.
 // Usage: node scripts/budget-end-shots.mjs <out_dir>   (exits 1 on a failed check)
 import { spawn } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
@@ -55,6 +56,19 @@ try {
         if (label.startsWith('paused')) check(`desk ${title} has Continue and Cancel, no Retry`, has('Continue') && has('Cancel') && !has('Retry'))
         await page.screenshot({ path: `${out}/desk-${title.replaceAll(' ', '-')}.png` })
       }
+    }
+    if (size === 'phone') {
+      await page.goto(base + '/desk?pane=done', { waitUntil: 'networkidle' })
+      await page.evaluate(() => document.fonts.ready)
+      const row = page.locator('.dk .mrow.unit').filter({ has: page.getByText('Docs', { exact: true }) }).first()
+      const fit = await row.locator('.sub').evaluate((sub) => {
+        const over = sub.querySelector('.c-n')
+        const end = over.getBoundingClientRect().right
+        const edge = Math.min(sub.getBoundingClientRect().right, sub.closest('.ti').getBoundingClientRect().right)
+        return { text: over.textContent, line: sub.textContent, spare: Math.round((edge - end) * 10) / 10 }
+      })
+      check('desk phone Docs row text is uncut', fit.text === 'over $5.02 of $5' && fit.spare >= 0, JSON.stringify(fit))
+      await page.screenshot({ path: `${out}/desk-Docs-phone.png` })
     }
     await ctx.close()
   }
