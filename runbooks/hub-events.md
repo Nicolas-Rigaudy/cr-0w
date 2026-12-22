@@ -14,7 +14,8 @@ The terminal hub is a plain chat (item_417). It gets events only as the vision f
   - Supervisor up: serve hands it the events in process, at any hour.
   - Supervisor starting: the queue waits, and serve delivers it as soon as the start ends.
   - Supervisor down or off: the events go to the vision target (`cdx vision --resolve`) with
-    `cdx send <target> --from crow-core:<event>`.
+    `cdx send <target> --pid <launch> --from crow-core:<event>`. The launch is the live hub session
+    (`crow-talk hub-pid <target>`); without one the send names the account only.
   - Neither up: the queue waits in `hub-feed.json`.
 - One pass at a time holds `local/state/hub-feed.lock`. A standalone `crow core hub-feed` only
   queues while serve delivered within the last 5 min (`core_seen` in `hub-feed.json`).
@@ -80,12 +81,17 @@ an agent message.
 
 - Once per state change. A newer cdx timestamp on the same state sends nothing, and cdx's
   `waiting: idle_prompt` counts as idle.
-- No idle or waiting event while the owner has the session open or while its own `crow ask` is open.
-  The event goes out later if the state still holds.
-- A state that keeps coming back is announced after 10 minutes, then 30, then once an hour. The count
-  starts over after 2 hours without a notice.
-- With the supervisor down, an event about a session on the vision account waits for the supervisor:
-  it never goes into the session it describes.
+- `failed` and `limit` go out at once, every time. The same failure (same reason and cdx timestamp) goes
+  out once.
+- No idle event while the owner has the session open or while its own `crow ask` is open. The event goes
+  out later if the state still holds. A `waiting` event (a permission prompt) is never held for that.
+- `waiting` and `idle` that keep coming back are announced after 10 minutes, then 30, then once an hour.
+  The count starts over 2 hours after the last notice. Each `waiting` reason has its own count: two
+  different blocks are two events.
+- An event still queued for delivery takes the text and time of a newer one with the same child and state.
+- With the supervisor down, an event about the hub launch itself waits for the supervisor: it never goes
+  into the session it describes. Other sessions on the vision account are announced. With no known hub
+  launch, every child event of that account waits.
 
 ## Unblocking children (`bin/crow-supervise`)
 

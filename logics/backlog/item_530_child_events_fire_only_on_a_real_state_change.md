@@ -34,7 +34,7 @@
 
 # AC Traceability
 - AC1 -> this item. Proof: `test_a_refreshed_timestamp_with_the_same_state_sends_nothing`, `test_idle_then_idle_prompt_is_one_state`.
-- AC2 -> this item. Proof: `test_a_session_the_owner_is_in_gets_no_idle_or_waiting_event`, `test_a_session_waiting_on_its_own_ask_gets_no_idle_event`.
+- AC2 -> this item. Proof: `test_a_session_the_owner_is_in_gets_no_idle_event`, `test_a_session_waiting_on_its_own_ask_gets_no_idle_event`.
 - AC3 -> this item. Proof: `test_a_flipping_state_backs_off`.
 
 # Decision framing
@@ -62,5 +62,6 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-22T16:46:57.873292+00:00 | cdx | 8f29553ffcee4dc58f01c722551f8c21 | night-530-fix | running |  |  |
 | 2026-12-22T16:38:42.538016+00:00 | cdx | 5d4131469ccb471bbc618945c40440bd | night-530 | succeeded |  |  |
 
