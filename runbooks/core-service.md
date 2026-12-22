@@ -10,11 +10,11 @@
 5. After rebuilding the binary (any `bin/crow core|mission|inbox` call rebuilds when Go sources are newer): `bin/crow core restart` (see Restart). Embedded files (`internal/butler/persona.md`) do not count: after editing one, run `go build -o crow-core .` in `tools/crow-core` first.
 
 ## Restart
-- `bin/crow core restart` asks core over its socket. Core restarts itself once no butler turn, butler background command, supervisor turn or landing runs. With nothing running that is at once.
+- `bin/crow core restart` asks core over its socket. Core restarts itself once no butler turn, butler background command, supervisor turn, landing or start of a queued run is under way. With nothing running that is at once.
 - When it has to wait, the command prints what it waits for and returns. The butler can call it from its own turn: the restart comes after that turn. `journalctl --user -u crow-core` shows `restart waits up to 15m0s for:` then `restarting`.
 - The wait ends after 15 minutes (`restartWait` in `tools/crow-core/restart.go`). Core then does not restart: it lets landings and supervisor turns start again, and names what it waited for in the journal and in `bin/crow core status` (`restart given up at ...`). A butler background command that never ends is the usual cause: end it, then ask again.
 - A second ask joins the wait and does not extend it. A `restart now` that fails ends the wait.
-- While it waits, no new landing starts (a tap on Land answers 409) and supervisor events stay queued. The butler still answers. The journal names the runs the land tick leaves for later (`land: not started while a core restart waits:`), and `bin/crow core status` shows `restart waits for:`.
+- While it waits, no new landing starts (a tap on Land answers 409), no queued run starts and supervisor events stay queued. The butler still answers. The journal names the runs the land tick leaves for later (`land: not started while a core restart waits:`), and `bin/crow core status` shows `restart waits for:`.
 - `bin/crow core restart now` does not wait. It first prints the work it cuts.
 - An owner message sent in the last moment before the stop stays in `unread.json`, and the next core sends it.
 - Landing checks run in their own systemd scope, `crow-land-<worktree hash>-<core pid>-<n>.scope`. After `restart now` the check goes on, but its result is lost and the landing has to run again. The next landing of that run first stops the old check.

@@ -87,7 +87,7 @@ func (r *restarter) Work() []string {
 			out = append(out, m.Work()...)
 		}
 	}
-	return append(out, land.Work()...)
+	return append(append(out, land.Work()...), launching.work()...)
 }
 
 // Status reports whether a restart waits, and why the last wait was given up.
@@ -122,7 +122,8 @@ func (r *restarter) Ask(now bool) (work []string, waiting bool, err error) {
 		return r.Work(), r.waiting, nil
 	}
 	r.gaveUp = ""
-	land.Hold(true) // no new landing and no new supervisor work: the wait ends
+	land.Hold(true) // no new landing, launch or supervisor work: the wait ends
+	launching.hold(true)
 	if r.ctl != nil {
 		r.ctl.Hold(true)
 	}
@@ -203,6 +204,7 @@ func (r *restarter) start() error {
 // lift lets work start again. r.mu is held.
 func (r *restarter) lift() {
 	land.Hold(false)
+	launching.hold(false)
 	if r.ctl != nil {
 		r.ctl.Hold(false)
 	}

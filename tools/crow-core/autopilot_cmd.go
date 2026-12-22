@@ -184,8 +184,13 @@ func (a *autopilotRun) kick() {
 	if !a.busy.CompareAndSwap(false, true) {
 		return
 	}
+	if !launching.begin("autopilot") { // a restart waits: the next tick does it
+		a.busy.Store(false)
+		return
+	}
 	go func() {
 		defer a.busy.Store(false)
+		defer launching.end("autopilot")
 		rep, err := a.run()
 		if err != nil {
 			a.logf("autopilot: %v", err) // rep still holds what was done before it

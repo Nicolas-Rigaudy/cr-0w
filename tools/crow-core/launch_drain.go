@@ -55,9 +55,15 @@ func (d *launchDrain) kick() (done <-chan struct{}) {
 		close(ch)
 		return ch
 	}
+	if !launching.begin(d.label()) { // a restart waits: the next tick drains
+		d.busy.Store(false)
+		close(ch)
+		return ch
+	}
 	go func() {
 		defer close(ch)
 		defer d.busy.Store(false)
+		defer launching.end(d.label())
 		ctx, cancel := context.WithTimeout(context.Background(), launchDrainTimeout)
 		defer cancel()
 		out, err := d.run(ctx)

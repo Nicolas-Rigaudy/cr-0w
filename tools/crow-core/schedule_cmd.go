@@ -44,8 +44,13 @@ func (r *scheduleRun) kick() {
 	if !r.busy.CompareAndSwap(false, true) {
 		return
 	}
+	if !launching.begin("scheduled starts") { // a restart waits: the next tick does it
+		r.busy.Store(false)
+		return
+	}
 	go func() {
 		defer r.busy.Store(false)
+		defer launching.end("scheduled starts")
 		rep, err := r.run()
 		if err != nil {
 			r.logf("schedule: %v", err)

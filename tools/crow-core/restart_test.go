@@ -48,7 +48,7 @@ func restartFix(t *testing.T) (r *restarter, end func(), fired *atomic.Int32) {
 	r = newRestarter(m, nil, nil)
 	r.own, r.poll = func() error { return nil }, 5*time.Millisecond
 	r.fire = func() error { fired.Add(1); return nil }
-	t.Cleanup(func() { m.Close(); land.Hold(false) })
+	t.Cleanup(func() { m.Close(); land.Hold(false); launching.hold(false) })
 	return r, func() { _ = os.WriteFile(done, nil, 0o600) }, fired
 }
 
@@ -476,4 +476,42 @@ func TestLandingCheckOutlivesItsService(t *testing.T) {
 		t.Fatal("the check ended before the stop")
 	}
 	eventually(t, "the check died with its service", exists(f+".end"))
+}
+
+// A restart between the start of a queued run and its record would start that run twice.
+func TestRestartWaitsForTheLaunchQueue(t *testing.T) {
+	r, _, fired := restartFix(t)
+	var calls atomic.Int32
+	release := make(chan struct{})
+	d := &launchDrain{logf: func(string, ...any) {}, run: func(context.Context) ([]byte, error) {
+		calls.Add(1)
+		<-release
+		return []byte(`{"ok":true,"ran":[]}`), nil
+	}}
+	first := d.kick()
+	work, waiting, err := r.Ask(false)
+	if err != nil || !waiting || !slices.Equal(work, []string{"launch queue"}) {
+		t.Fatalf("%q %v %v", work, waiting, err)
+	}
+	other := &launchDrain{logf: d.logf, run: d.run, name: "limit resume"}
+	<-other.kick() // held: returns at once
+	if calls.Load() > 1 || fired.Load() != 0 {
+		t.Fatalf("launches %d, restarts %d while the restart waits", calls.Load(), fired.Load())
+	}
+	close(release)
+	<-first
+	eventually(t, "no restart after the drain", func() bool { return fired.Load() == 1 })
+}
+
+// A wait that ends without a restart lets launches start again.
+func TestLaunchesGoOnAfterAFailedRestart(t *testing.T) {
+	r, _, _ := restartFix(t)
+	r.fire = func() error { return errors.New("no unit") }
+	if _, _, err := r.Ask(false); err == nil {
+		t.Fatal("no error")
+	}
+	if !launching.begin("launch queue") {
+		t.Fatal("launches still held")
+	}
+	launching.end("launch queue")
 }
