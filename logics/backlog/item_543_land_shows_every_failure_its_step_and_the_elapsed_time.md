@@ -1,10 +1,10 @@
 ## item_543_land_shows_every_failure_its_step_and_the_elapsed_time - Land shows every failure, its step and the elapsed time
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 90%
 > Confidence: 80%
-> Progress: 0%
+> Progress: 90%
 > Complexity: Low
 > Theme: butler
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -38,6 +38,8 @@
 # AC Traceability
 - AC1 -> this item. Proof: test.
 - AC2 -> this item. Proof: screenshot.
+- AC3 -> this item. Proof: test.
+- AC4 -> this item. Proof: test.
 
 # Decision framing
 - Product framing: Not needed
@@ -56,6 +58,7 @@
 # Notes
 - Source: vault `CR-0W/Research/2026-12-22 Butler review.md`. Read the matching problem and fix before building.
 - Files: `tools/crow-core/internal/land/land.go`, Desk row in `tools/nest`.
+- Built on branch `mission/night-543`, not merged. Left: land it, rebuild the core and Nest, then the live checks.
 
 # Dependencies
 - Live check of `item_509` (fix 3 of the request)
