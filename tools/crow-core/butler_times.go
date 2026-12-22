@@ -1,7 +1,7 @@
 package main
 
 // The butler's times (item_540): one JSON line per owner message in local/state/butler/times.jsonl
-// and one line in the core log. No message text: the transcript has it, under conv and seq.
+// and one line in the core log. The file rotates to times.jsonl.1 like the state log. No message text: the transcript has it, under conv and seq.
 
 import (
 	"encoding/json"
@@ -10,6 +10,7 @@ import (
 	"os"
 
 	"crow-core/internal/butler"
+	"crow-core/internal/ops"
 )
 
 // butlerTimes writes each timing with the model and effort that answered it.
@@ -21,6 +22,9 @@ func butlerTimes(path, model, effort string) func(butler.Timing) {
 			Model  string `json:"model"`
 			Effort string `json:"effort,omitempty"` // empty: the account's default
 		}{t, model, effort})
+		if err == nil {
+			err = ops.Rotate(path, 0)
+		}
 		if err == nil {
 			err = appendLine(path, b)
 		}

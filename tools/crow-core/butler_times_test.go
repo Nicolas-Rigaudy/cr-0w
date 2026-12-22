@@ -10,6 +10,7 @@ import (
 
 	"crow-core/internal/butler"
 	"crow-core/internal/config"
+	"crow-core/internal/ops"
 )
 
 func TestButlerTimesAreLogged(t *testing.T) {
@@ -32,6 +33,19 @@ func TestButlerTimesAreLogged(t *testing.T) {
 	}
 	if l := timingLine(one); l != "butler main #4 answered: first line 2.1s, full answer 8.4s, 1 calls, handed over 5.0s" {
 		t.Error(l)
+	}
+}
+
+func TestButlerTimesRotate(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "times.jsonl")
+	if err := os.WriteFile(p, make([]byte, ops.DefaultMaxBytes), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	butlerTimes(p, "opus", "")(butler.Timing{Conv: "main", Seq: 6, End: "answered"})
+	b, _ := os.ReadFile(p)
+	old, err := os.Stat(p + ".1")
+	if err != nil || old.Size() != ops.DefaultMaxBytes || strings.Count(string(b), "\n") != 1 || b[0] != '{' {
+		t.Errorf("full log not moved aside: %v, new file %d bytes", err, len(b))
 	}
 }
 

@@ -119,15 +119,21 @@ func (l *Log) Observe(now time.Time, ls []contract.OpsLane) error {
 	return nil
 }
 
-func (l *Log) append(lines []Line) error {
-	limit := l.MaxBytes
+// Rotate moves the log at path to <path>.1, replacing the older one, once it reaches limit bytes
+// (DefaultMaxBytes when limit is not positive).
+func Rotate(path string, limit int64) error {
 	if limit <= 0 {
 		limit = DefaultMaxBytes
 	}
-	if st, err := os.Stat(l.Path); err == nil && st.Size() >= limit {
-		if err := os.Rename(l.Path, l.Path+".1"); err != nil {
-			return err
-		}
+	if st, err := os.Stat(path); err == nil && st.Size() >= limit {
+		return os.Rename(path, path+".1")
+	}
+	return nil
+}
+
+func (l *Log) append(lines []Line) error {
+	if err := Rotate(l.Path, l.MaxBytes); err != nil {
+		return err
 	}
 	f, err := os.OpenFile(l.Path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 	if err != nil {
