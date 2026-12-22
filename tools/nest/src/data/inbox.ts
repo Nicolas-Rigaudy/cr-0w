@@ -36,6 +36,7 @@ export const followupTag = (r: InboxItem): { tag: string; tone: TagTone } =>
 // and MRs. A mission joins only through its inbox question (an ask); a mission waiting
 // on the owner without one (a review, say) stays on Desk.
 // A run that waits only on a push is acted on from Desk (Push, Keep local), not answered here.
+// A run that waits on a landing or an MR stays here: its Open selects the run in Desk (item_499).
 export const isPrompt = (w: WorkItem) => w.state === 'needs' && (w.kind === 'session' || w.kind === 'run') && !w.push
 
 const valid = (iso: string | undefined) => !!iso && !isNaN(Date.parse(iso))

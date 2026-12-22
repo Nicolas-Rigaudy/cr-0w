@@ -30,6 +30,29 @@ export interface WorkItem {
   source: { section: 'dispatch' | 'sessions' | 'mrs' | 'pipelines' | 'missions'; ref: string }
   // A finished run whose commits are not on its remote (item_391): what a Push would send.
   push?: WorkPush
+  // A finished personal run with commits off main (item_499): one ask, Land on main.
+  land?: WorkLand
+  // A finished work run pushed with no MR yet (item_499): Open MR.
+  open_mr?: WorkOpenMR
+}
+
+export interface WorkLand {
+  branch: string
+  main: string
+  cwd?: string
+  // The run's own commits off main or off the remote.
+  count: number
+  // Every commit the landing puts on the remote main, other unpushed commits of main included.
+  commits?: string[]
+  // Unset: ready to land. landing: the core is landing it now. stopped: it stopped at step.
+  state?: 'landing' | 'stopped'
+  step?: string
+  reason?: string
+}
+
+export interface WorkOpenMR {
+  branch: string
+  cwd?: string
 }
 
 export interface WorkPush {
