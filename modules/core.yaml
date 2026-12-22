@@ -42,6 +42,8 @@ scripts:
   - crow_pending.py
   - crow-children
   - crow_children.py
+  - crow-queue
+  - crow_queue.py
   - crow_receipts.py
   - crow-project
   - crow-prompt

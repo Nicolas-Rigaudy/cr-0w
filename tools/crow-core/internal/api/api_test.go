@@ -36,6 +36,7 @@ func stateDir(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
 	writeFile(t, filepath.Join(dir, "afk", "job-01-audit.md"), []byte("# Audit the runbooks\n\nRead each runbook.\n"))
+	writeFile(t, filepath.Join(dir, "queue", "queue.json"), []byte(`{"version":1,"entries":[{"id":"job:1","type":"job","by":"manual","when":"tonight","job":"job-01-audit.md"}]}`))
 	writeFile(t, filepath.Join(dir, "afk", "archive", "2026-11-09", "job-01-old.md"), []byte("# Old job\n"))
 	writeFile(t, filepath.Join(dir, RunsLedger), []byte(
 		`{"run_id":"run_id","project":"project","label":"label","cwd":"/work/project.wt/label","started_at":"2026-01-01T08:00:00+00:00","start_sha":"abc1234","branch":"label","account":"account","prompt_file":"p.md","power":"normal","model":"opus","permission":"auto","kind":"build","context":"","logics_ref":"item_001_x"}

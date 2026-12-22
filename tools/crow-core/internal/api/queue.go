@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"crow-core/internal/ops"
+	"crow-core/internal/queue"
 )
 
 // Queue actions of the Ops panel (item_190): routines run now, pause and resume through
@@ -143,7 +144,7 @@ func (s *Server) afkSave(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// afkSkip moves the job to <state>/afk/superseded/ and marks its queue.md row skipped.
+// afkSkip moves the job to <state>/afk/superseded/ and drops its queue entry.
 func (s *Server) afkSkip(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &struct{}{}, true) {
 		return
@@ -162,32 +163,8 @@ func (s *Server) afkSkip(w http.ResponseWriter, r *http.Request) {
 		if err := os.Rename(p, filepath.Join(dir, "superseded", filepath.Base(p))); err != nil {
 			return "", err
 		}
-		q := filepath.Join(dir, "queue.md")
-		if b, err := os.ReadFile(q); err == nil && !strings.Contains(id, "/") {
-			if out, ok := markSkipped(string(b), id); ok {
-				if err := os.WriteFile(q, []byte(out), 0o600); err != nil {
-					return "", err
-				}
-			}
-		}
-		return "skipped " + id, nil
+		return "skipped " + id, queue.NewStore(s.o.StateDir).DropJob(id)
 	})
-}
-
-// markSkipped sets the last cell of the queue.md row naming file to "skipped (nest)".
-func markSkipped(md, file string) (string, bool) {
-	ls := strings.Split(md, "\n")
-	for i, l := range ls {
-		t := strings.TrimSpace(l)
-		if !strings.HasPrefix(t, "|") || !strings.Contains(t, "| "+file+" |") {
-			continue
-		}
-		cells := strings.Split(strings.Trim(t, "|"), "|")
-		cells[len(cells)-1] = " skipped (nest) "
-		ls[i] = "|" + strings.Join(cells, "|") + "|"
-		return strings.Join(ls, "\n"), true
-	}
-	return md, false
 }
 
 // fileAction runs a file change of the owner, logs it like a live action and replies with it.

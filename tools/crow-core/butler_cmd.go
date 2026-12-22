@@ -297,7 +297,7 @@ var hubReadVerbs = []string{
 
 // hubDelegateVerbs start work elsewhere: a run, a repo session, a mission.
 var hubDelegateVerbs = []string{
-	"crow dispatch", "crow handoff", "crow term", "crow open", "crow mission", "crow runs stop",
+	"crow dispatch", "crow queue", "crow handoff", "crow term", "crow open", "crow mission", "crow runs stop",
 	"git add", "git commit", // hub commits; crow-hub-guard asks (refused here) for a registered repo
 }
 

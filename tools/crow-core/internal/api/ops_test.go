@@ -1,10 +1,10 @@
 package api
 
 import (
+	"crow-core/internal/queue"
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"slices"
 	"testing"
 	"time"
 
@@ -73,24 +73,22 @@ func TestObserveOpsNoStateDir(t *testing.T) {
 	}
 }
 
-func TestAFKPending(t *testing.T) {
-	md := "| # | job file | item | state |\n|---|---|---|---|\n" +
-		"| 1 | job-a.md | item_1 | done 58d5c24d |\n| 2 | job-b.md | item_2 | skipped (cap) |\n" +
-		"| 3 | job-c.md | item_3 | running |\n| 4 | job-d.md | item_4 | |\n"
-	if got := afkPending(md); !slices.Equal(got, []string{"job-c.md", "job-d.md"}) {
-		t.Errorf("pending %v", got)
-	}
-}
-
-func TestAFKJobsQueueFile(t *testing.T) {
+func TestAFKJobsAndLaunchesComeFromTheQueue(t *testing.T) {
 	dir := t.TempDir()
-	writeFile(t, filepath.Join(dir, "afk", "queue.md"), []byte("| 1 | job-crow-x.md | done |\n| 2 | job-crow-y.md | |\n"))
-	writeFile(t, filepath.Join(dir, "afk", "job-crow-x.md"), []byte("x"))
+	writeFile(t, queue.NewStore(dir).Path, []byte(`{"version":1,"entries":[
+		{"id":"a","type":"launch","by":"auto","when":"next","kind":"run","project":"demo"},
+		{"id":"job:1","type":"job","by":"manual","when":"tonight","job":"job-crow-y.md"},
+		{"id":"job:2","type":"job","by":"manual","when":"tonight","job":"job-gone.md"},
+		{"id":"job:3","type":"job","by":"manual","when":"tonight","job":"queued/job-blur.md"},
+		{"id":"m","type":"launch","by":"manual","when":"next","kind":"run","project":"demo","argv":["crow-runs","dispatch","demo","fix-ci"]}]}`))
 	writeFile(t, filepath.Join(dir, "afk", "job-crow-y.md"), []byte("y"))
 	writeFile(t, filepath.Join(dir, "afk", "queued", "job-blur.md"), []byte("z"))
 	got := afkJobs(dir)
 	if len(got) != 2 || got[0].ID != "job-crow-y.md" || got[0].Title != "crow y" || got[1].ID != "queued/job-blur.md" {
 		t.Errorf("afk %+v", got)
+	}
+	if ls := launchQueue(dir); len(ls) != 2 || ls[0].ID != "m" || ls[0].Task != "fix ci" || ls[1].ID != "a" {
+		t.Errorf("launches %+v, want the manual one first", ls)
 	}
 }
 

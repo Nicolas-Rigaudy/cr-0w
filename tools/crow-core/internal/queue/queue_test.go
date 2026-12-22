@@ -1,9 +1,12 @@
-package schedule
+package queue
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -13,14 +16,14 @@ var paris = time.FixedZone("CET", 3600)
 
 func day(h, m int) time.Time { return time.Date(2026, 12, 16, h, m, 0, 0, paris) }
 
-func store(t *testing.T) Store { return NewStore(t.TempDir()) }
+func store(t *testing.T) Store { return NewStore(filepath.Join(t.TempDir(), "local", "state")) }
 
 type fakeDispatch struct {
 	calls []string
 	err   error
 }
 
-func (f *fakeDispatch) fn(st Start, prompt, ctx string) (string, error) {
+func (f *fakeDispatch) fn(st Entry, prompt, ctx string) (string, error) {
 	f.calls = append(f.calls, st.ID+"|"+ctx+"|"+prompt)
 	if f.err != nil {
 		return "", f.err
@@ -63,11 +66,11 @@ func TestTonightQueuesAtWindowStart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if st.Next != day(22, 30).Format(time.RFC3339) {
-		t.Fatalf("expected start %s, want 22:30", st.Next)
+	if st.NotBefore != day(22, 30).Format(time.RFC3339) {
+		t.Fatalf("expected start %s, want 22:30", st.NotBefore)
 	}
 	ls, _ := s.List()
-	if len(ls) != 1 || ls[0].Next != st.Next || ls[0].Title != "item_454" {
+	if len(ls) != 1 || ls[0].NotBefore != st.NotBefore || ls[0].Title != "item_454" {
 		t.Fatalf("list before the window: %+v", ls)
 	}
 	f := &fakeDispatch{}
@@ -105,8 +108,8 @@ func TestDailyOncePerDayAndCancel(t *testing.T) {
 		t.Errorf("title %q", st.Title)
 	}
 	tomorrow9 := day(9, 0).AddDate(0, 0, 1)
-	if st.Next != tomorrow9.Format(time.RFC3339) {
-		t.Fatalf("expected start %s, want tomorrow 09:00", st.Next)
+	if st.NotBefore != tomorrow9.Format(time.RFC3339) {
+		t.Fatalf("expected start %s, want tomorrow 09:00", st.NotBefore)
 	}
 	f := &fakeDispatch{}
 	for _, now := range []time.Time{day(11, 0), tomorrow9.Add(time.Minute), tomorrow9.Add(2 * time.Minute), tomorrow9.Add(5 * time.Hour)} {
@@ -118,7 +121,7 @@ func TestDailyOncePerDayAndCancel(t *testing.T) {
 		t.Fatalf("calls %q, want one on day 2", f.calls)
 	}
 	ls, _ := s.List()
-	if len(ls) != 1 || ls[0].Next != tomorrow9.AddDate(0, 0, 1).Format(time.RFC3339) || ls[0].LastRun != "run-"+st.ID {
+	if len(ls) != 1 || ls[0].NotBefore != tomorrow9.AddDate(0, 0, 1).Format(time.RFC3339) || ls[0].LastRun != "run-"+st.ID {
 		t.Fatalf("after the start: %+v", ls)
 	}
 	// Core down three days: one start, then the next day.
@@ -164,11 +167,99 @@ func TestAddRefuses(t *testing.T) {
 		{Project: "p", Ref: "item_1", Prompt: "x", When: Tonight},
 		{Project: "p", Ref: "rm -rf", When: Tonight},
 		{Project: "p", Ref: "item_1", When: "weekly"},
+		{Project: "p", Ref: "item_1", When: Next, By: "agent"},
 		{Project: "p", Ref: "item_1", When: Daily, At: "25:00"},
 		{Project: "p", Ref: "item_1", When: Tonight, At: "09:00"},
 	} {
 		if _, err := s.Add(n, day(10, 0)); err == nil {
 			t.Errorf("Add(%+v) accepted", n)
 		}
+	}
+}
+
+// item_525 AC3: a manual entry starts before the auto ones queued earlier, and now goes first.
+func TestManualStartsBeforeAuto(t *testing.T) {
+	s := store(t)
+	for _, n := range []New{
+		{Project: "p", Ref: "item_1", When: Next, By: Auto},
+		{Project: "p", Ref: "item_2", When: Next},
+		{Project: "p", Ref: "item_3", When: Tonight},
+		{Project: "p", Ref: "item_4", When: Now},
+	} {
+		if _, err := s.Add(n, day(10, 0)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var got []string
+	run := func(e Entry, _, _ string) (string, error) { got = append(got, e.Ref); return "r", nil }
+	if _, err := Tick(s, day(10, 1), "/h", run); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(got, " ") != "item_4 item_2 item_1" {
+		t.Fatalf("started %v; item_3 waits for tonight", got)
+	}
+}
+
+// A dispatch that queues a launch takes the lock itself, and an entry cancelled meanwhile
+// stays gone.
+func TestTickLeavesTheQueueOpenDuringADispatch(t *testing.T) {
+	s := store(t)
+	st, _ := s.Add(New{Project: "p", Prompt: "x", When: Daily, At: "09:00"}, day(8, 0))
+	done := make(chan error, 1)
+	go func() {
+		_, err := Tick(s, day(9, 1), "/h", func(Entry, string, string) (string, error) {
+			if _, err := s.Add(New{Project: "p", Ref: "item_2", When: Next}, day(9, 1)); err != nil {
+				return "", err
+			}
+			_, err := s.Cancel(st.ID)
+			return "r", err
+		})
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the tick holds the queue lock during a dispatch")
+	}
+	if ls, _ := s.List(); len(ls) != 1 || ls[0].Ref != "item_2" {
+		t.Fatalf("queue %+v", ls)
+	}
+}
+
+// Go and bin/crow-queue share the file: each reads the other's entries, and a Go write keeps
+// every field of a launch entry.
+func TestSharedWithPython(t *testing.T) {
+	home := t.TempDir()
+	s := NewStore(filepath.Join(home, "local", "state"))
+	bin, _ := filepath.Abs("../../../../bin")
+	py := func(name string, args ...string) string {
+		c := exec.Command(filepath.Join(bin, name), args...)
+		c.Env = append(os.Environ(), "CROW_HOME="+home)
+		out, err := c.CombinedOutput()
+		if err != nil {
+			t.Fatalf("%s %v: %v %s", name, args, err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	id := py("crow-children", "enqueue", "--kind", "run", "--project", "demo", "--account", "main", "--why", "full", "--", "true")
+	before := py("crow-children", "queue", "--json")
+	st, err := s.Add(New{Project: "demo", Ref: "item_1", When: Now}, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var x, y any
+	after := py("crow-children", "queue", "--json")
+	if json.Unmarshal([]byte(before), &x) != nil || json.Unmarshal([]byte(after), &y) != nil || !reflect.DeepEqual(x, y) {
+		t.Errorf("a Go write changed the launch:\n%s\n%s", before, after)
+	}
+	if out := py("crow-queue", "list"); !strings.HasPrefix(out, st.ID) || !strings.Contains(out, id) {
+		t.Errorf("list:\n%s", out)
+	}
+	py("crow-queue", "drop", st.ID)
+	if ls, err := s.List(); err != nil || len(ls) != 1 || ls[0].ID != id || ls[0].Argv[0] != "true" {
+		t.Errorf("list %+v %v", ls, err)
 	}
 }

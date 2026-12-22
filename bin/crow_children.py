@@ -13,7 +13,7 @@ States come from what cdx already records:
 Finished children stay listed for KEEP_DAYS, then leave the file.
 
 Launch admission (item_413): no child starts on an account with MAX_LIVE live children or past
-MAX_PCT of its 5h window. A refused launch goes to <state>/launch-queue.json; the crow-core
+MAX_PCT of its 5h window. A refused launch goes to the queue (crow_queue.py); the crow-core
 tick drains it (`crow-children drain`). Every instruction to a child updates its last_event
 (`crow-children event`).
 """
@@ -30,6 +30,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import crow_lib
+import crow_queue
 import crow_term
 
 SCHEMA = 1
@@ -454,43 +455,29 @@ def admit(account, used_pct=None, state=None, max_live=MAX_LIVE, max_pct=MAX_PCT
     return None
 
 
-def queue_path(state=None):
-    return state_dir(state) / "launch-queue.json"
+def manual_waiting(account, state=None):
+    """Why an auto launch on account waits: a manual one is queued for its room (item_525). A manual launch
+    that waits for its checkout holds nobody."""
+    for e in crow_queue.entries("launch", state):
+        if account and e.get("by") != "auto" and e.get("account") == account and "already works in" not in e.get("why", ""):
+            return f"a manual launch waits for {account} first ({e['id']})"
+    return None
 
 
-@contextlib.contextmanager
-def _queue(state=None):
-    """The launch queue under its lock, written back when changed."""
-    p = queue_path(state)
-    p.parent.mkdir(parents=True, exist_ok=True)
-    with open(p.with_suffix(".lock"), "w") as lk:
-        fcntl.flock(lk, fcntl.LOCK_EX)
-        try:
-            items = json.loads(p.read_text())
-        except (OSError, ValueError):
-            items = []
-        items = items if isinstance(items, list) else []
-        before = json.dumps(items)
-        yield items
-        if json.dumps(items) != before:
-            tmp = p.with_suffix(".tmp")
-            tmp.write_text(json.dumps(items, indent=1) + "\n")
-            tmp.replace(p)
-
-
-def enqueue(kind, project, account, argv, why, cwd=None, state=None):
+def enqueue(kind, project, account, argv, why, cwd=None, state=None, by="manual", when="next"):
     """Queue a refused launch; drain() re-runs argv. Returns the entry."""
     entry = {"id": "q-" + datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + secrets.token_hex(2),
+             "type": "launch", "by": by, "when": when,
              "kind": kind, "project": project, "account": account or "", "argv": list(argv),
              "cwd": str(cwd or os.getcwd()), "why": why, "queued_at": now_iso()}
-    with _queue(state) as items:
+    with crow_queue.locked(state) as items:
         items.append(entry)
     return entry
 
 
 def queued(state=None):
-    with _queue(state) as items:
-        return list(items)
+    """The queued launches in start order: now, manual, auto."""
+    return crow_queue.entries("launch", state)
 
 
 def fail_queued(e, rc, err, state=None):
@@ -510,14 +497,14 @@ def fail_queued(e, rc, err, state=None):
 
 
 def drain(state=None, run=subprocess.run):
-    """Re-run each queued launch in order: exit 0 leaves the queue, QUEUED_EXIT stays (still refused),
+    """Re-run each queued launch, manual before auto: exit 0 leaves the queue, QUEUED_EXIT stays (still refused),
     any other exit leaves it as a failed child with its reason (fail_queued).
     Returns [{id, rc[, why]}]; [] while another drain runs."""
     out = []
-    p = queue_path(state)
+    p = crow_queue.path(state)
     p.parent.mkdir(parents=True, exist_ok=True)
-    # The drain lock keeps one drain at a time; the queue lock is only held to read and to remove.
-    with open(p.with_name("launch-drain.lock"), "w") as lk:
+    # The drain lock keeps one drain at a time; the queue lock is only held to read and to change.
+    with open(p.with_name("drain.lock"), "w") as lk:
         try:
             fcntl.flock(lk, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
@@ -535,6 +522,11 @@ def drain(state=None, run=subprocess.run):
                 row["why"] = fail_queued(e, rc, err, state)["last_event"]
             out.append(row)
             if rc != QUEUED_EXIT:
-                with _queue(state) as items:
-                    items[:] = [i for i in items if i.get("id") != e["id"]]
+                crow_queue.drop(e["id"], state)
+            elif "still queued: " in err:  # the reason may have changed since it was queued
+                why = err.split("still queued: ", 1)[1].splitlines()[0]
+                with crow_queue.locked(state) as items:
+                    for i in items:
+                        if i.get("id") == e["id"]:
+                            i["why"] = why
     return out

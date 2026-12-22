@@ -8,7 +8,7 @@ description: Prepare an AFK run (a night, an afternoon, any time the owner is aw
 Goal: a queue that fills the whole window with nothing paused on a question the owner could have answered before leaving. Follow `runbooks/afk-runs.md` (rules, pacing, report) and use these steps to build the night. Night state lives in `local/state/afk/`.
 
 ## 1. Archive the last run
-Move the last run's `job-*.md`, `queue.md`, `log.md`, `reports/`, `shots/` and `report-*.html` into `local/state/afk/archive/<date that run started>/`. Keep `preamble-*.md` and any `decisions-*.md` not yet applied.
+Move the last run's `job-*.md`, `plan.md`, `log.md`, `reports/`, `shots/` and `report-*.html` into `local/state/afk/archive/<date that run started>/`. Keep `preamble-*.md` and any `decisions-*.md` not yet applied.
 
 ## 2. Machine check
 Run `bin/crow-afk-preflight <path of every repo that might get a job>` and act on it:
@@ -32,7 +32,8 @@ Record the answers in `local/state/afk/decisions-<today>.md`.
 ## 5. Write the jobs
 - One `job-<project>-<topic>.md` per job: the matching preamble with `{RETURN}` replaced by the owner's return time, (`preamble-personal.md` pushes, `preamble-work.md` local only) followed by the repo path, the worktree to create (`<repo>.wt/<topic>`), the expected commit identity from `local/projects.yaml`, the owner's decisions that apply, files to leave alone ("Protected"), the task, and when to stop.
 - Add one fallback job per active project: "next eligible roadmap item, same rules".
-- `queue.md`: priority order, the account for each job, the numeric floors (5-hour and weekly) under which no new run starts on each account, and the "needs env" list. The queue is the only source of order.
+- Queue each job in priority order with `crow queue add --job job-x.md --when tonight` (`--account` for its account). `crow queue` is the only source of order. Drop the leftovers of the last run first (`crow queue drop <id>`). Core lists AFK jobs and never starts one.
+- `plan.md`: the numeric floors (5-hour and weekly) under which no new run starts on each account, the lanes and dependencies, and the "needs env" list.
 - Create each worktree now and check its hooks (`commit-msg`, `pre-push`) resolve.
 
 ## 6. Hand over

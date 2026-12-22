@@ -32,7 +32,7 @@ type Input struct {
 	AFK      []contract.OpsQueued // AFK jobs waiting, read by the caller
 	Plan     Plan                 // crow-accounts plan (item_453)
 	MaxRuns  int                  // mission run cap of the tick
-	Launches []Launch             // <state>/launch-queue.json, read by the caller
+	Launches []Launch             // the queue's launch entries, read by the caller
 }
 
 // Bucket is the width of one crow-usage activity bucket.

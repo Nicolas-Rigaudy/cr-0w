@@ -1,7 +1,6 @@
 package api
 
 import (
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
@@ -12,6 +11,7 @@ import (
 
 	"crow-core/contract"
 	"crow-core/internal/ops"
+	"crow-core/internal/queue"
 )
 
 // OpsSection is the ops timeline (item_257): built on read from the usage, dispatch,
@@ -156,64 +156,26 @@ func isoWeek(s string, loc *time.Location) (time.Time, error) {
 	return mon, nil
 }
 
-// afkJobs lists the AFK jobs still to run, in order:
-//   - the rows of <state>/afk/queue.md (the only source of order) not yet done, skipped or
-//     failed, whose job file exists; without a queue.md, every top-level job-*.md;
-//   - then the jobs prepared for a next run in <state>/afk/queued/ (id "queued/<file>").
-//
-// The title is the file name without "job-" and ".md", order prefix and dashes dropped (job-01-crow-checks.md is "crow checks").
-func afkJobs(state string) []contract.OpsQueued {
+// queueOf is the queue in start order, nil without a state dir or when unreadable (the
+// queue routes report the error).
+func queueOf(state, typ string) []queue.Entry {
 	if state == "" {
 		return nil
 	}
-	dir := filepath.Join(state, "afk")
-	var out []contract.OpsQueued
-	add := func(id string) {
-		if _, err := os.Stat(filepath.Join(dir, id)); err == nil {
-			out = append(out, contract.OpsQueued{Kind: "afk", ID: id, Title: jobTitle(id)})
-		}
+	all, err := queue.NewStore(state).List()
+	if err != nil {
+		return nil
 	}
-	if b, err := os.ReadFile(filepath.Join(dir, "queue.md")); err == nil {
-		for _, row := range afkPending(string(b)) {
-			add(row)
-		}
-	} else {
-		paths, _ := filepath.Glob(filepath.Join(dir, "job-*.md"))
-		for _, p := range paths {
-			add(filepath.Base(p))
-		}
-	}
-	paths, _ := filepath.Glob(filepath.Join(dir, "queued", "job-*.md"))
-	for _, p := range paths {
-		add("queued/" + filepath.Base(p))
-	}
-	return out
+	return slices.DeleteFunc(all, func(e queue.Entry) bool { return e.Type != typ })
 }
 
-// afkPending is the job files of the queue.md table rows whose state is not final.
-// The job file is the first cell ending in .md, the state the last cell.
-func afkPending(md string) []string {
-	var out []string
-	for _, l := range strings.Split(md, "\n") {
-		l = strings.TrimSpace(l)
-		if !strings.HasPrefix(l, "|") {
-			continue
-		}
-		cells := strings.Split(strings.Trim(l, "|"), "|")
-		file := ""
-		for _, c := range cells {
-			if c = strings.TrimSpace(c); strings.HasSuffix(c, ".md") && !strings.ContainsAny(c, "/ ") {
-				file = c
-				break
-			}
-		}
-		state := strings.ToLower(strings.TrimSpace(cells[len(cells)-1]))
-		final := false
-		for _, w := range []string{"done", "skipped", "skip", "failed", "superseded", "cancelled", "dropped"} {
-			final = final || strings.HasPrefix(state, w)
-		}
-		if file != "" && !final {
-			out = append(out, file)
+// afkJobs lists the queued AFK jobs whose file exists, in order. The id is the job file, the
+// title its name without "job-" and ".md", order prefix and dashes dropped (job-01-crow-checks.md is "crow checks").
+func afkJobs(state string) []contract.OpsQueued {
+	var out []contract.OpsQueued
+	for _, e := range queueOf(state, queue.TypeJob) {
+		if _, err := os.Stat(filepath.Join(state, "afk", filepath.FromSlash(e.Job))); err == nil {
+			out = append(out, contract.OpsQueued{Kind: "afk", ID: e.Job, Title: jobTitle(e.Job)})
 		}
 	}
 	return out
@@ -227,33 +189,12 @@ func jobTitle(path string) string {
 	return strings.ReplaceAll(n, "-", " ")
 }
 
-// launchQueue reads <state>/launch-queue.json (crow-children enqueue, item_413); nil when
-// absent or unreadable.
+// launchQueue is the queued launches (crow-children enqueue, item_413), in start order.
 func launchQueue(state string) []ops.Launch {
-	if state == "" {
-		return nil
-	}
-	b, err := os.ReadFile(filepath.Join(state, "launch-queue.json"))
-	if err != nil {
-		return nil
-	}
-	var raw []struct {
-		ID       string   `json:"id"`
-		Kind     string   `json:"kind"`
-		Project  string   `json:"project"`
-		Account  string   `json:"account"`
-		Why      string   `json:"why"`
-		QueuedAt string   `json:"queued_at"`
-		Argv     []string `json:"argv"`
-	}
-	if json.Unmarshal(b, &raw) != nil {
-		return nil
-	}
 	var out []ops.Launch
-	for _, r := range raw {
-		l := ops.Launch{ID: r.ID, Kind: r.Kind, Project: r.Project, Account: r.Account, Why: r.Why, QueuedAt: r.QueuedAt}
-		l.Task = launchName(r.Argv)
-		out = append(out, l)
+	for _, e := range queueOf(state, queue.TypeLaunch) {
+		out = append(out, ops.Launch{ID: e.ID, Kind: e.Kind, Project: e.Project, Account: e.Account, Why: e.Why,
+			QueuedAt: e.QueuedAt, Task: launchName(e.Argv)})
 	}
 	return out
 }

@@ -15,9 +15,9 @@ core_routes:
   - GET /api/afk
   - PUT /api/afk
   - POST /api/afk/skip
-  - GET /api/schedule
-  - POST /api/schedule
-  - DELETE /api/schedule
+  - GET /api/queue
+  - POST /api/queue
+  - DELETE /api/queue
   - GET /api/decisions/{id}
   - POST /api/decisions/{id}/answer
 apps: []

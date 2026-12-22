@@ -236,7 +236,7 @@ func lastRun(m contract.Mission) *contract.Run {
 	return &m.Runs[len(m.Runs)-1]
 }
 
-// Launch is one entry of <state>/launch-queue.json (crow-children enqueue, item_413).
+// Launch is a launch entry of the queue (crow-children enqueue, item_413).
 type Launch struct {
 	ID, Kind, Project, Account, Why, QueuedAt string
 	Task                                      string // what the queued command starts: its --task, item or label

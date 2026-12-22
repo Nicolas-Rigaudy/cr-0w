@@ -1,6 +1,7 @@
 package api
 
 import (
+	"crow-core/internal/queue"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -43,7 +44,7 @@ func TestRoutineAction(t *testing.T) {
 func TestAFKEditSkip(t *testing.T) {
 	s, _, log := liveServer(t, nil)
 	dir := filepath.Join(s.o.StateDir, "afk")
-	writeFile(t, filepath.Join(dir, "queue.md"), []byte("| 1 | job-crow-y.md | |\n"))
+	writeFile(t, queue.NewStore(s.o.StateDir).Path, []byte(`{"version":1,"entries":[{"id":"job:1","type":"job","by":"manual","when":"tonight","job":"job-crow-y.md"}]}`))
 	writeFile(t, filepath.Join(dir, "job-crow-y.md"), []byte("old"))
 	if w := do(t, s, call{method: http.MethodGet, path: "/api/afk?id=job-crow-y.md"}); w.Code != 200 || !strings.Contains(w.Body.String(), `"text":"old"`) {
 		t.Fatalf("read %d %s", w.Code, w.Body)
@@ -60,13 +61,13 @@ func TestAFKEditSkip(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "superseded", "job-crow-y.md")); err != nil {
 		t.Error(err)
 	}
-	if b, _ := os.ReadFile(filepath.Join(dir, "queue.md")); !strings.Contains(string(b), "skipped (nest)") {
-		t.Errorf("queue %q", b)
+	if ls, err := queue.NewStore(s.o.StateDir).List(); err != nil || len(ls) != 0 {
+		t.Errorf("queue after a skip %+v %v", ls, err)
 	}
 	if l := logLines(t, log); len(l) != 2 || l[0].Action != "afk_edit" || l[1].Action != "afk_skip" {
 		t.Errorf("log %+v", l)
 	}
-	if w := do(t, s, call{method: http.MethodGet, path: "/api/afk?id=../queue.md"}); w.Code != 404 {
+	if w := do(t, s, call{method: http.MethodGet, path: "/api/afk?id=../job-x.md"}); w.Code != 404 {
 		t.Errorf("traversal %d", w.Code)
 	}
 }

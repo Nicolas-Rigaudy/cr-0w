@@ -270,13 +270,13 @@ def test_handoff_on_a_full_account_queues(hub, fake, left5, live):
     r = run(hub, "crow", "handoff", "demo", "--task", "fix it", "--end-state", "show the diff", env=env)
     assert r.returncode == 0, r.stderr
     assert "hand-off queued" in r.stderr and launches() == []
-    (q,) = json.loads((st / "launch-queue.json").read_text())
+    (q,) = json.loads((st / "queue/queue.json").read_text())["entries"]
     assert (q["kind"], q["project"], q["account"]) == ("session", "demo", "main")
     assert q["argv"][-6:] == ["handoff", "demo", "--task", "fix it", "--end-state", "show the diff"]
     # The drain re-runs it; still refused, it exits 75 and stays queued.
     r = run(hub, "crow-children", "drain", env=env)
     assert json.loads(r.stdout)["ran"] == [{"id": q["id"], "rc": 75}]
-    assert len(json.loads((st / "launch-queue.json").read_text())) == 1
+    assert len(json.loads((st / "queue/queue.json").read_text())["entries"]) == 1
 
 
 def test_a_failed_handoff_leaves_no_child(hub, fake):
@@ -499,7 +499,7 @@ def test_dispatch_no_queue_refuses_instead_of_queueing(hub, fake):
     set_state([row("main", 20)])
     r = run(hub, "crow-runs", "dispatch", "demo", "review-9", "--prompt", "p", "--account", "main", "--no-queue", env=env)
     assert r.returncode != 0 and "launch refused" in r.stderr and launches() == []
-    assert not (hub[0] / "local/state/launch-queue.json").exists()
+    assert not (hub[0] / "local/state/queue/queue.json").exists()
 
 
 # ---------- scope override and work skills (item_473) ----------

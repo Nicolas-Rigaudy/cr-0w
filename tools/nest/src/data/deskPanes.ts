@@ -30,7 +30,7 @@ const missionUnit = (m: Mission): WorkItem => ({
 const heldUnit = (w: WorkItem, m: Mission, f?: OpsQueued): WorkItem =>
   ({ ...w, state: 'sleeping', why: `held: ${m.held}`, starts_at: f?.expected_start || null })
 
-// A launch core refused (launch-queue.json: checkout busy, account busy, 5h window).
+// A launch core refused (waits in the queue: checkout busy, account busy, 5h window).
 const RESET = /^\d\d:\d\d reset$/
 const launchUnit = (q: OpsQueued): WorkItem => ({
   id: `launch:${q.id}`, kind: q.launch_kind === 'run' ? 'run' : 'session', project: q.project ?? '', title: q.title, state: 'sleeping',

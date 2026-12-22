@@ -11,7 +11,7 @@ Unattended work while the owner is away. The hub session is the orchestrator; ru
 - Repos with their own push rule in `.claude/` (the preflight flags them): read it, then either promise pushes in the job or list the repo as "owner pushes". A preamble must never authorise what the repo's hook forbids.
 
 ## Queue
-- One prompt file per job in `local/state/afk/` (`job-*.md`), each built from `preamble-personal.md` (push allowed) or `preamble-work.md` (local only). `queue.md` is the only source of order; reminders and crons only say "read queue.md".
+- One prompt file per job in `local/state/afk/` (`job-*.md`), each built from `preamble-personal.md` (push allowed) or `preamble-work.md` (local only). Each job is a `job` entry of the one queue (`crow queue add --job job-x.md --when tonight`). `crow queue` is the only source of order; reminders and crons only say "run `crow queue`". Core never starts a `job` entry: launch it with `crow dispatch`, then `crow queue drop <id>`.
 - Order: runs stopped by a usage limit first, then roadmap items. Fill the whole window: at least 2 jobs per active project plus one fallback job per project ("next eligible roadmap item"). An empty queue with accounts below their floor is wasted capacity. If the queue empties before the launch cutoff while an account is above its floor, the hub writes the next job itself from `logics-manager status` (next eligible item, same rules) and dispatches it; stopping early with quota left is a miss.
 - Jobs needing something the machine doesn't have (a database, a GUI, cloud access) go on a "needs env" list, not in the queue.
 - Every job works in its own worktree `<repo>.wt/<name>` (`git worktree add`), never in the main checkout: main checkouts may be symlinked into the owner's live desktop. A job never switches the main checkout's branch.
@@ -31,7 +31,7 @@ Unattended work while the owner is away. The hub session is the orchestrator; ru
 ## Pacing and accounts
 - Read `cdx status --refresh` before the first launch and before every floor decision: plain `cdx status` can show cached numbers from before a 5h reset. Max 3 parallel runs, staggered by about 3 minutes.
 - If the main account is blocked, start at most 2 runs on a shared account, and a third only when its 5-hour window shows 60% or more left.
-- Stop new runs on the main account early enough that its window is fresh when the owner starts. Floors are written as numbers in `queue.md`, never improvised.
+- Stop new runs on the main account early enough that its window is fresh when the owner starts. Floors are written as numbers in `plan.md`, never improvised.
 - A run that stops on a usage limit follows its context (`dispatch --context afk|day`, default day). afk waits for the reset on the same account and continues. day restarts cold with a RESUME NOTE on the next allowed account when the reset is over an hour away, else waits. Each choice is logged as a `run.limit_policy` event with the reset time.
 - Waiters: `bin/crow-runs wait <id>` as its own background command (`run_in_background`). Never wrap it in a subshell, never `pkill -f` a pattern that also matches the command running it.
 

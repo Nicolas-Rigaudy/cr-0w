@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""crow-queue: the one list of work waiting to start (item_525, format in crow_queue.py).
+
+  crow queue [--json]                                  the entries in start order
+  crow queue add <project> --ref item_12 | --prompt-file F [--when now|next|tonight|daily] [--at HH:MM]
+                 [--account A] [--title T] [--by manual|auto]
+  crow queue add --job job-x.md [--when tonight]       an AFK job: listed in order, started by the orchestrator
+  crow queue drop <id>                                 remove an entry (a started or cancelled one)
+  crow queue migrate [--dry-run]                       move the entries of the three old files here
+  crow queue rollback                                  write them back to the old files (before a code revert)
+
+The crow-core tick starts due entries. A daily entry stays and moves to its next day.
+"""
+import argparse
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import crow_lib  # noqa: E402
+import crow_queue as q  # noqa: E402
+
+
+def line(e):
+    what = e.get("title") or e.get("why") or ""
+    due = e.get("not_before", "")[:16].replace("T", " ") or "-"
+    return f"{e['id']:<24} {e['by']:<6} {e['when']:<7} {due:<16} {e['type']:<6} {e.get('project', ''):<18} {what}"
+
+
+def add(a):
+    if a.project:
+        p = crow_lib.registry_project(crow_lib.registry().get("projects") or [], a.project)
+        if not p:
+            raise ValueError(f"unknown project {a.project!r}")
+    if str((crow_lib.account_policies() or {}).get(a.account) or "").startswith("never"):
+        raise ValueError(f"account {a.account} is never used (local/accounts.yaml)")
+    prompt = Path(a.prompt_file).read_text() if a.prompt_file else ""
+    return q.add(a.project or "", a.ref, prompt, a.job, a.title, a.when, a.at, a.account, a.by)
+
+
+def main(argv):
+    ap = argparse.ArgumentParser(prog="crow queue", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--json", action="store_true")
+    sub = ap.add_subparsers(dest="cmd")
+    sub.add_parser("list")
+    n = sub.add_parser("add")
+    n.add_argument("project", nargs="?")
+    for f in ("--ref", "--prompt-file", "--job", "--title", "--at", "--account"):
+        n.add_argument(f, default="")
+    n.add_argument("--when", choices=q.WHEN, default="next")
+    n.add_argument("--by", choices=q.BY, default="manual")
+    sub.add_parser("drop").add_argument("id")
+    sub.add_parser("migrate").add_argument("--dry-run", action="store_true")
+    sub.add_parser("rollback")
+    for s in sub.choices.values():
+        s.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
+    a = ap.parse_args(argv)
+    try:
+        if a.cmd == "add":
+            e = add(a)
+            print(json.dumps(e) if a.json else line(e))
+        elif a.cmd == "drop":
+            e = q.drop(a.id)
+            if not e:
+                raise ValueError(f"no queue entry {a.id!r}")
+            print(json.dumps(e) if a.json else f"dropped {a.id}")
+        elif a.cmd == "migrate":
+            print(json.dumps(q.migrate(dry_run=a.dry_run), indent=1))
+        elif a.cmd == "rollback":
+            print(json.dumps(q.rollback(), indent=1))
+        else:
+            items = q.entries()
+            if a.json:
+                print(json.dumps({"entries": items}))
+            else:
+                print("\n".join(map(line, items)) or "the queue is empty")
+    except (ValueError, OSError) as x:
+        print(f"crow queue: {x}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

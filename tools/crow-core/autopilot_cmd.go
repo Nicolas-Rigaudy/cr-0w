@@ -14,6 +14,7 @@ import (
 
 	"crow-core/internal/autopilot"
 	"crow-core/internal/mission"
+	"crow-core/internal/queue"
 )
 
 const autopilotUsage = "usage: crow-core autopilot [list|on <project>|off <project>|plan <project> [--json]]"
@@ -120,7 +121,7 @@ func autopilotDeps(home, engine string, asks mission.Env, slots func() (int, int
 		return items, nil
 	}
 	dispatch := func(project, label, prompt, logics, worktree string) (autopilot.Result, error) {
-		return crowRunsDispatch(engine, project, label, prompt, "--logics", logics, "--worktree", worktree)
+		return crowRunsDispatch(engine, project, label, prompt, "--logics", logics, "--worktree", worktree, "--by", queue.Auto)
 	}
 	d := autopilot.Deps{Ready: ready, Slots: slots, Dispatch: dispatch, Home: home, Now: time.Now,
 		PostAsk: postAutopilotAsk(asks), AskState: autopilotAskState(asks)}

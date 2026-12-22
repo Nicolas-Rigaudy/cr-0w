@@ -1,6 +1,7 @@
 package api
 
 import (
+	"crow-core/internal/queue"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -93,9 +94,10 @@ func TestButlerStateLaunches(t *testing.T) {
 			map[string]any{"run_id": "a2", "label": "older", "project": "demo", "account": "spare", "status": "failed", "started_at": "2026-11-10T07:00:00Z"},
 			map[string]any{"run_id": "a3", "label": "middle", "project": "demo", "account": "main", "status": "ok", "started_at": "2026-11-10T08:00:00Z"}}})
 	s.o.StateDir = t.TempDir()
-	if err := os.WriteFile(filepath.Join(s.o.StateDir, "launch-queue.json"), []byte(`[{"id":"q1","kind":"build","project":"demo","account":"main","why":"two runs already"}]`), 0o600); err != nil {
+	if err := os.MkdirAll(filepath.Join(s.o.StateDir, "queue"), 0o755); err != nil {
 		t.Fatal(err)
 	}
+	writeFile(t, queue.NewStore(s.o.StateDir).Path, []byte(`{"version":1,"entries":[{"id":"q1","type":"launch","by":"manual","when":"next","kind":"build","project":"demo","account":"main","why":"two runs already"}]}`))
 	got := s.ButlerState()
 	l := stateLine(t, got, "last launches")
 	if !regexp.MustCompile(`^last launches \(3\): \S+ newest \(demo, main, running\); \S+ middle \(demo, main, ok\); \S+ older \(demo, spare, failed\)$`).MatchString(l) {

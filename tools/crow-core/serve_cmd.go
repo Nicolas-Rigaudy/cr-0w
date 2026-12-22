@@ -237,7 +237,7 @@ func startTicker(ctx context.Context, srv *api.Server, env mission.Env, home, en
 	ld := landDeps(engine, srv.FinishedRuns, srv.RegistryProjects)
 	lands := newLandRun(home, finishedItems(autopilot.NewStore(home), ld), log.Printf)
 	srv.SetLand(land.NewStore(home), ld) // Land on main from Desk (item_499)
-	planned := newScheduleRun(home, engine, log.Printf)
+	planned := newQueueRun(home, engine, log.Printf)
 	asks := newAskCompactRun(compact, srv.CompactAsks, log.Printf)
 	t := &ticker{
 		env:     env,
@@ -249,12 +249,14 @@ func startTicker(ctx context.Context, srv *api.Server, env mission.Env, home, en
 		feed:    feed,
 		settle: func() {
 			go srv.Refresh("children") // a finished child shows done within one tick (item_411)
-			drain.kick()               // queued launches start once their account has room (item_413)
 			resume.kick()              // limit-cut children resume once their window reset (item_414)
-			pilot.kick()               // autopilot fills free slots from Ready items (item_445)
 			lands.kick()               // finished autopilot runs land on main where landing is on (item_275)
-			planned.kick()             // scheduled starts queue at their time (item_454)
-			asks.kick()                // long waits on an ask compact before the cache cools (item_470)
+			go func() {                // in this order, so a manual entry takes a free place before an auto one (item_525)
+				<-planned.kick() // due queue entries start (item_454)
+				<-drain.kick()   // queued launches start once their account has room (item_413)
+				pilot.kick()     // autopilot fills free slots from Ready items (item_445)
+			}()
+			asks.kick() // long waits on an ask compact before the cache cools (item_470)
 		},
 		logf: log.Printf,
 	}

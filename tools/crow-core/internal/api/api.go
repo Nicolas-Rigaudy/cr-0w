@@ -175,7 +175,7 @@ func (s *Server) Handler(trusted bool) http.Handler {
 	s.routeActions(mux)
 	s.routeLive(mux)
 	s.routeQueue(mux)
-	s.routeSchedule(mux)
+	s.routeEntries(mux)
 	s.routeConversation(mux)
 	s.routeTerminal(mux)
 	s.routeButler(mux)
