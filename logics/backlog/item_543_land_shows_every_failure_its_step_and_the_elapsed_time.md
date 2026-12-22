@@ -58,7 +58,13 @@
 # Notes
 - Source: vault `CR-0W/Research/2026-12-22 Butler review.md`. Read the matching problem and fix before building.
 - Files: `tools/crow-core/internal/land/land.go`, Desk row in `tools/nest`.
-- Built on branch `mission/night-543`, not merged. Left: land it, rebuild the core and Nest, then the live checks.
+- Built on branch `mission/night-543`, rebased on `mission/night-524`, not merged. Left: land it, rebuild the core and Nest, then the live checks.
+- Fixed after the review:
+  - A waiting restart names a landing by its run id.
+  - A rebased run gets its commits back only on its own branch. They are matched by author, author date and subject.
+  - Land lists every commit up to HEAD, later ones on the branch included.
+  - A failing test keeps its reason. A long failure list ends with the count of what it drops. An ESLint error names its file.
+  - The Desk detail shows the landing step once.
 
 # Dependencies
 - Live check of `item_509` (fix 3 of the request)
