@@ -6,8 +6,10 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"crow-core/internal/butler"
+	"crow-core/internal/config"
 )
 
 func TestButlerTimesAreLogged(t *testing.T) {
@@ -30,5 +32,62 @@ func TestButlerTimesAreLogged(t *testing.T) {
 	}
 	if l := timingLine(one); l != "butler main #4 answered: first line 2.1s, full answer 8.4s, 1 calls, handed over 5.0s" {
 		t.Error(l)
+	}
+}
+
+// TestButlerLaunchTimesAndEffort runs the manager core builds against a stand-in claude: the effort
+// reaches its command line, the live state reaches its input, and the times land in the log file.
+func TestButlerLaunchTimesAndEffort(t *testing.T) {
+	home, profiles := t.TempDir(), t.TempDir()
+	profile := filepath.Join(profiles, "a1", "claude-home")
+	if err := os.MkdirAll(profile, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	claude := filepath.Join(t.TempDir(), "claude")
+	script := `#!/bin/sh
+echo "$@" > "$HOME/args"
+echo '{"type":"system","subtype":"init","session_id":"S","permissionMode":"bypassPermissions","tools":[]}'
+while read -r line; do
+  case "$line" in *'"type":"user"'*) ;; *) continue;; esac
+  echo "$line" >> "$HOME/in"
+  echo '{"type":"assistant","message":{"content":[{"type":"text","text":"Two runs."}]}}'
+  echo '{"type":"result","subtype":"success","session_id":"S"}'
+done
+`
+	if err := os.WriteFile(claude, []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CROW_CLAUDE", claude)
+	t.Setenv("CROW_CDX_PROFILES", profiles)
+	m, err := butlerManager(config.Config{Home: home, Engine: home, Butler: config.Butler{Effort: "medium"}}, filepath.Join(home, "actions.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close()
+	m.SetLive(func() string { return "[live state from core]" })
+	if err := m.SetAccount("main", "a1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.Say("main", "what runs?", "nest", ""); err != nil {
+		t.Fatal(err)
+	}
+	times := filepath.Join(home, "local", "state", "butler", "times.jsonl")
+	var line []byte
+	for end := time.Now().Add(5 * time.Second); len(line) == 0 && time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+		line, _ = os.ReadFile(times)
+	}
+	for _, want := range []string{`"end":"answered"`, `"first_ms":`, `"full_ms":`, `"effort":"medium"`, `"account":"a1"`} {
+		if !strings.Contains(string(line), want) {
+			t.Errorf("times.jsonl has no %s: %s", want, line)
+		}
+	}
+	if args, _ := os.ReadFile(filepath.Join(profile, "args")); !strings.Contains(string(args), "--effort medium") {
+		t.Errorf("args %s", args)
+	}
+	if in, _ := os.ReadFile(filepath.Join(profile, "in")); !strings.Contains(string(in), "live state from core") {
+		t.Errorf("input %s", in)
+	}
+	if effortArgs("") != nil {
+		t.Error("an empty effort must keep the account's default")
 	}
 }

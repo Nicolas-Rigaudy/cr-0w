@@ -1,10 +1,10 @@
 ## item_540_the_butler_gives_a_full_answer_within_10_seconds_on_state_questions - The butler gives a full answer within 10 seconds on state questions
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 90%
 > Confidence: 80%
-> Progress: 0%
+> Progress: 80%
 > Complexity: Medium
 > Theme: butler
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -60,6 +60,7 @@
 # Notes
 - Source: vault `CR-0W/Research/2026-12-22 Butler review.md`. Read the matching problem and fix before building.
 - Files: `tools/crow-core/butler_cmd.go`, `tools/crow-core/internal/butler/butler.go`, `persona.md`.
+- Built on branch `mission/night-540`, not on main yet: times log, live state, persona, effort setting. AC1 and AC4 are proven by tests. AC2, AC3 and the lower effort trial need the live core (`runbooks/core-service.md`, Butler answer times).
 
 # Dependencies
 - `item_539`
@@ -68,4 +69,3 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-22T17:05:19.050071+00:00 | cdx | c364b5de72ca4327b6d779992fb07b8e | night-540 | running |  |  |
-

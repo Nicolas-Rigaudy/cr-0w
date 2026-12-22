@@ -94,3 +94,22 @@ func TestAskCompactDefaultsAndOverrides(t *testing.T) {
 		t.Error("negative floor accepted")
 	}
 }
+
+func TestButlerEffort(t *testing.T) {
+	home := t.TempDir()
+	os.MkdirAll(filepath.Join(home, "local"), 0o700)
+	f := filepath.Join(home, "local/core.yaml")
+	load := func(y string) (Config, error) {
+		os.WriteFile(f, []byte(y), 0o600)
+		return Load(env(map[string]string{"CROW_HOME": home}))
+	}
+	if c, err := load("butler: {effort: medium}\n"); err != nil || c.Butler.Effort != "medium" {
+		t.Errorf("effort %q, err %v", c.Butler.Effort, err)
+	}
+	if c, err := load("store: x\n"); err != nil || c.Butler.Effort != "" {
+		t.Errorf("default effort %q, err %v", c.Butler.Effort, err)
+	}
+	if _, err := load("butler: {effort: lowest}\n"); err == nil {
+		t.Error("unknown effort accepted")
+	}
+}

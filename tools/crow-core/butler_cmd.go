@@ -113,6 +113,7 @@ func butlerManager(cfg config.Config, actionLog string) (*butler.Manager, error)
 			return nil, err
 		}
 		args := butlerArgs(claude, profile, model, mcpFile, settingsFile, persona, resume, butler.OwnerMode)
+		args = append(args, effortArgs(cfg.Butler.Effort)...)
 		// glab, gh and cdx keep their config in the real home, not the profile: crow handoff
 		// and cdx status find the accounts without an `env HOME=` prefix.
 		forge := append(butlerRealHomeEnv(home), butlerShellEnv...)
@@ -130,7 +131,7 @@ func butlerManager(cfg config.Config, actionLog string) (*butler.Manager, error)
 	}
 	return butler.New(butler.Options{Dir: state, Launch: launch, Pick: butlerPick(cfg.Engine), LoginHint: hint, Gen: butlerGen, Threads: threads,
 		OwnerFirst: true, Mode: butler.OwnerMode, Acted: actedLog(actionLog), Delivered: sessionRead(profiles),
-		Timed: butlerTimes(filepath.Join(state, "times.jsonl"), model, "")}), nil
+		Timed: butlerTimes(filepath.Join(state, "times.jsonl"), model, cfg.Butler.Effort)}), nil
 }
 
 // sessionRead finds which message uuids claude's session files show as read. claude writes a
@@ -233,6 +234,14 @@ func butlerArgs(claude, profile, model, mcpFile, settingsFile, persona, resume, 
 		args = append(args, "--resume", resume)
 	}
 	return args
+}
+
+// effortArgs sets the butler's reasoning effort (butler.effort in local/core.yaml, item_540).
+func effortArgs(effort string) []string {
+	if effort == "" {
+		return nil
+	}
+	return []string{"--effort", effort}
 }
 
 // normalSettingSources are the settings a normal cr-0w session loads (Claude's default):

@@ -10,6 +10,8 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"time"
 
 	"gopkg.in/yaml.v3"
@@ -30,6 +32,7 @@ type Config struct {
 	Push      Push   `json:"push" yaml:"push"`           // phone notices (item_178)
 	// AskCompact compacts a session that waits long on an open ask (item_470).
 	AskCompact AskCompact `json:"ask_compact" yaml:"ask_compact"`
+	Butler     Butler     `json:"butler" yaml:"butler"`
 	File       string     `json:"file" yaml:"-"` // config file read, empty when none
 }
 
@@ -65,6 +68,15 @@ type AskCompact struct {
 	After     time.Duration `json:"after" yaml:"after"`
 	MinTokens int           `json:"min_tokens" yaml:"min_tokens"`
 }
+
+// Butler configures the butler chat. Effort is claude's --effort level; empty keeps the
+// account's own default (item_540).
+type Butler struct {
+	Effort string `json:"effort,omitempty" yaml:"effort"`
+}
+
+// Efforts are the levels claude --effort takes.
+var Efforts = []string{"low", "medium", "high", "xhigh", "max"}
 
 // DefaultAskCompact is 45 minutes and 60k tokens: inside a 1h cache, past a quick answer.
 var DefaultAskCompact = AskCompact{After: 45 * time.Minute, MinTokens: 60_000}
@@ -172,6 +184,10 @@ func Load(getenv func(string) string) (Config, error) {
 	if f.AskCompact.MinTokens > 0 {
 		c.AskCompact.MinTokens = f.AskCompact.MinTokens
 	}
+	if e := f.Butler.Effort; e != "" && !slices.Contains(Efforts, e) {
+		return Config{}, fmt.Errorf("%s: butler.effort: %q is not one of %s", file, e, strings.Join(Efforts, ", "))
+	}
+	c.Butler = f.Butler
 	c.File = file
 	return c, nil
 }
