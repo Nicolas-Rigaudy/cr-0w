@@ -87,6 +87,8 @@ Landing rule (from the audit): work is done when it is on main, not when a branc
   - `req_091_nest_screen_redesign_pass_home_desk_projects_ops`: Nest screen redesign pass: Home, Desk, Projects, Ops
   - `req_092_usage_system_pass_sessions_fill_and_reload_too_fast`: Usage system pass sessions fill and reload too fast
   - `req_009_capture_the_owner_s_implicit_work_notes_through_the_day_feed_every_recap`: Capture the owner's implicit work: notes through the day feed every recap
+  - `req_093_queue_flow_one_code_queue_and_a_daily_groomer`: Queue flow: one code queue and a daily groomer
+  - `req_090_work_kinds_rework`: Work kinds rework: one kind file, research with the web, one Nest row per mission
 - Exit signal: these requests Done or pulled into a numbered milestone.
 - Progress: 9/34 closed
 
