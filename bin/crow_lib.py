@@ -784,7 +784,7 @@ WORK_SKILLS = ("mgmt-weekly", "review-threads", "weekly", "daily", "review")
 _WORK_SKILL_RE = re.compile(
     r"(?<![\w/-])/(?:" + "|".join(map(re.escape, WORK_SKILLS)) + r")(?![\w-])"
     r"|\b(?:" + "|".join(map(re.escape, WORK_SKILLS)) + r") (?:skill|slides)\b"
-    r"|\bskill (?:" + "|".join(map(re.escape, WORK_SKILLS)) + r")(?![\w-])", re.I)
+    r"|\bskill (?:" + "|".join(map(re.escape, WORK_SKILLS)) + r")(?![\w-])", re.IGNORECASE)
 
 
 def work_skill_task(text):
@@ -918,6 +918,7 @@ CLAUDE_MODEL_IDS = {"opus": "claude-opus-5-6", "sonnet": "claude-sonnet-5-6", "h
                     "fable": "claude-fable-5-2"}
 # List prices (USD per million tokens) of models cdx's own table may lack. Runs carry them in PRICES_ENV:
 # cdx stops a budgeted run whose model it cannot price (budget_unverifiable).
+# The previous default models stay listed: open sessions and past transcripts still name them.
 # Haiku 5.5: the rate for prompts up to 100K tokens; longer prompts list at 5x and are not split out.
 PRICES_ENV = "CDX_TOKEN_PRICES"
 EXTRA_PRICES = {
@@ -925,6 +926,9 @@ EXTRA_PRICES = {
     "claude-sonnet-5-6": {"input": 2.0, "output": 10.0, "cache_read": 0.10},
     "claude-fable-5-2": {"input": 8.0, "output": 40.0, "cache_read": 0.20},
     "claude-haiku-5-5": {"input": 0.10, "output": 0.50, "cache_read": 0.01},
+    "claude-opus-5-5": {"input": 4.0, "output": 20.0, "cache_read": 0.20},
+    "claude-sonnet-5-5": {"input": 2.0, "output": 10.0, "cache_read": 0.10},
+    "claude-fable-5-1": {"input": 10.0, "output": 50.0, "cache_read": 0.25},
 }
 # kind: default model, effort, budget in USD, wall-clock cap in minutes. Env CROW_<KIND>_BUDGET / _TIMEOUT_MIN override.
 RUN_KINDS = {

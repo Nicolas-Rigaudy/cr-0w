@@ -2,9 +2,13 @@
 import importlib.machinery
 import importlib.util
 import json
+import sys
 
 import pytest
 from conftest import BIN
+
+sys.path.insert(0, str(BIN))
+import crow_lib
 
 
 @pytest.fixture
@@ -58,6 +62,15 @@ def test_ttl_override_and_unknown_price(cr, monkeypatch):
 
 def test_real_price_table_knows_opus(cr):
     assert cr.input_price("claude-opus-5-5") > 0
+
+
+def test_prices_without_cdx(cr, monkeypatch):
+    """A host without cdx (CI) prices the default models and the ones they replaced from crow's own table."""
+    cr.input_price("claude-opus-5-5")  # loads crow-usage
+    monkeypatch.setattr(cr._usage_mod, "token_prices", None)
+    cr._usage_mod.all_prices.cache_clear()
+    for model in [*crow_lib.CLAUDE_MODEL_IDS.values(), "claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-1"]:
+        assert cr.input_price(model) > 0, model
 
 
 def test_no_cache_write_leaves_the_ttl_unknown(cr):
