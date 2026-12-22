@@ -24,13 +24,17 @@ roadmap order from the gate. That doc names the other repo's refs.
 Optional lines in the header of a backlog item. `bin/crow_gate.py` reads them, `crow-core autopilot plan <project>`
 says what each item waits for.
 
-- `> Gate:` who the item needs. Without it an item is `unattended`. An unknown value holds the item.
+- `> Gate:` who the item needs. Without it an item is `unattended`. An unknown value, a malformed line or two
+  `Gate` lines hold the item.
   - `unattended`: starts when its turn comes.
   - `prep`: the run does all it can, writes its questions last and parks with its branch. Questions found in one
     tick go out as one Inbox doc (copy in the vault Drafts). The answer starts the next round on the same branch,
-    ahead of the project's other items. Landing skips the branch until a round ends without a question.
+    ahead of the project's other items. In a doc of several items the answer names each one (`item_12: 1 yes`).
+    The questions of an item it does not name go out again. Landing skips the branch until a round writes its
+    `done.vN.md`. A round that ends with neither file waits for the owner.
   - `live`: while the owner is in Nest (an action in the last 15 minutes) one Inbox row asks to start it. It starts
-    on a yes, with the owner still there. "Not now" asks again after 12 hours.
+    on a yes, with the owner still there. A yes holds 15 minutes, then the row comes back. "Not now" asks again 12
+    hours after that answer.
   - `owner`: never starts from autopilot.
 - `> Kind:` the work kind (`build`, `mech`, `design`...). Recorded on the start, no effect yet.
 - `> Source:` where the item came from, for example `github#12` or `jira#AB-34`. Recorded on the start.

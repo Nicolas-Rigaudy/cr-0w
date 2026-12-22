@@ -56,6 +56,12 @@
 - Source: vault `CR-0W/Research/2026-12-18 Queue flow research.md`. Read the sections that cover this part before building.
 - Branch: `mission/night-524`, not on main yet. Code in `tools/crow-core/internal/autopilot/gates.go` and `bin/crow_gate.py`; fields described in `runbooks/roadmap-upkeep.md`.
 - AC1 and AC3 are proven by `gates_test.go` and `tests/test_crow_gate.py`. AC2 is proven with the real Inbox asks and a stubbed dispatch (`autopilot_gate_test.go`). The real run on the live core is still to do.
+- Review fixes, 2026-12-22:
+  - A yes to a live item holds 15 minutes. Then the row is asked again while the owner is in Nest. A plain "yes" in words counts. "Not now" pauses 12 hours from the answer.
+  - A failed ask holds its own item and is logged. The other items and projects go on.
+  - A prep round lands only with its `done.vN.md`. A round without that file or questions is held.
+  - An answer to a doc of several items resumes the items it names. The questions of the others go out again.
+  - An empty questions file is asked as such. The parked record is written before the start. A malformed or second Gate line holds the item.
 - The upstream issue text is in the run report. It is not posted.
 
 # Dependencies
