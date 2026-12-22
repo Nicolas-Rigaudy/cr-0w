@@ -1,10 +1,10 @@
 ## item_521_roadmap_order_drives_the_ready_list - Roadmap order drives the Ready list
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 95%
 > Confidence: 90%
-> Progress: 90%
+> Progress: 100%
 > Complexity: Medium
 > Theme: workflow
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -33,7 +33,7 @@
 - AC3: The upstream draft is in the vault for the owner.
 
 # AC Traceability
-- AC1 -> this item. Proof: a diff of refs, no open ref of road_002 is missing from the road_003 milestones. Open: `release.roadmap` in the private registry still has to name road_003.
+- AC1 -> this item. Proof: a diff of refs, no open ref of road_002 is missing from the road_003 milestones. The private registry names road_003 since 2026-12-22.
 - AC2 -> this item. Proof: `test_prints_the_autopilot_order`, and `crow-core autopilot plan cr-0w --json` against `crow-ready json` on the 152 Ready items: same order.
 - AC3 -> this item. Proof: vault `CR-0W/Drafts/logics-roadmap-ordered-ready-list-issue.md`.
 
@@ -58,6 +58,7 @@
 
 # Dependencies
 - (none)
+- 2026-12-22, night: on main `96b4a5e7`. With the registry on road_003, `crow-ready json` and `crow-core autopilot plan cr-0w` list the same 148 Ready items in the same order.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
