@@ -463,4 +463,7 @@ func TestALiveStartIsNotRepeatedWithoutItsDecision(t *testing.T) {
 		t.Fatal(err)
 	}
 	b.tick(t)
+	if got := b.reason(t, "a", "item_1"); got != "autopilot started it already" {
+		t.Fatal(got)
+	}
 }
