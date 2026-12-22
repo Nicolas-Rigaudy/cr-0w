@@ -495,3 +495,36 @@ describe('permission prompts reach the owner with Allow (item_462)', () => {
     await expect(src.actions.answer(5252, pr.id, 'allow', pr.detail)).resolves.toMatchObject({ action: 'answer' })
   })
 })
+
+describe('Detail header (item_503)', () => {
+  const head = async (q: string, w = 1300) => {
+    const src = fixtureSource()
+    const s = await snapshot(src)
+    at(w, q)
+    const h = renderToStaticMarkup(<DataContext.Provider value={src}><Desk snap={s} refresh={refresh} /></DataContext.Provider>)
+    return h.slice(h.indexOf('class="dhead"'), h.indexOf('role="tab"', h.indexOf('class="dhead"')))
+  }
+
+  it('names the project, account, path and start of the unit, laptop and phone (AC3)', async () => {
+    for (const w of [1300, 400]) {
+      const h = await head('?pid=6161', w)
+      expect(h).toMatch(/class="m-project"[^>]*>website</)
+      expect(h).toMatch(/class="m-account"[^>]*>main</)
+      expect(h).toMatch(/class="m-path"[^>]*>\/src\/website</)
+      expect(h).toMatch(/class="m-started"[^>]*>started 14:02</)
+      expect(h).toContain('waits on you')
+      expect(h).toContain('last move')
+    }
+  })
+
+  it('shows the context use of a session that reports it, and none otherwise (AC2)', async () => {
+    expect(await head('?pid=6161')).toContain('aria-valuenow="38"')
+    expect(await head('?pid=7171')).not.toContain('role="progressbar"')
+  })
+
+  it('has no activity strip on a unit without a live session', async () => {
+    const h = await head('?unit=run%3Ab0a7c0d1')
+    expect(h).toContain('class="dplanet"')
+    expect(h).not.toContain('class="dstrip"')
+  })
+})
