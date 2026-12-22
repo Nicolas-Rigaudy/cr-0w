@@ -1,10 +1,10 @@
 ## item_499_one_landing_ask_per_finished_work - One landing ask per finished work with its buttons
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 90%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -63,7 +63,20 @@
 - Owner, 2026-12-22: "make sure the landing flow of any work is clear and not 20 different asks to me and each ask actually has buttons for me to answer and act on".
 - Built on branch `item-499-one-land-ask`, on top of `item-275-land-stage` (item_275, not on main yet). Follows item_391 (Push and Keep local).
 
+# Progress
+- Branch `item-499-one-land-ask`, on top of `item-275-land-stage`. All AC met on the branch. Stays open until both branches are on main.
+- AC1: `unshipped` returns a Land block for a personal run, pushed or not (`internal/work/unshipped_test.go`). Desk shows Land on main and Keep on branch (`Desk.test.tsx`, "One ask per finished run"). Commits 54363b45, ca69c11a.
+- AC2: `TestLandRunLandsOnMain` (`internal/api/land_run_test.go`): local and remote main equal the tip, outcome landed, row "run done, landed on main as <sha>". Commit cd1f2926.
+- AC3: `TestLandRunStopped`: main untouched, row names step and reason. Desk shows Retry landing, Fix in a session, Keep on branch. Commits cd1f2926, ca69c11a.
+- AC4: `TestLandRunRefusals` (work 403, unknown 404, busy 409), the 202 reply while the check is held, `TestTickSkipsABusyProject`, `TestFindRefusals`. Commit cd1f2926.
+- AC5: unshipped cases for work runs (Push, Open MR, done with MR open), `push_run_test.go`, Desk Open MR tests.
+- AC6: `TestFinishedRunNeedsAreResolvable` walks every finished run state and fails on a needs row without an action.
+- AC7: Inbox `workHref` sends a run to `/desk?unit=run:<id>`; Desk test selects the run. Core notices name the Desk action (hubfeed `shipping`, `bin/crow-runs shipping_note`, commit 0e17ea82).
+- AC8: fake repos and remotes in Go tests; Nest tests (890 pass). Shots in the vault `CR-0W/Research/item-499-landing/` (`desk-land`, `desk-land-sheet`, `desk-land-stopped`, 1440x900 gundam dark), reproducible with `scripts/shots.mjs --only=desk-land,desk-land-sheet,desk-land-stopped`.
+- Open: "Push all" in Desk only covered personal runs and no longer shows. Core notices have no Nest link yet.
+
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-22T09:23:05.075822+00:00 | cdx | 429640d0849c4628bbd71cd1d68bc6d1 | item-499-one-land-ask | running |  |  |
 
