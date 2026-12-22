@@ -62,6 +62,6 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-22T16:46:57.873292+00:00 | cdx | 8f29553ffcee4dc58f01c722551f8c21 | night-530-fix | running |  |  |
+| 2026-12-22T16:51:10.496815+00:00 | cdx | 8f29553ffcee4dc58f01c722551f8c21 | night-530-fix | succeeded |  |  |
 | 2026-12-22T16:38:42.538016+00:00 | cdx | 5d4131469ccb471bbc618945c40440bd | night-530 | succeeded |  |  |
 
