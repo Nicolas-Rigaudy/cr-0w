@@ -132,15 +132,16 @@ func (r *restarter) wait() {
 }
 
 // quiet reports that nothing runs, and then no turn can start either. r.mu is held.
+// It looks before it holds: each Release sends the queued messages again, and a poll must not.
 func (r *restarter) quiet() bool {
-	if len(land.Work()) > 0 {
+	if len(r.Work()) > 0 {
 		return false
 	}
 	if r.sup != nil && !r.sup.TryHold() {
 		return false
 	}
 	if r.butler != nil && !r.butler.TryHold() {
-		if r.sup != nil {
+		if r.sup != nil { // a turn started since the look
 			r.sup.Release()
 		}
 		return false

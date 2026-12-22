@@ -152,6 +152,39 @@ func TestFailedRestartLetsWorkGoOn(t *testing.T) {
 	})
 }
 
+// A stuck unread supervisor message is not sent again at each poll while the butler works.
+func TestWaitDoesNotResendStuckMessages(t *testing.T) {
+	r, end, fired := restartFix(t)
+	var starts atomic.Int32
+	r.sup = butler.New(butler.Options{Name: "supervisor", Dir: t.TempDir(),
+		Pick:   func() (string, error) { return "a1", nil },
+		Launch: func(string, string) (*exec.Cmd, error) { starts.Add(1); return nil, errors.New("no account") }})
+	t.Cleanup(r.sup.Close)
+	if !r.sup.TryHold() {
+		t.Fatal("not held")
+	}
+	if _, err := r.sup.Say("main", "stuck", "nest", ""); err != nil {
+		t.Fatal(err)
+	}
+	r.sup.Release()
+	before := starts.Load()
+	if before == 0 {
+		t.Fatal("the message was not tried")
+	}
+	if _, err := r.butler.Say("main", "long job", "nest", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Ask(false); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(100 * time.Millisecond) // 20 polls
+	if n := starts.Load(); n != before {
+		t.Fatalf("the stuck message was sent %d more times", n-before)
+	}
+	end()
+	eventually(t, "no restart after the turn", func() bool { return fired.Load() == 1 })
+}
+
 func TestRestartRefusedOutsideTheUnit(t *testing.T) {
 	r, _, fired := restartFix(t)
 	r.own = func() error { return errors.New("not the unit") }
