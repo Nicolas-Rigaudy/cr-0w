@@ -74,7 +74,9 @@ export interface WorkLand {
   commits?: string[]
   // Unset: ready to land. landing: the core is landing it now. stopped: it stopped at step.
   state?: 'landing' | 'stopped'
+  // The step a running landing is at too, with when it started (item_543).
   step?: string
+  since?: string
   reason?: string
 }
 

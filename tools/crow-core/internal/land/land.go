@@ -292,9 +292,16 @@ func Tick(st Store, d Deps) (Report, error) {
 // One landing per project at a time, shared by the tick and the owner's tap.
 var running = struct {
 	sync.Mutex
-	byProject map[string]string
+	byProject map[string]Progress
 	hold      bool // a core restart waits: start no landing
-}{byProject: map[string]string{}}
+}{byProject: map[string]Progress{}}
+
+// Progress is one landing in flight: its run, the step it is at (a Step constant, empty before
+// the first) and when it started.
+type Progress struct {
+	RunID, Step string
+	Since       time.Time
+}
 
 // Hold stops new landings from starting (a core restart waits) or lifts the hold.
 func Hold(on bool) {
@@ -316,7 +323,7 @@ func Work() []string {
 	defer running.Unlock()
 	var out []string
 	for _, p := range slices.Sorted(maps.Keys(running.byProject)) {
-		out = append(out, fmt.Sprintf("landing of run %s (%s)", running.byProject[p], p))
+		out = append(out, fmt.Sprintf("landing of run %s (%s)", running.byProject[p].RunID, p))
 	}
 	return out
 }
@@ -328,7 +335,7 @@ func TryStart(project, runID string) bool {
 	if _, busy := running.byProject[project]; busy || running.hold {
 		return false
 	}
-	running.byProject[project] = runID
+	running.byProject[project] = Progress{RunID: runID, Since: time.Now()}
 	return true
 }
 
@@ -339,15 +346,25 @@ func Finish(project string) {
 	delete(running.byProject, project)
 }
 
-// Landing is the set of run ids being landed now.
-func Landing() map[string]bool {
+// Landing is the progress of every landing in flight, by run id.
+func Landing() map[string]Progress {
 	running.Lock()
 	defer running.Unlock()
-	out := map[string]bool{}
-	for _, id := range running.byProject {
-		out[id] = true
+	out := map[string]Progress{}
+	for _, p := range running.byProject {
+		out[p.RunID] = p
 	}
 	return out
+}
+
+// at names the step the landing is at. A landing nobody claimed (tests) shows nowhere.
+func (l *lander) at(step string) {
+	running.Lock()
+	defer running.Unlock()
+	if p, ok := running.byProject[l.run.Project]; ok && p.RunID == l.run.RunID {
+		p.Step = step
+		running.byProject[l.run.Project] = p
+	}
 }
 
 // Refusals of a landing asked by the owner.
@@ -357,6 +374,7 @@ var (
 	ErrNothing = errors.New("nothing to land")
 	ErrBusy    = errors.New("a landing already runs for this project")
 	ErrHeld    = errors.New("a core restart waits, land it again after the restart")
+	ErrLoading = errors.New("the projects are still loading, try again in a few seconds")
 )
 
 // Find resolves a finished run and its project for a landing the owner asked for. Unlike the
@@ -477,6 +495,7 @@ func needs(o Outcome, l *lander, step, why string) Outcome {
 
 // land returns the landed commit, or the step it stopped at and why.
 func (l *lander) land(repo, main string) (commit string, pushed bool, step, why string) {
+	l.at(StepWorktree)
 	cwd := l.run.Cwd
 	if st, err := os.Stat(cwd); err != nil || !st.IsDir() {
 		return "", false, StepWorktree, "run worktree is gone"
@@ -509,6 +528,7 @@ func (l *lander) land(repo, main string) (commit string, pushed bool, step, why 
 	for attempt := 0; ; attempt++ {
 		base := main
 		if remote != "" {
+			l.at(StepFetch)
 			l.log("fetch " + remote + " " + main)
 			if _, err := l.git(cwd, "fetch", remote, main); err != nil {
 				return "", false, StepFetch, err.Error()
@@ -519,6 +539,7 @@ func (l *lander) land(repo, main string) (commit string, pushed bool, step, why 
 			}
 		}
 		if branch != main {
+			l.at(StepRebase)
 			l.log("rebase " + branch + " on " + base)
 			if _, err := l.git(cwd, "rebase", base); err != nil {
 				files, _ := l.git(cwd, "diff", "--name-only", "--diff-filter=U")
@@ -536,6 +557,7 @@ func (l *lander) land(repo, main string) (commit string, pushed bool, step, why 
 		if err != nil {
 			return "", false, StepRebase, err.Error()
 		}
+		l.at(StepCheck)
 		l.log("check " + short(tip))
 		if out, err := l.d.Check(l.check, cwd); err != nil {
 			return "", false, StepCheck, cmp.Or(strings.TrimSpace(out), err.Error())
@@ -545,6 +567,7 @@ func (l *lander) land(repo, main string) (commit string, pushed bool, step, why 
 		}
 		if remote != "" {
 			old, _ := l.git(cwd, "rev-parse", remote+"/"+main)
+			l.at(StepPrepush)
 			l.log("prepush " + short(tip))
 			if l.d.Prepush != nil {
 				line := fmt.Sprintf("refs/heads/%s %s refs/heads/%s %s\n", branch, tip, main, old)
@@ -552,6 +575,7 @@ func (l *lander) land(repo, main string) (commit string, pushed bool, step, why 
 					return "", false, StepPrepush, firstLine(out, err.Error())
 				}
 			}
+			l.at(StepPush)
 			l.log("push " + remote + " " + short(tip) + ":" + main)
 			if _, err := l.git(cwd, "push", "--no-verify", remote, tip+":refs/heads/"+main); err != nil {
 				if attempt == 0 && branch != main {
@@ -561,6 +585,7 @@ func (l *lander) land(repo, main string) (commit string, pushed bool, step, why 
 			}
 			pushed = true
 		}
+		l.at(StepMerge)
 		if err := l.advance(repo, holder, cwd, main, tip); err != nil {
 			return "", pushed, StepMerge, err.Error()
 		}

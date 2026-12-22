@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { feed, type Snapshot } from '../data/feed'
 import { fixtureSource } from '../data/fixtures'
 import { DataContext } from '../data/useData'
-import { fixPrompt, landText, mrPrompt } from '../data/landing'
+import { fixPrompt, landingOf, landText, landWhen, mrPrompt } from '../data/landing'
 import { Desk, lastRunOf, openLabel, pushText } from './Desk'
 import { workHref } from './Inbox'
 import { workOf } from '../data/work'
@@ -358,10 +358,19 @@ describe('One ask per finished run (item_391, item_499)', () => {
     const s = await snapshot(src)
     const w = s.sections.work!.data as WorkItem[]
     const i = w.findIndex((x) => x.id === 'run:b0a7c0d1')
-    w[i] = { ...w[i], land: { ...w[i].land!, state: 'landing' } }
+    w[i] = { ...w[i], land: { ...w[i].land!, state: 'landing', step: 'check', since: new Date(s.now.getTime() - 84_000).toISOString() } }
     const h = page(src, s, 'b0a7c0d1')
+    expect(h.match(/check · 1:24/g)).toHaveLength(2) // the row and the detail (item_543)
     expect(buttons(h)).toContain('Landing…')
     expect(buttons(h)).not.toContain('Keep on branch')
+  })
+
+  it('a mission shows the landing of its run; a core that sends no start shows the step alone (item_543)', async () => {
+    const w = runOf(await snapshot(fixtureSource()), 'b0a7c0d1')
+    const land = { ...w.land!, state: 'landing' as const, step: 'push' }
+    expect(landingOf(w)).toBeUndefined()
+    expect(landingOf({ ...w, land: undefined, attempts: [{ run: 'r', cold: true, land }] })).toBe(land)
+    expect(landWhen(land, 0)).toBe('push')
   })
 
   it('a work run offers Push and Keep local, then Open MR once pushed (AC5)', async () => {

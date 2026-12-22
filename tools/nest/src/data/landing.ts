@@ -1,5 +1,5 @@
 import type { Confirm } from '../ui/Sheet'
-import type { WorkItem } from './work'
+import type { WorkItem, WorkLand } from './work'
 
 // What Desk and the Inbox share to land a finished run or open its MR (item_499).
 
@@ -17,6 +17,16 @@ export function landText(w: WorkItem): Pick<Confirm, 'lead' | 'quote' | 'target'
       : other > 1 ? `${other} of these are other unpushed commits of ${l.main}. They go too.`
       : 'Rebase, check, then push. A failed step leaves main untouched.',
   }
+}
+
+// The landing in flight of a unit: its own, or the one of a mission's run (item_543).
+export const landingOf = (w: WorkItem) => [w, ...(w.attempts ?? [])].find((x) => x.land?.state === 'landing')?.land
+
+// Its step and how long it has run: "check · 1:24".
+export function landWhen(l: WorkLand, now: number): string {
+  const s = l.since ? Math.max(0, Math.floor((now - Date.parse(l.since)) / 1000)) : NaN
+  const run = Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : ''
+  return [l.step || 'landing', run].filter(Boolean).join(' · ')
 }
 
 // The prompt of a session that fixes a stopped landing in the run's worktree.

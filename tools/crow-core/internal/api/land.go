@@ -25,12 +25,19 @@ func (s *Server) FinishedRuns() ([]land.Run, error) {
 }
 
 // RegistryProjects are the registered projects with their path, scope and check commands.
+// Before the section's first good read it answers land.ErrLoading: an empty registry would
+// read as a project without a scope (item_543).
 func (s *Server) RegistryProjects() ([]land.Project, error) {
-	var reg []work.Project
-	if e := s.ext["projects"]; e != nil {
-		m, _ := s.extSection(e, true).Data.(map[string]any)
-		reg = work.Registry(m)
+	e := s.ext["projects"]
+	if e == nil {
+		return nil, land.ErrLoading
 	}
+	sec := s.extSection(e, true)
+	m, loaded := sec.Data.(map[string]any)
+	if !loaded {
+		return nil, fmt.Errorf("%w (%s)", land.ErrLoading, sec.Error)
+	}
+	reg := work.Registry(m)
 	out := make([]land.Project, 0, len(reg))
 	for _, p := range reg {
 		out = append(out, land.Project{Name: p.Name, Path: p.Path, Scope: p.Scope, Check: p.Check})
@@ -70,6 +77,8 @@ func (s *Server) landRun(w http.ResponseWriter, r *http.Request) {
 		code = http.StatusForbidden
 	case errors.Is(err, land.ErrNothing):
 		code = http.StatusConflict
+	case errors.Is(err, land.ErrLoading):
+		code = http.StatusServiceUnavailable
 	}
 	if err != nil {
 		fail(w, code, fmt.Sprintf("run %s: %v", run, err))
@@ -111,29 +120,34 @@ func (s *Server) landRun(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusAccepted, ev)
 }
 
-// markLanding shows a landing in progress on its run row, or on its mission's attempt and
+// markLanding shows a landing in progress, its step and its start, on its run row, or on its mission's attempt and
 // on the mission when that run gives the mission its reason (item_494).
-func markLanding(items []contract.WorkItem, running map[string]bool) {
-	mark := func(l *contract.WorkLand) string {
-		l.State, l.Step, l.Reason = "landing", "", ""
+func markLanding(items []contract.WorkItem, running map[string]land.Progress) {
+	mark := func(l *contract.WorkLand, p land.Progress) string {
+		l.State, l.Step, l.Reason, l.Since = "landing", p.Step, "", p.Since.UTC().Format(time.RFC3339)
 		n := fmt.Sprintf("%d commits", l.Count)
 		if l.Count == 1 {
 			n = "1 commit"
 		}
-		return fmt.Sprintf("Landing %s from %s on %s", n, l.Branch, l.Main)
+		why := fmt.Sprintf("Landing %s from %s on %s", n, l.Branch, l.Main)
+		if p.Step != "" {
+			why += ": " + p.Step
+		}
+		return why
 	}
 	for i := range items {
 		it := &items[i]
-		if it.Land != nil && running[it.Source.Ref] {
-			it.Why = mark(it.Land)
+		if p, on := running[it.Source.Ref]; on && it.Land != nil {
+			it.Why = mark(it.Land, p)
 		}
 		for j := range it.Attempts {
 			a := &it.Attempts[j]
-			if a.Land == nil || !running[a.Run] {
+			p, on := running[a.Run]
+			if a.Land == nil || !on {
 				continue
 			}
 			old := a.Why
-			a.Why = mark(a.Land)
+			a.Why = mark(a.Land, p)
 			if it.Why == work.RunWhy(old) {
 				it.Why = work.RunWhy(a.Why)
 			}

@@ -3,8 +3,10 @@ package api
 import (
 	"encoding/json"
 	"testing"
+	"time"
 
 	"crow-core/contract"
+	landing "crow-core/internal/land"
 )
 
 // A run folded into its mission (item_494) keeps its actions: Push finds it, a landing marks
@@ -25,9 +27,9 @@ func TestFoldedRunKeepsItsActions(t *testing.T) {
 			t.Errorf("runItem(%q) = %+v, want nil", id, it)
 		}
 	}
-	markLanding(items, map[string]bool{"r1": true})
-	const why = "Landing 2 commits from b on main"
-	if a := items[0].Attempts[1]; a.Land.State != "landing" || a.Why != why || items[0].Why != "run: "+why {
+	markLanding(items, map[string]landing.Progress{"r1": {RunID: "r1", Step: landing.StepCheck, Since: time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC)}})
+	const why = "Landing 2 commits from b on main: check"
+	if a := items[0].Attempts[1]; a.Land.State != "landing" || a.Land.Step != "check" || a.Land.Since != "2026-12-22T10:00:00Z" || a.Why != why || items[0].Why != "run: "+why {
 		t.Errorf("attempt %q %+v, mission %q", a.Why, a.Land, items[0].Why)
 	}
 }

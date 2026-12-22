@@ -4,7 +4,7 @@ import { changed, cue, react } from '../hero/roam'
 import { deliveryOf, pendingOf, type Delivery, type Pending } from '../data/delivery'
 import { useConversation } from '../data/useConversation'
 import { DeliveryLine, useDeliveryClock } from '../ui/Delivery'
-import { fixPrompt, landText, mrPrompt } from '../data/landing'
+import { fixPrompt, landingOf, landText, landWhen, mrPrompt } from '../data/landing'
 import { accountsOf, agentNeeds, agentSaid, dispatchOf, projectsOf, resumableOf, type Agent, type AskAnswer, type LiveReply, type Resumable } from '../data/live'
 import { useSource, type Snapshot } from '../data/useData'
 import { ago, time, title } from '../format'
@@ -25,7 +25,7 @@ import { Chat as AgentChat } from './Chat'
 import { Deck } from './Mrs'
 import { LAPTOP, useMedia } from '../ui/useMedia'
 import { PICK_UNIT, SupervisorStrip, useSupervisorView } from '../ui/SupervisorCard'
-import { KIND_LABEL, workOf, workWhen, type WorkItem } from '../data/work'
+import { KIND_LABEL, workOf, workWhen, type WorkItem, type WorkLand } from '../data/work'
 import { KindIcon, TAG_LABEL, type RowAct } from '../ui/WorkList'
 import { stateClass } from '../ui/Glyph'
 import { AccountField } from '../ui/AccountField'
@@ -792,7 +792,20 @@ function useNeedCue(id: string, need: string | undefined, row: RefObject<HTMLEle
 // The row of a unit that ended over budget leaves out a bare "report v<N>": both do not fit on a laptop.
 const rowWhy = (w: WorkItem) => (w.over_budget && /^report v\d+$/.test(w.why ?? '') ? undefined : w.why)
 
+// A running landing shows its step and a clock (item_543). It ticks between two snapshots.
+function LandClock({ land, now }: { land: WorkLand; now: Date }) {
+  const [gone, setGone] = useState(0)
+  useEffect(() => {
+    const from = Date.now()
+    setGone(0)
+    const t = setInterval(() => setGone(Date.now() - from), 1000)
+    return () => clearInterval(t)
+  }, [now.getTime()])
+  return <>{landWhen(land, now.getTime() + gone)}</>
+}
+
 function Unit({ d, w, child, phone }: { d: D; w: WorkItem; child?: boolean; phone?: boolean }) {
+  const landing = landingOf(w)
   const on = d.unit?.id === w.id
   const a = agentOf(w, d.agents)
   const row = useRef<HTMLButtonElement>(null)
@@ -812,7 +825,7 @@ function Unit({ d, w, child, phone }: { d: D; w: WorkItem; child?: boolean; phon
       <Kc kind={w.kind} />
       <Ki w={w} need={need} />
       <span className="ti"><b>{w.title}</b><span className={`sub${w.over_budget ? ' over' : ''}`}><Kw kind={w.kind} />{w.project}{w.sub && <><Sep />{w.sub}</>}{why && <><Sep />{why}</>}{w.over_budget && <><Sep /><span className="c-n">{over}</span></>}{cache && <><Sep />{cache}</>}</span></span>
-      <span className="st">{a?.state === 'working' && motionOn() && <Pulse pace={paceOf(a)} still={false} />}{workWhen(w, d.snap.now)}</span>
+      <span className="st">{a?.state === 'working' && motionOn() && <Pulse pace={paceOf(a)} still={false} />}{landing ? <LandClock land={landing} now={d.snap.now} /> : workWhen(w, d.snap.now)}</span>
     </button>
   )
 }
@@ -885,6 +898,7 @@ function Pane({ d, id, phone }: { d: D; id: PaneId; phone?: boolean }) {
 // ---- detail ----
 function Facts({ d, w, a }: { d: D; w: WorkItem; a?: Agent }) {
   const f = d.finished.find((x) => x.run_id === w.source.ref)
+  const landing = landingOf(w)
   const m = d.missionOf(w)
   const rep = useRunReport(w)
   const items = itemRefs(rep?.prompt)
@@ -894,7 +908,7 @@ function Facts({ d, w, a }: { d: D; w: WorkItem; a?: Agent }) {
     <>
       <dl className="facts">
         <div><dt>State</dt><dd className={stateClass(w.state)}>{a?.state === 'setup' ? said(a) : LABEL[w.state]}</dd></div>
-        <div><dt>When</dt><dd>{workWhen(w, d.snap.now) || '—'}</dd></div>
+        <div><dt>When</dt><dd>{landing ? <LandClock land={landing} now={d.snap.now} /> : workWhen(w, d.snap.now) || '—'}</dd></div>
         <div><dt>Account</dt><dd>{a?.account ?? f?.account ?? rep?.account ?? '—'}</dd></div>
         {rep?.model && <div><dt>Model</dt><dd>{rep.model}</dd></div>}
         <div><dt>Last action</dt><dd>{a?.last_action ?? '—'}</dd></div>

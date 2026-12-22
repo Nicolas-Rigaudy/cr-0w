@@ -81,7 +81,8 @@ type WorkLand struct {
 	Count   int      `json:"count"`             // the run's own commits off main
 	Commits []string `json:"commits,omitempty"` // every commit that reaches main, unpushed local main commits included ("<sha> <subject>")
 	State   string   `json:"state,omitempty"`   // empty: ready; landing: a landing runs; stopped: the last landing stopped
-	Step    string   `json:"step,omitempty"`    // where a stopped landing stopped
+	Step    string   `json:"step,omitempty"`    // where a stopped landing stopped, or the step a running one is at
+	Since   string   `json:"since,omitempty"`   // when the running landing started, RFC 3339
 	Reason  string   `json:"reason,omitempty"`  // why it stopped
 }
 

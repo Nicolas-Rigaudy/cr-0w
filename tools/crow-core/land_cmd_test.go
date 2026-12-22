@@ -57,6 +57,25 @@ func TestRunChecksKeepsNamesPastALongDetail(t *testing.T) {
 	}
 }
 
+// AC1 (item_543): two errors of one linter are both in the message, whatever the linter prints last.
+func TestRunChecksShowsEveryLintError(t *testing.T) {
+	lint := `printf 'a.qml:3: raw colour: red\nb.qml:9: raw spacing: 7\n\n2 raw values\n'; exit 1`
+	eslint := `printf '  4:1  error  no-undef\n  8:2  error  no-unused-vars\n2 problems\n'; exit 1`
+	out, err := runChecks([]string{lint, eslint}, t.TempDir())
+	if err == nil {
+		t.Fatal("red checks passed")
+	}
+	for _, want := range []string{"a.qml:3: raw colour: red", "b.qml:9: raw spacing: 7", "no-undef", "no-unused-vars"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("no %q in %q", want, out)
+		}
+	}
+	many, _ := runChecks([]string{`for i in $(seq 50); do echo "a.sh:$i: bad"; done; exit 1`}, t.TempDir())
+	if !strings.Contains(many, "a.sh:40: bad, and 10 more") {
+		t.Errorf("%q", many)
+	}
+}
+
 func TestRunChecksGreen(t *testing.T) {
 	if out, err := runChecks([]string{"echo 0 failed", "true"}, t.TempDir()); err != nil || out != "" {
 		t.Fatalf("%q %v", out, err)

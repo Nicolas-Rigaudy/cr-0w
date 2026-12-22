@@ -123,7 +123,7 @@ func TestLandRunLandsOnMain(t *testing.T) {
 		t.Fatal("the request waited for the check")
 	}
 	<-f.checkStarted
-	if it := f.item(t, "c0de0001"); it.Land == nil || it.Land.State != "landing" || !strings.HasPrefix(it.Why, "Landing 1 commit from item-7") {
+	if it := f.item(t, "c0de0001"); it.Land == nil || it.Land.State != "landing" || it.Land.Step != land.StepCheck || it.Land.Since == "" || !strings.HasPrefix(it.Why, "Landing 1 commit from item-7") {
 		t.Errorf("during: %+v", it)
 	}
 	if w := do(t, f.s, post("/api/dispatch/c0de0001/land", "")); w.Code != 409 {
@@ -160,6 +160,31 @@ func TestLandRunRefusals(t *testing.T) {
 	if ev := logLines(t, f.s.o.ActionLog); len(ev) != 0 {
 		t.Errorf("refused landings logged %+v", ev)
 	}
+}
+
+// AC3 (item_543): right after a core restart the projects are not read yet. Land says so and
+// never names the scope, then lands once they are loaded.
+func TestLandRunBeforeTheProjectsAreLoaded(t *testing.T) {
+	f := landServer(t, false)
+	e := f.s.ext["projects"]
+	fetch, data := e.src.Fetch, e.data
+	hold := make(chan struct{})
+	e.mu.Lock()
+	e.src.Fetch = func() (any, error) { <-hold; return fetch() }
+	e.have, e.data, e.ran = false, nil, time.Time{}
+	e.mu.Unlock()
+	w := do(t, f.s, post("/api/dispatch/c0de0001/land", ""))
+	if w.Code != 503 || !strings.Contains(w.Body.String(), "still loading") || strings.Contains(w.Body.String(), "personal") {
+		t.Errorf("while loading: %d %s", w.Code, w.Body)
+	}
+	close(hold)
+	e.mu.Lock()
+	e.have, e.data = true, data
+	e.mu.Unlock()
+	if w := do(t, f.s, post("/api/dispatch/c0de0001/land", "")); w.Code != 202 {
+		t.Errorf("once loaded: %d %s", w.Code, w.Body)
+	}
+	f.s.lands.runs.Wait()
 }
 
 // AC3: a red check stops the landing, main is untouched, the row names step and reason.

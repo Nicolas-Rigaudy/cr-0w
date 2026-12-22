@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -56,12 +57,19 @@ func landDeps(engine string, finished func() ([]land.Run, error), projects func(
 	return land.Deps{Finished: finished, Projects: projects, Check: runChecks, Prepush: prepush, StopOld: stopOldChecks, Now: time.Now}
 }
 
-// checkDetail caps the detail after the names in a failure; the names are never cut.
-const checkDetail = 600
+// Caps of the detail after the names in a failure; the names are never cut. They leave room
+// for every error of a red linter (item_543).
+const (
+	checkDetail = 4000 // the whole detail
+	checkLine   = 300  // one line of a command's output
+	checkLines  = 40   // lines kept of one command, the rest is counted
+)
 
 var (
 	crowCheckFail = regexp.MustCompile(`^fail\s+(\S+)\s*(.*)$`) // a red crow-check row: status, group, note
-	ansiCode      = regexp.MustCompile("\x1b\\[[0-9;]*[A-Za-z]")
+	// A line that names a failure: FAIL, an error word, or a linter's path:line.
+	failLine = regexp.MustCompile(`FAIL|\b(error|ERROR)\b|^[^\s:]+:\d+[:\s]`)
+	ansiCode = regexp.MustCompile("\x1b\\[[0-9;]*[A-Za-z]")
 )
 
 // scoped reports whether the landing commands get their own scope: core runs as a service.
@@ -149,7 +157,7 @@ func runChecks(cmds []string, cwd string) (string, error) {
 }
 
 // failures names what went red in one command: the red groups of crow-check output, else the
-// command itself with its FAIL lines, or its last line when it prints none.
+// command itself with every line that names a failure, or its last line when none does.
 func failures(cmd, out string, err error) (names, details []string) {
 	lines := strings.Split(strings.TrimSpace(ansiCode.ReplaceAllString(out, "")), "\n")
 	var red []string
@@ -157,7 +165,7 @@ func failures(cmd, out string, err error) (names, details []string) {
 		l = strings.TrimSpace(l)
 		if m := crowCheckFail.FindStringSubmatch(l); m != nil {
 			names, details = append(names, m[1]), append(details, m[1]+": "+m[2])
-		} else if strings.Contains(l, "FAIL") {
+		} else if failLine.MatchString(l) && !slices.Contains(red, l) {
 			red = append(red, l)
 		}
 	}
@@ -166,6 +174,14 @@ func failures(cmd, out string, err error) (names, details []string) {
 	}
 	if len(red) == 0 {
 		red = []string{cmp.Or(strings.TrimSpace(lines[len(lines)-1]), err.Error())}
+	}
+	for i, l := range red {
+		if r := []rune(l); len(r) > checkLine {
+			red[i] = string(r[:checkLine]) + "…"
+		}
+	}
+	if n := len(red) - checkLines; n > 0 {
+		red = append(red[:checkLines], fmt.Sprintf("and %d more", n))
 	}
 	cmd = strings.Join(strings.Fields(cmd), " ") // a multi-line command stays one name
 	return []string{cmd}, []string{cmd + ": " + strings.Join(red, ", ")}
