@@ -371,7 +371,11 @@ func gatePrompt(st Store, it Item, p *parked, round int) (string, error) {
 	dir := st.prepDir(it.Project, it.Ref)
 	switch it.Gate {
 	case GateLive:
-		return "\nThis item needs the owner at the screen, and the owner said yes to it now.\n" +
+		ans := filepath.Join(dir, "yes.md")
+		if err := writeFile(ans, []byte(p.Answer+"\n")); err != nil {
+			return "", err
+		}
+		return "\nThis item needs the owner at the screen, and the owner said yes to it now. Their words: " + ans + "\n" +
 			"Ask through the Inbox (`crow ask post`, then `crow ask wait <id>`) at each step that needs their eyes.\n", nil
 	case GatePrep:
 	default:

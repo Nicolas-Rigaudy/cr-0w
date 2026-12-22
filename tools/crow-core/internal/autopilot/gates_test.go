@@ -212,7 +212,7 @@ func TestGateLiveWaitsForPresenceAndAYes(t *testing.T) { // AC1
 	if len(b.asks) != 1 || len(b.asks[0].Options) != 2 { // one open row per project
 		t.Fatalf("asks %+v", b.asks)
 	}
-	b.replies["ask0"] = AskReply{State: "answered", Picks: []int{1}}
+	b.replies["ask0"] = AskReply{State: "answered", Text: "Start now (note: laptop only)", Picks: []int{1}}
 	b.now = b.now.Add(OwnerWindow + time.Minute)
 	b.tick(t) // said yes, then left
 	if got := b.reason(t, "a", "item_1"); got != "live: starts when you are in Nest" {
@@ -220,6 +220,10 @@ func TestGateLiveWaitsForPresenceAndAYes(t *testing.T) { // AC1
 	}
 	_ = b.st.Touch(b.now)
 	b.tick(t, "autopilot-item_1") // the same tick offers item_3
+	yes := filepath.Join(b.st.prepDir("a", "item_1"), "yes.md")
+	if got, _ := os.ReadFile(yes); !strings.Contains(string(got), "laptop only") || !strings.Contains(b.prompts[len(b.prompts)-1], yes) {
+		t.Fatalf("the owner's note is lost: %q", got)
+	}
 	b.replies["ask1"] = AskReply{State: "answered", Picks: []int{2}}
 	b.tick(t)
 	if got := b.reason(t, "a", "item_3"); len(b.asks) != 2 || got != "live: you said not now" {
