@@ -21,7 +21,7 @@ Owner-gated actions (push, merge, mail, Teams, int/prod) never go to a backgroun
 routes to a supervised session (repo) or stays inline (hub), and the action waits for the owner's OK.
 
 ## State it
-One line, then start: `Route: background run in deck on item_900, builder (kind task) on claude-opus-5-5:
+One line, then start: `Route: background run in deck on item_900, builder (kind task) on claude-opus-5-6:
 item_900 is Ready, no owner decision or owner-gated action expected.` No question to the owner about where to run it. Name the work in plain words when
 talking to the owner (owner-prefs: no bare ids).
 

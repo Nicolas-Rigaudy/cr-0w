@@ -914,8 +914,8 @@ def live_sessions():
 
 # ---------- headless run flags (req_017 levers 3, 4, 7, 16) ----------
 
-CLAUDE_MODEL_IDS = {"opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5-5", "haiku": "claude-haiku-5-5",
-                    "fable": "claude-fable-5-1"}
+CLAUDE_MODEL_IDS = {"opus": "claude-opus-5-6", "sonnet": "claude-sonnet-5-6", "haiku": "claude-haiku-5-5",
+                    "fable": "claude-fable-5-2"}
 # kind: default model, effort, budget in USD, wall-clock cap in minutes. Env CROW_<KIND>_BUDGET / _TIMEOUT_MIN override.
 RUN_KINDS = {
     "task": {"model": "opus", "power": "medium", "budget": 25.0, "timeout_min": 120, "isolate": "rw", "call_cap": 60},
@@ -1137,7 +1137,7 @@ def sandbox_env(env, kind):
 
 
 def model_id(model):
-    """Exact Claude model id for an alias (opus -> claude-opus-5-5); other values pass through."""
+    """Exact Claude model id for an alias (opus -> claude-opus-5-6); other values pass through."""
     return CLAUDE_MODEL_IDS.get((model or "").strip().lower(), model)
 
 

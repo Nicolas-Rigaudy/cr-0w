@@ -9,7 +9,7 @@ import crow_lib
 
 def test_mech_kind_runs_sonnet_with_task_access():
     flags, _ = crow_lib.run_flags("mech", "claude", env={})
-    assert flags[flags.index("--model") + 1] == "claude-sonnet-5-5"
+    assert flags[flags.index("--model") + 1] == "claude-sonnet-5-6"
     assert flags[flags.index("--budget") + 1] == "8"
     assert crow_lib.RUN_SANDBOX["mech"] == crow_lib.RUN_SANDBOX["task"]
     assert crow_lib.isolation_mode("mech") == "rw"

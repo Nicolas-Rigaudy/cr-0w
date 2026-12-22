@@ -117,7 +117,12 @@ def run_json(cmd):
 CACHE_1H_MULTIPLIER = 2.0  # cdx prices every cache write at the 5-minute rate (1.25x input)
 # Models cdx's table lacks (USD per million tokens, Anthropic list prices); cdx's own entries win.
 # Haiku 5.5: the rate for prompts up to 100K tokens; longer prompts list at 5x and are not split out.
-EXTRA_PRICES = {"claude-haiku-5-5": {"input": 0.10, "output": 0.50}}
+EXTRA_PRICES = {
+    "claude-opus-5-6": {"input": 4.0, "output": 20.0, "cache_read": 0.20},
+    "claude-sonnet-5-6": {"input": 2.0, "output": 10.0, "cache_read": 0.10},
+    "claude-fable-5-2": {"input": 8.0, "output": 40.0, "cache_read": 0.20},
+    "claude-haiku-5-5": {"input": 0.10, "output": 0.50},
+}
 
 
 @functools.lru_cache(maxsize=1)
@@ -708,7 +713,7 @@ def live_session_ids():
 
 CTX_WARN = int(os.environ.get("CROW_CTX_WARN", 120_000))  # warn: wrap and split before the cap
 CTX_CAP = int(os.environ.get("CROW_CTX_CAP", 150_000))     # auto-compact window set by crow-ctx-cap
-TOP_MODEL = os.environ.get("CROW_TOP_MODEL", "claude-opus-5-5")
+TOP_MODEL = os.environ.get("CROW_TOP_MODEL", "claude-opus-5-6")
 RECENT_DAY = (dt.date.today() - dt.timedelta(days=7)).isoformat()  # activity buckets kept for a week (ops week view)
 HOUR_CUTOFF = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=8)).strftime("%Y-%m-%dT%H")  # covers a weekly window
 

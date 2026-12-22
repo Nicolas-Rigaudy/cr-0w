@@ -168,9 +168,9 @@ def test_handoff_passes_task_and_end_state_to_cdx(hub, fake):
 
 # item_434 AC1: a hand-off launches on its role's default model, exact id, and says so; --model wins.
 @pytest.mark.parametrize("task,model,role", [
-    ("fix the crash in the sync loop", "claude-opus-5-5", "builder"),
-    ("rename the old flag in the config", "claude-sonnet-5-5", "builder"),
-    ("redesign the settings page", "claude-opus-5-5", "designer"),
+    ("fix the crash in the sync loop", "claude-opus-5-6", "builder"),
+    ("rename the old flag in the config", "claude-sonnet-5-6", "builder"),
+    ("redesign the settings page", "claude-opus-5-6", "designer"),
 ])
 def test_handoff_passes_the_role_default_model(hub, fake, task, model, role):
     env, set_state, launches = fake

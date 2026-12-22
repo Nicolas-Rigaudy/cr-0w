@@ -37,7 +37,7 @@ def test_every_kind_pins_model_id_effort_budget_timeout():
 
 def test_alias_maps_to_exact_id():
     args, _ = crow_lib.run_flags("task", "claude", model="sonnet", env={})
-    assert opt(args, "--model") == "claude-sonnet-5-5"
+    assert opt(args, "--model") == "claude-sonnet-5-6"
 
 
 def test_continue_run_passes_no_model_or_effort():
