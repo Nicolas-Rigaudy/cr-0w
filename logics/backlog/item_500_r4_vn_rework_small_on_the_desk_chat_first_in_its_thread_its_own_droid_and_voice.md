@@ -1,9 +1,9 @@
 ## item_500_r4_vn_rework_small_on_the_desk_chat_first_in_its_thread_its_own_droid_and_voice - R4-VN rework: small on the Desk, chat first in its thread, its own droid and voice
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Draft
-> Understanding: 80%
-> Confidence: 75%
+> Status: Ready
+> Understanding: 95%
+> Confidence: 90%
 > Progress: 0%
 > Complexity: High
 > Theme: Nest
@@ -69,6 +69,32 @@
 - Read `local/owner-prefs.md`, `local/prefs/design.md` and `local/runbooks/design-toolkit.md` first.
 - Replaces the look delivered by `item_416_supervisor_card_on_the_nest_desk` (pick A, 2026-12-15).
 - item_497 also changes the Desk: build one after the other.
+
+# Owner picks
+Build from these, in vault `CR-0W/Research/r4vn-rework/` (history in `design-notes.md`):
+- Chat pane: `chat/chat-final.png`
+- Desk: `desk/desk-final.png`, sidebar and trips in `desk/desk-sidebar.webp`
+- Droid: `droid/droid-r3-2.webp`
+- Voice: `voice/voice-r2-3.png`
+
+Picks in order, later lines win:
+- Desk (2026-12-22): `desk/desk-3.png`. No bar. Head and "watching N" on the folded chat edge, at the right of the Desk title on phone. A question becomes a normal Needs you row with R4-VN's head.
+- Chat pane, direction (2026-12-22): the droids are the tabs. CR-0W and R4-VN share one panel layout: tabs, scene, a small section of what matters now, then the chat. Each keeps its own droid, personality and function.
+- Chat pane, scene (2026-12-22): full scene on arrival (`chat/chat-r2-1.png`). It folds into the small side scene (`chat/chat-r2-2.png`) when the owner scrolls or types. The folded state is the one that meets AC3. Final board with the picked droid open.
+- Voice, direction (2026-12-22): short, robot or radio style, nearly mechanical, in contrast with CR-0W's butler tone.
+- Voice, picked sample (2026-12-22): signal word first, `voice/voice-r2-3.png`. One signal word, then the facts. The rules in `persona.md` stay as they are.
+  - All well: "Clear. Three running."
+  - Waiting on the owner: "Waiting. Design session needs you."
+  - Failure: "Fault. Price fix stopped on budget. One call, zero commits. No restart: same fix under edit."
+  - Asking to start: "Request. Units run, $4. Start?"
+- Droid, direction (2026-12-22): raven, with a better head, beak, eyes and crest, and no neck base. Round 2 pick: the raven head (`droid/droid-r2-2.png`), with more moving parts than the eyes: beak, crest, wings, an in-between of head and full body.
+- Droid, final pick (2026-12-22): raven head with two floating wings, `droid/droid-r3-2.webp` (moving) and `droid/droid-r3-2.png` (still). The wings act like CR-0W's arms. The beak opens when it speaks, the crest rises when it needs the owner and lies flat while watching, the head turns while watching and bows on a failure.
+- Final boards (2026-12-22, ask 20261222-122528-08e2b9): approved, with three changes. They override the lines above.
+  - The tabs carry no droid. Each tab gets some styling, more than plain text (picked below).
+  - Both droids rest on the folded sidebar (the chat edge): CR-0W and R4-VN.
+  - Each droid can leave the sidebar and move on the page when needed, then goes back to it. CR-0W already flies to a row that needs the owner (`tools/nest/src/hero/RoamHead.tsx`, `roam.ts`), but rests on the page today.
+- Folded sidebar and trips (2026-12-22, ask 20261222-123801-6fe34e): approved. `desk/desk-sidebar.webp` (moving), `desk/desk-final.png` (still). Both droids rest on the sidebar, fly to a Needs you row and return to the sidebar. The phone has no sidebar, and its Desk stays as approved.
+- Tab style (2026-12-22, ask 20261222-123801-eb2566): live cells, `chat/tabs-3.png`. Name, state in words, and one cell per thing the agent follows: red failed, yellow waits on the owner, blue running. Same tabs for both agents.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
