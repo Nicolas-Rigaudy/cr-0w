@@ -353,7 +353,7 @@ func lane(in Input, start time.Time, l lanes.Lane, agents []lanes.Agent, fin map
 			from = start
 		}
 		if from.Before(end) {
-			spans = append(spans, span{"waiting", from, end})
+			spans = append(spans, span{"waiting", from, end, out.State == lanes.Needs})
 		}
 	}
 	out.Kind = kind(l, missions, routines)
@@ -365,7 +365,7 @@ func lane(in Input, start time.Time, l lanes.Lane, agents []lanes.Agent, fin map
 		if !s.end.After(s.start) {
 			continue
 		}
-		out.Spans = append(out.Spans, contract.OpsSpan{State: s.state, Start: s.start.Format(time.RFC3339), End: s.end.Format(time.RFC3339)})
+		out.Spans = append(out.Spans, contract.OpsSpan{State: s.state, Start: s.start.Format(time.RFC3339), End: s.end.Format(time.RFC3339), Ask: s.ask})
 		d := int64(s.end.Sub(s.start) / time.Second)
 		switch s.state {
 		case "waiting":
@@ -393,6 +393,7 @@ func bars(day time.Time, tok map[int]int) []contract.OpsBar {
 type span struct {
 	state      string
 	start, end time.Time
+	ask        bool // waiting on an answer, not on the next prompt
 }
 
 // Spans turns active buckets into working spans and the gaps between them into idle ones.
@@ -412,9 +413,9 @@ func Spans(day time.Time, cells map[int]bool) []span {
 		}
 		from, to := lanes.BucketTime(day, bs[i]), lanes.BucketTime(day, bs[j]+1)
 		if n := len(out); n > 0 {
-			out = append(out, span{"idle", out[n-1].end, from})
+			out = append(out, span{"idle", out[n-1].end, from, false})
 		}
-		out = append(out, span{"working", from, to})
+		out = append(out, span{"working", from, to, false})
 		i = j + 1
 	}
 	return out

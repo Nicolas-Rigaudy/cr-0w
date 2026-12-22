@@ -68,6 +68,34 @@ func TestLogOneLinePerChange(t *testing.T) {
 	}
 }
 
+// Only a lane that needs the owner logs an ask; idle to needs is a change of its own.
+func TestLogMarksAsks(t *testing.T) {
+	p := filepath.Join(t.TempDir(), LogName)
+	c := &clock{now}
+	l := &Log{Path: p}
+	for _, st := range []string{"idle", "needs", "needs", "working"} {
+		if err := l.Observe(c.tick(2*time.Minute), []contract.OpsLane{live("a", st)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ls, err := ReadLog(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := contract.Ops{Days: []string{"2026-11-10"}, Lanes: []contract.OpsLane{}}
+	o = Merge(o, ls, c.tick(2*time.Minute))
+	var got []string
+	for _, s := range o.Lanes[0].Spans {
+		if s.Ask {
+			s.State += "+ask"
+		}
+		got = append(got, s.State)
+	}
+	if want := []string{"waiting", "waiting+ask", "working"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("spans = %q, want %q", got, want)
+	}
+}
+
 // The log rotates to <path>.1 at MaxBytes and keeps two files; reads go oldest first and
 // skip bad lines.
 func TestLogRotates(t *testing.T) {

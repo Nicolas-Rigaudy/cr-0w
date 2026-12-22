@@ -57,7 +57,8 @@
       "properties": {
         "state": {"enum": ["working", "waiting", "idle", "stuck", "failed", "done"]},
         "start": {"type": "string", "format": "date-time"},
-        "end": {"type": "string", "format": "date-time"}
+        "end": {"type": "string", "format": "date-time"},
+        "ask": {"type": "boolean"}
       }
     },
     "queued": {

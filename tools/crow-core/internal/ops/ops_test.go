@@ -188,7 +188,7 @@ func TestTodayWaitsOnOwner(t *testing.T) {
 		{State: "working", Start: at(8, 0), End: at(8, 20)},
 		{State: "idle", Start: at(8, 20), End: at(8, 40)},
 		{State: "working", Start: at(8, 40), End: at(8, 50)},
-		{State: "waiting", Start: at(8, 50), End: at(9, 0)},
+		{State: "waiting", Start: at(8, 50), End: at(9, 0), Ask: true},
 	}
 	if !slices.Equal(s1.Spans, want) || s1.State != lanes.Needs || s1.WaitS != 600 || s1.CostUSD != 1.25 {
 		t.Errorf("s1 %+v", s1)

@@ -31,6 +31,7 @@ type Line struct {
 	Account string   `json:"account"`
 	Kind    string   `json:"kind"`
 	State   string   `json:"state"`
+	Ask     bool     `json:"ask,omitempty"` // waiting on an answer, not on the next prompt
 }
 
 // Log appends one line per lane per state change. Every older file is <path>.1: when the
@@ -71,11 +72,11 @@ func (l *Log) Observe(now time.Time, ls []contract.OpsLane) error {
 			continue
 		}
 		live[x.ID] = true
-		if prev, ok := l.last[x.ID]; ok && prev.State == st {
+		if prev, ok := l.last[x.ID]; ok && prev.State == st && prev.Ask == (x.State == lanes.Needs) {
 			continue
 		}
 		out = append(out, Line{TS: ts, Lane: x.ID, Keys: slices.Clone(x.Keys), Project: x.Project, Title: x.Title,
-			Account: x.Account, Kind: x.Kind, State: st})
+			Account: x.Account, Kind: x.Kind, State: st, Ask: x.State == lanes.Needs})
 	}
 	ended := map[string]string{}
 	for _, x := range ls {
@@ -92,7 +93,7 @@ func (l *Log) Observe(now time.Time, ls []contract.OpsLane) error {
 	sort.Strings(gone)
 	for _, id := range gone {
 		x := l.last[id]
-		x.TS, x.State = ts, "done"
+		x.TS, x.State, x.Ask = ts, "done", false
 		switch st := ended[id]; st {
 		case "stuck", "failed":
 			x.State = st
@@ -260,7 +261,7 @@ func logSpans(ls []Line, now, start, end time.Time) []span {
 			to = end
 		}
 		if to.After(from) {
-			out = append(out, span{st, from, to})
+			out = append(out, span{st, from, to, x.Ask})
 		}
 	}
 	return out
@@ -303,10 +304,10 @@ func overlay(l *contract.OpsLane, logged []span) {
 		}
 		from, to = from.In(w0.Location()), to.In(w0.Location())
 		if from.Before(w0) {
-			all = append(all, span{s.State, from, minTime(to, w0)})
+			all = append(all, span{s.State, from, minTime(to, w0), s.Ask})
 		}
 		if to.After(w1) {
-			all = append(all, span{s.State, maxTime(from, w1), to})
+			all = append(all, span{s.State, maxTime(from, w1), to, s.Ask})
 		}
 	}
 	all = append(all, logged...)
@@ -317,7 +318,7 @@ func overlay(l *contract.OpsLane, logged []span) {
 		if !s.end.After(s.start) {
 			continue
 		}
-		l.Spans = append(l.Spans, contract.OpsSpan{State: s.state, Start: s.start.Format(time.RFC3339), End: s.end.Format(time.RFC3339)})
+		l.Spans = append(l.Spans, contract.OpsSpan{State: s.state, Start: s.start.Format(time.RFC3339), End: s.end.Format(time.RFC3339), Ask: s.ask})
 		d := int64(s.end.Sub(s.start) / time.Second)
 		switch s.state {
 		case "waiting":

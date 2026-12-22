@@ -46,6 +46,8 @@ type OpsSpan struct {
 	State string `json:"state"` // OpsSpanStates
 	Start string `json:"start"` // RFC 3339
 	End   string `json:"end"`   // RFC 3339
+	// A waiting span the owner was asked in, not a finished turn left at the prompt (item_503).
+	Ask bool `json:"ask,omitempty"`
 }
 
 // OpsQueued is one piece of work waiting to start.
