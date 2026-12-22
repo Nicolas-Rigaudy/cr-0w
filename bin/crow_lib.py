@@ -2016,6 +2016,29 @@ def link_profile_skills(claude_dir, home=None, engine=None):
 LOGICS_REF = re.compile(r"(?<![A-Za-z0-9])(req|item|task|prod|adr|road)[_-](\d+)(?![0-9])")
 
 
+RUN_RECORD = re.compile(r"chg\[MD\]: \S+ run record")  # subject of a commit that holds only a run's Executions row
+
+
+def run_record_subject(ref):
+    """The subject of the commit that records a run in its Logics doc. land.go writes the same one."""
+    m = LOGICS_REF.match(ref)
+    return f"chg[MD]: {m.group(0) if m else ref} run record"
+
+
+def without_executions(text):
+    """A Logics doc without its Executions heading, table rows and blank lines around them."""
+    out, inside = [], False
+    for line in text.splitlines():
+        if line.startswith("# "):
+            inside = line.strip() == "# Executions"
+            if inside:
+                continue
+        if inside and (not line.strip() or line.startswith("|")):
+            continue
+        out.append(line.rstrip())
+    return "\n".join(out).strip()
+
+
 def _ref_pattern(ref):
     m = LOGICS_REF.fullmatch(ref.strip())
     if m:  # item_220 also matches the branch name item-220
@@ -2052,8 +2075,8 @@ def unlanded(repo, ref=""):
             sha, subj, body = (rec.strip("\n").split("\x00") + ["", ""])[:3]
             commits.append((sha, subj))
             text += "\n" + subj + "\n" + body
-        if not commits or (want and not want.search(text)):
-            continue
+        if all(RUN_RECORD.fullmatch(s) for _, s in commits) or (want and not want.search(text)):
+            continue  # no commit, or only run records: no work to land
         refs = sorted({f"{k}_{int(n):03d}" for k, n in LOGICS_REF.findall(text)})
         out.append({"branch": br, "worktree": trees.get(br, ""), "commits": commits, "refs": refs})
     return out

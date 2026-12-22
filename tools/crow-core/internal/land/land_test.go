@@ -330,12 +330,12 @@ func TestMainNotCheckedOutMovesByRef(t *testing.T) {
 
 func TestFinishedRows(t *testing.T) {
 	m := map[string]any{"finished": []any{
-		map[string]any{"run_id": "r1", "project": "proj", "label": "autopilot-item_1", "status": "done", "cwd": "/w",
+		map[string]any{"run_id": "r1", "project": "proj", "label": "autopilot-item_1", "status": "done", "cwd": "/w", "logics_ref": "item_1",
 			"dismissed": true, "shipping": map[string]any{"branch": "b", "main": "main", "unpushed": 2.0, "unlanded": 3.0}},
 		map[string]any{"project": "no id"},
 	}}
 	got := FinishedRows(m)
-	want := Run{RunID: "r1", Project: "proj", Label: "autopilot-item_1", Status: "done", Cwd: "/w", Branch: "b", Main: "main", Unpushed: 2, Unlanded: 3, Dismissed: true}
+	want := Run{RunID: "r1", Project: "proj", Label: "autopilot-item_1", Status: "done", Cwd: "/w", Ref: "item_1", Branch: "b", Main: "main", Unpushed: 2, Unlanded: 3, Dismissed: true}
 	if len(got) != 1 || got[0] != want {
 		t.Fatalf("got %+v", got)
 	}

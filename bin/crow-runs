@@ -467,9 +467,43 @@ def shipping_note(ship, scope=""):
     return f"{n('unlanded')} pushed on {ship['branch']}, no MR yet: Open MR in Desk"
 
 
+def record_doc(rec, ref, cwd):
+    """(worktree, doc path) of the linked doc when its run record may be committed, else None: a linked worktree
+    of its own, on a branch other than main, and a tracked doc with no change but Executions rows
+    (dispatch may have left the running row there)."""
+    if rec.get("checkout") == "shared":
+        return None
+    dirs = sh("git", "rev-parse", "--path-format=absolute", "--show-toplevel", "--git-dir", "--git-common-dir", cwd=cwd).splitlines()
+    if len(dirs) != 3 or dirs[1] == dirs[2]:
+        return None
+    top = dirs[0]
+    if sh("git", "rev-parse", "--abbrev-ref", "HEAD", cwd=top) in ("", "HEAD", "main", "master"):
+        return None
+    name = Path(ref).stem
+    docs = [d for d in (Path(top) / "logics").rglob("*.md") if d.stem == name or d.stem.startswith(name + "_")]
+    if len(docs) != 1:
+        return None
+    path = docs[0].relative_to(top).as_posix()
+    head = subprocess.run(["git", "show", f"HEAD:{path}"], cwd=top, capture_output=True, text=True, check=False)
+    if head.returncode or crow_lib.without_executions(head.stdout) != crow_lib.without_executions(docs[0].read_text()):
+        return None
+    return top, path
+
+
+def commit_record(ref, top, path):
+    """Commit the run record alone on the run's branch: a dirty worktree is never landed. A failure is a warning."""
+    if not sh("git", "status", "--porcelain", "--", path, cwd=top):
+        return
+    r = subprocess.run(["git", "commit", "-q", "-m", crow_lib.run_record_subject(Path(ref).stem), "--only", "--", path], cwd=top,
+                       capture_output=True, text=True, timeout=60, check=False)
+    if r.returncode:
+        print(f"crow: warning: run record of {ref} not committed: {(r.stderr or r.stdout).strip()[:160]}", file=sys.stderr)
+
+
 def record_run(rec, state, ship=None):
     """Record a run in its linked Logics doc. A warning at most: it never fails a dispatch or a notify.
     Work repos keep Logics local and git-ignored, so worktrees lack it: record in the main checkout.
+    The final record of a personal run is committed on the run's branch (item_509).
     The event is logged for every run, linked or not: the hub feed (crow-core hub-feed) reads it.
     ship (unshipped()) adds where the commits stand, for the notice."""
     data = {"label": rec.get("label"), "state": state}
@@ -491,11 +525,14 @@ def record_run(rec, state, ship=None):
         if not shutil.which("logics-manager"):
             print("crow: warning: logics-manager not found, run not recorded in the Logics doc", file=sys.stderr)
             return
+        doc = record_doc(rec, ref, cwd) if state != "running" and proj.get("scope") == "personal" else None
         r = subprocess.run(record_run_cmd(ref, rec["run_id"], state, rec.get("label", "")), cwd=cwd,
                            capture_output=True, text=True, timeout=60)
         if r.returncode:
             print(f"crow: warning: record-run {ref} failed: {(r.stderr or r.stdout).strip()[:160]}", file=sys.stderr)
-    except (OSError, subprocess.SubprocessError) as e:
+        elif doc:
+            commit_record(ref, *doc)
+    except (OSError, ValueError, subprocess.SubprocessError) as e:
         print(f"crow: warning: record-run {ref} failed: {e}", file=sys.stderr)
 
 
@@ -1465,12 +1502,13 @@ def off_remotes(cwd, tip, start, refs):
 
 def unshipped(cwd, start_sha, commits):
     """Where a finished run's commits stand (item_391), None when it made none or its worktree is gone.
+    A run whose only commits are run records made none (item_509).
     unpushed: commits on no remote ref, by sha or by patch on the upstream or the remote main, so a branch
     that reached origin through main counts as pushed. A repo without any remote has nothing to push. unlanded: commits on a branch other than main that main lacks.
     to_push: every commit a push of the branch would send, other work's commits included.
     to_land: every commit a landing would put on the remote main (item_499): the run's own and the
     unpushed commits of local main."""
-    if not commits or not os.path.isdir(cwd or ""):
+    if all(crow_lib.RUN_RECORD.fullmatch(c.partition(" ")[2]) for c in commits) or not os.path.isdir(cwd or ""):
         return None
     tip = commits[0].split()[0]
     branch = sh("git", "rev-parse", "--abbrev-ref", "HEAD", cwd=cwd)
@@ -1677,7 +1715,7 @@ def collect(since="today", include_unledgered=False):
             "cost_usd": run_cost(r), "budget_usd": rec.get("budget_usd"), "denials": crow_lib.run_denials(r),
             "resumed_from": [k for k, v in superseded.items() if v == rec["run_id"]],
             "commits": commits, "shipping": unshipped(rec["cwd"], rec.get("start_sha"), commits),
-            "mission": run_mission(rec), "branch": rec.get("branch") or None, "cwd": rec.get("cwd") or None,
+            "logics_ref": rec.get("logics_ref"), "mission": run_mission(rec), "branch": rec.get("branch") or None, "cwd": rec.get("cwd") or None,
             "worktree_removed": not os.path.isdir(rec.get("cwd") or ""),
             "superseded_by": by, "dismissed": rec["run_id"] in dismissed, "land": landed.get(rec["run_id"]),
             "run_kind": rec.get("kind"), "run_profile": rec.get("profile"), "account": rec.get("account"), "started_at": rec.get("started_at"), "cold": run_cold(rec),

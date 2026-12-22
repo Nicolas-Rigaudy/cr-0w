@@ -201,6 +201,7 @@ func (s Store) Outcomes() (map[string]Outcome, error) {
 // Run is a finished dispatch run (crow-runs dispatch section, finished rows).
 type Run struct {
 	RunID, Project, Label, Status, Cwd string
+	Ref                                string // its linked Logics item, empty when it has none
 	Branch, Main                       string // from its shipping block
 	Unpushed, Unlanded                 int
 	Dismissed                          bool
@@ -452,8 +453,8 @@ func (l *lander) land(repo, main string) (commit string, pushed bool, step, why 
 	if err != nil || branch == "HEAD" {
 		return "", false, StepWorktree, "run worktree is not on a branch"
 	}
-	if dirty, err := l.git(cwd, "status", "--porcelain", "--untracked-files=no"); err != nil || dirty != "" {
-		return "", false, StepWorktree, "run worktree has uncommitted changes"
+	if why := l.settle(cwd, branch, main); why != "" {
+		return "", false, StepWorktree, why
 	}
 	holder, err := l.holder(repo, main)
 	if err != nil {
@@ -525,6 +526,118 @@ func (l *lander) land(repo, main string) (commit string, pushed bool, step, why 
 		}
 		return tip, pushed, "", ""
 	}
+}
+
+// settle makes sure the run worktree is clean. Executions rows of the run's linked item are a
+// leftover of its run record: when nothing else changed, they are committed on the run branch.
+// Any other change is a refusal that names the files.
+func (l *lander) settle(cwd, branch, main string) string {
+	const dirtyWhy = "run worktree has uncommitted changes"
+	dirty, err := l.git(cwd, "status", "--porcelain", "--untracked-files=no")
+	if err != nil {
+		return "git status failed in the run worktree: " + err.Error()
+	}
+	if dirty == "" {
+		return ""
+	}
+	top, err := l.git(cwd, "rev-parse", "--show-toplevel")
+	if err != nil {
+		return dirtyWhy
+	}
+	seen := map[string]bool{}
+	var record string
+	var blocking []string
+	for _, args := range [][]string{{"diff", "--name-only", "--no-renames", "-z", "HEAD"}, {"diff", "--cached", "--name-only", "--no-renames", "-z"}} {
+		out, err := l.git(top, args...)
+		if err != nil {
+			return dirtyWhy
+		}
+		for _, f := range strings.Split(out, "\x00") {
+			if f == "" || seen[f] {
+				continue
+			}
+			seen[f] = true
+			if branch != main && l.onlyRecord(top, f) {
+				record = f
+			} else {
+				blocking = append(blocking, f)
+			}
+		}
+	}
+	if len(blocking) > 0 {
+		sort.Strings(blocking)
+		more := ""
+		if n := len(blocking) - 5; n > 0 {
+			blocking, more = blocking[:5], fmt.Sprintf(" and %d more", n)
+		}
+		return dirtyWhy + ": " + strings.Join(blocking, ", ") + more
+	}
+	if record == "" {
+		return dirtyWhy
+	}
+	l.log("commit run record " + record)
+	if _, err := l.git(top, "commit", "-q", "-m", "chg[MD]: "+itemID(l.run.Ref)+" run record", "--only", "--", record); err != nil {
+		return "run record in " + record + " not committed: " + err.Error()
+	}
+	return ""
+}
+
+// onlyRecord reports whether file is the doc of the run's linked item and differs from HEAD,
+// in the index and on disk, by its Executions rows alone.
+func (l *lander) onlyRecord(top, file string) bool {
+	ref := strings.TrimSuffix(filepath.Base(l.run.Ref), ".md")
+	stem, isDoc := strings.CutSuffix(filepath.Base(file), ".md")
+	if l.run.Ref == "" || !isDoc || !strings.HasPrefix(file, "logics/") || (stem != ref && !strings.HasPrefix(stem, ref+"_")) {
+		return false
+	}
+	// A summary line is a mode change, a new file or a deleted one.
+	if sum, err := l.git(top, "diff", "--summary", "HEAD", "--", file); err != nil || sum != "" {
+		return false
+	}
+	head, err := l.git(top, "show", "HEAD:"+file)
+	if err != nil {
+		return false
+	}
+	index, err := l.git(top, "show", ":"+file)
+	if err != nil {
+		return false
+	}
+	disk, err := os.ReadFile(filepath.Join(top, file))
+	if err != nil {
+		return false
+	}
+	want := withoutExecutions(head)
+	return withoutExecutions(index) == want && withoutExecutions(string(disk)) == want
+}
+
+// withoutExecutions is a Logics doc without its Executions heading, table rows and the blank
+// lines around them (crow_lib.without_executions).
+func withoutExecutions(doc string) string {
+	var out []string
+	inside := false
+	for _, line := range strings.Split(doc, "\n") {
+		line = strings.TrimRight(line, " \t\r")
+		if strings.HasPrefix(line, "# ") {
+			inside = line == "# Executions"
+			if inside {
+				continue
+			}
+		}
+		if inside && (line == "" || strings.HasPrefix(line, "|")) {
+			continue
+		}
+		out = append(out, line)
+	}
+	return strings.TrimSpace(strings.Join(out, "\n"))
+}
+
+// itemID is the short id of a Logics ref: item_509 for item_509_land_works.
+func itemID(ref string) string {
+	ref = strings.TrimSuffix(filepath.Base(ref), ".md")
+	if p := strings.SplitN(ref, "_", 3); len(p) == 3 {
+		return p[0] + "_" + p[1]
+	}
+	return ref
 }
 
 // holder is the worktree that has main checked out, empty when none has.
@@ -611,7 +724,7 @@ func FinishedRows(dispatch map[string]any) []Run {
 		if f == nil {
 			continue
 		}
-		r := Run{RunID: str(f, "run_id"), Project: str(f, "project"), Label: str(f, "label"), Status: str(f, "status"), Cwd: str(f, "cwd")}
+		r := Run{RunID: str(f, "run_id"), Project: str(f, "project"), Label: str(f, "label"), Status: str(f, "status"), Cwd: str(f, "cwd"), Ref: str(f, "logics_ref")}
 		r.Dismissed, _ = f["dismissed"].(bool)
 		if s, _ := f["shipping"].(map[string]any); s != nil {
 			r.Branch, r.Main = str(s, "branch"), str(s, "main")

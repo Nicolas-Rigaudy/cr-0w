@@ -1,10 +1,10 @@
 ## item_509_land_works_on_a_finished_run_with_a_logics_item - Land works on a finished run with a Logics item
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 95
 > Confidence: 90
-> Progress: 0%
+> Progress: 85%
 > Complexity: Low
 > Theme: workflow
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -59,8 +59,11 @@
 
 - 2026-12-22 15:58: row-phone-text (run 602241a8, no linked item) landed from the button, the first landing ever. This confirms the cause.
 - That landing took 13 minutes, all of it the full check with two others running beside it. Say in the report what Nest shows during that wait; do not redesign it.
+- 2026-12-22: built on branch `item-509-land-record`, not merged. AC1 to AC5 are covered by `tests/test_crow_runs_record_commit.py` and `tools/crow-core/internal/land/record_test.go`. AC6 is open.
+- A run whose only commit is its run record has nothing to land: Desk offers no Land button for it, and `crow doctor` does not list its branch.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-22T15:07:16.599921+00:00 | cdx | 42f165a403a54b89aa7c48e3ba911abc | item-509-finish | running |  |  |
 
