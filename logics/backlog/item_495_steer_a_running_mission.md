@@ -76,5 +76,5 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-22T10:12:21.837804+00:00 | cdx | 450e14acd3f24e1b8db07b2664b79e33 | item-495-steer | running |  |  |
+| 2026-12-22T10:33:05.960730+00:00 | cdx | 450e14acd3f24e1b8db07b2664b79e33 | item-495-steer | succeeded |  |  |
 

@@ -70,6 +70,6 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-22T10:33:46.915588+00:00 | cdx | f0292b3f69314d9691c5ad896c2cb6b9 | item-494-units | running |  |  |
+| 2026-12-22T10:53:02.192819+00:00 | cdx | f0292b3f69314d9691c5ad896c2cb6b9 | item-494-units | succeeded |  |  |
 | 2026-12-22T10:11:06.304338+00:00 | cdx | 67b7033c30024c539826f0747a82b3f3 | item-494-units | failed |  | budget |
 
