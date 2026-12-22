@@ -54,6 +54,6 @@ describe('tab badges (item_292)', () => {
     }
     expect(pill('Desk')).toContain('class="badge-t num f" data-n="2"')
     expect(pill('Ops')).not.toContain('badge')
-    expect(pill('Inbox')).toContain('data-n="13"')
+    expect(pill('Inbox')).toContain('data-n="16"')
   })
 })

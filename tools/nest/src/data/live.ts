@@ -254,6 +254,8 @@ export interface Actions {
   dismissRun(runId: string): Promise<LiveReply>
   /** Push a finished run's branch to its remote (item_391); 403 on main of a work repo. */
   pushRun(runId: string): Promise<LiveReply>
+  /** Land a finished personal run on main (item_499): 202 at once, the work feed shows it landing. */
+  landRun(runId: string): Promise<LiveReply>
   mail(id: string, verb: 'done' | 'snooze'): Promise<LiveReply>
   /** The mail's thread, newest first (item_224). */
   mailThread(id: string): Promise<MailThread>

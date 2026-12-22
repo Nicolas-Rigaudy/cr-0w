@@ -35,11 +35,12 @@ describe('live actions over the core API', () => {
     await a.attach(5151)
     await a.dismissRun('f00dfeed')
     await a.pushRun('f00dfeed')
+    await a.landRun('f00dfeed')
     expect(seen.map((s) => s.url)).toEqual([
       '/api/sessions/4242/send', '/api/sessions/4242/interrupt', '/api/sessions/5151/stop',
       '/api/sessions/c0ffee00-0000-4000-8000-000000000001/resume', '/api/sessions', '/api/dispatch',
       '/api/dispatch/a1b2c3d4/stop', '/api/dispatch/f00dfeed/retry', '/api/today/mail-1/done', '/api/sessions/5151/attach',
-      '/api/dispatch/f00dfeed/dismiss', '/api/dispatch/f00dfeed/push',
+      '/api/dispatch/f00dfeed/dismiss', '/api/dispatch/f00dfeed/push', '/api/dispatch/f00dfeed/land',
     ])
     for (const s of seen) {
       expect(s.init.method).toBe('POST')

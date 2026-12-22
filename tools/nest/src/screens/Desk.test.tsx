@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { feed, type Snapshot } from '../data/feed'
 import { fixtureSource } from '../data/fixtures'
 import { DataContext } from '../data/useData'
-import { Desk, lastRunOf, openLabel, pushAllOf, pushText } from './Desk'
+import { Desk, fixPrompt, landText, lastRunOf, mrPrompt, openLabel, pushText } from './Desk'
+import { workHref } from './Inbox'
 import { workOf } from '../data/work'
 import type { WorkItem } from '../data/work'
 import type { Mission } from '../data/types'
@@ -209,50 +210,101 @@ describe('Dismiss a failed run', () => {
   })
 })
 
-describe('Runs waiting on a push (item_391)', () => {
+describe('One ask per finished run (item_391, item_499)', () => {
   const runOf = (s: Snapshot, ref: string) => workOf(s.sections.work)!.find((w) => w.id === `run:${ref}`)!
   const page = (src: ReturnType<typeof fixtureSource>, s: Snapshot, unit: string) => {
     at(1300, `?unit=run:${unit}`)
     return renderToStaticMarkup(<DataContext.Provider value={src}><Desk snap={s} refresh={refresh} /></DataContext.Provider>)
   }
+  const buttons = (h: string) => [...h.matchAll(/<button[^>]*>([^<]+)<\/button>/g)].map((m) => m[1])
 
-  it('offers Push and Keep local, and the sheet lists every commit with other work (AC1, AC3)', async () => {
+  it('a personal run offers Land on main and Keep on branch, never Push (AC1)', async () => {
     const src = fixtureSource()
     const s = await snapshot(src)
     const h = page(src, s, 'b0a7c0d1')
-    expect(h).toContain('2 commits not pushed (item-457-inbox)')
-    expect(h).toMatch(/>Push<\/button>/)
-    expect(h).toMatch(/>Keep local<\/button>/)
-    const t = pushText(runOf(s, 'b0a7c0d1'))
+    expect(h).toContain('Ready to land: 2 commits on item-457-inbox')
+    expect(buttons(h)).toEqual(expect.arrayContaining(['Land on main', 'Keep on branch']))
+    expect(buttons(h)).not.toContain('Push')
+    expect(buttons(h)).not.toContain('Keep local')
+  })
+
+  it('the confirm sheet lists every commit that reaches main, other main work included (AC1)', async () => {
+    const s = await snapshot(fixtureSource())
+    const t = landText(runOf(s, 'b0a7c0d1'))
+    expect(t.lead).toBe('Land item-457-inbox of cr-0w on main, local and remote.')
     expect(t.quote!.split('\n')).toHaveLength(3)
-    expect(t.quote).toContain('c7d8e9f chg[MD]: notes from the earlier session')
-    expect(t.note).toBe('1 of these come from other work on item-457-inbox. They go too.')
+    expect(t.quote).toContain('c7d8e9f chg[MD]: notes from main not pushed yet')
+    expect(t.note).toBe('1 of these are other unpushed commits of main. They go too.')
   })
 
-  it('a work repo on main shows no Push and says why (AC4)', async () => {
+  it('one Land turns the row done and leaves no second ask (AC2)', async () => {
     const src = fixtureSource()
-    const s = await snapshot(src)
-    const h = page(src, s, 'b0a7c0d3')
-    expect(h).toContain('the push needs an MR branch')
-    expect(h).not.toMatch(/>Push<\/button>/)
-    expect(h).toMatch(/>Keep local<\/button>/)
-    await expect(src.actions.pushRun('b0a7c0d3')).rejects.toMatchObject({ status: 403 })
+    const r = await src.actions.landRun('b0a7c0d1')
+    expect(r.message).toBe('landing item-457-inbox on main')
+    const after = runOf(await snapshot(src), 'b0a7c0d1')
+    expect(after).toMatchObject({ state: 'done', why: 'run done, landed on main' })
+    expect(after.land).toBeUndefined()
+    expect(after.push).toBeUndefined()
+    await expect(src.actions.landRun('b0a7c0d3')).rejects.toMatchObject({ status: 403 })
+    await expect(src.actions.landRun('nope')).rejects.toMatchObject({ status: 404 })
   })
 
-  it('Push all takes the personal runs only, and a push files the run done (AC2)', async () => {
+  it('a stopped landing names step and reason, offers Retry landing, Fix in a session, Keep on branch (AC3)', async () => {
     const src = fixtureSource()
     const s = await snapshot(src)
-    const w = workOf(s.sections.work)!
-    expect(pushAllOf(w).map((x) => x.id)).toEqual(['run:b0a7c0d1', 'run:b0a7c0d2'])
-    at(1300, '')
-    expect(renderToStaticMarkup(<DataContext.Provider value={src}><Desk snap={s} refresh={refresh} /></DataContext.Provider>)).toContain('>Push all 2</button>')
-    const r = await src.actions.pushRun('b0a7c0d1')
-    expect(r.message).toBe('pushed item-457-inbox to origin')
-    const after = await snapshot(src)
-    expect(runOf(after, 'b0a7c0d1')).toMatchObject({ state: 'done', why: 'pushed' })
+    const h = page(src, s, 'b0a7c0d2')
+    expect(h).toContain('Landing stopped at check: go test ./internal/agenda failed')
+    expect(buttons(h)).toEqual(expect.arrayContaining(['Retry landing', 'Fix in a session', 'Keep on branch']))
+    const w = runOf(s, 'b0a7c0d2')
+    expect(landText(w).target).toContainEqual(['stopped at', 'check: go test ./internal/agenda failed'])
+    expect(fixPrompt(w)).toContain('/src/nest.wt/item-458-agenda')
+    expect(fixPrompt(w)).toContain('stopped at check: go test ./internal/agenda failed')
     await src.actions.dismissRun('b0a7c0d2')
-    expect(runOf(await snapshot(src), 'b0a7c0d2')).toMatchObject({ state: 'done', why: 'kept local' })
-    await expect(src.actions.pushRun('nope')).rejects.toMatchObject({ status: 404 })
+    expect(runOf(await snapshot(src), 'b0a7c0d2')).toMatchObject({ state: 'done', why: 'kept on item-458-agenda' })
+  })
+
+  it('a landing in progress shows Landing… and no Keep on branch', async () => {
+    const src = fixtureSource()
+    const s = await snapshot(src)
+    const w = s.sections.work!.data as WorkItem[]
+    const i = w.findIndex((x) => x.id === 'run:b0a7c0d1')
+    w[i] = { ...w[i], land: { ...w[i].land!, state: 'landing' } }
+    const h = page(src, s, 'b0a7c0d1')
+    expect(buttons(h)).toContain('Landing…')
+    expect(buttons(h)).not.toContain('Keep on branch')
+  })
+
+  it('a work run offers Push and Keep local, then Open MR once pushed (AC5)', async () => {
+    const src = fixtureSource()
+    const s = await snapshot(src)
+    const pushed = page(src, s, 'b0a7c0d3')
+    expect(buttons(pushed)).toEqual(expect.arrayContaining(['Push', 'Keep local']))
+    expect(buttons(pushed)).not.toContain('Land on main')
+    const t = pushText(runOf(s, 'b0a7c0d3'))
+    expect(t.quote).toBe('e4f5a6b fix[PY]: raise the timeout')
+    const mr = page(src, s, 'b0a7c0d4')
+    expect(mr).toContain('2 commits pushed on fix-retry, no MR yet')
+    expect(buttons(mr)).toContain('Open MR')
+    expect(mrPrompt(runOf(s, 'b0a7c0d4'))).toBe('/mr Open the MR for branch fix-retry in the worktree /src/lambda.wt/fix-retry.')
+    expect(mrPrompt({ ...runOf(s, 'b0a7c0d4'), open_mr: { branch: 'main' } })).toContain('Move its commits to a new branch')
+    const r = await src.actions.pushRun('b0a7c0d3')
+    expect(r.message).toBe('pushed fix-timeout to origin')
+  })
+
+  it('every needs run row has a main action (AC6)', async () => {
+    const src = fixtureSource()
+    const s = await snapshot(src)
+    for (const w of workOf(s.sections.work)!.filter((x) => x.kind === 'run' && x.state === 'needs')) {
+      const h = page(src, s, w.source.ref)
+      const main = /<button[^>]*class="btn[^"]*\bp\b[^"]*"[^>]*>([^<]+)<\/button>/.exec(h)
+      expect(main, w.id).not.toBeNull()
+    }
+  })
+
+  it('Open on a waiting run selects the run in Desk (AC7)', async () => {
+    const s = await snapshot(fixtureSource())
+    expect(workHref(runOf(s, 'b0a7c0d1'))).toBe('/desk?unit=run%3Ab0a7c0d1')
+    expect(workHref(runOf(s, 'b0a7c0d4'))).toBe('/desk?unit=run%3Ab0a7c0d4')
   })
 })
 

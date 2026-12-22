@@ -63,10 +63,12 @@ const iconOf = (r: AnswerRow): keyof typeof ICON => {
   return k
 }
 
-// Where a waiting work item opens: its mission, the MRs, or the Desk for live work.
+// Where a waiting work item opens: its mission, the MRs, or the Desk for live work. A finished
+// run opens on itself in Desk, with its report and its action (item_499).
 export function workHref(w: WorkItem) {
   if (w.kind === 'mission') return `/missions/${encodeURIComponent(w.source.ref)}`
   if (w.kind === 'mr') return '/mrs'
+  if (w.kind === 'run') return `/desk?unit=${encodeURIComponent(w.id)}`
   if (w.mission) return `/missions/${encodeURIComponent(w.mission)}`
   return '/desk'
 }

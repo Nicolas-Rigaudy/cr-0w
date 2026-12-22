@@ -164,6 +164,9 @@ function fixtureActions(data: LiveData, bodies: Map<SectionName, SectionBody>, n
       if (work.some((x) => x.kind === 'run' && x.source.ref === run && x.push)) {
         set('work', work.map((x) => (x.kind === 'run' && x.source.ref === run ? { ...x, state: 'done', why: 'kept local', push: undefined } : x)))
       }
+      if (work.some((x) => x.kind === 'run' && x.source.ref === run && x.land)) {
+        set('work', work.map((x) => (x.kind === 'run' && x.source.ref === run ? { ...x, state: 'done', why: `kept on ${x.land?.branch}`, land: undefined } : x)))
+      }
       return reply('run-dismiss', run, { account: f.account ?? undefined, project: f.project, message: `dismissed ${run}` })
     },
     // item_391: a Push files the run done at once; the core refuses main of a work repo.
@@ -176,6 +179,16 @@ function fixtureActions(data: LiveData, bodies: Map<SectionName, SectionBody>, n
       const { remote, branch } = w.push
       set('work', work.map((x) => (x === w ? { ...x, state: 'done', why: 'pushed', push: undefined } : x)))
       return reply('run_push', run, { project: w.project, message: `pushed ${branch} to ${remote}` })
+    },
+    // item_499: the fixture lands at once; the core answers 202 and lands in the background.
+    async landRun(run) {
+      const work = data.work as WorkItem[]
+      const w = work.find((x) => x.kind === 'run' && x.source.ref === run)
+      if (!w) throw new ApiError(404, `no finished run "${run}"`)
+      if (!w.land) throw new ApiError(w.push || w.open_mr ? 403 : 409, `run "${run}" has nothing to land`)
+      const { branch, main } = w.land
+      set('work', work.map((x) => (x === w ? { ...x, state: 'done', why: `run done, landed on ${main}`, land: undefined } : x)))
+      return reply('run_land', run, { project: w.project, message: `landing ${branch} on ${main}` })
     },
     async resume(id, account) {
       const rows = (data.sessions as { sessions: Array<{ conversation_id: string; account: string; project: string }> }).sessions

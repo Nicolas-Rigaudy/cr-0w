@@ -355,6 +355,18 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
     run: wrap(`push:${w.source.ref}`, `Push ${w.title}`, () => act.pushRun(w.source.ref)),
   })
   const push = (w: WorkItem) => setSheet(pushSheet(w))
+  // item_499: a finished personal run lands on main in one confirmed tap; the sheet lists every
+  // commit that reaches main. Retry landing opens the same sheet.
+  const land = (w: WorkItem) => setSheet({
+    title: w.land?.state === 'stopped' ? 'Retry landing' : 'Land on main', ...landText(w), ok: 'Land on main',
+    run: wrap(`land:${w.source.ref}`, `Land ${w.title}`, () => act.landRun(w.source.ref)),
+  })
+  // Keep on branch: the commits stay on the branch and the run files done.
+  const keepBranch = (w: WorkItem) => { void wrap(`dismiss:${w.source.ref}`, `Keep ${w.title} on ${w.land?.branch}`, () => act.dismissRun(w.source.ref))() }
+  // A repo session in the run's worktree: fix a stopped landing, or open the MR of a work run.
+  const session = (w: WorkItem, key: string, label: string, prompt: string) => {
+    void wrap(`${key}:${w.source.ref}`, `${label} ${w.title}`, () => act.start({ project: w.project, prompt }))()
+  }
   // Several personal runs wait on a push: one sheet lists them all, then pushes them one by one.
   const pushAll = (ws: WorkItem[]) => {
     const n = ws.reduce((k, w) => k + (w.push!.commits?.length || w.push!.unpushed), 0)
@@ -382,7 +394,9 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
   }
   // The main action of a unit (item_246): Retry a failed run, open an MR or a main pipeline (item_456), allow or answer a session.
   const rowAct = (w: WorkItem): RowAct | undefined => {
+    if (w.kind === 'run' && w.state === 'needs' && w.land) return { label: w.land.state === 'stopped' ? 'Retry landing' : 'Land on main', run: () => land(w) }
     if (w.kind === 'run' && w.state === 'needs' && w.push?.allowed) return { label: 'Push', run: () => push(w) }
+    if (w.kind === 'run' && w.state === 'needs' && w.open_mr) return { label: 'Open MR', run: () => session(w, 'mr', 'Open MR for', mrPrompt(w)) }
     if (w.kind === 'run' && w.state === 'failed' && finished.some((x) => x.run_id === w.source.ref)) return { label: 'Retry', run: () => retry(w) }
     if (w.kind === 'mr') return { label: openLabel(w), run: () => window.open(w.source.ref, '_blank', 'noopener') }
     if (w.kind === 'session' && w.state === 'needs') {
@@ -414,10 +428,18 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
     const mainBusy = !main ? '' : main.label === 'Retry' ? busyOf(`retry:${w.source.ref}`, 'Retrying…')
       : main.label === 'Done' && a ? busyOf(`stop:${a.pid}`, 'Closing…')
         : main.label === 'Allow' && a ? busyOf(`answer:${a.pid}`, 'Allowing…')
-          : main.label === 'Push' ? busyOf(`push:${w.source.ref}`, 'Pushing…') : ''
+          : main.label === 'Push' ? busyOf(`push:${w.source.ref}`, 'Pushing…')
+            : w.land ? (w.land.state === 'landing' ? 'Landing…' : busyOf(`land:${w.source.ref}`, 'Landing…'))
+              : main.label === 'Open MR' ? busyOf(`mr:${w.source.ref}`, 'Opening…') : ''
     if (main) out.push({ ...main, p: true, busy: mainBusy })
     if (main?.label === 'Retry') out.push({ label: 'Dismiss', run: () => dismiss(w), busy: busyOf(`dismiss:${w.source.ref}`, 'Dismissing…') })
     if (w.kind === 'run' && w.state === 'needs' && w.push) out.push({ label: 'Keep local', run: () => keepLocal(w), busy: busyOf(`dismiss:${w.source.ref}`, 'Keeping…') })
+    if (w.kind === 'run' && w.state === 'needs' && w.land?.state === 'stopped') {
+      out.push({ label: 'Fix in a session', run: () => session(w, 'fix', 'Fix the landing of', fixPrompt(w)), busy: busyOf(`fix:${w.source.ref}`, 'Opening…') })
+    }
+    if (w.kind === 'run' && w.state === 'needs' && w.land && w.land.state !== 'landing') {
+      out.push({ label: 'Keep on branch', run: () => keepBranch(w), busy: busyOf(`dismiss:${w.source.ref}`, 'Keeping…') })
+    }
     if (a) {
       if (a.kind === 'session') {
         out.push({ label: 'Message', run: () => { setTab('overview'); setTell(!tell) }, busy: busyOf(`send:${a.pid}`, 'Sending…') })
@@ -524,6 +546,38 @@ export function pushText(w: WorkItem): Pick<Confirm, 'lead' | 'quote' | 'target'
     target: [['project', w.project], ['remote', p.remote], ['branch', p.branch], ['commits', String(commits.length || p.unpushed)]],
     note: other > 0 ? `${other} of these come from other work on ${p.branch}. They go too.` : 'Only the commits listed go.',
   }
+}
+
+// item_499: the confirm sheet of Land on main lists every commit that reaches main.
+export function landText(w: WorkItem): Pick<Confirm, 'lead' | 'quote' | 'target' | 'note'> {
+  const l = w.land!
+  const commits = l.commits ?? []
+  const other = commits.length - l.count
+  const n = commits.length || l.count
+  return {
+    lead: `Land ${l.branch} of ${w.project} on ${l.main}, local and remote.`, quote: commits.length ? commits.join('\n') : undefined,
+    target: [['project', w.project], ['branch', l.branch], ['onto', l.main], ['commits', String(n)],
+      ...(l.state === 'stopped' ? [['stopped at', `${l.step}: ${l.reason}`] as [string, string]] : [])],
+    note: other > 0 ? `${other} of these are other unpushed commits of ${l.main}. They go too.`
+      : 'Rebase, check, then push. A failed step leaves main untouched.',
+  }
+}
+
+// The prompt of a session that fixes a stopped landing in the run's worktree.
+export function fixPrompt(w: WorkItem): string {
+  const l = w.land!
+  return `Work in the worktree ${l.cwd || `of branch ${l.branch}`} (branch ${l.branch}). Landing it on ${l.main} stopped at ${l.step}: ${l.reason}. ` +
+    `Fix the cause on ${l.branch} and commit. Do not push or merge: the owner lands it again from Desk.`
+}
+
+// The prompt of a repo session that opens the MR of a pushed work run, with the mr skill.
+export function mrPrompt(w: WorkItem): string {
+  const m = w.open_mr!
+  const at = m.cwd ? ` in the worktree ${m.cwd}` : ''
+  if (m.branch === 'main' || m.branch === 'master') {
+    return `/mr The run committed on ${m.branch}${at}. Move its commits to a new branch and open the MR from it. Ask before resetting ${m.branch}.`
+  }
+  return `/mr Open the MR for branch ${m.branch}${at}.`
 }
 
 export function pushAllOf(items: WorkItem[]): WorkItem[] {

@@ -103,7 +103,7 @@ describe('questions (owner 2026-11-16)', () => {
 
   it('maps the fixture sessions waiting on a prompt', async () => {
     const rows = answerOf(await snapshot())
-    expect(rows.filter((r) => r.kind === 'prompt').map((r) => r.key).sort()).toEqual(['w:session:5151', 'w:session:5252', 'w:session:6161'])
+    expect(rows.filter((r) => r.kind === 'prompt').map((r) => r.key).sort()).toEqual(['w:run:b0a7c0d1', 'w:run:b0a7c0d2', 'w:run:b0a7c0d4', 'w:session:5151', 'w:session:5252', 'w:session:6161'])
     expect(rows.some((r) => r.key.startsWith('w:mr:'))).toBe(false)
     expect(rows.some((r) => r.key.startsWith('w:mission:'))).toBe(false)
   })
