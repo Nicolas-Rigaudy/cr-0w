@@ -1,10 +1,10 @@
 ## item_499_one_landing_ask_per_finished_work - One landing ask per finished work with its buttons
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 90%
+> Progress: 100%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -61,10 +61,10 @@
 
 # Notes
 - Owner, 2026-12-22: "make sure the landing flow of any work is clear and not 20 different asks to me and each ask actually has buttons for me to answer and act on".
-- Built on branch `item-499-one-land-ask`, on top of `item-275-land-stage` (item_275, not on main yet). Follows item_391 (Push and Keep local).
+- Built on branch `item-499-one-land-ask`, on top of `item-275-land-stage` (item_275). Follows item_391 (Push and Keep local).
 
 # Progress
-- Branch `item-499-one-land-ask`, on top of `item-275-land-stage`. All AC met on the branch. Stays open until both branches are on main.
+- Branch `item-499-one-land-ask`, on top of `item-275-land-stage`. All AC met on the branch. On main since 2026-12-22.
 - AC1: `unshipped` returns a Land block for a personal run, pushed or not (`internal/work/unshipped_test.go`). Desk shows Land on main and Keep on branch (`Desk.test.tsx`, "One ask per finished run"). Commits 54363b45, ca69c11a.
 - AC2: `TestLandRunLandsOnMain` (`internal/api/land_run_test.go`): local and remote main equal the tip, outcome landed, row "run done, landed on main as <sha>". Commit cd1f2926.
 - AC3: `TestLandRunStopped`: main untouched, row names step and reason. Desk shows Retry landing, Fix in a session, Keep on branch. Commits cd1f2926, ca69c11a.

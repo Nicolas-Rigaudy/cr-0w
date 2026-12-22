@@ -1,10 +1,10 @@
 ## item_498_autopilot_gate_dependencies_owner_gates_and_order - Autopilot gate: dependencies, owner gates and roadmap order
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 95%
 > Confidence: 90%
-> Progress: 90%
+> Progress: 100%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
