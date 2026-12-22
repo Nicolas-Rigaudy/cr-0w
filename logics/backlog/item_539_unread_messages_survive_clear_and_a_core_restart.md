@@ -1,10 +1,10 @@
 ## item_539_unread_messages_survive_clear_and_a_core_restart - Unread messages survive Clear and a core restart
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 90%
 > Confidence: 80%
-> Progress: 90%
+> Progress: 100%
 > Complexity: Medium
 > Theme: butler
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -60,6 +60,7 @@
 
 # Dependencies
 - (none)
+- 2026-12-22, night: on main `c15a84ed`, core and Nest live. AC3 in a test chat: a message unread at the restart was answered once, 2 seconds later. Clear with two unread messages: both moved to the new chat and were answered in order, once each. The message the butler had read and not answered at the restart got no answer and no note: owner question.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |

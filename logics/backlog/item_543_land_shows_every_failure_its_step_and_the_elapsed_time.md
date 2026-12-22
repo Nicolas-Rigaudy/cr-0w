@@ -18,17 +18,22 @@
 # Problem
 - On 2026-12-22 Land showed one lint error, and the next one only after a retry.
 - A landing shows neither its step nor how long it has run.
+- Seen the same night: for some seconds after a core restart, Land refuses a personal run with "only a personal project is landed". The projects section is not loaded yet, and `land.Find` reads the empty registry as a work scope.
+- Seen the same night: Land refuses with "nothing to land" when the branch was rebased after its run ended. The commits of a run are counted from its start commit, which the rebase left behind (`unshipped` in `bin/crow-runs`).
 
 # Scope
 - In:
   - Every failure of a check in one message.
   - The Desk row shows the step and the elapsed time.
+  - The two wrong refusals above.
 - Out:
   - Repairing the failure: `item_529`.
 
 # Acceptance criteria
 - AC1: A branch with two lint errors shows both.
 - AC2: A running landing shows its step and elapsed time on the Desk.
+- AC3: Land pressed before the projects are loaded says so, or waits for them. It never names the scope as the reason (test).
+- AC4: A finished run whose branch was rebased since still lands (test).
 
 # AC Traceability
 - AC1 -> this item. Proof: test.

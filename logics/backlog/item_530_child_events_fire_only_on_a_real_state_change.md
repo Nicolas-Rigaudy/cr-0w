@@ -1,10 +1,10 @@
 ## item_530_child_events_fire_only_on_a_real_state_change - Child events fire only on a real state change
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 90%
 > Confidence: 80%
-> Progress: 90%
+> Progress: 100%
 > Complexity: Low
 > Theme: workflow
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -58,6 +58,7 @@
 
 # Dependencies
 - (none)
+- 2026-12-22, night: on main `a938ed0e`, core restarted at 18:01. Before it, one failed child sent the same failure notice twice, 17 minutes apart. After it, no repeat, and four run endings added no false event. AC2 and AC3 rest on their tests.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |

@@ -1,10 +1,10 @@
 ## item_509_land_works_on_a_finished_run_with_a_logics_item - Land works on a finished run with a Logics item
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 95
 > Confidence: 90
-> Progress: 85%
+> Progress: 100%
 > Complexity: Low
 > Theme: workflow
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -61,6 +61,7 @@
 - That landing took 13 minutes, all of it the full check with two others running beside it. Say in the report what Nest shows during that wait; do not redesign it.
 - 2026-12-22: built on branch `item-509-land-record`, not merged. AC1 to AC5 are covered by `tests/test_crow_runs_record_commit.py` and `tools/crow-core/internal/land/record_test.go`. AC6 is open.
 - A run whose only commit is its run record has nothing to land: Desk offers no Land button for it, and `crow doctor` does not list its branch.
+- 2026-12-22, night: AC6. Run `56e92b90` landed on main as `59c2461f` through the route the Nest button calls (`POST /api/dispatch/{run}/land`), with rebase, full check and push done by core. The button itself was not clicked. Two wrong refusals seen on the way are filed in `item_543_land_shows_every_failure_its_step_and_the_elapsed_time`.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |

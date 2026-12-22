@@ -1,10 +1,10 @@
 ## item_510_theme_rule_check_for_nest_design_boards - Theme rule check for Nest design boards
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 90%
+> Progress: 100%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -63,6 +63,7 @@
 
 # Dependencies
 - none
+- 2026-12-22, night: on main `59c2461f`. AC1 is proven across two rejected boards; the owner is asked whether that is enough.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
