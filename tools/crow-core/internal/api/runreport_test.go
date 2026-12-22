@@ -117,6 +117,19 @@ func TestKindSpend(t *testing.T) {
 	}
 }
 
+// item_491: task and mech rows from before the kind files count with build and its mech profile.
+func TestKindSpendJoinsOldNames(t *testing.T) {
+	row := func(kind, profile string) map[string]any {
+		return map[string]any{"run_kind": kind, "run_profile": profile, "status": "done", "cost_usd": 1.0}
+	}
+	all := []map[string]any{row("task", ""), row("build", ""), row("mech", ""), row("build", "mech"), row("build", "mech")}
+	for i, want := range []int{2, 2, 3, 3, 3} {
+		if k := kindSpend(all, all[i]); k == nil || k.Runs != want || k.Kind != str(all[i], "run_kind") {
+			t.Errorf("row %d: %+v, want %d runs", i, k, want)
+		}
+	}
+}
+
 // item_486: the run detail words a budget end as the work feed does; a failure has no label.
 func TestRunReportBudgetEnd(t *testing.T) {
 	for _, c := range []struct{ status, extra, end string }{

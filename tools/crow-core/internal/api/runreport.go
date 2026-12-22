@@ -185,6 +185,19 @@ func (s *Server) dispatchReport(x ledgerRecord) contract.RunReport {
 	return d
 }
 
+// sameKind is what kindSpend compares: runs from before item_491 say task and mech, newer
+// ones build, with the profile mech for mechanical edits.
+func sameKind(x map[string]any) string {
+	k, p := str(x, "run_kind"), str(x, "run_profile")
+	switch k {
+	case "task":
+		k = "build"
+	case "mech":
+		k, p = "build", "mech"
+	}
+	return k + "/" + p
+}
+
 // kindSpend sums the finished runs of the kind of f; nil when f has no kind or no cost.
 func kindSpend(finished []map[string]any, f map[string]any) *contract.KindSpend {
 	k := contract.KindSpend{Kind: str(f, "run_kind")}
@@ -197,7 +210,7 @@ func kindSpend(finished []map[string]any, f map[string]any) *contract.KindSpend 
 	sum := 0.0
 	for _, x := range finished {
 		c, ok := x["cost_usd"].(float64)
-		if !ok || str(x, "run_kind") != k.Kind {
+		if !ok || sameKind(x) != sameKind(f) {
 			continue
 		}
 		k.Runs++

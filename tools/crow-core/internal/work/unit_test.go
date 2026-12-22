@@ -1,9 +1,7 @@
 package work
 
 import (
-	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -115,21 +113,13 @@ func TestEveryUnitHasItsKind(t *testing.T) {
 			want["mission:"+id] = k
 		}
 	}
-	src, err := os.ReadFile(filepath.Join(root, "bin/crow_lib.py"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, block, _ := strings.Cut(string(src), "\nRUN_KINDS = {\n")
-	block, _, _ = strings.Cut(block, "\n}\n")
-	kinds := regexp.MustCompile(`(?m)^    "([a-z-]+)": \{`).FindAllStringSubmatch(block, -1)
-	if len(kinds) < 6 {
-		t.Fatalf("dispatch kinds = %v", kinds)
-	}
+	// task and mech: ledger rows from before item_491.
+	kinds := []string{"build", "review", "retro", "oneshot", "ritual", "task", "mech"}
 	var agents, finished []any
 	for _, k := range kinds {
-		agents = append(agents, map[string]any{"kind": "run", "run_id": "live-" + k[1], "run_kind": k[1]})
-		finished = append(finished, map[string]any{"run_id": "done-" + k[1], "status": "done", "run_kind": k[1], "cost_usd": 2.0, "budget_usd": 8.0})
-		want["run:live-"+k[1]], want["run:done-"+k[1]] = k[1], k[1]
+		agents = append(agents, map[string]any{"kind": "run", "run_id": "live-" + k, "run_kind": k})
+		finished = append(finished, map[string]any{"run_id": "done-" + k, "status": "done", "run_kind": k, "cost_usd": 2.0, "budget_usd": 8.0})
+		want["run:live-"+k], want["run:done-"+k] = k, k
 	}
 	in.Dispatch["agents"], in.Dispatch["finished"] = agents, finished
 	got := byID(Build(in))
