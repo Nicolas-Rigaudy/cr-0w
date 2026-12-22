@@ -1,14 +1,15 @@
 ## item_504_cap_large_tool_outputs_in_every_session - Cap large tool outputs in every session
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
-> Understanding: 90
-> Confidence: 85
-> Progress: 0%
+> Status: In progress
+> Understanding: 95
+> Confidence: 90
+> Progress: 90%
 > Complexity: Medium
 > Theme: workflow
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
-> Indicators reviewed: 2026-12-22 15:18:09
+> Owner: crow
+> Indicators reviewed: 2026-12-22 15:27:02
 
 # AI Context
 - Summary: Cap what one tool result can put in a session: a shell output limit on every account, smaller core answers, and a screenshot rule.
@@ -57,7 +58,27 @@
 # Notes
 - 2026-12-22 Research: vault `CR-0W/Research/usage-system-pass.md`. `bashOutputMaxChars` overrides `BASH_MAX_OUTPUT_LENGTH`. rtk saves 3.6% on file reads because it rewrites `cat` with no filter: try its structural preview for whole-file reads. If the cap is not enough, test one symbol-reading tool (Serena or a code intelligence plugin) on a paired task.
 - 2026-12-22: figures in the request.
+- 2026-12-22: built on branch `mission/item-504-output-cap`. Not merged. Stays open until its commits are on main.
+- Setting: `bashOutputMaxChars` = 8000 in each profile's `settings.json`, written by `bin/crow-ctx cap apply`. Claude Code default 30,000, clamped to 4,000-128,000. When set, it replaces `BASH_MAX_OUTPUT_LENGTH`. A longer successful output is saved under the session's `tool-results/` and the session gets a preview of about 2 KB with the path. A failing command gets an excerpt of the cap size and no file. The Read tool has its own limit.
+- AC1, 100 KB `cat`: 2,288 characters in context, then line 1500 read back from the saved file (headless session `8ff49a58-6a22-460c-a4ed-a60864f1cef4`). The default also saves an output this large.
+- AC1, 20 KB `cat`: 19,999 characters with the default (`f1c1c442-27a7-4bd2-beaa-c4f741aadbcb`), 2,288 with the cap (`134e41a7-b40e-4ab3-b1b8-6dea6b6d7e5a`). With the cap in a settings file and a second `--settings` layer of permissions, the shape of a background run: 2,426 (`59e674f9-5a43-4396-a0e0-5ec373218d44`). Left: a real dispatched run after the apply.
+- AC2: `crow-ctx cap check` and `crow doctor` report a profile without the setting (tests in `tests/test_crow_ctx.py` and `tests/test_crow_doctor.py`). Left: the apply on the live profiles.
+- AC3, live data, bytes before and after: `usage` 24,601 to 2,683; `children` 24,601 to 5,359; `brief` at most 5,609 over its 12 sections (`dispatch`), was 24,601. 24,601 was a cut in the middle of a row; the raw answers were 314,232 (`usage`) and 106,918 (`children`). `id`, `part`, `full` and `offset` give the full detail (`tools/crow-core/mcp_short_test.go`). Only the MCP tools changed. Nest reads `/api/state/*` and keeps its data.
+- AC4, one read-only code question on Opus 5.6, one run each side, started together:
+
+| | Cap off (30,000) | Cap on (8,000) |
+| --- | --- | --- |
+| Tokens written to cache | 69,925 | 51,017 (-27%) |
+| Output tokens | 2,505 | 3,100 |
+| Tool calls | 8 | 14 |
+| Replies | 7 | 7 |
+| Tool text, characters | 91,306 | 43,040 |
+| Cost | $0.67 | $0.52 |
+
+  Both answers name the same functions and thresholds. The cap stays. One pair is a small sample: compare again on a week of real sessions. Sessions: `1b670cdc-f3f4-400a-b97c-f82a95b8ea78` (off), `0e1aaebe-d8e9-48ef-b44d-b57b4683c949` (on).
+- After landing, from the main checkout: `bin/crow-ctx cap apply`, `bin/crow-ctx cap check`, `bin/crow agent-rules write`, then rebuild and restart core for the short answers. Undo the cap: `CROW_OUTPUT_CAP=30000 bin/crow-ctx cap apply`.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-22T14:11:54.837511+00:00 | cdx | 67e87e08a9cc4a98ba24a95318b485fe | item-504 cap large tool outputs | running |  |  |
