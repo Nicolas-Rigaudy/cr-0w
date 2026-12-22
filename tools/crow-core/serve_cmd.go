@@ -187,6 +187,7 @@ func serve(env mission.Env, cfg config.Config, stdout io.Writer) error {
 	case <-sig:
 	case err = <-errc:
 	}
+	rs.Stop()
 	// A stop lets the supervisor finish its turn (AC5); the unit's TimeoutStopSec covers it. A restart
 	// core fired itself has waited already, or the owner asked for it now (item_542).
 	if ctl != nil && !rs.fired.Load() && !ctl.Drain(context.Background(), supervisorDrain, time.Second) {
@@ -614,6 +615,7 @@ func status(cfg config.Config, stdout io.Writer) error {
 	for _, l := range strings.Split(strings.TrimSpace(string(out)), "\n") {
 		fmt.Fprintln(stdout, "  "+l)
 	}
+	restartStatus(newCoreClient(cfg.Serve.Socket).http, stdout)
 	fmt.Fprintf(stdout, "listen  http://%s (tailnet owner login or core token; `crow core url`)\n", cfg.Serve.Listen)
 	fmt.Fprintf(stdout, "socket  %s\n", cfg.Serve.Socket)
 	fmt.Fprintf(stdout, "nest    %s\n", orNone(cfg.Serve.Nest))

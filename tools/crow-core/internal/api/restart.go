@@ -12,13 +12,16 @@ type Restarter interface {
 	Ask(now bool) (work []string, waiting bool, err error)
 	// Work names what a restart would cut now, one line each.
 	Work() []string
+	// Status reports whether a restart waits, and why the last wait was given up ("" when it was not).
+	Status() (waiting bool, gaveUp string)
 }
 
 // RestartReply answers GET and POST /api/restart.
 type RestartReply struct {
-	PID     int      `json:"pid"`     // the core that answers: a new pid means it restarted
-	Waiting bool     `json:"waiting"` // the restart waits for work
-	Work    []string `json:"work"`    // what it waits for, or cuts with now
+	PID     int      `json:"pid"`               // the core that answers: a new pid means it restarted
+	Waiting bool     `json:"waiting"`           // the restart waits for work
+	Work    []string `json:"work"`              // what it waits for, or cuts with now
+	GaveUp  string   `json:"gave_up,omitempty"` // why the last wait ended without a restart
 }
 
 func (s *Server) routeRestart(mux *http.ServeMux) {
@@ -27,7 +30,8 @@ func (s *Server) routeRestart(mux *http.ServeMux) {
 			fail(w, http.StatusServiceUnavailable, "restart is not wired in this server")
 			return
 		}
-		writeJSON(w, http.StatusOK, RestartReply{PID: os.Getpid(), Work: append([]string{}, s.o.Restart.Work()...)})
+		waiting, gaveUp := s.o.Restart.Status()
+		writeJSON(w, http.StatusOK, RestartReply{PID: os.Getpid(), Waiting: waiting, GaveUp: gaveUp, Work: append([]string{}, s.o.Restart.Work()...)})
 	})
 	mux.HandleFunc("POST /api/restart", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {

@@ -28,22 +28,27 @@ import (
 	"crow-core/internal/supervisor"
 )
 
+// restartWait is how long a restart waits. Past it the wait is given up: it keeps every landing and
+// supervisor turn out, and a background command can run for ever.
+const restartWait = 15 * time.Minute
+
 // restarter restarts the unit this core runs as.
 type restarter struct {
 	butler, sup *butler.Manager // nil when off
 	ctl         *supervisor.Controller
 	own         func() error // refuses when this core is not the unit
 	fire        func() error // starts the restart and returns
-	poll        time.Duration
+	poll, max   time.Duration
 
 	mu      sync.Mutex
 	waiting bool
 	gen     int         // the current wait: a waiter of an older one ends without a restart
+	gaveUp  string      // why the last wait ended without a restart, "" after a new ask
 	fired   atomic.Bool // the restart is under way: the stop waits for nothing more
 }
 
 func newRestarter(b, sup *butler.Manager, ctl *supervisor.Controller) *restarter {
-	return &restarter{butler: b, sup: sup, ctl: ctl, own: ownUnit, fire: fireRestart, poll: 500 * time.Millisecond}
+	return &restarter{butler: b, sup: sup, ctl: ctl, own: ownUnit, fire: fireRestart, poll: 500 * time.Millisecond, max: restartWait}
 }
 
 // ownUnit refuses a restart asked of a core that runs outside the unit: the unit is another process.
@@ -85,6 +90,20 @@ func (r *restarter) Work() []string {
 	return append(out, land.Work()...)
 }
 
+// Status reports whether a restart waits, and why the last wait was given up.
+func (r *restarter) Status() (waiting bool, gaveUp string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.waiting, r.gaveUp
+}
+
+// Stop ends the wait because core stops: no restart and no lifted hold comes in the way of the drain.
+func (r *restarter) Stop() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.waiting = false
+}
+
 // Ask restarts core at once with now, else once nothing runs. A second ask joins the first. It
 // returns the work it cuts or waits for, and whether it waits.
 func (r *restarter) Ask(now bool) (work []string, waiting bool, err error) {
@@ -94,6 +113,7 @@ func (r *restarter) Ask(now bool) (work []string, waiting bool, err error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if now {
+		r.gaveUp = ""
 		work = r.Work()
 		log.Printf("restart now, cuts: %s", orNone(strings.Join(work, "; ")))
 		return work, false, r.start()
@@ -101,6 +121,7 @@ func (r *restarter) Ask(now bool) (work []string, waiting bool, err error) {
 	if r.waiting || r.fired.Load() {
 		return r.Work(), r.waiting, nil
 	}
+	r.gaveUp = ""
 	land.Hold(true) // no new landing and no new supervisor work: the wait ends
 	if r.ctl != nil {
 		r.ctl.Hold(true)
@@ -111,13 +132,13 @@ func (r *restarter) Ask(now bool) (work []string, waiting bool, err error) {
 	work = r.Work() // read under the holds: nothing joins it but the butler's own work
 	r.waiting = true
 	r.gen++
-	log.Printf("restart waits for: %s", orNone(strings.Join(work, "; ")))
-	go r.wait(r.gen)
+	log.Printf("restart waits up to %s for: %s", r.max, orNone(strings.Join(work, "; ")))
+	go r.wait(r.gen, time.Now().Add(r.max))
 	return work, true, nil
 }
 
-// wait restarts core once nothing runs, unless wait gen ended before.
-func (r *restarter) wait(gen int) {
+// wait restarts core once nothing runs, unless wait gen ended before. Past end it gives up.
+func (r *restarter) wait(gen int, end time.Time) {
 	for {
 		time.Sleep(r.poll)
 		r.mu.Lock()
@@ -127,8 +148,18 @@ func (r *restarter) wait(gen int) {
 		}
 		if r.quiet() {
 			if err := r.start(); err != nil {
-				log.Printf("restart: %v", err)
+				r.gaveUp = fmt.Sprintf("restart failed at %s: %v", time.Now().Format("15:04"), err)
+				log.Print(r.gaveUp)
 			}
+			r.mu.Unlock()
+			return
+		}
+		if time.Now().After(end) {
+			r.waiting = false
+			r.gaveUp = fmt.Sprintf("restart given up at %s after %s, it waited for: %s",
+				time.Now().Format("15:04"), r.max, orNone(strings.Join(r.Work(), "; ")))
+			log.Print(r.gaveUp)
+			r.lift()
 			r.mu.Unlock()
 			return
 		}
@@ -189,28 +220,42 @@ func restartCore(cfg config.Config, now bool, stdout io.Writer) error {
 		func() error { return systemctl(stdout, "restart", unitName) }, unitPID)
 }
 
-func restartWith(h *http.Client, now bool, stdout io.Writer, direct func() error, pid func() (int, error)) error {
-	call := func(method string, body []byte) (rep api.RestartReply, code int, err error) {
-		req, err := http.NewRequest(method, "http://core/api/restart", bytes.NewReader(body))
-		if err != nil {
-			return rep, 0, err
-		}
-		req.Header.Set(api.CSRFHeader, "1")
-		res, err := h.Do(req)
-		if err != nil {
-			return rep, 0, err
-		}
-		defer res.Body.Close()
-		b, err := io.ReadAll(res.Body)
-		if err != nil {
-			return rep, 0, err
-		}
-		if res.StatusCode >= 300 {
-			return rep, res.StatusCode, fmt.Errorf("core answered %d: %s", res.StatusCode, strings.TrimSpace(string(b)))
-		}
-		return rep, res.StatusCode, json.Unmarshal(b, &rep)
+// callRestart calls /api/restart. code is 0 when no core answered.
+func callRestart(h *http.Client, method string, body []byte) (rep api.RestartReply, code int, err error) {
+	req, err := http.NewRequest(method, "http://core/api/restart", bytes.NewReader(body))
+	if err != nil {
+		return rep, 0, err
 	}
-	rep, code, err := call("GET", nil)
+	req.Header.Set(api.CSRFHeader, "1")
+	res, err := h.Do(req)
+	if err != nil {
+		return rep, 0, err
+	}
+	defer res.Body.Close()
+	b, err := io.ReadAll(res.Body)
+	if err != nil {
+		return rep, 0, err
+	}
+	if res.StatusCode >= 300 {
+		return rep, res.StatusCode, fmt.Errorf("core answered %d: %s", res.StatusCode, strings.TrimSpace(string(b)))
+	}
+	return rep, res.StatusCode, json.Unmarshal(b, &rep)
+}
+
+// restartStatus prints the restart that waits or was given up, nothing without one.
+func restartStatus(h *http.Client, stdout io.Writer) {
+	rep, _, err := callRestart(h, "GET", nil)
+	switch {
+	case err != nil: // down or older: the unit lines tell
+	case rep.Waiting:
+		fmt.Fprintf(stdout, "restart waits for: %s\n", orNone(strings.Join(rep.Work, "; ")))
+	case rep.GaveUp != "":
+		fmt.Fprintln(stdout, rep.GaveUp)
+	}
+}
+
+func restartWith(h *http.Client, now bool, stdout io.Writer, direct func() error, pid func() (int, error)) error {
+	rep, code, err := callRestart(h, "GET", nil)
 	switch {
 	case errors.Is(err, os.ErrNotExist) || errors.Is(err, syscall.ECONNREFUSED): // no core on the socket
 		return direct()
@@ -231,7 +276,7 @@ func restartWith(h *http.Client, now bool, stdout io.Writer, direct func() error
 	}
 	body, _ := json.Marshal(map[string]bool{"now": now})
 	old := rep.PID
-	if rep, _, err = call("POST", body); err != nil {
+	if rep, _, err = callRestart(h, "POST", body); err != nil {
 		return err
 	}
 	if rep.Waiting {
@@ -240,7 +285,7 @@ func restartWith(h *http.Client, now bool, stdout io.Writer, direct func() error
 		} else {
 			printWork(stdout, "core restarts by itself once this ends:", rep.Work)
 		}
-		fmt.Fprintln(stdout, "`crow core restart now` does not wait")
+		fmt.Fprintf(stdout, "it gives up after %s, `crow core status` then says so; `crow core restart now` does not wait\n", restartWait)
 		return nil
 	}
 	for end := time.Now().Add(30 * time.Second); time.Now().Before(end); time.Sleep(200 * time.Millisecond) {

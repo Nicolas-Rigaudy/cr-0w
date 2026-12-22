@@ -228,6 +228,7 @@ type Deps struct {
 // Report is what one land tick did.
 type Report struct {
 	Outcomes []Outcome `json:"outcomes"`
+	Held     []string  `json:"held,omitempty"` // runs to land, left for later while a core restart waits
 }
 
 // Tick lands every finished autopilot run of a project with landing on: personal scope,
@@ -269,7 +270,10 @@ func Tick(st Store, d Deps) (Report, error) {
 			if _, done := tried[r.RunID]; done {
 				continue
 			}
-			if !TryStart(r.Project, r.RunID) { // the owner's tap is landing this project now
+			if !TryStart(r.Project, r.RunID) { // the owner's tap is landing this project now, or a restart waits
+				if Held() {
+					rep.Held = append(rep.Held, fmt.Sprintf("run %s (%s)", r.RunID, r.Project))
+				}
 				continue
 			}
 			o := Land(r, p, d)

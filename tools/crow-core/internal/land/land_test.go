@@ -402,3 +402,19 @@ func TestLandRunsTheProjectsOwnCheck(t *testing.T) {
 		t.Fatalf("%+v ran %q in %q", o, got, in)
 	}
 }
+
+// A run the tick leaves alone while a core restart waits is named, and lands after the hold.
+func TestTickNamesWhatTheHoldKeepsBack(t *testing.T) {
+	f := newFake(t, true)
+	st := f.on("proj")
+	Hold(true)
+	defer Hold(false)
+	rep, err := Tick(st, f.deps(f.run()))
+	if err != nil || len(rep.Outcomes) != 0 || len(rep.Held) != 1 || rep.Held[0] != "run r1 (proj)" {
+		t.Fatalf("%+v %v", rep, err)
+	}
+	Hold(false)
+	if rep, err = Tick(st, f.deps(f.run())); err != nil || len(rep.Held) != 0 || len(rep.Outcomes) != 1 {
+		t.Fatalf("%+v %v", rep, err)
+	}
+}

@@ -159,6 +159,9 @@ func (l *landRun) kick() {
 	go func() {
 		defer l.busy.Store(false)
 		rep, err := l.run()
+		if len(rep.Held) > 0 {
+			l.logf("land: not started while a core restart waits: %s", strings.Join(rep.Held, ", "))
+		}
 		if err != nil {
 			l.logf("land: %v", err)
 			return

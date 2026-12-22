@@ -194,6 +194,92 @@ type waitingNoWork struct{}
 
 func (waitingNoWork) Ask(bool) ([]string, bool, error) { return nil, true, nil }
 func (waitingNoWork) Work() []string                   { return nil }
+func (waitingNoWork) Status() (bool, string)           { return true, "" }
+
+// A turn or a background command that never ends does not keep landings out for ever.
+func TestRestartGivesUpAtTheDeadline(t *testing.T) {
+	r, end, fired := restartFix(t)
+	defer end()
+	core := api.New(api.Options{Restart: r}).Handler(true)
+	status := func() string {
+		s := httptest.NewServer(core)
+		defer s.Close()
+		var b bytes.Buffer
+		h := s.Client()
+		h.Transport = &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, "tcp", s.Listener.Addr().String())
+		}}
+		restartStatus(h, &b)
+		return b.String()
+	}
+	if s := status(); s != "" {
+		t.Fatalf("nothing asked: %q", s)
+	}
+	if _, err := r.butler.Say("main", "endless job", "nest", ""); err != nil {
+		t.Fatal(err)
+	}
+	r.max = 200 * time.Millisecond
+	if _, waiting, err := r.Ask(false); err != nil || !waiting || !land.Held() {
+		t.Fatalf("waiting %v held %v %v", waiting, land.Held(), err)
+	}
+	if s := status(); s != "restart waits for: butler turn on \"endless job\"\n" {
+		t.Fatalf("status during the wait: %q", s)
+	}
+	eventually(t, "the wait has no end", func() bool { w, _ := r.Status(); return !w })
+	if land.Held() || fired.Load() != 0 {
+		t.Fatalf("held %v fired %d", land.Held(), fired.Load())
+	}
+	if s := status(); !strings.Contains(s, "given up") || !strings.Contains(s, `butler turn on "endless job"`) {
+		t.Fatalf("status after the wait: %q", s)
+	}
+	if !land.TryStart("demo", "c0de0001") {
+		t.Fatal("landings still refused")
+	}
+	land.Finish("demo")
+	r.max = time.Minute
+	if _, waiting, err := r.Ask(false); err != nil || !waiting { // a new ask waits again
+		t.Fatalf("waiting %v %v", waiting, err)
+	}
+	if _, why := r.Status(); why != "" {
+		t.Fatalf("old reason kept: %q", why)
+	}
+	end()
+	eventually(t, "no restart after the turn", func() bool { return fired.Load() == 1 })
+}
+
+// The deadline of a wait that ended does not cut the next one, and a stop of core ends the wait.
+func TestEndedWaitLeavesTheNextOneAlone(t *testing.T) {
+	r, end, fired := restartFix(t)
+	if _, err := r.butler.Say("main", "long job", "nest", ""); err != nil {
+		t.Fatal(err)
+	}
+	r.poll, r.max = 20*time.Millisecond, 100*time.Millisecond
+	if _, _, err := r.Ask(false); err != nil {
+		t.Fatal(err)
+	}
+	fire := r.fire
+	r.fire = func() error { return errors.New("no systemd") }
+	if _, _, err := r.Ask(true); err == nil {
+		t.Fatal("no error")
+	}
+	r.mu.Lock()
+	r.fire, r.max = fire, time.Minute // the next wait is long
+	r.mu.Unlock()
+	if _, _, err := r.Ask(false); err != nil { // before the old waiter wakes up
+		t.Fatal(err)
+	}
+	time.Sleep(200 * time.Millisecond)
+	if waiting, why := r.Status(); !waiting || why != "" || !land.Held() {
+		t.Fatalf("waiting %v %q held %v", waiting, why, land.Held())
+	}
+	r.Stop()
+	end()
+	eventually(t, "the turn does not end", func() bool { return len(r.Work()) == 0 })
+	time.Sleep(100 * time.Millisecond)
+	if fired.Load() != 0 || !land.Held() {
+		t.Fatalf("fired %d held %v after the stop", fired.Load(), land.Held())
+	}
+}
 
 // A stuck unread supervisor message is not sent again at each poll while the butler works.
 func TestWaitDoesNotResendStuckMessages(t *testing.T) {

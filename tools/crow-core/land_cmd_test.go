@@ -2,10 +2,13 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"crow-core/internal/land"
 )
 
 func TestLandCmdOffByDefault(t *testing.T) {
@@ -57,5 +60,15 @@ func TestRunChecksKeepsNamesPastALongDetail(t *testing.T) {
 func TestRunChecksGreen(t *testing.T) {
 	if out, err := runChecks([]string{"echo 0 failed", "true"}, t.TempDir()); err != nil || out != "" {
 		t.Fatalf("%q %v", out, err)
+	}
+}
+
+func TestLandRunLogsWhatTheRestartHoldsBack(t *testing.T) {
+	got := make(chan string, 1)
+	l := &landRun{run: func() (land.Report, error) { return land.Report{Held: []string{"run r1 (proj)"}}, nil },
+		logf: func(f string, a ...any) { got <- fmt.Sprintf(f, a...) }}
+	l.kick()
+	if s := <-got; s != "land: not started while a core restart waits: run r1 (proj)" {
+		t.Fatal(s)
 	}
 }
