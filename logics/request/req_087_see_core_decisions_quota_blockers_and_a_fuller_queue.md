@@ -7,6 +7,7 @@
 > Complexity: High
 > Theme: Nest
 > Reminder: Update status/understanding/confidence and linked backlog/task references when you edit this doc.
+> Indicators reviewed: 2026-12-22 10:02:03
 
 # AI Context
 - Summary: Nest shows what core decides (held, refused, started) and every usage blocker, and the workflow keeps the queue used across projects, quotas and tasks.
@@ -55,6 +56,7 @@
 - [x] Links to the workflow-audit mission outcome (req_088: item_426 covers AC7, item_435 covers Case 8, item_437 the vanished hand-offs, item_438 Case 6).
 
 # Backlog
+- `item_498_autopilot_gate_dependencies_owner_gates_and_order`
 - item_439_desk_blocked_pane (AC1, AC3)
 - item_440_ops_account_lanes (AC2)
 - item_441_ops_timeline_live_loud_past_quiet (AC4)
