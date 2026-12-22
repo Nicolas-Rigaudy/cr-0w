@@ -83,7 +83,7 @@ func TestFeedDeliversToTheSupervisorOnce(t *testing.T) {
 	var vision []string
 	f := hubfeed.Feed{StateDir: dir, Hours: hubfeed.DefaultHours, Now: clock, Agent: c,
 		Resolve: func() (string, error) { return "", errors.New("no_vision_target") },
-		Send:    func(s, l, txt string) error { vision = append(vision, l); return nil }}
+		Send:    func(s string, _ int, l, txt string) error { vision = append(vision, l); return nil }}
 	feed := func() hubfeed.Report {
 		r, err := f.Pass()
 		if err != nil {

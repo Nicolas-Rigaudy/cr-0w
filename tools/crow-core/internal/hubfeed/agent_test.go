@@ -110,7 +110,7 @@ func TestConcurrentPassesSendOnce(t *testing.T) {
 	f, _, _, _ := harness(t)
 	var mu sync.Mutex
 	n := 0
-	f.Send = func(s, l, txt string) error { mu.Lock(); n++; mu.Unlock(); return nil }
+	f.Send = func(s string, _ int, l, txt string) error { mu.Lock(); n++; mu.Unlock(); return nil }
 	pass(t, f)
 	finishedRun(t, f, "gggggggg77")
 	var wg sync.WaitGroup

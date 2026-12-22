@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -27,7 +28,7 @@ func harness(t *testing.T) (*Feed, *[]sent, *string, *time.Time) {
 			}
 			return target, nil
 		},
-		Send: func(s, l, txt string) error { out = append(out, sent{s, l, txt}); return nil }}
+		Send: func(s string, _ int, l, txt string) error { out = append(out, sent{s, l, txt}); return nil }}
 	return f, &out, &target, &now
 }
 
@@ -219,7 +220,7 @@ func TestFallbackTargetAndNoTarget(t *testing.T) {
 func TestSendFailureKeepsQueue(t *testing.T) {
 	f, _, _, _ := harness(t)
 	pass(t, f)
-	f.Send = func(string, string, string) error { return errors.New("endpoint_unavailable") }
+	f.Send = func(string, int, string, string) error { return errors.New("endpoint_unavailable") }
 	appendRun(t, f.StateDir, "run.done", map[string]any{"run_id": "r1"})
 	if r := pass(t, f); r.Held != "send failed" || r.Waiting != 1 {
 		t.Fatalf("send failure: %+v", r)
@@ -289,14 +290,8 @@ func TestChildEventNeverGoesToItsOwnSession(t *testing.T) {
 	a := &fakeAgent{state: AgentDown}
 	f.Agent = a
 	pass(t, f)
-	var lines []byte
-	for _, account := range []string{"main", "spare"} { // main is the vision target
-		b, _ := json.Marshal(map[string]any{"key": account + ":idle", "text": "child on " + account, "account": account})
-		lines = append(append(lines, b...), '\n')
-	}
-	if err := os.WriteFile(filepath.Join(f.StateDir, "child-events.jsonl"), lines, 0o600); err != nil {
-		t.Fatal(err)
-	}
+	appendChild(t, f.StateDir, "main:idle", "child on main", "main", 100) // main is the vision target, its launch unknown
+	appendChild(t, f.StateDir, "spare:idle", "child on spare", "spare", 200)
 	r := pass(t, f)
 	if len(*out) != 1 || !strings.HasPrefix((*out)[0].text, "child on spare") || r.Waiting != 1 {
 		t.Fatalf("want only the other session's event: %v, report %+v", *out, r)
@@ -309,6 +304,65 @@ func TestChildEventNeverGoesToItsOwnSession(t *testing.T) {
 	pass(t, f)
 	if len(a.took) != 1 || !strings.HasPrefix(a.took[0].text, "child on main") || len(*out) != 1 {
 		t.Fatalf("supervisor took %v, vision %v", a.took, *out)
+	}
+}
+
+func appendChild(t *testing.T, dir, key, text, account string, pid int) {
+	t.Helper()
+	b, _ := json.Marshal(map[string]any{"key": key, "text": text, "at": text, "account": account, "launch_pid": pid})
+	fh, err := os.OpenFile(filepath.Join(dir, "child-events.jsonl"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer fh.Close()
+	fh.Write(append(b, '\n'))
+}
+
+// item_530: with the hub launch known, only that launch's own event waits. Another session on the
+// vision account is announced, and the message names the hub launch.
+func TestOnlyTheHubLaunchIsExcluded(t *testing.T) {
+	f, out, _, _ := harness(t)
+	f.HubPid = func(string) int { return 100 }
+	var pids []int
+	send := f.Send
+	f.Send = func(s string, pid int, l, txt string) error { pids = append(pids, pid); return send(s, pid, l, txt) }
+	pass(t, f)
+	appendChild(t, f.StateDir, "a:idle", "child of the hub launch", "main", 100)
+	appendChild(t, f.StateDir, "b:idle", "child beside it", "main", 101)
+	r := pass(t, f)
+	if len(*out) != 1 || !strings.HasPrefix((*out)[0].text, "child beside it") || r.Waiting != 1 {
+		t.Fatalf("want only the other launch's event: %v, report %+v", *out, r)
+	}
+	if !slices.Equal(pids, []int{100}) {
+		t.Fatalf("sent to pids %v", pids)
+	}
+	if got := CdxSendArgs("main", 100, "x"); !slices.Equal(got, []string{"send", "main", "--pid", "100", "--from", "x", "--stdin"}) {
+		t.Fatalf("args %v", got)
+	}
+	if got := CdxSendArgs("main", 0, "x"); slices.Contains(got, "--pid") {
+		t.Fatalf("args without a launch %v", got)
+	}
+}
+
+// item_530: an event whose key is still queued replaces the queued text and time.
+func TestQueuedEventTakesTheNewestText(t *testing.T) {
+	f, out, target, _ := harness(t)
+	*target = ""
+	pass(t, f)
+	appendChild(t, f.StateDir, "a:failed", "first failure", "spare", 200)
+	pass(t, f)
+	appendChild(t, f.StateDir, "a:failed", "second failure", "spare", 200)
+	if r := pass(t, f); r.Waiting != 1 || r.Queued != 0 {
+		t.Fatalf("one event stays queued: %+v", r)
+	}
+	st, _, err := f.load()
+	if err != nil || len(st.Queue) != 1 || st.Queue[0].At != "second failure" {
+		t.Fatalf("queue %+v, %v", st.Queue, err)
+	}
+	*target = "main"
+	pass(t, f)
+	if len(*out) != 1 || !strings.HasPrefix((*out)[0].text, "second failure") {
+		t.Fatalf("sent %v", *out)
 	}
 }
 

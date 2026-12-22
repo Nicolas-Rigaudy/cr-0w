@@ -106,6 +106,15 @@ def test_report_falls_back_to_the_vision_hub_when_the_named_one_is_gone(world):
     assert "blocked: need the forge token" in sent(w)
 
 
+def test_hub_pid_names_the_hub_launch_only(world):
+    w = world
+    agent(w, 100, "acct1", 90, w["home"], 1000)
+    agent(w, 101, "acct1", 91, w["side"], 3000)
+    r = talk(w, "hub-pid", "acct1")
+    assert (r.returncode, r.stdout) == (0, "90\n"), r.stderr
+    assert talk(w, "hub-pid", "acct2").returncode == 1
+
+
 def test_report_never_goes_to_the_sender_itself(world):
     w = world
     agent(w, 100, "acct1", 90, w["home"], 1000)

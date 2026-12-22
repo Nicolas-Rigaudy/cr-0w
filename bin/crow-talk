@@ -7,6 +7,8 @@
       the vision target only while the supervisor is down (item_436). Otherwise it is sent labelled
       [PROJECT] to the launch named by --hub/--pid while it is live, else the live hub launch
       (cwd = the crow home) of `cdx vision --resolve`. Never sends to the calling session itself.
+  crow-talk hub-pid NAME
+      Launcher pid of the live hub launch on the cdx session NAME, for the crow-core feed (item_530).
   crow-talk ls [PROJECT] [--json]
       Live interactive sessions in registered repos (worktrees included), the hub's own left out:
       project, account, pid, cdx launcher, conversation id, cwd.
@@ -95,6 +97,13 @@ def resolve_vision():
     return name, ""
 
 
+def hub_launch(name, live):
+    """Launcher pid of the newest live launch of name in the crow home, or ''."""
+    hub = real(HOME)
+    found = [p for p in live if p["account"] == name and real(p["cwd"]) == hub]
+    return str(max(found, key=lambda p: p["started"])["launcher"]) if found else ""
+
+
 def hub_target(hint_name="", hint_pid="", proc=PROC, env=None):
     """((cdx name, launcher pid), error) of the live hub launch to report to."""
     env = os.environ if env is None else env
@@ -106,11 +115,10 @@ def hub_target(hint_name="", hint_pid="", proc=PROC, env=None):
         name, err = resolve_vision()
         if not name:
             return None, f"no hub to report to: {err}"
-        hub = real(HOME)
-        found = [p for p in live if p["account"] == name and real(p["cwd"]) == hub]
-        if not found:
+        pid = hub_launch(name, live)
+        if not pid:
             return None, f"no live hub session on {name} (cdx vision --resolve)"
-        target = (name, str(max(found, key=lambda p: p["started"])["launcher"]))
+        target = (name, pid)
     if target == me:
         return None, "the hub target is this session itself"
     return target, ""
@@ -167,6 +175,13 @@ def cmd_hub(a):
         done(a, False, "send", "hub", err, 1)
     code, msg = send(target, a.from_, text)
     done(a, code == 0, "send", f"{target[0]}:{target[1]}", msg, code)
+
+
+def cmd_hub_pid(a):
+    pid = hub_launch(a.name, interactive())
+    if not pid:
+        sys.exit(f"crow-talk: no live hub session on {a.name}")
+    print(pid)
 
 
 def cmd_tell(a):
@@ -227,13 +242,14 @@ def main():
     h.add_argument("--from", dest="from_", required=True, metavar="PROJECT")
     h.add_argument("--hub", default=""); h.add_argument("--pid", default="")
     h.add_argument("text"); h.add_argument("--json", action="store_true")
+    sub.add_parser("hub-pid").add_argument("name")
     ls = sub.add_parser("ls"); ls.add_argument("project", nargs="?"); ls.add_argument("--json", action="store_true")
     rd = sub.add_parser("read"); rd.add_argument("project"); rd.add_argument("--pid", default="")
     rd.add_argument("--limit", type=int, default=30); rd.add_argument("--json", action="store_true")
     t = sub.add_parser("tell"); t.add_argument("project"); t.add_argument("--pid", default="")
     t.add_argument("text"); t.add_argument("--json", action="store_true")
     a = ap.parse_args()
-    {"hub": cmd_hub, "ls": cmd_ls, "read": cmd_read, "tell": cmd_tell}[a.cmd](a)
+    {"hub": cmd_hub, "hub-pid": cmd_hub_pid, "ls": cmd_ls, "read": cmd_read, "tell": cmd_tell}[a.cmd](a)
 
 
 if __name__ == "__main__":

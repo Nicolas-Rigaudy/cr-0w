@@ -28,6 +28,7 @@ func newHubFeed(home string, getenv func(string) string) (hubfeed.Feed, error) {
 	}
 	return hubfeed.Feed{StateDir: stateDir(home), Now: time.Now, Hours: h, PerHour: per,
 		Resolve: hubfeed.CdxResolve, Send: hubfeed.CdxSend,
+		HubPid:    hubfeed.HubPid(filepath.Join(home, "bin", "crow-talk")),
 		OwnerSeen: hubfeed.HubActive(filepath.Join(home, "bin", "crow-hub-active"))}, nil
 }
 
@@ -65,7 +66,7 @@ func hubFeedCmd(home string, args []string, stdout io.Writer) error {
 			return err
 		}
 		f.StateDir = tmp
-		f.Send = func(session, label, text string) error {
+		f.Send = func(session string, _ int, label, text string) error {
 			fmt.Fprintf(stdout, "-> %s [%s] %s\n", session, label, text)
 			return nil
 		}

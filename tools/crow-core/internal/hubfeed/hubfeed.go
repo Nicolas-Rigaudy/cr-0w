@@ -26,6 +26,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -51,8 +52,10 @@ type Event struct {
 	Project string `json:"project,omitempty"`
 	Text    string `json:"text"`
 	At      string `json:"at"`
-	// Account is the cdx session a child event describes (item_530): the vision path never sends it there.
-	Account string `json:"account,omitempty"`
+	// Account and LaunchPid name the cdx launch a child event describes (item_530): the vision path
+	// never sends the event there.
+	Account   string `json:"account,omitempty"`
+	LaunchPid int    `json:"launch_pid,omitempty"`
 }
 
 // Hours are the owner's work hours: events wait outside them.
@@ -165,8 +168,11 @@ type Feed struct {
 	Notify func(Event)
 	// Resolve names the live supervisor session (`cdx vision --resolve`).
 	Resolve func() (string, error)
-	// Send delivers text to session as a message from label (`cdx send --from`).
-	Send func(session, label, text string) error
+	// HubPid is the cdx launch pid of the live hub session on target, 0 when unknown. Nil: unknown.
+	HubPid func(target string) int
+	// Send delivers text to session as a message from label (`cdx send --from`). A pid above 0
+	// names the launch (`--pid`).
+	Send func(session string, pid int, label, text string) error
 	// OwnerSeen says when the owner last wrote in the hub session of target (zero when unknown).
 	// Outside work hours the queue is delivered while that is under OwnerWindow old (default 30m).
 	OwnerSeen   func(target string) (time.Time, error)
@@ -268,10 +274,12 @@ func (f Feed) Pass() (Report, error) {
 		runs, sweep, kids, reviews = nil, nil, nil, nil
 	}
 	for _, e := range slices.Concat(reports, runs, sweep, kids, reviews) {
-		if !slices.ContainsFunc(st.Queue, func(q Event) bool { return q.Key == e.Key }) {
-			st.Queue = append(st.Queue, e)
-			rep.Queued++
+		if i := slices.IndexFunc(st.Queue, func(q Event) bool { return q.Key == e.Key }); i >= 0 {
+			st.Queue[i] = e // still waiting: the newest text and time win
+			continue
 		}
+		st.Queue = append(st.Queue, e)
+		rep.Queued++
 	}
 	if f.Agent != nil {
 		st.CoreSeen = now.Unix()
@@ -341,11 +349,17 @@ func (f Feed) deliver(st *state, rep *Report, now time.Time) {
 		}
 		return
 	}
-	// `cdx send` names an account, not a launch: a child event for that account could land in the very
-	// session it describes and wake it. It waits for the supervisor (item_530).
+	pid := 0
+	if f.HubPid != nil {
+		pid = f.HubPid(target)
+	}
+	send := func(lbl, text string) error { return f.Send(target, pid, lbl, text) }
+	// A child event never goes into the launch it describes: it would wake it. It waits for the
+	// supervisor (item_530). With no known hub launch, `cdx send` could pick any launch of the
+	// account, and every child event of that account waits.
 	var own, others []Event
 	for _, e := range st.Queue {
-		if e.Kind == Child && e.Account == target {
+		if e.Kind == Child && e.Account == target && (pid == 0 || e.LaunchPid == pid) {
 			own = append(own, e)
 		} else {
 			others = append(others, e)
@@ -374,7 +388,7 @@ func (f Feed) deliver(st *state, rep *Report, now time.Time) {
 			return
 		}
 		st.Queue = reports
-		f.flush(st, rep, now, target, room, func(lbl, text string) error { return f.Send(target, lbl, text) })
+		f.flush(st, rep, now, target, room, send)
 		st.Queue = append(st.Queue, rest...)
 		return
 	}
@@ -382,7 +396,7 @@ func (f Feed) deliver(st *state, rep *Report, now time.Time) {
 		rep.Held = "rate limit"
 		return
 	}
-	f.flush(st, rep, now, target, room, func(lbl, text string) error { return f.Send(target, lbl, text) })
+	f.flush(st, rep, now, target, room, send)
 }
 
 // flush hands the queue to one sink: one message per event, one digest above Burst or the room left.
@@ -715,9 +729,33 @@ func CdxResolve() (string, error) {
 	return strings.TrimSpace(string(out)), nil
 }
 
-// CdxSend runs `cdx send <session> --from <label> --stdin` with text on stdin.
-func CdxSend(session, label, text string) error {
-	cmd := exec.Command("cdx", "send", session, "--from", label, "--stdin")
+// HubPid returns a Feed.HubPid that runs `crow-talk hub-pid <target>` (bin of the hub).
+func HubPid(script string) func(string) int {
+	return func(target string) int {
+		out, err := exec.Command(script, "hub-pid", target).Output()
+		if err != nil {
+			return 0
+		}
+		pid, err := strconv.Atoi(strings.TrimSpace(string(out)))
+		if err != nil {
+			return 0
+		}
+		return pid
+	}
+}
+
+// CdxSendArgs is the argv of CdxSend after cdx.
+func CdxSendArgs(session string, pid int, label string) []string {
+	args := []string{"send", session}
+	if pid > 0 {
+		args = append(args, "--pid", strconv.Itoa(pid))
+	}
+	return append(args, "--from", label, "--stdin")
+}
+
+// CdxSend runs `cdx send <session> [--pid <pid>] --from <label> --stdin` with text on stdin.
+func CdxSend(session string, pid int, label, text string) error {
+	cmd := exec.Command("cdx", CdxSendArgs(session, pid, label)...)
 	cmd.Stdin = strings.NewReader(text)
 	var out bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &out
