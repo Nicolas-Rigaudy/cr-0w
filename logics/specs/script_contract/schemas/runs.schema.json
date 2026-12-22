@@ -310,6 +310,25 @@
       "type": "boolean",
       "description": "The owner dismissed the run (crow runs dismiss); it leaves needs and stays in history."
      },
+     "on_main": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "description": "Set once every commit of the run's branch is on main (the remote main when there is one), by commit or equal patch, however it landed (item_545): main and the landing commit. The run is done.",
+      "required": [
+       "main",
+       "commit"
+      ],
+      "properties": {
+       "main": {
+        "type": "string"
+       },
+       "commit": {
+        "type": "string"
+       }
+      }
+     },
      "worktree_removed": {
       "type": "boolean",
       "description": "The run's cwd (a worktree) no longer exists; commits are not read."

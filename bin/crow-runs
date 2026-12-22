@@ -573,6 +573,7 @@ def notify(run_ids, poll=20, max_hours=12):
                     commit_isolated(rec)
                 if rec:
                     record_diff_stat(rec)
+                    record_end_sha(rec)
                 ship = None
                 if st == "done" and rec.get("cwd"):
                     ship = unshipped(rec["cwd"], rec.get("start_sha"), commits_since(rec["cwd"], rec.get("start_sha")))
@@ -1562,6 +1563,60 @@ def unshipped(cwd, start_sha, commits):
     return out
 
 
+def record_end_sha(rec):
+    """Store the commit a run ended on, once, on its ledger row: landed_on_main() still knows the run's
+    commits after a landing by hand rebased the branch or removed it with its worktree (item_545)."""
+    cwd = rec.get("cwd")
+    sha = sh("git", "rev-parse", "--verify", "-q", "HEAD", cwd=cwd) if os.path.isdir(cwd or "") else ""
+    if rec.get("end_sha") or not sha:
+        return
+    try:
+        with LEDGER.open("a") as f:
+            f.write(json.dumps({"run_id": rec["run_id"], "end_sha": sha}) + "\n")
+    except OSError as e:
+        print(f"crow: warning: end commit of run {rec['run_id'][:8]} not recorded: {e}", file=sys.stderr)
+
+
+def landed_on_main(rec):
+    """{main, commit} once everything a run's branch holds is on main, by commit or by equal patch, however
+    it landed (item_545). None while one commit is missing, for a run on main itself, and for a run that
+    committed nothing. main is the remote main when the repo has one: a landing not pushed is not finished.
+    Both the commits the run ended on and the branch as it stands now must be there: later commits on the
+    branch hold the row, and a branch reset without its commits does not read as landed."""
+    start, end, branch = rec.get("start_sha"), rec.get("end_sha"), rec.get("branch")
+    cwd = rec.get("cwd") or ""
+    if not os.path.isdir(cwd):  # the worktree is gone: its refs live on in the project's checkout
+        cwd = next((p.get("path") or "" for p in REG.get("projects", []) if p.get("name") == rec.get("project")), "")
+    if not start or not end or start == end or branch in (None, "", "HEAD", "main", "master") or not os.path.isdir(cwd):
+        return None
+    heads = sh("git", "for-each-ref", "--format=%(refname)", "refs/heads/main", "refs/heads/master",
+               "refs/remotes/origin/main", "refs/remotes/origin/master", f"refs/heads/{branch}", cwd=cwd).split()
+    main = next((r for r in ("refs/remotes/origin/main", "refs/remotes/origin/master", "refs/heads/main",
+                             "refs/heads/master") if r in heads), "")
+
+    def work(*args):
+        """[(mark, sha)] of a git log without the run records; None when git fails (a commit is gone)."""
+        r = subprocess.run(["git", "log", "--no-merges", "--format=%m%x00%H%x00%s", *args], cwd=cwd,
+                           capture_output=True, text=True, check=False)
+        rows = [line.split("\0", 2) for line in r.stdout.splitlines()]
+        return None if r.returncode else [(m, sha) for m, sha, subj in rows if not crow_lib.RUN_RECORD.fullmatch(subj)]
+    own = work(f"{start}..{end}") if main else None
+    if not own:
+        return None
+    for tip in [end] + [r for r in heads if r == f"refs/heads/{branch}"]:
+        if work("--cherry-pick", "--right-only", f"{main}...{tip}") != []:
+            return None
+    last = own[0][1]
+    # The landing commit: the run's last commit itself, the merge that brought it, or its copy on main.
+    if sh("git", "merge-base", last, main, cwd=cwd) == last:
+        after = sh("git", "rev-list", "--first-parent", "--ancestry-path", f"{last}..{main}", cwd=cwd).split()
+        merged = after and sh("git", "rev-parse", f"{after[-1]}^1", cwd=cwd) != last
+        commit = after[-1] if merged else last
+    else:
+        commit = next((sha for m, sha in work("--cherry-mark", "--left-only", f"{main}...{last}") or [] if m == "="), "")
+    return {"main": main.rsplit("/", 1)[1], "commit": commit}
+
+
 def session_titles():
     """Titles crow-usage generated (Haiku) or mapped from dispatch labels, by session id."""
     try:
@@ -1740,6 +1795,7 @@ def collect(since="today", include_unledgered=False):
             "logics_ref": rec.get("logics_ref"), "mission": run_mission(rec), "branch": rec.get("branch") or None, "cwd": rec.get("cwd") or None,
             "worktree_removed": not os.path.isdir(rec.get("cwd") or ""),
             "superseded_by": by, "dismissed": rec["run_id"] in dismissed, "land": landed.get(rec["run_id"]),
+            "on_main": landed_on_main(rec),
             "run_kind": rec.get("kind"), "run_profile": rec.get("profile"), "account": rec.get("account"), "started_at": rec.get("started_at"), "cold": run_cold(rec),
         })
     if include_unledgered:

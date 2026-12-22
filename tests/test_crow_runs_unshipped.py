@@ -271,3 +271,90 @@ def test_to_land_is_not_cut(repo):
     for i in range(55):
         git(repo, "commit", "-q", "--allow-empty", "-m", f"later{i}")
     assert len(cr.unshipped(str(repo), start, commits)["to_land"]) == 56
+
+
+def landed_run(repo, n=2, branch="item-9"):
+    """A run that made n commits on its own worktree and ended: its ledger row, as notify leaves it."""
+    wt = repo.parent / "wt"
+    git(repo, "worktree", "add", "-q", "-b", branch, str(wt))
+    start, _ = run_on(wt, n)
+    return wt, {"run_id": "r1", "project": "demo", "cwd": str(wt), "branch": branch, "start_sha": start,
+                "end_sha": git(wt, "rev-parse", "HEAD")}
+
+
+def test_on_main_after_a_fast_forward_by_hand(repo):
+    _, rec = landed_run(repo)
+    assert cr.landed_on_main(rec) is None
+    git(repo, "merge", "-q", "--ff-only", "item-9")
+    assert cr.landed_on_main(rec) is None  # local main only: not pushed, not finished
+    git(repo, "push", "-q", "origin", "main")
+    commit(repo, "main-moves")
+    git(repo, "push", "-q", "origin", "main")
+    assert cr.landed_on_main(rec) == {"main": "main", "commit": rec["end_sha"]}
+
+
+def test_on_main_after_a_merge_commit_names_the_merge(repo):
+    _, rec = landed_run(repo)
+    commit(repo, "main-moves")
+    git(repo, "merge", "-q", "--no-ff", "-m", "merge item-9", "item-9")
+    merge = git(repo, "rev-parse", "HEAD")
+    commit(repo, "main-moves-again")
+    git(repo, "push", "-q", "origin", "main")
+    assert cr.landed_on_main(rec) == {"main": "main", "commit": merge}
+
+
+def test_on_main_by_equal_patch_with_worktree_and_branch_gone(repo, monkeypatch):
+    wt, rec = landed_run(repo)
+    monkeypatch.setattr(cr, "REG", {"projects": [{"name": "demo", "path": str(repo)}]})
+    commit(repo, "main-moves")
+    git(repo, "cherry-pick", f"{rec['start_sha']}..item-9")
+    landing = git(repo, "rev-parse", "HEAD")
+    commit(repo, "main-moves-again")
+    git(repo, "push", "-q", "origin", "main")
+    assert cr.landed_on_main(rec) == {"main": "main", "commit": landing}
+    git(repo, "worktree", "remove", "--force", str(wt))
+    git(repo, "branch", "-q", "-D", "item-9")
+    assert cr.landed_on_main(rec) == {"main": "main", "commit": landing}
+
+
+def test_one_commit_missing_from_main_is_not_on_main(repo):
+    wt, rec = landed_run(repo, 3)
+    commit(repo, "main-moves")
+    git(repo, "cherry-pick", f"{rec['start_sha']}..item-9~1")
+    git(repo, "push", "-q", "origin", "main")
+    assert cr.landed_on_main(rec) is None
+    git(repo, "cherry-pick", "item-9")
+    git(repo, "push", "-q", "origin", "main")
+    assert cr.landed_on_main(rec)
+    commit(wt, "follow-up")  # a later commit on the branch, not landed
+    assert cr.landed_on_main(rec) is None
+
+
+def test_a_run_record_left_on_the_branch_does_not_hold_the_row(repo):
+    wt, rec = landed_run(repo)
+    git(repo, "merge", "-q", "--ff-only", "item-9")
+    git(repo, "push", "-q", "origin", "main")
+    (wt / "doc").write_text("row\n")
+    git(wt, "add", ".")
+    git(wt, "commit", "-qm", "chg[MD]: item_9 run record")
+    assert cr.landed_on_main(rec) == {"main": "main", "commit": rec["end_sha"]}
+
+
+def test_not_on_main_when_dropped_empty_or_on_main_itself(repo):
+    wt, rec = landed_run(repo)
+    git(wt, "reset", "-q", "--hard", rec["start_sha"])
+    assert cr.landed_on_main(rec) is None  # the work was dropped, not landed
+    assert cr.landed_on_main({**rec, "end_sha": rec["start_sha"]}) is None
+    assert cr.landed_on_main({**rec, "branch": "main"}) is None
+    assert cr.landed_on_main({**rec, "end_sha": None}) is None
+
+
+def test_end_commit_is_recorded_once(repo, tmp_path, monkeypatch):
+    monkeypatch.setattr(cr, "LEDGER", tmp_path / "runs.jsonl")
+    wt, rec = landed_run(repo)
+    end = rec.pop("end_sha")
+    cr.record_end_sha(rec)
+    assert cr.ledger() == [{"run_id": "r1", "end_sha": end}]
+    commit(wt, "later")
+    cr.record_end_sha({**rec, "end_sha": end})
+    assert cr.ledger() == [{"run_id": "r1", "end_sha": end}]

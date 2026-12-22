@@ -189,3 +189,35 @@ func TestFinishedRunNeedsAreResolvable(t *testing.T) {
 		t.Fatal("the walk filed no needs row")
 	}
 }
+
+// A run whose branch is on main closes however it ended and however it landed (item_545); the
+// row names the landing commit. A run with a commit missing from main has no on_main and stays.
+func TestRunOnMainCloses(t *testing.T) {
+	var finished []any
+	want := map[string][2]string{}
+	open := map[string]string{"done": "needs", "budget": "paused", "limit": "sleeping", "failed": "failed", "stuck": "failed"}
+	for status, state := range open {
+		for _, landed := range []bool{true, false} {
+			id := fmt.Sprintf("%s-%v", status, landed)
+			r := finishedRun(id, "cr-0w", shipBlock("item-1", 0, 1))
+			r["status"] = status
+			r["land"] = map[string]any{"state": "needs", "step": "rebase", "reason": "conflict"}
+			want["run:"+id] = [2]string{state, ""}
+			if landed {
+				r["shipping"] = nil // its worktree is gone
+				r["on_main"] = map[string]any{"main": "main", "commit": "0123456789ab"}
+				want["run:"+id] = [2]string{"done", "run " + status + ", landed on main as 01234567"}
+			}
+			finished = append(finished, r)
+		}
+	}
+	got := map[string]contract.WorkItem{}
+	for _, it := range Build(Input{Projects: testRegistry, Now: now, Dispatch: map[string]any{"finished": finished}}) {
+		got[it.ID] = it
+	}
+	for id, w := range want {
+		if g := got[id]; g.State != w[0] || (w[1] != "" && (g.Why != w[1] || g.Land != nil)) {
+			t.Errorf("%s: %s %q land %v, want %s %q", id, g.State, g.Why, g.Land, w[0], w[1])
+		}
+	}
+}

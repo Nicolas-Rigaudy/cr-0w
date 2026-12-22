@@ -298,7 +298,9 @@ func Build(in Input) []contract.WorkItem {
 		if r := str(f, "stall_reason"); r != "" && st == "stuck" {
 			it.Why = "run stuck: " + stallText(r)
 		}
-		if by := carriedBy(rows(in.Dispatch, "finished"), f); it.State == "done" && by != "" {
+		if why := onMainWhy(f); why != "" {
+			it.State, it.Why = "done", "run "+st+", "+why
+		} else if by := carriedBy(rows(in.Dispatch, "finished"), f); it.State == "done" && by != "" {
 			it.Why = "run " + st + ", superseded by " + by[:min(8, len(by))]
 		} else if it.State == "done" {
 			b.unshipped(&it, f)
@@ -811,6 +813,20 @@ func (b *builder) unshipped(it *contract.WorkItem, f map[string]any) {
 	push := &contract.WorkPush{Remote: str(s, "remote"), Branch: branch, Unpushed: unpushed, Allowed: true, Scope: scope, Commits: lines(s, "to_push")}
 	it.Why = fmt.Sprintf("%s not pushed (%s)", commitsText(unpushed), branch)
 	it.Push = push
+}
+
+// onMainWhy words a run whose whole branch is on main, however it landed (crow-runs on_main,
+// item_545), else empty. It closes the row whatever way the run ended.
+func onMainWhy(f map[string]any) string {
+	on, _ := f["on_main"].(map[string]any)
+	if on == nil {
+		return ""
+	}
+	why := "landed on " + first(str(on, "main"), "main")
+	if c := str(on, "commit"); c != "" {
+		why += " as " + shortSHA(c)
+	}
+	return why
 }
 
 // carriedBy is the later run that finished the work of f on the same checkout and branch, else
