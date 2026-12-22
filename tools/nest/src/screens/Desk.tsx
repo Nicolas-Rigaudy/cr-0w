@@ -10,7 +10,7 @@ import { useSource, type Snapshot } from '../data/useData'
 import { ago, time, title } from '../format'
 import type { GateQuestion, InboxVerb, Mission } from '../data/types'
 import type { OpsLane, OpsQueued, RunReport } from '../data/ops'
-import { CANCELLABLE, LABEL, missionOfRun, replyable, replyVersion } from '../data/state'
+import { budgetPaused, CANCELLABLE, LABEL, missionOfRun, replyable, replyVersion } from '../data/state'
 import { RunSignals } from '../ui/RunSignals'
 import { DeskHead } from '../ui/DeskHead'
 import { keptUrl, Link, navigate, useKeepQuery, useQuery } from '../router'
@@ -172,7 +172,7 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
   const mark = useMarkAnswered()
   const ua = useAction<null>(null, refresh)
   const [said, setSaid] = useState<{ text: string; at: string } | null>(null)
-  const wrap = (id: string, me: string, call: (account?: string) => Promise<LiveReply>, done?: () => void) => async (account?: string) => {
+  const wrap = (id: string, me: string, call: (account?: string) => Promise<Pick<LiveReply, 'ok' | 'action' | 'target' | 'message'>>, done?: () => void) => async (account?: string) => {
     const at = unit?.id
     setLog((l) => [...l, { me: true, text: me }])
     if (at && said?.at === at) setSaid(null)
@@ -350,6 +350,14 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
   }
   // A failed run the owner gives up on: out of needs, kept in history.
   const dismiss = (w: WorkItem) => { void wrap(`dismiss:${w.source.ref}`, `Dismiss ${w.title}`, () => act.dismissRun(w.source.ref))() }
+  // Work its budget cut before it delivered (item_486): a mission of its own, else the run, a linked mission's last one included.
+  const cutRun = (w: WorkItem) => (w.kind === 'run' ? w : (work ?? []).find((x) => x.kind === 'run' && x.state === 'paused' && x.mission === w.source.ref))
+  const goOn = (w: WorkItem, ref: string, m?: Mission) => setSheet({
+    title: 'Continue', lead: `Continue ${w.title} of ${w.project} where its budget stopped it.`,
+    target: [[m ? 'mission' : 'run', ref], ['project', w.project], ...(m ? [['budget', `$${2 * m.budget.budget_usd}, up from $${m.budget.budget_usd}`] as [string, string]] : []), ['slots', `${slots.busy} of ${slots.max} busy`]],
+    note: 'The next run gets twice the budget, once. Nothing is pushed.', ok: 'Continue',
+    run: wrap(`continue:${w.id}`, `Continue ${w.title}`, () => (m ? act.missionContinue(ref).then(() => ({ ok: true, action: 'continue', target: w.title, message: '' })) : act.continueRun(ref))),
+  })
   // Keep local (item_391): the commits stay on the machine and the run files done "kept local".
   const keepLocal = (w: WorkItem) => { void wrap(`dismiss:${w.source.ref}`, `Keep ${w.title} local`, () => act.dismissRun(w.source.ref))() }
   // item_391: a finished run whose commits are not on its remote. The sheet lists every commit the push sends.
@@ -395,12 +403,19 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
       run: wrap(`answer:${a.pid}`, `Allow once ${nameOf(a)}: ${p.tool} ${p.detail}`, () => act.answer(a.pid, p.id, 'allow', p.detail), () => mark(a.pid, p.id)),
     })
   }
-  // The main action of a unit (item_246): Retry a failed run, open an MR or a main pipeline (item_456), allow or answer a session.
+  const missionOf = (w: WorkItem) => snap.missions.find((m) => m.id === (w.kind === 'mission' ? w.source.ref : w.mission))
+  // The main action of a unit (item_246): Retry a failed run, Continue work its budget cut, open an MR or a main pipeline (item_456), allow or answer a session.
   const rowAct = (w: WorkItem): RowAct | undefined => {
     if (w.kind === 'run' && w.state === 'needs' && w.land) return { label: w.land.state === 'stopped' ? 'Retry landing' : 'Land on main', run: () => land(w) }
     if (w.kind === 'run' && w.state === 'needs' && w.push?.allowed) return { label: 'Push', run: () => push(w) }
     if (w.kind === 'run' && w.state === 'needs' && w.open_mr) return { label: 'Open MR', run: () => session(w, 'mr', 'Open MR for', mrPrompt(w)) }
     if (w.kind === 'run' && w.state === 'failed' && finished.some((x) => x.run_id === w.source.ref)) return { label: 'Retry', run: () => retry(w) }
+    if (w.state === 'paused') {
+      const m = w.kind === 'mission' ? missionOf(w) : undefined
+      if (m && budgetPaused(m)) return { label: 'Continue', run: () => goOn(w, m.id, m) }
+      const cut = cutRun(w)
+      if (cut) return { label: 'Continue', run: () => goOn(w, cut.source.ref) }
+    }
     if (w.kind === 'mr') return { label: openLabel(w), run: () => window.open(w.source.ref, '_blank', 'noopener') }
     if (w.kind === 'session' && w.state === 'needs') {
       const a = agents.find((x) => String(x.pid) === w.source.ref)
@@ -422,7 +437,6 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
     }
     return undefined
   }
-  const missionOf = (w: WorkItem) => snap.missions.find((m) => m.id === (w.kind === 'mission' ? w.source.ref : w.mission))
   // Every action of a unit, main one first.
   const actsOf = (w: WorkItem): Act[] => {
     const out: Act[] = []
@@ -433,9 +447,11 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
         : main.label === 'Allow' && a ? busyOf(`answer:${a.pid}`, 'Allowing…')
           : main.label === 'Push' ? busyOf(`push:${w.source.ref}`, 'Pushing…')
             : w.land ? (w.land.state === 'landing' ? 'Landing…' : busyOf(`land:${w.source.ref}`, 'Landing…'))
-              : main.label === 'Open MR' ? busyOf(`mr:${w.source.ref}`, 'Opening…') : ''
+              : main.label === 'Continue' ? busyOf(`continue:${w.id}`, 'Continuing…')
+                : main.label === 'Open MR' ? busyOf(`mr:${w.source.ref}`, 'Opening…') : ''
     if (main) out.push({ ...main, p: true, busy: mainBusy })
     if (main?.label === 'Retry') out.push({ label: 'Dismiss', run: () => dismiss(w), busy: busyOf(`dismiss:${w.source.ref}`, 'Dismissing…') })
+    if (w.kind === 'run' && w.state === 'paused') out.push({ label: 'Cancel', x: true, run: () => dismiss(w), busy: busyOf(`dismiss:${w.source.ref}`, 'Cancelling…') })
     if (w.kind === 'run' && w.state === 'needs' && w.push) out.push({ label: 'Keep local', run: () => keepLocal(w), busy: busyOf(`dismiss:${w.source.ref}`, 'Keeping…') })
     if (w.kind === 'run' && w.state === 'needs' && w.land?.state === 'stopped') {
       out.push({ label: 'Fix in a session', run: () => session(w, 'fix', 'Fix the landing of', fixPrompt(w)), busy: busyOf(`fix:${w.source.ref}`, 'Opening…') })
@@ -790,7 +806,7 @@ function Unit({ d, w, child }: { d: D; w: WorkItem; child?: boolean }) {
       data-sess={a?.session_id ?? undefined} data-run={w.kind === 'run' ? w.source.ref : undefined}>
       <Kc kind={w.kind} />
       <Ki w={w} need={need} />
-      <span className="ti"><b>{w.title}</b><span className="sub"><Kw kind={w.kind} />{w.project}{w.sub && <><Sep />{w.sub}</>}{why && <><Sep />{why}</>}{cache && <><Sep />{cache}</>}</span></span>
+      <span className="ti"><b>{w.title}</b><span className="sub"><Kw kind={w.kind} />{w.project}{w.sub && <><Sep />{w.sub}</>}{why && <><Sep />{why}</>}{w.over_budget && <><Sep /><span className="c-n">{w.over_budget}</span></>}{cache && <><Sep />{cache}</>}</span></span>
       <span className="st">{a?.state === 'working' && motionOn() && <Pulse pace={paceOf(a)} still={false} />}{workWhen(w, d.snap.now)}</span>
     </button>
   )
@@ -983,6 +999,7 @@ function Overview({ d, w, a }: { d: D; w: WorkItem; a?: Agent }) {
       <Facts d={d} w={w} a={a} />
       {w.state === 'failed' && <div className="why c-f">{w.why ? `Failed: ${w.why}.` : 'Failed. The cause is not recorded.'}</div>}
       {w.state !== 'failed' && w.why && <div className="why">{w.why}</div>}
+      {w.over_budget && <div className="why c-n">{w.over_budget}</div>}
       {a?.prompt && <Ask d={d} a={a} />}
       {w.kind === 'mission' && d.missionOf(w) && <MissionAsk d={d} m={d.missionOf(w)!} />}
       {w.kind === 'mission' && d.missionOf(w) && <MissionReply d={d} m={d.missionOf(w)!} />}

@@ -15,8 +15,8 @@ describe('Desk work list (item_204 option A)', () => {
   it('renders one row per shown item, a kind tag with its icon, and the mission rail', async () => {
     const s = await snapshot()
     const html = renderToStaticMarkup(<WorkList groups={deskWork(workOf(s.sections.work)!)} now={s.now} open={() => {}} />)
-    expect(html.match(/class="wrow /g)).toHaveLength(20)
-    expect(html.match(/class="ktag"><svg/g)).toHaveLength(20)
+    expect(html.match(/class="wrow /g)).toHaveLength(22)
+    expect(html.match(/class="ktag"><svg/g)).toHaveLength(22)
     for (const k of ['Session', 'Run', 'Parked', 'MR', 'Mission']) expect(html).toContain(`</svg>${k}</span>`)
     expect(html.match(/class="wrail"/g)).toHaveLength(1)
     expect(html).not.toContain('<b>Docs</b>')

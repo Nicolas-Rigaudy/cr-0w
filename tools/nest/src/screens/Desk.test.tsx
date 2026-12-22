@@ -9,7 +9,7 @@ import { workHref } from './Inbox'
 import { workOf } from '../data/work'
 import type { WorkItem } from '../data/work'
 import type { Mission } from '../data/types'
-import { itemRefs } from '../data/deskPanes'
+import { itemRefs, panesOf } from '../data/deskPanes'
 import { replyable } from '../data/state'
 
 const snapshot = async (src: ReturnType<typeof fixtureSource>): Promise<Snapshot> => {
@@ -208,6 +208,66 @@ describe('Dismiss a failed run', () => {
     const r = await src.actions.dismissRun('0ff1ce01')
     expect(r.message).toBe('dismissed 0ff1ce01')
     await expect(src.actions.dismissRun('nope')).rejects.toMatchObject({ status: 404 })
+  })
+})
+
+describe('Budget ends (item_486)', () => {
+  const page = (src: ReturnType<typeof fixtureSource>, s: Snapshot, unit: string) => {
+    at(1300, `?unit=${unit}`)
+    return renderToStaticMarkup(<DataContext.Provider value={src}><Desk snap={s} refresh={refresh} /></DataContext.Provider>)
+  }
+  const buttons = (h: string) => [...h.matchAll(/<button[^>]*>([^<]+)<\/button>/g)].map((m) => m[1])
+  const row = (h: string, title: string) => h.split('<button').find((x) => x.includes('mrow unit') && x.includes(`<b>${title}</b>`)) ?? ''
+
+  it('work cut before it delivered waits in Blocked with Continue and Cancel, no FAIL and no Retry (AC2)', async () => {
+    const src = fixtureSource()
+    const s = await snapshot(src)
+    const p = panesOf(workOf(s.sections.work), [], [])
+    expect(p.blocked.map((x) => x.id)).toEqual(expect.arrayContaining(['run:b0a7c0d5', 'mission:20261109-build-export-page']))
+    for (const [unit, title] of [['run:b0a7c0d5', 'usage chart'], ['mission:20261109-build-export-page', 'Add the export page']]) {
+      const h = page(src, s, unit)
+      expect(buttons(h)).toEqual(expect.arrayContaining(['Continue', 'Cancel']))
+      expect(buttons(h)).not.toContain('Retry')
+      expect(row(h, title)).toContain('paused: budget')
+      expect(row(h, title)).toContain('PAUS')
+      expect(row(h, title)).not.toContain('FAIL')
+    }
+  })
+
+  it('Continue resumes the run and queues the mission; other work refuses', async () => {
+    const src = fixtureSource()
+    await src.actions.continueRun('b0a7c0d5')
+    await src.actions.missionContinue('20261109-build-export-page')
+    const s = await snapshot(src)
+    expect(workOf(s.sections.work)!.find((w) => w.title === 'usage chart')!.state).toBe('working')
+    expect(s.missions.find((m) => m.id === '20261109-build-export-page')!.state).toBe('queued')
+    await expect(src.actions.continueRun('0ff1ce01')).rejects.toMatchObject({ status: 409 })
+    await expect(src.actions.missionContinue('20261109-build-export-page')).rejects.toMatchObject({ status: 409 })
+  })
+
+  it('a linked mission whose last run was cut continues that run', async () => {
+    const src = fixtureSource()
+    const s = await snapshot(src)
+    const id = '20261109-build-fix-the-flaky-test'
+    const work = workOf(s.sections.work)!.filter((w) => w.id !== 'run:a1b2c3d4').map((w) => (w.id === `mission:${id}` ? { ...w, state: 'paused' as const, why: 'run: paused: budget' }
+      : w.id === 'run:b0a7c0d5' ? { ...w, mission: id } : w))
+    const h = page(src, { ...s, sections: { ...s.sections, work: { ...s.sections.work!, data: work } } } as Snapshot, `mission:${id}`)
+    expect(buttons(h)).toContain('Continue')
+  })
+
+  it('a run that delivered then crossed its budget is done, with the spend in amber (AC1)', async () => {
+    const src = fixtureSource()
+    const h = page(src, await snapshot(src), 'mission:20261109-research-docs')
+    expect(row(h, 'Docs')).toContain('<span class="c-n">over budget $5.02 of $5</span>')
+    expect(row(h, 'Docs')).toContain('mrow unit done')
+  })
+
+  it('a failed run keeps FAIL and Retry (AC3)', async () => {
+    const src = fixtureSource()
+    const h = page(src, await snapshot(src), 'run:0ff1ce01')
+    expect(row(h, 'night job')).toContain('FAIL')
+    expect(buttons(h)).toContain('Retry')
+    expect(buttons(h)).not.toContain('Continue')
   })
 })
 

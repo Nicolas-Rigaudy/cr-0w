@@ -21,6 +21,7 @@
       { "run_id": "0ff1ce01", "project": "cr-0w", "label": "night job", "account": "main", "status": "failed", "ended_at": "2026-11-09T06:12:00+01:00" },
       { "run_id": "d0e1a2b3", "project": "nest", "label": "agenda polish", "account": "main", "status": "done", "ended_at": "2026-11-09T08:40:00+01:00" },
       { "run_id": "d0e1a2b4", "project": "cr-0w", "label": "vault search", "account": "main", "status": "done", "ended_at": "2026-11-09T09:55:00+01:00" },
+      { "run_id": "b0a7c0d5", "project": "nest", "label": "usage chart", "account": "main", "status": "budget", "ended_at": "2026-11-09T13:35:00+01:00" },
       { "run_id": "b0a7c0d1", "project": "cr-0w", "label": "inbox filters", "account": "main", "status": "done", "ended_at": "2026-11-09T14:20:00+01:00" },
       { "run_id": "b0a7c0d2", "project": "nest", "label": "agenda week", "account": "main", "status": "done", "ended_at": "2026-11-09T15:05:00+01:00" },
       { "run_id": "b0a7c0d3", "project": "lambda", "label": "timeout fix", "account": "work", "status": "done", "ended_at": "2026-11-09T15:30:00+01:00" },
