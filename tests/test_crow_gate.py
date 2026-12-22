@@ -154,7 +154,7 @@ def test_gate_kind_and_source_fields():  # item_524
         assert f(_item("item_001", gate=f"> Gate: {g} (why)"))["gate"] == g
     assert f(_item("item_001", gate="> Gate: Prep\n> Kind: mech\n> Source: github#12")) == {
         "gate": "prep", "kind": "mech", "source": "github#12"}
-    assert f(_item("item_001", gate="> Gate:\n> Kind: mech")) == {"gate": "unattended", "kind": "mech"}
+    assert f(_item("item_001", gate="> Gate:\n> Kind: mech")) == {"gate": "invalid", "kind": "mech"}
     assert f(_item("item_001") + "> Kind: quoted\n> Gate: prep\n") == {"gate": "unattended"}  # header only
 
 
@@ -167,3 +167,19 @@ def test_only_owner_and_unknown_gates_hold(tmp_path):  # item_524
         crow_gate.gate([it], {"p": str(tmp_path)}, unlanded=lambda root: [])
         held[it["gate"]] = it["held"]
     assert held == {"unattended": [], "prep": [], "live": [], "owner": ["owner gate"], "perp": ["unknown gate: perp"]}
+
+
+def test_malformed_and_duplicate_gate_lines_hold():  # item_524
+    repo = crow_gate.Repo("/nonexistent", unlanded=lambda _r: [])
+    for gate, why in {
+        "> Gate:": "malformed Gate line: > Gate:",
+        "Gate: prep": "malformed Gate line: Gate: prep",
+        "> Gate prep": "malformed Gate line: > Gate prep",
+        "> **Gate**: live": "malformed Gate line: > **Gate**: live",
+        "> Gate: prep\n> Gate: live": "2 Gate lines, keep one",
+        "> Gate: prep\n> Gate: owner": "owner gate",
+    }.items():
+        text = _item("item_1", gate=gate)
+        assert crow_gate.gate_item(repo, "item_1", text) == [why]
+        assert crow_gate.fields(text)["gate"] == ("owner" if why == "owner gate" else "invalid")
+    assert crow_gate.gate_item(repo, "item_1", _item("item_1", gate="> Gate: prep") + "Gate opens later\n") == []

@@ -1,8 +1,8 @@
 """Autopilot gate (item_498): which Ready backlog items may start, and in which order.
 
 An item is held when one of its dependencies is not Done on main or still has an unlanded
-branch, when its `> Gate:` header is owner or not a known value, or when its own work sits on an unlanded
-branch. Order: projects in registry order, then inside each project its roadmap
+branch, when its `> Gate:` header is owner, not a known value, malformed or there twice, or when its own
+work sits on an unlanded branch. Order: projects in registry order, then inside each project its roadmap
 (crow_lib.roadmap_doc), then unplaced items, then parked work. Ties follow the request's `# Backlog`
 order, then the input order. crow-ready and autopilot both sort with `order`.
 
@@ -20,6 +20,8 @@ import crow_lib
 ITEM_REF = re.compile(r"(?<![A-Za-z0-9])item[_-](\d+)(?![0-9])")
 DEP_VERB = re.compile(r"(?i)\b(depends on|needs|requires|waits on|after)\b")
 GATE_OWNER = re.compile(r"(?im)^>\s*Gate:\s*owner\b")
+GATE_LINE = re.compile(r"(?im)^[ \t>*_-]*gates?\b.*$")  # any header line that looks like a gate
+GATE_OK = re.compile(r"(?i)^>[ \t]*Gate:[ \t]*\S")
 GATES = ("unattended", "prep", "live", "owner")
 REQ_REF = re.compile(r"(?<![A-Za-z0-9])req_\d+")
 DONE = {"Done", "Archived"}
@@ -73,9 +75,23 @@ def owner_gate(text):
     return bool(GATE_OWNER.search(text))
 
 
+def _head(text):
+    return re.split(r"(?m)^# ", text, maxsplit=1)[0]
+
+
+def gate_fault(text):
+    """Why the header's Gate line cannot be trusted ("" when it can)."""
+    lines = [ln.strip() for ln in GATE_LINE.findall(_head(text))]
+    bad = [ln for ln in lines if not GATE_OK.match(ln)]
+    if bad:
+        return f"malformed Gate line: {bad[0]}"
+    return f"{len(lines)} Gate lines, keep one" if len(lines) > 1 else ""
+
+
 def fields(text):
-    """{gate, kind, source} of an item, from its header lines. kind and source only when set."""
-    head = re.split(r"(?m)^# ", text, maxsplit=1)[0]
+    """{gate, kind, source} of an item, from its header lines. kind and source only when set.
+    gate is "invalid" when gate_fault finds something, so no reader takes it for unattended."""
+    head = _head(text)
     out = {"gate": "owner" if owner_gate(text) else "unattended"}
     for name, value in re.findall(r"(?im)^>[ \t]*(Gate|Kind|Source):[ \t]*(\S.*?)[ \t]*$", head):
         name = name.lower()
@@ -83,6 +99,8 @@ def fields(text):
             out[name] = value
         elif name == "kind" or out["gate"] != "owner":
             out[name] = re.split(r"[\s,;(]", value.lower(), maxsplit=1)[0]
+    if out["gate"] != "owner" and gate_fault(text):
+        out["gate"] = "invalid"
     return out
 
 
@@ -207,6 +225,8 @@ def gate_item(repo, ref, text):
     held = []
     if owner_gate(text):
         held.append("owner gate")
+    elif fault := gate_fault(text):
+        held.append(fault)
     elif (g := fields(text)["gate"]) not in GATES:
         held.append(f"unknown gate: {g}")
     for dep in dependencies(text, own=ref):
