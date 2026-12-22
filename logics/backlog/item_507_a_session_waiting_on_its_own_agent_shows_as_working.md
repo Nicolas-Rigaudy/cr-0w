@@ -1,10 +1,10 @@
 ## item_507_a_session_waiting_on_its_own_agent_shows_as_working - A session waiting on its own agent shows as working
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 90
 > Confidence: 85
-> Progress: 90%
+> Progress: 100%
 > Complexity: Low
 > Theme: workflow
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -41,7 +41,8 @@
 - AC6: Merged to main.
 
 # AC Traceability
-- owner ask -> AC1, AC2, AC3, AC4, AC5. Proof: tests and the live row.
+- owner ask -> AC1, AC2, AC3, AC4, AC5. Proof: tests and the live row. Live 2026-12-23: 00:03 the row read working, waiting on its own agent; 00:04 working, waiting on 3 of its own commands.
+- AC6 -> this item. Proof: on main in d9c9714c.
 
 # Decision framing
 - Product framing: Not needed
@@ -59,11 +60,10 @@
 
 # Notes
 - 2026-12-22: cause read in the code and seen on the live session. No code changed yet.
-- 2026-12-22: built on branch `mission/night-507`, not on main yet. AC1 to AC5 have tests; the transcript of 0f02c2f1 replayed at 14:19:43Z gives one open agent and its title resolves to the shared kit session. AC6 and the live row are left.
+- 2026-12-22: built on branch `mission/night-507`. AC1 to AC5 have tests; the transcript of 0f02c2f1 replayed at 14:19:43Z gives one open agent and its title resolves to the shared kit session.
 - Also covered: an agent resumed by a message counts as open again, a stopped task closes, and a task of an earlier process of the same conversation is ignored.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-22T22:49:38.189368+00:00 | cdx | 288113bf0e604ba4b7346f6cb8534c27 | night-507 | succeeded |  |  |
-
