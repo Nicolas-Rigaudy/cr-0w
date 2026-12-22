@@ -10,6 +10,14 @@ keeps every decision outside the context and keeps images small.
 - Turn it off again before the session goes back to hub work: `/plugin disable crow-design@crow`.
 - The plugin is built from `skills/ext.list` by `bin/crow-skills-ext link` (vendor/plugins).
 
+## Size of a session
+Better input means better output. Ask early, draw small.
+- One session draws one part or one view, at one screen size.
+- Two to four short questions to the owner before the first render, with a few reference crops.
+- One board per option. The owner can judge it in under a minute. No sheet of every state.
+- One self-check with one fix pass, then show it with the small faults listed. No reviewer rounds.
+- Other screen sizes and edge states come after the look is approved.
+
 ## Notes file
 - One `design-notes.md` per design item, in the item's vault research folder
   (`crow-state path research`/<topic>/<item>/).

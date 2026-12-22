@@ -87,7 +87,7 @@ Landing rule (from the audit): work is done when it is on main, not when a branc
   - `req_091_nest_screen_redesign_pass_home_desk_projects_ops`: Nest screen redesign pass: Home, Desk, Projects, Ops
   - `req_092_usage_system_pass_sessions_fill_and_reload_too_fast`: Usage system pass sessions fill and reload too fast
 - Exit signal: these requests Done or pulled into a numbered milestone.
-- Progress: 9/33 closed
+- Progress: 9/34 closed
 
 ## Later
 - Goal: parked until 0.9–0.16 close or the owner pulls one forward. Design kit, release path and tower parked here by the owner on 2026-12-08.

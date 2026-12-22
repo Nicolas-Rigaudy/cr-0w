@@ -1,10 +1,10 @@
 ## item_491_dispatch_kinds_become_kind_files - Dispatch kinds become kind files and RUN_SANDBOX retires
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 95%
 > Confidence: 90%
-> Progress: 90%
+> Progress: 100%
 > Complexity: Medium
 > Theme: workflow
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -61,7 +61,7 @@
 - Read `local/owner-prefs.md` first.
 - Ritual timers (`bin/crow-ritual`) and the retro batch must start unchanged: check one of each after the switch.
 
-- 2026-12-22 built on branch `mission/item-491-dispatch-kinds` (not on main yet: stays In progress until it lands).
+- 2026-12-22 built on branch `mission/item-491-dispatch-kinds` (landed on main 2026-12-22, 09b8a71d; full check green).
   - Kind files `retro`, `oneshot` and `ritual` have `scopes: []`: `crow mission new` refuses them.
   - `build.yaml` has two profiles. `dispatch` applies to every `crow dispatch` without `--profile`; `mech` is the old kind.
   - Ledger rows say `kind: build` and `profile: mech`. Older `task` and `mech` rows stay as written, restart under the
@@ -91,4 +91,3 @@ Full settings per old kind (cdx flags, env, allow and deny rules, isolation, bri
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-22T14:34:53.117901+00:00 | cdx | a2f4abd4dffe4bc4b3d31bb0c6804b9d | item-491 dispatch kinds become kind files | succeeded |  |  |
-
