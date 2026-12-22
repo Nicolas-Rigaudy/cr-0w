@@ -157,7 +157,8 @@ func (c *conv) order() string {
 }
 
 // Interrupt stops the running turn at once, as Escape does in a terminal. Messages already
-// sent still get their answer. It does nothing when no turn runs.
+// sent still get their answer. A message whose live state is still being read is sent first, so
+// the stop reaches it. It does nothing when no turn runs.
 func (m *Manager) Interrupt(id string) (View, error) {
 	c, err := m.get(id)
 	if err != nil {
@@ -165,6 +166,8 @@ func (m *Manager) Interrupt(id string) (View, error) {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	defer m.saveUnread(c)
+	m.release(c, nil)
 	if c.busy {
 		m.interrupt(c, cutStop)
 	}
@@ -296,7 +299,7 @@ func (m *Manager) finish(c *conv, now time.Time, why cut, aborted bool) {
 		c.saveMeta()
 		c.seed, c.fresh = true, true
 		c.add(Msg{TS: now.Format(time.RFC3339), Role: "fresh", Text: "Fresh start: the " + m.o.Name + " wrapped its last session."})
-	} else if over && why != cutStop && !slices.ContainsFunc(c.queue, turn.owner) {
+	} else if over && why != cutStop && len(c.held) == 0 && !slices.ContainsFunc(c.queue, turn.owner) {
 		c.note(now, fmt.Sprintf("Context at %dk, past the %dk cap: the %s wraps and starts fresh.", c.meta.Ctx/1000, m.o.CtxCap/1000, m.o.Name))
 		c.queue = append([]turn{{text: m.wrapText(c.meta.Ctx), surface: "core", view: "wrap", wrap: true}}, c.queue...)
 	}

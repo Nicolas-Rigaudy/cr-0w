@@ -183,7 +183,15 @@ func (m *Manager) liveState() string {
 		return ""
 	}
 	got := make(chan string, 1)
-	go func() { got <- (*f)() }()
+	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				log.Printf("butler: live state failed, message sent without it: %v", r)
+				got <- ""
+			}
+		}()
+		got <- (*f)()
+	}()
 	select {
 	case s := <-got:
 		return s
@@ -225,7 +233,6 @@ var convID = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,39}$`)
 var ErrConv = errors.New("conversation: want 1-40 chars of a-z, 0-9 and -")
 
 type conv struct {
-	sayMu    sync.Mutex // keeps owner messages in order while their live state is read; taken before mu
 	id       string
 	dir      string
 	mu       sync.Mutex
@@ -235,6 +242,7 @@ type conv struct {
 	partial  strings.Builder
 	busy     bool
 	queue    []turn
+	held     []*held // owner messages whose live state is being read, oldest first (item_540)
 	proc     *proc
 	timer    *time.Timer
 	chips    []Chip               // gathered from tool results during the turn
@@ -266,6 +274,14 @@ type turn struct {
 	again               bool   // a core turn the owner's message cut, sent again
 	tries               int    // times its process died before reading it
 	live                string // core's live state as the owner sent it (item_540)
+}
+
+// held is an owner message core has and claude does not yet: its live state is being read. It is in the
+// transcript and in unread.json from the start, so a stop, a Clear or a restart sees it.
+type held struct {
+	t   turn
+	msg Msg
+	err error // the process did not start
 }
 
 // asOf is what the owner had read when they sent a message.
@@ -378,7 +394,10 @@ func (m *Manager) Get(id string, after int) (View, error) {
 
 // waiting counts the messages claude has not read, the one that opens the turn aside. c.mu is held.
 func (c *conv) waiting() int {
-	n := len(c.queue)
+	n := len(c.queue) + len(c.held)
+	if !c.busy && len(c.held) > 0 {
+		n-- // it opens the turn
+	}
 	if c.proc != nil {
 		for _, w := range c.proc.unread {
 			if !w.lead {
@@ -389,8 +408,11 @@ func (c *conv) waiting() int {
 	return n
 }
 
+// working reports a running turn or a message about to start one. c.mu is held.
+func (c *conv) working() bool { return c.busy || len(c.held) > 0 }
+
 func (c *conv) view(after int) View {
-	v := View{Conv: c.id, Messages: []Msg{}, Partial: c.partial.String(), Busy: c.busy, Queued: c.waiting(),
+	v := View{Conv: c.id, Messages: []Msg{}, Partial: c.partial.String(), Busy: c.working(), Queued: c.waiting(),
 		Running: c.proc != nil, Account: c.want, Tools: c.meta.Tools, Asks: c.openAsks(), Ctx: c.meta.Ctx}
 	for _, msg := range c.msgs {
 		if msg.Role == "clear" {
@@ -430,7 +452,14 @@ func (m *Manager) Clear(id string) (View, error) {
 	c.meta.SessionID = ""
 	c.meta.Ctx = 0
 	c.saveMeta()
+	waited := c.held
+	c.held = nil // their Say finds them gone and sends nothing
 	c.queue = c.carry(unread, Msg{TS: m.o.Now().Format(time.RFC3339), Role: "clear"})
+	for _, h := range waited {
+		if i := slices.IndexFunc(c.queue, func(t turn) bool { return t.sent == h.t.sent }); i >= 0 {
+			h.msg.Seq = c.queue[i].seq
+		}
+	}
 	m.timed(c, "cleared")
 	_ = m.sendQueue(c) // a failure is a note, and the messages stay queued
 	return c.view(0), nil
@@ -472,38 +501,71 @@ func (m *Manager) Say(id, text, surface, view string) (Msg, error) {
 	if err != nil {
 		return Msg{}, err
 	}
-	now := m.o.Now() // the owner waits from here, the live state read included
-	t := turn{text: text, surface: surface, view: oneLine(view, 200)}
-	if t.owner() && !stopOrder.MatchString(text) {
-		c.sayMu.Lock()
-		defer c.sayMu.Unlock()
-		t.live = m.liveState()
-	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	defer m.saveUnread(c)
-	msg := c.add(Msg{TS: now.Format(time.RFC3339), Role: "you", Text: text, Surface: surface, Account: c.want})
-	t.seq = msg.Seq
+	t := turn{text: text, surface: surface, view: oneLine(view, 200)}
+	stop := t.owner() && stopOrder.MatchString(text)
+	if stop {
+		m.release(c, nil) // claude reads what the owner stops before the stop
+	}
+	now := m.o.Now() // the owner waits from here, the live state read included
+	h := &held{msg: c.add(Msg{TS: now.Format(time.RFC3339), Role: "you", Text: text, Surface: surface, Account: c.want})}
+	t.seq = h.msg.Seq
+	if c.busy {
+		t.late = lateBusy // also when that turn ends while the live state is read
+	}
 	if t.owner() {
-		t.sent = c.asOf(msg, now)
+		t.sent = c.asOf(h.msg, now)
 		c.clockOn(t, c.busy)
 	}
+	h.t = t
+	if !t.owner() || stop {
+		return h.msg, m.deliver(c, h.t)
+	}
+	c.held = append(c.held, h)
+	m.saveUnread(c)
+	c.mu.Unlock()
+	live := m.liveState()
+	c.mu.Lock()
+	if slices.Contains(c.held, h) && !c.closed { // a closed core leaves it to the next one
+		h.t.live = live
+		m.release(c, h)
+	}
+	return h.msg, h.err
+}
+
+// release sends the held messages up to last, or all of them, in the order the owner sent them. One
+// whose live state is still being read goes without it. c.mu is held.
+func (m *Manager) release(c *conv, last *held) {
+	for len(c.held) > 0 {
+		h := c.held[0]
+		c.held = c.held[1:]
+		h.err = m.deliver(c, h.t)
+		if h == last {
+			return
+		}
+	}
+}
+
+// deliver hands one message of the transcript to claude or to the queue. c.mu is held.
+func (m *Manager) deliver(c *conv, t turn) error {
 	if c.busy {
 		t.late = lateBusy
 		m.sayBusy(c, t)
-		return msg, nil
+		return nil
 	}
 	if n := c.owners(); n > 0 { // unread messages wait for a process: they go first
 		c.queue = slices.Insert(c.queue, n, t)
 		_ = m.sendQueue(c)
-		return msg, nil
+		return nil
 	}
 	if err := m.send(c, t); err != nil {
 		c.note(m.o.Now(), "butler could not start: "+err.Error())
 		m.timed(c, "not started")
-		return msg, err
+		return err
 	}
-	return msg, nil
+	return nil
 }
 
 // send writes one turn to the process, starting it first when needed. c.mu is held.
@@ -541,6 +603,9 @@ func (c *conv) seedText() string {
 	}
 	if c.sending != nil {
 		wait[c.sending.seq] = true
+	}
+	for _, h := range c.held {
+		wait[h.t.seq] = true
 	}
 	var lines []string
 	for i := len(c.msgs) - 1; i >= 0 && len(lines) < 10 && c.msgs[i].Role != "clear"; i-- {
@@ -992,7 +1057,7 @@ func (m *Manager) State(id string) (State, error) {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return State{Running: c.proc != nil, Busy: c.busy, Queued: c.waiting(), Account: c.meta.Account}, nil
+	return State{Running: c.proc != nil, Busy: c.working(), Queued: c.waiting(), Account: c.meta.Account}, nil
 }
 
 // Busy reports whether any conversation runs a turn.
@@ -1005,7 +1070,7 @@ func (m *Manager) Busy() bool {
 	m.mu.Unlock()
 	for _, c := range cs {
 		c.mu.Lock()
-		b := c.busy
+		b := c.working()
 		c.mu.Unlock()
 		if b {
 			return true
@@ -1023,7 +1088,7 @@ func (m *Manager) Stop(id string) (bool, error) {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.busy || len(c.queue) > 0 || (c.proc != nil && c.proc.tasks > 0) {
+	if c.working() || len(c.queue) > 0 || (c.proc != nil && c.proc.tasks > 0) {
 		return false, nil
 	}
 	if c.timer != nil {

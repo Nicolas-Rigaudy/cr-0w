@@ -66,6 +66,9 @@ func (c *conv) unreadOwner() []written {
 	for _, t := range c.queue {
 		add(written{t: t})
 	}
+	for _, h := range c.held {
+		add(written{t: h.t})
+	}
 	return out
 }
 
