@@ -40,6 +40,32 @@
         "allowed": {"type": "boolean", "description": "False on main of a work repo: the push needs an MR branch."},
         "scope": {"type": "string", "description": "The project's registry scope (work, personal). Push all takes personal runs only."}
       }
+    },
+    "land": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["branch", "main", "count"],
+      "description": "Set on a finished run of a personal project whose commits are not on main (item_499): what Land on main does.",
+      "properties": {
+        "branch": {"type": "string"},
+        "main": {"type": "string"},
+        "cwd": {"type": "string", "description": "The run worktree."},
+        "count": {"type": "integer", "minimum": 0, "description": "The run's own commits off main."},
+        "commits": {"type": "array", "items": {"type": "string"}, "description": "Every commit that reaches main, unpushed local main commits included: \"<sha> <subject>\"."},
+        "state": {"enum": ["landing", "stopped"], "description": "Absent: ready. landing: a landing runs. stopped: the last landing stopped at step."},
+        "step": {"type": "string"},
+        "reason": {"type": "string"}
+      }
+    },
+    "open_mr": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["branch"],
+      "description": "Set on a finished run of a work project whose branch waits on its MR (item_499).",
+      "properties": {
+        "branch": {"type": "string"},
+        "cwd": {"type": "string"}
+      }
     }
   }
 }

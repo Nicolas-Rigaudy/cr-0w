@@ -723,8 +723,11 @@ func threadsWhy(n int) string {
 }
 
 // unshipped files a run that ended done with commits off its remote or off main as needs
-// (item_391): the owner pushes or keeps them local (a dismiss) from Desk. Each refresh re-reads
-// the git state, so a push from anywhere files it done again.
+// (item_391, item_499). One ask per run, with the action that finishes it:
+//   - personal: Land on main (crow-core land), pushed or not; a stopped landing names its step;
+//   - work: Push the branch, then Open MR once it is pushed, then done once the MR exists.
+//
+// Keep on branch (a dismiss) files any of them done. Each refresh re-reads the git state.
 func (b *builder) unshipped(it *contract.WorkItem, f map[string]any) {
 	s, _ := f["shipping"].(map[string]any)
 	if s == nil {
@@ -732,42 +735,75 @@ func (b *builder) unshipped(it *contract.WorkItem, f map[string]any) {
 	}
 	branch, main := str(s, "branch"), first(str(s, "main"), "main")
 	unpushed, unlanded := int(num(s, "unpushed")), int(num(s, "unlanded"))
-	land, _ := f["land"].(map[string]any) // the crow-core land tick's latest outcome (item_275)
+	land, _ := f["land"].(map[string]any) // the latest landing outcome of this run (item_275)
+	// A landed run is done: its branch was rebased, so counts read off the old tip do not ask again.
+	if str(land, "state") == "landed" {
+		it.Why = "run done, landed on " + first(str(land, "main"), main) + " as " + shortSHA(str(land, "commit"))
+		return
+	}
 	if unpushed == 0 && unlanded == 0 {
-		if str(land, "state") == "landed" {
-			it.Why = "run done, landed on " + first(str(land, "main"), main) + " as " + shortSHA(str(land, "commit"))
-		}
 		return
 	}
 	if d, _ := f["dismissed"].(bool); d {
-		it.Why = "run done, " + commitsText(max(unpushed, unlanded)) + " kept local"
+		it.Why = "run done, " + commitsText(max(unpushed, unlanded)) + " kept on " + branch
+		return
+	}
+	scope := b.scope(it.Project)
+	if scope == "work" && unpushed == 0 && b.hasMR(it.Project, branch) {
+		it.Why = "run done, MR open for " + branch // the MR row carries on
 		return
 	}
 	it.State, it.WaitS = "needs", secs(int64(b.age(it.Since)/time.Second))
-	if why := landWhy(land); why != "" {
-		defer func() { it.Why = why }() // the step the landing stopped at says what the owner has to do
-	}
-	// A branch off main first has to land: that is the why, a push of the branch stays on offer.
-	if unlanded > 0 {
-		it.Why = fmt.Sprintf("%s on %s, not on %s", commitsText(unlanded), branch, main)
-	}
-	if unpushed == 0 {
+	cwd := str(f, "cwd")
+	if scope == "personal" {
+		n := max(unlanded, unpushed)
+		l := &contract.WorkLand{Branch: branch, Main: main, Cwd: cwd, Count: n, Commits: lines(s, "to_land")}
+		if len(l.Commits) == 0 {
+			l.Commits = lines(s, "to_push")
+		}
+		it.Why = fmt.Sprintf("Ready to land: %s on %s", commitsText(n), branch)
+		if why := landWhy(land); why != "" {
+			l.State, l.Step, l.Reason = "stopped", first(str(land, "step"), "a step"), str(land, "reason")
+			it.Why = why
+		}
+		it.Land = l
 		return
 	}
-	push := &contract.WorkPush{Remote: str(s, "remote"), Branch: branch, Unpushed: unpushed, Allowed: true, Scope: b.scope(it.Project)}
-	list, _ := s["to_push"].([]any)
+	if unpushed == 0 || branch == main {
+		// Pushed, no MR yet; or committed on main of a work repo, which never pushes: an MR branch is the way.
+		it.OpenMR = &contract.WorkOpenMR{Branch: branch, Cwd: cwd}
+		if branch == main {
+			it.Why = fmt.Sprintf("%s on %s: open an MR from a branch", commitsText(max(unpushed, unlanded)), main)
+		} else {
+			it.Why = fmt.Sprintf("%s pushed on %s, no MR yet", commitsText(unlanded), branch)
+		}
+		return
+	}
+	push := &contract.WorkPush{Remote: str(s, "remote"), Branch: branch, Unpushed: unpushed, Allowed: true, Scope: scope, Commits: lines(s, "to_push")}
+	it.Why = fmt.Sprintf("%s not pushed (%s)", commitsText(unpushed), branch)
+	it.Push = push
+}
+
+// lines reads a list of strings of a shipping block.
+func lines(s map[string]any, key string) []string {
+	var out []string
+	list, _ := s[key].([]any)
 	for _, c := range list {
 		if line, ok := c.(string); ok {
-			push.Commits = append(push.Commits, line)
+			out = append(out, line)
 		}
 	}
-	if push.Scope == "work" && branch == main {
-		push.Allowed = false
-		it.Why = fmt.Sprintf("%s not pushed on %s: the push needs an MR branch", commitsText(unpushed), main)
-	} else if unlanded == 0 {
-		it.Why = fmt.Sprintf("%s not pushed (%s)", commitsText(unpushed), branch)
+	return out
+}
+
+// hasMR is true when an open MR of the project has this source branch (crow-mrs).
+func (b *builder) hasMR(project, branch string) bool {
+	for _, m := range rows(b.in.MRs, "mrs") {
+		if str(m, "branch") == branch && projectByName(b.reg, str(m, "name"), str(m, "project")) == project {
+			return true
+		}
 	}
-	it.Push = push
+	return false
 }
 
 // landWhy is the needs text of a landing that stopped: the step and its reason.
@@ -775,7 +811,7 @@ func landWhy(land map[string]any) string {
 	if str(land, "state") != "needs" {
 		return ""
 	}
-	why := "land stopped at " + first(str(land, "step"), "a step")
+	why := "Landing stopped at " + first(str(land, "step"), "a step")
 	if r := str(land, "reason"); r != "" {
 		why += ": " + r
 	}
