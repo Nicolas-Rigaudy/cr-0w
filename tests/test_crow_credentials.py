@@ -6,10 +6,11 @@ import json
 import os
 import sys
 import types
+from pathlib import Path
 
 BIN = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bin")
 sys.path.insert(0, BIN)
-import crow_credentials as cc  # noqa: E402
+import crow_credentials as cc
 
 TODAY = dt.date(2026, 12, 17)
 SECRET = "glpat-SUPERSECRETVALUE"
@@ -90,11 +91,11 @@ def test_run_writes_the_alert_file(tmp_path, monkeypatch, capsys):
     path = w.alerts_path()
     assert not os.path.exists(path)
     assert w.main(["run"]) == 0
-    doc = json.load(open(path))
+    doc = json.loads(Path(path).read_text())
     assert doc == {"alerts": [{"ref": "gh:auth", "title": "gh: not logged in, run gh auth login", "url": "/"}]}
     monkeypatch.setattr(w, "doctor_findings", lambda: None)
     assert w.main(["run"]) == 1  # no answer: the last alerts stay
-    assert json.load(open(path)) == doc
+    assert json.loads(Path(path).read_text()) == doc
     out = capsys.readouterr().out
     assert "gh: not logged in (fix: gh auth login)" in out
 

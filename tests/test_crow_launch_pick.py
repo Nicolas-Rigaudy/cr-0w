@@ -532,7 +532,7 @@ def test_an_unknown_scope_is_refused(hub, fake, tmp_path):
 
 def test_the_refusal_names_the_scope_and_its_source(hub, fake, tmp_path):
     # AC3
-    env, set_state, launches = fake
+    env, set_state, _launches = fake
     ranked(hub[0], tmp_path)
     set_state([row("main", 0), row("spare", 0), row("shared", 0)])
     r = run(hub, "crow", "open", "--on-busy", "fail", "demo", env=env)

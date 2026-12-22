@@ -5,7 +5,7 @@ import sys
 from conftest import BIN
 
 sys.path.insert(0, str(BIN))
-import crow_gate  # noqa: E402
+import crow_gate
 
 
 def _git(root, *args):

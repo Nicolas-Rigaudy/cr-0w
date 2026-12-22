@@ -53,6 +53,7 @@ def test_dispatch_passes_the_configured_permission(tmp_path, monkeypatch, capsys
     import importlib.machinery
     import importlib.util
     import subprocess
+    monkeypatch.setenv("CROW_ACCOUNT", "test")
     loader = importlib.machinery.SourceFileLoader("crow_runs_perm", str(ROOT / "bin" / "crow-runs"))
     spec = importlib.util.spec_from_loader("crow_runs_perm", loader)
     cr = importlib.util.module_from_spec(spec)
