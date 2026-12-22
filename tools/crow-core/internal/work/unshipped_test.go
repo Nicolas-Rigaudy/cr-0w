@@ -21,6 +21,11 @@ func TestUnshippedRuns(t *testing.T) {
 		}
 		return r
 	}
+	landed := func(id string, s, land map[string]any) any {
+		r := run(id, "cr-0w", s).(map[string]any)
+		r["land"] = land
+		return r
+	}
 	in := Input{
 		Projects: map[string]any{"projects": []any{
 			map[string]any{"name": "cr-0w", "scope": "personal"},
@@ -34,6 +39,8 @@ func TestUnshippedRuns(t *testing.T) {
 			run("r5", "lambda", ship("feat-x", 1, 1, "c1 feature")),
 			run("r6", "cr-0w", ship("item-220", 0, 3)),
 			run("r7", "cr-0w", nil),
+			landed("r8", ship("item-275", 0, 0), map[string]any{"state": "landed", "commit": "0123456789ab", "main": "main"}),
+			landed("r9", ship("item-276", 1, 2), map[string]any{"state": "needs", "step": "rebase", "reason": "conflict in a.txt"}),
 		}},
 		Now: now,
 	}
@@ -49,6 +56,8 @@ func TestUnshippedRuns(t *testing.T) {
 		"run:r5": {"needs", "1 commit on feat-x, not on main"},
 		"run:r6": {"needs", "3 commits on item-220, not on main"},
 		"run:r7": {"done", "run done"},
+		"run:r8": {"done", "run done, landed on main as 01234567"},
+		"run:r9": {"needs", "land stopped at rebase: conflict in a.txt"},
 	}
 	for id, w := range want {
 		if g := got[id]; g.State != w[0] || g.Why != w[1] {

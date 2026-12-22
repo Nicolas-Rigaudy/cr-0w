@@ -188,6 +188,7 @@ def run_state(r):
 STUCK = STATE / "runs-stuck.json"
 STOPPED = STATE / "runs-stopped.json"
 DISMISSED = STATE / "runs-dismissed.json"
+LANDINGS = STATE / "autopilot" / "landings.jsonl"  # crow-core land tick (item_275)
 STUCK_MIN = int(os.environ.get("CROW_STUCK_MIN", "20"))  # no transcript write for this long = stuck
 
 
@@ -196,6 +197,23 @@ def stopped_ids():
         return set(json.loads(STOPPED.read_text()))
     except (OSError, ValueError):
         return set()
+
+
+def landings():
+    """Latest landing outcome of each run, by run id (written by the crow-core land tick)."""
+    out = {}
+    try:
+        lines = LANDINGS.read_text().splitlines()
+    except OSError:
+        return out
+    for line in lines:
+        try:
+            o = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(o, dict) and o.get("run_id"):
+            out[o["run_id"]] = {k: o.get(k) for k in ("state", "step", "reason", "commit", "pushed", "main", "ts")}
+    return out
 
 
 def dismissed_ids():
@@ -1590,6 +1608,7 @@ def collect(since="today", include_unledgered=False):
         return rid if len(seen) > 1 and done.get(rid) and run_state(done[rid]) == "done" else None
 
     dismissed = dismissed_ids()
+    landed = landings()
     past = []
     for rec in reversed(recs):
         by = done_successor(rec["run_id"])
@@ -1612,7 +1631,7 @@ def collect(since="today", include_unledgered=False):
             "commits": commits, "shipping": unshipped(rec["cwd"], rec.get("start_sha"), commits),
             "mission": run_mission(rec), "branch": rec.get("branch") or None, "cwd": rec.get("cwd") or None,
             "worktree_removed": not os.path.isdir(rec.get("cwd") or ""),
-            "superseded_by": by, "dismissed": rec["run_id"] in dismissed,
+            "superseded_by": by, "dismissed": rec["run_id"] in dismissed, "land": landed.get(rec["run_id"]),
         })
     if include_unledgered:
         known = {rec["run_id"] for rec in recs}

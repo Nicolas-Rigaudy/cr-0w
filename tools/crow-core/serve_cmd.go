@@ -213,6 +213,7 @@ func startTicker(ctx context.Context, srv *api.Server, env mission.Env, home, en
 	drain := newLaunchDrain(engine)
 	resume := newLimitResume(engine)
 	pilot := newAutopilotRun(home, engine, srv.DispatchSlots, log.Printf)
+	lands := newLandRun(home, landDeps(engine, srv.FinishedRuns, srv.RegistryProjects), log.Printf)
 	planned := newScheduleRun(home, engine, log.Printf)
 	asks := newAskCompactRun(compact, srv.CompactAsks, log.Printf)
 	t := &ticker{
@@ -228,6 +229,7 @@ func startTicker(ctx context.Context, srv *api.Server, env mission.Env, home, en
 			drain.kick()               // queued launches start once their account has room (item_413)
 			resume.kick()              // limit-cut children resume once their window reset (item_414)
 			pilot.kick()               // autopilot fills free slots from Ready items (item_445)
+			lands.kick()               // finished autopilot runs land on main where landing is on (item_275)
 			planned.kick()             // scheduled starts queue at their time (item_454)
 			asks.kick()                // long waits on an ask compact before the cache cools (item_470)
 		},

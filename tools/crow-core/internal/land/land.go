@@ -1,0 +1,541 @@
+// Package land puts the commits of finished autopilot runs on main for personal projects
+// (item_275). It runs in the core process with git only: no Claude, no prompt. Landing has
+// its own per-project flag (local/land.json), off by default, apart from the autopilot flag.
+// Steps: rebase the run branch on main (origin/main when the repo has a remote), the repo
+// check, a fast-forward check, the pre-push check, push tip:main, then fast-forward the
+// local main. Any failure stops before main moves and records a needs outcome with its step.
+// A work project is never landed.
+package land
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+)
+
+// Steps a landing can stop at, named in the needs row.
+const (
+	StepWorktree  = "worktree" // the run worktree has uncommitted changes or is gone
+	StepMainDirty = "main-dirty"
+	StepFetch     = "fetch"
+	StepDiverged  = "main-diverged" // local main and origin main both have commits the other lacks
+	StepRebase    = "rebase"
+	StepCheck     = "check"
+	StepMerge     = "merge" // main cannot fast-forward to the run tip
+	StepPrepush   = "prepush"
+	StepPush      = "push"
+	StepScope     = "scope" // a work project: never landed
+)
+
+// Label is the dispatch label prefix of autopilot runs (autopilot.Tick).
+const Label = "autopilot-"
+
+// Store keeps the per-project land flags and the landing log.
+type Store struct {
+	Flags string // local/land.json
+	Log   string // local/state/autopilot/landings.jsonl
+}
+
+// NewStore places both files under a CROW_HOME.
+func NewStore(home string) Store {
+	return Store{
+		Flags: filepath.Join(home, "local", "land.json"),
+		Log:   filepath.Join(home, "local", "state", "autopilot", "landings.jsonl"),
+	}
+}
+
+var fileMu sync.Mutex
+
+type flagFile struct {
+	Projects map[string]bool `json:"projects"`
+}
+
+func (s Store) read() (flagFile, error) {
+	f := flagFile{Projects: map[string]bool{}}
+	b, err := os.ReadFile(s.Flags)
+	if errors.Is(err, os.ErrNotExist) {
+		return f, nil
+	}
+	if err != nil {
+		return f, err
+	}
+	if err := json.Unmarshal(b, &f); err != nil {
+		return f, fmt.Errorf("%s: %w", s.Flags, err)
+	}
+	if f.Projects == nil {
+		f.Projects = map[string]bool{}
+	}
+	return f, nil
+}
+
+// On lists the projects landing is on for, sorted.
+func (s Store) On() ([]string, error) {
+	fileMu.Lock()
+	defer fileMu.Unlock()
+	f, err := s.read()
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for p, on := range f.Projects {
+		if on {
+			out = append(out, p)
+		}
+	}
+	sort.Strings(out)
+	return out, nil
+}
+
+// Set switches landing on or off for one project. Off removes the key.
+func (s Store) Set(project string, on bool) error {
+	project = strings.TrimSpace(project)
+	if project == "" {
+		return errors.New("project: required")
+	}
+	fileMu.Lock()
+	defer fileMu.Unlock()
+	f, err := s.read()
+	if err != nil {
+		return err
+	}
+	if on {
+		f.Projects[project] = true
+	} else {
+		delete(f.Projects, project)
+	}
+	b, err := json.MarshalIndent(f, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(s.Flags), 0o755); err != nil {
+		return err
+	}
+	tmp := s.Flags + ".tmp"
+	if err := os.WriteFile(tmp, append(b, '\n'), 0o644); err != nil {
+		return err
+	}
+	return os.Rename(tmp, s.Flags)
+}
+
+// Outcome is one landing attempt. State is landed or needs; Step names where a needs stopped.
+type Outcome struct {
+	TS      string   `json:"ts"`
+	RunID   string   `json:"run_id"`
+	Project string   `json:"project"`
+	Branch  string   `json:"branch,omitempty"`
+	Main    string   `json:"main,omitempty"`
+	State   string   `json:"state"`
+	Step    string   `json:"step,omitempty"`
+	Reason  string   `json:"reason,omitempty"`
+	Commit  string   `json:"commit,omitempty"`
+	Pushed  bool     `json:"pushed,omitempty"`
+	Steps   []string `json:"steps,omitempty"`
+}
+
+// Line is the one-line log text of an outcome.
+func (o Outcome) Line() string {
+	if o.State == "landed" {
+		return fmt.Sprintf("land %s: run %s landed on %s as %s", o.Project, short(o.RunID), o.Main, short(o.Commit))
+	}
+	return fmt.Sprintf("land %s: run %s needs you at %s: %s", o.Project, short(o.RunID), o.Step, o.Reason)
+}
+
+func short(s string) string {
+	if len(s) > 8 {
+		return s[:8]
+	}
+	return s
+}
+
+func (s Store) record(o Outcome) error {
+	fileMu.Lock()
+	defer fileMu.Unlock()
+	if err := os.MkdirAll(filepath.Dir(s.Log), 0o755); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(s.Log, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	b, _ := json.Marshal(o)
+	_, err = f.Write(append(b, '\n'))
+	return err
+}
+
+// Outcomes returns the latest outcome of each run, by run id.
+func (s Store) Outcomes() (map[string]Outcome, error) {
+	fileMu.Lock()
+	defer fileMu.Unlock()
+	out := map[string]Outcome{}
+	f, err := os.Open(s.Log)
+	if errors.Is(err, os.ErrNotExist) {
+		return out, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 1<<20), 1<<20)
+	for sc.Scan() {
+		var o Outcome
+		if json.Unmarshal(sc.Bytes(), &o) == nil && o.RunID != "" {
+			out[o.RunID] = o
+		}
+	}
+	return out, sc.Err()
+}
+
+// Run is a finished dispatch run (crow-runs dispatch section, finished rows).
+type Run struct {
+	RunID, Project, Label, Status, Cwd string
+	Branch, Main                       string // from its shipping block
+	Unpushed, Unlanded                 int
+	Dismissed                          bool
+}
+
+// Project is a registry entry.
+type Project struct{ Name, Path, Scope string }
+
+// Deps are the outside calls of one land tick, replaced in tests.
+type Deps struct {
+	Finished func() ([]Run, error)
+	Projects func() ([]Project, error)
+	Check    func(cwd string) (string, error)                 // the repo check (bin/crow-check --root); output on failure
+	Prepush  func(cwd, stdin string) (string, error)          // bin/crow-prepush-check fed a pre-push line
+	Git      func(cwd string, args ...string) (string, error) // nil: run git
+	Now      func() time.Time
+}
+
+// Report is what one land tick did.
+type Report struct {
+	Outcomes []Outcome `json:"outcomes"`
+}
+
+// Tick lands every finished autopilot run of a project with landing on: personal scope,
+// status done, commits off main or off origin, never dismissed, never tried before.
+func Tick(st Store, d Deps) (Report, error) {
+	var rep Report
+	on, err := st.On()
+	if err != nil || len(on) == 0 {
+		return rep, err
+	}
+	projects, err := d.Projects()
+	if err != nil {
+		return rep, fmt.Errorf("projects: %w", err)
+	}
+	byName := map[string]Project{}
+	for _, p := range projects {
+		byName[p.Name] = p
+	}
+	runs, err := d.Finished()
+	if err != nil {
+		return rep, fmt.Errorf("finished: %w", err)
+	}
+	tried, err := st.Outcomes()
+	if err != nil {
+		return rep, err
+	}
+	for _, name := range on {
+		p, ok := byName[name]
+		if !ok || p.Scope != "personal" { // a work project, or one without a scope, is never landed
+			continue
+		}
+		for _, r := range runs {
+			if r.Project != name || !strings.HasPrefix(r.Label, Label) || r.Status != "done" || r.Dismissed {
+				continue
+			}
+			if r.Unlanded == 0 && r.Unpushed == 0 {
+				continue
+			}
+			if _, done := tried[r.RunID]; done {
+				continue
+			}
+			o := Land(r, p, d)
+			if err := st.record(o); err != nil {
+				return rep, err
+			}
+			rep.Outcomes = append(rep.Outcomes, o)
+		}
+	}
+	return rep, nil
+}
+
+type lander struct {
+	d     Deps
+	run   Run
+	steps []string
+}
+
+func (l *lander) git(cwd string, args ...string) (string, error) {
+	if l.d.Git != nil {
+		return l.d.Git(cwd, args...)
+	}
+	return Git(cwd, args...)
+}
+
+// Git runs git in cwd with no terminal prompt and no editor.
+func Git(cwd string, args ...string) (string, error) {
+	c := exec.Command("git", args...)
+	c.Dir = cwd
+	c.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_EDITOR=true", "GIT_SEQUENCE_EDITOR=true", "GIT_ASKPASS=true", "SSH_ASKPASS=true")
+	c.Stdin = nil
+	var out, errb bytes.Buffer
+	c.Stdout, c.Stderr = &out, &errb
+	err := c.Run()
+	if err != nil {
+		msg := strings.TrimSpace(errb.String())
+		if msg == "" {
+			msg = strings.TrimSpace(out.String())
+		}
+		return strings.TrimSpace(out.String()), fmt.Errorf("git %s: %s", strings.Join(args, " "), firstLine(msg, err.Error()))
+	}
+	return strings.TrimSpace(out.String()), nil
+}
+
+func firstLine(s, fallback string) string {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return fallback
+	}
+	if i := strings.IndexByte(s, '\n'); i >= 0 {
+		s = s[:i]
+	}
+	if len(s) > 200 {
+		s = s[:200]
+	}
+	return s
+}
+
+func (l *lander) log(step string) { l.steps = append(l.steps, step) }
+
+// Land runs the steps for one run. Main moves only once every check passed and the push
+// (when the repo has a remote) went through.
+func Land(r Run, p Project, d Deps) Outcome {
+	now := time.Now
+	if d.Now != nil {
+		now = d.Now
+	}
+	l := &lander{d: d, run: r}
+	o := Outcome{TS: now().UTC().Format(time.RFC3339), RunID: r.RunID, Project: r.Project, Branch: r.Branch, Main: r.Main}
+	if o.Main == "" {
+		o.Main = "main"
+	}
+	if p.Scope != "personal" {
+		return needs(o, l, StepScope, "scope "+p.Scope+": never landed")
+	}
+	commit, pushed, step, why := l.land(p.Path, o.Main)
+	o.Steps = l.steps
+	if step != "" {
+		o.State, o.Step, o.Reason = "needs", step, why
+		return o
+	}
+	o.State, o.Commit, o.Pushed = "landed", commit, pushed
+	return o
+}
+
+func needs(o Outcome, l *lander, step, why string) Outcome {
+	o.State, o.Step, o.Reason, o.Steps = "needs", step, why, l.steps
+	return o
+}
+
+// land returns the landed commit, or the step it stopped at and why.
+func (l *lander) land(repo, main string) (commit string, pushed bool, step, why string) {
+	cwd := l.run.Cwd
+	if st, err := os.Stat(cwd); err != nil || !st.IsDir() {
+		return "", false, StepWorktree, "run worktree is gone"
+	}
+	branch, err := l.git(cwd, "rev-parse", "--abbrev-ref", "HEAD")
+	if err != nil || branch == "HEAD" {
+		return "", false, StepWorktree, "run worktree is not on a branch"
+	}
+	if dirty, err := l.git(cwd, "status", "--porcelain", "--untracked-files=no"); err != nil || dirty != "" {
+		return "", false, StepWorktree, "run worktree has uncommitted changes"
+	}
+	holder, err := l.holder(repo, main)
+	if err != nil {
+		return "", false, StepMainDirty, err.Error()
+	}
+	if holder != "" && holder != cwd {
+		if dirty, err := l.git(holder, "status", "--porcelain", "--untracked-files=no"); err != nil || dirty != "" {
+			return "", false, StepMainDirty, "the " + main + " checkout " + holder + " has uncommitted changes"
+		}
+	}
+	remote := l.remote(cwd)
+	for attempt := 0; ; attempt++ {
+		base := main
+		if remote != "" {
+			l.log("fetch " + remote + " " + main)
+			if _, err := l.git(cwd, "fetch", remote, main); err != nil {
+				return "", false, StepFetch, err.Error()
+			}
+			var err error
+			if base, err = l.base(cwd, main, remote+"/"+main); err != nil {
+				return "", false, StepDiverged, err.Error()
+			}
+		}
+		if branch != main {
+			l.log("rebase " + branch + " on " + base)
+			if _, err := l.git(cwd, "rebase", base); err != nil {
+				files, _ := l.git(cwd, "diff", "--name-only", "--diff-filter=U")
+				l.git(cwd, "rebase", "--abort")
+				why := "rebase on " + base + " failed"
+				if files != "" {
+					why = "conflict in " + strings.Join(strings.Fields(files), ", ")
+				}
+				return "", false, StepRebase, why
+			}
+		} else if base != main {
+			return "", false, StepRebase, base + " has commits " + main + " lacks; the run committed on " + main + ", which is never rebased"
+		}
+		tip, err := l.git(cwd, "rev-parse", "HEAD")
+		if err != nil {
+			return "", false, StepRebase, err.Error()
+		}
+		l.log("check " + short(tip))
+		if l.d.Check != nil {
+			if out, err := l.d.Check(cwd); err != nil {
+				return "", false, StepCheck, firstLine(out, err.Error())
+			}
+		}
+		if !l.ancestor(cwd, main, tip) || !l.ancestor(cwd, base, tip) {
+			return "", false, StepMerge, main + " cannot fast-forward to " + short(tip)
+		}
+		if remote != "" {
+			old, _ := l.git(cwd, "rev-parse", remote+"/"+main)
+			l.log("prepush " + short(tip))
+			if l.d.Prepush != nil {
+				line := fmt.Sprintf("refs/heads/%s %s refs/heads/%s %s\n", branch, tip, main, old)
+				if out, err := l.d.Prepush(cwd, line); err != nil {
+					return "", false, StepPrepush, firstLine(out, err.Error())
+				}
+			}
+			l.log("push " + remote + " " + short(tip) + ":" + main)
+			if _, err := l.git(cwd, "push", "--no-verify", remote, tip+":refs/heads/"+main); err != nil {
+				if attempt == 0 && branch != main {
+					continue // origin moved since the fetch: fetch, rebase and check once more
+				}
+				return "", false, StepPush, err.Error()
+			}
+			pushed = true
+		}
+		if err := l.advance(repo, holder, cwd, main, tip); err != nil {
+			return "", pushed, StepMerge, err.Error()
+		}
+		return tip, pushed, "", ""
+	}
+}
+
+// holder is the worktree that has main checked out, empty when none has.
+func (l *lander) holder(repo, main string) (string, error) {
+	out, err := l.git(repo, "worktree", "list", "--porcelain")
+	if err != nil {
+		return "", err
+	}
+	var path string
+	for _, line := range strings.Split(out, "\n") {
+		if p, ok := strings.CutPrefix(line, "worktree "); ok {
+			path = p
+		}
+		if line == "branch refs/heads/"+main {
+			return path, nil
+		}
+	}
+	return "", nil
+}
+
+// remote is origin, else the only remote, else empty (a local-only repo lands on main alone).
+func (l *lander) remote(cwd string) string {
+	out, err := l.git(cwd, "remote")
+	if err != nil {
+		return ""
+	}
+	rs := strings.Fields(out)
+	for _, r := range rs {
+		if r == "origin" {
+			return r
+		}
+	}
+	if len(rs) == 1 {
+		return rs[0]
+	}
+	return ""
+}
+
+// base is the newer of the local and remote main. Diverged mains stop the landing.
+func (l *lander) base(cwd, main, remoteMain string) (string, error) {
+	if _, err := l.git(cwd, "rev-parse", "--verify", "-q", remoteMain); err != nil {
+		return main, nil // the remote has no main yet
+	}
+	switch {
+	case l.ancestor(cwd, main, remoteMain):
+		return remoteMain, nil
+	case l.ancestor(cwd, remoteMain, main):
+		return main, nil
+	}
+	return "", fmt.Errorf("%s and %s diverged", main, remoteMain)
+}
+
+func (l *lander) ancestor(cwd, a, b string) bool {
+	_, err := l.git(cwd, "merge-base", "--is-ancestor", a, b)
+	return err == nil
+}
+
+// advance moves the local main to tip by fast-forward: in the worktree that has it checked
+// out, else with a compare-and-swap ref update.
+func (l *lander) advance(repo, holder, cwd, main, tip string) error {
+	switch {
+	case holder == cwd:
+		return nil // the run committed on main itself
+	case holder != "":
+		l.log("merge --ff-only in " + holder)
+		_, err := l.git(holder, "merge", "--ff-only", tip)
+		return err
+	}
+	old, err := l.git(repo, "rev-parse", "refs/heads/"+main)
+	if err != nil {
+		return err
+	}
+	l.log("update-ref " + main)
+	_, err = l.git(repo, "update-ref", "refs/heads/"+main, tip, old)
+	return err
+}
+
+// FinishedRows reads the finished rows of a crow-runs dispatch section.
+func FinishedRows(dispatch map[string]any) []Run {
+	rows, _ := dispatch["finished"].([]any)
+	var out []Run
+	for _, x := range rows {
+		f, _ := x.(map[string]any)
+		if f == nil {
+			continue
+		}
+		r := Run{RunID: str(f, "run_id"), Project: str(f, "project"), Label: str(f, "label"), Status: str(f, "status"), Cwd: str(f, "cwd")}
+		r.Dismissed, _ = f["dismissed"].(bool)
+		if s, _ := f["shipping"].(map[string]any); s != nil {
+			r.Branch, r.Main = str(s, "branch"), str(s, "main")
+			u, _ := s["unpushed"].(float64)
+			l, _ := s["unlanded"].(float64)
+			r.Unpushed, r.Unlanded = int(u), int(l)
+		}
+		if r.RunID != "" {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+func str(m map[string]any, k string) string {
+	s, _ := m[k].(string)
+	return s
+}

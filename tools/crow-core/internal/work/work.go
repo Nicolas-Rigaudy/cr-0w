@@ -732,7 +732,11 @@ func (b *builder) unshipped(it *contract.WorkItem, f map[string]any) {
 	}
 	branch, main := str(s, "branch"), first(str(s, "main"), "main")
 	unpushed, unlanded := int(num(s, "unpushed")), int(num(s, "unlanded"))
+	land, _ := f["land"].(map[string]any) // the crow-core land tick's latest outcome (item_275)
 	if unpushed == 0 && unlanded == 0 {
+		if str(land, "state") == "landed" {
+			it.Why = "run done, landed on " + first(str(land, "main"), main) + " as " + shortSHA(str(land, "commit"))
+		}
 		return
 	}
 	if d, _ := f["dismissed"].(bool); d {
@@ -740,6 +744,9 @@ func (b *builder) unshipped(it *contract.WorkItem, f map[string]any) {
 		return
 	}
 	it.State, it.WaitS = "needs", secs(int64(b.age(it.Since)/time.Second))
+	if why := landWhy(land); why != "" {
+		defer func() { it.Why = why }() // the step the landing stopped at says what the owner has to do
+	}
 	// A branch off main first has to land: that is the why, a push of the branch stays on offer.
 	if unlanded > 0 {
 		it.Why = fmt.Sprintf("%s on %s, not on %s", commitsText(unlanded), branch, main)
@@ -762,6 +769,20 @@ func (b *builder) unshipped(it *contract.WorkItem, f map[string]any) {
 	}
 	it.Push = push
 }
+
+// landWhy is the needs text of a landing that stopped: the step and its reason.
+func landWhy(land map[string]any) string {
+	if str(land, "state") != "needs" {
+		return ""
+	}
+	why := "land stopped at " + first(str(land, "step"), "a step")
+	if r := str(land, "reason"); r != "" {
+		why += ": " + r
+	}
+	return why
+}
+
+func shortSHA(s string) string { return s[:min(8, len(s))] }
 
 // scope is a registry project's scope (work or personal), empty when unknown.
 func (b *builder) scope(project string) string {

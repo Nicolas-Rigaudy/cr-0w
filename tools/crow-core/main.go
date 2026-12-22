@@ -51,6 +51,10 @@ const usage = `usage: crow-core <command>
   autopilot [list|on P|off P]
                     per-project autopilot (off by default): serve starts the next Ready item of a
                     project with autopilot on when a background slot is free
+  land [list|on P|off P]
+                    per-project landing (off by default): serve rebases a finished autopilot
+                    run of a personal project on main, checks it, pushes it and fast-forwards
+                    main; a stop leaves main untouched and files a needs row with the step
   tick [--json]     finish the mission runs that ended, then start queued missions through
                     crow-runs (oldest first, CROW_MAX_RUNS at once, default 2)
   hub-feed [--dry-run] [--json]
@@ -109,6 +113,9 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	}
 	if cmd == "autopilot" {
 		return autopilotCmd(cfg.Home, rest, stdout)
+	}
+	if cmd == "land" {
+		return landCmd(cfg.Home, rest, stdout)
 	}
 	if cmd == "hub-feed" {
 		return hubFeedCmd(cfg.Home, rest, stdout)
