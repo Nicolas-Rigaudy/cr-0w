@@ -171,8 +171,10 @@ func (m *Manager) restore(c *conv, path string) error {
 	}
 	for _, u := range list {
 		if !read[u.UUID] && !stopOrder.MatchString(u.Text) {
-			c.queue = append(c.queue, turn{text: u.Text, surface: u.Surface, view: u.View, seq: u.Seq, late: lateRestart,
-				sent: &asOf{at: u.At, seq: u.Seq, read: u.Read, partial: u.Partial}})
+			t := turn{text: u.Text, surface: u.Surface, view: u.View, seq: u.Seq, late: lateRestart,
+				sent: &asOf{at: u.At, seq: u.Seq, read: u.Read, partial: u.Partial}}
+			c.queue = append(c.queue, t)
+			c.clockOn(t, true)
 		}
 	}
 	return nil

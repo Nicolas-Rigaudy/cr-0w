@@ -259,7 +259,9 @@ func (m *Manager) finish(c *conv, now time.Time, why cut, aborted bool) {
 		} else {
 			c.note(now, "Stopped.")
 		}
+		m.timed(c, "stopped")
 	}
+	m.timed(c, "answered")
 	c.partial.Reset()
 	c.chips, c.joined = nil, nil
 	if p := c.proc; p != nil {

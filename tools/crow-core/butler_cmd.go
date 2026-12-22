@@ -129,7 +129,8 @@ func butlerManager(cfg config.Config, actionLog string) (*butler.Manager, error)
 		threads = filepath.Join(notes, "Open Threads.md")
 	}
 	return butler.New(butler.Options{Dir: state, Launch: launch, Pick: butlerPick(cfg.Engine), LoginHint: hint, Gen: butlerGen, Threads: threads,
-		OwnerFirst: true, Mode: butler.OwnerMode, Acted: actedLog(actionLog), Delivered: sessionRead(profiles)}), nil
+		OwnerFirst: true, Mode: butler.OwnerMode, Acted: actedLog(actionLog), Delivered: sessionRead(profiles),
+		Timed: butlerTimes(filepath.Join(state, "times.jsonl"), model, "")}), nil
 }
 
 // sessionRead finds which message uuids claude's session files show as read. claude writes a

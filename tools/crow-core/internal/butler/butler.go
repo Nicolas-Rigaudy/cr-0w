@@ -149,6 +149,8 @@ type Options struct {
 	CutWait time.Duration
 	// Delivered reports which messages claude's own record of a session shows as read (Resume).
 	Delivered func(account, session string, uuids []string) map[string]bool
+	// Timed receives how long each owner message waited, once it is settled (item_540).
+	Timed func(Timing)
 	// Name is the agent named in transcript notes (default "butler").
 	Name string
 }
@@ -219,6 +221,7 @@ type conv struct {
 	resets   map[string]time.Time // reset time a limit result named, by account
 	reset    time.Time            // reset time of the current turn's limit result
 	joined   []turn               // owner messages read during the running turn, after last
+	clocks   []*clock             // owner messages being timed (timing.go)
 
 	sending    *turn  // out of the queue, its process not started yet
 	unreadDisk []byte // unread.json as last written
@@ -399,6 +402,7 @@ func (m *Manager) Clear(id string) (View, error) {
 	c.meta.Ctx = 0
 	c.saveMeta()
 	c.queue = c.carry(unread, Msg{TS: m.o.Now().Format(time.RFC3339), Role: "clear"})
+	m.timed(c, "cleared")
 	_ = m.sendQueue(c) // a failure is a note, and the messages stay queued
 	return c.view(0), nil
 }
@@ -447,6 +451,7 @@ func (m *Manager) Say(id, text, surface, view string) (Msg, error) {
 	t := turn{text: text, surface: surface, view: oneLine(view, 200), seq: msg.Seq}
 	if t.owner() {
 		t.sent = c.asOf(msg, now)
+		c.clockOn(t, c.busy)
 	}
 	if c.busy {
 		t.late = lateBusy
@@ -460,6 +465,7 @@ func (m *Manager) Say(id, text, surface, view string) (Msg, error) {
 	}
 	if err := m.send(c, t); err != nil {
 		c.note(m.o.Now(), "butler could not start: "+err.Error())
+		m.timed(c, "not started")
 		return msg, err
 	}
 	return msg, nil
@@ -610,6 +616,7 @@ func (m *Manager) read(c *conv, p *proc, stdout io.Reader) {
 		c.wrapping, c.joined = false, nil
 		c.requeueUnread(p)
 		m.next(c, m.o.Now())
+		m.timed(c, "died")
 		m.saveUnread(c)
 	}
 }
@@ -650,6 +657,7 @@ type block struct {
 	Input     json.RawMessage `json:"input"`
 	ToolUseID string          `json:"tool_use_id"`
 	Content   json.RawMessage `json:"content"`
+	IsError   bool            `json:"is_error"`
 }
 
 // handle applies one stream-json event. c.mu is held.
@@ -693,6 +701,7 @@ func (m *Manager) handle(c *conv, ev event) {
 			c.busy = false
 			c.queue = nil
 			c.stop()
+			m.timed(c, "error")
 			return
 		}
 	case "stream_event":
@@ -705,6 +714,9 @@ func (m *Manager) handle(c *conv, ev event) {
 		}
 		if json.Unmarshal(ev.Event, &se) == nil && se.Type == "content_block_delta" && se.Delta.Type == "text_delta" {
 			c.partial.WriteString(se.Delta.Text)
+			if ev.Parent == "" && strings.TrimSpace(se.Delta.Text) != "" {
+				c.firstWords(now)
+			}
 		}
 	case "assistant":
 		if ev.Error != "" || ev.Message.Model == "<synthetic>" {
@@ -733,8 +745,14 @@ func (m *Manager) handle(c *conv, ev event) {
 				c.partial.Reset()
 				if t := strings.TrimSpace(b.Text); t != "" {
 					c.add(Msg{TS: now.Format(time.RFC3339), Role: "crow", Text: t, Account: c.meta.Account})
+					if ev.Parent == "" {
+						c.said(now)
+					}
 				}
 			case "tool_use":
+				if ev.Parent == "" {
+					c.called(b)
+				}
 				c.add(Msg{TS: now.Format(time.RFC3339), Role: "tool", Text: toolLine(b.Name, b.Input)})
 				if m.o.Acted != nil && c.last.owner() && !strings.HasPrefix(b.Name, ToolPrefix) {
 					m.o.Acted(c.id, b.Name, AskText(b.Name, b.Input), c.order())
@@ -748,6 +766,7 @@ func (m *Manager) handle(c *conv, ev event) {
 		}
 		for _, b := range blocks {
 			if b.Type == "tool_result" {
+				c.returned(b, now)
 				c.chips = append(c.chips, chipsFrom(resultText(b.Content))...)
 			}
 		}
@@ -770,6 +789,7 @@ func (m *Manager) handle(c *conv, ev event) {
 		}
 		if ev.IsError && !aborted {
 			c.note(now, m.errorNote(c, ev.Result, ev.Subtype))
+			m.timed(c, "error")
 		}
 		if c.authFail {
 			// Every queued turn would fail the same way, and a fresh process reads the new login.
@@ -778,6 +798,7 @@ func (m *Manager) handle(c *conv, ev event) {
 			c.busy = false
 			c.queue = nil
 			c.stop()
+			m.timed(c, "error")
 			return
 		}
 		if len(c.chips) > 0 {
@@ -834,6 +855,7 @@ func (m *Manager) moveOnLimit(c *conv, now time.Time) {
 	if c.want != "" && c.want == c.meta.Account {
 		c.queue = nil
 		c.note(now, m.o.Name+" hit the usage limit on account "+acct+": pick another account, then resend.")
+		m.timed(c, "limit")
 		return
 	}
 	c.meta.SessionID, c.meta.Ctx = "", 0
@@ -845,6 +867,7 @@ func (m *Manager) moveOnLimit(c *conv, now time.Time) {
 		c.queue = slices.DeleteFunc(append(turns[:1], c.queue...), func(t turn) bool { return !t.owner() })
 		c.note(now, m.o.Name+" could not move: "+err.Error())
 	}
+	m.timed(c, "limit")
 }
 
 // LimitReset reads the reset time a limit result names ("...limit reached|<unix seconds>").
@@ -1114,6 +1137,7 @@ func (m *Manager) Close() {
 	for _, c := range m.convs {
 		c.mu.Lock()
 		c.closed = true
+		m.timed(c, "core stopped")
 		c.stop()
 		c.mu.Unlock()
 	}
