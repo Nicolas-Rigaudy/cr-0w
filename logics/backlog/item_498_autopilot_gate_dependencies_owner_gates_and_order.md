@@ -8,6 +8,7 @@
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-22 10:02:02
 
 # AI Context
 - Summary: Before autopilot starts an item it checks dependencies on main, owner gates and roadmap order, so it can run cr-0w unattended.
@@ -49,7 +50,7 @@
 # Links
 - Product brief(s): (none yet)
 - Architecture decision(s): (none yet)
-- Request: `req_087`
+- Request: `req_087_see_core_decisions_quota_blockers_and_a_fuller_queue`
 - Primary task(s): (none yet)
 
 # Priority
@@ -62,4 +63,3 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-
