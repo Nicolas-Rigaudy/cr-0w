@@ -459,6 +459,34 @@ def retro_target(meta):
     return m[1] if m else None
 
 
+CONTINUES_RE = re.compile(r'^Recover work in workspace ".*?Read handoff entry "([^"]+\.json)"', re.S)
+
+
+@functools.lru_cache(maxsize=256)
+def handoff_source(path):
+    """Session id a cdx hand-off entry continues, None when the entry is gone."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return (json.load(fh).get("transcript") or {}).get("conversation_id")
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def continued_title(sid, meta, titles):
+    """Title of the session a relaunched one continues (cdx's recovery prompt names its hand-off entry), else None."""
+    m = CONTINUES_RE.match((meta.get("prompts") or [""])[0])
+    source = handoff_source(m[1]) if m else None
+    if not source or source == sid:
+        return None
+    title = (titles.get(source) or {}).get("title") or fallback_title({"cwd": meta.get("cwd"), "task": handoff_tasks().get(source)})
+    return None if not title or "Recover work in workspace" in title else title
+
+
+def titled_by_rule(sid, meta, titles):
+    """Retro runs and relaunched sessions take another session's name, never one from the model."""
+    return bool(retro_target(meta) or continued_title(sid, meta, titles))
+
+
 def title_context(meta):
     """What the titler sees: the main work (most edited files, recent prompts) ahead of the opening
     prompt, which is often a small errand."""
@@ -498,6 +526,12 @@ def session_title(sid, meta, account, titles):
     target = retro_target(meta)
     if target:  # retro runs are titled after the session they review, never by the model
         t = "retro: " + clip(((titles.get(target) or {}).get("title") or target[:8]), 48)
+        if have.get("title") != t:
+            titles[sid] = {"title": t, "source": "rule", "prompts": 10 ** 6}
+            titles["_dirty"] = True
+        return t
+    t = continued_title(sid, meta, titles)
+    if t:  # a relaunch keeps the name the owner knows (item_507)
         if have.get("title") != t:
             titles[sid] = {"title": t, "source": "rule", "prompts": 10 ** 6}
             titles["_dirty"] = True
@@ -588,7 +622,7 @@ def generate_titles():
             account = path.split(os.sep + "profiles" + os.sep, 1)[-1].split(os.sep, 1)[0]
             s = {"id": os.path.basename(path)[:-6], "user_messages": meta.get("user_messages"),
                  "project": dir_project({"cwd": meta.get("last_cwd")}) if meta.get("last_cwd") else None,
-                 "_renamed": bool(real_title(meta, account)), "_rule": bool(retro_target(meta))}
+                 "_renamed": bool(real_title(meta, account)), "_rule": titled_by_rule(os.path.basename(path)[:-6], meta, titles)}
             if title_due(s, titles):
                 todo.append((meta.get("end") or "", s["id"], meta))
         done = 0
@@ -854,9 +888,9 @@ def collect_sessions(days):
         sid = os.path.basename(path)[:-6]
         if not real_title(meta, account) and title_due({"id": sid, "user_messages": meta["user_messages"],
                                                                "project": dir_project({"cwd": meta.get("last_cwd")}) if meta.get("last_cwd") else None,
-                                                               "_rule": bool(retro_target(meta))}, titles):
+                                                               "_rule": titled_by_rule(sid, meta, titles)}, titles):
             due = True
-        if retro_target(meta):
+        if titled_by_rule(sid, meta, titles):
             retros.append((len(sessions), sid, meta, account))
         sessions.append({
             "id": sid,
