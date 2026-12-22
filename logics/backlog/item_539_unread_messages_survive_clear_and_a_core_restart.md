@@ -1,10 +1,10 @@
 ## item_539_unread_messages_survive_clear_and_a_core_restart - Unread messages survive Clear and a core restart
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 90%
 > Confidence: 80%
-> Progress: 0%
+> Progress: 90%
 > Complexity: Medium
 > Theme: butler
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -35,9 +35,9 @@
 - AC3: Live: a message sent during a long turn, then a core restart, gets its answer.
 
 # AC Traceability
-- AC1 -> this item. Proof: test.
-- AC2 -> this item. Proof: test.
-- AC3 -> this item. Proof: live check.
+- AC1 -> this item. Proof: `TestClearHandsUnreadMessagesToTheNewChatButNotAStopOrder` in `tools/crow-core/internal/butler/unread_test.go`.
+- AC2 -> this item. Proof: `TestRestartSendsUnreadMessagesOnce` and `TestRestartDoesNotSendAMessageTheSessionShowsAsRead`, same file.
+- AC3 -> this item. Proof: live check, still to run after landing.
 
 # Decision framing
 - Product framing: Not needed
@@ -56,6 +56,7 @@
 # Notes
 - Source: vault `CR-0W/Research/2026-12-22 Butler review.md`. Read the matching problem and fix before building.
 - Files: `tools/crow-core/internal/butler/butler.go`, `steer.go`.
+- Built on branch `mission/night-539`, not merged yet.
 
 # Dependencies
 - (none)
@@ -63,3 +64,5 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-22T16:32:00.692859+00:00 | cdx | dcb537f9e4af423184e0b991d3ea9218 | night-539 | running |  |  |
+
