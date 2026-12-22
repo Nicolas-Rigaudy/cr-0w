@@ -1,10 +1,10 @@
 ## item_275_core_lands_finished_afk_branches - Core lands finished autopilot runs on main
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 95%
 > Confidence: 90%
-> Progress: 80%
+> Progress: 100%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -53,7 +53,7 @@
 - Rationale: Without it the queue needs a hub session. Owner goal is Nest only.
 
 # Notes
-- 2026-12-22 run on branch `item-275-land-stage` (not merged): built AC1 to AC5.
+- 2026-12-22 run on branch `item-275-land-stage` (on main since 2026-12-22, a4af0061): built AC1 to AC5.
   - `tools/crow-core/internal/land`: flags, steps, outcome log. Go tests on fake repos with a bare origin: land, origin moved, push race retried once, check, prepush, conflict, dirty main checkout, dirty run worktree, diverged mains, push rejected twice, work scope, local-only repo, main not checked out.
   - `tools/crow-core/land_cmd.go` (`crow-core land`, tick runner), `internal/api/land.go` (finished runs, registry), wired in `serve_cmd.go` after the autopilot kick.
   - `bin/crow-runs` adds `land` to finished rows. `internal/work` shows the step in the needs row. Tests: `tests/test_crow_runs_landings.py`, `internal/work/unshipped_test.go`.
