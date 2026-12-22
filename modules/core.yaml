@@ -81,6 +81,7 @@ skills: [wrap]
 hub_skills: [brief]
 skill_lists: []
 runbooks:
+  - reproduce-ci
   - agent-tooling
   - ask-the-owner
   - laptop-perf-check
