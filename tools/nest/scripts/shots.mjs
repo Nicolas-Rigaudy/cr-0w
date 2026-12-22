@@ -55,6 +55,9 @@ const SCREENS = {
   plan: '/inbox?item=20261109-build-inbox-filters/v1', // every plan question answered in place (item_423)
   desk: '/desk',
   'desk-mission': '/desk?unit=mission%3A20261109-build-inbox-filters', // a mission detail laid out like a session (item_447)
+  'desk-land': '/desk?unit=run%3Ab0a7c0d1', // a finished personal run: one landing ask (item_499)
+  'desk-land-sheet': '/desk?unit=run%3Ab0a7c0d1', // the Land on main confirm sheet (item_499)
+  'desk-land-stopped': '/desk?unit=run%3Ab0a7c0d2', // a stopped landing: step, reason, retry (item_499)
   'desk-failed': '/desk?failed=1', // the Desk badge: failed rows only (item_292)
   'desk-mission-link': '/ops?mission=20261109-build-inbox-filters', // an old mission link lands on Desk (item_292)
   mrs: '/mrs',
@@ -78,6 +81,10 @@ const SCREENS = {
   'usage-limits': '/usage/acct1?unit=lim', // PER DAY in % of the weekly limit (item_227)
   'usage-session': '/usage/acct1?tab=session', // PER SESSION table (item_227)
   'usage-analysis': '/usage/acct1?view=analysis', // gundam phone Analysis page, per day (item_304)
+}
+// Screens shot after a click (a sheet opened from a button).
+const CLICK = {
+  'desk-land-sheet': 'button:has-text("Land on main")',
 }
 // Phone shots that open scrolled to a pane (board usage phone "analysis" frame).
 const PHONE_SCROLL = {
@@ -282,6 +289,11 @@ try {
         await page.evaluate(() => document.fonts.ready)
         if (fixtures && name === 'home') await page.waitForSelector('.hero-pl[data-c]', { timeout: 15000 }).catch(() => {})
         await page.waitForTimeout(Math.max(wait, fixtures ? 600 : 0))
+        if (CLICK[name]) {
+          const ok = await page.locator(CLICK[name]).first().click({ timeout: 5000 }).then(() => true, () => false)
+          if (!ok) { console.log(`FAIL ${name}-${size}-${theme} no ${CLICK[name]}`); failed.push(`${name}-${size}-${theme} click`) }
+          await page.waitForTimeout(1200)
+        }
         if (size !== 'laptop' && PHONE_SCROLL[name]) {
           const ok = await page.evaluate((s) => { const el = document.querySelector(s); el?.scrollIntoView({ block: 'start' }); return !!el }, PHONE_SCROLL[name])
           if (!ok) { console.log(`FAIL ${name}-${size}-${theme} no ${PHONE_SCROLL[name]}`); failed.push(`${name}-${size}-${theme} scroll`) }

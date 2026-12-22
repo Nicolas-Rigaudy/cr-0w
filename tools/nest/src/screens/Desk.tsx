@@ -558,7 +558,8 @@ export function landText(w: WorkItem): Pick<Confirm, 'lead' | 'quote' | 'target'
     lead: `Land ${l.branch} of ${w.project} on ${l.main}, local and remote.`, quote: commits.length ? commits.join('\n') : undefined,
     target: [['project', w.project], ['branch', l.branch], ['onto', l.main], ['commits', String(n)],
       ...(l.state === 'stopped' ? [['stopped at', `${l.step}: ${l.reason}`] as [string, string]] : [])],
-    note: other > 0 ? `${other} of these are other unpushed commits of ${l.main}. They go too.`
+    note: other === 1 ? `1 of these is another unpushed commit of ${l.main}. It goes too.`
+      : other > 1 ? `${other} of these are other unpushed commits of ${l.main}. They go too.`
       : 'Rebase, check, then push. A failed step leaves main untouched.',
   }
 }
