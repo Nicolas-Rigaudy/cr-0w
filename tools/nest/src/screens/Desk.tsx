@@ -804,14 +804,14 @@ function Unit({ d, w, child, phone }: { d: D; w: WorkItem; child?: boolean; phon
   const why = ap ? promptLine(ap) : rowWhy(w)
   // A session at its prompt shows how long its cache stays hot and what a late resume costs (item_470).
   const cache = a && (a.state === 'waiting' || a.state === 'idle') ? cacheLine(a.cache) : null
-  // The phone row is too narrow for "over budget $X of $Y".
+  // The phone row is too narrow for "over budget $X of $Y"; a long line wraps before the amount.
   const over = phone ? w.over_budget?.replace(/^over budget /, 'over ') : w.over_budget
   return (
     <button ref={row} type="button" className={`mrow unit ${w.state}${child ? ' child' : ''}${on ? ' on' : ''}${flash}`} aria-current={on || undefined} onClick={() => d.choose(w)}
       data-sess={a?.session_id ?? undefined} data-run={w.kind === 'run' ? w.source.ref : undefined}>
       <Kc kind={w.kind} />
       <Ki w={w} need={need} />
-      <span className="ti"><b>{w.title}</b><span className="sub"><Kw kind={w.kind} />{w.project}{w.sub && <><Sep />{w.sub}</>}{why && <><Sep />{why}</>}{w.over_budget && <><Sep /><span className="c-n">{over}</span></>}{cache && <><Sep />{cache}</>}</span></span>
+      <span className="ti"><b>{w.title}</b><span className={`sub${w.over_budget ? ' over' : ''}`}><Kw kind={w.kind} />{w.project}{w.sub && <><Sep />{w.sub}</>}{why && <><Sep />{why}</>}{w.over_budget && <><Sep /><span className="c-n">{over}</span></>}{cache && <><Sep />{cache}</>}</span></span>
       <span className="st">{a?.state === 'working' && motionOn() && <Pulse pace={paceOf(a)} still={false} />}{workWhen(w, d.snap.now)}</span>
     </button>
   )

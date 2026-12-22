@@ -1,7 +1,8 @@
 // Budget ends (item_486) on fixture data, gundam dark, butler chat folded: the Ops rows and the
 // run detail of a paused run, a run done over budget and a failed one, then the Desk detail of the
 // paused run and mission (Continue and Cancel, no Retry) and of the mission done over budget.
-// On the phone, the Desk row done over budget must show its spend and cap uncut.
+// On the phone, the Desk row done over budget must show its spend and cap uncut, on a second
+// line when the row is long.
 // Usage: node scripts/budget-end-shots.mjs <out_dir>   (exits 1 on a failed check)
 import { spawn } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
@@ -58,17 +59,28 @@ try {
       }
     }
     if (size === 'phone') {
-      await page.goto(base + '/desk?pane=done', { waitUntil: 'networkidle' })
-      await page.evaluate(() => document.fonts.ready)
-      const row = page.locator('.dk .mrow.unit').filter({ has: page.getByText('Docs', { exact: true }) }).first()
-      const fit = await row.locator('.sub').evaluate((sub) => {
-        const over = sub.querySelector('.c-n')
-        const end = over.getBoundingClientRect().right
-        const edge = Math.min(sub.getBoundingClientRect().right, sub.closest('.ti').getBoundingClientRect().right)
-        return { text: over.textContent, line: sub.textContent, spare: Math.round((edge - end) * 10) / 10 }
-      })
-      check('desk phone Docs row text is uncut', fit.text === 'over $5.02 of $5' && fit.spare >= 0, JSON.stringify(fit))
-      await page.screenshot({ path: `${out}/desk-Docs-phone.png` })
+      // The longer rows are the fixture row with another project, or nested as a child.
+      for (const [name, project, child, lines] of [['cr-0w', 'cr-0w', false, 1], ['lambda', 'lambda', false, 2], ['child', 'cr-0w', true, 2], ['circle-web-app', 'circle-web-app', false, 2]]) {
+        await page.goto(base + '/desk?pane=done', { waitUntil: 'networkidle' })
+        await page.evaluate(() => document.fonts.ready)
+        const row = page.locator('.dk .mrow.unit').filter({ has: page.getByText('Docs', { exact: true }) }).first()
+        const fit = await row.evaluate((el, [project, child]) => {
+          const sub = el.querySelector('.sub')
+          sub.querySelector('.kw').nextSibling.textContent = project
+          el.classList.toggle('child', child)
+          const over = sub.querySelector('.c-n')
+          const box = sub.getBoundingClientRect()
+          const rects = over.getClientRects()
+          const edge = Math.min(box.right, sub.closest('.ti').getBoundingClientRect().right)
+          return {
+            text: over.textContent, spare: Math.round((edge - rects[0].right) * 10) / 10, pieces: rects.length,
+            cut: sub.scrollWidth - sub.clientWidth, lines: Math.round(box.height / parseFloat(getComputedStyle(sub).lineHeight)),
+          }
+        }, [project, child])
+        const whole = fit.text === 'over $5.02 of $5' && fit.pieces === 1 && fit.spare >= 0 && fit.cut <= 0
+        check(`desk phone ${name} row text is uncut${lines ? ` on ${lines} line(s)` : ''}`, whole && (!lines || fit.lines === lines), JSON.stringify(fit))
+        await row.screenshot({ path: `${out}/desk-row-${name}-phone.png` })
+      }
     }
     await ctx.close()
   }

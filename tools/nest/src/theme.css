@@ -1693,6 +1693,9 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
 .dk.m-lp .mpanes .mlist { max-height: 320px; overflow-y: auto; }
 .dk.m-lp .p-done .mlist { max-height: 200px; }
 .dk.m-lp .mpanes .mlist > * { flex-shrink: 0; }
+/* A row over budget never cuts its amount: it moves to a second line when the first is full. */
+.dk.m-ph .mrow .ti .sub.over { white-space: normal; overflow-wrap: anywhere; }
+.dk.m-ph .mrow .ti .sub.over .c-n { white-space: nowrap; }
 .dk.m-ph .lrow .field { flex: 1 1 100%; }
 .dk.m-ph .ptabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .dk.m-ph .ptabs .seg { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 6px 4px; text-align: center; font-size: 11px; letter-spacing: 0; min-width: 0; }
