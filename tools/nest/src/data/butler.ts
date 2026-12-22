@@ -67,6 +67,8 @@ export interface ButlerApi {
   say(conv: string, text: string, surface: Surface, account?: string): Promise<ButlerMsg>
   // A fresh conversation: the next reply starts with no context. The core keeps the transcript.
   clear(conv: string): Promise<ButlerView>
+  // Stop the running reply at once. Undefined where the thread cannot be stopped.
+  interrupt?(conv: string): Promise<ButlerView>
   // The owner's tap on an open ask; a question ask takes answers (Cancel is a deny).
   answer(conv: string, id: string, allow: boolean, answers?: AskAnswer[]): Promise<void>
 }
@@ -79,6 +81,9 @@ export function mergeMsgs(have: ButlerMsg[], add: ButlerMsg[]): ButlerMsg[] {
   for (const m of add) if (!seen.has(m.seq)) { out.push(m); seen.add(m.seq) }
   return out.sort((a, b) => a.seq - b.seq)
 }
+
+// Typed in the chat, it stops the running reply like the Stop button.
+export const isStop = (t: string) => t.trim().toLowerCase() === '/stop'
 
 // Commands the Desk forms handle; everything else is free chat with the butler.
 export const isCommand = (t: string) => /^\/(dispatch|session)(\s|$)/.test(t.trim())
@@ -111,6 +116,11 @@ export function apiButler(base = '/api', get: Fetch = (i, init) => fetch(i, init
     },
     async clear(conv) {
       const res = await get(`${at(conv)}/clear`, { method: 'POST', headers: { 'X-Crow': '1' }, cache: 'no-store' })
+      if (!res.ok) throw await failure(res)
+      return (await res.json()) as ButlerView
+    },
+    async interrupt(conv) {
+      const res = await get(`${at(conv)}/interrupt`, { method: 'POST', headers: { 'X-Crow': '1' }, cache: 'no-store' })
       if (!res.ok) throw await failure(res)
       return (await res.json()) as ButlerView
     },
@@ -151,6 +161,7 @@ export function fixtureButler(now: Date, seed: ButlerMsg[] = [], asks: ButlerAsk
       v.msgs.push(m)
       v.busy = true
       setTimeout(() => {
+        if (!v.busy) return // stopped
         v.msgs.push({ seq: ++v.seq, ts, role: 'crow', text: 'Noted. Nothing else waits on you.', account: v.account ?? 'auto' })
         v.busy = false
       }, 400)
@@ -162,6 +173,12 @@ export function fixtureButler(now: Date, seed: ButlerMsg[] = [], asks: ButlerAsk
       v.busy = false
       v.cleared = ++v.seq
       return { conv: c, messages: [], busy: false, account: v.account, last: v.seq, cleared: v.cleared }
+    },
+    async interrupt(c) {
+      const v = conv(c)
+      if (v.busy) v.msgs.push({ seq: ++v.seq, ts, role: 'note', text: 'Stopped.' })
+      v.busy = false
+      return { conv: c, messages: [], busy: false, account: v.account, last: v.seq }
     },
     async answer(c, id, allow, answers) {
       const v = conv(c)

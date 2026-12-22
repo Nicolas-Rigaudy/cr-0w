@@ -1,5 +1,5 @@
 import { createContext, createElement, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { mergeMsgs, type ButlerApi, type ButlerAsk, type ButlerMsg, type Surface } from './butler'
+import { isStop, mergeMsgs, type ButlerApi, type ButlerAsk, type ButlerMsg, type Surface } from './butler'
 import type { AskAnswer } from './live'
 import { useSource } from './useData'
 
@@ -14,6 +14,8 @@ export interface Butler {
   answer(id: string, allow: boolean, answers?: AskAnswer[]): Promise<void>
   // account: undefined keeps the current one, '' means auto.
   say(text: string, surface: Surface, account?: string): Promise<void>
+  // Stop the running reply, as Escape does in a terminal. Undefined when the thread has no stop.
+  stop?: () => Promise<void>
   // Start over: CR-0W forgets the conversation and the view empties.
   clear(): Promise<void>
   // Phone and Fold chat sheet: the header badge opens it, a phone message opens it too.
@@ -21,7 +23,7 @@ export interface Butler {
   setSheet(open: boolean): void
 }
 
-const BUSY_MS = 1000
+const BUSY_MS = 400
 const IDLE_MS = 15000
 
 // One conversation, polled by seq. Fast while a reply is on its way, slow when idle,
@@ -79,8 +81,20 @@ export function useButlerState(api: ButlerApi | undefined, conv: string): Butler
     }
   }, [api, conv])
 
+  const stop = useCallback(async () => {
+    if (!api?.interrupt) return
+    try {
+      await api.interrupt(conv)
+      setError('')
+    } catch (e) {
+      setError((e as Error).message)
+    }
+    kick.current()
+  }, [api, conv])
+
   const say = useCallback(async (text: string, surface: Surface, acct?: string) => {
     if (!api) return
+    if (api.interrupt && isStop(text)) return stop()
     if (surface === 'phone') setSheet(true)
     try {
       const m = await api.say(conv, text, surface, acct)
@@ -91,7 +105,7 @@ export function useButlerState(api: ButlerApi | undefined, conv: string): Butler
     } catch (e) {
       setError((e as Error).message)
     }
-  }, [api, conv])
+  }, [api, conv, stop])
 
   const clear = useCallback(async () => {
     if (!api) return
@@ -121,7 +135,7 @@ export function useButlerState(api: ButlerApi | undefined, conv: string): Butler
   }, [api, conv])
 
   if (!api) return null
-  return { messages: msgs, partial, busy, account, error, asks, answer, say, clear, sheet, setSheet }
+  return { messages: msgs, partial, busy, account, error, asks, answer, say, stop: api.interrupt && stop, clear, sheet, setSheet }
 }
 
 const ButlerContext = createContext<Butler | null>(null)

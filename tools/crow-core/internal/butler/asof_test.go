@@ -30,6 +30,7 @@ func newGated(t *testing.T, cut int) *gated {
 cd "$2"
 echo '{"type":"system","subtype":"init","session_id":"S-'"$1"'","tools":[]}'
 while IFS= read -r line; do
+  case "$line" in *control_request*) continue;; esac
   printf '%s\n' "$line" >> in.log
   n=$(wc -l < in.log | tr -d ' ')
   echo '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"Draft '"$n"'"}}}'
@@ -124,8 +125,8 @@ func TestQueuedMessagesSayWhenTheyWereSent(t *testing.T) {
 	want := []string{
 		"[nest] one",
 		"[nest] two",
-		`[nest] (sent 15:18:20, before your last reply finished; delivered 15:18:29. Last finished reply by then: "Reply 1". Still being written then: "Draft 2".)` + "\nthree",
-		`[nest] (sent 15:18:25, before your last 2 replies finished; delivered 15:18:40. Last finished reply by then: "Reply 1". Still being written then: "Draft 2".)` + "\nfour",
+		`[nest] (sent 15:18:20, while you were working. Last finished reply by then: "Reply 1". Still being written then: "Draft 2".)` + "\nthree",
+		`[nest] (sent 15:18:25, while you were working. Last finished reply by then: "Reply 1". Still being written then: "Draft 2".)` + "\nfour",
 	}
 	got := g.received()
 	if len(got) != len(want) {
@@ -162,8 +163,8 @@ func TestQueuedMessageKeepsItsLineOnTheNextAccount(t *testing.T) {
 	if len(got) != 3 || strings.Join(g.accounts, ",") != "a1,a2" {
 		t.Fatalf("turns %q on %v", got, g.accounts)
 	}
-	for i, at := range map[int]string{1: "15:18:09", 2: "15:18:12"} {
-		want := `[nest] (sent 15:18:05, before your last reply finished; delivered ` + at + `. No finished reply by then. Still being written then: "Draft 1".)` + "\ntwo"
+	for i, when := range map[int]string{1: "while you were working", 2: "before your last reply finished; delivered 15:18:12"} {
+		want := `[nest] (sent 15:18:05, ` + when + `. No finished reply by then. Still being written then: "Draft 1".)` + "\ntwo"
 		if !strings.HasSuffix(got[i], want) {
 			t.Errorf("turn %d:\n got %q\nwant suffix %q", i+1, got[i], want)
 		}

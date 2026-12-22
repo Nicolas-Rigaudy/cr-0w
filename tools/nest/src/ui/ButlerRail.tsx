@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKey, type ReactNode } from 'react'
 import { partialText } from '../data/conversation'
 import { isCommand, type ButlerAsk, type ButlerMsg } from '../data/butler'
 import { agentLine, OPEN_SUPERVISOR, threadsOf } from '../data/frontDesk'
@@ -239,6 +239,15 @@ function ButlerThread({ snap, fold, close, framed = false, list }: { snap: Snaps
     void b.say(t, 'nest', acct ?? undefined)
   }
 
+  // Escape stops the reply, as in a terminal. It stays in the chat: the phone sheet closes on it.
+  const stop = b.busy ? b.stop : undefined
+  const onKey = (e: ReactKey<HTMLElement>) => {
+    if (e.key !== 'Escape' || !stop || e.nativeEvent.isComposing) return
+    e.preventDefault()
+    e.stopPropagation()
+    void stop()
+  }
+
   const empty = !b.messages.length && !b.busy
   const body = (
     <>
@@ -255,7 +264,7 @@ function ButlerThread({ snap, fold, close, framed = false, list }: { snap: Snaps
         )}
       </ol>
       {b.error && <p className="rl-err c-f" role="alert">{b.error}</p>}
-      <form className="rl-foot" onSubmit={(e) => { e.preventDefault(); send() }}>
+      <form className="rl-foot" onSubmit={(e) => { e.preventDefault(); send() }} onKeyDown={onKey}>
         <div className="rl-meta">
           <label>account
             <select value={acct ?? b.account} onChange={(e) => setAcct(e.target.value)}>
@@ -270,6 +279,7 @@ function ButlerThread({ snap, fold, close, framed = false, list }: { snap: Snaps
         <div className="rl-in">
           <textarea value={text} rows={rowsOf(text, 4)} placeholder="Talk to CR-0W, or /dispatch…" aria-label="Message CR-0W"
             onChange={(e) => setText(e.target.value)} onKeyDown={enterSubmits} />
+          {stop && <button type="button" className="rl-stop" onClick={() => void stop()} title="Stop the reply (Escape)">Stop</button>}
           <button type="submit" disabled={!text.trim()}>Send</button>
         </div>
       </form>

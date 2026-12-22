@@ -142,6 +142,11 @@ type Options struct {
 	PickSkip func(skip []string) (string, error)
 	// LimitHold is how long an account cut by a usage limit is skipped (default 5h).
 	LimitHold time.Duration
+	// OwnerFirst lets an owner message cut a running core turn, which runs again after it.
+	// Without it the message waits for the core turn to end.
+	OwnerFirst bool
+	// CutWait is how long an interrupted turn may take to end (default CutWait).
+	CutWait time.Duration
 	// Name is the agent named in transcript notes (default "butler").
 	Name string
 }
@@ -172,6 +177,9 @@ func New(o Options) *Manager {
 	}
 	if o.LimitHold <= 0 {
 		o.LimitHold = 5 * time.Hour
+	}
+	if o.CutWait <= 0 {
+		o.CutWait = CutWait
 	}
 	if o.Name == "" {
 		o.Name = "butler"
@@ -207,12 +215,15 @@ type conv struct {
 	limited  map[string]time.Time // accounts cut by a usage limit, by when
 	resets   map[string]time.Time // reset time a limit result named, by account
 	reset    time.Time            // reset time of the current turn's limit result
+	joined   []turn               // owner messages read during the running turn, after last
 }
 
 type turn struct {
 	text, surface, view string
 	wrap                bool  // core wrap turn: the session ends after it
-	sent                *asOf // set on an owner turn queued behind a running one (item_508)
+	sent                *asOf // set on an owner turn sent while another ran (item_508)
+	again               bool  // a core turn the owner's message cut, sent again
+	tries               int   // times its process died before reading it
 }
 
 // asOf is what the owner had read when they sent a queued message.
@@ -253,7 +264,11 @@ func (c *conv) asOfLine(a *asOf, now time.Time) string {
 	} else if n > 1 {
 		when = fmt.Sprintf("before your last %d replies finished", n)
 	}
-	line := fmt.Sprintf("(sent %s, %s; delivered %s. ", a.at.Format(time.TimeOnly), when, now.Format(time.TimeOnly))
+	line := fmt.Sprintf("(sent %s, %s", a.at.Format(time.TimeOnly), when)
+	if n > 0 || now.Sub(a.at) >= time.Second {
+		line += "; delivered " + now.Format(time.TimeOnly)
+	}
+	line += ". "
 	if a.read == "" {
 		line += "No finished reply by then."
 	} else {
@@ -270,6 +285,14 @@ type proc struct {
 	stdin  io.WriteCloser
 	stderr *tail
 	done   chan struct{}
+
+	unread  []written // on stdin, not read by claude yet
+	reports bool      // claude reports when it reads a message
+	between bool      // a turn ended with messages unread: claude opens the next one on them
+	auto    bool      // claude opened the running turn itself (a background command ended)
+	tasks   int       // background commands running
+	cut     cut       // the running turn is being interrupted
+	cutSent bool
 }
 
 func (m *Manager) get(id string) (*conv, error) {
@@ -301,8 +324,21 @@ func (m *Manager) Get(id string, after int) (View, error) {
 	return c.view(after), nil
 }
 
+// waiting counts the messages claude has not read, the one that opens the turn aside. c.mu is held.
+func (c *conv) waiting() int {
+	n := len(c.queue)
+	if c.proc != nil {
+		for _, w := range c.proc.unread {
+			if !w.lead {
+				n++
+			}
+		}
+	}
+	return n
+}
+
 func (c *conv) view(after int) View {
-	v := View{Conv: c.id, Messages: []Msg{}, Partial: c.partial.String(), Busy: c.busy, Queued: len(c.queue),
+	v := View{Conv: c.id, Messages: []Msg{}, Partial: c.partial.String(), Busy: c.busy, Queued: c.waiting(),
 		Running: c.proc != nil, Account: c.want, Tools: c.meta.Tools, Asks: c.openAsks(), Ctx: c.meta.Ctx}
 	for _, msg := range c.msgs {
 		if msg.Role == "clear" {
@@ -330,6 +366,7 @@ func (m *Manager) Clear(id string) (View, error) {
 	if c.timer != nil {
 		c.timer.Stop()
 	}
+	c.joined = nil
 	c.busy, c.queue, c.chips, c.seed, c.wrapping, c.fresh = false, nil, nil, false, false, false
 	c.partial.Reset()
 	c.meta.SessionID = ""
@@ -355,16 +392,16 @@ func (m *Manager) SetAccount(id, account string) error {
 	c.meta.Pinned = account
 	c.saveMeta()
 	if account != "" && account != c.meta.Account && c.meta.SessionID != "" {
-		c.stop()
-		c.meta.SessionID = ""
-		c.meta.Ctx = 0
-		c.seed = true
-		c.note(m.o.Now(), "account changed to "+account+": next reply on a fresh session")
+		if c.busy {
+			return nil // the running reply ends first, then finish moves
+		}
+		c.move(m.o.Now())
 	}
 	return nil
 }
 
-// Say adds the owner's message and starts the turn, or queues it behind the running one.
+// Say adds a message and starts the turn. While one runs, the owner's message reaches claude
+// at once (steer.go) and any other waits its turn.
 // view is what the owner looks at in Nest (screen and picked item); it reaches the model, not the transcript.
 func (m *Manager) Say(id, text, surface, view string) (Msg, error) {
 	text = strings.TrimSpace(text)
@@ -384,7 +421,7 @@ func (m *Manager) Say(id, text, surface, view string) (Msg, error) {
 		if t.owner() {
 			t.sent = c.asOf(msg, now)
 		}
-		c.queue = append(c.queue, t)
+		m.sayBusy(c, t)
 		return msg, nil
 	}
 	if err := m.send(c, t); err != nil {
@@ -401,37 +438,13 @@ func (m *Manager) send(c *conv, t turn) error {
 			return err
 		}
 	}
-	text := t.text
-	if t.sent != nil {
-		text = c.asOfLine(t.sent, m.o.Now()) + text // after the surface tag, which readers expect first
-	}
-	if tag := t.surface; tag != "" {
-		if t.view != "" {
-			tag += " · " + t.view
-		}
-		text = "[" + tag + "] " + text
-	}
-	if c.seed {
-		text = c.seedText() + text
-		c.seed = false
-	}
-	if c.fresh {
-		text = m.freshText() + text
-		c.fresh = false
-	}
-	line, _ := json.Marshal(map[string]any{"type": "user",
-		"message": map[string]any{"role": "user", "content": text}})
-	if _, err := c.proc.stdin.Write(append(line, '\n')); err != nil {
+	if err := m.write(c, t, true); err != nil {
 		c.stop()
 		return err
 	}
 	c.busy = true
-	c.last = t
-	who := "other"
-	if t.owner() {
-		who = "owner"
-	}
-	writeAtomic(filepath.Join(c.dir, "turn"), []byte(who))
+	c.last, c.joined = t, nil
+	c.writeTurn(t)
 	c.wrapping = t.wrap
 	c.partial.Reset()
 	c.chips = nil
@@ -563,7 +576,10 @@ func (m *Manager) read(c *conv, p *proc, stdout io.Reader) {
 		c.busy = false
 		c.flushPartial(m.o.Now())
 		c.note(m.o.Now(), "butler stopped mid-reply: "+orDefault(p.stderr.String(), "no error output"))
-		c.queue = nil
+		// What the owner sent and claude never read goes to a new process.
+		c.wrapping, c.joined = false, nil
+		c.requeueUnread(p)
+		m.next(c, m.o.Now())
 	}
 }
 
@@ -586,6 +602,13 @@ type event struct {
 	} `json:"message"`
 	Result  string `json:"result"`
 	IsError bool   `json:"is_error"`
+	// TerminalReason is aborted_* on the result of an interrupted turn.
+	TerminalReason string `json:"terminal_reason"`
+	// CommandUUID and State follow a message sent with a uuid: queued, started, completed.
+	CommandUUID string            `json:"command_uuid"`
+	State       string            `json:"state"`
+	Tasks       []json.RawMessage `json:"tasks"`              // background_tasks_changed
+	Parent      string            `json:"parent_tool_use_id"` // set on a subagent's events
 }
 
 type block struct {
@@ -601,8 +624,30 @@ type block struct {
 // handle applies one stream-json event. c.mu is held.
 func (m *Manager) handle(c *conv, ev event) {
 	now := m.o.Now()
+	if !c.busy && ev.Parent == "" && (ev.Type == "stream_event" || ev.Type == "assistant") {
+		// A background command ended and claude opened a turn on it.
+		c.busy, c.proc.auto = true, true
+		c.partial.Reset()
+		c.chips, c.joined = nil, nil
+		if c.timer != nil {
+			c.timer.Stop()
+		}
+	}
 	switch ev.Type {
+	case "command_lifecycle":
+		c.proc.reports = true
+		if ev.State != "queued" {
+			m.started(c, ev.CommandUUID)
+		}
 	case "system":
+		if ev.Subtype == "background_tasks_changed" {
+			c.proc.tasks = len(ev.Tasks)
+			return
+		}
+		if ev.Subtype == "task_started" && c.proc.awaited() {
+			c.proc.control("background_tasks") // the command started after the owner wrote
+			return
+		}
 		if ev.Subtype != "init" {
 			return
 		}
@@ -639,7 +684,7 @@ func (m *Manager) handle(c *conv, ev event) {
 			c.partial.Reset()
 			return
 		}
-		if u := ev.Message.Usage; u != nil {
+		if u := ev.Message.Usage; u != nil && ev.Parent == "" {
 			if n := u.Input + u.CacheRead + u.CacheCreate; n > 0 {
 				c.meta.Ctx = n
 			}
@@ -658,7 +703,7 @@ func (m *Manager) handle(c *conv, ev event) {
 			case "tool_use":
 				c.add(Msg{TS: now.Format(time.RFC3339), Role: "tool", Text: toolLine(b.Name, b.Input)})
 				if m.o.Acted != nil && c.last.owner() && !strings.HasPrefix(b.Name, ToolPrefix) {
-					m.o.Acted(c.id, b.Name, AskText(b.Name, b.Input), c.last.text)
+					m.o.Acted(c.id, b.Name, AskText(b.Name, b.Input), c.order())
 				}
 			}
 		}
@@ -673,7 +718,14 @@ func (m *Manager) handle(c *conv, ev event) {
 			}
 		}
 	case "result":
-		c.partial.Reset()
+		why := c.proc.cut
+		aborted := ev.aborted(why)
+		if !aborted {
+			c.partial.Reset()
+		}
+		if !c.proc.reports && len(c.proc.unread) > 0 {
+			c.proc.unread = c.proc.unread[1:] // one result per message
+		}
 		if ev.IsError && LimitText(ev.Result) {
 			c.limitHit = true
 			c.reset = LimitReset(ev.Result)
@@ -682,7 +734,7 @@ func (m *Manager) handle(c *conv, ev event) {
 			m.moveOnLimit(c, now)
 			return
 		}
-		if ev.IsError {
+		if ev.IsError && !aborted {
 			c.note(now, m.errorNote(c, ev.Result, ev.Subtype))
 		}
 		if c.authFail {
@@ -704,32 +756,11 @@ func (m *Manager) handle(c *conv, ev event) {
 			}
 			c.chips = nil
 		}
-		c.busy = false
 		if ev.SessionID != "" && ev.SessionID != c.meta.SessionID {
 			c.meta.SessionID = ev.SessionID
 		}
 		c.saveMeta()
-		if c.wrapping {
-			// The wrap is written: the next turn opens a fresh session that reads it.
-			c.wrapping = false
-			c.stop()
-			c.meta.SessionID, c.meta.Ctx = "", 0
-			c.saveMeta()
-			c.seed, c.fresh = true, true
-			c.add(Msg{TS: now.Format(time.RFC3339), Role: "fresh", Text: "Fresh start: the " + m.o.Name + " wrapped its last session."})
-		} else if c.meta.Ctx > m.o.CtxCap {
-			c.note(now, fmt.Sprintf("Context at %dk, past the %dk cap: the %s wraps and starts fresh.", c.meta.Ctx/1000, m.o.CtxCap/1000, m.o.Name))
-			c.queue = append([]turn{{text: m.wrapText(c.meta.Ctx), surface: "core", view: "wrap", wrap: true}}, c.queue...)
-		}
-		if len(c.queue) > 0 {
-			t := c.queue[0]
-			c.queue = c.queue[1:]
-			if err := m.send(c, t); err != nil {
-				c.note(now, "butler could not continue: "+err.Error())
-			}
-			return
-		}
-		c.arm(m.o.Idle)
+		m.finish(c, now, why, aborted)
 	}
 }
 
@@ -747,6 +778,16 @@ func (m *Manager) moveOnLimit(c *conv, now time.Time) {
 	acct := orDefault(c.meta.Account, "?")
 	c.limitHit, c.authFail, c.wrapping = false, false, false
 	c.busy, c.chips = false, nil
+	// The owner messages of the cut turn, read or not, go along with it.
+	turns := append([]turn{c.last}, c.joined...)
+	c.joined = nil
+	if c.proc != nil {
+		for _, w := range c.proc.unread {
+			if !w.lead {
+				turns = append(turns, w.t)
+			}
+		}
+	}
 	c.stop()
 	if c.limited == nil {
 		c.limited = map[string]time.Time{}
@@ -756,7 +797,7 @@ func (m *Manager) moveOnLimit(c *conv, now time.Time) {
 		c.resets = map[string]time.Time{}
 	}
 	c.resets[acct], c.reset = c.reset, time.Time{}
-	if c.want != "" {
+	if c.want != "" && c.want == c.meta.Account {
 		c.queue = nil
 		c.note(now, m.o.Name+" hit the usage limit on account "+acct+": pick another account, then resend.")
 		return
@@ -765,7 +806,8 @@ func (m *Manager) moveOnLimit(c *conv, now time.Time) {
 	c.saveMeta()
 	c.seed = true
 	c.note(now, m.o.Name+" hit the usage limit on account "+acct+": moving to the next account.")
-	if err := m.send(c, c.last); err != nil {
+	c.queue = append(turns[1:], c.queue...)
+	if err := m.send(c, turns[0]); err != nil {
 		c.queue = nil
 		c.note(now, m.o.Name+" could not move: "+err.Error())
 	}
@@ -858,7 +900,7 @@ func (m *Manager) State(id string) (State, error) {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return State{Running: c.proc != nil, Busy: c.busy, Queued: len(c.queue), Account: c.meta.Account}, nil
+	return State{Running: c.proc != nil, Busy: c.busy, Queued: c.waiting(), Account: c.meta.Account}, nil
 }
 
 // Busy reports whether any conversation runs a turn.
@@ -880,7 +922,7 @@ func (m *Manager) Busy() bool {
 	return false
 }
 
-// Stop ends the conversation's process when no turn runs or waits and reports whether it is
+// Stop ends the conversation's process when no turn or background command runs or waits and reports whether it is
 // down. A running turn is never cut.
 func (m *Manager) Stop(id string) (bool, error) {
 	c, err := m.get(id)
@@ -889,7 +931,7 @@ func (m *Manager) Stop(id string) (bool, error) {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.busy || len(c.queue) > 0 {
+	if c.busy || len(c.queue) > 0 || (c.proc != nil && c.proc.tasks > 0) {
 		return false, nil
 	}
 	if c.timer != nil {
@@ -921,9 +963,14 @@ func (c *conv) arm(d time.Duration) {
 	c.timer = time.AfterFunc(d, func() {
 		c.mu.Lock()
 		defer c.mu.Unlock()
-		if c.proc == p && !c.busy {
-			c.stop()
+		if p == nil || c.proc != p || c.busy {
+			return
 		}
+		if p.tasks > 0 {
+			c.arm(d) // stopping now would kill its background commands
+			return
+		}
+		c.stop()
 	})
 }
 

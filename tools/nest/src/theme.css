@@ -1191,6 +1191,7 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
   .rl-in { display: flex; align-items: flex-end; gap: 8px; border: 1px solid var(--line); border-radius: var(--r-btn); background: var(--well); padding: 6px 6px 6px 12px; }
   .rl-in textarea { flex: 1; resize: none; background: none; border: 0; outline: 0; color: var(--fg); font: 12px / 1.5 var(--font-body); padding: 6px 0; }
   .rl-in button { font: 700 12px var(--font-head); letter-spacing: 0.06em; text-transform: uppercase; background: var(--accent); color: var(--accent-ink); border: 0; border-radius: var(--r-btn); padding: 8px 14px; cursor: pointer; }
+  .rl-in button.rl-stop { background: none; color: var(--c-f); box-shadow: inset 0 0 0 1px var(--c-f); }
   .rl-in button:disabled { opacity: 0.55; cursor: default; }
   .rl-strip { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; height: 100%; padding: 14px 0; background: none; border: 0; color: var(--sub); cursor: pointer; }
   .rl-vert { writing-mode: vertical-rl; font: 700 11px var(--font-head); letter-spacing: 0.12em; text-transform: uppercase; }

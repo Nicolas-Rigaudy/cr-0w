@@ -17,6 +17,7 @@ func TestUsageLimitMovesToNextAccount(t *testing.T) {
 	body := `#!/bin/sh
 echo '{"type":"system","subtype":"init","session_id":"S-'"$1"'","tools":[]}'
 while IFS= read -r line; do
+  case "$line" in *control_request*) continue;; esac
   printf '%s %s\n' "$1" "$line" >> "` + log + `"
   if [ "$1" = "a1" ]; then
     echo '{"type":"assistant","error":"rate_limit","message":{"model":"<synthetic>","content":[{"type":"text","text":"limit"}]}}'
@@ -125,6 +126,7 @@ func TestLimitsListTheCutAccount(t *testing.T) {
 	body := `#!/bin/sh
 echo '{"type":"system","subtype":"init","session_id":"S","tools":[]}'
 while IFS= read -r line; do
+  case "$line" in *control_request*) continue;; esac
   echo '{"type":"result","subtype":"success","is_error":true,"result":"Claude AI usage limit reached|4102444800","session_id":"S"}'
 done
 `

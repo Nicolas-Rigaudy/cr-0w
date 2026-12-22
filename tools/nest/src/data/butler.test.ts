@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { apiButler, fixtureButler } from './butler'
+import { apiButler, fixtureButler, isStop } from './butler'
 
 describe('butler clear (item_259 follow-up)', () => {
   it('posts to /clear with the CSRF header and returns the view', async () => {
@@ -66,5 +66,23 @@ describe('butler permission asks (item_253)', () => {
     const v = await api.get('main', 0)
     expect(v.asks).toEqual([])
     expect(v.messages.at(-1)?.text).toBe('Allowed: git push origin main')
+  })
+})
+
+describe('butler stop', () => {
+  it('posts to /interrupt with the CSRF header', async () => {
+    const calls: [string, RequestInit | undefined][] = []
+    const api = apiButler('/api', async (i, init) => {
+      calls.push([i, init])
+      return new Response(JSON.stringify({ conv: 'main', messages: [], busy: true, last: 3 }), { status: 200 })
+    })
+    await api.interrupt!('main')
+    expect(calls[0][0]).toBe('/api/butler/main/interrupt')
+    expect(calls[0][1]?.method).toBe('POST')
+    expect((calls[0][1]?.headers as Record<string, string>)['X-Crow']).toBe('1')
+  })
+
+  it('reads a typed /stop, and nothing else, as a stop', () => {
+    expect([' /stop ', '/STOP', '/stop it', 'stop'].map(isStop)).toEqual([true, true, false, false])
   })
 })

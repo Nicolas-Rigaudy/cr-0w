@@ -17,6 +17,7 @@ func (s *Server) routeButler(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/butler/{conv}", s.butlerGet)
 	mux.HandleFunc("POST /api/butler/{conv}/say", s.butlerSay)
 	mux.HandleFunc("POST /api/butler/{conv}/clear", s.butlerClear)
+	mux.HandleFunc("POST /api/butler/{conv}/interrupt", s.butlerInterrupt)
 	mux.HandleFunc("POST /api/butler/{conv}/permission", s.butlerPermission)
 	mux.HandleFunc("POST /api/butler/{conv}/ask/{id}", s.butlerAnswer)
 }
@@ -102,6 +103,20 @@ func (s *Server) butlerClear(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v, err := s.o.Butler.Clear(r.PathValue("conv"))
+	if err != nil {
+		fail(w, butlerStatus(err), err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, v)
+}
+
+// butlerInterrupt is POST /api/butler/{conv}/interrupt: the owner's Stop on a running reply.
+func (s *Server) butlerInterrupt(w http.ResponseWriter, r *http.Request) {
+	if s.o.Butler == nil {
+		fail(w, http.StatusNotFound, "butler disabled on this core")
+		return
+	}
+	v, err := s.o.Butler.Interrupt(r.PathValue("conv"))
 	if err != nil {
 		fail(w, butlerStatus(err), err.Error())
 		return

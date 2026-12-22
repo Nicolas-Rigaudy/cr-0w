@@ -19,6 +19,7 @@ func fake(t *testing.T, tools string) string {
 	script := `#!/bin/sh
 echo '{"type":"system","subtype":"init","session_id":"S-'"$1"'","tools":` + tools + `}'
 while IFS= read -r line; do
+  case "$line" in *control_request*) continue;; esac
   text=$(printf '%s' "$line" | sed 's/.*"content":"\([^"]*\)".*/\1/')
   case "$text" in *slow*) sleep 0.3;; esac
   echo '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"Sir"}}}'
@@ -244,6 +245,7 @@ func TestLoginFailureIsOneNoteWithTheCommand(t *testing.T) {
 	script := `#!/bin/sh
 echo '{"type":"system","subtype":"init","session_id":"S1","tools":[]}'
 while IFS= read -r line; do
+  case "$line" in *control_request*) continue;; esac
   echo '{"type":"assistant","message":{"model":"<synthetic>","content":[{"type":"text","text":"Failed to authenticate: expired"}]},"error":"authentication_failed"}'
   echo '{"type":"result","subtype":"success","is_error":true,"result":"Failed to authenticate: expired","session_id":"S1"}'
 done

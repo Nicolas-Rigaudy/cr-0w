@@ -54,6 +54,7 @@ type reply struct {
 	allow bool
 	input json.RawMessage
 	note  string
+	aside bool // the owner wrote a message instead of answering
 }
 
 // Ask is one open permission ask.
@@ -110,6 +111,9 @@ func (m *Manager) Permission(ctx context.Context, id, tool string, input json.Ra
 	answered := func(r reply) {
 		allow, out, why = r.allow, r.input, ""
 		switch {
+		case r.aside:
+			why = "The owner wrote a message instead of answering: read it first. This is no Allow and no refusal. Ask again if the call is still needed."
+			note = "Set aside, you wrote instead: " + a.Text
 		case allow && q:
 			note = "Answered: " + r.note
 		case allow:

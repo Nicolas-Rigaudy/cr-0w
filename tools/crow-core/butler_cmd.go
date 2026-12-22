@@ -114,7 +114,7 @@ func butlerManager(cfg config.Config, actionLog string) (*butler.Manager, error)
 		args := butlerArgs(claude, profile, model, mcpFile, settingsFile, persona, resume, butler.OwnerMode)
 		// glab, gh and cdx keep their config in the real home, not the profile: crow handoff
 		// and cdx status find the accounts without an `env HOME=` prefix.
-		forge := butlerRealHomeEnv(home)
+		forge := append(butlerRealHomeEnv(home), butlerShellEnv...)
 		args = append(args[:7:7], append(forge, args[7:]...)...)
 		cmd := exec.Command("env", args...)
 		cmd.Dir = cfg.Home
@@ -128,7 +128,7 @@ func butlerManager(cfg config.Config, actionLog string) (*butler.Manager, error)
 		threads = filepath.Join(notes, "Open Threads.md")
 	}
 	return butler.New(butler.Options{Dir: state, Launch: launch, Pick: butlerPick(cfg.Engine), LoginHint: hint, Gen: butlerGen, Threads: threads,
-		Mode: butler.OwnerMode, Acted: actedLog(actionLog)}), nil
+		OwnerFirst: true, Mode: butler.OwnerMode, Acted: actedLog(actionLog)}), nil
 }
 
 // actedLog records a call run on the owner's order in the core action log with the
@@ -151,6 +151,10 @@ func butlerRealHomeEnv(home string) []string {
 		"CDX_HOME=" + filepath.Join(home, ".cdx"),
 	}
 }
+
+// butlerShellEnv moves a shell command to the background after 15 s, with nothing lost, so a
+// long one never keeps the owner waiting: claude reads new messages between two calls.
+var butlerShellEnv = []string{"BASH_DEFAULT_TIMEOUT_MS=15000", "BASH_MAX_TIMEOUT_MS=15000"}
 
 // butlerLoginCmd signs an account's profile in again with the same environment the butler
 // runs under, so the login lands where the butler reads it.
