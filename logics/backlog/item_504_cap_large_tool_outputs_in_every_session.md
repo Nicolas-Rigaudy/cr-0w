@@ -1,10 +1,10 @@
 ## item_504_cap_large_tool_outputs_in_every_session - Cap large tool outputs in every session
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 95
 > Confidence: 90
-> Progress: 90%
+> Progress: 100%
 > Complexity: Medium
 > Theme: workflow
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -77,6 +77,7 @@
 
   Both answers name the same functions and thresholds. The cap stays. One pair is a small sample: compare again on a week of real sessions. Sessions: `1b670cdc-f3f4-400a-b97c-f82a95b8ea78` (off), `0e1aaebe-d8e9-48ef-b44d-b57b4683c949` (on).
 - After landing, from the main checkout: `bin/crow-ctx cap apply`, `bin/crow-ctx cap check`, `bin/crow agent-rules write`, then rebuild and restart core for the short answers. Undo the cap: `CROW_OUTPUT_CAP=30000 bin/crow-ctx cap apply`.
+- 2026-12-22, evening: on main. AC1, real dispatched runs: in the seven transcripts of the night runs so far (items 510, 521, 530, 539), the largest tool result is 7,938 characters and 52 longer outputs were saved to a file. AC2: `crow-ctx cap check` shows output 8000 on every allowed account.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |

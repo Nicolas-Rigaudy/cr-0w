@@ -1,10 +1,10 @@
 ## item_508_the_butler_reads_each_message_as_of_when_it_was_sent - The butler reads each message as of when it was sent
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 95
 > Confidence: 95
-> Progress: 90%
+> Progress: 100%
 > Complexity: Low
 > Theme: workflow
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -59,6 +59,7 @@
 # Notes
 - 2026-12-22: cause read in the code and matched to the transcript times.
 - 2026-12-22: built on branch `mission/item-508-message-timing`, not merged. AC1 to AC5 are covered by `tools/crow-core/internal/butler/asof_test.go`. AC6 is open: merge, rebuild and restart core. The line sits after the surface tag, which `bin/crow_approval.py` reads as the message prefix. Core turns carry no line.
+- 2026-12-22, evening: AC6 done. Landed at 16:44, core built at 16:45 and restarted at 16:46.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
