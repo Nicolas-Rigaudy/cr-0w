@@ -23,6 +23,37 @@ type WorkItem struct {
 	Source  WorkSource `json:"source"`
 	// Push is set on a finished run whose commits are not on its remote (item_391).
 	Push *WorkPush `json:"push,omitempty"`
+	// Land is set on a finished run of a personal project whose commits are not on main (item_499).
+	Land *WorkLand `json:"land,omitempty"`
+	// OpenMR is set on a finished run of a work project whose pushed branch has no MR yet (item_499).
+	OpenMR *WorkOpenMR `json:"open_mr,omitempty"`
+}
+
+// WorkLand is what Land on main of a finished run would do (item_499, crow-core land).
+type WorkLand struct {
+	Branch  string   `json:"branch"`
+	Main    string   `json:"main"`
+	Cwd     string   `json:"cwd,omitempty"`     // the run worktree
+	Count   int      `json:"count"`             // the run's own commits off main
+	Commits []string `json:"commits,omitempty"` // every commit that reaches main, unpushed local main commits included ("<sha> <subject>")
+	State   string   `json:"state,omitempty"`   // empty: ready; landing: a landing runs; stopped: the last landing stopped
+	Step    string   `json:"step,omitempty"`    // where a stopped landing stopped
+	Reason  string   `json:"reason,omitempty"`  // why it stopped
+}
+
+// WorkOpenMR is a pushed work branch that waits on its MR (item_499).
+type WorkOpenMR struct {
+	Branch string `json:"branch"`
+	Cwd    string `json:"cwd,omitempty"`
+}
+
+// Resolvable is true when a needs item carries an action that resolves it: a finished run
+// lands, pushes or opens its MR, a failed run retries (item_499). Other kinds are answered live.
+func (it WorkItem) Resolvable() bool {
+	if it.Kind != WorkRun || it.State != "needs" {
+		return true
+	}
+	return it.Land != nil || (it.Push != nil && it.Push.Allowed) || it.OpenMR != nil
 }
 
 // WorkPush is what a Push of a finished run's branch would send (item_391).
