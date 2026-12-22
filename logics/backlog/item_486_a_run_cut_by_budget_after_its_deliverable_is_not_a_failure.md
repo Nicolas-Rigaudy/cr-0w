@@ -43,6 +43,6 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-22T13:14:55.931225+00:00 | cdx | c9502bd20e914ab09e591a45bc79001f | budget end is not a failure | running |  |  |
+| 2026-12-22T13:33:50.669832+00:00 | cdx | c9502bd20e914ab09e591a45bc79001f | budget end is not a failure | succeeded |  |  |
 | 2026-12-22T11:45:54.249609+00:00 | cdx | b84c795517c54596a6c47b5fe4c3455f | budget end is not a failure | failed |  | limit |
 
