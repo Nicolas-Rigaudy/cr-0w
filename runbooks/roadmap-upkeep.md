@@ -11,9 +11,13 @@ line written by `sync`. A delivered milestone gets ` (delivered)` on its heading
 with `Met YYYY-MM-DD:`. A request's lane is the lane of the milestone that cites it.
 
 The doc is the registry's `release.roadmap` for the repo, else the newest `logics/roadmap/road_*.md` with
-`> Status: Active`. A pinned doc marked `Superseded` gives way to the Active one. `--roadmap PATH` overrides it.
-`crow-ready` and the autopilot gate read the same doc: open milestones in order, then parked work, then
-unplaced items, newest first.
+`> Status: Active`. A pinned doc that is missing or marked `Superseded` gives way to the Active one.
+`--roadmap PATH` overrides it.
+`crow-ready` and the autopilot gate read the same doc: projects in registry order, then inside each one open
+milestones in order, parked work, and unplaced items, newest first. A ref the roadmap names itself is placed
+there, whatever milestone its request is in. `crow-ready` names a missing pinned file in `skipped`.
+Exception: a project planned in another repo (its `release.roadmap` points outside its own checkout) gets no
+roadmap order from the gate. That doc names the other repo's refs.
 
 ## Commands
 
