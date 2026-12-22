@@ -1,5 +1,5 @@
 import { ApiError } from '../data/api'
-import type { CancelReply, LiveReply } from '../data/live'
+import type { CancelReply, LiveReply, Prompt } from '../data/live'
 import type { Mission } from '../data/types'
 import { title } from '../format'
 import type { Confirm } from './Sheet'
@@ -89,4 +89,16 @@ export function sessionRitual(o: {
       target: o.target, note: 'Tap again to confirm. Wrap first: the context is dropped. The old conversation can still be resumed.',
       ok: 'Tap again to clear', danger: true, run: o.run,
     }
+}
+
+// Cancel on a waiting question (item_546): names what was asked, then denies the prompt.
+export function cancelQuestion(p: Prompt, who: string, deny: () => void): Confirm {
+  const qs = p.questions ?? []
+  return {
+    title: 'Cancel this question?', lead: qs.length === 1 ? qs[0].question : `${who} asked ${qs.length} questions.`,
+    target: [...(qs.length === 1 ? [] : qs.map((q): [string, string] => [q.header, q.question])), ['session', who]],
+    note: 'Same as Escape in the session: it gets no answer. Back keeps the question open.',
+    ok: 'Cancel the question', back: 'Back', danger: true,
+    run: async () => { deny() },
+  }
 }

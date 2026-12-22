@@ -10,11 +10,13 @@ export const agentName = (a: Agent) => (a.kind === 'run' ? a.label || a.run_id |
 // The waiting prompt of a session, answered in place (item_358): the question dock for an
 // AskUserQuestion, Allow once / Deny for a permission. Desk and Inbox render this one component.
 // The `dk` wrapper carries the Desk prompt styles to any screen in every theme.
-export function PromptAnswer({ a, who, busy, onAnswer, onAsk }: {
+export function PromptAnswer({ a, who, busy, onAnswer, onCancel, onAsk }: {
   a: Agent
   who: string
   busy: boolean
   onAnswer: (key: 'allow' | 'deny') => void
+  // Cancel on a question, when the screen confirms it first. Default: a deny at once.
+  onCancel?: () => void
   onAsk: (answers: AskAnswer[]) => void
 }) {
   const p = promptOf(a)
@@ -24,7 +26,7 @@ export function PromptAnswer({ a, who, busy, onAnswer, onAsk }: {
     return (
       <div className="dk pa">
         <AskDock key={p.id} id={p.id} who={who} questions={p.questions!} busy={busy}
-          onSend={onAsk} onCancel={() => onAnswer('deny')} />
+          onSend={onAsk} onCancel={onCancel ?? (() => onAnswer('deny'))} />
       </div>
     )
   }

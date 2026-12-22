@@ -2,8 +2,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { feed, type Snapshot } from '../data/feed'
 import { fixtureSource } from '../data/fixtures'
-import type { LiveReply } from '../data/live'
-import { cancelMission, refused, stopMissionRun } from './missionSheets'
+import type { LiveReply, Prompt } from '../data/live'
+import { cancelMission, cancelQuestion, refused, stopMissionRun } from './missionSheets'
 import { Sheet } from './Sheet'
 
 const snapshot = async (src: ReturnType<typeof fixtureSource>): Promise<Snapshot> => {
@@ -112,5 +112,28 @@ describe('failed actions show in place (item_279)', () => {
     const main = html.indexOf('>Stop and cancel the mission</button>')
     expect(alt).toBeGreaterThan(-1)
     expect(main).toBeGreaterThan(alt)
+  })
+})
+
+describe('Cancel on an Inbox question (item_546)', () => {
+  const q = (header: string, question: string) => ({ header, question, multiSelect: false, options: [{ label: 'A', description: null }] })
+  const prompt = (...questions: ReturnType<typeof q>[]) => ({ id: 'p1', tool: 'AskUserQuestion', detail: questions[0].question, options: [{ key: 'deny', label: 'Cancel' }], questions }) as unknown as Prompt
+
+  it('names the question, offers Back, and denies only on the confirm', async () => {
+    const deny = vi.fn()
+    const c = cancelQuestion(prompt(q('Layout', 'Which footer layout?')), 'website', deny)
+    const html = renderToStaticMarkup(<Sheet c={c} onClose={() => {}} />)
+    expect(html).toContain('Which footer layout?')
+    expect(html).toContain('>Back</button>')
+    expect(html).not.toContain('>Cancel</button>')
+    expect(deny).not.toHaveBeenCalled()
+    await c.run()
+    expect(deny).toHaveBeenCalledTimes(1)
+  })
+
+  it('lists every question of a longer ask', () => {
+    const c = cancelQuestion(prompt(q('Layout', 'Which footer layout?'), q('Links', 'Which links stay?')), 'website', () => {})
+    expect(c.lead).toBe('website asked 2 questions.')
+    expect(c.target).toEqual([['Layout', 'Which footer layout?'], ['Links', 'Which links stay?'], ['session', 'website']])
   })
 })

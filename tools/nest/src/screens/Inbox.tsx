@@ -20,6 +20,7 @@ import { blocksOf, composeAnswer, docVerbs, HEAD, isHeading, ordered, quoteOf, t
 import { useDocComments, type DocComments } from '../ui/useDocComments'
 import { answerable, answerId, isAfk, isAsk, pickLead, REJECT, useAnswer, verbLabel } from '../ui/answer'
 import { useAction } from '../data/useAction'
+import { cancelQuestion } from '../ui/missionSheets'
 import { cardsOf, ready, reviewRows, summaryOf, toggle, toggleOther, useCards, type CardState } from '../ui/askCards'
 import { Sep } from '../ui/Sep'
 import { Sheet, type Confirm } from '../ui/Sheet'
@@ -353,6 +354,8 @@ function useInbox(raw: Snapshot, refresh: () => Promise<void>) {
   const prompt = {
     agent, busy: !!agent && ua.pending(promptId(agent.pid)), error: agent ? ua.error(promptId(agent.pid)) : '',
     answer: (ag: Agent, key: 'allow' | 'deny') => reply(ag, (id, detail) => act.answer(ag.pid, id, key, key === 'allow' ? detail : undefined)),
+    // Cancel on a question asks first (item_546); Deny on a permission stays one tap.
+    cancel: (ag: Agent) => { const p = promptOf(ag); if (p) setSheet(cancelQuestion(p, agentName(ag), () => prompt.answer(ag, 'deny'))) },
     ask: (ag: Agent, answers: AskAnswer[]) => reply(ag, (id) => act.ask(ag.pid, id, answers)),
   }
   // A finished run is acted on here, with the Desk actions and the same confirm sheet: land it,
@@ -859,11 +862,11 @@ function PlanOpen({ i }: { i: I }) {
 }
 
 function PromptBody({ i, why }: { i: I; why?: string }) {
-  const { agent, busy, error, answer, ask } = i.prompt
+  const { agent, busy, error, answer, cancel, ask } = i.prompt
   return (
     <>
       <div className="body">{why ?? 'Waiting on you.'}</div>
-      {agent && <PromptAnswer a={agent} who={agentName(agent)} busy={busy} onAnswer={(k) => answer(agent, k)} onAsk={(x) => ask(agent, x)} />}
+      {agent && <PromptAnswer a={agent} who={agentName(agent)} busy={busy} onAnswer={(k) => answer(agent, k)} onCancel={() => cancel(agent)} onAsk={(x) => ask(agent, x)} />}
       {(error || i.runError) && <div className="err" role="alert">{error || i.runError}</div>}
     </>
   )

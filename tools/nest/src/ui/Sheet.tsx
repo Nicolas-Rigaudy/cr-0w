@@ -14,6 +14,8 @@ export interface Confirm {
   target: Array<[string, string]>
   note: string
   ok: string
+  // Label of the way out, when the action itself is a cancel (item_546). Default: Cancel.
+  back?: string
   // Heavy action: red button. The tap that opened the sheet was the first one.
   danger?: boolean
   // item_313: an action that starts work offers an account pick. run gets the picked
@@ -90,7 +92,7 @@ export function Sheet({ c, onClose, warned = '' }: { c: Confirm; onClose: () => 
           {warning
             ? <button ref={first} type="button" className="btn p" onClick={onClose}>Close</button>
             : <>
-              <button ref={first} type="button" className="btn" onClick={onClose} disabled={busy}>Cancel</button>
+              <button ref={first} type="button" className="btn" onClick={onClose} disabled={busy}>{c.back ?? 'Cancel'}</button>
               {c.alt && <button type="button" className="btn" onClick={go(c.alt.run)} disabled={busy}>{c.alt.label}</button>}
               <button type="button" className={`btn ${c.danger ? 'xx' : 'p'}`} onClick={go(c.run)} disabled={busy} aria-busy={busy}>
                 {busy ? 'Working…' : c.ok}
