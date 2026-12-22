@@ -278,8 +278,8 @@ def session(tmp_path, monkeypatch):
         state, id = st, kid["id"]
         stamp = 0
 
-        def cdx(self, state, reason=None):
-            S.stamp += 1  # cdx moves updated_at on every write
+        def cdx(self, state, reason=None, stamp=None):
+            S.stamp = stamp or S.stamp + 1  # cdx moves updated_at on every write
             (launches / "spare@777.json").write_text(json.dumps(
                 {"pid": 777, "state": state, "reason": reason, "updated_at": f"2026-12-22T16:00:{S.stamp:02d}Z"}))
             return cc.refresh(st, proc=str(proc), env=env)["children"][kid["id"]]
@@ -295,7 +295,7 @@ def session(tmp_path, monkeypatch):
                 n["at"] = (datetime.fromisoformat(n["at"]) - timedelta(**delta)).isoformat()
 
     s = S()
-    s.attached = attached
+    s.attached, s.proc, s.env = attached, proc, env
     return s
 
 
@@ -303,7 +303,7 @@ def test_a_refreshed_timestamp_with_the_same_state_sends_nothing(session):
     for _ in range(5):
         session.cdx("waiting", "permission_prompt")
     (ev,) = session.events()
-    assert (ev["key"], ev["account"]) == (f"{session.id}:waiting", "spare")
+    assert (ev["key"], ev["account"], ev["launch_pid"]) == (f"{session.id}:waiting", "spare", 777)
 
 
 def test_idle_then_idle_prompt_is_one_state(session):
@@ -314,14 +314,71 @@ def test_idle_then_idle_prompt_is_one_state(session):
     assert [e["state"] for e in session.events()] == ["idle"]
 
 
-def test_a_session_the_owner_is_in_gets_no_idle_or_waiting_event(session):
+def test_a_session_the_owner_is_in_gets_no_idle_event(session):
     session.attached.add("crow-demo")
     session.cdx("done")
-    session.cdx("waiting", "permission_prompt")
-    session.cdx("done")
+    session.cdx("waiting", "idle_prompt")
     assert session.events() == []
     session.cdx("failed", "turn failed")  # a failure is still news
     assert [e["state"] for e in session.events()] == ["failed"]
+
+
+def test_a_permission_prompt_is_sent_while_the_owner_is_attached_or_an_ask_is_open(session):
+    session.attached.add("crow-demo")
+    ask = session.state / "asks" / "a1" / "ask.json"
+    ask.parent.mkdir(parents=True)
+    ask.write_text(json.dumps({"state": "open", "session": {"account": "spare", "pid": 777}}))
+    session.cdx("waiting", "permission_prompt")
+    assert [e["state"] for e in session.events()] == ["waiting"]
+
+
+@pytest.mark.parametrize("state", ["failed", "limit"])
+@pytest.mark.parametrize("after", ["exit", "idle_prompt"])
+def test_a_second_failure_inside_the_backoff_is_sent_at_once(session, state, after):
+    session.cdx(state, "turn failed")
+    session.cdx("working")
+    session.cdx(state, "turn failed")
+    if after == "exit":
+        (session.proc / "777").rmdir()
+        cc.refresh(session.state, proc=str(session.proc), env=session.env)
+    else:
+        session.cdx("waiting", "idle_prompt")
+    assert [e["state"] for e in session.events()][:2] == [state, state]
+
+
+def test_the_same_failure_with_the_same_timestamp_is_sent_once(session):
+    session.cdx("failed", "turn failed", stamp=5)
+    with cc._locked(session.state) as doc:  # crow-supervise moved the child; cdx still holds the old record
+        cc._set(doc["children"][session.id], "working", "retry")
+    session.cdx("failed", "turn failed", stamp=5)
+    assert len(session.events()) == 1
+    session.cdx("working")
+    session.cdx("failed", "turn failed")  # a new timestamp is a new failure
+    assert len(session.events()) == 2
+
+
+def test_two_different_blocks_are_two_events(session):
+    session.cdx("waiting", "permission_prompt")
+    session.cdx("working")
+    session.cdx("waiting", "elicitation_dialog")
+    session.cdx("waiting", "permission_prompt")  # back inside its own backoff
+    assert ["permission_prompt" in e["text"] for e in session.events()] == [True, False]
+
+
+def test_a_new_block_without_a_turn_in_between_is_sent(session):
+    session.cdx("waiting", "permission_prompt")
+    session.cdx("waiting", "elicitation_dialog")
+    assert len(session.events()) == 2
+
+
+def test_tmux_is_read_once_per_refresh(session, monkeypatch):
+    reads = []
+    monkeypatch.setattr(cc.crow_term, "tmux_sessions_by_pid", lambda: reads.append(1) or {777: "crow-demo"})
+    other = cc.add("session", "demo", "t2", "", "spare", state=session.state)
+    with cc._locked(session.state) as doc:
+        doc["children"][other["id"]]["launch_pid"] = 777
+    session.cdx("done")
+    assert len(session.events()) == 2 and len(reads) == 1
 
 
 def test_a_session_outside_tmux_is_the_owners_own_window(session, monkeypatch):
@@ -332,11 +389,11 @@ def test_a_session_outside_tmux_is_the_owners_own_window(session, monkeypatch):
 
 def test_a_held_event_goes_out_once_the_owner_leaves(session):
     session.attached.add("crow-demo")
-    session.cdx("waiting", "permission_prompt")
+    session.cdx("done")
     session.attached.clear()
-    session.cdx("waiting", "permission_prompt")
-    session.cdx("waiting", "permission_prompt")
-    assert [e["state"] for e in session.events()] == ["waiting"]
+    session.cdx("done")
+    session.cdx("done")
+    assert [e["state"] for e in session.events()] == ["idle"]
 
 
 def test_a_session_waiting_on_its_own_ask_gets_no_idle_event(session):
@@ -359,13 +416,13 @@ def test_a_flipping_state_backs_off(session):
 
     assert [flip(), flip()] == [1, 1]
     for n, (early, late) in enumerate([(9, 2), (29, 2), (59, 2), (59, 2)], start=2):
-        session.age("waiting", minutes=early)
+        session.age("waiting:permission_prompt", minutes=early)
         assert flip() == n - 1, f"notice {n} came early"
-        session.age("waiting", minutes=late)
+        session.age("waiting:permission_prompt", minutes=late)
         assert flip() == n
-    session.age("waiting", hours=3)  # a long quiet spell starts the count over
+    session.age("waiting:permission_prompt", hours=3)  # a long quiet spell starts the count over
     assert flip() == 6
-    session.age("waiting", minutes=11)
+    session.age("waiting:permission_prompt", minutes=11)
     assert flip() == 7
 
 
@@ -374,6 +431,6 @@ def test_a_backed_off_state_that_holds_is_still_announced(session):
     session.cdx("working")
     session.cdx("waiting", "permission_prompt")
     assert len(session.events()) == 1
-    session.age("waiting", minutes=11)
+    session.age("waiting:permission_prompt", minutes=11)
     session.cdx("waiting", "permission_prompt")
     assert len(session.events()) == 2

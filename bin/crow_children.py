@@ -19,6 +19,7 @@ tick drains it (`crow-children drain`). Every instruction to a child updates its
 """
 import contextlib
 import fcntl
+import functools
 import json
 import os
 import secrets
@@ -227,7 +228,18 @@ def _refresh_session(entry, proc, env):
     if state == "limit" and rec.get("reset_at"):
         entry["reset_at"] = crow_lib.cdx_reset_epoch(rec.get("reset_at"))
     why = f": {rec['reason']}" if rec.get("reason") else ""
-    return _set(entry, state, f"{state}{why} at {rec.get('updated_at') or now_iso()}")
+    event = f"{state}{why} at {rec.get('updated_at') or now_iso()}"
+    changed = _set(entry, state, event)
+    if state != "waiting":
+        entry.pop("block", None)
+        return changed
+    block, before = rec.get("reason") or "", entry.get("block")
+    entry["block"] = block
+    if not changed and before is not None and before != block:
+        # another block without a turn seen in between is a change too
+        entry.update(last_event=event, updated_at=now_iso())
+        return True
+    return changed
 
 
 # Child states the supervisor acts on (item_414): a real transition lands in child-events.jsonl,
@@ -241,31 +253,36 @@ def events_path(state=None):
 
 def emit_event(entry, state=None, what=None):
     """Append one child event line for the hub feed, keyed on the child and its state only (item_530).
-    account names the session the event describes: the feed never sends the event there."""
+    account and launch_pid name the launch the event describes: the feed never sends the event there."""
     line = {"key": f"{entry['id']}:{entry.get('state')}",
             "project": entry.get("project") or "",
             "text": f"child {entry['id']} {what or entry.get('last_event')}; task: {entry.get('task') or '-'}",
             "child": entry["id"], "state": entry.get("state"), "at": now_iso()}
     if entry.get("launch_pid") and entry.get("account"):
-        line["account"] = entry["account"]
+        line.update(account=entry["account"], launch_pid=int(entry["launch_pid"]))
     p = events_path(state)
     p.parent.mkdir(parents=True, exist_ok=True)
     with open(p, "a") as fh:
         fh.write(json.dumps(line) + "\n")
 
 
-# A state that flips back and forth (item_530): the wait after the 1st, 2nd and every later notice of
-# that state. The count starts over once the state stayed away for NOTICE_RESET.
+# A waiting or idle state that flips back and forth (item_530): the wait after the 1st, 2nd and every
+# later notice of it. The count starts over when its last notice is at least NOTICE_RESET old.
 NOTICE_STEPS = (timedelta(minutes=10), timedelta(minutes=30), timedelta(hours=1))
 NOTICE_RESET = timedelta(hours=2)
 
 
-def owner_in(pid, proc="/proc"):
+def read_tmux():
+    """(panes by pid, attached session names) of the default tmux server."""
+    return crow_term.tmux_sessions_by_pid(), crow_term.tmux_attached()
+
+
+def owner_in(pid, proc="/proc", tmux=read_tmux):
     """True when the owner has the session open: a tmux client is attached, or it runs in its own
     terminal window outside tmux (the rule of crow-runs `attached`, item_494)."""
-    panes = crow_term.tmux_sessions_by_pid()
+    panes, attached = tmux()
     name = crow_term.tmux_session_for(pid, panes, proc)
-    return name is None or name in crow_term.tmux_attached()
+    return name is None or name in attached
 
 
 def asks_owner(entry, state=None):
@@ -283,11 +300,13 @@ def asks_owner(entry, state=None):
     return False
 
 
-def notify(entry, changed, state=None, proc="/proc", now=None):
+def notify(entry, changed, state=None, proc="/proc", now=None, tmux=read_tmux):
     """Send the event of a state change once, when it is due. True when one went out.
 
-    The change is kept on the entry (`notice`) while the state backs off, the owner is in the session or
-    its own ask is open. It goes out later if the state still holds, and is dropped once the state changes."""
+    failed and limit go out at once; the same failure (reason and cdx timestamp) goes out once.
+    waiting (per reason) and idle back off, and idle also waits while the owner is in the session or its
+    own ask is open. A held change stays on the entry (`notice`): it goes out later if the state still
+    holds, and is dropped once the state changes."""
     now = now or datetime.now(UTC)
     st = entry.get("state")
     if changed:
@@ -298,16 +317,22 @@ def notify(entry, changed, state=None, proc="/proc", now=None):
     if not due or due.get("state") != st:
         entry.pop("notice", None)
         return False
-    past = entry.get("notices", {}).get(st) or {}
+    kind = f"{st}:{entry['block']}" if st == "waiting" and entry.get("block") else st
+    past = entry.get("notices", {}).get(kind) or {}
     last, n = _parse(past.get("at")), past.get("n", 0)
-    if last and now - last < NOTICE_STEPS[min(n, len(NOTICE_STEPS)) - 1]:
+    if st in ("waiting", "idle"):
+        if last and now - last < NOTICE_STEPS[min(n, len(NOTICE_STEPS)) - 1]:
+            return False
+    elif past.get("what") and past["what"] == due.get("what"):
+        del entry["notice"]
         return False
-    if st in ("waiting", "idle") and entry.get("launch_pid") and (
-            owner_in(entry["launch_pid"], proc) or asks_owner(entry, state)):
+    if st == "idle" and entry.get("launch_pid") and (
+            owner_in(entry["launch_pid"], proc, tmux) or asks_owner(entry, state)):
         return False
     if last and now - last >= NOTICE_RESET:
         n = 0
-    entry.setdefault("notices", {})[st] = {"at": now.isoformat(timespec="seconds"), "n": n + 1}
+    entry.setdefault("notices", {})[kind] = {"at": now.isoformat(timespec="seconds"), "n": n + 1,
+                                             "what": due.get("what")}
     del entry["notice"]
     emit_event(entry, state, due.get("what"))
     return True
@@ -316,6 +341,7 @@ def notify(entry, changed, state=None, proc="/proc", now=None):
 def refresh(state=None, proc="/proc", env=None):
     """Update every live child's state and drop finished ones older than KEEP_DAYS. Returns the document."""
     cutoff = datetime.now(UTC) - timedelta(days=KEEP_DAYS)
+    tmux = functools.cache(read_tmux)  # one read per refresh, only when a child needs it
     with _locked(state) as doc:
         kids = doc["children"]
         live_runs = [c for c in kids.values() if c.get("live") and c.get("kind") == "run"]
@@ -327,7 +353,7 @@ def refresh(state=None, proc="/proc", env=None):
             if c.get("kind") == "run" and rows is not None:
                 _refresh_run(c, rows, stopped)
             elif c.get("kind") == "session":
-                notify(c, _refresh_session(c, proc, env), state, proc)
+                notify(c, _refresh_session(c, proc, env), state, proc, tmux=tmux)
         for cid in [k for k, c in kids.items() if not c.get("live") and (_parse(c.get("updated_at")) or cutoff) < cutoff]:
             del kids[cid]
         out = json.loads(json.dumps(doc))
