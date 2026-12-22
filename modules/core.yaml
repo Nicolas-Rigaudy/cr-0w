@@ -76,6 +76,7 @@ scripts:
   - crow_term.py
   - crow-update
   - crow-usage
+  - crow-item-cost
   - crow_vault.py
 skills: [wrap]
 hub_skills: [brief]

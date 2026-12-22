@@ -16,6 +16,13 @@ Measure where hub tokens and money go, and re-measure after a change with the sa
 - `bin/crow-cost-audit --days N [--json] [--hub PATH]` runs the method below: dedup, context buckets by model, per project, per skill class, and the first-turn context of interactive hub sessions (`start_context`). Use it for the baseline and the re-measure (same `--days`). The tracked figure is context read per turn (`per_turn`, `k per turn` in the first line): it stays comparable when the amount of work changes. The Friday rollup records it weekly (baseline 84k, 2026-12-08). `--top N` (default 15) lists the costliest sessions with turns, peak and average context and the cost at 50k+; a peak near 116k means the session lived on through auto-compaction.
 - `bin/crow-usage` `by_model` gives each model its own turns (a multi-model session no longer lands on its first model); `tests/test_crow_usage_by_model.py` recounts a transcript.
 
+## Cost per landed item, dollars per quota point (item_522)
+- `crow item-cost [items] --days N`: one row per item whose doc turned Done on main: build, repair, review and driver dollars at list price, plus the session spend that belongs to no single item.
+- `crow item-cost quota --days N`: per account, account spend during run windows over the drop of `h5` and `wk` in `limit-samples.jsonl`, with the sample count.
+- `crow item-cost log`: appends the missing rows to `<state>/item-costs.jsonl` (last row of an item wins) and refreshes `<state>/quota-points.json`. `crow item-cost install` runs it daily. Backfill: `crow item-cost log --days 14`.
+- The driver share is attributed by the item numbers a turn names. It is an estimate: a turn on an item nobody names lands in the unassigned sum. `inline` marks an item with no build run, whose driver share includes the build.
+- An item worked on more than 14 days before it lands loses the older part.
+
 ## Method
 1. Read assistant events from the transcripts of the window. Deduplicate on `(message.id, requestId)`: one API call is written as several lines and counting every line inflates cost about 2x.
 2. Context size of a turn = `input_tokens + cache_read_input_tokens + cache_creation_input_tokens`.
