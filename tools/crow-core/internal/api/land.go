@@ -129,11 +129,7 @@ func markLanding(items []contract.WorkItem, running map[string]land.Progress) {
 		if l.Count == 1 {
 			n = "1 commit"
 		}
-		why := fmt.Sprintf("Landing %s from %s on %s", n, l.Branch, l.Main)
-		if p.Step != "" {
-			why += ": " + p.Step
-		}
-		return why
+		return fmt.Sprintf("Landing %s from %s on %s", n, l.Branch, l.Main) // the step stands next to the clock
 	}
 	for i := range items {
 		it := &items[i]
