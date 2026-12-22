@@ -2075,6 +2075,27 @@ def bare_label_warning(a):
     return f'crow: warning: label "{a.label}" says nothing about the run; add --end-state "what done looks like" (the Desk row shows it)'
 
 
+ITEM_LABEL = re.compile(r"^item[-_ ]?(\d+)\b", re.I)
+
+
+def item_label(label, logics, root):
+    """The item's title for a run named after its number ("item-509-finish"): the Desk row must
+    say what is built. Any other label, or an item without a readable title, stays as given."""
+    m = ITEM_LABEL.match(label or "")
+    if not m:
+        return label
+    n = re.match(r"item_(\d+)", logics or "")
+    for f in sorted(Path(root, "logics", "backlog").glob(f"item_{(n or m).group(1)}_*.md")):
+        try:
+            head = f.read_text(encoding="utf-8").split("\n", 1)[0]
+        except (OSError, UnicodeDecodeError):
+            continue
+        title = head.partition(" - ")[2].strip()
+        if title:
+            return title if len(title) <= 70 else title[:70].rsplit(" ", 1)[0] + "…"
+    return label
+
+
 def dispatch(a):
     use_kind(a)
     if warn := bare_label_warning(a):
@@ -2084,6 +2105,7 @@ def dispatch(a):
     if a.continue_run and parent_run(a.continue_run).get("isolated"):
         a.isolate = True  # cdx continues an isolated run only inside its sandbox, read-only for a review
     p = project(a.project)
+    a.label = item_label(a.label, a.logics, p["path"])
     if crow_lib.project_layout(p) == "folder" and (a.cwd or a.isolate):
         sys.exit(f"crow: {p['name']} is a folder project (no git): it runs in {p['path']} itself, "
                  "without --cwd or --isolate")

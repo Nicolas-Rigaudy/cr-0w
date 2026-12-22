@@ -33,3 +33,24 @@ def test_bare_label_without_end_state_warns(cr, label):
                                args("lane-d2", logics="item_452"), args("item-452-run-rows")])
 def test_named_run_does_not_warn(cr, a):
     assert cr.bare_label_warning(a) == ""
+
+
+@pytest.mark.parametrize("label,logics,want", [
+    ("item-509-finish", "item_509", "Land works on a finished run"),
+    ("item-509-finish", None, "Land works on a finished run"),
+    ("item-7-x", "item_7", "item-7-x"),  # no such item
+    ("desk detail header", "item_509", "desk detail header"),
+])
+def test_a_run_named_after_its_item_number_takes_the_item_title(cr, tmp_path, label, logics, want):
+    d = tmp_path / "logics" / "backlog"
+    d.mkdir(parents=True)
+    (d / "item_509_land.md").write_text("## item_509_land - Land works on a finished run\n> Status: Ready\n")
+    assert cr.item_label(label, logics, tmp_path) == want
+
+
+def test_a_long_item_title_is_cut_at_a_word(cr, tmp_path):
+    d = tmp_path / "logics" / "backlog"
+    d.mkdir(parents=True)
+    (d / "item_5_x.md").write_text("## item_5_x - " + "word " * 30)
+    got = cr.item_label("item-5", None, tmp_path)
+    assert len(got) <= 71 and got.endswith("word…")
