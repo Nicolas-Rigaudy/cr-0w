@@ -268,6 +268,88 @@
    "tokens": 12000,
    "commits": 0,
    "runs": 1
+  },
+  {
+   "id": "s-web",
+   "cwd": "/src/website",
+   "day": "2026-11-09",
+   "project": "website",
+   "account": "main",
+   "kind": "interactive",
+   "title": "footer links",
+   "model": "opus",
+   "state": "needs",
+   "spans": [
+    {
+     "state": "working",
+     "start": "2026-11-09T14:00:00+01:00",
+     "end": "2026-11-09T15:58:00+01:00"
+    },
+    {
+     "state": "waiting",
+     "start": "2026-11-09T15:58:00+01:00",
+     "end": "2026-11-09T16:10:00+01:00"
+    }
+   ],
+   "keys": [
+    "s-web"
+   ],
+   "active_s": 7080,
+   "wait_s": 720,
+   "cost_usd": 1.4,
+   "tokens": 204000,
+   "commits": 0,
+   "runs": 1,
+   "activity": [
+    {
+     "start": "2026-11-09T14:00:00+01:00",
+     "tokens": 9000
+    },
+    {
+     "start": "2026-11-09T14:10:00+01:00",
+     "tokens": 14000
+    },
+    {
+     "start": "2026-11-09T14:20:00+01:00",
+     "tokens": 12000
+    },
+    {
+     "start": "2026-11-09T14:30:00+01:00",
+     "tokens": 21000
+    },
+    {
+     "start": "2026-11-09T14:40:00+01:00",
+     "tokens": 26000
+    },
+    {
+     "start": "2026-11-09T14:50:00+01:00",
+     "tokens": 17000
+    },
+    {
+     "start": "2026-11-09T15:00:00+01:00",
+     "tokens": 24000
+    },
+    {
+     "start": "2026-11-09T15:10:00+01:00",
+     "tokens": 28000
+    },
+    {
+     "start": "2026-11-09T15:20:00+01:00",
+     "tokens": 19000
+    },
+    {
+     "start": "2026-11-09T15:30:00+01:00",
+     "tokens": 11000
+    },
+    {
+     "start": "2026-11-09T15:40:00+01:00",
+     "tokens": 16000
+    },
+    {
+     "start": "2026-11-09T15:50:00+01:00",
+     "tokens": 7000
+    }
+   ]
   }
  ],
  "queue": [
@@ -350,15 +432,26 @@
    "tokens": 330000
   },
   {
-   "by": "kind",
-   "name": "interactive",
-   "lanes": 3,
-   "active_s": 24000,
-   "wait_s": 1800,
+   "by": "project",
+   "name": "website",
+   "lanes": 1,
+   "active_s": 7080,
+   "wait_s": 720,
    "stuck": 0,
    "failed": 0,
-   "cost_usd": 13.6,
-   "tokens": 990000
+   "cost_usd": 1.4,
+   "tokens": 204000
+  },
+  {
+   "by": "kind",
+   "name": "interactive",
+   "lanes": 4,
+   "active_s": 31080,
+   "wait_s": 2520,
+   "stuck": 0,
+   "failed": 0,
+   "cost_usd": 15.0,
+   "tokens": 1194000
   },
   {
    "by": "kind",

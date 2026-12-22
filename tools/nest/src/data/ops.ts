@@ -24,7 +24,10 @@ export interface OpsLane {
   cwd?: string
   // Last signal of the lane's runs (item_457); older cores omit it.
   signal?: RunSignal
+  // Tokens per 10-minute bucket that had any, oldest first (item_503); older cores omit it.
+  activity?: OpsBar[]
 }
+export interface OpsBar { start: string; tokens: number }
 // A line a run wrote with crow-signal (item_457). Signals live on the run, never in the Inbox.
 export interface RunSignal { run: string; index: number; level: string; text: string; at: string; open: boolean }
 export interface OpsQueued {
@@ -46,7 +49,7 @@ export function cleanOps(d: Ops): Ops {
   return {
     ...d,
     days: (d.days ?? []).filter((x) => readable(`${x}T12:00:00Z`)),
-    lanes: (d.lanes ?? []).map((l) => ({ ...l, spans: (l.spans ?? []).filter((s) => readable(s.start) && readable(s.end)) })),
+    lanes: (d.lanes ?? []).map((l) => ({ ...l, spans: (l.spans ?? []).filter((s) => readable(s.start) && readable(s.end)), activity: l.activity?.filter((b) => readable(b.start)) })),
     queue: (d.queue ?? []).map((q) => ({
       ...q,
       next: readable(q.next) ? q.next : undefined,

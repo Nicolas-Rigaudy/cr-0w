@@ -12,6 +12,9 @@ export interface Agent {
   account: string
   project: string
   cwd: string
+  branch?: string | null
+  // Size of the last turn's context (item_503).
+  context_tokens?: number | null
   session_id?: string | null
   run_id?: string | null
   label?: string | null
