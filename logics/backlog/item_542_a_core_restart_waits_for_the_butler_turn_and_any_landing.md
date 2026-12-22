@@ -1,10 +1,10 @@
 ## item_542_a_core_restart_waits_for_the_butler_turn_and_any_landing - A core restart waits for the butler turn and any landing
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 90%
 > Confidence: 80%
-> Progress: 80%
+> Progress: 100%
 > Complexity: Medium
 > Theme: butler
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -33,8 +33,8 @@
 - AC3: Restart now names the work it cuts.
 
 # AC Traceability
-- AC1 -> this item. Proof: `TestRestartWaitsForTheLanding`; live check left.
-- AC2 -> this item. Proof: `TestRestartWaitsForTheButlerTurn`, `TestHoldWaitsForTheTurn`; live check left.
+- AC1 -> this item. Proof: `TestRestartWaitsForTheLanding`. Live 2026-12-22: asked 23:23:22 during a landing, core restarted 23:29:21, after it landed.
+- AC2 -> this item. Proof: `TestRestartWaitsForTheButlerTurn`, `TestHoldWaitsForTheTurn`. Live 2026-12-22 23:48: the butler asked for the restart, its reply finished, core kept running and waited for a landing. A restart asked by hand at 23:43 also waited for a reply.
 - AC3 -> this item. Proof: `TestRestartNowNamesWhatItCuts`, `TestRestartCommand`.
 
 # Decision framing
@@ -63,4 +63,3 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-22T21:55:41.477246+00:00 | cdx | d9f2c11392174ea4876c1fd8229967c8 | night-542 | succeeded |  |  |
-

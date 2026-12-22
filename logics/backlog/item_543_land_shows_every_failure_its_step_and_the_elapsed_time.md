@@ -1,10 +1,10 @@
 ## item_543_land_shows_every_failure_its_step_and_the_elapsed_time - Land shows every failure, its step and the elapsed time
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 90%
 > Confidence: 80%
-> Progress: 90%
+> Progress: 100%
 > Complexity: Low
 > Theme: butler
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -37,7 +37,7 @@
 
 # AC Traceability
 - AC1 -> this item. Proof: test.
-- AC2 -> this item. Proof: screenshot.
+- AC2 -> this item. Proof: the live Desk on 2026-12-22 23:50 during a landing read `check · 6:13`, then `check · 6:15` two seconds later.
 - AC3 -> this item. Proof: test.
 - AC4 -> this item. Proof: test.
 
@@ -73,4 +73,3 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-22T22:16:05.986275+00:00 | cdx | bdf67b6da9b04d8980ab1e32262f543c | night-543 | succeeded |  |  |
-
