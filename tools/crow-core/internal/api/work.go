@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"crow-core/internal/land"
 	"os"
 	"slices"
 	"strconv"
@@ -63,6 +64,7 @@ func (s *Server) work() (Section, error) {
 	in.Asking, in.Parent, in.Signals = s.openAsks(), procParent, s.runSignals()
 	items := s.closed.track(work.Build(in), in.Now, in.Dispatch != nil && !slices.ContainsFunc(stale, func(e string) bool { return strings.HasPrefix(e, "dispatch:") }))
 	work.Settle(items)
+	markLanding(items, land.Landing())
 	s.withSubs(items, in.Missions)
 	sec := Section{Section: WorkSection, Data: items, UpdatedAt: updated, Version: hash(items)}
 	if len(stale) > 0 {

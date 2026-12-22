@@ -156,7 +156,8 @@ func short(s string) string {
 	return s
 }
 
-func (s Store) record(o Outcome) error {
+// Record appends one landing outcome to the log.
+func (s Store) Record(o Outcome) error {
 	fileMu.Lock()
 	defer fileMu.Unlock()
 	if err := os.MkdirAll(filepath.Dir(s.Log), 0o755); err != nil {
@@ -261,14 +262,98 @@ func Tick(st Store, d Deps) (Report, error) {
 			if _, done := tried[r.RunID]; done {
 				continue
 			}
+			if !TryStart(r.Project, r.RunID) { // the owner's tap is landing this project now
+				continue
+			}
 			o := Land(r, p, d)
-			if err := st.record(o); err != nil {
+			Finish(r.Project)
+			if err := st.Record(o); err != nil {
 				return rep, err
 			}
 			rep.Outcomes = append(rep.Outcomes, o)
 		}
 	}
 	return rep, nil
+}
+
+// One landing per project at a time, shared by the tick and the owner's tap.
+var running = struct {
+	sync.Mutex
+	byProject map[string]string
+}{byProject: map[string]string{}}
+
+// TryStart claims the project for one landing; false when another one runs.
+func TryStart(project, runID string) bool {
+	running.Lock()
+	defer running.Unlock()
+	if _, busy := running.byProject[project]; busy {
+		return false
+	}
+	running.byProject[project] = runID
+	return true
+}
+
+// Finish releases the project claimed by TryStart.
+func Finish(project string) {
+	running.Lock()
+	defer running.Unlock()
+	delete(running.byProject, project)
+}
+
+// Landing is the set of run ids being landed now.
+func Landing() map[string]bool {
+	running.Lock()
+	defer running.Unlock()
+	out := map[string]bool{}
+	for _, id := range running.byProject {
+		out[id] = true
+	}
+	return out
+}
+
+// Refusals of a landing asked by the owner.
+var (
+	ErrUnknown = errors.New("no finished run with that id")
+	ErrScope   = errors.New("only a personal project is landed")
+	ErrNothing = errors.New("nothing to land")
+	ErrBusy    = errors.New("a landing already runs for this project")
+)
+
+// Find resolves a finished run and its project for a landing the owner asked for. Unlike the
+// tick, it takes any finished run of a personal project, whatever its label, flag or past try.
+func Find(d Deps, runID string) (Run, Project, error) {
+	runs, err := d.Finished()
+	if err != nil {
+		return Run{}, Project{}, err
+	}
+	var r Run
+	found := false
+	for _, x := range runs {
+		if x.RunID == runID {
+			r, found = x, true
+			break
+		}
+	}
+	if !found {
+		return Run{}, Project{}, ErrUnknown
+	}
+	projects, err := d.Projects()
+	if err != nil {
+		return r, Project{}, err
+	}
+	var p Project
+	for _, x := range projects {
+		if x.Name == r.Project {
+			p = x
+		}
+	}
+	if p.Scope != "personal" {
+		return r, p, ErrScope
+	}
+	if r.Unlanded == 0 && r.Unpushed == 0 {
+		return r, p, ErrNothing
+	}
+	return r, p, nil
 }
 
 type lander struct {

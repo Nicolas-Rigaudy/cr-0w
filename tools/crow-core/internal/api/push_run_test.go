@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"crow-core/internal/land"
 )
 
 // runPushServer serves one finished run of project (scope) on branch in a temp repo whose
@@ -47,8 +49,8 @@ func runPushServer(t *testing.T, scope, branch string) (*Server, string, string)
 // AC3, AC4: Push sends the run's branch to its remote and logs it; a work repo's main is
 // refused and nothing reaches the remote.
 func TestPushRun(t *testing.T) {
-	t.Run("personal branch pushes", func(t *testing.T) {
-		s, repo, bare := runPushServer(t, "personal", "item-7")
+	t.Run("work branch pushes", func(t *testing.T) {
+		s, repo, bare := runPushServer(t, "work", "item-7")
 		w := do(t, s, post("/api/dispatch/c0de0001/push", ""))
 		if w.Code != 200 {
 			t.Fatalf("status %d: %s", w.Code, w.Body)
@@ -61,19 +63,19 @@ func TestPushRun(t *testing.T) {
 			t.Errorf("log = %+v", ev)
 		}
 	})
-	t.Run("personal main pushes", func(t *testing.T) {
-		s, repo, bare := runPushServer(t, "personal", "main")
-		if w := do(t, s, post("/api/dispatch/c0de0001/push", "")); w.Code != 200 {
-			t.Fatalf("status %d: %s", w.Code, w.Body)
+	t.Run("personal run lands instead", func(t *testing.T) { // item_499: one ask, Land on main
+		s, repo, bare := runPushServer(t, "personal", "item-7")
+		if w := do(t, s, post("/api/dispatch/c0de0001/push", "")); w.Code != 409 {
+			t.Fatalf("status %d, want 409: %s", w.Code, w.Body)
 		}
-		if gitT(t, bare, "rev-parse", "main") != gitT(t, repo, "rev-parse", "main") {
-			t.Error("main not pushed")
+		if _, err := land.Git(bare, "rev-parse", "--verify", "-q", "item-7"); err == nil {
+			t.Errorf("item-7 reached the remote from %s", repo)
 		}
 	})
 	t.Run("work main is refused", func(t *testing.T) {
 		s, repo, bare := runPushServer(t, "work", "main")
 		w := do(t, s, post("/api/dispatch/c0de0001/push", ""))
-		if w.Code != 403 || !strings.Contains(w.Body.String(), "the push needs an MR branch") {
+		if w.Code != 409 || !strings.Contains(w.Body.String(), "nothing to push") {
 			t.Fatalf("status %d: %s", w.Code, w.Body)
 		}
 		if gitT(t, bare, "rev-parse", "main") == gitT(t, repo, "rev-parse", "main") {
@@ -84,7 +86,7 @@ func TestPushRun(t *testing.T) {
 		}
 	})
 	t.Run("unknown run", func(t *testing.T) {
-		s, _, _ := runPushServer(t, "personal", "item-7")
+		s, _, _ := runPushServer(t, "work", "item-7")
 		if w := do(t, s, post("/api/dispatch/nope/push", "")); w.Code != 404 {
 			t.Errorf("status %d, want 404", w.Code)
 		}

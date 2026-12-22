@@ -576,17 +576,25 @@ func shipping(d map[string]any) string {
 		}
 		return fmt.Sprintf("%d commits", int(n))
 	}
-	if n, _ := d["unpushed"].(float64); n > 0 {
+	unpushed, _ := d["unpushed"].(float64)
+	unlanded, _ := d["unlanded"].(float64)
+	if unpushed == 0 && unlanded == 0 {
+		return ""
+	}
+	branch := str(d, "branch")
+	// The notice names the button Desk shows for the run (item_499): a personal run lands, a
+	// work run is pushed, then gets an MR.
+	if str(d, "scope") == "personal" {
+		k := "unlanded"
+		if unpushed > unlanded {
+			k = "unpushed"
+		}
+		return ", ready to land: " + count(k) + " on " + branch + ": Land on main or Keep on branch in Desk"
+	}
+	if unpushed > 0 {
 		return ", " + count("unpushed") + " not pushed: Push or Keep local in Desk"
 	}
-	if n, _ := d["unlanded"].(float64); n > 0 {
-		main := str(d, "main")
-		if main == "" {
-			main = "main"
-		}
-		return ", " + count("unlanded") + " on " + str(d, "branch") + ", not on " + main
-	}
-	return ""
+	return ", " + count("unlanded") + " pushed on " + branch + ", no MR yet: Open MR in Desk"
 }
 
 // fromRun maps a crow-runs event to a hub event. run.running (dispatch), run.stuck (after

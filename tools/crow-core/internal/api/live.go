@@ -144,6 +144,7 @@ func (s *Server) routeLive(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/dispatch/{run}/retry", s.retryRun)
 	mux.HandleFunc("POST /api/dispatch/{run}/dismiss", s.dismissRun)
 	mux.HandleFunc("POST /api/dispatch/{run}/push", s.pushRun)
+	mux.HandleFunc("POST /api/dispatch/{run}/land", s.landRun)
 	mux.HandleFunc("POST /api/today/{id}/done", s.mail("done"))
 	mux.HandleFunc("POST /api/today/{id}/snooze", s.mail("snooze"))
 	mux.HandleFunc("GET /api/today/{id}/thread", s.mailThread)
