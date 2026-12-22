@@ -48,14 +48,14 @@ var briefSections = []string{"inbox", "missions", "runs", "sessions", "dispatch"
 
 func mcpTools() []mcpTool {
 	return []mcpTool{
-		{Name: "brief", Description: "Read one section of the live crow state, as Nest shows it. inbox: what waits on the owner; work: the work feed, every session, run, mission and MR with its state and why (failed rows are what turns Nest red); missions and runs: core missions (a linked mission reads its real state in feed_state); sessions: live Claude sessions; dispatch: background runs; today: mail and calendar; mrs and checks: forge state; projects: the registry.",
-			InputSchema: obj([]string{"section"}, map[string]any{"section": map[string]any{"type": "string", "enum": briefSections}}),
+		{Name: "brief", Description: "Read one section of the live crow state, as Nest shows it. inbox: what waits on the owner; work: the work feed, every session, run, mission and MR with its state and why (failed rows are what turns Nest red); missions and runs: core missions (a linked mission reads its real state in feed_state); sessions: live Claude sessions; dispatch: background runs; today: mail and calendar; mrs and checks: forge state; projects: the registry. Short by default, what needs a look first.",
+			InputSchema: obj([]string{"section"}, readArgs(map[string]any{"section": map[string]any{"type": "string", "enum": briefSections}})),
 			call: func(c *coreClient, in map[string]any) (string, error) {
-				return c.get("/api/state/" + url.PathEscape(arg(in, "section")))
+				return readSection(c, arg(in, "section"), in)
 			}},
-		{Name: "usage", Description: "Quota used and left per account (5h and week windows). A limits row with in_policy false (policy never, or not in the account policy) is off limits: its figures are for watching only. Never suggest, offer or pick that account.",
-			InputSchema: obj(nil, map[string]any{}),
-			call:        func(c *coreClient, in map[string]any) (string, error) { return c.get("/api/state/usage") }},
+		{Name: "usage", Description: "Quota used and left per account (5h and week windows). A limits row with in_policy false (policy never, or not in the account policy) is off limits: its figures are for watching only. Never suggest, offer or pick that account. Short by default: limits and the totals of today, week and month.",
+			InputSchema: obj(nil, readArgs(map[string]any{})),
+			call:        func(c *coreClient, in map[string]any) (string, error) { return readSection(c, "usage", in) }},
 		{Name: "mission_get", Description: "One mission with its runs, gates, inbox rows and last report.",
 			InputSchema: obj([]string{"mission_id"}, map[string]any{"mission_id": strProp("mission id, e.g. 20261118-review-api-412")}),
 			call: func(c *coreClient, in map[string]any) (string, error) {
@@ -129,9 +129,9 @@ func mcpTools() []mcpTool {
 				}
 				return c.post("/api/dispatch", body)
 			}},
-		{Name: "children", Description: "The live children of every chat from the shared registry: sessions and runs opened from a terminal, the hub or the supervisor, with project, task, end state, state and last event. The supervisor watches them; read this when the owner asks about them.",
-			InputSchema: obj(nil, map[string]any{}),
-			call:        func(c *coreClient, in map[string]any) (string, error) { return c.get("/api/state/children") }},
+		{Name: "children", Description: "The live children of every chat from the shared registry: sessions and runs opened from a terminal, the hub or the supervisor, with project, task, end state, state and last event. The supervisor watches them; read this when the owner asks about them. Short by default: live ones first, then the last finished.",
+			InputSchema: obj(nil, readArgs(map[string]any{})),
+			call:        func(c *coreClient, in map[string]any) (string, error) { return readSection(c, "children", in) }},
 		{Name: "child_send", Description: "Message a live child (id from children) when the owner asks you to. The child reads it as an agent message from butler: it carries no owner approval (push, merge, mail stay with the owner).",
 			InputSchema: obj([]string{"id", "text"}, map[string]any{"id": strProp("child id, e.g. h-20261210-101500-ab12"), "text": strProp("the message")}),
 			call: func(c *coreClient, in map[string]any) (string, error) {
@@ -241,29 +241,44 @@ func (c *coreClient) do(method, path string, body []byte) (string, error) {
 }
 
 func (c *coreClient) doWith(h *http.Client, method, path string, body []byte) (string, error) {
-	req, err := http.NewRequest(method, "http://core"+path, bytes.NewReader(body))
+	b, err := c.fetch(h, method, path, body)
 	if err != nil {
 		return "", err
+	}
+	return cut(b), nil
+}
+
+// getAll is get without the cut, for a caller that picks what to keep.
+func (c *coreClient) getAll(path string) ([]byte, error) { return c.fetch(c.http, "GET", path, nil) }
+
+func cut(b []byte) string {
+	if len(b) > mcpMax {
+		return string(b[:mcpMax]) + "\n[cut: result over 24 KB]"
+	}
+	return string(b)
+}
+
+func (c *coreClient) fetch(h *http.Client, method, path string, body []byte) ([]byte, error) {
+	req, err := http.NewRequest(method, "http://core"+path, bytes.NewReader(body))
+	if err != nil {
+		return nil, err
 	}
 	req.Header.Set("X-Crow", "1")
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := h.Do(req)
 	if err != nil {
-		return "", fmt.Errorf("core unreachable: %w", err)
+		return nil, fmt.Errorf("core unreachable: %w", err)
 	}
 	defer resp.Body.Close()
 	b, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
 	if resp.StatusCode >= 300 {
 		var e struct{ Error string }
 		if json.Unmarshal(b, &e) == nil && e.Error != "" {
-			return "", fmt.Errorf("%s", e.Error)
+			return nil, fmt.Errorf("%s", e.Error)
 		}
-		return "", fmt.Errorf("core: %s", resp.Status)
+		return nil, fmt.Errorf("core: %s", resp.Status)
 	}
-	if len(b) > mcpMax {
-		return string(b[:mcpMax]) + "\n[cut: result over 24 KB]", nil
-	}
-	return string(b), nil
+	return b, nil
 }
 
 type rpcReq struct {
