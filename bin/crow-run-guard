@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""crow-run-guard: PreToolUse hook of a background run in bypass mode (item_448).
+"""crow-run-guard: hooks of a background run. PreToolUse in bypass mode (item_448), PostToolUse of a mission run.
 
   crow-run-guard [--write-root DIR ...] [--rm-root DIR ...]     reads the hook event on stdin
+  crow-run-guard --steer MISSION_DIR                            PostToolUse: shows the unread owner notes once
 
 A run does its usual work alone. This hook denies the shared risky list (share/risky-actions.json,
 crow_risky): push, merge, forge and HTTP writes, mail, Teams, Jira, infra, destructive git, MCP writes,
@@ -10,8 +11,11 @@ and removals outside the rm roots (the worktree and its write folders). A local 
 personal-scope repo stays allowed: runs land their own work on main there. A raw cdx launch
 is denied: child work goes through `crow dispatch` (crow_cdx_launch, item_432). It prints nothing otherwise.
 The run's settings also carry the list as deny rules; this hook catches the forms a prefix rule misses.
+With --steer it prints the unread lines of MISSION_DIR/steer.jsonl as additional context and marks them read
+(item_495). Core shows and marks the same files at each round (tools/crow-core/internal/brief/steer.go).
 """
 import argparse
+import fcntl
 import json
 import os
 import re
@@ -46,11 +50,54 @@ def decide(event, write_roots, rm_roots, projects=None):
                     f"report, raise a signal if the owner must act, and go on (crow-run-guard).")
 
 
+def steer_notes(mission_dir):
+    """The unread owner notes of a mission folder as text, marked read; empty when there are none."""
+    notes, seen = os.path.join(mission_dir, "steer.jsonl"), os.path.join(mission_dir, "steer.read")
+    if not os.path.exists(notes):
+        return ""
+    with open(os.path.join(mission_dir, "steer.lock"), "a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:  # core or a parallel tool call shows them; the next call looks again
+            return ""
+        try:
+            with open(seen) as f:
+                read = int(f.read())
+        except (FileNotFoundError, ValueError):
+            read = 0
+        with open(notes, encoding="utf-8") as f:
+            lines = f.read().split("\n")[:-1]  # text after the last newline is a line still being written
+        out = []
+        for line in lines[read:]:
+            try:
+                n = json.loads(line)
+                out.append(f"- {n['at']} {n['text']}")
+            except (ValueError, KeyError, TypeError):
+                out.append(f"- {line}")
+        if not out:
+            return ""
+        tmp = os.path.join(mission_dir, ".steer.read.tmp")
+        with open(tmp, "w") as f:
+            f.write(f"{len(lines)}\n")
+        os.replace(tmp, seen)
+    return "Owner steer: the owner left these notes for this mission. Follow them from now on.\n" + "\n".join(out)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="crow-run-guard")
     ap.add_argument("--write-root", action="append", default=[])
     ap.add_argument("--rm-root", action="append", default=[])
+    ap.add_argument("--steer", metavar="MISSION_DIR")
     a = ap.parse_args(argv)
+    if a.steer:
+        try:
+            text = steer_notes(a.steer)
+        except OSError as e:
+            print(f"crow-run-guard: steer: {e}", file=sys.stderr)
+            return
+        if text:
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": text}}))
+        return
     try:
         event = json.load(sys.stdin)
     except ValueError:

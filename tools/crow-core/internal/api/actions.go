@@ -67,6 +67,7 @@ func (s *Server) routeActions(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/missions/{id}/reply", s.reply)
 	mux.HandleFunc("POST /api/missions/{id}/stop", s.stop)
 	mux.HandleFunc("POST /api/missions/{id}/note", s.note)
+	mux.HandleFunc("POST /api/missions/{id}/steer", s.steer)
 	mux.HandleFunc("POST /api/missions/{id}/cancel", s.cancel)
 	mux.HandleFunc("POST /api/missions/{id}/move", s.move)
 	mux.HandleFunc("POST /api/missions/{id}/next", s.next)
@@ -289,6 +290,21 @@ func (s *Server) note(w http.ResponseWriter, r *http.Request) {
 			return nil, err
 		}
 		return env.Note(id, b.Text, Surface)
+	})
+}
+
+// steer keeps an owner note a run of the mission reads once; same body as note.
+func (s *Server) steer(w http.ResponseWriter, r *http.Request) {
+	var b Note
+	if !decode(w, r, &b, false) {
+		return
+	}
+	id := r.PathValue("id")
+	s.act(w, http.StatusOK, func(env mission.Env) (any, error) {
+		if err := exact(env, id); err != nil {
+			return nil, err
+		}
+		return env.Steer(id, b.Text, Surface)
 	})
 }
 

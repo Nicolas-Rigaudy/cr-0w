@@ -320,3 +320,20 @@ func TestReplyReachesDoneMission(t *testing.T) {
 		t.Errorf("answers.v1.md = %q, %v", b, err)
 	}
 }
+
+func TestSteerRoute(t *testing.T) {
+	s, root, _ := actionServer(t)
+	path := "/api/missions/" + testfix.Running + "/steer"
+	if w := do(t, s, post(path, `{"text":"skip the paid ones"}`)); w.Code != 200 || !strings.Contains(w.Body.String(), `"unread":1`) {
+		t.Fatalf("steer: %d %s", w.Code, w.Body)
+	}
+	if ts := eventTypes(t, root, testfix.Running); ts[len(ts)-1] != "steer" {
+		t.Errorf("events = %v", ts)
+	}
+	if w := do(t, s, post(path, `{"text":" "}`)); w.Code != 400 {
+		t.Errorf("empty note: %d", w.Code)
+	}
+	if w := do(t, s, post("/api/missions/20260101-research-none/steer", `{"text":"x"}`)); w.Code != 404 {
+		t.Errorf("unknown mission: %d", w.Code)
+	}
+}

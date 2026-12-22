@@ -286,6 +286,12 @@ type IncidentData struct {
 	Detail *string `json:"detail,omitempty"`
 }
 
+// SteerData is an owner note for a running mission (item_495).
+type SteerData struct {
+	Text    string `json:"text"`
+	Surface string `json:"surface"`
+}
+
 // EventTypes maps each event type to a constructor of its data struct.
 var EventTypes = map[string]func() any{
 	"created":            func() any { return &CreatedData{} },
@@ -300,6 +306,7 @@ var EventTypes = map[string]func() any{
 	"publish":            func() any { return &PublishData{} },
 	"incident":           func() any { return &IncidentData{} },
 	"action":             func() any { return &ActionData{} },
+	"steer":              func() any { return &SteerData{} },
 }
 
 // DecodeEventData decodes the data of an event into the struct of its type.

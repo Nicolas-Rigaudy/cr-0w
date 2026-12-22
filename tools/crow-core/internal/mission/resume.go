@@ -51,6 +51,12 @@ func (env Env) resume(r Runner, m contract.Mission, k *contract.Kind, cold, over
 	if prev == nil {
 		return env.start(r, m, k, overCap)
 	}
+	// Held until the notes are marked: the hook of the new run shows none twice.
+	unlock, err := brief.LockSteer(env.dir(m.ID))
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
 	dir, in, err := env.Brief(m.ID)
 	if err != nil {
 		return nil, err
@@ -70,7 +76,7 @@ func (env Env) resume(r Runner, m contract.Mission, k *contract.Kind, cold, over
 		if err != nil {
 			return nil, err
 		}
-		note, err := writeResumeNote(dir, m.ID, min(prev.Version, next-1), next, in.Answers, retry, in.Notes)
+		note, err := writeResumeNote(dir, m.ID, min(prev.Version, next-1), next, in.Answers, retry, in.Notes, in.Steer)
 		if err != nil {
 			return nil, err
 		}
@@ -94,6 +100,7 @@ func (env Env) resume(r Runner, m contract.Mission, k *contract.Kind, cold, over
 			return nil, err
 		}
 	}
+	markErr := markSteer(dir, in.Steer)
 	ts := env.Now().Format(time.RFC3339)
 	out := &TickLine{Mission: m.ID, Run: s.RunID}
 	if fellBack != "" {
@@ -114,17 +121,18 @@ func (env Env) resume(r Runner, m contract.Mission, k *contract.Kind, cold, over
 		return out, err
 	}
 	out.State, out.Detail = "running", fmt.Sprintf("%s resume of %s on %s", mode, prev.Run, s.Account)+overCapNote(overCap)
-	return out, nil
+	return out, markErr
 }
 
 // writeResumeNote writes the prompt of a continued run: every answer given since version
 // last, quoted, the questions of the previous version that each need a response, and the
 // version to write next. retry is the incident of a version core sent back (missing
 // responses, or a block that did not parse), or empty. It names no path: the answers are
-// inline.
-func writeResumeNote(dir, id string, last, next int, answers []brief.Answer, retry retry, notes []string) (string, error) {
+// inline. Unread steer notes come first.
+func writeResumeNote(dir, id string, last, next int, answers []brief.Answer, retry retry, notes []string, steer []brief.Steer) (string, error) {
 	var b strings.Builder
 	b.WriteString("# Resume\n\n")
+	b.WriteString(brief.SteerSection(steer))
 	switch retry.Cause {
 	case ResponsesMiss:
 		fmt.Fprintf(&b, "core rejected your last file: %s. Write it again with a response for each ref named below.\n\n", retry.Detail)

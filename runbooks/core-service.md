@@ -25,9 +25,10 @@
 - `POST /api/missions` (201, body `{kind, project, goal, end_state, autonomy?, key?, gates?}`): dispatch, same as `crow mission new`.
 - `POST /api/missions/<id>/answer` (body `{item?, verb?, text?, version}`): `version` is the mission version the owner answered; a stale one is 409 and writes nothing.
 - `POST /api/missions/<id>/stop`, `/cancel` (body `{reason?}`), `POST /api/inbox/<item>/hide`.
+- `POST /api/missions/<id>/steer` (body `{text}`): a note the mission reads once, mid-run on a fresh run or else at the start of the next round. `steer.jsonl` holds the notes, `steer.read` how many were shown. `/note` stays in every later brief instead.
 - Ids are exact (no prefix match). Errors: 400 bad body, 404 unknown, 409 wrong state or stale version.
 - Each action writes an `action` event `{action, surface, ...}` with `actor: owner`; Nest uses surface `nest`, the CLI `cli`. CLI and API call the same `mission` functions.
-- CLI twins: `crow mission new|cancel|stop <id>`, `crow inbox answer`, `crow inbox hide <item>`.
+- CLI twins: `crow mission new|cancel|stop <id>`, `crow steer <id> "text"`, `crow inbox answer`, `crow inbox hide <item>`.
 - AFK decisions: the latest `local/state/afk/summary-<date>.json` gives one open `choice` row per decision (id `afk:<date>:<project>:<n>`, source `afk`). `GET /api/decisions/<id>` answers the decision and its question; `POST /api/decisions/<id>/answer` (body `{option, note?}`, option is the 1-based number) appends `picked` to `decisions-<date>.md` under `## Answers from Nest`. Hide appends `hidden`. The file is the state: an answered decision stays answered after a restart. 400 bad option, 404 unknown or older summary, 409 already answered.
 - Probe: `curl -s --unix-socket local/state/core.sock -H 'X-Crow: 1' -X POST http://x/api/missions/<id>/stop`.
 

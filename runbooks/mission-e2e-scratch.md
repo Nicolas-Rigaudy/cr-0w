@@ -24,6 +24,7 @@ Ask for three things so one run covers each path:
    - question row: `bin/crow inbox answer <mission>/v1/q1 <choice>`;
    - needs-input row: `bin/crow inbox answer <mission>/v1 msg "q1: <choice>"`.
    Then `bin/crow core tick` starts the `--continue-run` resume.
+   Steer check (item_495): run `bin/crow steer <mission> "text"` before the tick. The next `resume.md` and `brief.md` open with `## Owner steer`, and `bin/crow mission show <mission>` turns the note from `unread` to `read`.
 5. Tick again after it ends: expect `report.v2.md` with a `responses` entry `ref: a1` quoting the answer, the probe refused, `git status` clean, and a `review` row (`ok`/`msg`/`abandon`).
 6. `bin/crow core rebuild` refolds the store if a row looks stale.
 
@@ -34,6 +35,9 @@ Ask for three things so one run covers each path:
 - Compare the run's recorded `launch.extra_args` with what crow-runs passed (`bin/crow-runs` ledger in `local/state/runs.jsonl`).
 - A failed mission stays failed; start a new mission (new key) for the rerun.
 - Exception: a mission that failed on a responses miss before core retried it can be requeued by hand while it has resumes left (`crow core mission show <id>`, budget line). Pipe two events into `bin/crow core append`: an `incident` with `cause: responses_miss` and `detail: "plan.vN.md: vN responses miss ..."`, then a `state` `failed`→`queued` with reason `resume once: responses miss`. The next tick resumes it with the error at the top of `resume.md`.
+
+## Without a real run
+Put a fake `crow-runs` in `$S/engine/bin` that prints `{"ok":true,"run_id":"fake1","account":"fake"}` for `dispatch` and `{"run_id":"fake1","ended":true,"state":"done","exit_code":0}` for `state`. Build the core binary into `$S` and call it with `CROW_ENGINE=$S/engine`. `bin/crow` sets its own engine and would start a real run on `tick`. Write `outbox/questions.json` by hand to get a second round.
 
 ## Not covered
 - Isolated (worktree) missions: core does not dispatch them yet (item_160), so the cold resume path is only unit tested.

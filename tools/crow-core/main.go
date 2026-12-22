@@ -36,6 +36,8 @@ const usage = `usage: crow-core <command>
   mission stop <id|prefix> [--json]    stop the live run of a running mission
   mission cancel <id|prefix> [--reason R] [--json]
   mission brief <id|prefix> [--write]   print the brief a run reads first, or write brief.md
+  steer <id|prefix> "text" [--json]     leave a note the mission reads once: mid-run on a fresh
+                    run, else at the start of its next round
   inbox list [--json] [--all]           open items, oldest first (--all: answered too)
   inbox show <item|prefix> [--json]     block summary, questions, options and artifacts
   inbox answer <item|prefix> <verb> [words] [--json]
@@ -143,6 +145,8 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 		return coreCmd(cmd, env, cfg, stdout)
 	case "mission":
 		return missionCmd(env, rest, stdout)
+	case "steer":
+		return steerCmd(env, rest, stdout)
 	case "inbox":
 		return inboxCmd(env, rest, stdout)
 	case "ask":

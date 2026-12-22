@@ -155,6 +155,7 @@ type Input struct {
 	Prefs     []string          // already filtered by kind
 	Answers   []Answer          // in version order
 	Notes     []string          // owner notes typed in the mission chat, oldest first
+	Steer     []Steer           // every steer note; the brief shows the unread ones
 	Preflight map[string]string // preflight answers by question id; nil when skipped
 	NotesDir  string            // vault crow folder a read-only kind may write the owner's document in; empty: none
 }
@@ -214,6 +215,7 @@ func Render(in Input) string {
 	line("")
 	line("<!-- Written by core. The run reads it first and never edits it. -->")
 	line("")
+	b.WriteString(SteerSection(in.Steer))
 	line("## Goal")
 	line("%s", orNone(m.Goal, "(no goal recorded)"))
 	line("")

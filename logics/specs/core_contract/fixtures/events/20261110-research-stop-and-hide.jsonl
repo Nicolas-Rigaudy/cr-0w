@@ -2,6 +2,7 @@
 {"ts":"2026-11-10T09:00:01+01:00","mission":"20261110-research-stop-and-hide","type":"state","actor":"core","data":{"from":"preflight","to":"queued"}}
 {"ts":"2026-11-10T09:05:00+01:00","mission":"20261110-research-stop-and-hide","type":"state","actor":"core","data":{"from":"queued","to":"running"}}
 {"ts":"2026-11-10T09:05:01+01:00","mission":"20261110-research-stop-and-hide","type":"run_start","actor":"core","data":{"run":"b7c8d9e0","account":"main","account_class":"personal","cold":true,"version":1}}
+{"ts":"2026-11-10T09:20:00+01:00","mission":"20261110-research-stop-and-hide","type":"steer","actor":"owner","data":{"text":"Skip the paid providers.","surface":"nest"}}
 {"ts":"2026-11-10T09:30:00+01:00","mission":"20261110-research-stop-and-hide","type":"action","actor":"owner","data":{"action":"stop","surface":"nest","run":"b7c8d9e0"}}
 {"ts":"2026-11-10T09:30:05+01:00","mission":"20261110-research-stop-and-hide","type":"run_end","actor":"core","data":{"run":"b7c8d9e0","cause":"stopped","file":"report.v1.md"}}
 {"ts":"2026-11-10T09:30:06+01:00","mission":"20261110-research-stop-and-hide","type":"gate","actor":"core","data":{"file":"report.v1.md","verdict":"ready"}}

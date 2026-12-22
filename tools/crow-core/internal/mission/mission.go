@@ -390,5 +390,8 @@ func (env Env) Brief(ref string) (string, brief.Input, error) {
 	if in.Notes, err = brief.ReadNotes(dir); err != nil {
 		return "", in, err
 	}
+	if in.Steer, err = brief.ReadSteer(dir); err != nil {
+		return "", in, err
+	}
 	return dir, in, nil
 }

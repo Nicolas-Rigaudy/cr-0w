@@ -10,7 +10,7 @@
     "ts": {"type": "string", "format": "date-time"},
     "mission": {"type": "string", "pattern": "^[0-9]{8}-[a-z-]+-[a-z0-9_!#@.-]+$"},
     "type": {"enum": ["created", "state", "run_start", "run_end", "gate", "question", "answer", "validation",
-                      "validation_dropped", "publish", "incident", "action"]},
+                      "validation_dropped", "publish", "incident", "action", "steer"]},
     "actor": {"enum": ["owner", "core", "run"]},
     "data": {"type": "object"}
   },
@@ -38,7 +38,9 @@
     {"if": {"properties": {"type": {"const": "incident"}}, "required": ["type"]},
      "then": {"properties": {"data": {"$ref": "#/$defs/incident"}}}},
     {"if": {"properties": {"type": {"const": "action"}}, "required": ["type"]},
-     "then": {"properties": {"actor": {"const": "owner"}, "data": {"$ref": "#/$defs/action"}}}}
+     "then": {"properties": {"actor": {"const": "owner"}, "data": {"$ref": "#/$defs/action"}}}},
+    {"if": {"properties": {"type": {"const": "steer"}}, "required": ["type"]},
+     "then": {"properties": {"actor": {"const": "owner"}, "data": {"$ref": "#/$defs/steer"}}}}
   ],
   "$defs": {
     "created": {
@@ -148,6 +150,16 @@
         "run": {"type": "string", "description": "cdx run id, for stop."},
         "reason": {"type": "string"},
         "position": {"type": "integer", "minimum": 1, "description": "New queue place, for queue (1 = next)."}
+      }
+    },
+    "steer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "surface"],
+      "description": "An owner note a run of the mission reads once (item_495).",
+      "properties": {
+        "text": {"type": "string", "minLength": 1},
+        "surface": {"$ref": "#/$defs/surface"}
       }
     },
     "incident": {

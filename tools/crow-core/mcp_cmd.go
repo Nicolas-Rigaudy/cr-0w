@@ -91,6 +91,11 @@ func mcpTools() []mcpTool {
 				}
 				return c.post("/api/missions/"+url.PathEscape(arg(in, "mission_id"))+"/cancel", body)
 			}},
+		{Name: "mission_steer", Description: "Leave a note on an unfinished mission when the owner wants to orient it: a new angle, a source to use, something to skip. The run reads it once, while it works or at its next round. It does not answer an inbox question.",
+			InputSchema: obj([]string{"mission_id", "text"}, map[string]any{"mission_id": strProp("mission id, e.g. 20261118-review-api-412"), "text": strProp("the owner's words")}),
+			call: func(c *coreClient, in map[string]any) (string, error) {
+				return c.post("/api/missions/"+url.PathEscape(arg(in, "mission_id"))+"/steer", map[string]any{"text": arg(in, "text")})
+			}},
 		{Name: "run_stop", Description: "Stop a background run (not a mission run: cancel its mission instead) when the owner asks. Its commits stay on the run branch.",
 			InputSchema: obj([]string{"run"}, map[string]any{"run": strProp("run id or prefix, from brief dispatch")}),
 			call: func(c *coreClient, in map[string]any) (string, error) {

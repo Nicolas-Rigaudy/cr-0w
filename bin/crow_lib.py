@@ -1032,6 +1032,14 @@ def run_guard_hook(write_roots, rm_roots):
     cmd = shlex.join(["python3", RUN_GUARD, *[a for r in write_roots for a in ("--write-root", r)],
                       *[a for r in rm_roots for a in ("--rm-root", r)]])
     return {"PreToolUse": [{"matcher": ".*", "hooks": [{"type": "command", "command": cmd, "timeout": 10}]}]}
+
+
+def steer_hook(mission_dir):
+    """The PostToolUse hook settings of a mission run: crow-run-guard shows the unread owner notes (item_495)."""
+    cmd = shlex.join(["python3", RUN_GUARD, "--steer", os.path.realpath(mission_dir)])
+    return {"PostToolUse": [{"matcher": ".*", "hooks": [{"type": "command", "command": cmd, "timeout": 10}]}]}
+
+
 # A shared-checkout run never changes the checkout's git state: another run holds it (item_431).
 _SHARED_DENY_GIT = ["git commit", "git rebase", "git switch", "git checkout", "git restore", "git stash",
                     "git reset", "git merge", "git cherry-pick", "git worktree", "git push"]
@@ -1075,19 +1083,20 @@ def _dirs(write_dir):
     return [] if not write_dir else [write_dir] if isinstance(write_dir, (str, os.PathLike)) else list(write_dir)
 
 
-def sandbox_settings(kind, write_dir=None, bash=None, shared=False, guard=None):
+def sandbox_settings(kind, write_dir=None, bash=None, shared=False, guard=None, steer=None):
     """Claude settings for a sandboxed run of this kind: its allow rules and the shared denials.
     With write_dir (one folder or a list), edits are also allowed under those folders (a mission run's own
     folder, a ritual's output folders). bash adds Bash prefixes for this run only (a ritual's own commands).
     shared (a shared-checkout run) denies the git commands that commit or move the checkout.
-    guard (write_roots, rm_roots) adds crow-run-guard as a PreToolUse hook: a free run in bypass mode."""
+    guard (write_roots, rm_roots) adds crow-run-guard as a PreToolUse hook: a free run in bypass mode.
+    steer (a mission folder) adds the PostToolUse hook that shows its owner notes."""
     allow = sandbox_allow(kind) + [r for d in _dirs(write_dir) for r in write_dir_allow(d)]
     allow += [f"Bash({c}:*)" for c in bash or [] if f"Bash({c}:*)" not in allow]
     run = run_deny()
     deny = run + ([r for r in SHARED_DENY if r not in run] if shared else [])
     out = {"permissions": {"allow": allow, "deny": deny}}
-    if guard:
-        out["hooks"] = run_guard_hook(*guard)
+    if guard or steer:
+        out["hooks"] = {**(run_guard_hook(*guard) if guard else {}), **(steer_hook(steer) if steer else {})}
     return out
 
 
@@ -1105,7 +1114,7 @@ def free_roots(cwd, write_dir=None, home=None):
     return write, list(dict.fromkeys(own))
 
 
-def sandbox_args(kind, state=None, write_dir=None, bash=None, shared=False, guard=None):
+def sandbox_args(kind, state=None, write_dir=None, bash=None, shared=False, guard=None, steer=None):
     """Claude CLI arguments for a sandboxed run of this kind: --settings with the allowlist and denials, no MCP
     server it does not list. The rules go in files under <state>/run-sandbox/: cdx caps --extra-args at
     CDX_EXTRA_ARGS_MAX characters and the lists are longer. With write_dir, the run may also edit under that
@@ -1115,12 +1124,12 @@ def sandbox_args(kind, state=None, write_dir=None, bash=None, shared=False, guar
     d = Path(state or machine_dir()) / "run-sandbox"
     d.mkdir(parents=True, exist_ok=True)
     dirs = [os.path.realpath(x) for x in _dirs(write_dir)]
-    name = kind + ("-shared" if shared else "") + ("-free" if guard else "")
-    if dirs or bash or guard:
+    name = kind + ("-shared" if shared else "") + ("-free" if guard else "") + ("-steer" if steer else "")
+    if dirs or bash or guard or steer:
         roots = [r for g in (guard or ()) for r in [*g, "--"]]
-        name += "-" + hashlib.sha256("\0".join(dirs + ["--"] + list(bash or []) + roots).encode()).hexdigest()[:10]
+        name += "-" + hashlib.sha256("\0".join(dirs + ["--"] + list(bash or []) + roots + ([os.path.realpath(steer)] if steer else [])).encode()).hexdigest()[:10]
     f = d / f"{name}.json"
-    f.write_text(json.dumps(sandbox_settings(kind, dirs, bash, shared, guard), indent=1) + "\n")
+    f.write_text(json.dumps(sandbox_settings(kind, dirs, bash, shared, guard, steer), indent=1) + "\n")
     args = ["--strict-mcp-config", "--settings", str(f)]
     for x in dirs:
         args += ["--add-dir", x]
@@ -1152,9 +1161,10 @@ def model_id(model):
 
 
 def run_flags(kind, provider="claude", model=None, power=None, continue_run=None, env=None, budget=None, state=None,
-              write_dir=None, bash=None, shared=False, guard=None):
+              write_dir=None, bash=None, shared=False, guard=None, steer=None):
     """cdx run arguments and environment every headless launch carries.
     guard (write_roots, rm_roots, from free_roots) marks a free run: bypass mode, the risky list only.
+    steer (a mission folder) shows its owner notes mid-run, on a fresh run only: cdx refuses hooks with --continue-run.
     With continue_run, cdx pins the parent's model, effort and account, so none of them nor --failover is passed.
     --failover moves a run stopped by a usage limit to another allowed account. cdx run has no --fallback-model
     flag: the fallback model is a per-account setting (`cdx set <account> --fallback-model M`).
@@ -1178,7 +1188,8 @@ def run_flags(kind, provider="claude", model=None, power=None, continue_run=None
         args += ["--kind", CDX_KINDS[kind]]
     if provider == "claude":  # cdx measures spend from Claude usage; Codex budgets fail as unverifiable without model evidence
         args += ["--budget", f"{budget:g}"]
-        extra = shlex.join(sandbox_args(kind, state, write_dir, bash, shared, guard))
+        extra = shlex.join(sandbox_args(kind, state, write_dir, bash, shared, guard,
+                                         None if continue_run else steer))
         if len(extra) > CDX_EXTRA_ARGS_MAX:
             raise ValueError(f"sandbox args for {kind} exceed cdx's {CDX_EXTRA_ARGS_MAX}-character --extra-args cap")
         args += ["--extra-args", extra]

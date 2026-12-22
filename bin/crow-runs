@@ -2007,6 +2007,9 @@ def dispatch(a):
         a.permission = (parent_run(a.continue_run).get("permission") or None) if a.continue_run else "full"
     guard = (crow_lib.free_roots(cwd, write_dirs, str(HOME))
              if crow_lib.free_run(a.kind, provider, a.permission, a.isolate) else None)
+    # item_495: a mission run that core gave its own folder sees new owner notes while it works.
+    own = a.mission and a.write_dir and os.path.basename(os.path.realpath(a.write_dir)) == a.mission
+    steer = a.write_dir if own and provider == "claude" and not a.isolate else None
     if a.logics and not a.force and not a.continue_run and a.kind != "review":
         found = [f for f in crow_lib.unlanded(p["path"], a.logics)
                  if os.path.realpath(f["worktree"] or "/") != cwd] if os.path.isdir(os.path.join(p["path"], ".git")) else []
@@ -2048,7 +2051,8 @@ def dispatch(a):
     state = crow_lib.isolated_state_dir(cwd) if a.isolate else STATE
     over = {f"CROW_{a.kind.upper()}_TIMEOUT_MIN": str(a.timeout_min)} if a.timeout_min else {}
     flags, env = crow_lib.run_flags(a.kind, provider, a.model, a.power, a.continue_run, env={**os.environ, **over},
-                                    budget=a.budget, state=state, write_dir=write_dirs, shared=a.shared, guard=guard)
+                                    budget=a.budget, state=state, write_dir=write_dirs, shared=a.shared, guard=guard,
+                                    steer=steer)
     if a.isolate:  # cdx failover could land on a full-login account, which refuses isolation; requeue moves it
         flags = [f for f in flags if f != "--failover"]
         # cdx allowlists toolchains under Path.home(); a crow session's HOME is the cdx profile home, which

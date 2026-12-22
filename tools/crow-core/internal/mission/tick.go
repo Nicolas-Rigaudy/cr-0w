@@ -248,6 +248,12 @@ func dispatchFor(m contract.Mission, k *contract.Kind, dir, label, prompt string
 // start writes the brief, dispatches the run, then records running and run_start. A nil
 // line with an error means nothing started.
 func (env Env) start(r Runner, m contract.Mission, k *contract.Kind, overCap bool) (*TickLine, error) {
+	// Held until the notes are marked: the hook of the new run shows none twice.
+	unlock, err := brief.LockSteer(env.dir(m.ID))
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
 	dir, in, err := env.Brief(m.ID)
 	if err != nil {
 		return nil, err
@@ -265,6 +271,7 @@ func (env Env) start(r Runner, m contract.Mission, k *contract.Kind, overCap boo
 	if err != nil {
 		return nil, err
 	}
+	markErr := markSteer(dir, in.Steer)
 	ts := env.Now().Format(time.RFC3339)
 	if err := env.append(m.ID, "core", "state", ts, contract.StateData{From: "queued", To: "running"}); err != nil {
 		return &TickLine{Mission: m.ID, Run: s.RunID}, err
@@ -276,7 +283,7 @@ func (env Env) start(r Runner, m contract.Mission, k *contract.Kind, overCap boo
 	if err := env.append(m.ID, "core", "run_start", ts, sd); err != nil {
 		return &TickLine{Mission: m.ID, Run: s.RunID}, err
 	}
-	return &TickLine{Mission: m.ID, Run: s.RunID, State: "running", Detail: "on " + s.Account + overCapNote(overCap)}, nil
+	return &TickLine{Mission: m.ID, Run: s.RunID, State: "running", Detail: "on " + s.Account + overCapNote(overCap)}, markErr
 }
 
 func overCapNote(over bool) string {

@@ -174,7 +174,27 @@ func missionCmd(env mission.Env, args []string, stdout io.Writer) error {
 		if err != nil {
 			return err
 		}
-		return printMission(stdout, m, *asJSON)
+		notes, err := env.SteerNotes(m.ID)
+		if err != nil {
+			return err
+		}
+		if *asJSON {
+			return printJSON(stdout, struct {
+				contract.Mission
+				Steer []brief.Steer `json:"steer,omitempty"`
+			}{m, notes})
+		}
+		if err := printMission(stdout, m, false); err != nil {
+			return err
+		}
+		for _, n := range notes {
+			state := "unread"
+			if n.Read {
+				state = "read"
+			}
+			fmt.Fprintf(stdout, "  steer     %s (%s) %s\n", n.At, state, n.Text)
+		}
+		return nil
 	case "stop":
 		m, err := env.Stop(ref, "cli")
 		if err != nil {
@@ -202,6 +222,31 @@ func missionCmd(env mission.Env, args []string, stdout io.Writer) error {
 		}
 		return printMission(stdout, m, *asJSON)
 	}
+}
+
+// steerCmd runs `steer <id|prefix> "text"`.
+func steerCmd(env mission.Env, args []string, stdout io.Writer) error {
+	asJSON := false
+	var pos []string
+	for _, a := range args {
+		if a == "--json" {
+			asJSON = true
+		} else {
+			pos = append(pos, a)
+		}
+	}
+	if len(pos) < 2 {
+		return fmt.Errorf(`steer: want a mission id and a text: steer <id> "text"`)
+	}
+	res, err := env.Steer(pos[0], strings.Join(pos[1:], " "), "cli")
+	if err != nil {
+		return err
+	}
+	if asJSON {
+		return printJSON(stdout, res)
+	}
+	fmt.Fprintf(stdout, "%s: note kept, %d unread\n", res.Mission, res.Unread)
+	return nil
 }
 
 func printMission(w io.Writer, m contract.Mission, asJSON bool) error {

@@ -137,7 +137,7 @@ def forge_read(cmd):
 
 
 # crow verbs that launch or look (item 04/12): free, any arguments. `runs` is limited below.
-CROW_FREE = {"handoff", "dispatch", "mission", "term", "open", "work", "doctor", "report", "ls", "json",
+CROW_FREE = {"handoff", "dispatch", "mission", "steer", "term", "open", "work", "doctor", "report", "ls", "json",
              "usage", "activity", "notes", "projects", "modules", "version"}
 CROW_RUNS_FREE = {"list", "report", "wait", "stop", "show"}
 CROW_TOOLS_FREE = {"crow-activity", "crow-ctx", "crow-state", "crow-forge-read", "crow-accounts"}
