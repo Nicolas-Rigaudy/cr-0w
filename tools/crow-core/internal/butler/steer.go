@@ -63,6 +63,9 @@ func (m *Manager) write(c *conv, t turn, lead bool) error {
 		}
 		text = "[" + tag + "] " + text
 	}
+	if t.live != "" {
+		text += "\n\n" + t.live
+	}
 	if c.seed {
 		text = c.seedText() + text
 		c.seed = false

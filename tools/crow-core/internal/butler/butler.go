@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -19,6 +20,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -164,6 +166,31 @@ type Manager struct {
 	mu    sync.Mutex
 	convs map[string]*conv
 	lock  *os.File // held by the manager that keeps unread.json (Resume)
+	live  atomic.Pointer[func() string]
+}
+
+// liveWait bounds the read of the live state: past it the owner's message goes without.
+const liveWait = 1500 * time.Millisecond
+
+// SetLive sets what tells the live state to add to each owner message (item_540). core sets it once
+// its API is built, after New.
+func (m *Manager) SetLive(f func() string) { m.live.Store(&f) }
+
+// liveState is the live state now, "" without one or when it takes longer than liveWait.
+func (m *Manager) liveState() string {
+	f := m.live.Load()
+	if f == nil {
+		return ""
+	}
+	got := make(chan string, 1)
+	go func() { got <- (*f)() }()
+	select {
+	case s := <-got:
+		return s
+	case <-time.After(liveWait):
+		log.Printf("butler: live state took over %s, message sent without it", liveWait)
+		return ""
+	}
 }
 
 // New returns a manager.
@@ -198,6 +225,7 @@ var convID = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,39}$`)
 var ErrConv = errors.New("conversation: want 1-40 chars of a-z, 0-9 and -")
 
 type conv struct {
+	sayMu    sync.Mutex // keeps owner messages in order while their live state is read; taken before mu
 	id       string
 	dir      string
 	mu       sync.Mutex
@@ -231,12 +259,13 @@ type conv struct {
 
 type turn struct {
 	text, surface, view string
-	seq                 int   // its message in the transcript
-	wrap                bool  // core wrap turn: the session ends after it
-	sent                *asOf // set on an owner turn (item_508)
-	late                late  // why claude reads it after it was sent; the timing line says so
-	again               bool  // a core turn the owner's message cut, sent again
-	tries               int   // times its process died before reading it
+	seq                 int    // its message in the transcript
+	wrap                bool   // core wrap turn: the session ends after it
+	sent                *asOf  // set on an owner turn (item_508)
+	late                late   // why claude reads it after it was sent; the timing line says so
+	again               bool   // a core turn the owner's message cut, sent again
+	tries               int    // times its process died before reading it
+	live                string // core's live state as the owner sent it (item_540)
 }
 
 // asOf is what the owner had read when they sent a message.
@@ -443,12 +472,18 @@ func (m *Manager) Say(id, text, surface, view string) (Msg, error) {
 	if err != nil {
 		return Msg{}, err
 	}
+	now := m.o.Now() // the owner waits from here, the live state read included
+	t := turn{text: text, surface: surface, view: oneLine(view, 200)}
+	if t.owner() && !stopOrder.MatchString(text) {
+		c.sayMu.Lock()
+		defer c.sayMu.Unlock()
+		t.live = m.liveState()
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	defer m.saveUnread(c)
-	now := m.o.Now()
 	msg := c.add(Msg{TS: now.Format(time.RFC3339), Role: "you", Text: text, Surface: surface, Account: c.want})
-	t := turn{text: text, surface: surface, view: oneLine(view, 200), seq: msg.Seq}
+	t.seq = msg.Seq
 	if t.owner() {
 		t.sent = c.asOf(msg, now)
 		c.clockOn(t, c.busy)

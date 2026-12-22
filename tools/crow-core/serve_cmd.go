@@ -109,6 +109,9 @@ func serve(env mission.Env, cfg config.Config, stdout io.Writer) error {
 
 		SupervisorFailure: supFailure, // why the supervisor is down (item_416)
 	})
+	if bm != nil {
+		bm.SetLive(srv.ButlerState) // each owner message carries it (item_540)
+	}
 	tcp, err := net.Listen("tcp", cfg.Serve.Listen)
 	if err != nil {
 		return err
