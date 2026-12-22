@@ -25,18 +25,21 @@ COMMIT_EXEMPT = ("Merge ", "Revert ", "fixup! ", "squash! ", "amend! ")
 SKIP_SUFFIX = {".png", ".jpg", ".jpeg", ".gif", ".ico", ".pdf", ".pyc", ".woff", ".woff2"}
 
 
-def sh(cmd, cwd, timeout=1800):
-    return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout)
+def sh(cmd, cwd, timeout=1800, **env):
+    return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout, env={**os.environ, **env})
 
 
-SHOWN = 40  # failures one note lists before it counts the rest
+SHOWN, SHOWN_CHARS = 40, 3000  # failures one note lists before it counts the rest; a landing keeps 4000 characters
 
 
 def every(items, sep="; "):
     """All failures of a group on one line, so a landing shows them at once (item_543)."""
     items = list(dict.fromkeys(i.strip() for i in items if i.strip()))
-    more = f"{sep}and {len(items) - SHOWN} more" if len(items) > SHOWN else ""
-    return sep.join(items[:SHOWN]) + more
+    n = min(len(items), SHOWN)
+    while n > 1 and len(sep.join(items[:n])) > SHOWN_CHARS:
+        n -= 1
+    more = f"{sep}and {len(items) - n} more" if len(items) > n else ""
+    return sep.join(items[:n]) + more
 
 
 def linter(cmd, root):
@@ -72,7 +75,7 @@ def g_pytest(root):
     if not (root / "tests").is_dir():
         return "skip", "no tests/ directory"
     try:
-        r = sh([sys.executable, "-m", "pytest", "-q", "tests"], root)
+        r = sh([sys.executable, "-m", "pytest", "-q", "tests"], root, COLUMNS="300")  # pytest cuts the reasons at this width
     except subprocess.TimeoutExpired as e:
         out = e.stdout.decode(errors="replace") if isinstance(e.stdout, bytes) else (e.stdout or "")
         tail = out.strip().splitlines()[-40:]

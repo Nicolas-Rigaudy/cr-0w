@@ -197,6 +197,22 @@ def test_every_failing_test_is_named(tree):
     assert "test_a" in note and "test_b" in note and "2 failed" in note
 
 
+def test_a_failing_test_keeps_its_reason(tree, monkeypatch):
+    monkeypatch.delenv("CI", raising=False)  # on CI pytest cuts nothing
+    monkeypatch.setenv("COLUMNS", "80")
+    name = "test_" + "long_name_" * 8
+    (tree / "tests" / "test_ok.py").write_text(f"def {name}():\n    raise ValueError('the reason it broke')\n")
+    assert "ValueError: the reason it broke" in check(tree)[1]["pytest"]["note"]
+
+
+def test_long_reasons_past_the_cap_are_counted(tree):
+    (tree / "tests" / "test_ok.py").write_text(
+        "import pytest\n\n\n@pytest.mark.parametrize('n', range(30))\ndef test_a(n):\n    raise ValueError('x' * 400)\n")
+    note = check(tree)[1]["pytest"]["note"]
+    shown = note.count("FAILED")
+    assert 5 < shown < 30 and f"; and {30 - shown} more; 30 failed" in note and len(note) < 3200
+
+
 def test_text_output_lists_every_group(tree):
     r = subprocess.run([sys.executable, CHECK, "--root", str(tree), "--fast"], check=False, capture_output=True, text=True)
     for name in ("pytest", "shellcheck", "ruff", "leak", "commits", "version"):
