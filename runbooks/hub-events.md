@@ -76,6 +76,17 @@ an agent message.
 | `crow-core:report` | a child sent `crow talk hub` ("Report from <project>: ..."); Butler already showed the owner one line. done: `crow-supervise done` on that child. MR opened: run the review gate. blocked: answer with `crow talk tell <project>` or `crow-supervise answer` | an owner-only decision in the report | info: file it |
 | `crow-core:batch` | split it and triage each line as above | | |
 
+### When a child event fires
+
+- Once per state change. A newer cdx timestamp on the same state sends nothing, and cdx's
+  `waiting: idle_prompt` counts as idle.
+- No idle or waiting event while the owner has the session open or while its own `crow ask` is open.
+  The event goes out later if the state still holds.
+- A state that keeps coming back is announced after 10 minutes, then 30, then once an hour. The count
+  starts over after 2 hours without a notice.
+- With the supervisor down, an event about a session on the vision account waits for the supervisor:
+  it never goes into the session it describes.
+
 ## Unblocking children (`bin/crow-supervise`)
 
 Every verb prints JSON, and every fix is logged in `local/state/supervisor/fixes.jsonl` (child, cause, action).

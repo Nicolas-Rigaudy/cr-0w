@@ -1,10 +1,10 @@
 ## item_530_child_events_fire_only_on_a_real_state_change - Child events fire only on a real state change
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 90%
 > Confidence: 80%
-> Progress: 0%
+> Progress: 90%
 > Complexity: Low
 > Theme: workflow
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -33,9 +33,9 @@
 - AC3: A flipping state backs off.
 
 # AC Traceability
-- AC1 -> this item. Proof: test.
-- AC2 -> this item. Proof: test.
-- AC3 -> this item. Proof: test.
+- AC1 -> this item. Proof: `test_a_refreshed_timestamp_with_the_same_state_sends_nothing`, `test_idle_then_idle_prompt_is_one_state`.
+- AC2 -> this item. Proof: `test_a_session_the_owner_is_in_gets_no_idle_or_waiting_event`, `test_a_session_waiting_on_its_own_ask_gets_no_idle_event`.
+- AC3 -> this item. Proof: `test_a_flipping_state_backs_off`.
 
 # Decision framing
 - Product framing: Not needed
@@ -53,6 +53,7 @@
 
 # Notes
 - Source: vault `CR-0W/Research/2026-12-18 Queue flow research.md`. Read the sections that cover this part before building.
+- Built on branch `mission/night-530`. Left: land it, then the live checks.
 - No dependency. It saves tokens now and can go first.
 
 # Dependencies
@@ -61,3 +62,5 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-22T16:35:05.520695+00:00 | cdx | 5d4131469ccb471bbc618945c40440bd | night-530 | running |  |  |
+
