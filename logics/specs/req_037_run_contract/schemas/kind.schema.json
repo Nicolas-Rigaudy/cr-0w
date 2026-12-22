@@ -33,7 +33,7 @@
         "example": {"type": "string"}
       }
     },
-    "scopes": {"type": "array", "minItems": 1, "items": {"enum": ["work", "personal", "crow"]}},
+    "scopes": {"type": "array", "items": {"enum": ["work", "personal", "crow"]}, "description": "Scopes a mission of the kind may run in. [] = no mission: only crow dispatch and the hub scripts start it (retro, oneshot, ritual)."},
     "data_classes": {"type": "array", "items": {"enum": ["work", "personal", "private"]}},
     "gates": {"$ref": "#/$defs/gates"},
     "autonomy": {"enum": ["ask", "notify", "auto"]},
@@ -64,7 +64,7 @@
     },
     "permission": {"enum": ["read-only", "review", "workspace-write", "default"], "description": "cdx --permission the run starts with."},
     "worktree": {"type": "boolean", "description": "True when the run works in its own worktree under <repo>.wt/."},
-    "outputs": {"type": "array", "minItems": 1, "items": {"type": "string"}, "description": "Files the run must leave in the mission dir (relative paths, vN = version)."},
+    "outputs": {"type": "array", "items": {"type": "string"}, "description": "Files the run must leave in the mission dir (relative paths, vN = version); [] only for a kind without scopes."},
     "publish": {
       "type": "object",
       "additionalProperties": false,
@@ -87,6 +87,22 @@
           "text": {"type": "string"},
           "choices": {"type": "array", "items": {"type": "string"}},
           "safest": {"type": "string", "description": "Value used when the owner skips the question."}
+        }
+      }
+    },
+    "profiles": {
+      "type": "object",
+      "description": "Named changes to the kind's settings for crow dispatch (item_491). dispatch applies to every dispatched run that names no profile; missions ignore profiles.",
+      "propertyNames": {"pattern": "^[a-z][a-z-]*$"},
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "model": {"enum": ["opus", "sonnet", "haiku", "fable"]},
+          "effort": {"enum": ["minimal", "low", "medium", "high", "xhigh"]},
+          "budget_usd": {"type": "number", "minimum": 0, "description": "Above 0."},
+          "time_min": {"type": "integer", "minimum": 1},
+          "call_cap": {"type": "integer", "minimum": 1}
         }
       }
     },
@@ -127,6 +143,8 @@
       }
     }
   },
+  "if": {"properties": {"scopes": {"minItems": 1}}},
+  "then": {"properties": {"outputs": {"minItems": 1}}},
   "$defs": {
     "gates": {
       "type": "array",

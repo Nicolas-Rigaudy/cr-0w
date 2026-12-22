@@ -19,6 +19,12 @@ DEFAULTS = {"network": "none", "isolate": "none", "checkout": "own"}
 RUN_FIELDS = ("tools", "bash", "mcp", "network", "isolate", "checkout", "call_cap", "preamble")
 # Every kind may raise a signal to the owner's inbox (item_336).
 ALWAYS = ("signal",)
+# Fields a profile may change, with the values each takes.
+PROFILE_FIELDS = ("model", "effort", "budget_usd", "time_min", "call_cap")
+MODELS = ("opus", "sonnet", "haiku", "fable")
+EFFORTS = ("minimal", "low", "medium", "high", "xhigh")
+# The profile every `crow dispatch` run of a kind gets when it names none (optional in the file).
+DISPATCH_PROFILE = "dispatch"
 
 
 class KindError(ValueError):
@@ -128,8 +134,47 @@ def load(name, dirs=None, engine=ENGINE):
         data["run"] = resolve_run(data["run"], os.path.dirname(p), engine)
     except KindError as e:
         raise KindError(f"{os.path.basename(p)}: {e}") from None
+    try:
+        check_profiles(data.get("profiles"))
+    except KindError as e:
+        raise KindError(f"{os.path.basename(p)}: {e}") from None
     data["path"] = p
     return data
+
+
+def check_profiles(profiles):
+    """Raise KindError naming the bad field of a kind file's profiles block; None is fine."""
+    if profiles is None:
+        return
+    if not isinstance(profiles, dict):
+        raise KindError("profiles: want a mapping")
+    for name, prof in profiles.items():
+        at = f"profiles.{name}"
+        if not isinstance(prof, dict):
+            raise KindError(f"{at}: want a mapping")
+        for k, v in prof.items():
+            if k not in PROFILE_FIELDS:
+                raise KindError(f"{at}.{k}: unknown field")
+            allowed = {"model": MODELS, "effort": EFFORTS}.get(k)
+            if allowed and v not in allowed:
+                raise KindError(f"{at}.{k}: want one of {', '.join(allowed)}, got {v!r}")
+            whole = k in ("time_min", "call_cap")
+            if not allowed and (isinstance(v, bool) or not isinstance(v, int if whole else (int, float)) or v <= 0):
+                raise KindError(f"{at}.{k}: want a positive {'integer' if whole else 'number'}")
+
+
+def dispatch_settings(name, profile=None, dirs=None, engine=ENGINE):
+    """What a `crow dispatch` run of the kind gets: {model, effort, budget_usd, time_min, call_cap, run}.
+    The file's own values, changed by the profile (the `dispatch` one by default, when the file has it)."""
+    data = load(name, dirs, engine)
+    profiles = data.get("profiles") or {}
+    if profile and profile not in profiles:
+        known = ", ".join(sorted(set(profiles) - {DISPATCH_PROFILE})) or "none"
+        raise KindError(f"{name}: unknown profile {profile!r} (valid: {known})")
+    run = data["run"]
+    return {"model": data["account"]["model"], "effort": data["effort"], "budget_usd": data["caps"]["budget_usd"],
+            "time_min": data["caps"]["time_min"], "call_cap": run["call_cap"],
+            **(profiles.get(profile or DISPATCH_PROFILE) or {}), "run": run}
 
 
 def run_spec(name, dirs=None):

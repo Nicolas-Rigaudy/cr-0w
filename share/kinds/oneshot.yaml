@@ -1,0 +1,25 @@
+# One hub skill run headless (crow brief, daily, weekly, crow-toolwatch). Its skills allow bin/crow-gather
+# and bin/crow-mrs themselves (allowed-tools). Reads host data: never isolated.
+# `scopes: []`: started by crow dispatch and the hub scripts, never as a mission.
+name: oneshot
+schema_version: 1
+phase: 1
+purpose: Run one hub skill or a small hub chore to its end.
+skill: {name: null}
+key: {format: slug, pattern: "^[a-z0-9][a-z0-9-]{2,40}$"}
+scopes: []
+gates: []
+autonomy: auto
+account: {route: any-allowed, model: sonnet}
+effort: medium
+caps: {time_min: 20, budget_usd: 3, resumes: 0}
+outputs: []
+publish: {actions: [none]}
+preflight: []
+run:
+  tools: [Read, Grep, Glob, Edit, Write, TodoWrite, Skill]
+  bash: [shell_read, git_read, crow_log, git fetch]
+  mcp: []
+  network: none
+  isolate: none
+  checkout: own

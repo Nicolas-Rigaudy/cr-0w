@@ -1,0 +1,25 @@
+# A prepared brief, daily or weekly from a timer (bin/crow-ritual). Read only: no Edit or Write, no log writers;
+# the script saves the final message itself. The shared checkout starts beside a run that holds it (item_431).
+# `scopes: []`: started by crow dispatch and the hub scripts, never as a mission.
+name: ritual
+schema_version: 1
+phase: 1
+purpose: Prepare a brief, daily or weekly from a timer.
+skill: {name: null}
+key: {format: slug, pattern: "^[a-z0-9][a-z0-9-]{2,40}$"}
+scopes: []
+gates: []
+autonomy: auto
+account: {route: any-allowed, model: sonnet}
+effort: medium
+caps: {time_min: 20, budget_usd: 3, resumes: 0}
+outputs: []
+publish: {actions: [none]}
+preflight: []
+run:
+  tools: [Read, Grep, Glob, TodoWrite, Skill]
+  bash: [shell_read, git_read, git fetch, logics-manager status, forge_read, hub_read]
+  mcp: []
+  network: none
+  isolate: none
+  checkout: shared

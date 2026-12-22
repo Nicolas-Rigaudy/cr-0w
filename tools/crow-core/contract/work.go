@@ -28,7 +28,7 @@ type WorkItem struct {
 	// OpenMR is set on a finished run of a work project whose pushed branch has no MR yet (item_499).
 	OpenMR *WorkOpenMR `json:"open_mr,omitempty"`
 	// WorkKind is what the work is (item_494): the mission kind (build, plan, review...) or, for a
-	// run without a mission, the crow dispatch kind (task, mech, ritual...). Kind above stays the
+	// run without a mission, the crow dispatch kind (build, ritual..., task or mech on older runs). Kind above stays the
 	// type of the unit. Empty on sessions, parked sessions and MRs.
 	WorkKind string `json:"work_kind,omitempty"`
 	// Round is the version a core-run mission is on, RoundsCap the most its kind allows.

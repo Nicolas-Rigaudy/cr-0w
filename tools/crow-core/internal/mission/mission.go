@@ -91,13 +91,19 @@ func findProject(ps []Project, name string) (Project, error) {
 	return Project{}, fmt.Errorf("unknown project %q (valid: %s)", name, strings.Join(names, ", "))
 }
 
-// KindNames lists the kind files found in dirs.
+// KindNames lists the kinds a mission may have: the kind files found in dirs, minus those
+// without a scope (retro, oneshot, ritual), which only crow dispatch starts.
 func KindNames(dirs []string) []string {
 	var names []string
 	for _, d := range dirs {
 		fs, _ := filepath.Glob(filepath.Join(d, "*.yaml"))
 		for _, f := range fs {
 			n := strings.TrimSuffix(filepath.Base(f), ".yaml")
+			if b, err := os.ReadFile(f); err == nil {
+				if k, err := contract.ParseKind(b); err == nil && len(k.Scopes) == 0 {
+					continue
+				}
+			}
 			if !slices.Contains(names, n) {
 				names = append(names, n)
 			}

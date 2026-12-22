@@ -32,8 +32,8 @@ BLOCK_FILES = [p for p in BLOCK_FILES if p.name.startswith(("plan", "report", "m
                or ".report." in p.name or ".mockup." in p.name]
 
 
-def test_eight_kind_files():
-    assert len(KINDS) == 8
+def test_eleven_kind_files():
+    assert len(KINDS) == 11  # eight mission kinds; retro, oneshot and ritual have no scope (item_491)
 
 
 @pytest.mark.parametrize("path", KINDS, ids=lambda p: p.name)

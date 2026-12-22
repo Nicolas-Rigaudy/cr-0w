@@ -24,6 +24,11 @@ by_scope:
   work: {gates: [plan, report], autonomy: ask, publish: {actions: [push, mr], needs_validation: true}}
   personal: {gates: [], autonomy: auto, publish: {actions: [merge], needs_validation: false}, sensitive_paths_ask: true}
   crow: {gates: [plan, report], autonomy: ask, publish: {actions: [merge], needs_validation: false}, sensitive_paths_ask: true}
+# What `crow dispatch` changes in the values above. dispatch: every dispatched build run (a mission keeps effort high).
+# mech: `--profile mech`, mechanical edits (cleanup, rename, wiring, recordings); design and debugging stay on build.
+profiles:
+  dispatch: {effort: medium}
+  mech: {model: sonnet, effort: medium, budget_usd: 8, time_min: 60, call_cap: 40}
 run:
   tools: [Read, Grep, Glob, Edit, Write, NotebookEdit, TodoWrite]
   bash: [git_read, shell_read, task_write, forge_read]

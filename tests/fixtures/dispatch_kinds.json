@@ -1,0 +1,80 @@
+{
+  "task": {
+    "model": "opus",
+    "effort": "medium",
+    "budget_usd": 25.0,
+    "time_min": 120,
+    "call_cap": 60,
+    "isolate": "rw",
+    "checkout": "own",
+    "free": true,
+    "tools": ["Read", "Grep", "Glob", "Edit", "Write", "NotebookEdit", "TodoWrite"],
+    "mcp": [],
+    "bash": ["git status", "git log", "git diff", "git show", "git branch", "git rev-parse", "git ls-files", "git blame", "git merge-base", "git remote -v", "ls", "cat", "head", "tail", "wc", "grep", "rg", "sort", "uniq", "cut", "jq", "pwd", "echo", "date", "diff", "git add", "git commit", "git switch", "git checkout", "git restore", "git stash", "git rebase", "git mv", "git rm", "mkdir", "touch", "cp", "mv", "python3 -m pytest", "pytest", "go test", "go build", "go vet", "gofmt", "make", "npm test", "npm run", "logics-manager", "bin/crow-check", "ruff check", "ruff format", "node scripts/hero-table.mjs", "node tools/nest/scripts/hero-table.mjs", "npx tsc", "npx vitest", "node scripts/", "node tools/nest/scripts/", "python3 scripts/", "python3 -I scripts/", "bin/crow-compare", "git config user.email", "ps", "top -b", "uptime", "bin/crow-forge-read", "/ENGINE/bin/crow-forge-read", "glab ci view", "glab ci get", "glab ci list", "glab ci trace", "glab mr view", "glab mr diff", "gh pr view", "gh pr checks", "gh run view", "bin/crow-signal", "/ENGINE/bin/crow-signal"]
+  },
+  "mech": {
+    "model": "sonnet",
+    "effort": "medium",
+    "budget_usd": 8.0,
+    "time_min": 60,
+    "call_cap": 40,
+    "isolate": "rw",
+    "checkout": "own",
+    "free": true,
+    "tools": ["Read", "Grep", "Glob", "Edit", "Write", "NotebookEdit", "TodoWrite"],
+    "mcp": [],
+    "bash": ["git status", "git log", "git diff", "git show", "git branch", "git rev-parse", "git ls-files", "git blame", "git merge-base", "git remote -v", "ls", "cat", "head", "tail", "wc", "grep", "rg", "sort", "uniq", "cut", "jq", "pwd", "echo", "date", "diff", "git add", "git commit", "git switch", "git checkout", "git restore", "git stash", "git rebase", "git mv", "git rm", "mkdir", "touch", "cp", "mv", "python3 -m pytest", "pytest", "go test", "go build", "go vet", "gofmt", "make", "npm test", "npm run", "logics-manager", "bin/crow-check", "ruff check", "ruff format", "node scripts/hero-table.mjs", "node tools/nest/scripts/hero-table.mjs", "npx tsc", "npx vitest", "node scripts/", "node tools/nest/scripts/", "python3 scripts/", "python3 -I scripts/", "bin/crow-compare", "git config user.email", "ps", "top -b", "uptime", "bin/crow-forge-read", "/ENGINE/bin/crow-forge-read", "glab ci view", "glab ci get", "glab ci list", "glab ci trace", "glab mr view", "glab mr diff", "gh pr view", "gh pr checks", "gh run view", "bin/crow-signal", "/ENGINE/bin/crow-signal"]
+  },
+  "review": {
+    "model": "opus",
+    "effort": "high",
+    "budget_usd": 10.0,
+    "time_min": 60,
+    "call_cap": null,
+    "isolate": "ro",
+    "checkout": "own",
+    "free": false,
+    "tools": ["Read", "Grep", "Glob", "TodoWrite"],
+    "mcp": [],
+    "bash": ["git status", "git log", "git diff", "git show", "git branch", "git rev-parse", "git ls-files", "git blame", "git merge-base", "git remote -v", "ls", "cat", "head", "tail", "wc", "grep", "rg", "sort", "uniq", "cut", "jq", "pwd", "echo", "date", "diff", "git fetch", "gh pr diff", "logics-manager", "bin/crow-forge-read", "/ENGINE/bin/crow-forge-read", "glab ci view", "glab ci get", "glab ci list", "glab ci trace", "glab mr view", "glab mr diff", "gh pr view", "gh pr checks", "gh run view", "crow core contract check", "/ENGINE/bin/crow core contract check", "bin/crow-signal", "/ENGINE/bin/crow-signal"]
+  },
+  "retro": {
+    "model": "sonnet",
+    "effort": "low",
+    "budget_usd": 2.0,
+    "time_min": 45,
+    "call_cap": null,
+    "isolate": "none",
+    "checkout": "own",
+    "free": true,
+    "tools": ["Read", "Grep", "Glob", "Edit", "Write", "TodoWrite", "Skill"],
+    "mcp": [],
+    "bash": ["ls", "cat", "head", "tail", "wc", "grep", "rg", "sort", "uniq", "cut", "jq", "pwd", "echo", "date", "diff", "bin/crow-log", "bin/crow-note", "bin/crow-state", "bin/crow-digest", "git status", "git diff", "git add", "git check-ignore", "bin/crow-signal", "/ENGINE/bin/crow-signal"]
+  },
+  "oneshot": {
+    "model": "sonnet",
+    "effort": "medium",
+    "budget_usd": 3.0,
+    "time_min": 20,
+    "call_cap": null,
+    "isolate": "none",
+    "checkout": "own",
+    "free": true,
+    "tools": ["Read", "Grep", "Glob", "Edit", "Write", "TodoWrite", "Skill"],
+    "mcp": [],
+    "bash": ["ls", "cat", "head", "tail", "wc", "grep", "rg", "sort", "uniq", "cut", "jq", "pwd", "echo", "date", "diff", "git status", "git log", "git diff", "git show", "git branch", "git rev-parse", "git ls-files", "git blame", "git merge-base", "git remote -v", "bin/crow-log", "bin/crow-note", "bin/crow-state", "git fetch", "bin/crow-signal", "/ENGINE/bin/crow-signal"]
+  },
+  "ritual": {
+    "model": "sonnet",
+    "effort": "medium",
+    "budget_usd": 3.0,
+    "time_min": 20,
+    "call_cap": null,
+    "isolate": "none",
+    "checkout": "shared",
+    "free": false,
+    "tools": ["Read", "Grep", "Glob", "TodoWrite", "Skill"],
+    "mcp": [],
+    "bash": ["ls", "cat", "head", "tail", "wc", "grep", "rg", "sort", "uniq", "cut", "jq", "pwd", "echo", "date", "diff", "git status", "git log", "git diff", "git show", "git branch", "git rev-parse", "git ls-files", "git blame", "git merge-base", "git remote -v", "git fetch", "logics-manager status", "bin/crow-forge-read", "/ENGINE/bin/crow-forge-read", "glab ci view", "glab ci get", "glab ci list", "glab ci trace", "glab mr view", "glab mr diff", "gh pr view", "gh pr checks", "gh run view", "bin/crow-gather", "/ENGINE/bin/crow-gather", "bin/crow-mrs", "/ENGINE/bin/crow-mrs", "bin/crow-activity", "/ENGINE/bin/crow-activity", "bin/crow-notes", "/ENGINE/bin/crow-notes", "bin/crow-state path", "/ENGINE/bin/crow-state path", "bin/crow-routine since", "/ENGINE/bin/crow-routine since", "bin/crow-signal", "/ENGINE/bin/crow-signal"]
+  }
+}

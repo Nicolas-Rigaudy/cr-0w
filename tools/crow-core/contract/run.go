@@ -109,7 +109,18 @@ type Kind struct {
 	Publish       KindPublish               `json:"publish"`
 	Preflight     []Preflight               `json:"preflight"`
 	ByScope       *map[string]ScopeOverride `json:"by_scope,omitempty"`
+	Profiles      *map[string]KindProfile   `json:"profiles,omitempty"`
 	Run           *KindRun                  `json:"run,omitempty"`
+}
+
+// KindProfile changes a kind's settings for crow dispatch (item_491, bin/kinds.py
+// dispatch_settings). Missions ignore profiles.
+type KindProfile struct {
+	Model     *string  `json:"model,omitempty"`
+	Effort    *string  `json:"effort,omitempty"`
+	BudgetUSD *float64 `json:"budget_usd,omitempty"`
+	TimeMin   *int     `json:"time_min,omitempty"`
+	CallCap   *int     `json:"call_cap,omitempty"`
 }
 
 type KindSkill struct {
@@ -198,6 +209,9 @@ func ParseKind(b []byte) (*Kind, error) {
 	}
 	var k Kind
 	if err := Decode(j, &k); err != nil {
+		return nil, err
+	}
+	if err := checkProfiles(k.Profiles); err != nil {
 		return nil, err
 	}
 	return &k, nil

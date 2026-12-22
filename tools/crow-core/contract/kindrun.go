@@ -86,6 +86,34 @@ func ParseKindGroups(b []byte, engine string) (map[string][]string, error) {
 	return raw, nil
 }
 
+var (
+	kindModels  = []string{"opus", "sonnet", "haiku", "fable"}
+	kindEfforts = []string{"minimal", "low", "medium", "high", "xhigh"}
+)
+
+// checkProfiles refuses a bad value in a profiles block, naming the field.
+func checkProfiles(ps *map[string]KindProfile) error {
+	if ps == nil {
+		return nil
+	}
+	for name, p := range *ps {
+		at := "profiles." + name
+		switch {
+		case p.Model != nil && !slices.Contains(kindModels, *p.Model):
+			return fmt.Errorf("%s.model: want one of %s, got %q", at, strings.Join(kindModels, ", "), *p.Model)
+		case p.Effort != nil && !slices.Contains(kindEfforts, *p.Effort):
+			return fmt.Errorf("%s.effort: want one of %s, got %q", at, strings.Join(kindEfforts, ", "), *p.Effort)
+		case p.BudgetUSD != nil && *p.BudgetUSD <= 0:
+			return fmt.Errorf("%s.budget_usd: want a positive number", at)
+		case p.TimeMin != nil && *p.TimeMin <= 0:
+			return fmt.Errorf("%s.time_min: want a positive integer", at)
+		case p.CallCap != nil && *p.CallCap <= 0:
+			return fmt.Errorf("%s.call_cap: want a positive integer", at)
+		}
+	}
+	return nil
+}
+
 func dedup(xs []string) []string {
 	out := []string{}
 	for _, x := range xs {

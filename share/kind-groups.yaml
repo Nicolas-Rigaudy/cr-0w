@@ -5,6 +5,13 @@ git_read: [git status, git log, git diff, git show, git branch, git rev-parse, g
 shell_read: [ls, cat, head, tail, wc, grep, rg, sort, uniq, cut, jq, pwd, echo, date, diff]
 # Hub scripts that write the activity log, daily notes and state paths.
 crow_log: [bin/crow-log, bin/crow-note, bin/crow-state]
+# Hub scripts a ritual reads from. Skills call them by relative or absolute path: both forms are allowed.
+hub_read: [bin/crow-gather, "{engine}/bin/crow-gather",
+           bin/crow-mrs, "{engine}/bin/crow-mrs",
+           bin/crow-activity, "{engine}/bin/crow-activity",
+           bin/crow-notes, "{engine}/bin/crow-notes",
+           bin/crow-state path, "{engine}/bin/crow-state path",
+           bin/crow-routine since, "{engine}/bin/crow-routine since"]
 # Read-only forge data (MR threads, pipeline jobs, job log); the forge api command stays denied.
 forge_read: [bin/crow-forge-read, "{engine}/bin/crow-forge-read", glab ci view, glab ci get, glab ci list,
              glab ci trace, glab mr view, glab mr diff, gh pr view, gh pr checks, gh run view]
