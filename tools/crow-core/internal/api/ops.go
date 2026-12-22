@@ -252,12 +252,33 @@ func launchQueue(state string) []ops.Launch {
 	var out []ops.Launch
 	for _, r := range raw {
 		l := ops.Launch{ID: r.ID, Kind: r.Kind, Project: r.Project, Account: r.Account, Why: r.Why, QueuedAt: r.QueuedAt}
-		for i, a := range r.Argv {
-			if a == "--task" && i+1 < len(r.Argv) {
-				l.Task = r.Argv[i+1]
-			}
-		}
+		l.Task = launchName(r.Argv)
 		out = append(out, l)
 	}
 	return out
+}
+
+// launchName says what a queued command starts: its --task, else the backlog item of a run
+// ("core serves one unit per mission (item 494)"), else the run's label ("fix ci price").
+func launchName(argv []string) string {
+	var item, label string
+	for i, a := range argv {
+		if i+1 >= len(argv) {
+			break
+		}
+		switch a {
+		case "--task":
+			return argv[i+1]
+		case "--logics":
+			item = argv[i+1]
+		case "dispatch": // crow-runs dispatch <project> <label>
+			if i+2 < len(argv) && !strings.HasPrefix(argv[i+1], "-") && !strings.HasPrefix(argv[i+2], "-") {
+				label = argv[i+2]
+			}
+		}
+	}
+	if p := strings.SplitN(item, "_", 3); len(p) == 3 && p[2] != "" {
+		return strings.ReplaceAll(p[2], "_", " ") + " (" + p[0] + " " + p[1] + ")"
+	}
+	return strings.ReplaceAll(label, "-", " ")
 }

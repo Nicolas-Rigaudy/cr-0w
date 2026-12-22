@@ -108,7 +108,7 @@ func TestLaunchExpect(t *testing.T) {
 		t.Fatalf("5h = %+v", e)
 	}
 	e = LaunchExpect(planNow, Launch{Account: "main", Why: "main already runs 2 live children (max 2)"}, plan)
-	if !e.Start.IsZero() || e.Note != "after a main child ends" {
+	if !e.Start.IsZero() || e.Note != "waiting for a free place on main: starts when a session or run there closes" {
 		t.Fatalf("live = %+v", e)
 	}
 }

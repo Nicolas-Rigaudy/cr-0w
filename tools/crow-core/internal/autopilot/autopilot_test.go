@@ -29,7 +29,7 @@ func fixture(t *testing.T) (Store, *[]string, Deps) {
 			prompts = append(prompts, prompt)
 			return Result{RunID: "run-" + logics, Account: "acct-a"}, nil
 		},
-		Home: "/crow/home",
+		Home: "/srv/crow",
 		Now:  func() time.Time { return time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC) },
 	}
 	return st, &started, d
@@ -156,7 +156,7 @@ func TestEachRunGetsItsOwnWorktree(t *testing.T) { // item_498 AC4
 	if worktrees[0] != "item-491-autopilot" || worktrees[1] != "item-492-autopilot" {
 		t.Fatalf("worktrees %v", worktrees)
 	}
-	for _, want := range []string{"/crow/home/local/owner-prefs.md", "acceptance criteria", "item-491-autopilot"} {
+	for _, want := range []string{"/srv/crow/local/owner-prefs.md", "acceptance criteria", "item-491-autopilot"} {
 		if !strings.Contains(prompts[0], want) {
 			t.Fatalf("prompt lacks %q:\n%s", want, prompts[0])
 		}

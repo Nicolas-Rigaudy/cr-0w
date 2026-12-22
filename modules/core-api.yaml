@@ -38,6 +38,7 @@ core_routes:
   - POST /api/portfolio/{project}/pin
   - POST /api/portfolio/{project}/unpin
   - POST /api/dispatch/{run}/stop
+  - POST /api/dispatch/{run}/land
   - POST /api/dispatch/{run}/retry
   - POST /api/dispatch/{run}/dismiss
   - POST /api/dispatch/{run}/push

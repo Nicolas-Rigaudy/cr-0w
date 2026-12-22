@@ -239,7 +239,7 @@ func lastRun(m contract.Mission) *contract.Run {
 // Launch is one entry of <state>/launch-queue.json (crow-children enqueue, item_413).
 type Launch struct {
 	ID, Kind, Project, Account, Why, QueuedAt string
-	Task                                      string // --task of the queued command, when it has one
+	Task                                      string // what the queued command starts: its --task, item or label
 }
 
 // LaunchExpect is the expected start of a queued launch: the 5h reset of its account when
@@ -252,11 +252,11 @@ func LaunchExpect(now time.Time, l Launch, plan Plan) Expect {
 			e.Start, e.Note = t, t.Local().Format("15:04")+" reset"
 			return e
 		}
-		e.Note = "when the 5h window drops"
+		e.Note = "waiting for quota on " + l.Account + ": starts when its 5h use drops"
 	case strings.Contains(l.Why, "live children"):
-		e.Note = "after a " + l.Account + " child ends"
+		e.Note = "waiting for a free place on " + l.Account + ": starts when a session or run there closes"
 	case strings.Contains(l.Why, "already works in"):
-		e.Note = "after the child in its checkout ends"
+		e.Note = "waiting for its folder: starts when the session or run working there closes"
 	default:
 		e.Note = l.Why
 	}
