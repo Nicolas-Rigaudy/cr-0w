@@ -177,12 +177,14 @@ func (s Store) readDecisions(n int) ([]Decision, error) {
 	return all, sc.Err()
 }
 
-// Item is a Ready backlog item.
+// Item is a Ready backlog item, with the gate's verdict (crow-ready json --gate, item_498).
 type Item struct {
 	Project string
 	Ref     string
 	Title   string
 	Path    string
+	Held    []string // reasons the gate holds it: dependency not on main, owner gate, unlanded branch
+	Order   string   // why it sits where it does: roadmap, then request backlog order
 }
 
 // Result is what a dispatch answered.
@@ -192,11 +194,10 @@ type Result struct {
 
 // Deps are the outside calls of one tick, replaced in tests.
 type Deps struct {
-	Ready    func() ([]Item, error)                                      // Ready Logics items of every project
-	Slots    func() (busy, max int, err error)                           // background slots in use and the cap
-	Dispatch func(project, label, prompt, logics string) (Result, error) // crow-runs dispatch
-	Notes    func(path string) string                                    // text of the item's Notes section
-	Home     string                                                      // CROW_HOME, named in the prompt
+	Ready    func() ([]Item, error)                                                // Ready items in gate order
+	Slots    func() (busy, max int, err error)                                     // background slots in use and the cap
+	Dispatch func(project, label, prompt, logics, worktree string) (Result, error) // crow-runs dispatch
+	Home     string                                                                // CROW_HOME, named in the prompt
 	Now      func() time.Time
 }
 
@@ -206,13 +207,93 @@ type Report struct {
 	Skipped []string   `json:"skipped,omitempty"`
 }
 
-var blockedRE = regexp.MustCompile(`(?i)\b(skipped|blocked)\b`)
+// Hold is one Ready item the gate keeps back, with why.
+type Hold struct {
+	Ref     string   `json:"ref"`
+	Title   string   `json:"title,omitempty"`
+	Reasons []string `json:"reasons"`
+}
 
-// Held says whether an item's Notes keep autopilot away from it.
-func Held(notes string) bool { return blockedRE.MatchString(notes) }
+// Plan is what the next tick would do for one project. It starts nothing.
+type Plan struct {
+	Project string `json:"project"`
+	On      bool   `json:"on"`
+	Next    *Item  `json:"next,omitempty"`
+	Held    []Hold `json:"held"`
+}
 
-// Tick starts, for each project with autopilot on, its next Ready item while a slot is
-// free. One start per project per tick, newest Ready item first (the crow-ready order).
+var itemNum = regexp.MustCompile(`^item_(\d+)`)
+
+// Worktree is the run's own worktree name: <repo>.wt/<name> on branch mission/<name>.
+func Worktree(ref string) string {
+	if m := itemNum.FindStringSubmatch(ref); m != nil {
+		return "item-" + m[1] + "-autopilot"
+	}
+	return strings.ReplaceAll(ref, "_", "-") + "-autopilot"
+}
+
+// candidates splits a project's Ready items into the first startable one and the held ones,
+// in the gate order (roadmap, then request backlog, then crow-ready order).
+func candidates(project string, items []Item, started map[string]bool) (*Item, []Hold) {
+	var next *Item
+	var held []Hold
+	for i := range items {
+		it := items[i]
+		if it.Project != project {
+			continue
+		}
+		switch {
+		case started[it.Project+"/"+it.Ref]:
+			held = append(held, Hold{Ref: it.Ref, Title: it.Title, Reasons: []string{"autopilot started it already"}})
+		case len(it.Held) > 0:
+			held = append(held, Hold{Ref: it.Ref, Title: it.Title, Reasons: it.Held})
+		case next == nil:
+			next = &it
+		default:
+			held = append(held, Hold{Ref: it.Ref, Title: it.Title, Reasons: []string{"after " + next.Ref}})
+		}
+	}
+	return next, held
+}
+
+func startedSet(st Store) (map[string]bool, error) {
+	past, err := st.Recent(0)
+	if err != nil {
+		return nil, err
+	}
+	done := map[string]bool{}
+	for _, p := range past {
+		done[p.Project+"/"+p.Ref] = true
+	}
+	return done, nil
+}
+
+// PlanFor says what autopilot would start next for project and why each other Ready item
+// waits. Read only: no dispatch, no decision recorded.
+func PlanFor(st Store, d Deps, project string) (Plan, error) {
+	p := Plan{Project: project, Held: []Hold{}}
+	on, err := st.On()
+	if err != nil {
+		return p, err
+	}
+	for _, o := range on {
+		p.On = p.On || o == project
+	}
+	items, err := d.Ready()
+	if err != nil {
+		return p, fmt.Errorf("ready: %w", err)
+	}
+	done, err := startedSet(st)
+	if err != nil {
+		return p, err
+	}
+	p.Next, p.Held = candidates(project, items, done)
+	return p, nil
+}
+
+// Tick starts, for each project with autopilot on, its next startable Ready item while a slot
+// is free: one start per project per tick, in the gate order, each in its own worktree. An item
+// the gate holds (dependency not on main, owner gate, unlanded branch) never starts.
 // An item autopilot started once is never started again.
 func Tick(st Store, d Deps) (Report, error) {
 	var rep Report
@@ -231,50 +312,48 @@ func Tick(st Store, d Deps) (Report, error) {
 	if err != nil {
 		return rep, fmt.Errorf("ready: %w", err)
 	}
-	past, err := st.Recent(0)
+	done, err := startedSet(st)
 	if err != nil {
 		return rep, err
-	}
-	done := map[string]bool{}
-	for _, p := range past {
-		done[p.Project+"/"+p.Ref] = true
 	}
 	for _, project := range on {
 		if busy >= max {
 			break
 		}
-		for _, it := range items {
-			if it.Project != project || done[it.Project+"/"+it.Ref] {
-				continue
-			}
-			if d.Notes != nil && Held(d.Notes(it.Path)) {
-				rep.Skipped = append(rep.Skipped, it.Ref+": notes say skipped or blocked")
-				continue
-			}
-			res, err := d.Dispatch(it.Project, "autopilot-"+it.Ref, prompt(d.Home, it), it.Ref)
-			if err != nil {
-				rep.Skipped = append(rep.Skipped, it.Ref+": "+err.Error())
-				break // the project's account is refused now: try again next tick
-			}
-			dec := Decision{TS: d.Now().UTC().Format(time.RFC3339), Project: it.Project, Ref: it.Ref, Title: it.Title,
-				RunID: res.RunID, Queued: res.QueueID, Account: res.Account,
-				Reason: fmt.Sprintf("autopilot on, %d of %d slots busy, first Ready item", busy, max)}
-			if err := st.record(dec); err != nil {
-				return rep, err
-			}
-			rep.Started = append(rep.Started, dec)
-			busy++
-			break
+		it, _ := candidates(project, items, done) // held items: crow-core autopilot plan says why
+		if it == nil {
+			continue
 		}
+		wt := Worktree(it.Ref)
+		res, err := d.Dispatch(it.Project, "autopilot-"+it.Ref, prompt(d.Home, *it, wt), it.Ref, wt)
+		if err != nil {
+			rep.Skipped = append(rep.Skipped, it.Ref+": "+err.Error())
+			continue // the project's account is refused now: try again next tick
+		}
+		why := "first Ready item"
+		if it.Order != "" {
+			why += " (" + it.Order + ")"
+		}
+		dec := Decision{TS: d.Now().UTC().Format(time.RFC3339), Project: it.Project, Ref: it.Ref, Title: it.Title,
+			RunID: res.RunID, Queued: res.QueueID, Account: res.Account,
+			Reason: fmt.Sprintf("autopilot on, %d of %d slots busy, %s", busy, max, why)}
+		if err := st.record(dec); err != nil {
+			return rep, err
+		}
+		done[it.Project+"/"+it.Ref] = true
+		rep.Started = append(rep.Started, dec)
+		busy++
 	}
 	return rep, nil
 }
 
-func prompt(home string, it Item) string {
+func prompt(home string, it Item, worktree string) string {
 	return fmt.Sprintf(`Build the Logics backlog item %s (%s) of project %s.
-Read %s/local/owner-prefs.md and the repo CLAUDE.md first, then the item.
-Build what its acceptance criteria ask, on a branch, and run the repo's tests.
-Never push, mail or post. Note any part you skip in the item's Notes and in your report.
-Report what landed with commit ids and what was skipped and why.
-`, it.Ref, it.Path, it.Project, home)
+Read %s/local/owner-prefs.md first, then the repo CLAUDE.md, then the item.
+You run in your own worktree (%s, branch mission/%s). Work and commit only there.
+End state: the item's acceptance criteria are met on the branch, the repo's tests pass, everything is committed.
+The item records its progress and the branch name and stays open: it closes once on main.
+Never push, merge, mail or post. Note any part you skip in the item's Notes and in your report.
+Report each acceptance criterion with its evidence, the commit ids, and what was skipped and why.
+`, it.Ref, it.Path, it.Project, home, worktree, worktree)
 }

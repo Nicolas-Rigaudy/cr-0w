@@ -50,7 +50,10 @@ const usage = `usage: crow-core <command>
   ask show|cancel <id> [--json]         ask list [--all] [--json]
   autopilot [list|on P|off P]
                     per-project autopilot (off by default): serve starts the next Ready item of a
-                    project with autopilot on when a background slot is free
+                    project with autopilot on when a background slot is free, in its own worktree
+  autopilot plan P [--json]
+                    read only: the item autopilot would start next for P and why each other Ready
+                    item is held (dependency not on main, Gate: owner, unlanded branch, order)
   land [list|on P|off P]
                     per-project landing (off by default): serve rebases a finished autopilot
                     run of a personal project on main, checks it, pushes it and fast-forwards
@@ -112,7 +115,7 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 		return mcpServe(cfg.Serve.Socket, stdin, stdout)
 	}
 	if cmd == "autopilot" {
-		return autopilotCmd(cfg.Home, rest, stdout)
+		return autopilotCmd(cfg.Home, cfg.Engine, rest, stdout)
 	}
 	if cmd == "land" {
 		return landCmd(cfg.Home, rest, stdout)

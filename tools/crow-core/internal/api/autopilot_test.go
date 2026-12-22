@@ -62,10 +62,14 @@ func TestAutopilotDecisionLines(t *testing.T) {
 	st := autopilot.NewStore(s.o.Home)
 	_ = st.Set("x", true)
 	deps := autopilot.Deps{
-		Ready:    func() ([]autopilot.Item, error) { return []autopilot.Item{{Project: "x", Ref: "item_9", Path: "/p"}}, nil },
-		Slots:    func() (int, int, error) { return 0, 2, nil },
-		Dispatch: func(_, _, _, _ string) (autopilot.Result, error) { return autopilot.Result{RunID: "r", Account: "acct-a"}, nil },
-		Now:      time.Now,
+		Ready: func() ([]autopilot.Item, error) {
+			return []autopilot.Item{{Project: "x", Ref: "item_9", Path: "/p"}}, nil
+		},
+		Slots: func() (int, int, error) { return 0, 2, nil },
+		Dispatch: func(_, _, _, _, _ string) (autopilot.Result, error) {
+			return autopilot.Result{RunID: "r", Account: "acct-a"}, nil
+		},
+		Now: time.Now,
 	}
 	if _, err := autopilot.Tick(st, deps); err != nil {
 		t.Fatal(err)
