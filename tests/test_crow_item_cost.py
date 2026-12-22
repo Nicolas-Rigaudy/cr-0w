@@ -8,6 +8,7 @@ from conftest import run, write_jsonl
 
 NOW = dt.datetime.now(dt.UTC).replace(microsecond=0)
 MODEL = "claude-opus-5-5"
+DAY = 1440  # minutes
 # Stands in for the module crow-usage takes its prices from: the stub on PATH hides the real one.
 PRICES = """
 def token_prices(env=None):
@@ -162,12 +163,30 @@ def test_log_appends_each_landing_once(world):
     path = world.home / "local" / "state" / "item-costs.jsonl"
     assert world.call("log").returncode == 0
     assert "0 new item rows, 1 already logged" in world.call("log").stdout
-    assert [json.loads(l)["item"] for l in path.read_text().splitlines()] == ["item_101"]
+    row, = [json.loads(l) for l in path.read_text().splitlines()]
+    assert row["item"] == "item_101" and len(row["commit"]) == 40
     doc(world.repo, "item_101_one", "Ready", at(50))
     doc(world.repo, "item_101_one", "Done", at(20))
     world.call("log")
     assert len(path.read_text().splitlines()) == 2
     assert json.loads((world.home / "local" / "state" / "quota-points.json").read_text())["accounts"] == {}
+
+
+def test_an_item_counts_from_its_merge_not_its_commit(world):
+    doc(world.repo, "item_100_base", "Ready", at(20 * DAY))
+    git(world.repo, "checkout", "-qb", "work")
+    doc(world.repo, "item_101_one", "Done", at(6 * DAY))
+    git(world.repo, "checkout", "-q", "main")
+    assert world.json("items", "--days", "3")["items"] == []
+    git(world.repo, "merge", "-q", "--no-ff", "-m", "merge work", "work", when=at(30))
+    row, = world.json("items", "--days", "3")["items"]
+    assert dt.datetime.fromisoformat(row["landed_at"]) == NOW - dt.timedelta(minutes=30)
+
+
+def test_a_reopened_item_is_not_landed(world):
+    doc(world.repo, "item_101_one", "Done", at(100))
+    doc(world.repo, "item_101_one", "In progress", at(50))
+    assert world.json("items")["items"] == []
 
 
 def test_no_run_list_writes_nothing(world):

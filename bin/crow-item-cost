@@ -10,8 +10,8 @@
 Measure only: nothing here changes a cap or an account setting. Dollars are list price (crow-usage prices,
 cdx's cost for a run).
 
-Landed: the commit on main that turns the backlog doc to `Status: Done` (an item closes only once its work is on
-main). A reopened item gets a new row; the last row of an item is the current one.
+Landed: the commit that turns the backlog doc to `Status: Done`, dated by when it reached main. A reopened item does
+not count until it is Done again, then it gets a new row; the last row of an item is the current one.
 Parts of a row:
   build    background runs of the item, up to the first one that succeeded
   repair   its later runs
@@ -130,26 +130,54 @@ def git(root, *args):
     return r.stdout if r.returncode == 0 else None
 
 
+def landing_times(root, ref):
+    """{commit: when it reached ref}: the date of the first-parent commit that brought it in. A fast-forward keeps
+    its old commit dates, so a date never goes below the one before it."""
+    parents, dates, line = {}, {}, []
+    for row in (git(root, "log", ref, "--format=%H %ct %P") or "").splitlines():
+        sha, ts, *ps = row.split()
+        parents[sha], dates[sha] = ps, int(ts)
+    sha = next(iter(parents), None)
+    while sha in parents:
+        line.append(sha)
+        sha = next(iter(parents[sha]), None)
+    out, t = {}, 0
+    for top in reversed(line):
+        t, todo = max(t, dates[top]), [top]
+        while todo:
+            sha = todo.pop()
+            if sha in parents and sha not in out:
+                out[sha] = t
+                todo += parents[sha]
+    return out
+
+
 def landed_items(items, since):
-    """{(project, number): {landed_at, commit, slug}}: latest commit on main that set the doc to Done."""
+    """{(project, number): {landed_at, commit, slug}}: the commit that set the doc to Done and when it reached main.
+    An item whose doc on main is no longer Done (reopened) is left out."""
     out = {}
     for name, root in items.roots.items():
-        log = None
-        for ref in ("main", "master"):
-            log = git(root, "log", ref, f"--since={int(since)}", "--format=%x00%h %ct", "-p", "-U0", "--no-color",
-                      "--no-ext-diff", "-G^> Status: Done", "--", "logics/backlog")
-            if log is not None:
-                break
+        ref = next((r for r in ("main", "master") if git(root, "rev-parse", "-q", "--verify", f"refs/heads/{r}")), None)
+        if not ref:
+            continue
+        docs = git(root, "grep", "-lE", "^> Status: Done *$", ref, "--", "logics/backlog") or ""
+        done = set(re.findall(r"/item_(\d+)[^/\n]*\.md$", docs, re.MULTILINE))
+        log = git(root, "log", ref, "--format=%x00%H %ct", "-p", "-U0", "--no-color", "--no-ext-diff",
+                  "-G^> Status: Done", "--", "logics/backlog")
+        times = landing_times(root, ref)
         for commit in (log or "").split("\0")[1:]:
             head, _, body = commit.partition("\n")
             sha, ts = head.split()
+            when = (times.get(sha, int(ts)), int(ts))
+            if when[0] < since:
+                continue
             for part in body.split("\ndiff --git "):
                 m = re.search(r"^\+\+\+ b/logics/backlog/(item_(\d+)\S*)\.md$", part, re.MULTILINE)
-                if not m or not re.search(r"^\+> Status: Done\s*$", part, re.MULTILINE):
+                if not m or m[2] not in done or not re.search(r"^\+> Status: Done\s*$", part, re.MULTILINE):
                     continue
                 key = (name, m[2])
-                if key not in out or int(ts) > out[key]["landed_at"]:
-                    out[key] = {"landed_at": int(ts), "commit": sha, "slug": m[1]}
+                if key not in out or when > out[key]["when"]:
+                    out[key] = {"when": when, "landed_at": when[0], "commit": sha, "slug": m[1]}
     return out
 
 
