@@ -20,7 +20,7 @@
 # Context
 - Boards and decisions: vault `CR-0W/Research/nest-queue-flow/pages/boards/` and `pages/design-notes.md`.
 - Owner rules from the pass: keep the approved holo table, ASCII planets and droid; real design-system parts only; no repeated usage info; no wheels; no glow.
-- Status 2026-12-22: Desk D4 approved (item_503). Home H6 boarded. Projects P2c rejected as unreadable, rebuilt as P2d. Valve simplified to a plain toggle. Both in ask 20261222-123542-82ef32. O2 belt waits on the valve pick.
+- Status 2026-12-22: Desk D4 approved (item_503). Home H6 boarded. Projects P2d and the simple valve rejected; Projects redone from the owner's answers (vault projects-concept.md: overview plus Overview, Plan, Board, Ideas tabs). Valve = plate C with its counter, on the O2 belt and as the per-project autopilot switch. All-projects overview in ask 20261222-130735-97b90c. Desk chat pane in ask 20261222-131015-de52fb.
 
 # Acceptance criteria
 - AC1: Each approved board has one Ready backlog item that names the board as its source of truth.
