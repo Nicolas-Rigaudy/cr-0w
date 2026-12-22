@@ -41,9 +41,10 @@ def take(e):
 def text(t): out(type='assistant', message={'content': [{'type': 'text', 'text': t}]})
 threading.Thread(target=read, daemon=True).start()
 while True:
-    ts = [take(q.get())]
+    e = q.get(); cut.clear() # before take reports the read: core may interrupt from then on
+    ts = [take(e)]
     while not q.empty(): ts.append(take(q.get()))
-    cut.clear(); out(type='system', subtype='init', session_id='S')
+    out(type='system', subtype='init', session_id='S')
     if 'die' in ts[0]:
         while q.empty(): time.sleep(.01)
         os._exit(3)
