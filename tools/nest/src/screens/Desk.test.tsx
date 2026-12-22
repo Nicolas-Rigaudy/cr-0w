@@ -262,6 +262,24 @@ describe('Budget ends (item_486)', () => {
     expect(row(h, 'Docs')).toContain('mrow unit done')
   })
 
+  it('the row drops a bare report vN next to the budget end, and only there', async () => {
+    const src = fixtureSource()
+    const s = await snapshot(src)
+    const over = 'over budget $5.02 of $5'
+    const html = (o: Partial<WorkItem>) => {
+      const data = workOf(s.sections.work)!.map((w) => (w.title === 'Docs' ? { ...w, ...o } : w))
+      return page(src, { ...s, sections: { ...s.sections, work: { ...s.sections.work!, data } } } as Snapshot, 'mission:20261109-research-docs&tab=overview')
+    }
+    const both = html({ why: 'report v12', over_budget: over })
+    expect(row(both, 'Docs')).not.toContain('report v12')
+    expect(row(both, 'Docs')).toContain(over)
+    expect(both.includes('<div class="why">report v12</div>')).toBe(true)
+    const other = row(html({ why: 'report v1 did not parse', over_budget: over }), 'Docs')
+    expect(other).toContain('report v1 did not parse')
+    expect(other).toContain(over)
+    expect(row(html({ why: 'report v1', over_budget: undefined }), 'Docs')).toContain('report v1')
+  })
+
   it('a failed run keeps FAIL and Retry (AC3)', async () => {
     const src = fixtureSource()
     const h = page(src, await snapshot(src), 'run:0ff1ce01')

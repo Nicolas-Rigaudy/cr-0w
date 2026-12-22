@@ -789,6 +789,9 @@ function useNeedCue(id: string, need: string | undefined, row: RefObject<HTMLEle
   useEffect(() => { if (changed(lastNeed, id, need) && need) cue('ask', row.current) }, [id, need])
 }
 
+// The row of a unit that ended over budget leaves out a bare "report v<N>": both do not fit on a laptop.
+const rowWhy = (w: WorkItem) => (w.over_budget && /^report v\d+$/.test(w.why ?? '') ? undefined : w.why)
+
 function Unit({ d, w, child }: { d: D; w: WorkItem; child?: boolean }) {
   const on = d.unit?.id === w.id
   const a = agentOf(w, d.agents)
@@ -798,7 +801,7 @@ function Unit({ d, w, child }: { d: D; w: WorkItem; child?: boolean }) {
   useNeedCue(w.id, need, row)
   // A waiting prompt names its command on the row (item_462), not only the tool.
   const ap = w.state === 'needs' && a ? promptOf(a) : undefined
-  const why = ap ? promptLine(ap) : w.why
+  const why = ap ? promptLine(ap) : rowWhy(w)
   // A session at its prompt shows how long its cache stays hot and what a late resume costs (item_470).
   const cache = a && (a.state === 'waiting' || a.state === 'idle') ? cacheLine(a.cache) : null
   return (
