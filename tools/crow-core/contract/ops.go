@@ -31,6 +31,8 @@ type OpsLane struct {
 	Runs    int        `json:"runs"`             // runs or sessions folded into the lane
 	Cwd     string     `json:"cwd,omitempty"`    // checkout of the live agent, when known
 	Signal  *RunSignal `json:"signal,omitempty"` // last signal of the lane's runs (item_457)
+	// End words a budget end of the lane's last run (item_486): PausedBudget, or its over budget text.
+	End string `json:"end,omitempty"`
 	// Tokens per 10-minute bucket that had any, oldest first (item_503).
 	Activity []OpsBar `json:"activity,omitempty"`
 }

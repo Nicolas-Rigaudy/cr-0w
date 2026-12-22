@@ -26,6 +26,21 @@
     "prompt": {"type": "string", "description": "The run's prompt copy, absent when gone."},
     "end_state": {"type": "string", "description": "End state of the run's mission, absent when it has none."},
     "signals": {"type": "array", "items": {"$ref": "#/$defs/signal"}, "description": "The run's signals, oldest first, full text (item_457). Absent when none."},
+    "end": {"type": "string", "description": "Budget end in words (item_486): paused: budget, or the over budget text. Absent for any other end."},
+    "spend": {
+      "description": "What the finished runs of the same kind cost, this one included. Absent when the kind or the cost is unknown.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "budget_usd", "runs", "avg_usd", "max_usd", "cut"],
+      "properties": {
+        "kind": {"type": "string", "minLength": 1},
+        "budget_usd": {"type": ["number", "null"], "description": "Budget of this run."},
+        "runs": {"type": "integer", "minimum": 1},
+        "avg_usd": {"type": "number", "minimum": 0},
+        "max_usd": {"type": "number", "minimum": 0},
+        "cut": {"type": "integer", "minimum": 0, "description": "Runs that crossed their budget."}
+      }
+    },
     "diffstat": {
       "description": "git diff --numstat <start sha>...HEAD in the run's cwd, stored when a crow-runs run ends. Null for live runs, mission runs and runs without a git cwd.",
       "type": ["object", "null"],

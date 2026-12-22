@@ -164,6 +164,29 @@ func OverBudgetText(spent *float64, budget float64) string {
 	return fmt.Sprintf("over budget $%.2f of %s", *spent, of)
 }
 
+// PausedBudget words work its budget cut before it delivered (item_486).
+const PausedBudget = "paused: budget"
+
+// BudgetEnd is the state and label of a run its budget cut, read from the mission record:
+// done with its over budget text once the report was taken, done without a label once the
+// mission moved on, else paused.
+func BudgetEnd(ms []Mission, run string) (state, label string) {
+	for _, m := range ms {
+		for i, r := range m.Runs {
+			switch {
+			case r.Run != run:
+				continue
+			case r.OverBudget != "":
+				return "done", r.OverBudget
+			case i < len(m.Runs)-1 || !m.BudgetPaused():
+				return "done", ""
+			}
+			return "paused", PausedBudget
+		}
+	}
+	return "paused", PausedBudget
+}
+
 // InboxItem is one row the owner answers: a version file at a gate or a parked question.
 type InboxItem struct {
 	ID        string   `json:"id"`

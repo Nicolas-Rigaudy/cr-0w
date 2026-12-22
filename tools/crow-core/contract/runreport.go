@@ -26,6 +26,20 @@ type RunReport struct {
 	// Signals are the run's signals, oldest first, full text (item_457).
 	Signals  []RunSignal `json:"signals,omitempty"`
 	DiffStat *DiffStat   `json:"diffstat"`
+	// End words a budget end as the work feed does (item_486): PausedBudget, or the over budget text.
+	End string `json:"end,omitempty"`
+	// Spend is what recent runs of the same kind cost, to tune the kind's default budget.
+	Spend *KindSpend `json:"spend,omitempty"`
+}
+
+// KindSpend sums the finished runs of one crow-runs kind the dispatch section lists, this one included.
+type KindSpend struct {
+	Kind      string   `json:"kind"`
+	BudgetUSD *float64 `json:"budget_usd"` // budget of this run, null when it had none
+	Runs      int      `json:"runs"`       // runs with a known cost
+	AvgUSD    float64  `json:"avg_usd"`
+	MaxUSD    float64  `json:"max_usd"`
+	Cut       int      `json:"cut"` // runs that crossed their budget
 }
 
 // RunSignal is one line a run wrote with crow-signal. Signals live on the run, never in the inbox.

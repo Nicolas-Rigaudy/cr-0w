@@ -157,6 +157,14 @@ func (s *Server) dispatchReport(x ledgerRecord) contract.RunReport {
 			if c, ok := f["cost_usd"].(float64); ok {
 				d.CostUSD = &c
 			}
+			if d.Status == "budget" {
+				var st string
+				off, _ := f["dismissed"].(bool)
+				if st, d.End = contract.BudgetEnd(s.lockedMissions(), x.RunID); st == "paused" && (off || str(f, "superseded_by") != "") {
+					d.End = ""
+				}
+			}
+			d.Spend = kindSpend(rows(m, "finished"), f)
 			if b := str(f, "branch"); b != "" {
 				d.Branch = &b
 			}
@@ -177,6 +185,32 @@ func (s *Server) dispatchReport(x ledgerRecord) contract.RunReport {
 	return d
 }
 
+// kindSpend sums the finished runs of the kind of f; nil when f has no kind or no cost.
+func kindSpend(finished []map[string]any, f map[string]any) *contract.KindSpend {
+	k := contract.KindSpend{Kind: str(f, "run_kind")}
+	if _, ok := f["cost_usd"].(float64); !ok || k.Kind == "" {
+		return nil
+	}
+	if b, ok := f["budget_usd"].(float64); ok {
+		k.BudgetUSD = &b
+	}
+	sum := 0.0
+	for _, x := range finished {
+		c, ok := x["cost_usd"].(float64)
+		if !ok || str(x, "run_kind") != k.Kind {
+			continue
+		}
+		k.Runs++
+		sum += c
+		k.MaxUSD = max(k.MaxUSD, c)
+		if str(x, "status") == "budget" {
+			k.Cut++
+		}
+	}
+	k.AvgUSD = sum / float64(k.Runs)
+	return &k
+}
+
 // missionRunReport is the store's mission run with the id, ok false when none.
 func (s *Server) missionRunReport(id string) (contract.RunReport, bool, error) {
 	s.mu.Lock()
@@ -193,6 +227,9 @@ func (s *Server) missionRunReport(id string) (contract.RunReport, bool, error) {
 			Ended: x.Ended, Commits: []string{}, Mission: ptr(x.Mission)}
 		if x.Cause != nil {
 			d.Status = *x.Cause
+		}
+		if d.Status == "budget" {
+			_, d.End = contract.BudgetEnd(s.storeMissions(), x.Run)
 		}
 		for _, m := range s.storeMissions() {
 			if m.ID == x.Mission {

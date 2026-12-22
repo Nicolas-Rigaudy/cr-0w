@@ -38,6 +38,7 @@
         "runs": {"type": "integer", "minimum": 0},
         "cwd": {"type": "string", "description": "Checkout of the live agent, when known. Feeds GET /api/changes."},
         "signal": {"$ref": "run-report.schema.json#/$defs/signal", "description": "Last run signal of the lane's runs (item_457), absent when none."},
+        "end": {"type": "string", "description": "Budget end of the lane's last run (item_486): paused: budget, or its over budget text. Absent for any other end."},
         "activity": {"type": "array", "items": {"$ref": "#/$defs/bar"}, "description": "Tokens per 10-minute bucket that had any, oldest first (item_503); absent when none."}
       }
     },

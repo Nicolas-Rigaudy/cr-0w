@@ -97,3 +97,38 @@ func TestRunSaysWhatItIsAbout(t *testing.T) {
 		t.Errorf("subs %q, want %q", got, want)
 	}
 }
+
+// item_486: the footer sums the runs of the same kind with a known cost.
+func TestKindSpend(t *testing.T) {
+	row := func(kind, status string, cost, budget any) map[string]any {
+		return map[string]any{"run_kind": kind, "status": status, "cost_usd": cost, "budget_usd": budget}
+	}
+	cut := row("review", "budget", 5.5, 5.0)
+	all := []map[string]any{cut, row("review", "done", 1.5, 5.0), row("review", "lost", nil, 5.0), row("task", "done", 20.0, 25.0)}
+	k := kindSpend(all, cut)
+	if k == nil || k.Kind != "review" || k.BudgetUSD == nil || *k.BudgetUSD != 5 || k.Runs != 2 || k.AvgUSD != 3.5 || k.MaxUSD != 5.5 || k.Cut != 1 {
+		t.Fatalf("%+v", k)
+	}
+	if k = kindSpend(all, all[2]); k != nil {
+		t.Errorf("no cost: %+v", k)
+	}
+	if k = kindSpend(all, row("", "done", 1.0, nil)); k != nil {
+		t.Errorf("no kind: %+v", k)
+	}
+}
+
+// item_486: the run detail words a budget end as the work feed does; a failure has no label.
+func TestRunReportBudgetEnd(t *testing.T) {
+	for _, c := range []struct{ status, extra, end string }{
+		{"budget", "", contract.PausedBudget},
+		{"budget", `,"dismissed":true`, ""},
+		{"failed", "", ""},
+	} {
+		s, _ := newServer(t)
+		feed(s, "dispatch", `{"agents":[],"finished":[{"run_id":"run_id","status":"`+c.status+`","ended_at":"2026-01-01T09:00:00+00:00","run_kind":"task","cost_usd":5.02,"budget_usd":5`+c.extra+`}]}`)
+		code, d := runAnswer(t, s, "run_id")
+		if code != 200 || d.Status != c.status || d.End != c.end || d.Spend == nil || d.Spend.Kind != "task" || d.Spend.Runs != 1 {
+			t.Errorf("%+v: %d %+v", c, code, d)
+		}
+	}
+}

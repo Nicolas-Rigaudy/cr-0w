@@ -440,7 +440,7 @@ func (b *builder) mission(m contract.Mission) contract.WorkItem {
 	}
 	switch st {
 	case "paused":
-		it.Why = PausedBudget
+		it.Why = contract.PausedBudget
 	case "queued":
 		if m.Held != "" {
 			it.Why = oneLineWhy(m.Held)
@@ -867,25 +867,16 @@ func finishedState(status string) string {
 	return "done"
 }
 
-// PausedBudget is the Why of work its budget cut before it delivered (item_486).
-const PausedBudget = "paused: budget"
-
-// budgetEnd words a run its budget cut. The mission record says whether the run delivered:
-// then it is done, over budget. Without that it is paused, unless its mission moved on.
+// budgetEnd words a run its budget cut: paused, or done once it delivered or its mission moved on.
 func (b *builder) budgetEnd(it *contract.WorkItem, run string) {
-	it.Why = PausedBudget
-	for _, m := range b.in.Missions {
-		for i, r := range m.Runs {
-			if r.Run != run {
-				continue
-			}
-			if it.OverBudget = r.OverBudget; it.OverBudget != "" {
-				it.State, it.Why = "done", "run done"
-			} else if i < len(m.Runs)-1 || !m.BudgetPaused() {
-				it.State, it.Why = "done", "run budget"
-			}
-			return
-		}
+	st, label := contract.BudgetEnd(b.in.Missions, run)
+	switch {
+	case st == "paused":
+		it.Why = label
+	case label == "":
+		it.State, it.Why = "done", "run budget"
+	default:
+		it.State, it.Why, it.OverBudget = "done", "run done", label
 	}
 }
 

@@ -47,7 +47,7 @@ func Build(in Input) contract.Ops {
 	}
 	runs := missionRuns(in.Missions)
 	routines := routineNames(in.Jobs)
-	fin := finished(in.Dispatch)
+	fin := finished(in.Dispatch, in.Missions)
 	sessions := rows(in.Usage, "sessions")
 	today := in.Now.Format(time.DateOnly)
 	for _, day := range in.Days {
@@ -221,17 +221,25 @@ type run struct {
 	ended          time.Time
 	commits        int
 	label, project string
+	end            string // label of a budget end (item_486)
 }
 
-func finished(dispatch map[string]any) map[string]run {
+func finished(dispatch map[string]any, ms []contract.Mission) map[string]run {
 	out := map[string]run{}
 	for _, f := range rows(dispatch, "finished") {
 		t, ok := parseTime(str(f, "ended_at"))
 		if !ok || str(f, "run_id") == "" {
 			continue
 		}
-		out[str(f, "run_id")] = run{status: str(f, "status"), ended: t, commits: len(list(f, "commits")),
+		r := run{status: str(f, "status"), ended: t, commits: len(list(f, "commits")),
 			label: str(f, "label"), project: str(f, "project")}
+		if r.status == "budget" {
+			r.status, r.end = contract.BudgetEnd(ms, str(f, "run_id"))
+			if off, _ := f["dismissed"].(bool); r.status == "paused" && (off || str(f, "superseded_by") != "") {
+				r.status, r.end = "done", ""
+			}
+		}
+		out[str(f, "run_id")] = r
 	}
 	return out
 }
@@ -306,8 +314,10 @@ func endState(status string) string {
 		return "done"
 	case "stuck", "limit":
 		return "stuck"
-	case "failed", "budget":
+	case "failed":
 		return "failed"
+	case "paused":
+		return "paused"
 	}
 	return ""
 }
@@ -338,10 +348,14 @@ func lane(in Input, start time.Time, l lanes.Lane, agents []lanes.Agent, fin map
 	if st := endState(last.status); st != "" && l.Agent < 0 {
 		if len(spans) > 0 {
 			spans[len(spans)-1].state = st
+			if st == "paused" {
+				spans[len(spans)-1].state = "done"
+			}
 		}
 		if st != "done" {
 			out.State = st
 		}
+		out.End = last.end
 	}
 	// A live lane waiting on the owner waits from when it went quiet until now.
 	if l.NextYou && l.Agent >= 0 {

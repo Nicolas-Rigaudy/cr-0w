@@ -80,7 +80,8 @@ func (l *Log) Observe(now time.Time, ls []contract.OpsLane) error {
 	}
 	ended := map[string]string{}
 	for _, x := range ls {
-		if !live[x.ID] {
+		// A run its budget paused has ended: it is not stuck (item_486).
+		if !live[x.ID] && x.End == "" {
 			ended[x.ID] = x.State
 		}
 	}

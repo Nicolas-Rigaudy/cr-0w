@@ -93,6 +93,16 @@ func (s *Server) storeMissions() []contract.Mission {
 	return m
 }
 
+// lockedMissions is storeMissions for a caller that does not hold mu; none when the store cannot sync.
+func (s *Server) lockedMissions() []contract.Mission {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.syncStore() != nil {
+		return nil
+	}
+	return s.storeMissions()
+}
+
 // openAsks maps the launcher pid of each session with an open crow ask to the ask's title.
 func (s *Server) openAsks() map[int]string {
 	asks, err := s.o.Env.ListAsks()
