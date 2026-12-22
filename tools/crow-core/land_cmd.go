@@ -15,6 +15,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"crow-core/internal/autopilot"
 	"crow-core/internal/land"
 )
 
@@ -168,6 +169,30 @@ func failures(cmd, out string, err error) (names, details []string) {
 	}
 	cmd = strings.Join(strings.Fields(cmd), " ") // a multi-line command stays one name
 	return []string{cmd}, []string{cmd + ": " + strings.Join(red, ", ")}
+}
+
+// finishedItems hides the rounds of a prep item that still waits for answers or runs again
+// from the land tick (item_524). The owner's tap still sees them.
+func finishedItems(st autopilot.Store, d land.Deps) land.Deps {
+	all := d.Finished
+	d.Finished = func() ([]land.Run, error) {
+		runs, err := all()
+		if err != nil {
+			return nil, err
+		}
+		var out []land.Run
+		for _, r := range runs {
+			open, err := st.Unfinished(r.Project, r.Label)
+			if err != nil {
+				return nil, err
+			}
+			if !open {
+				out = append(out, r)
+			}
+		}
+		return out, nil
+	}
+	return d
 }
 
 // landRun runs the land tick once per core tick, after autopilot. A pass still going skips the next.

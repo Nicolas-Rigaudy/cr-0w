@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"crow-core/internal/api"
+	"crow-core/internal/autopilot"
 	"crow-core/internal/config"
 	"crow-core/internal/mission"
 	"crow-core/internal/push"
@@ -86,6 +87,15 @@ func serve(env mission.Env, cfg config.Config, stdout io.Writer) error {
 		defer sm.Close()
 	}
 	rs := newRestarter(bm, sm, ctl)
+	nest, supTouch := autopilot.NewStore(cfg.Home), ownerTouch
+	ownerTouch = func(at time.Time) {
+		if supTouch != nil {
+			supTouch(at)
+		}
+		if err := nest.Touch(at); err != nil { // live items start while the owner is here (item_524)
+			log.Printf("owner seen: %v", err)
+		}
+	}
 	srv := api.New(api.Options{
 		Restart:    rs,
 		OwnerTouch: ownerTouch,
@@ -223,9 +233,9 @@ func startTicker(ctx context.Context, srv *api.Server, env mission.Env, home, en
 	}
 	drain := newLaunchDrain(engine)
 	resume := newLimitResume(engine)
-	pilot := newAutopilotRun(home, engine, srv.DispatchSlots, log.Printf)
+	pilot := newAutopilotRun(home, engine, env, srv.DispatchSlots, log.Printf)
 	ld := landDeps(engine, srv.FinishedRuns, srv.RegistryProjects)
-	lands := newLandRun(home, ld, log.Printf)
+	lands := newLandRun(home, finishedItems(autopilot.NewStore(home), ld), log.Printf)
 	srv.SetLand(land.NewStore(home), ld) // Land on main from Desk (item_499)
 	planned := newScheduleRun(home, engine, log.Printf)
 	asks := newAskCompactRun(compact, srv.CompactAsks, log.Printf)

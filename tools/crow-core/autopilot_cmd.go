@@ -13,16 +13,17 @@ import (
 	"time"
 
 	"crow-core/internal/autopilot"
+	"crow-core/internal/mission"
 )
 
 const autopilotUsage = "usage: crow-core autopilot [list|on <project>|off <project>|plan <project> [--json]]"
 
 // autopilotCmd lists or switches the per-project autopilot flags (item_445). Off is the default.
 // plan prints what would start next and why each other Ready item waits; it starts nothing.
-func autopilotCmd(home, engine string, args []string, stdout io.Writer) error {
+func autopilotCmd(home, engine string, asks mission.Env, args []string, stdout io.Writer) error {
 	st := autopilot.NewStore(home)
 	if len(args) > 0 && args[0] == "plan" {
-		return autopilotPlan(st, autopilotDeps(home, engine, nil), args[1:], stdout)
+		return autopilotPlan(st, autopilotDeps(home, engine, asks, nil), args[1:], stdout)
 	}
 	if len(args) == 0 || args[0] == "list" {
 		on, err := st.On()
@@ -93,7 +94,7 @@ func autopilotPlan(st autopilot.Store, d autopilot.Deps, args []string, stdout i
 // autopilotDeps wires one tick to crow-ready --gate (the Ready items in gate order, with hold
 // reasons) and crow-runs dispatch (the start in its own worktree: it picks the account and
 // joins the launch queue). slots reads the dispatch section.
-func autopilotDeps(home, engine string, slots func() (int, int, error)) autopilot.Deps {
+func autopilotDeps(home, engine string, asks mission.Env, slots func() (int, int, error)) autopilot.Deps {
 	ready := func() ([]autopilot.Item, error) {
 		out, err := exec.Command(filepath.Join(engine, "bin", "crow-ready"), "json", "--gate", "--per-project", "500", "--limit", "5000").Output()
 		if err != nil {
@@ -101,8 +102,8 @@ func autopilotDeps(home, engine string, slots func() (int, int, error)) autopilo
 		}
 		var r struct {
 			Items []struct {
-				Kind, Project, Ref, Title, Path, Order string
-				Held                                   []string
+				Kind, Project, Ref, Title, Path, Order, Gate, Source string
+				Held                                                 []string
 			} `json:"items"`
 		}
 		if err := json.Unmarshal(out, &r); err != nil {
@@ -110,18 +111,57 @@ func autopilotDeps(home, engine string, slots func() (int, int, error)) autopilo
 		}
 		var items []autopilot.Item
 		for _, i := range r.Items {
-			if i.Kind == "ticket" || i.Path == "" {
+			if i.Path == "" { // a sprint ticket
 				continue
 			}
 			items = append(items, autopilot.Item{Project: i.Project, Ref: i.Ref, Title: i.Title, Path: i.Path,
-				Held: i.Held, Order: i.Order})
+				Held: i.Held, Order: i.Order, Gate: i.Gate, Kind: i.Kind, Source: i.Source})
 		}
 		return items, nil
 	}
 	dispatch := func(project, label, prompt, logics, worktree string) (autopilot.Result, error) {
 		return crowRunsDispatch(engine, project, label, prompt, "--logics", logics, "--worktree", worktree)
 	}
-	return autopilot.Deps{Ready: ready, Slots: slots, Dispatch: dispatch, Home: home, Now: time.Now}
+	d := autopilot.Deps{Ready: ready, Slots: slots, Dispatch: dispatch, Home: home, Now: time.Now,
+		PostAsk: postAutopilotAsk(asks), AskState: autopilotAskState(asks)}
+	if asks.NotesDir != "" { // the owner reads the doc in the vault too
+		d.DocDir = filepath.Join(asks.NotesDir, "Drafts")
+	}
+	return d
+}
+
+// postAutopilotAsk posts a prep doc or a live row through the Inbox asks (item_524). No session
+// asked: the answer stays on the record, where the next tick reads it.
+func postAutopilotAsk(env mission.Env) func(autopilot.AskDoc) (string, error) {
+	return func(q autopilot.AskDoc) (string, error) {
+		spec := mission.AskSpec{Title: q.Title, Summary: q.Summary, Question: q.Question, Recommend: q.Recommend,
+			Attachments: q.Attach, Project: q.Project}
+		for _, o := range q.Options {
+			spec.Options = append(spec.Options, mission.AskOption{Label: o.Label, Description: o.Why})
+		}
+		if err := mission.CheckAskStandard(&spec); err != nil {
+			return "", err
+		}
+		a, err := env.PostAsk(spec)
+		return a.ID, err
+	}
+}
+
+func autopilotAskState(env mission.Env) func(string) (autopilot.AskReply, error) {
+	return func(id string) (autopilot.AskReply, error) {
+		a, err := env.FindAsk(id)
+		if errors.Is(err, mission.ErrNotFound) {
+			return autopilot.AskReply{State: "dropped"}, nil // a removed ask must not stop the tick
+		}
+		if err != nil {
+			return autopilot.AskReply{}, err
+		}
+		r := autopilot.AskReply{State: a.State}
+		if a.Answer != nil {
+			r.Text, r.Picks = a.Answer.Text, a.Answer.Picks
+		}
+		return r, nil
+	}
 }
 
 // autopilotRun runs the autopilot tick once per core tick. A run still going skips the next.
@@ -131,9 +171,9 @@ type autopilotRun struct {
 	logf func(string, ...any)
 }
 
-func newAutopilotRun(home, engine string, slots func() (int, int, error), logf func(string, ...any)) *autopilotRun {
+func newAutopilotRun(home, engine string, asks mission.Env, slots func() (int, int, error), logf func(string, ...any)) *autopilotRun {
 	st := autopilot.NewStore(home)
-	deps := autopilotDeps(home, engine, slots)
+	deps := autopilotDeps(home, engine, asks, slots)
 	return &autopilotRun{run: func() (autopilot.Report, error) { return autopilot.Tick(st, deps) }, logf: logf}
 }
 

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"crow-core/internal/mission"
 	"strings"
 	"testing"
 
@@ -12,7 +13,7 @@ func TestAutopilotCmdFlags(t *testing.T) {
 	home := t.TempDir()
 	run := func(args ...string) string {
 		var b bytes.Buffer
-		if err := autopilotCmd(home, "", args, &b); err != nil {
+		if err := autopilotCmd(home, "", mission.Env{}, args, &b); err != nil {
 			t.Fatal(err)
 		}
 		return b.String()
@@ -28,7 +29,7 @@ func TestAutopilotCmdFlags(t *testing.T) {
 	if got := run("list"); !strings.Contains(got, "off for every project") {
 		t.Fatalf("off: %q", got)
 	}
-	if err := autopilotCmd(home, "", []string{"on"}, &bytes.Buffer{}); err == nil {
+	if err := autopilotCmd(home, "", mission.Env{}, []string{"on"}, &bytes.Buffer{}); err == nil {
 		t.Fatal("on without a project must fail")
 	}
 }

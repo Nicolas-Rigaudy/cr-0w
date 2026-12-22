@@ -119,7 +119,7 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 		return mcpServe(cfg.Serve.Socket, stdin, stdout)
 	}
 	if cmd == "autopilot" {
-		return autopilotCmd(cfg.Home, cfg.Engine, rest, stdout)
+		return autopilotCmd(cfg.Home, cfg.Engine, mission.Env{AsksDir: cfg.Asks, Now: time.Now}, rest, stdout)
 	}
 	if cmd == "land" {
 		return landCmd(cfg.Home, rest, stdout)
