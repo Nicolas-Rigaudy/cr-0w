@@ -56,6 +56,7 @@
 - `item_517_design_session_7_ops_belt`
 - `item_518_design_session_8_ops_timeline`
 - `item_519_design_session_9_project_ideas_tab`
+- `item_547_build_the_valve_switch_on_projects_and_ops`
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
