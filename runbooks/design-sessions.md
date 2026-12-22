@@ -27,8 +27,22 @@ Learned from a pass where most boards were rejected.
 - "Approved" with a complaint in the note is a rejection.
 - Shared parts and the frame of a page come before the parts that use them.
 - Give each session item `> Gate: owner` and a `# Dependencies` section, so autopilot leaves it alone.
-- Run the theme check, then look at a zoomed crop of each part: side lines, glow, corner shape, text size, two buttons per row, nothing redrawn unasked, nothing shown twice.
+- Run the theme check (see Theme check), then look at a zoomed crop of each part: side lines, glow, corner shape, text size, two buttons per row, nothing redrawn unasked, nothing shown twice.
 - Plans and question sets for the owner go to the Inbox as a doc (`crow ask post --attach`).
+
+## Theme check
+Run it on every board before the owner sees it, from the repo root:
+
+`node tools/nest/scripts/board-check.mjs <route> <inject.js,...> --root=<board selector> --out=<board.png>`
+
+- It opens the fixture Nest headless in gundam dark, injects the board files in order, and prints theme faults, then layout findings.
+- Faults: `SIDE-LINE`, `GLOW`, `CORNER`, `TYPE`, `COLOUR`, `FONT`, `BUTTONS` (more than two in a row). Exit 1 when one is left.
+- `--root` limits it to the board, e.g. `--root=.c8`. Leave it out for a board drawn into a live page.
+- A fault the live page already has on the same kind of element is counted as live, not listed.
+- An accepted fault goes in a JSON file passed with `--except=<file>`: `[{ "rule", "match", "why" }]`. Example: `tools/nest/fixtures/board-exceptions-desk-d4.json`.
+- Several boards at once: give each its own `--port`.
+- It does not see inside a canvas, an image or an svg, and it does not judge layout or hierarchy. Those stay by eye.
+- `scripts/board-audit.js` holds the in-page checks (`window.THEME_AUDIT`, `window.AUDIT`). After a change to it: `node tools/nest/scripts/board-check.mjs --self-test`.
 
 ## Notes file
 - One `design-notes.md` per design item, in the item's vault research folder

@@ -1,10 +1,10 @@
 ## item_510_theme_rule_check_for_nest_design_boards - Theme rule check for Nest design boards
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 90%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -32,9 +32,9 @@
 - AC3: `runbooks/design-sessions.md` names the command.
 
 # AC Traceability
-- AC1 -> audit script. Proof: output on the valve board.
-- AC2 -> audit script. Proof: output on the D4 board.
-- AC3 -> runbook. Proof: the command line.
+- AC1 -> `tools/nest/scripts/board-check.mjs`. Proof: `valve-clean-3` reports three left borders and radius 6px and pill corners. The V1-V4 valve parts report 11 glows.
+- AC2 -> same script. Proof: D4 reports 0 faults and 6 text sizes, listed in `tools/nest/fixtures/board-exceptions-desk-d4.json`.
+- AC3 -> `runbooks/design-sessions.md`, section Theme check.
 
 # Decision framing
 - Product framing: Not needed
@@ -51,6 +51,7 @@
 - Rationale: Every design session uses it.
 
 # Notes
+- Branch: `mission/night-510`, not merged yet.
 - Plan: vault `CR-0W/Research/nest-queue-flow/sessions/PLAN.md`.
 
 # Dependencies
@@ -59,4 +60,5 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-22T16:38:47.502249+00:00 | cdx | 94098a1993a34560b9d72ef7b0d65aa6 | night-510 | running |  |  |
 
