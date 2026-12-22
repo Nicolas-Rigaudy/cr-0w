@@ -11,7 +11,9 @@ line written by `sync`. A delivered milestone gets ` (delivered)` on its heading
 with `Met YYYY-MM-DD:`. A request's lane is the lane of the milestone that cites it.
 
 The doc is the registry's `release.roadmap` for the repo, else the newest `logics/roadmap/road_*.md` with
-`> Status: Active`. `--roadmap PATH` overrides it.
+`> Status: Active`. A pinned doc marked `Superseded` gives way to the Active one. `--roadmap PATH` overrides it.
+`crow-ready` and the autopilot gate read the same doc: open milestones in order, then parked work, then
+unplaced items, newest first.
 
 ## Commands
 

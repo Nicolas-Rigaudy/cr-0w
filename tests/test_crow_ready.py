@@ -1,6 +1,7 @@
-"""crow-ready: Ready backlog items across registered repos, newest first."""
+"""crow-ready: Ready backlog items across registered repos, in roadmap order."""
 import importlib.machinery
 import importlib.util
+import json
 import os
 
 from conftest import BIN
@@ -64,3 +65,35 @@ def test_sprint_tickets_replace_work_logics_items():
     assert [(i.get("kind"), i["ref"]) for i in out] == [("ticket", "CD-1"), (None, "item_2")]
     assert skipped == {"jira": "HTTP 401"}
     assert m.with_sprint(items, {}, projects, {"configured": False}) == items
+
+
+def test_prints_the_autopilot_order(tmp_path, monkeypatch, capsys):  # item_521 AC2
+    m = _mod()
+    root = tmp_path / "p"
+    for d in ("backlog", "roadmap"):
+        (root / "logics" / d).mkdir(parents=True)
+    # the registry still pins the superseded doc: the Active one wins
+    (root / "logics" / "roadmap" / "road_002_old.md").write_text(
+        "> Status: Superseded\n# Milestones\n## 1 - Now\n- `item_004_d`\n")
+    (root / "logics" / "roadmap" / "road_003_live.md").write_text(
+        "> Status: Active\n# Milestones\n## 1 - Now\n- `item_002_b` → `item_001_a`\n## 9 - Later (parked)\n- `item_003_c`\n")
+    entries = []
+    # newest first would give 005, 004, 003, 002, 001
+    for n, ref in enumerate(("item_001_a", "item_002_b", "item_003_c", "item_004_d", "item_005_e")):
+        f = root / "logics" / "backlog" / f"{ref}.md"
+        f.write_text(f"## {ref}\n> Status: Ready\n")
+        os.utime(f, (100 + n, 100 + n))
+        entries.append({"ref": ref, "path": f"logics/backlog/{ref}.md", "status": "Ready"})
+    reg = {"projects": [{"name": "p", "path": str(root), "release": {"roadmap": "logics/roadmap/road_002_old.md"}}]}
+    monkeypatch.setattr(m.crow_lib, "registry", lambda home=None: reg)
+    monkeypatch.setattr(m.crow_sprint, "tickets", lambda: {"configured": False})
+    monkeypatch.setattr(m.ready, "__defaults__", (lambda _root: entries,))
+
+    def printed(*flags):
+        monkeypatch.setattr("sys.argv", ["crow-ready", "json", "--per-project", "9", *flags])
+        m.main()
+        return json.loads(capsys.readouterr().out)["items"]
+    plain, plan = printed(), printed("--gate")
+    assert [i["ref"][:8] for i in plain] == ["item_002", "item_001", "item_003", "item_005", "item_004"]
+    assert [(i["ref"], i["order"]) for i in plan] == [(i["ref"], i["order"]) for i in plain]
+    assert "held" in plan[0] and "held" not in plain[0]

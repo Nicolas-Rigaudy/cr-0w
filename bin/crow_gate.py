@@ -2,11 +2,13 @@
 
 An item is held when one of its dependencies is not Done on main or still has an unlanded
 branch, when it carries the `> Gate: owner` header, or when its own work sits on an unlanded
-branch. Order: the active roadmap first, then the request's `# Backlog` order, then the input order.
+branch. Order: the repo's roadmap (crow_lib.roadmap_doc), its parked work after the rest, then the
+request's `# Backlog` order, then the input order. crow-ready and autopilot both sort with `order`.
 """
 import os
 import re
 import subprocess
+from pathlib import Path
 
 import crow_lib
 
@@ -91,13 +93,19 @@ class Repo:
 
     def __init__(self, root, unlanded=crow_lib.unlanded):
         self.root = root
-        self.base = base_branch(root)
+        self._base = None
         self._unlanded_fn = unlanded
         self._unlanded = None
         self._main_files = None
         self._status = {}
         self._roadmap = None
         self._requests = {}
+
+    @property
+    def base(self):
+        if self._base is None:
+            self._base = base_branch(self.root)
+        return self._base
 
     def main_status(self, ref):
         """Status of a backlog item in the base branch tree ("" when it is not there)."""
@@ -121,18 +129,18 @@ class Repo:
         return [f["branch"] for f in self._unlanded if ref in (f.get("refs") or [])]
 
     def roadmap(self):
-        """Refs in the order the active roadmaps name them."""
+        """(open, parked): position of each ref the repo's roadmap names, parked work after open work.
+        A roadmap kept in another repo names that repo's refs and is ignored."""
         if self._roadmap is None:
-            order = {}
-            d = os.path.join(self.root, "logics", "roadmap")
-            for name in sorted(os.listdir(d)) if os.path.isdir(d) else []:
-                text = _read(os.path.join(d, name))
-                if not re.search(r"(?m)^>\s*Status:\s*Active\b", text):
-                    continue
-                for line in roadmap_lines(section(text, "Milestones") or text):
-                    for m in re.finditer(r"(?<![A-Za-z0-9])(item|req|task)_(\d+)", line):
-                        order.setdefault(f"{m.group(1)}_{int(m.group(2)):03d}", len(order))
-            self._roadmap = order
+            todo, parked = {}, {}
+            doc = crow_lib.roadmap_doc(self.root)
+            if doc and doc.resolve().is_relative_to(Path(self.root).resolve()):
+                text = _read(doc)
+                for refs, lines in zip((todo, parked), roadmap_lines(section(text, "Milestones") or text)):
+                    for line in lines:
+                        for m in re.finditer(r"(?<![A-Za-z0-9])(item|req|task)_(\d+)", line):
+                            refs.setdefault(f"{m.group(1)}_{int(m.group(2)):03d}", len(todo) + len(parked))
+            self._roadmap = todo, parked
         return self._roadmap
 
     def request_order(self, req):
@@ -152,17 +160,16 @@ PARKED = re.compile(r"(?i)\b(parked|later)\b")
 
 
 def roadmap_lines(body):
-    """Lines that place work in order: parked milestones and lines, and asides in brackets, do not."""
-    out, parked = [], False
+    """(open, parked) lines in order. An aside in brackets on an open line places nothing."""
+    todo, parked, in_parked = [], [], False
     for line in body.splitlines():
         if line.startswith("## "):
-            parked = bool(PARKED.search(line))
-            continue
-        head = line.split(":", 1)[0]
-        if parked or PARKED.search(head):
-            continue
-        out.append(re.sub(r"\([^()]*\)", "", line))
-    return out
+            in_parked = bool(PARKED.search(line))
+        elif in_parked or PARKED.search(line.split(":", 1)[0]):
+            parked.append(line)
+        else:
+            todo.append(re.sub(r"\([^()]*\)", "", line))
+    return todo, parked
 
 
 def _read(path):
@@ -191,13 +198,14 @@ def gate_item(repo, ref, text):
 
 def rank(repo, ref, text):
     """(roadmap position, request position, why) for sorting."""
-    road = repo.roadmap()
+    todo, parked = repo.roadmap()
     req = request_of(text)
-    pos = road.get(ref, road.get(req, FAR) if req else FAR)
+    pos, via, note = next(((road[r], r, note) for road, note in ((todo, ""), (parked, " parked"))
+                           for r in (ref, req) if r in road), (FAR, ref, ""))
     rpos = repo.request_order(req).get(ref, FAR) if req else FAR
     why = []
     if pos < FAR:
-        why.append(f"roadmap {pos + 1}" + ("" if ref in road else f" via {req}"))
+        why.append(f"roadmap {pos + 1}{note}" + ("" if via == ref else f" via {req}"))
     if rpos < FAR:
         why.append(f"{req} backlog {rpos + 1}")
     return pos, rpos, ", ".join(why) or "no roadmap or request order"
@@ -209,22 +217,34 @@ def short(ref):
     return _ref(m.group(1)) if m else ref
 
 
-def gate(items, roots, unlanded=crow_lib.unlanded):
-    """Adds held (reasons) and order (why) to each crow-ready item and sorts them: roadmap, then
-    request backlog order, then the input order. roots maps a project name to its checkout."""
+def _place(items, roots, unlanded, held):
     repos = {}
     keyed = []
     for i, it in enumerate(items):
         root = roots.get(it.get("project"))
-        if not root or it.get("kind") == "ticket" or not it.get("path"):
+        if it.get("kind") == "ticket":  # sprint tickets keep their Jira rank, ahead of Logics items
+            keyed.append(((-1, -1, i), it))
+            continue
+        if not root or not it.get("path"):
             keyed.append(((FAR, FAR, i), it))
             continue
         repo = repos.get(root) or repos.setdefault(root, Repo(root, unlanded))
         text = _read(it["path"])
         ref = short(it.get("ref", ""))
-        it["held"] = gate_item(repo, ref, text)
-        pos, rpos, why = rank(repo, ref, text)
-        it["order"] = why
+        if held:
+            it["held"] = gate_item(repo, ref, text)
+        pos, rpos, it["order"] = rank(repo, ref, text)
         keyed.append(((pos, rpos, i), it))
     keyed.sort(key=lambda k: k[0])
     return [it for _, it in keyed]
+
+
+def order(items, roots):
+    """Adds order (why) to each crow-ready item and sorts them: roadmap, then request backlog order,
+    then the input order. roots maps a project name to its checkout."""
+    return _place(items, roots, crow_lib.unlanded, held=False)
+
+
+def gate(items, roots, unlanded=crow_lib.unlanded):
+    """`order`, plus held (reasons) on each item."""
+    return _place(items, roots, unlanded, held=True)

@@ -63,20 +63,7 @@ def find_roadmap(root, explicit=None, home=None):
     if explicit:
         p = Path(explicit)
         return p if p.is_absolute() else root / p
-    try:
-        reg = crow_lib.registry(home)
-    except Exception:  # noqa: BLE001 - no registry means no pinned doc
-        reg = {}
-    for p in reg.get("projects") or []:
-        doc = (p.get("release") or {}).get("roadmap")
-        if doc and p.get("path") and Path(p["path"]).resolve() == root:
-            d = Path(doc)
-            return d if d.is_absolute() else root / d
-    active = []
-    for d in sorted((root / "logics" / "roadmap").glob("road_*.md")):
-        if re.search(r"^> Status: Active", d.read_text(), re.M):
-            active.append(d)
-    return active[-1] if active else None
+    return crow_lib.roadmap_doc(root, home)
 
 
 def doc_path(root, ref):

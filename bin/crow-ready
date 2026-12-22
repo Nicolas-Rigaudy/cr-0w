@@ -2,12 +2,12 @@
 """crow-ready: Logics backlog items with status Ready, across the active registered projects.
 
   crow-ready json [--limit N] [--per-project N]
-      {"schema", "total", "items": [{project, ref, title, path, progress, modified}]}
+      {"schema", "total", "items": [{project, ref, title, path, progress, modified, order}]}
   crow-ready json --gate ...
-      adds held (reasons) and order (why) to each Logics item and sorts by roadmap, then request
-      backlog order (crow_gate, item_498). Autopilot reads this.
+      adds held (reasons) to each Logics item (crow_gate, item_498). Autopilot reads this.
 
-Newest first (file mtime), at most --per-project items of one project (default 2) and
+Roadmap order, with or without --gate: sprint tickets, then items by their place in the repo's roadmap, then
+by request backlog order, then unplaced ones newest first (file mtime). `order` says why. At most --per-project items of one project (default 2) and
 --limit items in all (default 30); `total` counts them all. Nest trims the list further per scope.
 Reads each repo through `logics-manager flow list --kind backlog --format json`.
 A repo without logics/backlog, or whose listing fails, is skipped and named in "skipped".
@@ -98,13 +98,13 @@ def main():
     j = sub.add_parser("json")
     j.add_argument("--limit", type=int, default=30)
     j.add_argument("--per-project", type=int, default=2)
-    j.add_argument("--gate", action="store_true", help="hold reasons and roadmap order (crow_gate)")
+    j.add_argument("--gate", action="store_true", help="add hold reasons (crow_gate)")
     a = ap.parse_args()
     projects = crow_lib.registry().get("projects") or []
     items, skipped = ready(projects)
     items = with_sprint(items, skipped, projects, crow_sprint.tickets())
-    if a.gate:
-        items = crow_gate.gate(items, {p["name"]: p["path"] for p in projects if p.get("name") and p.get("path")})
+    roots = {p["name"]: p["path"] for p in projects if p.get("name") and p.get("path")}
+    items = crow_gate.gate(items, roots) if a.gate else crow_gate.order(items, roots)
     out = {"schema": 1, "total": len(items), "items": capped(items, a.per_project)[:max(a.limit, 0)]}
     if skipped:
         out["skipped"] = skipped
