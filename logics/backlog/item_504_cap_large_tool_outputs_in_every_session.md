@@ -81,4 +81,5 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-22T14:11:54.837511+00:00 | cdx | 67e87e08a9cc4a98ba24a95318b485fe | item-504 cap large tool outputs | running |  |  |
+| 2026-12-22T14:40:33.865060+00:00 | cdx | 67e87e08a9cc4a98ba24a95318b485fe | item-504 cap large tool outputs | failed |  | budget |
+
