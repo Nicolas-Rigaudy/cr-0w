@@ -1,10 +1,10 @@
 ## item_507_a_session_waiting_on_its_own_agent_shows_as_working - A session waiting on its own agent shows as working
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 90
 > Confidence: 85
-> Progress: 0%
+> Progress: 90%
 > Complexity: Low
 > Theme: workflow
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -59,8 +59,11 @@
 
 # Notes
 - 2026-12-22: cause read in the code and seen on the live session. No code changed yet.
+- 2026-12-22: built on branch `mission/night-507`, not on main yet. AC1 to AC5 have tests; the transcript of 0f02c2f1 replayed at 14:19:43Z gives one open agent and its title resolves to the shared kit session. AC6 and the live row are left.
+- Also covered: an agent resumed by a message counts as open again, a stopped task closes, and a task of an earlier process of the same conversation is ignored.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-22T22:38:14.480521+00:00 | cdx | 288113bf0e604ba4b7346f6cb8534c27 | night-507 | running |  |  |
 
