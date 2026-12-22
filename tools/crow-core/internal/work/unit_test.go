@@ -101,7 +101,7 @@ func TestMissionAsksForItsRun(t *testing.T) {
 // item_494 AC2: every mission kind and every dispatch kind reaches its unit.
 func TestEveryUnitHasItsKind(t *testing.T) {
 	root := filepath.Join("..", "..", "..", "..")
-	files, _ := filepath.Glob(filepath.Join(root, "logics/specs/req_037_run_contract/kinds/*.yaml"))
+	files, _ := filepath.Glob(filepath.Join(root, "share/kinds/*.yaml"))
 	if len(files) == 0 {
 		t.Fatal("no mission kind files")
 	}

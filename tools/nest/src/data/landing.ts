@@ -1,0 +1,37 @@
+import type { Confirm } from '../ui/Sheet'
+import type { WorkItem } from './work'
+
+// What Desk and the Inbox share to land a finished run or open its MR (item_499).
+
+// item_499: the confirm sheet of Land on main lists every commit that reaches main.
+export function landText(w: WorkItem): Pick<Confirm, 'lead' | 'quote' | 'target' | 'note'> {
+  const l = w.land!
+  const commits = l.commits ?? []
+  const other = commits.length - l.count
+  const n = commits.length || l.count
+  return {
+    lead: `Land ${l.branch} of ${w.project} on ${l.main}, local and remote.`, quote: commits.length ? commits.join('\n') : undefined,
+    target: [['project', w.project], ['branch', l.branch], ['onto', l.main], ['commits', String(n)],
+      ...(l.state === 'stopped' ? [['stopped at', `${l.step}: ${l.reason}`] as [string, string]] : [])],
+    note: other === 1 ? `1 of these is another unpushed commit of ${l.main}. It goes too.`
+      : other > 1 ? `${other} of these are other unpushed commits of ${l.main}. They go too.`
+      : 'Rebase, check, then push. A failed step leaves main untouched.',
+  }
+}
+
+// The prompt of a session that fixes a stopped landing in the run's worktree.
+export function fixPrompt(w: WorkItem): string {
+  const l = w.land!
+  return `Work in the worktree ${l.cwd || `of branch ${l.branch}`} (branch ${l.branch}). Landing it on ${l.main} stopped at ${l.step}: ${l.reason}. ` +
+    `Fix the cause on ${l.branch} and commit. Do not push or merge: the owner lands it again from Desk.`
+}
+
+// The prompt of a repo session that opens the MR of a pushed work run, with the mr skill.
+export function mrPrompt(w: WorkItem): string {
+  const m = w.open_mr!
+  const at = m.cwd ? ` in the worktree ${m.cwd}` : ''
+  if (m.branch === 'main' || m.branch === 'master') {
+    return `/mr The run committed on ${m.branch}${at}. Move its commits to a new branch and open the MR from it. Ask before resetting ${m.branch}.`
+  }
+  return `/mr Open the MR for branch ${m.branch}${at}.`
+}

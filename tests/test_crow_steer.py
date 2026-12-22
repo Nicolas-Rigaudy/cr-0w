@@ -18,7 +18,7 @@ def note(d, text):
 
 def hook(d):
     r = subprocess.run([str(BIN / "crow-run-guard"), "--steer", str(d)], input="{}", capture_output=True, text=True,
-                       timeout=20)
+                       timeout=20, check=False)
     assert r.returncode == 0 and not r.stderr, r.stderr
     if not r.stdout:
         return None

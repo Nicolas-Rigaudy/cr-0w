@@ -3,6 +3,7 @@ import { ApiError } from '../data/api'
 import { answerOf, askDesignOf, designOf, hasPreviews, previewAnswer, previewBoardsOf, docsOf, doneToday, followupTag, followupWhen, readingText, waitingOn, type RowDoc, inboxTag, isAskBoards, isAskFigures, images, isDesign, kindOf, kindWord, KINDS, type AnswerRow, type InboxKind } from '../data/inbox'
 import { askAgent, cacheLine } from '../data/cacheView'
 import { dispatchOf, type Agent, type AskAnswer, type LiveReply, type Mail, type MailThread } from '../data/live'
+import { fixPrompt, landText, mrPrompt } from '../data/landing'
 import { promptOf, useMarkAnswered } from '../data/answered'
 import { agentOf } from '../data/deskPanes'
 import { agentName, PromptAnswer } from '../ui/PromptAnswer'
@@ -11,7 +12,7 @@ import type { GateChoice, GateQuestion, InboxItem, InboxVerb, Mission } from '..
 import { useSource, type Snapshot } from '../data/useData'
 import type { WorkItem } from '../data/work'
 import { time, title } from '../format'
-import { Link } from '../router'
+import { Link, navigate } from '../router'
 import { Markdown } from './Reports'
 import { blocksOf, composeAnswer, docVerbs, HEAD, isHeading, ordered, quoteOf, type DocAction, type DocComment } from '../data/docComments'
 import { useDocComments, type DocComments } from '../ui/useDocComments'
@@ -312,6 +313,24 @@ function useInbox(raw: Snapshot, refresh: () => Promise<void>) {
     answer: (ag: Agent, key: 'allow' | 'deny') => reply(ag, (id, detail) => act.answer(ag.pid, id, key, key === 'allow' ? detail : undefined)),
     ask: (ag: Agent, answers: AskAnswer[]) => reply(ag, (id) => act.ask(ag.pid, id, answers)),
   }
+  // A finished run is acted on here, with the Desk actions and the same confirm sheet: land it,
+  // keep its branch, fix a stopped landing, or open the MR of a work run (item_499).
+  const run = picked?.kind === 'prompt' && picked.item.kind === 'run' && (picked.item.land || picked.item.open_mr) ? picked.item : undefined
+  const runActs = run ? runActsOf(run, {
+    busy: ua.pending(runId(run)),
+    land: () => setSheet({
+      title: run.land?.state === 'stopped' ? 'Retry landing' : 'Land on main', ...landText(run), ok: 'Land on main',
+      run: async () => {
+        void ua.run(runId(run), () => act.landRun(run.source.ref), { until: (s) => {
+          const w = answerOf(s).find((x) => x.kind === 'prompt' && x.item.id === run.id)
+          return !w || (w.kind === 'prompt' && w.item.land?.state !== run.land?.state)
+        } })
+      },
+    }),
+    keep: () => { void ua.run(runId(run), () => act.dismissRun(run.source.ref), { until: (s) => !answerOf(s).some((x) => x.kind === 'prompt' && x.item.id === run.id) }) },
+    session: (prompt) => { void ua.run(runId(run), () => act.start({ project: run.project, prompt })) },
+  }) : undefined
+  const runError = run ? ua.error(runId(run)) : ''
   const said = picked?.kind === 'mail' ? ua.error(mailId(picked.item.id)) : ''
   // Every verb sends the question answers ahead of the note; the validating ones wait for
   // the blocking questions.
@@ -319,9 +338,26 @@ function useInbox(raw: Snapshot, refresh: () => Promise<void>) {
     if (await a.send(v, undefined, undefined, plan.words)) plan.reset()
   }
   const planOff = (v: InboxVerb) => VALIDATING.includes(v) && plan.open.length > 0
-  return { planMode, plan, planSend, planOff, said, prompt, filter, setFilter, rows, shown, waiting, done, decided, boards, pick, count, sel: picked?.key, setSel, picked, q, a, design, opts, chosen, setChoice, cardMode, cards, answer, review, shots, docMode, docRoute, cm, docSend, open, setOpen, step, missions, line, hide, flag, mail, sheet, setSheet, agents }
+  return { planMode, plan, planSend, planOff, said, prompt, runActs, runError, filter, setFilter, rows, shown, waiting, done, decided, boards, pick, count, sel: picked?.key, setSel, picked, q, a, design, opts, chosen, setChoice, cardMode, cards, answer, review, shots, docMode, docRoute, cm, docSend, open, setOpen, step, missions, line, hide, flag, mail, sheet, setSheet, agents }
 }
 type I = ReturnType<typeof useInbox>
+
+const runId = (w: WorkItem) => `run:${w.source.ref}`
+const runRoute = (w: WorkItem) => w.land ? `Lands ${w.land.branch} on ${w.land.main}. A sheet lists the commits first.` : 'Opens a repo session that prepares the MR.'
+interface RunDo { busy: boolean; land: () => void; keep: () => void; session: (prompt: string) => void }
+// The actions of a finished run, main one first, Open last.
+export function runActsOf(w: WorkItem, on: RunDo): Act[] {
+  const off = on.busy || w.land?.state === 'landing'
+  const open: Act = { key: 'open', label: 'Open', href: workHref(w) }
+  if (!w.land) return [{ key: 'mr', label: on.busy ? 'Opening…' : 'Open MR', tone: 'p', run: () => on.session(mrPrompt(w)), off }, open]
+  const stopped = w.land.state === 'stopped'
+  return [
+    { key: 'land', label: w.land.state === 'landing' ? 'Landing…' : on.busy ? 'Working…' : stopped ? 'Retry landing' : 'Land on main', tone: 'p', run: on.land, off },
+    ...(stopped ? [{ key: 'fix', label: 'Fix in a session', run: () => on.session(fixPrompt(w)), off }] : []),
+    { key: 'keep', label: 'Keep on branch', run: on.keep, off },
+    open,
+  ]
+}
 
 // A done row the reader opens read only: a crow ask (item_381), a mission question with
 // boards (item_487).
@@ -444,7 +480,7 @@ const askCache = (q: InboxItem, agents: Agent[]) => cacheLine(askAgent(q.session
 function Route({ i }: { i: I }) {
   const p = i.picked!
   if (p.kind === 'mail') return <div className="route">→ Save draft goes to Outlook Drafts · Done and Snooze change the flag · nothing is sent</div>
-  if (p.kind === 'prompt') return <div className="route">{i.prompt.agent ? `→ answer goes to the waiting ${p.item.kind} · Open shows it` : `→ opens the waiting ${p.item.kind}`}</div>
+  if (p.kind === 'prompt') return <div className="route">{i.prompt.agent ? `→ answer goes to the waiting ${p.item.kind} · Open shows it` : i.runActs ? runRoute(p.item) : `→ opens the waiting ${p.item.kind}`}</div>
   if (i.docMode) return <div className="route">→ {i.docRoute}</div>
   if (isAsk(p.item)) return <div className="route">→ answer goes to the asking session · {askCache(p.item, i.agents) ?? 'kept for crow ask wait if it closed'}</div>
   if (isAfk(p.item)) return <div className="route">→ answer goes to the AFK queue · {p.item.file}</div>
@@ -466,6 +502,7 @@ function Answer({ i }: { i: I }) {
       </>
     )
   }
+  if (i.runActs) return <div className="btnrow">{i.runActs.map((a) => <ActBtn key={a.key} a={a} />)}</div>
   if (p.kind === 'prompt') return <div className="btnrow"><Link className={`btn${i.prompt.agent ? '' : ' p'}`} href={workHref(p.item)}>Open</Link></div>
   const item = i.a.item
   const r = p.item
@@ -711,7 +748,7 @@ function PromptBody({ i, why }: { i: I; why?: string }) {
     <>
       <div className="body">{why ?? 'Waiting on you.'}</div>
       {agent && <PromptAnswer a={agent} who={agentName(agent)} busy={busy} onAnswer={(k) => answer(agent, k)} onAsk={(x) => ask(agent, x)} />}
-      {error && <div className="err" role="alert">{error}</div>}
+      {(error || i.runError) && <div className="err" role="alert">{error || i.runError}</div>}
     </>
   )
 }
@@ -1072,6 +1109,7 @@ export function actionsOf(i: I): { main: Act[]; more: Act[] } {
       more: [{ key: 'snooze', label: 'Snooze', run: () => i.flag(p.item, 'snooze') }],
     }
   }
+  if (i.runActs) return { main: i.runActs.slice(0, 2), more: i.runActs.slice(2) }
   if (p.kind === 'prompt') return { main: [{ key: 'open', label: 'Open', tone: i.prompt.agent ? undefined : 'p', href: workHref(p.item) }], more: [] }
   const item = i.a.item
   // A board ask (item_392): selecting a card marks the pick, Approve sends it.
@@ -1221,7 +1259,7 @@ function GReader({ i, back }: { i: I; back?: () => void }) {
         {more.length > 0 && (
           <div className="rmore">
             <button type="button" className="btn" aria-label="More actions" aria-expanded={menu} onClick={() => setMenu((x) => !x)}>⋯</button>
-            {menu && <div className="rmenu" role="menu">{more.map((a) => <button key={a.key} type="button" role="menuitem" className={a.tone === 'x' ? 'x' : ''} onClick={() => { setMenu(false); a.run?.() }}>{a.label}</button>)}</div>}
+            {menu && <div className="rmenu" role="menu">{more.map((a) => <button key={a.key} type="button" role="menuitem" className={a.tone === 'x' ? 'x' : ''} disabled={a.off} onClick={() => { setMenu(false); if (a.href) navigate(a.href); else a.run?.() }}>{a.label}</button>)}</div>}
           </div>
         )}
       </header>
@@ -1267,7 +1305,7 @@ function GReader({ i, back }: { i: I; back?: () => void }) {
 function GRoute({ i }: { i: I }) {
   const p = i.picked!
   if (p.kind === 'mail') return <span className="route">Save draft goes to Outlook Drafts. Nothing is sent.</span>
-  if (p.kind === 'prompt') return <span className="route">{i.prompt.agent ? `The answer goes to the waiting ${p.item.kind}. Open shows it.` : `Opens the waiting ${p.item.kind}.`}</span>
+  if (p.kind === 'prompt') return <span className="route">{i.prompt.agent ? `The answer goes to the waiting ${p.item.kind}. Open shows it.` : i.runActs ? runRoute(p.item) : `Opens the waiting ${p.item.kind}.`}</span>
   if (i.docMode) return <span className="route">{i.docRoute}</span>
   if (isAsk(p.item)) return <span className="route">The answer goes to the asking session, {askCache(p.item, i.agents) ?? 'kept for crow ask wait if it closed'}.</span>
   if (isAfk(p.item)) return <span className="route">The answer goes to the AFK queue, {p.item.file}.</span>
