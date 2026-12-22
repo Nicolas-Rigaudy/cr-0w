@@ -304,3 +304,18 @@ func TestMessageSetsAnOpenAskAside(t *testing.T) {
 	s.touch("go")
 	s.until(func(v View) bool { return !v.Busy })
 }
+
+// item_544: a message that joins a running turn says that the earlier asks still count; one that opens a
+// turn and a bare stop do not.
+func TestAMessageMidTurnSaysTheEarlierAsksAreOpen(t *testing.T) {
+	s := unreadPair(t, Options{})
+	s.say("stop", "nest")
+	s.touch("go")
+	s.until(func(v View) bool { return !v.Busy && s.times("stop") == 1 })
+	for _, got := range s.got() {
+		owner := strings.HasSuffix(got, "two") || strings.HasSuffix(got, "three")
+		if strings.Contains(got, stillOpen) != owner {
+			t.Errorf("hint on the wrong message: %q", got)
+		}
+	}
+}

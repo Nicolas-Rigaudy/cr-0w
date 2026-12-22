@@ -125,8 +125,8 @@ func TestQueuedMessagesSayWhenTheyWereSent(t *testing.T) {
 	want := []string{
 		"[nest] one",
 		"[nest] two",
-		`[nest] (sent 15:18:20, while you were working. Last finished reply by then: "Reply 1". Still being written then: "Draft 2".)` + "\nthree",
-		`[nest] (sent 15:18:25, while you were working. Last finished reply by then: "Reply 1". Still being written then: "Draft 2".)` + "\nfour",
+		`[nest] (sent 15:18:20, while you were working. Last finished reply by then: "Reply 1". Still being written then: "Draft 2".)` + "\n" + stillOpen + "three",
+		`[nest] (sent 15:18:25, while you were working. Last finished reply by then: "Reply 1". Still being written then: "Draft 2".)` + "\n" + stillOpen + "four",
 	}
 	got := g.received()
 	if len(got) != len(want) {
@@ -164,7 +164,11 @@ func TestQueuedMessageKeepsItsLineOnTheNextAccount(t *testing.T) {
 		t.Fatalf("turns %q on %v", got, g.accounts)
 	}
 	for i, when := range map[int]string{1: "while you were working", 2: "before your last reply finished; delivered 15:18:12"} {
-		want := `[nest] (sent 15:18:05, ` + when + `. No finished reply by then. Still being written then: "Draft 1".)` + "\ntwo"
+		want := `[nest] (sent 15:18:05, ` + when + `. No finished reply by then. Still being written then: "Draft 1".)` + "\n"
+		if i == 1 { // it joined the running turn (item_544)
+			want += stillOpen
+		}
+		want += "two"
 		if !strings.HasSuffix(got[i], want) {
 			t.Errorf("turn %d:\n got %q\nwant suffix %q", i+1, got[i], want)
 		}

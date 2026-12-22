@@ -48,11 +48,19 @@ func newUUID() string {
 	return fmt.Sprintf("%x-%x-%x-%x-%x", b[:4], b[4:6], b[6:8], b[8:10], b[10:])
 }
 
+// stillOpen precedes an owner message that joins a running turn: the persona rule alone lost a whole
+// numbered list in 1 live round of 12 (item_544).
+const stillOpen = "(core: every ask you had not answered yet is still open. Unless this message changes them, " +
+	"answer it, then finish the earlier asks in their order; what you cannot finish goes in the Still open lines at the end.)\n"
+
 // write puts one message on the process's stdin. c.mu is held.
 func (m *Manager) write(c *conv, t turn, lead bool) error {
 	text := t.text
 	if t.again {
 		text = "(sent again: the owner's message cut this turn. Do not repeat what you already did.)\n" + text
+	}
+	if !lead && t.owner() && !stopOrder.MatchString(t.text) {
+		text = stillOpen + text
 	}
 	if t.sent != nil && t.late != onTime {
 		text = c.asOfLine(t.sent, t.late, m.o.Now()) + text // after the surface tag, which readers expect first

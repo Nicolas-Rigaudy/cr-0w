@@ -33,7 +33,7 @@
 
 # AC Traceability
 - AC1 -> this item. Proof: dry run on 2026-12-22, a throwaway agent on the new persona did three numbered asks in order. Live check open.
-- AC2 -> this item. Proof: same dry run, a second message simulated in the prompt: one question answered, the other listed under "Still open:". Live check with a real mid-turn message open.
+- AC2 -> this item. Proof: same dry run, a second message simulated in the prompt: one question answered, the other listed under "Still open:". Live 2026-12-22 23:44, 12 rounds of three numbered asks plus two questions sent mid-turn: 11 complete, one lost the numbered answers. Core now puts a line before a message that joins a running turn: the earlier asks are still open (`TestAMessageMidTurnSaysTheEarlierAsksAreOpen`). Live check to run again.
 
 # Decision framing
 - Product framing: Not needed
