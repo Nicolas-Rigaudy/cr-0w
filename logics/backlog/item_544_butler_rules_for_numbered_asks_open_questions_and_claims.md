@@ -1,10 +1,10 @@
 ## item_544_butler_rules_for_numbered_asks_open_questions_and_claims - Butler rules for numbered asks, open questions and claims
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 90%
 > Confidence: 80%
-> Progress: 0%
+> Progress: 80%
 > Complexity: Low
 > Theme: butler
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -32,8 +32,8 @@
 - AC2: A question sent mid-turn is answered or listed at the end of the turn.
 
 # AC Traceability
-- AC1 -> this item. Proof: live check.
-- AC2 -> this item. Proof: live check.
+- AC1 -> this item. Proof: dry run on 2026-12-22, a throwaway agent on the new persona did three numbered asks in order. Live check open.
+- AC2 -> this item. Proof: same dry run, a second message simulated in the prompt: one question answered, the other listed under "Still open:". Live check with a real mid-turn message open.
 
 # Decision framing
 - Product framing: Not needed
@@ -52,6 +52,7 @@
 # Notes
 - Source: vault `CR-0W/Research/2026-12-22 Butler review.md`. Read the matching problem and fix before building.
 - Files: `tools/crow-core/internal/butler/persona.md`.
+- Branch: `mission/night-544`, not on main yet. Live checks need a core rebuild (`go build -o crow-core .` in `tools/crow-core`), a restart and a new butler process.
 
 # Dependencies
 - (none)
@@ -59,3 +60,5 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-22T22:23:21.019448+00:00 | cdx | 042ae773e21547c88c9f5ec0656ff755 | night-544 | running |  |  |
+
