@@ -1,10 +1,10 @@
 ## item_542_a_core_restart_waits_for_the_butler_turn_and_any_landing - A core restart waits for the butler turn and any landing
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 90%
 > Confidence: 80%
-> Progress: 0%
+> Progress: 80%
 > Complexity: Medium
 > Theme: butler
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -33,9 +33,9 @@
 - AC3: Restart now names the work it cuts.
 
 # AC Traceability
-- AC1 -> this item. Proof: live check.
-- AC2 -> this item. Proof: live check.
-- AC3 -> this item. Proof: test.
+- AC1 -> this item. Proof: `TestRestartWaitsForTheLanding`; live check left.
+- AC2 -> this item. Proof: `TestRestartWaitsForTheButlerTurn`, `TestHoldWaitsForTheTurn`; live check left.
+- AC3 -> this item. Proof: `TestRestartNowNamesWhatItCuts`, `TestRestartCommand`.
 
 # Decision framing
 - Product framing: Not needed
@@ -54,6 +54,7 @@
 # Notes
 - Source: vault `CR-0W/Research/2026-12-22 Butler review.md`. Read the matching problem and fix before building.
 - Files: `bin/crow core restart`, `tools/crow-core/internal/land`, `bin/crow_term.py`.
+- Built on branch `mission/night-542`, not on main yet. Core does the waiting (`tools/crow-core/restart.go`); `crow core restart` asks it and returns.
 
 # Dependencies
 - `item_539`
@@ -61,3 +62,5 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-22T21:47:05.631608+00:00 | cdx | d9f2c11392174ea4876c1fd8229967c8 | night-542 | running |  |  |
+
