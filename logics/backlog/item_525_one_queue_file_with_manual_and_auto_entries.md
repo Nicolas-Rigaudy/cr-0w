@@ -1,10 +1,10 @@
 ## item_525_one_queue_file_with_manual_and_auto_entries - One queue file with manual and auto entries
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 90%
 > Confidence: 80%
-> Progress: 0%
+> Progress: 90%
 > Complexity: High
 > Theme: workflow
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -32,9 +32,9 @@
 - AC3: A manual entry runs before the auto ones.
 
 # AC Traceability
-- AC1 -> this item. Proof: test on copies of the files.
-- AC2 -> this item. Proof: search.
-- AC3 -> this item. Proof: test.
+- AC1 -> this item. Proof: `tests/test_crow_queue.py` (`test_migrate_moves_every_entry`, `test_a_migrated_launch_drains_as_before`) and the tonight and daily tests in `tools/crow-core/internal/queue`. AFK jobs are listed and never auto-started, as before.
+- AC2 -> this item. Proof: `test_no_reader_or_writer_of_the_old_files_is_left`. Only the migration (`bin/crow_queue.py`) and its runbook name them.
+- AC3 -> this item. Proof: `test_drain_runs_manual_before_auto`, `test_auto_waits_behind_a_manual_launch_for_the_same_account`, Go `TestManualStartsBeforeAuto`.
 
 # Decision framing
 - Product framing: Not needed
@@ -52,7 +52,9 @@
 
 # Notes
 - Source: vault `CR-0W/Research/2026-12-18 Queue flow research.md`. Read the sections that cover this part before building.
-- `item_371` still describes the AFK batch file. Realign it when this lands.
+- `item_371` now describes `POST /api/queue`.
+- Branch: `mission/night-525`, not on main yet. Left: `crow queue migrate` on the real files, then one migrated launch started by the live core.
+- Migration and undo: `runbooks/core-service.md`.
 
 # Dependencies
 - `item_524_gate_kind_and_source_fields_on_items`
@@ -60,3 +62,5 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-22T22:52:27.835734+00:00 | cdx | 4fe73123d0da4b7ab4f9a362e1502a15 | night-525 | running |  |  |
+

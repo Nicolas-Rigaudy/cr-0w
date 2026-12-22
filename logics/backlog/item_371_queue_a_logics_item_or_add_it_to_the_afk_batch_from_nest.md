@@ -10,7 +10,7 @@
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
 
 # AI Context
-- Summary: Each Logics item row and detail gets three actions: Run now (today's start), Add to queue (a queued mission, admitted by the tick when a slot frees) and Add to AFK batch (an AFK job plus a queue.md line).
+- Summary: Each Logics item row and detail gets three actions: Run now (today's start), Add to queue (a queued mission, admitted by the tick when a slot frees) and Add to AFK batch (a queue entry with `when: tonight`).
 - Keywords: nest, queue, mission, afk batch, add to queue, run now, dispatch, start item
 - Use when: changing how a Logics item is started, queued or batched from Nest.
 - Skip when: running the AFK batch (req_067), the Ops queue views (item_296).
@@ -21,7 +21,7 @@
 # Scope
 - In:
   - Add to queue: core creates a mission from the item's prompt (`GET /api/items/{p}/{ref}/prompt`) via the existing mission store (`POST /api/missions`); the tick starts it when a slot frees. Shows in Ops queue with move/next/start-now.
-  - Add to AFK batch: core writes a job file in the afk skill's format (`local/state/afk/job-*.md`) and appends to `queue.md`, same writer as the skill (extract one helper both use). Shows in the AFK batch list.
+  - Add to AFK batch: `POST /api/queue` with `ref` and `when: tonight` (item_525). The core tick starts it when the AFK window opens. Add to queue is the same call with `when: next`. The same item twice is a 409.
   - Choice of account and model follows the item_330 start sheet; defaults from the dispatch policy.
   - A row already queued or batched shows that state instead of the buttons.
 - Out: the AFK runner (req_067 chain); reordering UI (Ops already has it).
