@@ -174,5 +174,100 @@
   "want": [
    "BUTTONS"
   ]
+ },
+ {
+  "name": "three buttons in a header",
+  "html": "<header><button class=\"btn\" style=\"background:var(--accent-soft);color:var(--accent);clip-path:var(--clip-btn);border:0;font:600 14px var(--font-head);border-radius:0;box-shadow:none\">Merge</button><button class=\"btn\" style=\"background:var(--accent-soft);color:var(--accent);clip-path:var(--clip-btn);border:0;font:600 14px var(--font-head);border-radius:0;box-shadow:none\">Ask</button><button class=\"btn\" style=\"background:var(--accent-soft);color:var(--accent);clip-path:var(--clip-btn);border:0;font:600 14px var(--font-head);border-radius:0;box-shadow:none\">Later</button></header>",
+  "want": [
+   "BUTTONS"
+  ]
+ },
+ {
+  "name": "three buttons in a nav",
+  "html": "<nav><button class=\"btn\" style=\"background:var(--accent-soft);color:var(--accent);clip-path:var(--clip-btn);border:0;font:600 14px var(--font-head);border-radius:0;box-shadow:none\">Merge</button><button class=\"btn\" style=\"background:var(--accent-soft);color:var(--accent);clip-path:var(--clip-btn);border:0;font:600 14px var(--font-head);border-radius:0;box-shadow:none\">Ask</button><button class=\"btn\" style=\"background:var(--accent-soft);color:var(--accent);clip-path:var(--clip-btn);border:0;font:600 14px var(--font-head);border-radius:0;box-shadow:none\">Later</button></nav>",
+  "want": [
+   "BUTTONS"
+  ]
+ },
+ {
+  "name": "bar inset 6px",
+  "html": "<div style=\"position:relative;width:300px;height:60px;background:var(--panel)\"><i style=\"position:absolute;left:6px;top:6px;bottom:6px;width:4px;background:var(--c-f)\"></i></div>",
+  "want": [
+   "SIDE-LINE"
+  ]
+ },
+ {
+  "name": "bar painted with a gradient",
+  "html": "<div style=\"position:relative;width:300px;height:60px;background:var(--panel)\"><i style=\"position:absolute;left:0;top:0;bottom:0;width:4px;background:linear-gradient(var(--c-d),var(--c-w))\"></i></div>",
+  "want": [
+   "SIDE-LINE"
+  ]
+ },
+ {
+  "name": "square outline button",
+  "html": "<button class=\"btn\" style=\"background:none;color:var(--accent);clip-path:none;border:1px solid var(--accent);font:600 14px var(--font-head);border-radius:0;box-shadow:none\">Merge</button>",
+  "want": [
+   "CORNER"
+  ]
+ },
+ {
+  "name": "style nested in a wrapper",
+  "html": "<div><style>:root{--mine:#ff00aa}</style><div style=\"width:300px;height:60px;background:var(--mine)\">card</div></div>",
+  "want": [
+   "COLOUR"
+  ]
+ },
+ {
+  "name": "live faults count with a root",
+  "inject": "const d=document.createElement('div');d.className='bt';d.style.cssText='position:fixed;left:200px;top:200px;z-index:9999;width:400px;height:200px;background:var(--panel)';d.innerHTML='<button class=\"btn p\" style=\"border-radius:7px\">Go</button><span class=\"chip\" style=\"font-size:11px\">new</span>';document.body.append(d)",
+  "root": ".bt",
+  "code": 1,
+  "has": [
+   "CORNER radius 7px",
+   "TYPE 11px",
+   "0 already on the live page"
+  ]
+ },
+ {
+  "name": "live faults are listed without a root",
+  "inject": "const d=document.createElement('div');d.className='bt';d.style.cssText='position:fixed;left:200px;top:200px;z-index:9999;width:400px;height:200px;background:var(--panel)';document.body.append(d)",
+  "code": 0,
+  "has": [
+   "  live: "
+  ]
+ },
+ {
+  "name": "a board that draws nothing",
+  "inject": "window.nothing = 1",
+  "code": 2,
+  "has": [
+   "changed nothing"
+  ]
+ },
+ {
+  "name": "a board that draws late",
+  "inject": "setTimeout(()=>{const d=document.createElement('div');d.className='bt';d.style.cssText='position:fixed;left:200px;top:200px;z-index:9999;width:400px;height:200px;background:var(--panel)';d.style.borderRadius='9px';document.body.append(d)},1500)",
+  "code": 1,
+  "has": [
+   "CORNER radius 9px"
+  ]
+ },
+ {
+  "name": "a running transition and animation",
+  "inject": "const d=document.createElement('div');d.className='bt';d.style.cssText='position:fixed;left:200px;top:200px;z-index:9999;width:400px;height:200px;background:var(--panel)';d.innerHTML='<style>@keyframes bt{from{background:var(--c-d)}to{background:var(--c-n)}}</style><p style=\"height:40px;background:var(--c-d);transition:background 60s linear -30s\"></p><p style=\"height:40px;animation:bt 60s linear -30s\"></p>';document.body.append(d);d.offsetWidth;d.querySelector('p').style.background='var(--c-n)'",
+  "root": ".bt",
+  "code": 0,
+  "hasNot": [
+   "COLOUR"
+  ]
+ },
+ {
+  "name": "a running script animation",
+  "inject": "const d=document.createElement('div');d.className='bt';d.style.cssText='position:fixed;left:200px;top:200px;z-index:9999;width:400px;height:200px;background:var(--panel)';d.textContent='card';document.body.append(d);d.animate([{background:'#ff00aa'},{background:'#ff00aa'}],60000)",
+  "root": ".bt",
+  "code": 0,
+  "hasNot": [
+   "COLOUR"
+  ]
  }
 ]

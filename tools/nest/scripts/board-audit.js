@@ -143,10 +143,11 @@
         if (blur > 0 && glows(c)) add('GLOW', `box-shadow blur ${blur}px ${hex(c)}`, who)
       }
       const bar = (pseudo && s.position === 'absolute') || (!pseudo && e.children.length === 0 && !e.textContent.trim())
-      if (bar && w > 0 && w <= 6 && h >= 16 && coloured(s.backgroundColor)) {
+      const fill = [s.backgroundColor, ...(s.backgroundImage.match(COLOR) || [])].find(coloured)
+      if (bar && w > 0 && w <= 6 && h >= 16 && fill) {
         const host = pseudo ? e : e.parentElement, hr = host.getBoundingClientRect()
         const left = pseudo ? px(s.left) : r.left - hr.left, right = pseudo ? px(s.right) : hr.right - r.right
-        if (hr.width >= 40 && h >= hr.height * 0.8 && Math.min(Math.abs(left), Math.abs(right)) <= 2) add('SIDE-LINE', `${w}px bar ${hex(s.backgroundColor)}`, who)
+        if (hr.width >= 40 && h >= hr.height * 0.6 && Math.min(Math.abs(left), Math.abs(right)) <= 8) add('SIDE-LINE', `${w}px bar ${hex(fill)}`, who)
       }
       const edge = s.backgroundImage.match(/linear-gradient\((?:to right|to left|90deg|270deg), ((?:rgba?|color)\([^()]*\)) 0(?:px|%), \1 ([\d.]+)px/)
       if (edge && +edge[2] <= 8 && !s.backgroundImage.includes('repeating') && coloured(edge[1])) add('SIDE-LINE', `gradient edge ${edge[2]}px ${hex(edge[1])}`, who)
@@ -159,7 +160,7 @@
       for (const m of s.filter.matchAll(/drop-shadow\(((?:rgba?|color)\([^()]*\)) (-?[\d.]+)px (-?[\d.]+)px ([\d.]+)px\)/g)) if (+m[4] > 0 && glows(m[1])) add('GLOW', `drop-shadow blur ${m[4]}px ${hex(m[1])}`, who)
       if (/radial-gradient/.test(s.backgroundImage) && (s.backgroundImage.match(COLOR) || []).some(coloured)) add('GLOW', 'coloured radial gradient', who)
 
-      // 3. corners: radius and cut from the theme, a filled button never square when the theme cuts
+      // 3. corners: radius and cut from the theme, a filled or outlined button never square when the theme cuts
       if (painted) {
         const rad = [s.borderTopLeftRadius, s.borderTopRightRadius, s.borderBottomRightRadius, s.borderBottomLeftRadius].map((v) => v.split(' ')[0])
         const dot = Math.abs(w - h) < 1 && w <= 12 && rad.every((v) => (v.endsWith('%') ? px(v) >= 50 : px(v) >= w / 2 - 0.5))
@@ -167,7 +168,9 @@
         const paint = rgba(s.backgroundColor)[3] > 8 || s.backgroundImage !== 'none' || (px(s.borderTopWidth) > 0 && rgba(s.borderTopColor)[3] > 8) || s.boxShadow !== 'none'
         if (bad && paint) add('CORNER', `radius ${bad} is not a theme corner`, who)
         if (paint && s.clipPath.startsWith('polygon') && !cuts.has(s.clipPath)) add('CORNER', `cut ${s.clipPath.slice(0, 60)} is not a theme cut`, who)
-        if (!pseudo && isBtn(e) && !isRow(e) && [...cuts].some((c) => c !== 'none') && s.clipPath === 'none' && !bad && !dot && rgba(s.backgroundColor)[3] > 200) add('CORNER', 'filled button with no cut corner', who)
+        const filled = rgba(s.backgroundColor)[3] > 200
+        const outlined = ['Top', 'Right', 'Bottom', 'Left'].every((k) => px(s[`border${k}Width`]) > 0 && rgba(s[`border${k}Color`])[3] > 8)
+        if (!pseudo && isBtn(e) && !isRow(e) && [...cuts].some((c) => c !== 'none') && s.clipPath === 'none' && !bad && !dot && (filled || outlined)) add('CORNER', `${filled ? 'filled' : 'outline'} button with no cut corner`, who)
       }
 
       // 4. type and font, on text the element holds itself
@@ -189,7 +192,7 @@
 
   // 6. more than two visible buttons side by side. Pickers (tabs, segments, switches) and the ⋯ button do not count.
   const PICK = '[role=tab],[role=radio],[role=switch],[role=option],[role=menuitem],[aria-pressed],[aria-selected],[aria-current]'
-  const PICKER = `header,nav,[role=tablist],[role=radiogroup],[role=menu],[role=listbox],.seg${o.pickers ? ',' + o.pickers : ''}`
+  const PICKER = `[role=tablist],[role=radiogroup],[role=menu],[role=listbox],.seg${o.pickers ? ',' + o.pickers : ''}`
   const acts = [...new Set(all)].filter((e) => isBtn(e) && !e.parentElement?.closest('button,[role=button],.btn') && !e.matches(PICK) && !e.closest(PICKER) && !/^[⋯…]?$/.test(e.textContent.trim()))
   const rows = new Map()
   for (const b of acts) {
