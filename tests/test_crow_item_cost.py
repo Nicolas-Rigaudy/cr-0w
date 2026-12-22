@@ -189,6 +189,22 @@ def test_a_reopened_item_is_not_landed(world):
     assert world.json("items")["items"] == []
 
 
+def test_a_project_planned_in_another_repo_uses_that_repos_items(world, usd):
+    ui, other = world.tmp / "ui", world.tmp / "other"
+    for repo in (ui, other):
+        repo.mkdir()
+        git(repo, "init", "-qb", "main")
+    doc(other, "item_101_two", "Ready", at(100))  # the number alone fits two repos
+    doc(world.repo, "item_101_one", "Done", at(10))
+    (world.home / "local" / "projects.yaml").write_text(
+        f"projects:\n  - {{name: app, path: {world.repo}}}\n  - {{name: other, path: {other}}}\n"
+        f"  - {{name: ui, path: {ui}, planning: app}}\n")
+    world.add_run("a", 50, 40, 2.0, project="ui", logics_ref="item_101")
+    world.session("drv", [user(60, "item_101", str(ui)), turn(59, "m1")])
+    row, = world.json("items")["items"]
+    assert (row["project"], row["build_usd"]) == ("app", 2.0) and row["driver_usd"] == pytest.approx(usd, abs=1e-4)
+
+
 def test_no_run_list_writes_nothing(world):
     doc(world.repo, "item_101_one", "Done", at(100))
     r = world.call("log", cdx_ok=False)

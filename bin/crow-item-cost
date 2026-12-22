@@ -96,7 +96,8 @@ def jsonl(path, keep=None):
 class Items:
     """Backlog items of every registered repo, to tell which project an item number belongs to."""
 
-    def __init__(self, registry):
+    def __init__(self, registry, projects=()):
+        self.projects = projects  # registry entries, for their `planning` target
         self.roots = {n: r for n, r in registry if os.path.isdir(os.path.join(r, "logics", "backlog"))}
         self.slugs = {}
         for name, root in self.roots.items():
@@ -107,8 +108,9 @@ class Items:
 
     def refs(self, text, project):
         """{(project, number)} named in text. A number used by several repos goes to the one whose slug or
-        folder the text names, else to the session's own project."""
+        folder the text names, else to the repo that plans the session's project (its own by default)."""
         out = set()
+        project = (cu.crow_lib.registry_project(self.projects, project) or {}).get("name") or project
         for num, tail in set(REF.findall(text or "")):
             have = self.slugs.get(num) or {}
             hit = [p for p, s in have.items() if tail and s.startswith(f"item_{num}{tail.lower()}")]
@@ -342,7 +344,8 @@ def first_cwd(path):
 def load(days):
     """(items, runs, turns) of the last days. Exits when cdx has no run list: without it a run would count as
     driver, and no window could be measured."""
-    items, runs = Items(cu.load_registry()), cdx_runs(days)
+    items = Items(cu.load_registry(), cu.crow_lib.registry().get("projects") or [])
+    runs = cdx_runs(days)
     if runs is None:
         sys.exit("crow-item-cost: `cdx runs --json` failed; no figure without the run list")
     sessions = {x for r in runs for x in (r.get("conversation_id"), r.get("provider_session_id")) if x}
