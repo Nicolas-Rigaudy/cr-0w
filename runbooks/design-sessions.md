@@ -18,6 +18,18 @@ Better input means better output. Ask early, draw small.
 - One self-check with one fix pass, then show it with the small faults listed. No reviewer rounds.
 - Other screen sizes and edge states come after the look is approved.
 
+## Plan before drawing
+Learned from a pass where most boards were rejected.
+- Ask what the page is for and what the owner does there before the first board.
+- List today's functions from the live page. Tick each one on the board.
+- Write a brief per session: goal, decided, rejected in the owner's words, references, real data, first questions, done.
+- A reference is a page that was opened, with a crop or link and one line on what to take. A search summary is not one.
+- "Approved" with a complaint in the note is a rejection.
+- Shared parts and the frame of a page come before the parts that use them.
+- Give each session item `> Gate: owner` and a `# Dependencies` section, so autopilot leaves it alone.
+- Run the theme check, then look at a zoomed crop of each part: side lines, glow, corner shape, text size, two buttons per row, nothing redrawn unasked, nothing shown twice.
+- Plans and question sets for the owner go to the Inbox as a doc (`crow ask post --attach`).
+
 ## Notes file
 - One `design-notes.md` per design item, in the item's vault research folder
   (`crow-state path research`/<topic>/<item>/).
