@@ -510,15 +510,13 @@
 [data-theme='gundam'] .dk .kw { font: 600 13px var(--font-num); }
 [data-theme='gundam'] .dk .klegend { gap: 4px 16px; padding: 4px 8px 8px; font: 400 12px var(--font-num); color: var(--sub); }
 
-/* Detail: header (title 24, tag, object controls on the right), facts, tabs, content. */
+/* Detail: header (planet, title 24, tag, object controls on the right), strip, tabs, content. */
 [data-theme='gundam'] .dk .mdet { gap: 12px; padding: 4px 0; }
 [data-theme='gundam'] .dk .mdet h2 { display: flex; align-items: center; gap: 12px; min-width: 0; font: 700 24px / 1.2 var(--font-head); color: var(--fg); }
-[data-theme='gundam'] .dk .mdet h2 .tt { order: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-[data-theme='gundam'] .dk .mdet h2 .ki { order: 2; flex: none; }
-[data-theme='gundam'] .dk .mdet .meta { display: none; }
-[data-theme='gundam'] .dk .mdet .fx, [data-theme='gundam'] .dk .facts { display: flex; flex-wrap: wrap; gap: 4px 32px; margin: 0; padding: 0; background: none; }
-[data-theme='gundam'] .dk :is(.fx, .facts) dt { font: 400 12px var(--font-num); letter-spacing: 0; text-transform: none; color: var(--sub); }
-[data-theme='gundam'] .dk :is(.fx, .facts) dd { margin: 2px 0 0; font: 400 14px var(--font-body); color: var(--fg); overflow-wrap: anywhere; }
+[data-theme='gundam'] .dk .mdet .meta { font: 400 13px var(--font-body); }
+[data-theme='gundam'] .dk .facts { display: flex; flex-wrap: wrap; gap: 4px 32px; margin: 0; padding: 0; background: none; }
+[data-theme='gundam'] .dk .facts dt { font: 400 12px var(--font-num); letter-spacing: 0; text-transform: none; color: var(--sub); }
+[data-theme='gundam'] .dk .facts dd { margin: 2px 0 0; font: 400 14px var(--font-body); color: var(--fg); overflow-wrap: anywhere; }
 [data-theme='gundam'] .dk .facts dd.c-n { color: var(--c-n); }
 [data-theme='gundam'] .dk .facts dd.c-f { color: var(--c-f); }
 [data-theme='gundam'] .dk .mtabs { gap: 0; border-bottom: 1px solid var(--line); }
@@ -535,13 +533,14 @@
   [data-theme='gundam'] .dk.m-lp .mgrid > .deck { margin-top: 0; }
   [data-theme='gundam'] .dk.m-lp .mdet { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; }
   [data-theme='gundam'] .dk.m-lp .mdet > * { grid-column: 1 / -1; }
-  [data-theme='gundam'] .dk.m-lp .mdet > h2 { grid-column: 1; grid-row: 1; }
+  [data-theme='gundam'] .dk.m-lp .mdet > .dhead { grid-column: 1; grid-row: 1; }
+  [data-theme='gundam'] .dk.m-lp .mdet:not(:has(> .macts)) > .dhead { grid-column: 1 / -1; }
   [data-theme='gundam'] .dk.m-lp .mdet > .macts { grid-column: 2; grid-row: 1; align-self: center; margin: 0; padding: 0; border: 0; }
   [data-theme='gundam'] .dk.m-lp .mdet > .mbody { min-height: 0; }
   /* A short transcript still fills the pane: its row takes the free height, so the reply box sits at the bottom. */
   [data-theme='gundam'] .dk.m-lp .mdet:has(> .mbody.tab-transcript) { grid-template-rows: auto auto auto minmax(0, 1fr); }
   [data-theme='gundam'] .dk.m-lp .mdet:has(> .mbody.tab-transcript):has(> .mmrs) { grid-template-rows: auto auto auto auto minmax(0, 1fr); }
-  [data-theme='gundam'] .dk.m-lp .mdet:has(> .mbody.tab-transcript) > .fx { grid-row: 2; }
+  [data-theme='gundam'] .dk.m-lp .mdet:has(> .mbody.tab-transcript) > .dstrip { grid-row: 2; }
   [data-theme='gundam'] .dk.m-lp .mdet:has(> .mbody.tab-transcript) > .mtabs { grid-row: 3; }
   [data-theme='gundam'] .dk.m-lp .mdet:has(> .mbody.tab-transcript) > .mmrs { grid-row: 4; }
   [data-theme='gundam'] .dk.m-lp .mdet:has(> .mbody.tab-transcript) > .mbody { grid-row: -2; } /* last explicit row: the 1fr */

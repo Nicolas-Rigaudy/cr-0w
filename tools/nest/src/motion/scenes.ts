@@ -4,6 +4,8 @@
 // with part codes, modern eases softly.
 import { castPlanets, type Body, type Cast } from '../hero/planets'
 import { add, clamp, cross, dot, mul, norm, sub, V, type RGB, type V3 } from '../hero/vec'
+import type { Planet } from '../hero/model'
+import { nameHash } from '../hero/scene'
 import { mixc, rgba, type Draw, type Style } from './loop'
 
 const fract = (x: number) => x - Math.floor(x)
@@ -1111,6 +1113,23 @@ export const planet: Draw = (g, w, h, t, s) => {
   const moons = [0, 1].map((i) => { const a = t * (0.9 + i * 0.4) + i * 3; return { c: V(Math.cos(a) * 1.55, 0.15 * Math.sin(a), Math.sin(a) * 1.55), r: 0.16, col: i ? s.accent : s.work, t: a, R: 1.55 } })
   drawPlanets(g, w, h, s, [{ c: V(0, 0, 0), r: 1, col: s.work, planet: 'bands', tilt: 0.35, spin: t * 0.5, ring: { phase: t * 2 }, moons }], 4, h * 1.05)
   text(g, 'cr-0w · 2 sessions · run live', 6, h - 4, s, s.dim, 8)
+}
+
+// The planet of a real project (item_503): type, tilt and spin seed as in the Home hero, the ring
+// while it works, one moon per live agent. Drawn denser than the Lab scenes: it stays small.
+export type PlanetTone = 'work' | 'need' | 'fail' | 'done' | 'accent' | 'quiet'
+export function projectPlanet(kind: Planet, name: string, tone: PlanetTone, working: boolean, agents: PlanetTone[]): Draw {
+  const k = nameHash(name), S = 1.6
+  return (g, w, h, t, s) => {
+    const moons = agents.map((m, i) => {
+      const a = (i / agents.length) * Math.PI * 2 + t * 0.4 + k * 6.28, R = 1.5 + 0.12 * i
+      return { c: V(R * Math.cos(a), R * 0.35 * Math.sin(a), R * 0.8 * Math.sin(a)), r: 0.18, col: s[m] }
+    })
+    g.save()
+    g.scale(1 / S, 1 / S)
+    drawPlanets(g, w * S, h * S, s, [{ c: V(0, 0, 0), r: 1, col: s[tone], planet: kind, tilt: (k - 0.5) * 0.8, spin: k * 6.28 + t * 0.25, ring: working ? { phase: -t * 0.8 } : undefined, moons }], 4, h * S * (working || moons.length ? 0.95 : 1.35))
+    g.restore()
+  }
 }
 
 // Projects strip: every project a planet sized by today's activity; the one waiting on you is marked.

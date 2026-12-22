@@ -1608,8 +1608,43 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
 
 /* Desk layout C (item_295): launcher, folded queue and butler, key hints. Tokens only. */
 .dk .mdet.ph { text-transform: none; align-items: stretch; }
-/* Key-over-value facts of the detail header: shown by themes that drop the meta line (gundam). */
-.dk .mdet .fx { display: none; }
+/* Detail header (item_503, board D4): planet, title with its state, meta line, last move, activity strip. */
+.dk .dhead { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; min-width: 0; }
+.dk .dplanet { width: 92px; height: 92px; }
+.dk .dplanet canvas { display: block; }
+.dk .dmain { min-width: 0; }
+.dk .mdet h2 .tt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dk .dtag { --t: var(--c-i, var(--sub)); flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 3px 7px; box-shadow: inset 0 0 0 1px var(--t); color: var(--t); font: 600 11px var(--font-head); white-space: nowrap; }
+.dk .dtag::before { content: ''; width: 7px; height: 7px; background: var(--t); }
+.dk .dtag[data-tone='n'] { --t: var(--c-n); } .dk .dtag[data-tone='f'] { --t: var(--c-f); } .dk .dtag[data-tone='w'] { --t: var(--c-w); }
+.dk .dtag[data-tone='t'] { --t: var(--c-t, var(--accent)); } .dk .dtag[data-tone='q'] { --t: var(--c-q, var(--sub)); } .dk .dtag[data-tone='d'] { --t: var(--c-d); }
+.dk .dhead .meta { margin-top: 6px; overflow-wrap: anywhere; }
+.dk .dhead .m-path { color: var(--fg); }
+.dk .dmove { display: grid; justify-items: end; gap: 2px; font: 400 12px var(--font-body); color: var(--sub); white-space: nowrap; }
+.dk .dmove b { font: 400 20px / 1.1 var(--font-num); color: var(--fg); }
+.dk .dstrip { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 0; border: solid var(--line); border-width: 1px 0; }
+.dk .dlabel { font: 400 12px var(--font-body); color: var(--sub); white-space: nowrap; }
+.dk .dtrack { height: 28px; padding-right: 64px; }
+.dk .dax { position: relative; height: 100%; }
+.dk .dax i { position: absolute; bottom: 0; }
+.dk .dbar { width: 3px; background: var(--c-w); opacity: .85; }
+.dk .dask { width: 4px; height: 22px; background: var(--c-n); }
+.dk .dnow { left: 100%; width: 1px; height: 12px; background: var(--sub); }
+.dk .dax span { position: absolute; left: 7px; font: 400 11px / 1 var(--font-num); color: var(--sub); white-space: nowrap; }
+.dk .dask span { top: -5px; }
+.dk .dnow span { bottom: 0; }
+.dk .dctx { grid-column: -2; display: flex; align-items: center; gap: 8px; }
+.dk .dbarx { width: 120px; height: 6px; background: var(--line-2, var(--line)); }
+.dk .dbarx i { display: block; height: 100%; background: var(--accent); }
+.dk .dctx b { font: 400 14px var(--font-num); color: var(--fg); }
+/* Phone: a smaller planet, the last move on one line under the meta, the strip stacked. */
+.dk .ph .dhead { grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; }
+.dk .ph .dplanet { width: 56px; height: 56px; }
+.dk .ph .dmove { grid-column: 2; display: flex; align-items: baseline; gap: 6px; }
+.dk .ph .dmove b { font-size: 14px; }
+.dk .ph .dstrip { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.dk .ph .dctx { grid-column: 1; }
+.dk .ph .dbarx { flex: 1; width: auto; }
 .dk .launch { display: flex; flex-direction: column; gap: 6px; }
 .dk .lrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .dk .lrow .field { min-height: 32px; font: 12px var(--font-head); }

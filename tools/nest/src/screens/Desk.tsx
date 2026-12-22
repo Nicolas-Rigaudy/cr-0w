@@ -9,9 +9,10 @@ import { accountsOf, agentNeeds, agentSaid, dispatchOf, projectsOf, resumableOf,
 import { useSource, type Snapshot } from '../data/useData'
 import { ago, time, title } from '../format'
 import type { GateQuestion, InboxVerb, Mission } from '../data/types'
-import type { OpsQueued, RunReport } from '../data/ops'
+import type { OpsLane, OpsQueued, RunReport } from '../data/ops'
 import { CANCELLABLE, LABEL, missionOfRun, replyable, replyVersion } from '../data/state'
 import { RunSignals } from '../ui/RunSignals'
+import { DeskHead } from '../ui/DeskHead'
 import { keptUrl, Link, navigate, useKeepQuery, useQuery } from '../router'
 import { Sheet, type Confirm } from '../ui/Sheet'
 import { cancelMission, RITUAL_LABEL, sessionRitual, stopMissionRun, type Ritual } from '../ui/missionSheets'
@@ -87,18 +88,19 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(
 
 // The ops queue (item_439): starts of held missions and refused launches for the Blocked pane.
 // Read on mount, when the held missions change, and at the Ops screen's pace; empty on a core
-// without it, so held rows show their reason alone.
-function useForecast(key: string): OpsQueued[] {
+// without it, so held rows show their reason alone. Today's lanes feed the detail header (item_503).
+interface Forecast { queue: OpsQueued[]; lanes: OpsLane[] }
+function useForecast(key: string): Forecast {
   const src = useSource()
-  const [queue, setQueue] = useState<OpsQueued[]>([])
+  const [ops, setOps] = useState<Forecast>({ queue: [], lanes: [] })
   useEffect(() => {
     let on = true
-    const load = () => src.ops('').then((o) => { if (on) setQueue(o.queue ?? []) }, () => {})
+    const load = () => src.ops('').then((o) => { if (on) setOps({ queue: o.queue ?? [], lanes: o.lanes ?? [] }) }, () => {})
     void load()
     const t = src.poll ? setInterval(() => { if (!document.hidden) void load() }, Math.max(src.poll, 30_000)) : undefined
     return () => { on = false; clearInterval(t) }
   }, [src, key])
-  return queue
+  return ops
 }
 
 function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
@@ -146,7 +148,7 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
   // The work feed (item_202) fills the panes; null on a core without it (live agents stand in).
   const work = workOf(snap.sections.work)
   const queue = snap.missions.filter((m) => m.state === 'queued' || m.state === 'preflight')
-  const forecast = useForecast(queue.filter((m) => m.held).map((m) => m.id).join(' '))
+  const { queue: forecast, lanes } = useForecast(queue.filter((m) => m.held).map((m) => m.id).join(' '))
   const panes = panesOf(work, agents, queue, finished, forecast)
   const shown = failedView ? failedOnly(panes) : panes
   const units = PANE_IDS.flatMap((id) => panes[id])
@@ -520,7 +522,7 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
     sheet, setSheet, log, tell, setTell, text, setText, 
     form, setForm, run, setRun, start, setStart, mode, setMode, task, setTask, launch, dispatch, open,
     send, settle, retell, answer, answerAsk, asking, said, busyOf,
-    work, panes: shown, failedView, showAll: () => navigate(keptUrl(location.href, { failed: null })), unit, agent, focus, setFocus, paneTab: (focusSet === 'detail' ? null : focusSet) ?? 'needs' as PaneId, folded, setFolded, tab: tab ?? ((agent && agent.state !== 'setup') || unit?.kind === 'mission' ? 'transcript' : 'overview') as Tab, setTab, page, setPage,
+    work, lanes, panes: shown, failedView, showAll: () => navigate(keptUrl(location.href, { failed: null })), unit, agent, focus, setFocus, paneTab: (focusSet === 'detail' ? null : focusSet) ?? 'needs' as PaneId, folded, setFolded, tab: tab ?? ((agent && agent.state !== 'setup') || unit?.kind === 'mission' ? 'transcript' : 'overview') as Tab, setTab, page, setPage,
     choose, actsOf, missionOf, paneOf, pushAll,
   }
 }
@@ -1052,17 +1054,10 @@ function Detail({ d, w, phone }: { d: D; w: WorkItem; phone?: boolean }) {
   const inChat = d.tab === 'transcript' && (a?.kind === 'session' || w.kind === 'mission')
   const acts = d.actsOf(w).filter((x) => !inChat || !CHAT_ACTS.includes(x.label))
   const pane = d.paneOf(w)
-  const meta = [KIND_LABEL[w.kind].toLowerCase(), w.project, a?.account, a?.cwd, a?.started_at && `started ${time(new Date(a.started_at))}`]
-    .filter(Boolean).join(' · ')
-  // The same metadata as key over value (design-system C-03), for themes that show facts.
-  const fx: [string, string | undefined][] = [['project', w.project], ['account', a?.account], ['path', a?.cwd],
-    ['started', a?.started_at ? time(new Date(a.started_at)) : w.since ? time(new Date(w.since)) : undefined]]
   const inner = (
     <div className={`mdet${phone ? ' ph' : ''}`}>
       {phone && pane && <button type="button" className="mback" onClick={() => d.setPage(false)}><span className="bk">◀ [{PANE_IDS.indexOf(pane) + 1}] {PANE_TITLE[pane]}</span></button>}
-      <h2><Ki w={w} size={15} /> <span className="tt">{w.title}</span></h2>
-      <div className="meta">{meta}</div>
-      <dl className="fx">{fx.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+      <DeskHead w={w} a={a} snap={d.snap} agents={d.agents} lanes={d.lanes} phone={phone} />
       <div className="mtabs" role="tablist" aria-label="Detail">
         {TABS.map(([t, label]) => (
           <button type="button" role="tab" key={t} className={`mtab${d.tab === t ? ' on' : ''}`} aria-selected={d.tab === t} onClick={() => d.setTab(t)}>{label}</button>

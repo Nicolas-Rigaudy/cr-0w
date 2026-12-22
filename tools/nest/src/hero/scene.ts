@@ -52,7 +52,7 @@ const WHITE: RGB = [255, 240, 255]
 const rotX = (p: V3, a: number) => { const c = Math.cos(a), s = Math.sin(a); return V(p.x, p.y * c - p.z * s, p.y * s + p.z * c) }
 const D2R = Math.PI / 180
 const QUIET: RGB = [168, 140, 255]
-const nameHash = (s: string) => { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return (h >>> 0) / 4294967296 }
+export const nameHash = (s: string) => { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return (h >>> 0) / 4294967296 }
 // Lit planet (item_216): type from the project, tilt and spin seed from its name, so each
 // planet keeps its own look. A live run wears the ring; sessions orbit as moons (max 3), hidden
 // on hover where the mission moons take over, and on systems where members orbit instead.
