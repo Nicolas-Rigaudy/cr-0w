@@ -65,5 +65,5 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-22T22:38:14.480521+00:00 | cdx | 288113bf0e604ba4b7346f6cb8534c27 | night-507 | running |  |  |
+| 2026-12-22T22:49:38.189368+00:00 | cdx | 288113bf0e604ba4b7346f6cb8534c27 | night-507 | succeeded |  |  |
 
