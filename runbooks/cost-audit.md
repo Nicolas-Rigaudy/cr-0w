@@ -17,9 +17,10 @@ Measure where hub tokens and money go, and re-measure after a change with the sa
 - `bin/crow-usage` `by_model` gives each model its own turns (a multi-model session no longer lands on its first model); `tests/test_crow_usage_by_model.py` recounts a transcript.
 
 ## Cost per landed item, dollars per quota point (item_522)
-- `crow item-cost [items] --days N`: one row per item whose doc turned Done on main: build, repair, review and driver dollars at list price, plus the session spend that belongs to no single item.
-- `crow item-cost quota --days N`: per account, account spend during run windows over the drop of `h5` and `wk` in `limit-samples.jsonl`, with the sample count.
-- `crow item-cost log`: appends the missing rows to `<state>/item-costs.jsonl` (last row of an item wins) and refreshes `<state>/quota-points.json`. `crow item-cost install` runs it daily. Backfill: `crow item-cost log --days 14`.
+- `crow item-cost [items] --days N`: one row per item whose doc turned Done on main: build, repair, review and driver dollars at list price, plus the session spend that belongs to no single item and the sum of the runs that name none.
+- `crow item-cost quota --days N`: per account, account spend during run windows over the drop of `h5` and `wk` in `limit-samples.jsonl`, with the sample count. Turns with no known price are counted (`unpriced_turns`) and their steps left out.
+- `crow item-cost log`: appends the missing rows to `<state>/item-costs.jsonl` (last row of an item wins), then one `kind: unmatched_runs` row for the runs that ended since the last one, and refreshes `<state>/quota-points.json`. It looks back to 14 days before its last entry, so a gap in the daily runs loses nothing. Without a price table it exits with an error and writes nothing.
+- `crow item-cost install` runs `log` daily. Undo: `crow-routine rm item-cost`. Backfill: `crow item-cost log --days 30`.
 - The driver share is attributed by the item numbers a turn names. It is an estimate: a turn on an item nobody names lands in the unassigned sum. `inline` marks an item with no build run, whose driver share includes the build.
 - An item worked on more than 14 days before it lands loses the older part.
 

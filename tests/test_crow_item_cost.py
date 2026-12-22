@@ -92,6 +92,11 @@ class World:
         assert r.returncode == 0, r.stderr
         return json.loads(r.stdout)
 
+    def logged(self, kind=None):
+        """Rows of the item log: the item rows, or those of a kind."""
+        rows = [json.loads(l) for l in (self.home / "local" / "state" / "item-costs.jsonl").read_text().splitlines()]
+        return [r for r in rows if r.get("kind") == kind]
+
 
 @pytest.fixture
 def world(hub, tmp_path):
@@ -160,15 +165,14 @@ def test_copied_history_counts_once_and_a_run_without_cost_is_priced(world, usd)
 
 def test_log_appends_each_landing_once(world):
     doc(world.repo, "item_101_one", "Done", at(100))
-    path = world.home / "local" / "state" / "item-costs.jsonl"
     assert world.call("log").returncode == 0
     assert "0 new item rows, 1 already logged" in world.call("log").stdout
-    row, = [json.loads(l) for l in path.read_text().splitlines()]
+    row, = world.logged()
     assert row["item"] == "item_101" and len(row["commit"]) == 40
     doc(world.repo, "item_101_one", "Ready", at(50))
     doc(world.repo, "item_101_one", "Done", at(20))
     world.call("log")
-    assert len(path.read_text().splitlines()) == 2
+    assert len(world.logged()) == 2
     assert json.loads((world.home / "local" / "state" / "quota-points.json").read_text())["accounts"] == {}
 
 
@@ -210,6 +214,25 @@ def test_no_run_list_writes_nothing(world):
     r = world.call("log", cdx_ok=False)
     assert r.returncode != 0 and "cdx runs" in r.stderr and "registry is locked" in r.stderr
     assert not (world.home / "local" / "state" / "item-costs.jsonl").exists()
+
+
+def test_log_reaches_back_past_a_long_gap(world):
+    doc(world.repo, "item_101_one", "Done", at(38 * DAY))
+    write_jsonl(world.home / "local" / "state" / "item-costs.jsonl",
+                [{"logged_at": at(40 * DAY), "project": "app", "item": "item_100", "commit": "x"}])
+    assert world.call("log").returncode == 0
+    assert [r["item"] for r in world.logged()] == ["item_100", "item_101"]
+
+
+def test_runs_that_name_no_single_item_are_summed_once(world):
+    doc(world.repo, "item_101_one", "Done", at(10))
+    world.add_run("a", 50, 40, 2.0, logics_ref="item_101")
+    world.add_run("b", 50, 40, 0.5, label="tidy")
+    world.add_run("c", 50, 40, None, label="no transcript")
+    assert world.json("items")["unmatched_runs"] == {"runs": 2, "usd": 0.5, "unpriced": 1}
+    assert "Runs that name no single item: 2, $0.50 (1 unpriced)" in world.call("log").stdout
+    world.call("log")
+    assert [(r["runs"], r["usd"]) for r in world.logged("unmatched_runs")] == [(2, 0.5), (0, 0)]
 
 
 def test_no_price_table_writes_nothing(world):
