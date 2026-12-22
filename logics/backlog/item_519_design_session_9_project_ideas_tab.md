@@ -9,7 +9,7 @@
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
-> Indicators reviewed: 2026-12-22 16:43:35
+> Indicators reviewed: 2026-12-22 16:48:15
 
 # AI Context
 - Summary: Draw the tab where the owner drops one-line ideas and confirms what becomes of them.
@@ -55,7 +55,7 @@
 # Notes
 - Execution order: 9 of 9. Plan: vault `CR-0W/Research/nest-queue-flow/sessions/PLAN.md`.
 - The gate stays: this session runs live with the owner. Autopilot must not start it.
-- The groomer that handles ideas is step 10 of the approved queue flow migration, vault `CR-0W/Research/2026-12-18 Queue flow research.md`. The build of this tab needs it, the design does not.
+- The groomer that handles ideas is step 10 of the approved queue flow migration, vault `CR-0W/Research/2026-12-18 Queue flow research.md`. It is filed as `item_534_daily_project_roadmap_groomer`. The build of this tab needs it, the design does not.
 
 # Dependencies
 - `item_510_theme_rule_check_for_nest_design_boards`
