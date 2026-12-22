@@ -19,8 +19,8 @@ profiles   each claude `use` account with permanent memory: memory links into lo
 data       the data repo (<CROW_HOME>/local): warn when it is not a git repo, has no remote, uncommitted changes
            or commits not pushed to its upstream (restore on a new machine needs it pushed)
 credentials  only with --credentials (it calls gh and glab): cdx account logins, gh and glab tokens, keyring
-           tokens of local/tokens.yaml; fail when one is broken, warn when one expires within 7 days, each with
-           its fix command (bin/crow_credentials.py). Never prints a secret.
+           tokens of local/tokens.yaml; fail when one is broken, warn when one expires within 7 days or when the quota
+           reading of a usable account stays stale after a refresh, each with its fix command (bin/crow_credentials.py). Never prints a secret.
 modules    crow.yaml (CROW_HOME root, else local/crow.yaml): fail on a parse error, unknown brick or key,
            or an unmet `requires`, naming file and key; warn when a brick that is on misses a tool it needs
 
@@ -423,7 +423,7 @@ def credentials():
         return c
     level = "fail" if any(f["level"] == "fail" for f in found) else ("warn" if found else "ok")
     summary = (f"{len(found)} credential(s) need the owner" if found
-               else "cdx logins, forge and keyring tokens are fine")
+               else "cdx logins, quota readings, forge and keyring tokens are fine")
     c = check("credentials", level, summary, [f"{f['service']}: {f['problem']} (fix: {f['fix']})" for f in found])
     c["findings"] = found
     return c

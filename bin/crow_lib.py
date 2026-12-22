@@ -745,8 +745,11 @@ def pick_accounts(accts, rows, current, now, scope=None, limit=QUOTA_FRESHNESS_S
             "recommended": usable[0]["name"] if usable else None}
 
 
-def policy_names(path=None):
-    """Account names local/accounts.yaml lists; None when the file is missing or unreadable (no filter)."""
+ACCOUNT_POLICIES = ("use", "ask-first", "never")
+
+
+def account_policies(path=None):
+    """{name: policy as written} for the accounts local/accounts.yaml lists; None when the file is missing or unreadable."""
     import yaml
     path = path or os.path.join(data_home(), "local", "accounts.yaml")
     try:
@@ -754,7 +757,24 @@ def policy_names(path=None):
             cfg = yaml.safe_load(fh) or {}
     except (OSError, yaml.YAMLError):
         return None
-    return {a["name"] for a in cfg.get("accounts") or [] if isinstance(a, dict) and a.get("name")}
+    return {a["name"]: a.get("policy") for a in cfg.get("accounts") or [] if isinstance(a, dict) and a.get("name")}
+
+
+def policy_names(path=None):
+    """Account names local/accounts.yaml lists; None when the file is missing or unreadable (no filter)."""
+    listed = account_policies(path)
+    return None if listed is None else set(listed)
+
+
+def row_policy(row, listed):
+    """Policy of a cdx status row: use, ask-first, never, or None (unlisted, or unknown without accounts.yaml).
+    listed: account_policies(). Same rule as crow-accounts: cdx's own policy first, then accounts.yaml, else never."""
+    if listed is not None and row.get("session_name") not in listed:
+        return None
+    pol = row.get("policy") or (listed or {}).get(row.get("session_name"))
+    if pol in ACCOUNT_POLICIES:
+        return pol
+    return None if listed is None else "never"
 
 
 def account_state(current=None, cached=False, scope=None):

@@ -126,3 +126,90 @@ def test_forge_rechecks_before_alerting_and_skips_bad_dates():
         return types.SimpleNamespace(returncode=0, stdout=json.dumps({"expires_at": "not-a-date"}))
     assert cc.forge_findings(run=run, today=TODAY) == []
     assert calls.count("gh auth status") == 2
+
+
+NOW = dt.datetime.now().astimezone()
+
+
+def quota_row(name, fresh=False, **kw):
+    return {"session_name": name, "provider": "claude", "enabled": True, "auth_status": "authenticated",
+            "auth_expires_in_days": None, "policy": "use", "active": False, "quota_fresh": fresh,
+            "quota_reason": None if fresh else "stale", "remaining_5h_pct": 80, "remaining_week_pct": 60,
+            "updated_at": NOW.isoformat(), **kw}
+
+
+def stuck(rows, after, policies=None, asked=None):
+    def fetch(mode):
+        if asked is not None:
+            asked.append(mode)
+        return {r["session_name"]: r for r in after}, 600
+    return cc.quota_findings(rows, 600, policies or {r["session_name"]: "use" for r in rows}, fetch)
+
+
+def test_a_quota_reading_the_refresh_does_not_fix_is_a_finding(tmp_path, monkeypatch):
+    monkeypatch.setattr(cc.crow_lib, "data_home", lambda: str(tmp_path))
+    monkeypatch.setattr(cc.crow_lib, "registry", lambda: {"projects": [{"name": "other", "path": "/nowhere"},
+                                                                       {"name": "hub", "path": str(tmp_path)}]})
+    rows = [quota_row("a"), quota_row("b"), quota_row("c", fresh=True)]
+    asked = []
+    after = [quota_row("a", quota_reason="login_expired"), quota_row("b", fresh=True), rows[2]]
+    out, found = stuck(rows, after, asked=asked)
+    assert asked == ["fresh"]
+    assert [f["service"] for f in found] == ["cdx a"]
+    f = found[0]
+    assert (f["level"], f["problem"]) == ("warn", "quota reading stuck") and "login" not in f["title"]
+    assert f["title"] == "cdx a: quota reading stuck, run crow open --account a hub hi"
+    assert next(r for r in out if r["session_name"] == "b")["quota_fresh"] is True
+    # another reason the next day, same notice
+    assert stuck(rows, [quota_row("a", quota_reason="probe_timeout")])[1][0]["ref"] == f["ref"] == "cdx a:quota-stuck"
+
+
+def test_stuck_quota_works_with_a_cdx_that_only_gives_the_reading_time():
+    old = quota_row("a", updated_at=(NOW - dt.timedelta(hours=19)).isoformat())
+    del old["quota_fresh"]
+    assert len(stuck([old], [old])[1]) == 1
+
+
+def test_no_refresh_for_accounts_that_raise_nothing():
+    rows = [quota_row("never", policy="never"), quota_row("yaml-never", policy=None), quota_row("unlisted"),
+            quota_row("off", enabled=False), quota_row("held", active=True), quota_row("out", auth_status="expired"),
+            quota_row("other", provider="antigravity"), quota_row("ok", fresh=True)]
+    policies = {r["session_name"]: "never" if "never" in r["session_name"] else "use"
+                for r in rows if r["session_name"] != "unlisted"}
+    asked = []
+    assert stuck(rows, rows, policies, asked) == (rows, []) and asked == []
+
+
+def test_a_refresh_without_an_answer_keeps_the_last_alerts():
+    try:
+        stuck([quota_row("a")], [])
+    except cc.SourceDown:
+        return
+    raise AssertionError("a silent refresh must raise")
+
+
+def test_findings_include_the_stuck_reading(monkeypatch):
+    row = quota_row("a", updated_at=(NOW - dt.timedelta(hours=19)).isoformat())
+    monkeypatch.setattr(cc, "cdx_status_rows", lambda: ([row], 600))
+    monkeypatch.setattr(cc.crow_lib, "status_rows", lambda mode=None: ({"a": row}, 600))
+    monkeypatch.setattr(cc.crow_lib, "account_policies", lambda: {"a": "use"})
+    monkeypatch.setattr(cc.crow_lib, "secret_items", list)
+    monkeypatch.setattr(cc, "forge_findings", list)
+    monkeypatch.setattr(cc, "registry_tokens", list)
+    assert cc.cdx_findings([row]) == []  # the login alone reads as fine
+    assert [f["ref"] for f in cc.findings()] == ["cdx a:quota-stuck"]
+
+
+def test_policy_of_a_row_follows_cdx_then_accounts_yaml(tmp_path):
+    p = tmp_path / "accounts.yaml"
+    p.write_text("accounts:\n  - name: main\n    policy: use\n  - name: side\n")
+    listed = cc.crow_lib.account_policies(str(p))
+    assert listed == {"main": "use", "side": None}
+    assert cc.crow_lib.account_policies(str(tmp_path / "missing.yaml")) is None
+    pol = cc.crow_lib.row_policy
+    assert pol({"session_name": "main"}, listed) == "use"
+    assert pol({"session_name": "main", "policy": "never"}, listed) == "never"
+    assert pol({"session_name": "side"}, listed) == "never"
+    assert pol({"session_name": "stranger", "policy": "use"}, listed) is None
+    assert pol({"session_name": "main", "policy": "ask-first"}, None) == "ask-first"
+    assert pol({"session_name": "main"}, None) is None

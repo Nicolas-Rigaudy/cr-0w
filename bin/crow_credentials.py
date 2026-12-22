@@ -1,11 +1,11 @@
 """Credential checks (item_386): cdx account logins, gh and glab tokens, keyring service tokens.
 
-Read only. Never reads a secret value: cdx status gives auth state and days left, gh and glab
+Read only, apart from one cdx quota refresh when a usable account's reading is stale. Never reads a secret value: cdx status gives auth state and days left, gh and glab
 answer through their exit code (and the GitLab token's own expiry date when it is a personal
 access token), keyring items are listed without values and dated from local/tokens.yaml.
 
 findings() returns one row per problem: {service, level, ref, title, fix}. level is fail
-(broken now) or warn (expires within SOON days). title is what a phone notice shows:
+(broken now) or warn (expires within SOON days, or a quota reading a refresh does not bring back). title is what a phone notice shows:
 service, problem and fix command, no secret, at most 80 characters.
 """
 import datetime as dt
@@ -15,6 +15,7 @@ import subprocess
 
 import crow_lib
 
+REFRESHABLE = ("claude", "codex")  # providers `cdx status --fresh` measures again
 SOON = 7  # days: an expiry this close is a warning
 TITLE_MAX = 80
 
@@ -75,13 +76,44 @@ class SourceDown(RuntimeError):
 
 
 def cdx_status_rows():
+    """(rows, quota freshness limit in seconds) of the cached cdx status."""
     r = _run(["cdx", "status", "--cached", "--json"], env=crow_lib.cdx_env(), timeout=60)
     if r is None or r.returncode != 0:
         raise SourceDown("cdx status did not answer")
     try:
-        return json.loads(r.stdout).get("rows") or []
+        data = json.loads(r.stdout)
+        return data.get("rows") or [], data.get("quota_freshness_seconds") or crow_lib.QUOTA_FRESHNESS_SECONDS
     except (ValueError, AttributeError):
         raise SourceDown("cdx status gave no JSON") from None
+
+
+def session_command(name):
+    """Opens a session on the account with a first message: Claude Code then renews the access token cdx reads with."""
+    home = os.path.realpath(crow_lib.data_home())
+    project = next((p["name"] for p in crow_lib.registry().get("projects") or [] if p.get("name") and p.get("path")
+                    and os.path.realpath(p["path"]) == home), "<project>")
+    return f"crow open --account {name} {project} hi"
+
+
+def quota_findings(rows, limit, policies, fetch=None):
+    """(rows, findings): usable accounts whose quota reading is stale and stays stale after one refresh.
+    policies: crow_lib.account_policies(). fetch: status_rows stand-in for tests. A live session holding the
+    account (auth_locked) raises nothing. SourceDown when the refresh does not answer."""
+    by_name = {r["session_name"]: r for r in rows if r.get("session_name")}
+    names = [n for n, r in by_name.items()
+             if r.get("enabled") is not False and (r.get("provider") or "claude") in REFRESHABLE
+             and crow_lib.row_policy(r, policies) in ("use", "ask-first")
+             and not any(f["level"] == "fail" for f in cdx_findings([r]))]
+    if not any(crow_lib.quota_untrusted(by_name[n], limit=limit) for n in names):
+        return rows, []
+    fresh, limit = crow_lib.refresh_stale(by_name, names, limit, fetch)
+    if fresh is by_name:
+        raise SourceDown("cdx status --fresh did not answer")
+    # the ref holds while the reading is stuck: its age and reason change, the notice must not
+    found = [finding(f"cdx {n}", "warn", "quota-stuck", "quota reading stuck", session_command(n))
+             for n in names if crow_lib.quota_untrusted(fresh.get(n), limit=limit)
+             and not any(f["level"] == "fail" for f in cdx_findings([fresh[n]]))]
+    return list(fresh.values()), found
 
 
 def forge_findings(run=_run, today=None):
@@ -155,6 +187,7 @@ def registry_tokens():
 
 def findings():
     """Every credential problem on this machine, fail rows first."""
-    out = cdx_findings(cdx_status_rows()) + forge_findings() + \
+    rows, stuck = quota_findings(*cdx_status_rows(), crow_lib.account_policies())
+    out = cdx_findings(rows) + stuck + forge_findings() + \
         keyring_findings(registry_tokens(), crow_lib.secret_items())
     return sorted(out, key=lambda f: (f["level"] != "fail", f["service"]))

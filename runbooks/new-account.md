@@ -19,3 +19,11 @@ lists what a `use` account with permanent memory still misses.
    point `statusLine.command` at the new profile path.
 6. MCP connectors are per account: run `/mcp` in a session on the new account and authenticate what it needs.
 7. `crow doctor` shows `profiles ok`.
+
+## Quota reading stuck
+
+`crow doctor --credentials` and the daily watch report `quota reading stuck` when a usable account's reading is stale
+and `cdx status --fresh` does not renew it. The login can still be valid. On a Claude account cdx reads the quota with
+a short-lived access token, and only a real Claude Code call renews that token. Start a session on the account with a
+first message (the finding gives the command), then check with `cdx status`. If the reading stays stuck, log in again
+with `cdx login <account>`.

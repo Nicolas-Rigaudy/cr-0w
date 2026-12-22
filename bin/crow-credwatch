@@ -8,7 +8,8 @@
   crow-credwatch install-timer     daily routine at 09:00 through crow-routine (lock, receipt, next due)
 
 Checks cdx account logins, gh and glab tokens, and the keyring tokens of local/tokens.yaml
-(bin/crow_credentials.py). Read only: it refreshes nothing and never prints or stores a secret.
+(bin/crow_credentials.py). An account crow may use whose quota reading is stale gets one cdx refresh; when the
+reading stays stale the finding says it is stuck. Never prints or stores a secret.
 Alert file: <state>/alerts/credentials.json, {"alerts": [{ref, title, url}]} (core contract, phone push).
 """
 import argparse
