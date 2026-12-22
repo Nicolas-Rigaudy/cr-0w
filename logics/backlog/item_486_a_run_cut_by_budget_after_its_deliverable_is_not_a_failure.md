@@ -1,10 +1,10 @@
 ## item_486_a_run_cut_by_budget_after_its_deliverable_is_not_a_failure - A run cut by budget after its deliverable is not a failure
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 85%
 > Confidence: 80%
-> Progress: 90%
+> Progress: 100%
 > Complexity: Medium
 > Theme: core
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -38,11 +38,10 @@
 # Notes
 - Request: (none, owner order from the butler on 2026-12-18, same precedent as item_469).
 - Related: item_135 (resume on budget or limit), item_485.
-- Branch: mission/item-486-budget-end, S1 to S4 built and tested, not merged. Close once it is on main.
+- Landed on main 2026-12-22: S1 to S4, and one landing ask per resumed run.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-22T13:33:50.669832+00:00 | cdx | c9502bd20e914ab09e591a45bc79001f | budget end is not a failure | succeeded |  |  |
 | 2026-12-22T11:45:54.249609+00:00 | cdx | b84c795517c54596a6c47b5fe4c3455f | budget end is not a failure | failed |  | limit |
-
