@@ -90,4 +90,5 @@ Full settings per old kind (cdx flags, env, allow and deny rules, isolation, bri
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-22T14:04:41.680706+00:00 | cdx | a2f4abd4dffe4bc4b3d31bb0c6804b9d | item-491 dispatch kinds become kind files | running |  |  |
+| 2026-12-22T14:34:53.117901+00:00 | cdx | a2f4abd4dffe4bc4b3d31bb0c6804b9d | item-491 dispatch kinds become kind files | succeeded |  |  |
+
