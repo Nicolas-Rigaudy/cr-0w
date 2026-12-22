@@ -106,7 +106,7 @@ func TestTurnQueueAndChips(t *testing.T) {
 	}
 	v := wait(t, m, "main", func(v View) bool { return len(crow(v)) == 2 && !v.Busy })
 	c := crow(v)
-	if !strings.Contains(c[0].Text, "[nest] slow one") || !strings.Contains(c[1].Text, "[phone · mrs, picked: MR !251] two") {
+	if !strings.Contains(c[0].Text, "[nest] slow one") || !strings.Contains(c[1].Text, "[phone · mrs, picked: MR !251] (sent ") {
 		t.Fatalf("replies %+v", c)
 	}
 	if len(c[1].Chips) != 2 || c[1].Chips[0].Href != "/missions/20261118-review-api-412" || c[1].Chips[1].Href != "/inbox" {

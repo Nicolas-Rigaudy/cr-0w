@@ -77,14 +77,14 @@ type Chip struct {
 
 // Meta is the conversation state kept across processes.
 type Meta struct {
-	SessionID string   `json:"session_id,omitempty"`
-	Account   string   `json:"account,omitempty"` // account the session lives on
+	SessionID string `json:"session_id,omitempty"`
+	Account   string `json:"account,omitempty"` // account the session lives on
 	// Pinned is the account the owner chose; empty means auto. Kept apart from Account so a
 	// restart does not turn an auto-picked account into a pin that never moves on a limit.
-	Pinned string `json:"pinned,omitempty"`
-	Tools     []string `json:"tools,omitempty"`   // from the last init event
-	Args      []string `json:"args,omitempty"`    // launch args of the last process
-	Gen       string   `json:"gen,omitempty"`     // launch generation the session was made with
+	Pinned string   `json:"pinned,omitempty"`
+	Tools  []string `json:"tools,omitempty"` // from the last init event
+	Args   []string `json:"args,omitempty"`  // launch args of the last process
+	Gen    string   `json:"gen,omitempty"`   // launch generation the session was made with
 	// Announced holds the supervisor asks already posted in this conversation (item_415).
 	Announced []string `json:"announced,omitempty"`
 	// Ctx is the session's context size in tokens at its last reply (item_254).
@@ -211,7 +211,58 @@ type conv struct {
 
 type turn struct {
 	text, surface, view string
-	wrap                bool // core wrap turn: the session ends after it
+	wrap                bool  // core wrap turn: the session ends after it
+	sent                *asOf // set on an owner turn queued behind a running one (item_508)
+}
+
+// asOf is what the owner had read when they sent a queued message.
+type asOf struct {
+	at      time.Time
+	seq     int    // the message's own seq: replies past it came later
+	read    string // first words of the last finished reply
+	partial string // first words of the reply still streaming
+}
+
+// asOfWords bounds each quoted reply in the timing line, in characters.
+const asOfWords = 120
+
+// asOf records what the owner can read as they send msg. c.mu is held.
+func (c *conv) asOf(msg Msg, at time.Time) *asOf {
+	a := &asOf{at: at, seq: msg.Seq, partial: oneLine(c.partial.String(), asOfWords)}
+	for i := len(c.msgs) - 1; i >= 0 && c.msgs[i].Role != "clear"; i-- {
+		if c.msgs[i].Role == "crow" {
+			a.read = oneLine(c.msgs[i].Text, asOfWords)
+			break
+		}
+	}
+	return a
+}
+
+// asOfLine tells the model when a queued message was sent and what the owner had read by then.
+// c.mu is held.
+func (c *conv) asOfLine(a *asOf, now time.Time) string {
+	n := 0
+	for i := len(c.msgs) - 1; i >= 0 && c.msgs[i].Seq > a.seq; i-- {
+		if c.msgs[i].Role == "crow" {
+			n++
+		}
+	}
+	when := "while you were working"
+	if n == 1 {
+		when = "before your last reply finished"
+	} else if n > 1 {
+		when = fmt.Sprintf("before your last %d replies finished", n)
+	}
+	line := fmt.Sprintf("(sent %s, %s; delivered %s. ", a.at.Format(time.TimeOnly), when, now.Format(time.TimeOnly))
+	if a.read == "" {
+		line += "No finished reply by then."
+	} else {
+		line += `Last finished reply by then: "` + a.read + `".`
+	}
+	if a.partial != "" {
+		line += ` Still being written then: "` + a.partial + `".`
+	}
+	return line + ")\n"
 }
 
 type proc struct {
@@ -326,12 +377,17 @@ func (m *Manager) Say(id, text, surface, view string) (Msg, error) {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	msg := c.add(Msg{TS: m.o.Now().Format(time.RFC3339), Role: "you", Text: text, Surface: surface, Account: c.want})
+	now := m.o.Now()
+	msg := c.add(Msg{TS: now.Format(time.RFC3339), Role: "you", Text: text, Surface: surface, Account: c.want})
+	t := turn{text: text, surface: surface, view: oneLine(view, 200)}
 	if c.busy {
-		c.queue = append(c.queue, turn{text: text, surface: surface, view: oneLine(view, 200)})
+		if t.owner() {
+			t.sent = c.asOf(msg, now)
+		}
+		c.queue = append(c.queue, t)
 		return msg, nil
 	}
-	if err := m.send(c, turn{text: text, surface: surface, view: oneLine(view, 200)}); err != nil {
+	if err := m.send(c, t); err != nil {
 		c.note(m.o.Now(), "butler could not start: "+err.Error())
 		return msg, err
 	}
@@ -346,6 +402,9 @@ func (m *Manager) send(c *conv, t turn) error {
 		}
 	}
 	text := t.text
+	if t.sent != nil {
+		text = c.asOfLine(t.sent, m.o.Now()) + text // after the surface tag, which readers expect first
+	}
 	if tag := t.surface; tag != "" {
 		if t.view != "" {
 			tag += " · " + t.view
