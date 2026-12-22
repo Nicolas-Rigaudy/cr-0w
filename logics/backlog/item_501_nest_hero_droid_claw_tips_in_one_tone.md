@@ -1,7 +1,7 @@
 ## item_501_nest_hero_droid_claw_tips_in_one_tone - Nest hero droid claw tips in one tone
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: Obsolete
 > Understanding: 90%
 > Confidence: 85%
 > Progress: 0%
@@ -47,8 +47,8 @@
 
 # Notes
 - Generated locally by logics-manager.
+- Withdrawn as Obsolete on 2026-12-22: Owner, 2026-12-22: the coloured claw tips were in one wrong design board only. The live droid uses one tone at a time. No build needed.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-

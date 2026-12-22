@@ -76,7 +76,7 @@ Landing rule (from the audit): work is done when it is on main, not when a branc
 - Goal: the AFK queue runs itself.
 - Scope: `req_067_afk_queue_runs_itself`: `item_297_core_data_for_ops_capacity_and_the_afk_batch` (15%) → `item_233_afk_quota_scheduler_report_languages_and_summary_schema` → `item_275_core_lands_finished_afk_branches` → `item_276_nest_afk_queue_runner_view`. Also `req_023_scheduled_jobs_that_survive_lid_closed_and_offline` (jobs survive a closed lid or no network).
 - Exit signal: a queued AFK job starts, runs and reports without the owner.
-- Progress: 0/6 closed
+- Progress: 1/6 closed
 
 ## 0.16 - Nest, Desk and Ops leftovers (Later)
 - Goal: finish the in-flight Nest work that the agent milestones do not cover.
@@ -86,7 +86,7 @@ Landing rule (from the audit): work is done when it is on main, not when a branc
   - `req_087_see_core_decisions_quota_blockers_and_a_fuller_queue`: See core decisions and quota blockers, and keep the queue full
   - `req_091_nest_screen_redesign_pass_home_desk_projects_ops`: Nest screen redesign pass: Home, Desk, Projects, Ops
 - Exit signal: these requests Done or pulled into a numbered milestone.
-- Progress: 9/32 closed
+- Progress: 9/33 closed
 
 ## Later
 - Goal: parked until 0.9–0.16 close or the owner pulls one forward. Design kit, release path and tower parked here by the owner on 2026-12-08.
