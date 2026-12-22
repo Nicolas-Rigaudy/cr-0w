@@ -37,7 +37,17 @@
         "commits": {"type": "integer", "minimum": 0},
         "runs": {"type": "integer", "minimum": 0},
         "cwd": {"type": "string", "description": "Checkout of the live agent, when known. Feeds GET /api/changes."},
-        "signal": {"$ref": "run-report.schema.json#/$defs/signal", "description": "Last run signal of the lane's runs (item_457), absent when none."}
+        "signal": {"$ref": "run-report.schema.json#/$defs/signal", "description": "Last run signal of the lane's runs (item_457), absent when none."},
+        "activity": {"type": "array", "items": {"$ref": "#/$defs/bar"}, "description": "Tokens per 10-minute bucket that had any, oldest first (item_503); absent when none."}
+      }
+    },
+    "bar": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["start", "tokens"],
+      "properties": {
+        "start": {"type": "string", "format": "date-time", "description": "Start of the bucket."},
+        "tokens": {"type": "integer", "minimum": 1}
       }
     },
     "span": {

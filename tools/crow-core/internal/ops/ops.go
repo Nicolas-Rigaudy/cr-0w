@@ -6,6 +6,7 @@ package ops
 
 import (
 	"encoding/json"
+	"maps"
 	"math"
 	"path/filepath"
 	"slices"
@@ -371,6 +372,18 @@ func lane(in Input, start time.Time, l lanes.Lane, agents []lanes.Agent, fin map
 			out.WaitS += d
 		case "working", "stuck", "failed", "done":
 			out.ActiveS += d
+		}
+	}
+	out.Activity = bars(start, l.Tok)
+	return out
+}
+
+// bars lists the buckets that used tokens, oldest first.
+func bars(day time.Time, tok map[int]int) []contract.OpsBar {
+	var out []contract.OpsBar
+	for _, b := range slices.Sorted(maps.Keys(tok)) {
+		if tok[b] > 0 {
+			out = append(out, contract.OpsBar{Start: lanes.BucketTime(day, b).Format(time.RFC3339), Tokens: tok[b]})
 		}
 	}
 	return out

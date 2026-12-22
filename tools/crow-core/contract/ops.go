@@ -31,6 +31,14 @@ type OpsLane struct {
 	Runs    int        `json:"runs"`             // runs or sessions folded into the lane
 	Cwd     string     `json:"cwd,omitempty"`    // checkout of the live agent, when known
 	Signal  *RunSignal `json:"signal,omitempty"` // last signal of the lane's runs (item_457)
+	// Tokens per 10-minute bucket that had any, oldest first (item_503).
+	Activity []OpsBar `json:"activity,omitempty"`
+}
+
+// OpsBar is the tokens a lane used in one 10-minute bucket.
+type OpsBar struct {
+	Start  string `json:"start"` // RFC 3339, start of the bucket
+	Tokens int    `json:"tokens"`
 }
 
 // OpsSpan is one stretch of a lane in one state.

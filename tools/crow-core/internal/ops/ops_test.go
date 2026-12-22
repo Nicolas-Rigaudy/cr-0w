@@ -152,6 +152,18 @@ func TestSpansFromBuckets(t *testing.T) {
 	}
 }
 
+// The buckets that used tokens reach the lane oldest first; a day without any has none.
+func TestActivityBars(t *testing.T) {
+	o := Build(input(t, "2026-11-09", "2026-11-10"))
+	want := []contract.OpsBar{{Start: "2026-11-10T08:00:00+01:00", Tokens: 100}, {Start: "2026-11-10T08:40:00+01:00", Tokens: 50}}
+	if got := byID(t, o, "2026-11-10", "s1").Activity; !slices.Equal(got, want) {
+		t.Errorf("activity %+v, want %+v", got, want)
+	}
+	if got := byID(t, o, "2026-11-09", "s1").Activity; got != nil {
+		t.Errorf("activity without tokens %+v, want none", got)
+	}
+}
+
 // A finished run sets the state of its last span; runs with one title share a lane.
 func TestFinishedRunEndsSpan(t *testing.T) {
 	o := Build(input(t, "2026-11-09"))
