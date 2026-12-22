@@ -5,8 +5,10 @@ package autopilot
 //	unattended  starts like before
 //	prep        does all it can, writes its questions last and parks with its branch. All the
 //	            questions found in one tick go out as one Inbox doc. The answer starts the next
-//	            round on the same branch, at the head of the project's belt.
+//	            round on the same branch, at the head of the project's belt. An answer counts
+//	            for the items it names. A round lands once its done file says it is finished.
 //	live        waits for the owner in Nest, asks once "While you're here", starts on a yes
+//	            younger than OwnerWindow
 //	owner       never starts
 
 import (
@@ -15,7 +17,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -29,7 +33,8 @@ const (
 )
 
 const (
-	// OwnerWindow is how long after the owner's last Nest action a live item may still start.
+	// OwnerWindow is how long after the owner's last Nest action a live item may still start,
+	// and how long a yes to it holds.
 	OwnerWindow = 15 * time.Minute
 	// liveAgain is how long a live item stays quiet after the owner said not now.
 	liveAgain = 12 * time.Hour
@@ -52,6 +57,7 @@ type AskOption struct{ Label, Why string }
 type AskReply struct {
 	State, Text string
 	Picks       []int
+	At          time.Time // when the owner answered, zero when unknown
 }
 
 // Parked states.
@@ -74,6 +80,7 @@ type parked struct {
 	Ask     string `json:"ask,omitempty"`
 	Asked   string `json:"asked,omitempty"`
 	Answer  string `json:"answer,omitempty"`
+	Replied string `json:"replied,omitempty"` // when the owner answered or dropped the ask
 }
 
 func key(project, ref string) string { return project + "/" + ref }
@@ -89,6 +96,12 @@ func (s Store) prepDir(project, ref string) string {
 
 func questionsFile(round int) string { return fmt.Sprintf("questions.v%d.md", round) }
 func answersFile(round int) string   { return fmt.Sprintf("answers.v%d.md", round) }
+func doneFile(round int) string      { return fmt.Sprintf("done.v%d.md", round) }
+
+func exists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
+}
 
 func (s Store) loadParked() (map[string]*parked, error) {
 	out := map[string]*parked{}
@@ -154,7 +167,7 @@ func label(ref string, round int) string {
 }
 
 // Unfinished tells whether the run with this label left a prep item with work to do: an
-// earlier round, or one that asked. Its branch is not ready for main.
+// earlier round, one that asked, or one without its done file. Its branch is not ready for main.
 func (s Store) Unfinished(project, runLabel string) (bool, error) {
 	ps, err := s.loadParked()
 	if err != nil {
@@ -166,79 +179,167 @@ func (s Store) Unfinished(project, runLabel string) (bool, error) {
 		}
 		for r := 1; r <= p.Round; r++ {
 			if label(p.Ref, r) == runLabel {
-				_, err := os.Stat(filepath.Join(s.prepDir(p.Project, p.Ref), questionsFile(r)))
-				return r < p.Round || p.State != stRunning || err == nil, nil
+				dir := s.prepDir(p.Project, p.Ref)
+				return r < p.Round || p.State != stRunning || exists(filepath.Join(dir, questionsFile(r))) ||
+					!exists(filepath.Join(dir, doneFile(r))), nil
 			}
 		}
 	}
 	return false, nil
 }
 
-// refresh reads the answer of each asked item into ps. It writes nothing.
-func refresh(ps map[string]*parked, d Deps) error {
+// refresh reads the answer of each asked item into ps. It writes nothing. An ask it cannot
+// read keeps its items waiting and is named in problems.
+func refresh(ps map[string]*parked, d Deps) (changed bool, problems []string) {
 	if d.AskState == nil {
-		return nil
+		return false, nil
 	}
-	replies := map[string]AskReply{}
+	asks := map[string][]*parked{}
 	for _, p := range ps {
-		if p.State != stAsked {
+		if p.State == stAsked {
+			asks[p.Ask] = append(asks[p.Ask], p)
+		}
+	}
+	for id, group := range asks {
+		r, err := d.AskState(id)
+		if err != nil {
+			problems = append(problems, fmt.Sprintf("ask %s: %v", id, err))
 			continue
 		}
-		r, ok := replies[p.Ask]
-		if !ok {
-			var err error
-			if r, err = d.AskState(p.Ask); err != nil {
-				return fmt.Errorf("ask %s: %w", p.Ask, err)
-			}
-			replies[p.Ask] = r
+		if r.State != "answered" && r.State != "dropped" {
+			continue
 		}
-		switch {
-		case r.State == "answered" && p.Gate == GateLive && (len(r.Picks) != 1 || r.Picks[0] != 1):
-			p.State = stLater
-		case r.State == "answered":
-			p.State, p.Answer = stAnswered, r.Text
-		case r.State == "dropped" && p.Gate == GateLive:
-			p.State = stLater
-		case r.State == "dropped":
-			p.State = stDropped
+		changed = true
+		at := r.At
+		if at.IsZero() && r.State == "dropped" {
+			at = d.Now()
+		}
+		for _, p := range group {
+			if !at.IsZero() {
+				p.Replied = at.UTC().Format(time.RFC3339)
+			}
+			switch {
+			case p.Gate == GateLive && (r.State == "dropped" || !saysYes(r)):
+				p.State = stLater
+			case r.State == "dropped":
+				p.State = stDropped
+			case p.Gate == GatePrep && !answers(r.Text, p, group):
+				p.State, p.Ask, p.Asked, p.Replied = stRunning, "", "", "" // collect asks again
+			default:
+				p.State, p.Answer = stAnswered, r.Text
+			}
 		}
 	}
-	return nil
+	sort.Strings(problems)
+	return changed, problems
 }
 
-// collect posts the questions written since the last tick as one ask for all their items.
-func collect(st Store, d Deps, ps map[string]*parked) error {
+var yesWords = map[string]bool{"yes": true, "y": true, "ok": true, "oui": true, "go": true, "start": true,
+	"start now": true, "yes start": true, "yes start now": true, "yes please": true}
+
+// saysYes reads the answer to a live row: the first option, or a plain yes in words. Longer
+// words are no yes: "yes, but tomorrow" must not start the item.
+func saysYes(r AskReply) bool {
+	if len(r.Picks) > 0 {
+		return len(r.Picks) == 1 && r.Picks[0] == 1
+	}
+	t := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(r.Text)), "other:")
+	return yesWords[strings.Join(strings.FieldsFunc(t, func(c rune) bool { return strings.ContainsRune(" ,.!", c) }), " ")]
+}
+
+// answers tells whether the owner's words cover p. A doc of one item is covered by any words.
+// In a merged doc the words must name the item ("item_524", "item 524"), and its project too
+// when two projects of the doc share the number.
+func answers(text string, p *parked, group []*parked) bool {
+	if len(group) == 1 {
+		return true
+	}
+	prefix := `\b`
+	for _, o := range group {
+		if o != p && itemNumber(o.Ref) == itemNumber(p.Ref) {
+			prefix = `(?:^|[^\w-])` + regexp.QuoteMeta(p.Project) + `[\s,/:]+`
+		}
+	}
+	return regexp.MustCompile(`(?i)` + prefix + `items?[\s_-]*0*` + itemNumber(p.Ref) + `(?:\D|$)`).MatchString(text)
+}
+
+// itemNumber is the number of an item ref without leading zeros.
+func itemNumber(ref string) string {
+	if m := itemNum.FindStringSubmatch(ref); m != nil {
+		if n, err := strconv.Atoi(m[1]); err == nil {
+			return strconv.Itoa(n)
+		}
+	}
+	return regexp.QuoteMeta(ref)
+}
+
+// collect posts the questions written since the last tick as one ask for all their items. When
+// that fails each item is asked alone: one bad file holds its own item only.
+func collect(st Store, d Deps, ps map[string]*parked) (problems []string) {
 	if d.PostAsk == nil {
 		return nil
 	}
-	now := d.Now()
 	var found []*parked
 	for _, p := range ps {
 		if p.Gate != GatePrep || p.State != stRunning {
 			continue
 		}
 		fi, err := os.Stat(filepath.Join(st.prepDir(p.Project, p.Ref), questionsFile(p.Round)))
-		if err == nil && fi.Size() > 0 && now.Sub(fi.ModTime()) >= settled {
+		if err == nil && d.Now().Sub(fi.ModTime()) >= settled {
 			found = append(found, p)
 		}
 	}
 	if len(found) == 0 {
 		return nil
 	}
+	if err := st.saveParked(ps); err != nil { // an ask that cannot be recorded would go out each tick
+		return []string{"prep questions: " + err.Error()}
+	}
 	sort.Slice(found, func(i, j int) bool {
 		return key(found[i].Project, found[i].Ref) < key(found[j].Project, found[j].Ref)
 	})
+	if err := postQuestions(st, d, found); err != nil {
+		if len(found) == 1 {
+			return []string{fmt.Sprintf("prep questions of %s %s: %v", found[0].Project, found[0].Ref, err)}
+		}
+		for _, p := range found {
+			if err := postQuestions(st, d, []*parked{p}); err != nil {
+				problems = append(problems, fmt.Sprintf("prep questions of %s %s: %v", p.Project, p.Ref, err))
+			}
+		}
+	}
+	if err := st.saveParked(ps); err != nil {
+		problems = append(problems, "prep questions: "+err.Error())
+	}
+	return problems
+}
+
+// postQuestions posts one ask for the items in found and marks them asked.
+func postQuestions(st Store, d Deps, found []*parked) error {
+	now := d.Now()
 	var doc strings.Builder
 	var names, attach []string
 	project := found[0].Project
-	doc.WriteString("# Questions from prepared items\n\nName the item and the question number in each answer.\n")
+	doc.WriteString("# Questions from prepared items\n\n")
+	question := "What are your answers to the questions in the attached doc?"
+	if len(found) > 1 {
+		rule := "Name each item you answer, like \"" + found[0].Project + " item_" + itemNumber(found[0].Ref) +
+			": 1 yes\". An item you do not name is asked again."
+		doc.WriteString(rule + "\n")
+		question += " " + rule
+	}
 	for _, p := range found {
 		dir := st.prepDir(p.Project, p.Ref)
 		b, err := os.ReadFile(filepath.Join(dir, questionsFile(p.Round)))
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(&doc, "\n## %s, %s: %s\n\n%s\n", p.Project, p.Ref, p.Title, strings.TrimSpace(string(b)))
+		text := strings.TrimSpace(string(b))
+		if text == "" {
+			text = "The run left an empty questions file. Its work is on branch mission/" + Worktree(p.Ref) +
+				". How should the next round go on?"
+		}
+		fmt.Fprintf(&doc, "\n## %s, %s: %s\n\n%s\n", p.Project, p.Ref, p.Title, text)
 		names = append(names, p.Project+" "+itemNum.FindString(p.Ref))
 		pics, _ := filepath.Glob(filepath.Join(dir, fmt.Sprintf("v%d-*.png", p.Round)))
 		attach = append(attach, pics...)
@@ -250,7 +351,11 @@ func collect(st Store, d Deps, ps map[string]*parked) error {
 	if dir == "" {
 		dir = filepath.Join(st.dir(), "prep")
 	}
-	path := filepath.Join(dir, now.Format("2006-01-02 150405")+" Prep questions.md")
+	name := now.Format("2006-01-02 150405") + " Prep questions"
+	path := filepath.Join(dir, name+".md")
+	for n := 2; exists(path); n++ {
+		path = filepath.Join(dir, fmt.Sprintf("%s %d.md", name, n))
+	}
 	if err := writeFile(path, []byte(doc.String())); err != nil {
 		return err
 	}
@@ -259,16 +364,17 @@ func collect(st Store, d Deps, ps map[string]*parked) error {
 		Title:   fmt.Sprintf("Prepared items need answers: %d", len(found)),
 		Summary: "Autopilot did what it could on " + strings.Join(names, ", ") +
 			" and parked each one on its branch. The attached doc holds every question. Each item goes on with your answer. File: " + path,
-		Question: "What are your answers to the questions in the attached doc?",
+		Question: question,
 		Attach:   append([]string{path}, attach...),
 	})
 	if err != nil {
+		_ = os.Remove(path) // the next tick writes it again
 		return err
 	}
 	for _, p := range found {
 		p.State, p.Ask, p.Asked = stAsked, id, now.UTC().Format(time.RFC3339)
 	}
-	return st.saveParked(ps)
+	return nil
 }
 
 // offerLive asks for the project's first live item that waits for a yes, one open row at a
@@ -287,8 +393,11 @@ func offerLive(st Store, d Deps, project string, items []Item, started map[strin
 			continue
 		}
 		if p := ps[key(project, it.Ref)]; p != nil && p.Gate == GateLive &&
-			(p.State != stLater || !again(p, d.Now())) {
+			!(p.State == stLater && again(p, d.Now())) && !(p.State == stAnswered && !fresh(p, d.Now())) {
 			continue
+		}
+		if err := st.saveParked(ps); err != nil { // an ask that cannot be recorded would go out each tick
+			return err
 		}
 		id, err := d.PostAsk(AskDoc{
 			Project:  project,
@@ -311,9 +420,17 @@ func offerLive(st Store, d Deps, project string, items []Item, started map[strin
 	return nil
 }
 
+// again tells whether the pause after a "not now" is over. It counts from the owner's answer.
 func again(p *parked, now time.Time) bool {
-	t, err := time.Parse(time.RFC3339, p.Asked)
+	t, err := time.Parse(time.RFC3339, p.Replied)
 	return err != nil || now.Sub(t) >= liveAgain
+}
+
+// fresh tells whether a yes still holds: it means now, so it lasts OwnerWindow. A yes without
+// a time is not fresh.
+func fresh(p *parked, now time.Time) bool {
+	t, err := time.Parse(time.RFC3339, p.Replied)
+	return err == nil && now.Sub(t) < OwnerWindow
 }
 
 // verdict says what the item's gate allows: head (an answered item goes first), or why it waits.
@@ -338,7 +455,13 @@ func verdict(st Store, it Item, p *parked, started bool, now time.Time) (head bo
 		}
 		return len(wait) == 0, wait
 	}
-	if started {
+	if p != nil && p.State == stRunning && p.Gate == GatePrep {
+		if dir := st.prepDir(it.Project, it.Ref); !exists(filepath.Join(dir, questionsFile(p.Round))) &&
+			!exists(filepath.Join(dir, doneFile(p.Round))) {
+			return false, []string{fmt.Sprintf("prep: round %d runs, or ended without questions or %s", p.Round, doneFile(p.Round))}
+		}
+	}
+	if started || p != nil && p.State == stRunning { // the record is written before the start
 		return false, []string{"autopilot started it already"}
 	}
 	if len(it.Held) > 0 {
@@ -355,6 +478,8 @@ func verdict(st Store, it Item, p *parked, started bool, now time.Time) (head bo
 			return false, []string{"live: waits for your yes on ask " + p.Ask}
 		case p.State == stLater:
 			return false, []string{"live: you said not now"}
+		case !fresh(p, now):
+			return false, []string{"live: your yes is too old, asks again once you are in Nest"}
 		case !st.ownerHere(now):
 			return false, []string{"live: starts when you are in Nest"}
 		}
@@ -399,7 +524,8 @@ This item may need answers from the owner. Do every step that does not depend on
 Never wait for a reply. When questions remain, write them all to %s as your very last step, then end the run.
 Number them. Give each its context, the options with a reason, and your recommendation.
 Pictures for a question go next to that file as v%d-<name>.png.
-Without an open question, do not create the file and finish the item.
-`, filepath.Join(dir, questionsFile(round)), round)
+Without an open question, do not create that file: finish the item, commit, then write one line on what is done
+to %s as your very last step. The branch cannot land without it.
+`, filepath.Join(dir, questionsFile(round)), round, filepath.Join(dir, doneFile(round)))
 	return b.String(), nil
 }

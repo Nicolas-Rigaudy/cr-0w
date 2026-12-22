@@ -312,9 +312,7 @@ func PlanFor(st Store, d Deps, project string) (Plan, error) {
 	if err != nil {
 		return p, err
 	}
-	if err := refresh(ps, d); err != nil {
-		return p, err
-	}
+	refresh(ps, d) // an ask it cannot read shows as waiting; the tick logs why
 	p.Next, p.Held = candidates(st, project, items, done, ps, d.Now())
 	return p, nil
 }
@@ -324,17 +322,20 @@ func PlanFor(st Store, d Deps, project string) (Plan, error) {
 // the gate holds (dependency not on main, owner gate, unlanded branch) never starts.
 // An item autopilot started once is never started again, but for the next round of an answered
 // prep item. Questions of parked items are posted first, whatever the flags and slots.
+// A failed ask or start holds its own item, is named in Skipped and is tried again next tick.
 func Tick(st Store, d Deps) (Report, error) {
 	var rep Report
 	ps, err := st.loadParked()
 	if err != nil {
 		return rep, err
 	}
-	if err := collect(st, d, ps); err != nil {
-		return rep, fmt.Errorf("prep questions: %w", err)
-	}
-	if err := refresh(ps, d); err != nil {
-		return rep, err
+	rep.Skipped = collect(st, d, ps)
+	changed, problems := refresh(ps, d)
+	rep.Skipped = append(rep.Skipped, problems...)
+	if changed {
+		if err := st.saveParked(ps); err != nil {
+			rep.Skipped = append(rep.Skipped, "answers: "+err.Error())
+		}
 	}
 	on, err := st.On()
 	if err != nil || len(on) == 0 {
@@ -360,7 +361,7 @@ func Tick(st Store, d Deps) (Report, error) {
 			break
 		}
 		if err := offerLive(st, d, project, items, done, ps); err != nil {
-			return rep, fmt.Errorf("live ask: %w", err)
+			rep.Skipped = append(rep.Skipped, project+" live ask: "+err.Error())
 		}
 		it, _ := candidates(st, project, items, done, ps, d.Now()) // held items: crow-core autopilot plan says why
 		if it == nil {
@@ -372,18 +373,34 @@ func Tick(st Store, d Deps) (Report, error) {
 		}
 		more, err := gatePrompt(st, *it, ps[k], round)
 		if err != nil {
-			return rep, err
+			rep.Skipped = append(rep.Skipped, it.Ref+": "+err.Error())
+			continue
+		}
+		// The record goes first: a start without one could be started twice.
+		before, gated := ps[k], it.Gate == GatePrep || it.Gate == GateLive
+		restore := func() {
+			if ps[k] = before; before == nil {
+				delete(ps, k)
+			}
+		}
+		if gated {
+			ps[k] = &parked{Project: project, Ref: it.Ref, Title: it.Title, Gate: it.Gate, State: stRunning, Round: round}
+			if err := st.saveParked(ps); err != nil {
+				restore()
+				rep.Skipped = append(rep.Skipped, it.Ref+": not started: "+err.Error())
+				continue
+			}
 		}
 		res, err := d.Dispatch(it.Project, label(it.Ref, round), prompt(d.Home, *it, wt)+more, it.Ref, wt)
 		if err != nil {
 			rep.Skipped = append(rep.Skipped, it.Ref+": "+err.Error())
-			continue // the project's account is refused now: try again next tick
-		}
-		if it.Gate == GatePrep || it.Gate == GateLive {
-			ps[k] = &parked{Project: project, Ref: it.Ref, Title: it.Title, Gate: it.Gate, State: stRunning, Round: round}
-			if err := st.saveParked(ps); err != nil {
-				return rep, err
+			if gated {
+				restore()
+				if err := st.saveParked(ps); err != nil {
+					rep.Skipped = append(rep.Skipped, it.Ref+": held, its record still says started: "+err.Error())
+				}
 			}
+			continue // the project's account is refused now: try again next tick
 		}
 		why := "first Ready item"
 		if it.Order != "" {

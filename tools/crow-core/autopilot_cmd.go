@@ -160,6 +160,9 @@ func autopilotAskState(env mission.Env) func(string) (autopilot.AskReply, error)
 		if a.Answer != nil {
 			r.Text, r.Picks = a.Answer.Text, a.Answer.Picks
 		}
+		if a.Answered != nil {
+			r.At, _ = time.Parse(time.RFC3339, *a.Answered)
+		}
 		return r, nil
 	}
 }
@@ -185,8 +188,7 @@ func (a *autopilotRun) kick() {
 		defer a.busy.Store(false)
 		rep, err := a.run()
 		if err != nil {
-			a.logf("autopilot: %v", err)
-			return
+			a.logf("autopilot: %v", err) // rep still holds what was done before it
 		}
 		for _, d := range rep.Started {
 			a.logf("%s", d.Line())

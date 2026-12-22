@@ -1,6 +1,8 @@
 package main
 
 import (
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -66,5 +68,41 @@ func TestPrepThroughTheInbox(t *testing.T) {
 	tick()
 	if strings.Join(labels, " ") != "autopilot-item_001_a autopilot-item_001_a-r2" || trees[0] != trees[1] {
 		t.Fatalf("labels %v worktrees %v", labels, trees)
+	}
+}
+
+// The time of the owner's answer reaches the tick: a yes and a not now both count from it.
+func TestAskStateCarriesTheAnswerTime(t *testing.T) {
+	at := time.Date(2026, 12, 22, 21, 0, 0, 0, time.UTC)
+	env := mission.Env{AsksDir: t.TempDir(), Now: func() time.Time { return at }}
+	id, err := postAutopilotAsk(env)(autopilot.AskDoc{Title: "Start?", Summary: "s", Question: "Start?", Recommend: 1,
+		Options: []autopilot.AskOption{{Label: "Start now", Why: "w"}, {Label: "Not now", Why: "w"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	at = at.Add(3 * time.Hour)
+	if _, err := env.AnswerAsk(id, []string{"1"}, "nest"); err != nil {
+		t.Fatal(err)
+	}
+	if r, err := autopilotAskState(env)(id); err != nil || !r.At.Equal(at) || len(r.Picks) != 1 {
+		t.Fatalf("reply %+v: %v", r, err)
+	}
+}
+
+func TestAutopilotLogsSkippedNextToAnError(t *testing.T) {
+	lines := make(chan string, 2)
+	a := &autopilotRun{logf: func(f string, v ...any) { lines <- fmt.Sprintf(f, v...) }, run: func() (autopilot.Report, error) {
+		return autopilot.Report{Skipped: []string{"held"}}, errors.New("slots")
+	}}
+	a.kick()
+	for _, want := range []string{"autopilot: slots", "autopilot: skipped held"} {
+		select {
+		case got := <-lines:
+			if got != want {
+				t.Fatalf("%q, want %q", got, want)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("no line %q", want)
+		}
 	}
 }
