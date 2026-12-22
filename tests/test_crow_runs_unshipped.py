@@ -105,12 +105,40 @@ def test_notice_and_event_name_the_unpushed_commits(repo, tmp_path, monkeypatch)
     start, commits = run_on(repo, 2)
     s = cr.unshipped(str(repo), start, commits)
     assert cr.shipping_note(s) == "2 commits not pushed: Push or Keep local in Desk"
-    assert cr.shipping_note({"unpushed": 0, "unlanded": 1, "branch": "item-1", "main": "main"}) == "1 commit on item-1, not on main"
+    assert cr.shipping_note({"unpushed": 0, "unlanded": 1, "branch": "item-1", "main": "main"}) == \
+        "1 commit pushed on item-1, no MR yet: Open MR in Desk"
+    assert cr.shipping_note(s, "personal") == "ready to land: 2 commits on main: Land on main or Keep on branch in Desk"
+    assert cr.shipping_note({"unpushed": 0, "unlanded": 3, "branch": "item-1"}, "personal") == \
+        "ready to land: 3 commits on item-1: Land on main or Keep on branch in Desk"
     assert cr.shipping_note(None) == ""
     monkeypatch.setattr(cr, "EVENTS", tmp_path / "events.jsonl")
+    monkeypatch.setattr(cr, "REG", {"projects": [{"name": "demo", "scope": "personal"}]})
     cr.record_run({"run_id": "r1", "project": "demo", "label": "fix"}, "done", s)
     ev = json.loads((tmp_path / "events.jsonl").read_text())
     assert ev["type"] == "run.done" and ev["data"]["unpushed"] == 2 and ev["data"]["branch"] == "main"
+    assert ev["data"]["scope"] == "personal"
+
+
+def test_to_land_lists_what_reaches_main(repo):
+    """item_499: the confirm sheet lists the run's commits and the unpushed commits of local main."""
+    commit(repo, "main-unpushed")
+    git(repo, "checkout", "-q", "-b", "item-1")
+    start, commits = run_on(repo, 2)
+    s = cr.unshipped(str(repo), start, commits)
+    assert [line.split(" ", 1)[1] for line in s["to_land"]] == ["run1", "run0", "main-unpushed"]
+
+
+def test_to_land_without_remote_is_the_branch_off_main(tmp_path):
+    r = tmp_path / "solo"
+    r.mkdir()
+    git(r, "init", "-q", "-b", "main")
+    git(r, "config", "user.email", "t@example.com")
+    git(r, "config", "user.name", "t")
+    commit(r, "base")
+    git(r, "checkout", "-q", "-b", "item-1")
+    start, commits = run_on(r, 1)
+    s = cr.unshipped(str(r), start, commits)
+    assert s["unlanded"] == 1 and [line.split(" ", 1)[1] for line in s["to_land"]] == ["run0"]
 
 
 def test_no_commits_gives_none(repo):

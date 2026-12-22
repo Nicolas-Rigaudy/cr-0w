@@ -446,16 +446,23 @@ def log_event(rec, etype, data):
         pass
 
 
-def shipping_note(ship):
-    """The words a finished run's notice adds for commits off its remote or off main (item_391), else ""."""
-    if not ship:
+def project_scope(project):
+    """The registry scope of a project (personal, work), "" when unknown."""
+    return next((p.get("scope") or "" for p in REG.get("projects", []) if p.get("name") == project), "")
+
+
+def shipping_note(ship, scope=""):
+    """The words a finished run's notice adds for commits off its remote or off main (item_391), else "".
+    They name the button Desk shows (item_499): a personal run lands, a work run is pushed, then gets an MR."""
+    if not ship or not (ship.get("unpushed") or ship.get("unlanded")):
         return ""
     n = lambda k: f"{ship[k]} commit{'s' if ship[k] != 1 else ''}"
+    if scope == "personal":
+        k = "unpushed" if (ship.get("unpushed") or 0) > (ship.get("unlanded") or 0) else "unlanded"
+        return f"ready to land: {n(k)} on {ship['branch']}: Land on main or Keep on branch in Desk"
     if ship.get("unpushed"):
         return f"{n('unpushed')} not pushed: Push or Keep local in Desk"
-    if ship.get("unlanded"):
-        return f"{n('unlanded')} on {ship['branch']}, not on {ship.get('main') or 'main'}"
-    return ""
+    return f"{n('unlanded')} pushed on {ship['branch']}, no MR yet: Open MR in Desk"
 
 
 def record_run(rec, state, ship=None):
@@ -466,6 +473,7 @@ def record_run(rec, state, ship=None):
     data = {"label": rec.get("label"), "state": state}
     if ship and (ship.get("unpushed") or ship.get("unlanded")):
         data.update({k: ship.get(k) for k in ("branch", "main", "unpushed", "unlanded")})
+        data["scope"] = project_scope(rec.get("project"))
     log_event(rec, "run." + state, data)
     ref = rec.get("logics_ref")
     if not ref:
@@ -531,7 +539,7 @@ def notify(run_ids, poll=20, max_hours=12):
                     ship = unshipped(rec["cwd"], rec.get("start_sha"), commits_since(rec["cwd"], rec.get("start_sha")))
                 record_run(rec, st, ship)
                 receipt_run(rid, rec, done[rid], st)
-                msg = requeue(rec, deadline) if st == "limit" and rec else shipping_note(ship)
+                msg = requeue(rec, deadline) if st == "limit" and rec else shipping_note(ship, project_scope(rec.get("project")))
                 subprocess.run(["notify-send", "-a", "crow", "-u", "normal" if st == "done" else "critical",
                                 f"Run {st}: {rec.get('project', '')}", " ".join(x for x in (rec.get("label", rid[:8]), msg) if x)])
                 pending.discard(rid)
@@ -1432,14 +1440,17 @@ def unshipped(cwd, start_sha, commits):
     """Where a finished run's commits stand (item_391), None when it made none or its worktree is gone.
     unpushed: commits on no remote ref, by sha or by patch on the upstream or the remote main, so a branch
     that reached origin through main counts as pushed. A repo without any remote has nothing to push. unlanded: commits on a branch other than main that main lacks.
-    to_push: every commit a push of the branch would send, other work's commits included."""
+    to_push: every commit a push of the branch would send, other work's commits included.
+    to_land: every commit a landing would put on the remote main (item_499): the run's own and the
+    unpushed commits of local main."""
     if not commits or not os.path.isdir(cwd or ""):
         return None
     tip = commits[0].split()[0]
     branch = sh("git", "rev-parse", "--abbrev-ref", "HEAD", cwd=cwd)
     main = next((b for b in ("main", "master") if sh("git", "rev-parse", "--verify", "-q", b, cwd=cwd)), "")
     remotes = sh("git", "remote", cwd=cwd).split()
-    out = {"branch": branch, "main": main, "remote": None, "upstream": None, "unpushed": 0, "unlanded": 0, "to_push": []}
+    out = {"branch": branch, "main": main, "remote": None, "upstream": None, "unpushed": 0, "unlanded": 0, "to_push": [],
+           "to_land": []}
     if remotes and branch and branch != "HEAD":
         up = sh("git", "rev-parse", "--abbrev-ref", f"{branch}@{{u}}", cwd=cwd)
         out["upstream"] = up or None
@@ -1455,6 +1466,12 @@ def unshipped(cwd, start_sha, commits):
             out["to_push"] = pending.splitlines()[:50]
     if main and branch != main:
         out["unlanded"] = cherry_count(cwd, main, tip, start_sha)
+    if main and (out["unpushed"] or out["unlanded"]):
+        remote_main = f"{out['remote']}/{main}" if out["remote"] else ""
+        if remote_main and sh("git", "rev-parse", "--verify", "-q", remote_main, cwd=cwd):
+            out["to_land"] = sh("git", "log", "--oneline", "--topo-order", tip, main, "--not", remote_main, cwd=cwd).splitlines()[:50]
+        else:
+            out["to_land"] = sh("git", "log", "--oneline", f"{main}..{tip}", cwd=cwd).splitlines()[:50]
     return out
 
 
