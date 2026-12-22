@@ -49,7 +49,7 @@
 # Links
 - Product brief(s): (none yet)
 - Architecture decision(s): (none yet)
-- Request: (to be linked)
+- Request: `req_087`
 - Primary task(s): (none yet)
 
 # Priority
