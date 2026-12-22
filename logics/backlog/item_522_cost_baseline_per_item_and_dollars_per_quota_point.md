@@ -55,6 +55,7 @@
 - It has to run early: it is the figure the last switch is compared with.
 
 - 2026-12-22: built on branch `mission/night-522`. Not merged. Stays open until its commits are on main.
+- 2026-12-22, review fixes on the same branch: an item is dated by when it reached main, reopened items are left out, planning repos are resolved, runs that name no single item are summed (43 runs, $39.47 over 7 days), nothing is written without a price table. `log` in a scratch home: 104 item rows, the second call adds none.
 - `crow item-cost items|quota|log|install` (`bin/crow-item-cost`, runbooks/cost-audit.md). Landed = the commit on main that sets the doc to Done.
 - AC1, last 7 days of real data: 58 items with a trace, $259.66, $4.48 each, driver $133.95 (52%). 7 more items left no trace. $74.74 of the same sessions belongs to no single item.
 - AC2, last 14 days of real data: the three accounts in use each have a figure. 5h point $0.21 to $0.27 (27 to 65 samples), weekly point $1.88 to $2.41 (28 to 61 samples). `crow item-cost quota` prints them by account.
@@ -67,5 +68,6 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-22T17:17:05.905652+00:00 | cdx | 10584cedbf3a485ea7b0fbec56d73d05 | night-522-fix | running |  |  |
 | 2026-12-22T17:11:18.070595+00:00 | cdx | 79a11a1af63048be86121a7285594e08 | night-522 | succeeded |  |  |
 
