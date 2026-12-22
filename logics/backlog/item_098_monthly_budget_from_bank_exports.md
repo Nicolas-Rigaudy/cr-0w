@@ -2,12 +2,14 @@
 > From version: 1.0.0
 > Schema version: 1.0
 > Status: Ready
+> Gate: owner
 > Understanding: 80%
 > Confidence: 75%
 > Progress: 0%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-22 10:10:45
 
 # AI Context
 - Summary: Import the bank's CSV export into the personal vault, categorise operations, and produce a monthly budget vs actual review with alerts.

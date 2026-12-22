@@ -1,10 +1,10 @@
 ## item_498_autopilot_gate_dependencies_owner_gates_and_order - Autopilot gate: dependencies, owner gates and roadmap order
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
-> Understanding: 90%
-> Confidence: 85%
-> Progress: 0%
+> Status: In progress
+> Understanding: 95%
+> Confidence: 90%
+> Progress: 90%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -59,7 +59,15 @@
 
 # Notes
 - Queue flow research (vault, 2026-12-18), steps 1 and 3 of the migration order.
+- Branch `item-498-autopilot-gate` (worktree `cr-0w.wt/item-498-autopilot-gate`). Built, not on main yet: the item stays open until it lands.
+- Gate logic lives in `bin/crow_gate.py`, called by `crow-ready json --gate`. It reuses `crow_lib.unlanded`. Go `internal/autopilot` sorts by the gate order, skips held items and dispatches each start with `--worktree item-<n>-autopilot`.
+- Dependencies come from `# Dependencies` (verb clauses or bare ref lists) and from `# Links` lines with a verb (`Depends on`, `Needs`, `Requires`, `Waits on`, `After`). `Blocks` and `Feeds` are not dependencies. Done or Archived on the base branch counts as landed.
+- Roadmap order reads Active roadmaps only and skips parked milestones, parked lines and `(...)` asides.
+- AC1 to AC4: `tests/test_crow_gate.py` and `internal/autopilot` tests (`TestHeldItemNeverStarts`, `TestFollowsGateOrder`, `TestEachRunGetsItsOwnWorktree`, `TestPlanStartsNothing`).
+- AC5: `crow-core autopilot plan cr-0w` on the real backlog starts nothing. Items 491, 492 and 493 are held on item_490 (Ready on main, unlanded branch `item-490-kind-files`).
+- Backfill: `> Gate: owner` added to items 035, 036, 080, 081, 090, 098, 152, 163, 165, 183, 184, 189, 192, 207, 221, 228, 241, 242, 243, 244, 245, 248, 249, 327, 396, 398, 402, 403, 404, 405, 406, 418, 465, 485. Reasons: owner pick, rating or trial, external account or secret, physical tower access.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-22T09:03:21.797690+00:00 | cdx | 43778ef0d4f14787880e12893d03f5d5 | item-498-gate | running |  |  |

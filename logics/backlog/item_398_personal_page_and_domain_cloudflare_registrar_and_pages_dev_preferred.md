@@ -2,12 +2,14 @@
 > From version: 1.0.0
 > Schema version: 1.0
 > Status: Ready
+> Gate: owner
 > Understanding: 90%
 > Confidence: 85%
 > Progress: 10%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-22 10:10:48
 
 # AI Context
 - Summary: Personal page on one domain with tailnet-only subdomains for homelab and crow deck.

@@ -2,13 +2,14 @@
 > From version: 1.0.0
 > Schema version: 1.0
 > Status: Ready
+> Gate: owner
 > Understanding: 90%
 > Confidence: 85%
 > Progress: 0%
 > Complexity: Low
 > Theme: nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
-> Indicators reviewed: 2026-11-10 18:01:00
+> Indicators reviewed: 2026-12-22 10:10:45
 
 # AI Context
 - Summary: a thin telemetry strip on the laptop Home (tokens, cost, model, uptime) fed by the core accounts and runs sections.
