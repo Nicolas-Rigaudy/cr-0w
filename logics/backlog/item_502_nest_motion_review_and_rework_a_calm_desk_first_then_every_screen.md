@@ -68,7 +68,7 @@
 
 # Notes
 - Kind: owner session, since each step needs picks. First session covers scope 1 to 3 up to the picks. The build runs in a fresh session.
-- Order: build after item_500 and item_497, which change the same Desk. The inventory and rules can start before.
+- Order (owner, 2026-12-22): the whole item, review included, starts after the new designs are live (item_500 and item_497).
 - Read first: `local/owner-prefs.md`, `local/prefs/design.md`, `runbooks/motion-iteration.md`, vault `CR-0W/Research/nest-motion/`.
 - Reuse `scripts/page-reel.mjs`, `lab-reel.mjs`, `motion-check.mjs`, `motion-compare.py`. One clip per ask.
 - Earlier owner pick to respect: hero still at idle, with short bursts (item_249, motion D).
