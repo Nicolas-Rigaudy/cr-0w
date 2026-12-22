@@ -9,6 +9,7 @@ lists what a `use` account with permanent memory still misses.
    `env` (CROW_HOME, CLAUDE_CODE_AUTO_COMPACT_WINDOW, BROWSER, gh/glab config dirs), `hooks` (cdx notify,
    `crow-ctx idle-hook`, the RTK PreToolUse hook, `<hub>/bin/crow-prompt hook` as PermissionRequest so
    Nest shows the prompt), `attribution: {commit: "", pr: ""}`, `effortLevel`, `tui`.
+   Then `bin/crow-ctx cap apply` sets the context caps (`runbooks/long-sessions.md`).
    Skip account-specific blocks such as `autoMode`. `jq -s` merges them in one step.
    Then `bin/crow-agent-guard install <account>` adds the PreToolUse guard: a push, merge, mail or Teams send
    asked for by an agent message (`cdx send --from`) asks the owner (item_333).

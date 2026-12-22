@@ -74,11 +74,28 @@ def test_cap_apply_sets_allowed_profiles_only_and_keeps_other_settings(hub):
     settings(profiles, "main").write_text(json.dumps({"env": {"KEEP": "1"}, "hooks": {}}))
     assert run(hub, "crow-ctx", "cap", "check").returncode == 1
     r = run(hub, "crow-ctx", "cap", "apply")
-    assert r.returncode == 0 and "main: set 200000" in r.stdout
+    assert r.returncode == 0 and "main: set window 200000, output 8000" in r.stdout
     data = json.loads(settings(profiles, "main").read_text())
     assert data["env"] == {"KEEP": "1", "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "200000"} and data["hooks"] == {}
+    assert data["bashOutputMaxChars"] == 8000
     assert json.loads(settings(profiles, "shared").read_text())["env"]["CLAUDE_CODE_AUTO_COMPACT_WINDOW"] == "200000"
     assert not settings(profiles, "mate").exists()  # policy never
     assert run(hub, "crow-ctx", "cap", "check").returncode == 0
     again = run(hub, "crow-ctx", "cap", "apply")
-    assert "main: already 200000" in again.stdout
+    assert "main: already window 200000, output 8000" in again.stdout
+
+
+def test_cap_check_reports_a_profile_without_the_output_cap(hub):
+    _, profiles = hub
+    for name in ("main", "shared"):
+        settings(profiles, name).parent.mkdir(parents=True)
+    run(hub, "crow-ctx", "cap", "apply")
+    f = settings(profiles, "shared")
+    data = json.loads(f.read_text())
+    del data["bashOutputMaxChars"]
+    f.write_text(json.dumps(data))
+    r = run(hub, "crow-ctx", "cap", "check")
+    assert r.returncode == 1
+    assert "shared: window 200000, output unset" in r.stdout and "main: window 200000, output 8000" in r.stdout
+    run(hub, "crow-ctx", "cap", "apply")
+    assert run(hub, "crow-ctx", "cap", "check").returncode == 0

@@ -141,6 +141,7 @@ def accounts(acc):
 
 
 CROW_ENV = ("CROW_HOME", "CLAUDE_CODE_AUTO_COMPACT_WINDOW")
+CROW_SETTINGS = ("bashOutputMaxChars",)  # fix: crow-ctx cap apply
 CROW_HOOKS = ("crow-ctx idle-hook", "rtk-rewrite", "crow-prompt hook", "crow-agent-guard hook",
               "crow-roadmap hook")
 
@@ -166,6 +167,7 @@ def profile_gaps(account, home, profiles):
         settings = {}
     env = settings.get("env") or {}
     gaps += [f"env {k} missing" for k in CROW_ENV if k not in env]
+    gaps += [f"setting {k} missing (fix: crow-ctx cap apply)" for k in CROW_SETTINGS if k not in settings]
     hooks = json.dumps(settings.get("hooks") or {})
     gaps += [f"hook {h} missing" for h in CROW_HOOKS if h not in hooks]
     att = settings.get("attribution") or {}

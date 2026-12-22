@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""crow-ctx: live sessions with a long context, and the auto-compact cap for the cdx profiles.
+"""crow-ctx: live sessions with a long context, and the context caps for the cdx profiles.
 
   crow-ctx [--json]            live sessions past the warning (default 120k), from crow-usage
   crow-ctx --brief             the same as one line per session, nothing when all are short
   crow-ctx advice [--json]     every live session past CROW_CTX_HOT with its compact advice
   crow-ctx idle-hook           Stop hook: arm one idle nudge for this session (replaces the previous one)
-  crow-ctx cap check           every allowed profile has the auto-compact window set (exit 1 if not)
-  crow-ctx cap apply           set it in every allowed profile's settings.json (env.CLAUDE_CODE_AUTO_COMPACT_WINDOW)
+  crow-ctx cap check           every allowed profile has the auto-compact window and the shell output cap set (exit 1 if not)
+  crow-ctx cap apply           set both in every allowed profile's settings.json (env.CLAUDE_CODE_AUTO_COMPACT_WINDOW
+                               and bashOutputMaxChars)
   crow-ctx handoff-hook        UserPromptSubmit hook: after a cdx handoff relaunch, file the note (vault + Open Threads)
   crow-ctx handoff-file <note> the same by hand for one note
 
@@ -14,6 +15,8 @@ The hub restarts itself through cdx's automatic handoff near 120k (item_339, `cr
 the warning below are the fallback for repo sessions and for a hub launched outside tmux.
 
 Thresholds: CROW_CTX_WARN (default 120000) and CROW_CTX_CAP (default 200000), shared with crow-usage.
+CROW_OUTPUT_CAP (default 8000) is the characters of one shell result a session receives; past it Claude Code saves the
+output to a file and gives a 2 KB preview with the path (item_504). Claude Code clamps it to 4000-128000.
 Compact advice (levers 9, 10): `compact` past CROW_CTX_HOT (65000) while the cache is warm, past CROW_CTX_COLD
 (125000) once it expired; `reload` between the two when cold (a compaction costs more than the reload); else `none`.
 Cache TTL is 1h when the session wrote 1h cache, else 5 min (CROW_CACHE_TTL_MIN overrides). The idle nudge fires
@@ -31,6 +34,8 @@ BIN = os.path.dirname(os.path.realpath(__file__))
 WARN = int(os.environ.get("CROW_CTX_WARN", 120_000))
 CAP = int(os.environ.get("CROW_CTX_CAP", 200_000))
 ENV_KEY = "CLAUDE_CODE_AUTO_COMPACT_WINDOW"
+OUTPUT_CAP = int(os.environ.get("CROW_OUTPUT_CAP", 8_000))
+OUTPUT_KEY = "bashOutputMaxChars"  # when set, it replaces BASH_MAX_OUTPUT_LENGTH
 HOT = int(os.environ.get("CROW_CTX_HOT", 65_000))
 COLD = int(os.environ.get("CROW_CTX_COLD", 125_000))
 IDLE_LEAD = int(os.environ.get("CROW_CTX_IDLE_LEAD_MIN", 10)) * 60
@@ -162,24 +167,38 @@ def read_settings(path):
 
 
 def cap_state():
-    """(account, path, current value) for every allowed profile."""
-    return [(n, p, (read_settings(p).get("env") or {}).get(ENV_KEY)) for n, p in allowed_profiles()]
+    """(account, path, current window, current output cap) for every allowed profile."""
+    out = []
+    for n, p in allowed_profiles():
+        data = read_settings(p)
+        out.append((n, p, (data.get("env") or {}).get(ENV_KEY), data.get(OUTPUT_KEY)))
+    return out
+
+
+def cap_check():
+    """One line per profile; False when one lacks a cap or has another value."""
+    ok = True
+    for n, _, window, output in cap_state():
+        ok = ok and window == str(CAP) and output == OUTPUT_CAP
+        print(f"{n}: window {window or 'unset'}, output {output or 'unset'}")
+    return ok
 
 
 def cap_apply():
-    for n, path, cur in cap_state():
-        if cur == str(CAP):
-            print(f"{n}: already {CAP}")
+    for n, path, window, output in cap_state():
+        if window == str(CAP) and output == OUTPUT_CAP:
+            print(f"{n}: already window {CAP}, output {OUTPUT_CAP}")
             continue
         data = read_settings(path)
         data.setdefault("env", {})[ENV_KEY] = str(CAP)
+        data[OUTPUT_KEY] = OUTPUT_CAP
         os.makedirs(os.path.dirname(path), exist_ok=True)
         tmp = path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as fh:
             json.dump(data, fh, indent=2)
             fh.write("\n")
         os.replace(tmp, path)
-        print(f"{n}: set {CAP}")
+        print(f"{n}: set window {CAP}, output {OUTPUT_CAP}")
 
 
 HANDOFF_PROMPT = re.compile(r'^Read the handoff note at ("(?:[^"\\]|\\.)*") before acting')
@@ -256,10 +275,7 @@ def main(argv):
         print(dest)
         return
     if argv[:1] == ["cap"] and argv[1:2] == ["check"]:
-        bad = [n for n, _, cur in cap_state() if cur != str(CAP)]
-        for n, _, cur in cap_state():
-            print(f"{n}: {cur or 'unset'}")
-        sys.exit(1 if bad else 0)
+        sys.exit(0 if cap_check() else 1)
     if argv[:2] == ["cap", "apply"]:
         return cap_apply()
     if argv[:1] == ["idle-hook"]:

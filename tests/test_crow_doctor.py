@@ -91,6 +91,7 @@ def make_profile(home, profiles, name="main", complete=True):
         (claude / "skills" / sk).symlink_to(REPO / "skills" / sk)
     (claude / "settings.json").write_text(json.dumps({
         "env": {"CROW_HOME": str(home), "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "150000"},
+        "bashOutputMaxChars": 8000,
         "hooks": {"Stop": [{"hooks": [{"command": "crow-ctx idle-hook"}]}],
                   "PreToolUse": [{"hooks": [{"command": "rtk-rewrite.sh"}]}, {"hooks": [{"command": "/hub/bin/crow-agent-guard hook"}]}],
                   "PermissionRequest": [{"hooks": [{"command": "/hub/bin/crow-prompt hook"}]}],
@@ -111,7 +112,7 @@ def test_doctor_lists_what_a_bare_profile_misses(hub, tmp_path):
     make_profile(home, profiles, complete=False)
     prof = checks(run(hub, "crow-doctor", "--json"))["profiles"]
     assert prof["level"] == "warn"
-    for gap in ("memory not linked: -proj", "env CROW_HOME missing", "hook rtk-rewrite missing", "hook crow-prompt hook missing",
+    for gap in ("memory not linked: -proj", "env CROW_HOME missing", "setting bashOutputMaxChars missing (fix: crow-ctx cap apply)", "hook rtk-rewrite missing", "hook crow-prompt hook missing",
                 "hook crow-agent-guard hook missing", "hook crow-roadmap hook missing",
                 "attribution commit/pr not empty", "skill wrap not linked"):
         assert f"main: {gap}" in prof["details"]
