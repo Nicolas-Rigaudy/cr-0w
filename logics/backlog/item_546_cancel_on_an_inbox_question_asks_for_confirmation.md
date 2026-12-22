@@ -1,10 +1,10 @@
 ## item_546_cancel_on_an_inbox_question_asks_for_confirmation - Cancel on an Inbox question asks for confirmation
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 90%
 > Confidence: 80%
-> Progress: 0%
+> Progress: 90%
 > Complexity: Low
 > Theme: butler
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -29,8 +29,8 @@
 - AC2: Cancel then confirm cancels it.
 
 # AC Traceability
-- AC1 -> this item. Proof: Nest check.
-- AC2 -> this item. Proof: Nest check.
+- AC1 -> this item. Proof: `tools/nest/scripts/inbox-cancel-check.mjs`, Back keeps the question open (laptop and phone, fixtures).
+- AC2 -> this item. Proof: same check, the confirm cancels the question.
 
 # Decision framing
 - Product framing: Not needed
@@ -49,6 +49,7 @@
 # Notes
 - Source: vault `CR-0W/Research/2026-12-22 Butler review.md`. Read the matching problem and fix before building.
 - Files: Inbox reader in `tools/nest`.
+- Branch: `mission/night-546`, not on main yet. Left: one Cancel on a live session question.
 
 # Dependencies
 - (none)
