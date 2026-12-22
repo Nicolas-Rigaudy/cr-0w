@@ -23,8 +23,8 @@ Turns of those sessions that belong to no item are reported as one `unassigned` 
 
 Quota: windows are the runs of an account, overlapping ones merged, widened to the limit samples around them. All
 spend of the account in a window (other sessions too) is set against the drop of `h5` and `wk`. A step where the
-figure rises (reset), starts at 0 or lasts over an hour is left out. Rate = sum of dollars / sum of points. Use of
-the account outside cdx is not visible and makes the rate too low.
+figure rises (reset), starts at 0, lasts over an hour or holds a turn with no known price is left out. Rate = sum of
+dollars / sum of points. Use of the account outside its launcher is not visible and makes the rate too low.
 """
 import argparse
 import bisect
@@ -186,14 +186,21 @@ def landed_items(items, since):
 # ---------- runs ----------
 
 def cdx_runs(days):
-    """Runs of the last days from cdx, or None when cdx cannot answer."""
+    """Runs of the last days from cdx. Exits when it has no list: without it a run would count as driver, and no
+    window could be measured."""
+    rows, why = None, ""
     try:
         r = subprocess.run(["cdx", "runs", "--since", f"{days}d", "--limit", "5000", "--json"], check=False,
                            capture_output=True, text=True, timeout=60, env=cu.crow_lib.cdx_env())
+        why = r.stderr.strip() or f"exit {r.returncode}, no run list in its output"
         rows = json.loads(r.stdout).get("runs")
-    except (OSError, ValueError, AttributeError, subprocess.TimeoutExpired):
-        return None
-    return [x for x in rows if isinstance(x, dict) and x.get("run_id")] if isinstance(rows, list) else None
+    except (OSError, subprocess.TimeoutExpired) as e:
+        why = str(e)
+    except (ValueError, AttributeError):
+        pass
+    if not isinstance(rows, list):
+        sys.exit(f"crow-item-cost: `cdx runs --json` failed, no figure without the run list: {why}")
+    return [x for x in rows if isinstance(x, dict) and x.get("run_id")]
 
 
 def run_ledger():
@@ -342,12 +349,9 @@ def first_cwd(path):
 # ---------- item rows ----------
 
 def load(days):
-    """(items, runs, turns) of the last days. Exits when cdx has no run list: without it a run would count as
-    driver, and no window could be measured."""
+    """(items, runs, turns) of the last days."""
     items = Items(cu.load_registry(), cu.crow_lib.registry().get("projects") or [])
     runs = cdx_runs(days)
-    if runs is None:
-        sys.exit("crow-item-cost: `cdx runs --json` failed; no figure without the run list")
     sessions = {x for r in runs for x in (r.get("conversation_id"), r.get("provider_session_id")) if x}
     return items, runs, scan(dt.datetime.now().timestamp() - days * 86400, items, sessions)
 
@@ -421,13 +425,16 @@ def windows(runs, samples):
 
 
 def quota_rates(runs, samples, turns):
-    """{account: {runs, h5: figure, wk: figure}}, figure = {usd_per_point, samples, points, usd}; samples counts the
-    run windows with a usable step and usd_per_point is None while no point was used."""
-    pts, spend = {}, {}
+    """{account: {runs, unpriced_turns, h5: figure, wk: figure}}, figure = {usd_per_point, samples, points, usd};
+    samples counts the run windows with a usable step and usd_per_point is None while no point was used.
+    unpriced_turns are the turns in those windows with no known price; their steps are left out."""
+    pts, spend, blind = {}, {}, {}
     for s in sorted((s for s in samples if s.get("t") and s.get("h5") is not None and s.get("wk") is not None),
                     key=lambda s: s["t"]):
         pts.setdefault(s["a"], []).append(s)
     for x in sorted(turns, key=lambda x: x["t"]):
+        if x["cost"] is None:
+            blind.setdefault(x["account"], []).append(x["t"])
         ts, acc = spend.setdefault(x["account"], ([], [0.0]))
         ts.append(x["t"])
         acc.append(acc[-1] + (x["cost"] or 0))
@@ -436,15 +443,22 @@ def quota_rates(runs, samples, turns):
         ts, acc = spend.get(account, ([], [0.0]))
         return acc[bisect.bisect_right(ts, b)] - acc[bisect.bisect_right(ts, a)]
 
+    def unpriced(account, a, b):
+        ts = blind.get(account, [])
+        return bisect.bisect_right(ts, b) - bisect.bisect_right(ts, a)
+
     out = {}
     for account, ws in windows(runs, pts).items():
-        row = out[account] = {"runs": sum(w[2] for w in ws)}
+        p = pts[account]
+        row = out[account] = {"runs": sum(w[2] for w in ws),
+                              "unpriced_turns": sum(unpriced(account, p[lo]["t"], p[hi]["t"]) for lo, hi, _ in ws)}
         for meter in ("h5", "wk"):
             usd, points, n = 0.0, 0, 0
             for lo, hi, _ in ws:
                 usable = False
                 for p, q in zip(pts[account][lo:hi], pts[account][lo + 1:hi + 1]):
-                    if q[meter] > p[meter] or p[meter] <= 0 or q["t"] - p["t"] > MAX_STEP_S:
+                    if (q[meter] > p[meter] or p[meter] <= 0 or q["t"] - p["t"] > MAX_STEP_S
+                            or unpriced(account, p["t"], q["t"])):
                         continue
                     usable = True
                     points += p[meter] - q[meter]
@@ -493,7 +507,8 @@ def rate_text(m):
 def quota_text(q):
     lines = [f"Dollars per quota point, last {q['days']} days of runs"]
     for a, r in sorted(q["accounts"].items()):
-        lines.append(f"{a:<10}5h {rate_text(r['h5'])}   weekly {rate_text(r['wk'])}   {r['runs']} runs")
+        lines.append(f"{a:<10}5h {rate_text(r['h5'])}   weekly {rate_text(r['wk'])}   {r['runs']} runs"
+                     + (f" ({r['unpriced_turns']} unpriced turns, their steps left out)" if r["unpriced_turns"] else ""))
     return "\n".join(lines)
 
 
@@ -514,6 +529,12 @@ def write_log(days):
     print(f"{len(new)} new item rows, {len(rows) - len(new)} already logged, {len(q['accounts'])} accounts measured")
 
 
+def require_prices():
+    """Without cdx's price table every turn would read as $0."""
+    if not cu.estimate_cost or not cu.all_prices():
+        sys.exit("crow-item-cost: no price table (cdx_manager not found through `cdx`), nothing measured or written")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cmd", nargs="?", default="items", choices=("items", "quota", "log", "install"))
@@ -522,6 +543,8 @@ def main():
     a = ap.parse_args()
     if a.days is not None and a.days < 1:
         ap.error("--days must be at least 1")
+    if a.cmd != "install":
+        require_prices()
     if a.cmd == "items":
         days = a.days or 7
         rows, loose = item_rows(days, *load(days + LOOKBACK_DAYS))

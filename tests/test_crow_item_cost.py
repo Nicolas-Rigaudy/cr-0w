@@ -30,10 +30,10 @@ def user(minutes, text, cwd):
     return {"type": "user", "cwd": cwd, "timestamp": at(minutes), "message": {"role": "user", "content": text}}
 
 
-def turn(minutes, mid, text="", out=1000, tool=None):
+def turn(minutes, mid, text="", out=1000, tool=None, model=MODEL):
     content = [{"type": "text", "text": text}] + ([{"type": "tool_use", "name": "Bash", "input": {"command": tool}}] if tool else [])
     return {"type": "assistant", "timestamp": at(minutes), "requestId": "r" + mid,
-            "message": {"id": mid, "role": "assistant", "model": MODEL, "content": content,
+            "message": {"id": mid, "role": "assistant", "model": model, "content": content,
                         "usage": {"input_tokens": 0, "output_tokens": out}}}
 
 
@@ -74,17 +74,17 @@ class World:
         with open(self.home / "local" / "state" / "runs.jsonl", "a") as fh:
             fh.write(json.dumps({"run_id": rid, "project": "app", **ledger}) + "\n")
 
-    def call(self, *args, cdx_ok=True):
+    def call(self, *args, cdx_ok=True, prices=True):
         stub = self.tmp / "stub"
         stub.mkdir(exist_ok=True)
         (self.tmp / "runs.json").write_text(json.dumps({"runs": self.runs}))
         (stub / "cdx").write_text(f'#!/bin/sh\n[ "$1" = runs ] && cat {self.tmp / "runs.json"} || exit 1\n' if cdx_ok
-                                  else "#!/bin/sh\nexit 1\n")
+                                  else "#!/bin/sh\necho 'registry is locked' >&2\nexit 1\n")
         (stub / "cdx").chmod(0o755)
         lib = self.tmp / "lib" / "cdx_manager"
         lib.mkdir(parents=True, exist_ok=True)
         (lib / "__init__.py").touch()
-        (lib / "run_usage.py").write_text(PRICES)
+        (lib / "run_usage.py").write_text(PRICES if prices else "raise ImportError\n")
         return run(self.hub, "crow-item-cost", *args, env={"PATH": f"{stub}:/usr/bin:/bin", "PYTHONPATH": str(lib.parent)})
 
     def json(self, *args):
@@ -208,8 +208,17 @@ def test_a_project_planned_in_another_repo_uses_that_repos_items(world, usd):
 def test_no_run_list_writes_nothing(world):
     doc(world.repo, "item_101_one", "Done", at(100))
     r = world.call("log", cdx_ok=False)
-    assert r.returncode != 0 and "cdx runs" in r.stderr
+    assert r.returncode != 0 and "cdx runs" in r.stderr and "registry is locked" in r.stderr
     assert not (world.home / "local" / "state" / "item-costs.jsonl").exists()
+
+
+def test_no_price_table_writes_nothing(world):
+    doc(world.repo, "item_101_one", "Done", at(100))
+    state = world.home / "local" / "state"
+    (state / "quota-points.json").write_text("kept")
+    r = world.call("log", prices=False)
+    assert r.returncode != 0 and "no price table" in r.stderr
+    assert (state / "quota-points.json").read_text() == "kept" and not (state / "item-costs.jsonl").exists()
 
 
 def sample(minutes, h5, wk, account="main"):
@@ -233,3 +242,14 @@ def test_quota_rate_uses_all_account_spend_and_skips_resets(world, usd):
     assert h5["usd_per_point"] == pytest.approx(15 * usd / 6, abs=2e-3)  # m1 + m2 + m3
     assert (wk["points"], wk["samples"]) == (2, 2)
     assert wk["usd_per_point"] == pytest.approx(20 * usd / 2, abs=2e-3)  # the 5h reset step counts here
+
+
+def test_unpriced_turns_are_counted_and_their_step_left_out(world, usd):
+    world.add_run("a", 90, 65, 1.0)
+    write_jsonl(world.home / "local" / "state" / "limit-samples.jsonl", [
+        sample(100, 10, 50), sample(80, 8, 49), sample(60, 4, 48)])
+    world.session("s", [turn(90, "m1", out=2000), turn(70, "m2", model="claude-unknown-9")])
+    acc = world.json("quota")["accounts"]["main"]
+    assert acc["unpriced_turns"] == 1
+    assert (acc["h5"]["points"], acc["h5"]["usd_per_point"]) == (2, pytest.approx(usd, abs=1e-3))
+    assert "1 unpriced turns" in world.call("quota").stdout
