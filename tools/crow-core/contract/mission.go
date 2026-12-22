@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 )
 
@@ -47,11 +48,32 @@ type Mission struct {
 	// Held says why the tick could not start a queued mission (dispatch refused: no allowed
 	// account with quota, busy checkout). Cleared by the next state move.
 	Held string `json:"held,omitempty"`
+	// RaisedUSD is the budget of the next run when the owner continued one cut by its budget
+	// (item_486). The end of that run drops it, so later runs get the mission budget again.
+	RaisedUSD float64 `json:"raised_usd,omitempty"`
 	// FeedState and FeedWhy are the state the work feed derives for a linked mission:
 	// done once its handoff or dispatch work has ended, while the record stays running.
 	// Only the missions section and the mission detail set them.
 	FeedState string `json:"feed_state,omitempty"`
 	FeedWhy   string `json:"feed_why,omitempty"`
+}
+
+// RunBudget is the USD budget of the next run: the raised one, else the mission's.
+func (m Mission) RunBudget() float64 {
+	if m.RaisedUSD > 0 {
+		return m.RaisedUSD
+	}
+	return m.Budget.BudgetUSD
+}
+
+// BudgetPaused reports whether a mission waits because its last run was cut by its budget
+// before it delivered (item_486). A mission that also asked something waits on that row.
+func (m Mission) BudgetPaused() bool {
+	if m.State != "waiting" || len(m.Runs) == 0 {
+		return false
+	}
+	r := m.Runs[len(m.Runs)-1]
+	return r.Cause != nil && *r.Cause == "budget" && r.OverBudget == ""
 }
 
 // QueueCompare orders the missions of the queue: placed ones by position, then the
@@ -119,6 +141,27 @@ type Run struct {
 	Ended   *string `json:"ended"`
 	Cause   *string `json:"cause"`
 	Exit    *int    `json:"exit"`
+	// OverBudget is set on a run whose report was taken although it crossed its budget:
+	// "over budget $5.02 of $5" (item_486).
+	OverBudget string `json:"over_budget,omitempty"`
+}
+
+// OverBudget is the incident cause of a run that delivered its report, then crossed its
+// budget: the projection keeps it on the run, never as Mission.Incident.
+const OverBudget = "over_budget"
+
+// OverBudgetText words an over budget end; a nil spend names the budget alone.
+func OverBudgetText(spent *float64, budget float64) string {
+	of := "$" + strconv.FormatFloat(budget, 'f', -1, 64)
+	switch {
+	case budget <= 0 && spent == nil:
+		return "over budget"
+	case budget <= 0:
+		return fmt.Sprintf("over budget $%.2f", *spent)
+	case spent == nil:
+		return "over budget of " + of
+	}
+	return fmt.Sprintf("over budget $%.2f of %s", *spent, of)
 }
 
 // InboxItem is one row the owner answers: a version file at a gate or a parked question.
@@ -278,6 +321,8 @@ type ActionData struct {
 	Reason  *string `json:"reason,omitempty"`
 	// Position is the new queue place of a queue action (1 = next).
 	Position *int `json:"position,omitempty"`
+	// BudgetUSD is the budget a continue action gives the next run.
+	BudgetUSD *float64 `json:"budget_usd,omitempty"`
 }
 
 // DispatchRefused is the incident cause of a queued mission the tick could not start: the

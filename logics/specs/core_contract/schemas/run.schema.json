@@ -15,6 +15,7 @@
     "started": {"type": "string", "format": "date-time"},
     "ended": {"type": ["string", "null"], "format": "date-time"},
     "cause": {"enum": ["done", "usage_limit", "budget", "timeout", "error", "stopped", null]},
-    "exit": {"type": ["integer", "null"]}
+    "exit": {"type": ["integer", "null"]},
+    "over_budget": {"type": "string", "description": "Set when the run delivered its report, then crossed its budget: the spend and the budget in words. Absent otherwise (item_486)."}
   }
 }

@@ -101,6 +101,17 @@ def test_state_of_a_live_a_done_and_a_limit_run(fake, monkeypatch):
     assert lim["state"] == "limit" and lim["policy"]["choice"] == "move" and lim["policy"]["target"] == "spare"
 
 
+def test_state_of_a_budget_run_names_the_spend_and_the_budget(fake, monkeypatch):
+    """item_486: the tick writes "over budget $5.02 of $5" from these two."""
+    row = {"run_id": "dd44", "ended_at": "t", "exit_code": 125}
+    monkeypatch.setattr(cr, "finished_rows", lambda since, ttl=8: {"dd44": row})
+    monkeypatch.setattr(cr, "run_state", lambda r: "budget")
+    monkeypatch.setattr(cr, "run_cost", lambda r: 5.02)
+    monkeypatch.setattr(cr, "ledger", lambda: [{"run_id": "dd44", "budget_usd": 5.0}])
+    st = cr.run_end_state("dd44")
+    assert st["state"] == "budget" and st["cost_usd"] == 5.02 and st["budget_usd"] == 5.0
+
+
 def test_write_dir_leaves_plan_mode_and_allows_only_the_mission_folder(fake, capsys):
     """item_143 AC1: a read-only mission run edits its folder only; the review allowlist keeps the project read only."""
     import shlex

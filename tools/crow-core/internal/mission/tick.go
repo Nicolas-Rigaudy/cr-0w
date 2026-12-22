@@ -80,6 +80,9 @@ type RunState struct {
 	State    string  `json:"state"` // done, stopped, budget, stuck, limit, failed
 	ExitCode *int    `json:"exit_code"`
 	Policy   *Policy `json:"policy"`
+	// CostUSD and BudgetUSD come with a budget end: the spend and the budget it crossed.
+	CostUSD   *float64 `json:"cost_usd"`
+	BudgetUSD *float64 `json:"budget_usd"`
 }
 
 // Policy is the item_115 choice for a run cut by a usage limit.
@@ -228,7 +231,7 @@ func (env Env) Tick(r Runner, maxRuns int) (TickReport, error) {
 func dispatchFor(m contract.Mission, k *contract.Kind, dir, label, prompt string, notes bool) Dispatch {
 	d := Dispatch{
 		Mission: m.ID, Project: m.Project, Label: label, PromptFile: prompt, Kind: "task", MissionKind: k.Name, WriteDir: dir,
-		Model: k.Account.Model, Power: k.Effort, BudgetUSD: m.Budget.BudgetUSD, TimeoutMin: m.Budget.TimeMin,
+		Model: k.Account.Model, Power: k.Effort, BudgetUSD: m.RunBudget(), TimeoutMin: m.Budget.TimeMin,
 		Scope: PickScope(m.Scope),
 	}
 	if k.Permission != nil && (*k.Permission == "read-only" || *k.Permission == "review") {
@@ -331,8 +334,12 @@ func (env Env) finish(r Runner, m contract.Mission) (line *TickLine, live bool, 
 	}
 	out := &TickLine{Mission: m.ID, Run: run.Run}
 
-	if cause == "usage_limit" || cause == "budget" {
+	// A run that wrote its report and then crossed its budget is not a cut one (item_486):
+	// its report is taken like the one of a done run.
+	delivered := cause == "budget" && env.delivered(m.ID, run.Version)
+	if cause == "usage_limit" || (cause == "budget" && !delivered) {
 		// Parked for item_135: it resumes on the next allowed account or after the reset.
+		// A budget cut waits for the owner: Continue or Cancel (item_486).
 		detail := "run " + run.Run + " cut by " + cause
 		if st.Policy != nil {
 			detail += "; policy " + st.Policy.Choice + ": " + st.Policy.Reason
@@ -371,13 +378,18 @@ func (env Env) finish(r Runner, m contract.Mission) (line *TickLine, live bool, 
 		if err := env.append(m.ID, "core", "run_end", ts, end); err != nil {
 			return err
 		}
+		if delivered {
+			if err := incident(contract.OverBudget, overBudgetText(st, m)); err != nil {
+				return err
+			}
+		}
 		if bad != "" {
 			return incident("bad_questions", bad)
 		}
 		return nil
 	}
 	if asked {
-		if err := env.append(m.ID, "core", "run_end", ts, end); err != nil {
+		if err := endRun(); err != nil {
 			return nil, false, err
 		}
 		if err := dropped(previews(q)); err != nil {
@@ -473,6 +485,23 @@ func (env Env) finish(r Runner, m contract.Mission) (line *TickLine, live bool, 
 	}
 	out.State = "review"
 	return out, false, move("review", "")
+}
+
+// delivered says whether version n of a mission has a file that passes the contract check.
+func (env Env) delivered(id string, n int) bool {
+	dir := filepath.Join(env.Store.Root(), id)
+	cb := readVersion(dir, id, n).Block
+	return cb != nil && Coverage(dir, id, n, cb) == nil
+}
+
+// overBudgetText is the label Desk, Ops and the run detail show: "over budget $5.02 of $5".
+// A run with no known spend names the budget alone.
+func overBudgetText(st RunState, m contract.Mission) string {
+	budget := m.RunBudget()
+	if st.BudgetUSD != nil && *st.BudgetUSD > 0 {
+		budget = *st.BudgetUSD
+	}
+	return contract.OverBudgetText(st.CostUSD, budget)
 }
 
 func exitText(p *int) string {

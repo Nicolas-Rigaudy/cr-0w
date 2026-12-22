@@ -147,6 +147,7 @@ func Apply(v *View, e contract.Event, kinds Kinds) error {
 		}
 		ts, cause := e.TS, d.Cause
 		r.Ended, r.Cause, r.Exit = &ts, &cause, d.Exit
+		m.RaisedUSD = 0 // the raise was for this run
 	case *contract.QuestionData:
 		bump(m, d.Version)
 		for _, q := range d.IDs {
@@ -187,7 +188,8 @@ func Apply(v *View, e contract.Event, kinds Kinds) error {
 		}
 	case *contract.ActionData:
 		// stop and cancel act through the run and state events; hide drops the row; queue
-		// places a mission in the queue; start_now lets the tick start it past the cap.
+		// places a mission in the queue; start_now lets the tick start it past the cap; continue
+		// raises the budget of the next run.
 		switch d.Action {
 		case "hide":
 			if it := v.find(deref(d.Item)); it != nil {
@@ -201,12 +203,24 @@ func Apply(v *View, e contract.Event, kinds Kinds) error {
 			m.Position = &p
 		case "start_now":
 			m.OverCap = true
+		case "continue":
+			if d.BudgetUSD == nil || *d.BudgetUSD <= 0 {
+				return fmt.Errorf("%s: continue action without a budget", e.Mission)
+			}
+			m.RaisedUSD = *d.BudgetUSD
 		}
 	case *contract.IncidentData:
 		if d.Cause == contract.DispatchRefused {
 			m.Held = d.Cause
 			if d.Detail != nil && strings.TrimSpace(*d.Detail) != "" {
 				m.Held = strings.TrimSpace(*d.Detail)
+			}
+			break
+		}
+		if n := len(m.Runs); d.Cause == contract.OverBudget && n > 0 {
+			m.Runs[n-1].OverBudget = "over budget"
+			if d.Detail != nil && strings.TrimSpace(*d.Detail) != "" {
+				m.Runs[n-1].OverBudget = strings.TrimSpace(*d.Detail)
 			}
 			break
 		}

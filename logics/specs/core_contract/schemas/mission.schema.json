@@ -46,7 +46,8 @@
     "feed_state": {"type": "string", "description": "State the work feed derives for a linked mission (done once its handoff or dispatch work ended). Set by the missions section and the mission detail only."},
     "feed_why": {"type": "string", "description": "Why the work feed gives that state to a linked mission. Set with feed_state only."},
     "position": {"type": "integer", "minimum": 1, "description": "Queue place the owner gave (1 = next). Absent for a mission never moved: it queues after the placed ones, oldest first."},
-    "over_cap": {"type": "boolean", "description": "The owner started this queued mission now: the tick starts it past the run cap. Absent otherwise."}
+    "over_cap": {"type": "boolean", "description": "The owner started this queued mission now: the tick starts it past the run cap. Absent otherwise."},
+    "raised_usd": {"type": "number", "minimum": 0, "description": "Budget the owner gave the next run by Continue after a budget cut. Dropped when that run ends. Absent otherwise."}
   },
   "$defs": {
     "gates": {"type": "array", "items": {"enum": ["plan", "report", "mockup"]}, "uniqueItems": true},

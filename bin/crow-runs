@@ -750,6 +750,8 @@ def run_end_state(run_id):
             out.update(stalled=stalled, stall_reason=reason)
         return out
     out = {"run_id": rid, "ended": True, "state": run_state(r), "exit_code": r.get("exit_code"), "ended_at": r["ended_at"]}
+    if out["state"] == "budget":  # the tick names the spend and the budget (item_486)
+        out.update(cost_usd=run_cost(r), budget_usd=parent_run(rid).get("budget_usd"))
     if out["state"] == "limit":
         rec = parent_run(rid)
         acct = rec.get("account") or r.get("account") or ACCOUNT

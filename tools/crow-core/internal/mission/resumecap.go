@@ -24,9 +24,11 @@ const (
 // streak is what the event log says about the resumes of a mission since the last reset:
 // a gate (the run reached a version the owner reviews) or a resume cap question core
 // asked. capAsked is true when that reset is a cap question.
+// continued is true when the reset is an owner Continue after a budget cut (item_486).
 type streak struct {
-	resumes  int
-	capAsked bool
+	resumes   int
+	capAsked  bool
+	continued bool
 }
 
 func (env Env) resumeStreak(id string) (streak, error) {
@@ -43,6 +45,11 @@ func (env Env) resumeStreak(id string) (streak, error) {
 			if l.Event.Actor == "core" {
 				s = streak{capAsked: true}
 			}
+		case "action":
+			var d contract.ActionData
+			if err := json.Unmarshal(l.Event.Data, &d); err == nil && d.Action == "continue" {
+				s = streak{continued: true}
+			}
 		case "run_start":
 			var d contract.RunStartData
 			if err := json.Unmarshal(l.Event.Data, &d); err != nil {
@@ -58,9 +65,9 @@ func (env Env) resumeStreak(id string) (streak, error) {
 
 // capped reports whether the next resume of m goes over its resume cap: budget.resumes
 // resumes in a row without a gate. The first resume after the owner answered the cap
-// question always runs, so a cap of 0 asks before every resume.
+// question, or continued a budget cut, always runs, so a cap of 0 asks before every resume.
 func (s streak) capped(m contract.Mission) bool {
-	if s.capAsked && s.resumes == 0 {
+	if (s.capAsked || s.continued) && s.resumes == 0 {
 		return false
 	}
 	return s.resumes >= m.Budget.Resumes

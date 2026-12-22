@@ -1,0 +1,4 @@
+{"actor":"owner","data":{"autonomy":"auto","budget":{"budget_usd":5,"resumes":2,"time_min":60},"data_class":"personal","end_state":"A report with one recommendation, posted as an ask.","file_scope":[],"gates":[],"goal":"Compare the queue flow variants.","key":"queue-flow","kind":"research","project":"demo","scope":"personal","surface":"nest"},"mission":"20261218-research-queue-flow","ts":"2026-12-18T11:10:31+01:00","type":"created"}
+{"actor":"core","data":{"from":"preflight","to":"queued"},"mission":"20261218-research-queue-flow","ts":"2026-12-18T11:10:31+01:00","type":"state"}
+{"actor":"core","data":{"from":"queued","to":"running"},"mission":"20261218-research-queue-flow","ts":"2026-12-18T11:12:30+01:00","type":"state"}
+{"actor":"core","data":{"account":"main","account_class":"personal","cold":true,"run":"a505994262e54831b611b9bc7244339c","version":1},"mission":"20261218-research-queue-flow","ts":"2026-12-18T11:12:30+01:00","type":"run_start"}

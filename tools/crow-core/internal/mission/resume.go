@@ -76,6 +76,9 @@ func (env Env) resume(r Runner, m contract.Mission, k *contract.Kind, cold, over
 		if err != nil {
 			return nil, err
 		}
+		if m.RaisedUSD > 0 {
+			retry.Cause = budgetRaised
+		}
 		note, err := writeResumeNote(dir, m.ID, min(prev.Version, next-1), next, in.Answers, retry, in.Notes, in.Steer)
 		if err != nil {
 			return nil, err
@@ -139,23 +142,29 @@ func writeResumeNote(dir, id string, last, next int, answers []brief.Answer, ret
 	case ReportParse:
 		fmt.Fprintf(&b, "core could not read your last file: %s. Write the next version with a valid crow block and run `%s` on it before you end.\n\n", retry.Detail, brief.CheckCommand)
 	}
-	b.WriteString("The owner answered. Read the answers below, then continue the mission from the brief you already have.\n")
+	var said strings.Builder
 	n := 0
 	for _, a := range answers {
 		if a.Version < last {
 			continue
 		}
 		n++
-		fmt.Fprintf(&b, "\n## Answer to version %d (%s)\n\n", a.Version, a.Verb)
+		fmt.Fprintf(&said, "\n## Answer to version %d (%s)\n\n", a.Version, a.Verb)
 		if a.Words != "" {
-			b.WriteString(a.Words + "\n")
+			said.WriteString(a.Words + "\n")
 		} else {
-			b.WriteString("(no words)\n")
+			said.WriteString("(no words)\n")
 		}
 	}
-	if n == 0 {
+	switch {
+	case retry.Cause == budgetRaised:
+		b.WriteString("Your last run was cut by its budget before it wrote its file. The owner raised the budget once: continue from where you stopped and write the file first.\n")
+	case n == 0:
 		return "", fmt.Errorf("no answers file since version %d to resume from", last)
+	default:
+		b.WriteString("The owner answered. Read the answers below, then continue the mission from the brief you already have.\n")
 	}
+	b.WriteString(said.String())
 	if len(notes) > 0 {
 		b.WriteString("\n## Owner notes\n\nMessages the owner left for this mission. Take them into account.\n\n")
 		for _, t := range notes {
