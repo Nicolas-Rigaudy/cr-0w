@@ -37,6 +37,8 @@ Better input means better output. Ask early, draw small.
   - `bin/crow-crop IMG --region WxH+X+Y --width 600`: one crop (source pixels).
   - `bin/crow-crop --sheet A.png B.png C.png [--region ...]`: options side by side,
     labelled, at most 800px wide. One read instead of three.
+- At most 2 images per reply in the main session. One reply that opened 10 screenshots added 37k tokens (2026-12-22).
+- Board checks (many screens, golden images) go to the `cr-0w-verifier` agent: it returns PASS or FAIL per criterion and keeps the image tokens out of the session.
 - Output goes to `local/state/crops/`.
 - Zoom crops for contrast checks stay small too (`--width 400`).
 - The owner compares full-size options as a `crow ask` with one board per option (runbooks/ask-the-owner.md), not in the chat. `bin/crow-compare` pages are the fallback when Nest is down.

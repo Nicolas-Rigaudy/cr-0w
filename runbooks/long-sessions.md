@@ -21,12 +21,18 @@ Cache reads on a long context are most of the spend: Opus turns above 150k token
 
 ## Limits
 - Cap: auto-compact window at 200k tokens (150k until 2026-12-22: Opus 5.6 summarised every 10 calls or so; it fires about 33k below the window) in every allowed cdx profile (`env.CLAUDE_CODE_AUTO_COMPACT_WINDOW` in the profile's `settings.json`).
+- Shell output: 8,000 characters per result in every allowed profile (`bashOutputMaxChars` in `settings.json`, item_504). Override with `CROW_OUTPUT_CAP`.
+  - A longer successful output is saved to the session's `tool-results/` folder. The session gets a 2 KB preview and the path, and reads or searches that file.
+  - A failing command gets an excerpt of the cap size and no file: run it again into a file when the rest matters.
+  - The setting replaces `BASH_MAX_OUTPUT_LENGTH`. The Claude Code default is 30,000 and values clamp to 4,000-128,000. The Read tool has its own limit.
+- Core tools `brief`, `usage`, `children` (butler, supervisor): under 6 KB by default. `id` gives one row in full, `part` with `full` a whole list, `offset` the next page. Nest reads `/api/state/*` and is not concerned.
 - Warning: 120k tokens. Override with `CROW_CTX_WARN` and `CROW_CTX_CAP` (read by `crow-usage` and `crow-ctx`).
 - Context size is the last turn's input + cache read + cache write tokens of the session itself (subagents excluded).
 
-## Set and check the cap
-- `bin/crow-ctx cap check`: one line per allowed profile, exit 1 when one lacks the setting.
-- `bin/crow-ctx cap apply`: writes the setting, keeps every other key, skips accounts with policy `never`. Idempotent. New sessions pick it up; running ones keep their window.
+## Set and check the caps
+- `bin/crow-ctx cap check`: one line per allowed profile with both caps, exit 1 when one is missing or differs.
+- `bin/crow-ctx cap apply`: writes both settings, keeps every other key, skips accounts with policy `never`. Idempotent. New sessions pick it up; running ones keep their window.
+- Undo the shell cap: `CROW_OUTPUT_CAP=30000 bin/crow-ctx cap apply` puts the Claude Code default back.
 - Run `cap apply` again after adding an account.
 
 ## Where the warning shows
