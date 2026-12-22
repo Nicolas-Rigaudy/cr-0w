@@ -1,10 +1,10 @@
 ## item_524_gate_kind_and_source_fields_on_items - Gate, kind and source fields on items
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 90%
 > Confidence: 80%
-> Progress: 0%
+> Progress: 90%
 > Complexity: Medium
 > Theme: workflow
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -54,6 +54,9 @@
 
 # Notes
 - Source: vault `CR-0W/Research/2026-12-18 Queue flow research.md`. Read the sections that cover this part before building.
+- Branch: `mission/night-524`, not on main yet. Code in `tools/crow-core/internal/autopilot/gates.go` and `bin/crow_gate.py`; fields described in `runbooks/roadmap-upkeep.md`.
+- AC1 and AC3 are proven by `gates_test.go` and `tests/test_crow_gate.py`. AC2 is proven with the real Inbox asks and a stubbed dispatch (`autopilot_gate_test.go`). The real run on the live core is still to do.
+- The upstream issue text is in the run report. It is not posted.
 
 # Dependencies
 - `item_521_roadmap_order_drives_the_ready_list`
@@ -61,3 +64,4 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-22T21:47:14.951847+00:00 | cdx | 69f06c4bd7294b559c4b5321c111ca8a | night-524 | running |  |  |
