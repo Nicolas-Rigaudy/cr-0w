@@ -38,6 +38,7 @@ type restarter struct {
 
 	mu      sync.Mutex
 	waiting bool
+	gen     int         // the current wait: a waiter of an older one ends without a restart
 	fired   atomic.Bool // the restart is under way: the stop waits for nothing more
 }
 
@@ -84,39 +85,43 @@ func (r *restarter) Work() []string {
 	return append(out, land.Work()...)
 }
 
-// Ask restarts core at once with now, else once nothing runs. A second ask joins the first.
-func (r *restarter) Ask(now bool) ([]string, error) {
+// Ask restarts core at once with now, else once nothing runs. A second ask joins the first. It
+// returns the work it cuts or waits for, and whether it waits.
+func (r *restarter) Ask(now bool) (work []string, waiting bool, err error) {
 	if err := r.own(); err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	work := r.Work()
 	if now {
+		work = r.Work()
 		log.Printf("restart now, cuts: %s", orNone(strings.Join(work, "; ")))
-		return work, r.start()
+		return work, false, r.start()
 	}
 	if r.waiting || r.fired.Load() {
-		return work, nil
+		return r.Work(), r.waiting, nil
 	}
 	land.Hold(true) // no new landing and no new supervisor work: the wait ends
 	if r.ctl != nil {
 		r.ctl.Hold(true)
 	}
 	if r.quiet() {
-		return nil, r.start()
+		return nil, false, r.start()
 	}
+	work = r.Work() // read under the holds: nothing joins it but the butler's own work
 	r.waiting = true
-	log.Printf("restart waits for: %s", strings.Join(work, "; "))
-	go r.wait()
-	return work, nil
+	r.gen++
+	log.Printf("restart waits for: %s", orNone(strings.Join(work, "; ")))
+	go r.wait(r.gen)
+	return work, true, nil
 }
 
-func (r *restarter) wait() {
+// wait restarts core once nothing runs, unless wait gen ended before.
+func (r *restarter) wait(gen int) {
 	for {
 		time.Sleep(r.poll)
 		r.mu.Lock()
-		if r.fired.Load() {
+		if !r.waiting || r.gen != gen {
 			r.mu.Unlock()
 			return
 		}
@@ -149,7 +154,8 @@ func (r *restarter) quiet() bool {
 	return true
 }
 
-// start fires the restart. When it fails, work goes on as before. r.mu is held.
+// start fires the restart and ends any wait. When it fails, work goes on as before and nothing
+// restarts later: the owner asks again. r.mu is held.
 func (r *restarter) start() error {
 	r.waiting = false
 	r.fired.Store(true)
@@ -159,6 +165,12 @@ func (r *restarter) start() error {
 		return nil
 	}
 	r.fired.Store(false)
+	r.lift()
+	return err
+}
+
+// lift lets work start again. r.mu is held.
+func (r *restarter) lift() {
 	land.Hold(false)
 	if r.ctl != nil {
 		r.ctl.Hold(false)
@@ -168,7 +180,6 @@ func (r *restarter) start() error {
 			m.Release()
 		}
 	}
-	return err
 }
 
 // restartCore asks the running core to restart and says what it waits for or cuts. A core that is
@@ -224,7 +235,11 @@ func restartWith(h *http.Client, now bool, stdout io.Writer, direct func() error
 		return err
 	}
 	if rep.Waiting {
-		printWork(stdout, "core restarts by itself once this ends:", rep.Work)
+		if len(rep.Work) == 0 {
+			fmt.Fprintln(stdout, "core restarts by itself in a moment: its work just ended")
+		} else {
+			printWork(stdout, "core restarts by itself once this ends:", rep.Work)
+		}
 		fmt.Fprintln(stdout, "`crow core restart now` does not wait")
 		return nil
 	}

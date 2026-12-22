@@ -68,8 +68,8 @@ func TestRestartWaitsForTheLanding(t *testing.T) {
 	if !land.TryStart("demo", "c0de0001") {
 		t.Fatal("not started")
 	}
-	work, err := r.Ask(false)
-	if err != nil || !slices.Equal(work, []string{"landing of run c0de0001 (demo)"}) {
+	work, waiting, err := r.Ask(false)
+	if err != nil || !waiting || !slices.Equal(work, []string{"landing of run c0de0001 (demo)"}) {
 		t.Fatalf("%q %v", work, err)
 	}
 	if land.TryStart("other", "c0de0002") {
@@ -90,8 +90,8 @@ func TestRestartWaitsForTheButlerTurn(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 2 { // a second ask joins the first
-		work, err := r.Ask(false)
-		if err != nil || !slices.Equal(work, []string{`butler turn on "restart core"`}) {
+		work, waiting, err := r.Ask(false)
+		if err != nil || !waiting || !slices.Equal(work, []string{`butler turn on "restart core"`}) {
 			t.Fatalf("%q %v", work, err)
 		}
 	}
@@ -120,11 +120,11 @@ func TestRestartNowNamesWhatItCuts(t *testing.T) {
 	}
 	land.TryStart("demo", "c0de0001")
 	defer land.Finish("demo")
-	if _, err := r.Ask(false); err != nil {
+	if _, _, err := r.Ask(false); err != nil {
 		t.Fatal(err)
 	}
-	work, err := r.Ask(true)
-	if err != nil || !slices.Equal(work, []string{`butler turn on "long job"`, "landing of run c0de0001 (demo)"}) {
+	work, waiting, err := r.Ask(true)
+	if err != nil || waiting || !slices.Equal(work, []string{`butler turn on "long job"`, "landing of run c0de0001 (demo)"}) {
 		t.Fatalf("%q %v", work, err)
 	}
 	time.Sleep(50 * time.Millisecond)
@@ -137,7 +137,7 @@ func TestFailedRestartLetsWorkGoOn(t *testing.T) {
 	r, end, _ := restartFix(t)
 	end()
 	r.fire = func() error { return errors.New("no systemd") }
-	if _, err := r.Ask(false); err == nil {
+	if _, _, err := r.Ask(false); err == nil {
 		t.Fatal("no error")
 	}
 	if land.Held() || r.fired.Load() {
@@ -151,6 +151,49 @@ func TestFailedRestartLetsWorkGoOn(t *testing.T) {
 		return !v.Busy && len(v.Messages) == 2
 	})
 }
+
+// A `restart now` that fails ends the wait it was asked in: nothing restarts later by surprise, and
+// the next ask restarts once.
+func TestFailedRestartNowEndsTheWait(t *testing.T) {
+	r, end, fired := restartFix(t)
+	if _, err := r.butler.Say("main", "long job", "nest", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := r.Ask(false); err != nil {
+		t.Fatal(err)
+	}
+	works := r.fire
+	r.fire = func() error { return errors.New("no systemd") }
+	if _, _, err := r.Ask(true); err == nil || land.Held() {
+		t.Fatalf("%v, held %v", err, land.Held())
+	}
+	r.mu.Lock()
+	r.fire = works
+	r.mu.Unlock()
+	end()
+	eventually(t, "the turn does not end", func() bool { return len(r.Work()) == 0 })
+	time.Sleep(50 * time.Millisecond)
+	if n := fired.Load(); n != 0 {
+		t.Fatalf("the ended wait restarted core %d times", n)
+	}
+	if _, waiting, err := r.Ask(false); err != nil || waiting || fired.Load() != 1 {
+		t.Fatalf("waiting %v, fired %d, %v", waiting, fired.Load(), err)
+	}
+}
+
+// Work that ended between the look and the holds still gives an explicit answer.
+func TestRestartReplySaysItWaits(t *testing.T) {
+	h := api.New(api.Options{Restart: waitingNoWork{}}).Handler(true)
+	out, _, err := restartCLI(t, h, false)
+	if err != nil || strings.Contains(out, "core restarted") || !strings.Contains(out, "restarts by itself") {
+		t.Fatalf("%q %v", out, err)
+	}
+}
+
+type waitingNoWork struct{}
+
+func (waitingNoWork) Ask(bool) ([]string, bool, error) { return nil, true, nil }
+func (waitingNoWork) Work() []string                   { return nil }
 
 // A stuck unread supervisor message is not sent again at each poll while the butler works.
 func TestWaitDoesNotResendStuckMessages(t *testing.T) {
@@ -174,7 +217,7 @@ func TestWaitDoesNotResendStuckMessages(t *testing.T) {
 	if _, err := r.butler.Say("main", "long job", "nest", ""); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := r.Ask(false); err != nil {
+	if _, _, err := r.Ask(false); err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(100 * time.Millisecond) // 20 polls
@@ -188,7 +231,7 @@ func TestWaitDoesNotResendStuckMessages(t *testing.T) {
 func TestRestartRefusedOutsideTheUnit(t *testing.T) {
 	r, _, fired := restartFix(t)
 	r.own = func() error { return errors.New("not the unit") }
-	if _, err := r.Ask(true); err == nil || fired.Load() != 0 {
+	if _, _, err := r.Ask(true); err == nil || fired.Load() != 0 {
 		t.Fatalf("%v %d", err, fired.Load())
 	}
 }

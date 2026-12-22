@@ -8,8 +8,8 @@ import (
 // Restarter restarts core once its running work ends (item_542).
 type Restarter interface {
 	// Ask requests a restart. With now it cuts the running work; else it waits for it.
-	// It returns the work it waits for or cuts, one line each.
-	Ask(now bool) ([]string, error)
+	// It returns the work it waits for or cuts, one line each, and whether it waits.
+	Ask(now bool) (work []string, waiting bool, err error)
 	// Work names what a restart would cut now, one line each.
 	Work() []string
 }
@@ -40,11 +40,11 @@ func (s *Server) routeRestart(mux *http.ServeMux) {
 			fail(w, http.StatusServiceUnavailable, "restart is not wired in this server")
 			return
 		}
-		work, err := s.o.Restart.Ask(in.Now)
+		work, waiting, err := s.o.Restart.Ask(in.Now)
 		if err != nil {
 			fail(w, http.StatusInternalServerError, "core did not restart: "+err.Error())
 			return
 		}
-		writeJSON(w, http.StatusAccepted, RestartReply{PID: os.Getpid(), Waiting: !in.Now && len(work) > 0, Work: append([]string{}, work...)})
+		writeJSON(w, http.StatusAccepted, RestartReply{PID: os.Getpid(), Waiting: waiting, Work: append([]string{}, work...)})
 	})
 }
