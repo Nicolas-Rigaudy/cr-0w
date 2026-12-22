@@ -8,6 +8,7 @@
 > Complexity: Medium
 > Theme: workflow
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-22 15:18:10
 
 # AI Context
 - Summary: Make the restart after a summary smaller: skill list, instructions, tool and connector lists, owner-prefs.
@@ -54,9 +55,9 @@
 - Rationale: 36% of what Opus 5.6 writes. Every session start gets it too.
 
 # Notes
+- 2026-12-22 owner: only the necessary tools loaded per session. Research: vault `CR-0W/Research/usage-system-pass.md`. Build it from the kind files (item_490): each kind names its tools, skills and connectors, and interactive sessions get a list per project. Levers: `skillOverrides`, `disableBundledSkills`, `disabledMcpServers`, `--strict-mcp-config`. Prefer `name-only` over `off` when unsure.
 - Owner decision needed: the skills and connectors to turn off (AC4).
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-

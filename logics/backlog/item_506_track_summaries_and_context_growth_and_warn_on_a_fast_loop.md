@@ -8,6 +8,7 @@
 > Complexity: Medium
 > Theme: workflow
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-22 15:18:11
 
 # AI Context
 - Summary: Report summaries, growth per call and reload size per day and model, and warn once when a session loops.
@@ -51,9 +52,9 @@
 - Rationale: Shows whether 504 and 505 work, and catches the next model change the same day.
 
 # Notes
+- 2026-12-22 proposed answer to "what happens when it is spotted", waiting on the owner: (1) at 3 summaries in 60 minutes core sends the session one note naming its largest outputs and asking it to read less, and the owner gets one notice; (2) at 5, a background run commits, writes a hand-off and stops, and core offers Continue in a fresh run; an interactive session is never stopped, the notice offers the wrap. Until the owner agrees, only the notice is in scope.
 - Transcripts repeat a message once per content block: count each message id once.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-

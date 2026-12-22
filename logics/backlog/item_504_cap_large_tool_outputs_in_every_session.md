@@ -8,6 +8,7 @@
 > Complexity: Medium
 > Theme: workflow
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-22 15:18:09
 
 # AI Context
 - Summary: Cap what one tool result can put in a session: a shell output limit on every account, smaller core answers, and a screenshot rule.
@@ -54,9 +55,9 @@
 - Rationale: Growth is 58% of what Opus 5.6 writes, and most of its tool text is file dumps.
 
 # Notes
+- 2026-12-22 Research: vault `CR-0W/Research/usage-system-pass.md`. `bashOutputMaxChars` overrides `BASH_MAX_OUTPUT_LENGTH`. rtk saves 3.6% on file reads because it rewrites `cat` with no filter: try its structural preview for whole-file reads. If the cap is not enough, test one symbol-reading tool (Serena or a code intelligence plugin) on a paired task.
 - 2026-12-22: figures in the request.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-

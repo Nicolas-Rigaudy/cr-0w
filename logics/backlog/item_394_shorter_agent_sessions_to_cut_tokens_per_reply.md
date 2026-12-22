@@ -8,7 +8,7 @@
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
-> Indicators reviewed: 2026-12-22 15:11:34
+> Indicators reviewed: 2026-12-22 15:18:12
 
 # AI Context
 - Summary: Lower the average context read per reply (84k on 2026-12-08) by keeping agent sessions shorter. 93% of Opus spend happens at 50-150k context; session start size is already small.
@@ -53,6 +53,7 @@
 - Rationale: Recurring cost; the owner chose per-reply tracking on 2026-12-08.
 
 # Notes
+- 2026-12-22 cause found: the summary fires about 33k under the window (150k gives a median of 118k), and the account variable overrides the repo setting of 200000. Modelled best window: 200k to 250k at today's growth, about 200k once outputs are capped. Research: vault `CR-0W/Research/usage-system-pass.md`. Applying 200k waits on the owner.
 - 2026-12-22: last step of `req_092_usage_system_pass_sessions_fill_and_reload_too_fast`. Once items 504 and 505 are live, compare the 150k window with a larger one on the same work: tokens written, tokens re-read, calls per summary. Raising it cuts reloads and makes each call re-read more. This replaces the open pick a, b or c. Summaries fire at about 118k although the setting says 150k: find out why first.
 - 2026-12-08 baseline: 7 days 907.6M context read, $524, 10790 turns, 84k per turn; run start median 31k, hub start median 44k.
 - 2026-12-15 re-read (7 days): $450, 10191 turns, 78k per turn. Opus 50-100k 63% and 100-150k 22% of spend; 0 turns past 150k.
