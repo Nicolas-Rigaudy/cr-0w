@@ -916,6 +916,16 @@ def live_sessions():
 
 CLAUDE_MODEL_IDS = {"opus": "claude-opus-5-6", "sonnet": "claude-sonnet-5-6", "haiku": "claude-haiku-5-5",
                     "fable": "claude-fable-5-2"}
+# List prices (USD per million tokens) of models cdx's own table may lack. Runs carry them in PRICES_ENV:
+# cdx stops a budgeted run whose model it cannot price (budget_unverifiable).
+# Haiku 5.5: the rate for prompts up to 100K tokens; longer prompts list at 5x and are not split out.
+PRICES_ENV = "CDX_TOKEN_PRICES"
+EXTRA_PRICES = {
+    "claude-opus-5-6": {"input": 4.0, "output": 20.0, "cache_read": 0.20},
+    "claude-sonnet-5-6": {"input": 2.0, "output": 10.0, "cache_read": 0.10},
+    "claude-fable-5-2": {"input": 8.0, "output": 40.0, "cache_read": 0.20},
+    "claude-haiku-5-5": {"input": 0.10, "output": 0.50, "cache_read": 0.01},
+}
 # kind: default model, effort, budget in USD, wall-clock cap in minutes. Env CROW_<KIND>_BUDGET / _TIMEOUT_MIN override.
 RUN_KINDS = {
     "task": {"model": "opus", "power": "medium", "budget": 25.0, "timeout_min": 120, "isolate": "rw", "call_cap": 60},
@@ -1131,7 +1141,7 @@ MCP_SERVERS = {}
 
 def sandbox_env(env, kind):
     """env without credential variables (except the kind's RUN_KEEP_ENV), and the names it dropped."""
-    keep = set(RUN_KEEP_ENV.get(kind, ()))
+    keep = {PRICES_ENV, *RUN_KEEP_ENV.get(kind, ())}  # a price table, "TOKEN" in its name only
     dropped = sorted(n for n in env if CREDENTIAL_ENV.search(n.upper()) and n not in keep)
     return {n: v for n, v in env.items() if n not in dropped}, dropped
 
@@ -1172,7 +1182,10 @@ def run_flags(kind, provider="claude", model=None, power=None, continue_run=None
         if len(extra) > CDX_EXTRA_ARGS_MAX:
             raise ValueError(f"sandbox args for {kind} exceed cdx's {CDX_EXTRA_ARGS_MAX}-character --extra-args cap")
         args += ["--extra-args", extra]
-    env_out = dict(HEADLESS_ENV) if provider == "claude" else {}
+    env_out = {}
+    if provider == "claude":  # no spaces in the JSON: bin/crow splits these pairs on whitespace
+        prices = env.get(PRICES_ENV) or json.dumps(EXTRA_PRICES, separators=(",", ":"))
+        env_out = {**HEADLESS_ENV, PRICES_ENV: prices}
     return args, ({**env_out, SHARED_ENV: "1"} if shared else env_out)
 
 

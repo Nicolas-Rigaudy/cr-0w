@@ -1,6 +1,7 @@
 """Headless run flags (req_017 levers 3, 4, 7, 16) and the budget / stuck run states."""
 import importlib.machinery
 import importlib.util
+import json
 import os
 import subprocess
 import sys
@@ -32,7 +33,8 @@ def test_every_kind_pins_model_id_effort_budget_timeout():
         assert float(opt(args, "--budget")) > 0
         assert int(opt(args, "--timeout-seconds")) > 0
         shared = {crow_lib.SHARED_ENV: "1"} if crow_lib.shared_checkout(kind) else {}  # item_431: rituals share the checkout
-        assert env == {**crow_lib.HEADLESS_ENV, **shared}
+        prices = {crow_lib.PRICES_ENV: env[crow_lib.PRICES_ENV]}
+        assert env == {**crow_lib.HEADLESS_ENV, **prices, **shared}
 
 
 def test_alias_maps_to_exact_id():
@@ -128,3 +130,15 @@ def test_stop_refuses_an_empty_id_and_records_the_stopped_run(monkeypatch, tmp_p
     cr.stop("abc")
     p.wait(timeout=5)
     assert cr.run_state({"run_id": "abc123", "exit_code": -15}) == "stopped"
+
+
+def test_every_default_model_carries_a_price_to_cdx():
+    """cdx stops a budgeted run on a model it cannot price: each run names the price of every default model."""
+    for kind in crow_lib.RUN_KINDS:
+        _, env = crow_lib.run_flags(kind, "claude", env={})
+        kept = crow_lib.run_env(env, kind)[crow_lib.PRICES_ENV]
+        assert " " not in kept
+        prices = json.loads(kept)
+        for model in crow_lib.CLAUDE_MODEL_IDS.values():
+            assert prices[model]["input"] > 0 and prices[model]["output"] > 0
+    assert crow_lib.PRICES_ENV not in crow_lib.run_flags("task", "codex", model="gpt-5.5", env={})[1]
