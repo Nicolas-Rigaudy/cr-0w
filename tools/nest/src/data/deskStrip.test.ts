@@ -11,10 +11,10 @@ const lane = (x: Partial<OpsLane> = {}): OpsLane => ({
   active_s: 0, wait_s: 0, cost_usd: 1.4, tokens: 0, commits: 0, runs: 1,
   spans: [
     { state: 'working', start: '2026-11-09T14:00:00Z', end: '2026-11-09T14:30:00Z' },
-    { state: 'waiting', start: '2026-11-09T14:30:00Z', end: '2026-11-09T15:00:00Z' },
+    { state: 'waiting', start: '2026-11-09T14:30:00Z', end: '2026-11-09T15:00:00Z', ask: true },
     { state: 'working', start: '2026-11-09T15:00:00Z', end: '2026-11-09T15:20:00Z' },
-    { state: 'waiting', start: '2026-11-09T15:30:00Z', end: '2026-11-09T15:45:00Z' },
-    { state: 'waiting', start: '2026-11-09T15:45:00Z', end: '2026-11-09T16:00:00Z' },
+    { state: 'waiting', start: '2026-11-09T15:30:00Z', end: '2026-11-09T15:45:00Z', ask: true },
+    { state: 'waiting', start: '2026-11-09T15:45:00Z', end: '2026-11-09T16:00:00Z', ask: true },
   ], ...x,
 })
 
@@ -33,6 +33,10 @@ describe('activity strip (item_503)', () => {
     const s = stripOf(agent(), lane(), now)!
     expect(s.asks).toEqual([{ at: 0.25, start: '2026-11-09T14:30:00Z', open: false }, { at: 0.75, start: '2026-11-09T15:30:00Z', open: true }])
     expect(stripOf(agent({ state: 'working' }), lane(), now)!.asks.some((x) => x.open)).toBe(false)
+  })
+  it('marks no ask on an idle session', () => {
+    const idle = lane({ spans: lane().spans.map((x) => ({ ...x, ask: undefined })) })
+    expect(stripOf(agent({ state_reason: 'idle_prompt' }), idle, now)!.asks).toEqual([])
   })
   it('falls back to equal bars from the working spans on an older core', () => {
     expect(stripOf(agent(), lane(), now)!.bars.map((b) => b.h)).toEqual([1, 1, 1, 1, 1])

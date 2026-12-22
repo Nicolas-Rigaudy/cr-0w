@@ -39,16 +39,16 @@ export function stripOf(a: Agent, lane: OpsLane, now: Date): Strip | undefined {
   const seen = buckets.filter((b) => b.t + BUCKET > from && b.t <= end)
   const top = Math.max(1, ...seen.map((b) => b.tokens ?? 1))
   const bars = seen.map((b) => ({ at: at(b.t), h: (b.tokens ?? 1) / top, start: new Date(b.t).toISOString(), tokens: b.tokens }))
-  // Waiting spans that touch are one ask.
+  // Asks that touch are one. An idle session waits too, but asked nothing.
   const asks: (StripAsk & { end: number })[] = []
   for (const s of lane.spans) {
-    if (s.state !== 'waiting') continue
+    if (!s.ask) continue
     const t = Date.parse(s.start), e = Date.parse(s.end), prev = asks[asks.length - 1]
     if (prev && t - prev.end < MIN) prev.end = e
     else asks.push({ at: at(t), start: s.start, open: false, end: e })
   }
   const last = asks[asks.length - 1]
-  if (last && a.state === 'waiting' && lane.spans[lane.spans.length - 1]?.state === 'waiting') last.open = true
+  if (last && a.state === 'waiting' && lane.spans[lane.spans.length - 1]?.ask) last.open = true
   return {
     minutes: Math.round(size / MIN), bars,
     asks: asks.filter((x) => Date.parse(x.start) >= from).map(({ at, start, open }) => ({ at, start, open })),

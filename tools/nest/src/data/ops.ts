@@ -2,7 +2,8 @@
 import { DASH, fmt } from '../format'
 
 export type SpanState = 'working' | 'idle' | 'waiting' | 'stuck' | 'failed' | 'done'
-export interface OpsSpan { state: SpanState; start: string; end: string }
+// ask: a waiting span the owner was asked in, not a finished turn left at the prompt (item_503).
+export interface OpsSpan { state: SpanState; start: string; end: string; ask?: boolean }
 export interface OpsLane {
   id: string
   day: string
