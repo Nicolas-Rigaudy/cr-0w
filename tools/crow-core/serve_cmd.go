@@ -587,7 +587,7 @@ func install(cfg config.Config, stdout io.Writer) error {
 	if err := systemctl(stdout, "enable", "--now", unitName); err != nil {
 		return err
 	}
-	if err := restartCore(cfg, false, stdout); err != nil {
+	if err := installRestart(restartCore(cfg, false, stdout), stdout); err != nil {
 		return err
 	}
 	_, port, err := net.SplitHostPort(cfg.Serve.Listen)

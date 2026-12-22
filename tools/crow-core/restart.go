@@ -213,6 +213,18 @@ func (r *restarter) lift() {
 	}
 }
 
+// errOlderCore refuses to cut the work of a core that cannot name it.
+var errOlderCore = errors.New("the running core is older than this command and cannot wait for its work: check that no turn or landing runs, then `crow core restart now`")
+
+// installRestart lets an install go on past a core it may not restart: the hint is printed.
+func installRestart(err error, stdout io.Writer) error {
+	if errors.Is(err, errOlderCore) {
+		fmt.Fprintln(stdout, "not restarted:", err)
+		return nil
+	}
+	return err
+}
+
 // restartCore asks the running core to restart and says what it waits for or cuts. A core that is
 // down is started by systemd directly.
 func restartCore(cfg config.Config, now bool, stdout io.Writer) error {
@@ -263,7 +275,7 @@ func restartWith(h *http.Client, now bool, stdout io.Writer, direct func() error
 		fmt.Fprintln(stdout, "the running core is older than this command and cannot name its work: restart now may cut a turn or a landing")
 		return direct()
 	case code == http.StatusNotFound:
-		return errors.New("the running core is older than this command and cannot wait for its work: check that no turn or landing runs, then `crow core restart now`")
+		return errOlderCore
 	case err != nil:
 		return err
 	}

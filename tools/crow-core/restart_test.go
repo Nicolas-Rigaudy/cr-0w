@@ -365,6 +365,13 @@ func TestRestartCommand(t *testing.T) {
 	if _, direct, err = restartCLI(t, old, false); err == nil || direct {
 		t.Fatalf("an older core is not cut silently: %v %v", direct, err)
 	}
+	var b bytes.Buffer
+	if err := installRestart(err, &b); err != nil || !strings.Contains(b.String(), "`crow core restart now`") {
+		t.Fatalf("an install goes on past an older core: %q %v", b.String(), err)
+	}
+	if err := installRestart(errors.New("no systemd"), &b); err == nil {
+		t.Fatal("an install hides a failed restart")
+	}
 	if out, direct, err = restartCLI(t, old, true); err != nil || !direct || !strings.Contains(out, "cannot name its work") {
 		t.Fatalf("older core, now: %q %v %v", out, direct, err)
 	}
