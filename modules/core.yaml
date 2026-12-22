@@ -29,6 +29,7 @@ scripts:
   - crow-hub-guard
   - crow-isolation-probe
   - crow_inflight.py
+  - crow_gate.py
   - crow_lib.py
   - crow-log
   - crow-memory

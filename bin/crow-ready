@@ -3,6 +3,9 @@
 
   crow-ready json [--limit N] [--per-project N]
       {"schema", "total", "items": [{project, ref, title, path, progress, modified}]}
+  crow-ready json --gate ...
+      adds held (reasons) and order (why) to each Logics item and sorts by roadmap, then request
+      backlog order (crow_gate, item_498). Autopilot reads this.
 
 Newest first (file mtime), at most --per-project items of one project (default 2) and
 --limit items in all (default 30); `total` counts them all. Nest trims the list further per scope.
@@ -20,6 +23,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import crow_gate  # noqa: E402
 import crow_lib  # noqa: E402
 import crow_sprint  # noqa: E402
 
@@ -94,10 +98,13 @@ def main():
     j = sub.add_parser("json")
     j.add_argument("--limit", type=int, default=30)
     j.add_argument("--per-project", type=int, default=2)
+    j.add_argument("--gate", action="store_true", help="hold reasons and roadmap order (crow_gate)")
     a = ap.parse_args()
     projects = crow_lib.registry().get("projects") or []
     items, skipped = ready(projects)
     items = with_sprint(items, skipped, projects, crow_sprint.tickets())
+    if a.gate:
+        items = crow_gate.gate(items, {p["name"]: p["path"] for p in projects if p.get("name") and p.get("path")})
     out = {"schema": 1, "total": len(items), "items": capped(items, a.per_project)[:max(a.limit, 0)]}
     if skipped:
         out["skipped"] = skipped

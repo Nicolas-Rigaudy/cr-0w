@@ -15,11 +15,15 @@ import (
 	"crow-core/internal/autopilot"
 )
 
-const autopilotUsage = "usage: crow-core autopilot [list|on <project>|off <project>] [--json]"
+const autopilotUsage = "usage: crow-core autopilot [list|on <project>|off <project>|plan <project> [--json]]"
 
 // autopilotCmd lists or switches the per-project autopilot flags (item_445). Off is the default.
-func autopilotCmd(home string, args []string, stdout io.Writer) error {
+// plan prints what would start next and why each other Ready item waits; it starts nothing.
+func autopilotCmd(home, engine string, args []string, stdout io.Writer) error {
 	st := autopilot.NewStore(home)
+	if len(args) > 0 && args[0] == "plan" {
+		return autopilotPlan(st, autopilotDeps(home, engine, nil), args[1:], stdout)
+	}
 	if len(args) == 0 || args[0] == "list" {
 		on, err := st.On()
 		if err != nil {
@@ -42,30 +46,63 @@ func autopilotCmd(home string, args []string, stdout io.Writer) error {
 	return nil
 }
 
-// notesOf is the text under the "# Notes" heading of a backlog item.
-func notesOf(path string) string {
-	b, err := os.ReadFile(path)
+// autopilotPlan prints autopilot.PlanFor for one project (item_498).
+func autopilotPlan(st autopilot.Store, d autopilot.Deps, args []string, stdout io.Writer) error {
+	var project string
+	asJSON := false
+	for _, a := range args {
+		switch {
+		case a == "--json":
+			asJSON = true
+		case project == "" && !strings.HasPrefix(a, "-"):
+			project = a
+		default:
+			return errors.New(autopilotUsage)
+		}
+	}
+	if project == "" {
+		return errors.New(autopilotUsage)
+	}
+	p, err := autopilot.PlanFor(st, d, project)
 	if err != nil {
-		return ""
+		return err
 	}
-	_, after, ok := strings.Cut(string(b), "\n# Notes")
-	if !ok {
-		return ""
+	if asJSON {
+		return json.NewEncoder(stdout).Encode(p)
 	}
-	return after
+	state := "off"
+	if p.On {
+		state = "on"
+	}
+	fmt.Fprintf(stdout, "autopilot %s for %s (plan only, nothing started)\n", state, project)
+	if p.Next != nil {
+		order := p.Next.Order
+		if order == "" {
+			order = "first Ready item"
+		}
+		fmt.Fprintf(stdout, "next: %s (%s), worktree %s\n", p.Next.Ref, order, autopilot.Worktree(p.Next.Ref))
+	} else {
+		fmt.Fprintln(stdout, "next: nothing startable")
+	}
+	for _, h := range p.Held {
+		fmt.Fprintf(stdout, "held %s: %s\n", h.Ref, strings.Join(h.Reasons, "; "))
+	}
+	return nil
 }
 
-// autopilotDeps wires one tick to crow-ready (the Ready items) and crow-runs dispatch (the
-// start: it picks the account and joins the launch queue). slots reads the dispatch section.
+// autopilotDeps wires one tick to crow-ready --gate (the Ready items in gate order, with hold
+// reasons) and crow-runs dispatch (the start in its own worktree: it picks the account and
+// joins the launch queue). slots reads the dispatch section.
 func autopilotDeps(home, engine string, slots func() (int, int, error)) autopilot.Deps {
 	ready := func() ([]autopilot.Item, error) {
-		out, err := exec.Command(filepath.Join(engine, "bin", "crow-ready"), "json", "--per-project", "50", "--limit", "500").Output()
+		out, err := exec.Command(filepath.Join(engine, "bin", "crow-ready"), "json", "--gate", "--per-project", "500", "--limit", "5000").Output()
 		if err != nil {
 			return nil, err
 		}
 		var r struct {
 			Items []struct {
-				Kind, Project, Ref, Title, Path string
+				Kind, Project, Ref, Title, Path, Order string
+				Held                                   []string
 			} `json:"items"`
 		}
 		if err := json.Unmarshal(out, &r); err != nil {
@@ -76,14 +113,15 @@ func autopilotDeps(home, engine string, slots func() (int, int, error)) autopilo
 			if i.Kind == "ticket" || i.Path == "" {
 				continue
 			}
-			items = append(items, autopilot.Item{Project: i.Project, Ref: i.Ref, Title: i.Title, Path: i.Path})
+			items = append(items, autopilot.Item{Project: i.Project, Ref: i.Ref, Title: i.Title, Path: i.Path,
+				Held: i.Held, Order: i.Order})
 		}
 		return items, nil
 	}
-	dispatch := func(project, label, prompt, logics string) (autopilot.Result, error) {
-		return crowRunsDispatch(engine, project, label, prompt, "--logics", logics)
+	dispatch := func(project, label, prompt, logics, worktree string) (autopilot.Result, error) {
+		return crowRunsDispatch(engine, project, label, prompt, "--logics", logics, "--worktree", worktree)
 	}
-	return autopilot.Deps{Ready: ready, Slots: slots, Dispatch: dispatch, Notes: notesOf, Home: home, Now: time.Now}
+	return autopilot.Deps{Ready: ready, Slots: slots, Dispatch: dispatch, Home: home, Now: time.Now}
 }
 
 // autopilotRun runs the autopilot tick once per core tick. A run still going skips the next.

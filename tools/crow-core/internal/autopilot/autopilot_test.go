@@ -7,10 +7,13 @@ import (
 	"time"
 )
 
+var worktrees, prompts []string
+
 func fixture(t *testing.T) (Store, *[]string, Deps) {
 	t.Helper()
 	st := NewStore(t.TempDir())
 	var started []string
+	worktrees, prompts = nil, nil
 	d := Deps{
 		Ready: func() ([]Item, error) {
 			return []Item{
@@ -20,13 +23,14 @@ func fixture(t *testing.T) (Store, *[]string, Deps) {
 			}, nil
 		},
 		Slots: func() (int, int, error) { return 0, 2, nil },
-		Dispatch: func(project, label, prompt, logics string) (Result, error) {
+		Dispatch: func(project, label, prompt, logics, worktree string) (Result, error) {
 			started = append(started, project+"/"+logics)
+			worktrees = append(worktrees, worktree)
+			prompts = append(prompts, prompt)
 			return Result{RunID: "run-" + logics, Account: "acct-a"}, nil
 		},
-		Notes: func(string) string { return "" },
-		Home:  "/crow/home",
-		Now:   func() time.Time { return time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC) },
+		Home: "/crow/home",
+		Now:  func() time.Time { return time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC) },
 	}
 	return st, &started, d
 }
@@ -93,30 +97,90 @@ func TestNeedsAFreeSlot(t *testing.T) {
 	}
 }
 
-func TestSkipsSkippedAndBlockedNotes(t *testing.T) {
+func TestHeldItemNeverStarts(t *testing.T) { // item_498 AC1, AC2
 	st, started, d := fixture(t)
 	_ = st.Set("alpha", true)
-	d.Notes = func(p string) string {
-		if p == "/a/1.md" {
-			return "- 2026-12-15 Lane A run: skipped, needs a pick"
+	d.Ready = func() ([]Item, error) {
+		return []Item{
+			{Project: "alpha", Ref: "item_1", Path: "/a/1.md", Held: []string{"needs item_0: Ready on main"}},
+			{Project: "alpha", Ref: "item_2", Path: "/a/2.md", Held: []string{"owner gate"}},
+			{Project: "alpha", Ref: "item_3", Path: "/a/3.md"},
+		}, nil
+	}
+	for n := 0; n < 3; n++ {
+		if _, err := Tick(st, d); err != nil {
+			t.Fatal(err)
 		}
-		return "- Dependencies: none"
 	}
-	if _, err := Tick(st, d); err != nil {
-		t.Fatal(err)
-	}
-	if got := strings.Join(*started, ","); got != "alpha/item_2" {
+	if got := strings.Join(*started, ","); got != "alpha/item_3" {
 		t.Fatalf("started %q", got)
 	}
-	if !Held("Blocked on x") || Held("unblocking later") {
-		t.Fatal("Held matches whole words skipped or blocked")
+	p, err := PlanFor(st, d, "alpha")
+	if err != nil || p.Next != nil || len(p.Held) != 3 {
+		t.Fatalf("plan %+v err %v", p, err)
+	}
+	if p.Held[0].Reasons[0] != "needs item_0: Ready on main" || p.Held[1].Reasons[0] != "owner gate" {
+		t.Fatalf("held %+v", p.Held)
+	}
+}
+
+func TestFollowsGateOrder(t *testing.T) { // item_498 AC3: crow-ready --gate sorts, Tick keeps it
+	st, started, d := fixture(t)
+	_ = st.Set("alpha", true)
+	d.Ready = func() ([]Item, error) {
+		return []Item{
+			{Project: "alpha", Ref: "item_9", Order: "roadmap 1"},
+			{Project: "alpha", Ref: "item_4", Order: "req_1 backlog 1"},
+		}, nil
+	}
+	rep, _ := Tick(st, d)
+	if got := strings.Join(*started, ","); got != "alpha/item_9" || !strings.Contains(rep.Started[0].Reason, "roadmap 1") {
+		t.Fatalf("started %q reason %+v", got, rep.Started)
+	}
+}
+
+func TestEachRunGetsItsOwnWorktree(t *testing.T) { // item_498 AC4
+	st, started, d := fixture(t)
+	_ = st.Set("alpha", true)
+	d.Ready = func() ([]Item, error) {
+		return []Item{
+			{Project: "alpha", Ref: "item_491_dispatch_kinds", Path: "/a/491.md"},
+			{Project: "alpha", Ref: "item_492_research", Path: "/a/492.md"},
+		}, nil
+	}
+	_, _ = Tick(st, d)
+	_, _ = Tick(st, d)
+	if len(*started) != 2 || len(worktrees) != 2 || worktrees[0] == worktrees[1] {
+		t.Fatalf("started %v worktrees %v", *started, worktrees)
+	}
+	if worktrees[0] != "item-491-autopilot" || worktrees[1] != "item-492-autopilot" {
+		t.Fatalf("worktrees %v", worktrees)
+	}
+	for _, want := range []string{"/crow/home/local/owner-prefs.md", "acceptance criteria", "item-491-autopilot"} {
+		if !strings.Contains(prompts[0], want) {
+			t.Fatalf("prompt lacks %q:\n%s", want, prompts[0])
+		}
+	}
+}
+
+func TestPlanStartsNothing(t *testing.T) {
+	st, started, d := fixture(t)
+	p, err := PlanFor(st, d, "alpha")
+	if err != nil || p.On || p.Next == nil || p.Next.Ref != "item_1" || len(*started) != 0 {
+		t.Fatalf("plan %+v err %v started %v", p, err, *started)
+	}
+	if len(p.Held) != 1 || p.Held[0].Reasons[0] != "after item_1" {
+		t.Fatalf("held %+v", p.Held)
+	}
+	if dec, _ := st.Recent(5); len(dec) != 0 {
+		t.Fatalf("plan recorded %+v", dec)
 	}
 }
 
 func TestRefusedDispatchRecordsNothing(t *testing.T) {
 	st, _, d := fixture(t)
 	_ = st.Set("alpha", true)
-	d.Dispatch = func(_, _, _, _ string) (Result, error) { return Result{}, errors.New("no allowed account") }
+	d.Dispatch = func(_, _, _, _, _ string) (Result, error) { return Result{}, errors.New("no allowed account") }
 	rep, err := Tick(st, d)
 	if err != nil || len(rep.Started) != 0 || len(rep.Skipped) != 1 {
 		t.Fatalf("rep %+v err %v", rep, err)
