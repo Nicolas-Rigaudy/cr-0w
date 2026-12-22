@@ -70,7 +70,7 @@ export interface WorkLand {
   cwd?: string
   // The run's own commits off main or off the remote.
   count: number
-  // Every commit the landing puts on the remote main, other unpushed commits of main included.
+  // Every commit the landing puts on the remote main, later commits of the branch and unpushed ones of main included.
   commits?: string[]
   // Unset: ready to land. landing: the core is landing it now. stopped: it stopped at step.
   state?: 'landing' | 'stopped'

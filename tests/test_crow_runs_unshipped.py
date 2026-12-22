@@ -197,7 +197,7 @@ def ended_run(cwd, monkeypatch, n):
 def test_run_rebased_after_its_end_still_has_its_commits_to_land(repo, monkeypatch):
     git(repo, "checkout", "-q", "-b", "item-5")
     start, before, ended = ended_run(repo, monkeypatch, 2)
-    assert cr.run_commits(str(repo), start, ended) == (start, before)
+    assert cr.run_commits(str(repo), start, ended, "item-5") == (start, before)
     git(repo, "checkout", "-q", "main")
     commit(repo, "main-moves")
     git(repo, "push", "-q", "origin", "main")
@@ -206,12 +206,12 @@ def test_run_rebased_after_its_end_still_has_its_commits_to_land(repo, monkeypat
     git(repo, "rebase", "-q", "main")
     commit(repo, "later-work")
     assert cr.commits_since(str(repo), start, ended) == []  # what refused it with "nothing to land"
-    base, commits = cr.run_commits(str(repo), start, ended)
+    base, commits = cr.run_commits(str(repo), start, ended, "item-5")
     assert [c.split(" ", 1)[1] for c in commits] == ["run1", "run0"]
     assert base == git(repo, "rev-parse", "main")
     s = cr.unshipped(str(repo), base, commits)
     assert s["unlanded"] == 2 and s["unpushed"] == 2 and s["branch"] == "item-5"
-    assert [line.split(" ", 1)[1] for line in s["to_land"]] == ["run1", "run0", "main-unpushed"]
+    assert [line.split(" ", 1)[1] for line in s["to_land"]] == ["later-work", "run1", "run0", "main-unpushed"]
 
 
 def test_rebased_run_that_landed_has_nothing_left(repo, monkeypatch):
@@ -225,7 +225,7 @@ def test_rebased_run_that_landed_has_nothing_left(repo, monkeypatch):
     git(repo, "merge", "-q", "--ff-only", "item-6")
     git(repo, "push", "-q", "origin", "main")
     git(repo, "checkout", "-q", "item-6")
-    base, commits = cr.run_commits(str(repo), start, ended)
+    base, commits = cr.run_commits(str(repo), start, ended, "item-6")
     s = cr.unshipped(str(repo), base, commits)
     assert len(commits) == 1 and s["unlanded"] == 0 and s["unpushed"] == 0
 
@@ -234,4 +234,40 @@ def test_commits_after_an_untouched_run_stay_out(repo, monkeypatch):
     git(repo, "checkout", "-q", "-b", "item-7")
     start, before, ended = ended_run(repo, monkeypatch, 1)
     commit(repo, "later-work")
-    assert cr.run_commits(str(repo), start, ended) == (start, before)
+    assert cr.run_commits(str(repo), start, ended, "item-7") == (start, before)
+
+
+def test_a_rebased_branch_gives_nothing_to_a_run_of_another_branch(repo, monkeypatch):
+    """The worktree moved to another branch, rebased since: its commits are not the run's."""
+    git(repo, "checkout", "-q", "-b", "item-8")
+    start, _, ended = ended_run(repo, monkeypatch, 1)
+    git(repo, "checkout", "-q", "main")
+    commit(repo, "main-moves")
+    git(repo, "checkout", "-q", "item-8")
+    git(repo, "rebase", "-q", "main")
+    assert len(cr.run_commits(str(repo), start, ended, "item-8")[1]) == 1
+    for other in ("mission/other", "", None):  # a record without a branch cannot tell
+        assert cr.run_commits(str(repo), start, ended, other) == (start, [])
+
+
+def test_a_commit_of_the_same_second_is_not_the_runs(repo, monkeypatch):
+    git(repo, "checkout", "-q", "-b", "item-9")
+    start, _, ended = ended_run(repo, monkeypatch, 1)
+    at = git(repo, "log", "-1", "--format=%aI")
+    git(repo, "checkout", "-q", "main")
+    (repo / "twin").write_text("twin\n")
+    git(repo, "add", ".")
+    git(repo, "commit", "-qm", "same-second", "--date", at)
+    git(repo, "checkout", "-q", "item-9")
+    git(repo, "rebase", "-q", "main")
+    base, commits = cr.run_commits(str(repo), start, ended, "item-9")
+    assert [c.split(" ", 1)[1] for c in commits] == ["run0"]
+    assert base == git(repo, "rev-parse", "main")
+
+
+def test_to_land_is_not_cut(repo):
+    git(repo, "checkout", "-q", "-b", "item-10")
+    start, commits = run_on(repo, 1)
+    for i in range(55):
+        git(repo, "commit", "-q", "--allow-empty", "-m", f"later{i}")
+    assert len(cr.unshipped(str(repo), start, commits)["to_land"]) == 56

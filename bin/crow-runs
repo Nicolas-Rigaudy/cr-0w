@@ -1482,19 +1482,23 @@ def commits_since(cwd, sha, until=None):
     return sh("git", "log", "--oneline", *extra, f"{sha}..HEAD", cwd=cwd).splitlines()
 
 
-def run_commits(cwd, sha, until):
+def run_commits(cwd, sha, until, branch):
     """(start, commits) of a run that ended at until. A rebase after the end gives its commits new shas
-    and dates, on a base that may be past sha: they are found again by author and author date, which a
-    rebase keeps, and start is the parent of the first one (item_543)."""
+    and dates, on a base that may be past sha: they are found again by author, author date and subject,
+    which a rebase keeps, and start is the parent of the first one (item_543). Only on the run's own branch:
+    the reflog of another one names other work."""
     commits = commits_since(cwd, sha, until)
-    if not until or not sha or not os.path.isdir(cwd or ""):
+    if not until or not sha or not branch or not os.path.isdir(cwd or ""):
+        return sha, commits
+    if sh("git", "branch", "--show-current", cwd=cwd) != branch:
         return sha, commits
     old = sh("git", "rev-parse", "--verify", "-q", f"@{{{until}}}", cwd=cwd)  # the branch tip at the end, from its reflog
     if not old or not sh("git", "rev-list", "-1", old, "--not", "HEAD", cwd=cwd):
         return sha, commits
-    own = set(sh("git", "log", "--format=%at %ae", f"{sha}..{old}", cwd=cwd).splitlines())
-    moved = [line.split("\t", 1) for line in sh("git", "log", "--format=%at %ae%x09%h %s", f"{sha}..HEAD", cwd=cwd).splitlines()]
-    moved = [c for key, c in moved if key in own]
+    fmt = "--format=%h%x09%at %ae%x09%s"
+    own = {line.split("\t", 1)[1] for line in sh("git", "log", fmt, f"{sha}..{old}", cwd=cwd).splitlines()}
+    now = [line.split("\t", 1) for line in sh("git", "log", fmt, f"{sha}..HEAD", cwd=cwd).splitlines()]
+    moved = [f"{h} {key.split(chr(9), 1)[1]}" for h, key in now if key in own]
     if not moved:
         return sha, commits
     return sh("git", "rev-parse", "--verify", "-q", f"{moved[-1].split()[0]}^", cwd=cwd) or sha, moved
@@ -1524,8 +1528,8 @@ def unshipped(cwd, start_sha, commits):
     unpushed: commits on no remote ref, by sha or by patch on the upstream or the remote main, so a branch
     that reached origin through main counts as pushed. A repo without any remote has nothing to push. unlanded: commits on a branch other than main that main lacks.
     to_push: every commit a push of the branch would send, other work's commits included.
-    to_land: every commit a landing would put on the remote main (item_499): the run's own and the
-    unpushed commits of local main."""
+    to_land: every commit a landing would put on the remote main (item_499), up to HEAD: the run's own,
+    later ones on the branch and the unpushed commits of local main."""
     if all(crow_lib.RUN_RECORD.fullmatch(c.partition(" ")[2]) for c in commits) or not os.path.isdir(cwd or ""):
         return None
     tip = commits[0].split()[0]
@@ -1552,9 +1556,9 @@ def unshipped(cwd, start_sha, commits):
     if main and (out["unpushed"] or out["unlanded"]):
         remote_main = f"{out['remote']}/{main}" if out["remote"] else ""
         if remote_main and sh("git", "rev-parse", "--verify", "-q", remote_main, cwd=cwd):
-            out["to_land"] = sh("git", "log", "--oneline", "--topo-order", tip, main, "--not", remote_main, cwd=cwd).splitlines()[:50]
+            out["to_land"] = sh("git", "log", "--oneline", "--topo-order", "HEAD", main, "--not", remote_main, cwd=cwd).splitlines()
         else:
-            out["to_land"] = sh("git", "log", "--oneline", f"{main}..{tip}", cwd=cwd).splitlines()[:50]
+            out["to_land"] = sh("git", "log", "--oneline", f"{main}..HEAD", cwd=cwd).splitlines()
     return out
 
 
@@ -1725,7 +1729,7 @@ def collect(since="today", include_unledgered=False):
             st = run_state(r)
         else:
             st = "lost"
-        start, commits = run_commits(rec["cwd"], rec.get("start_sha"), r.get("ended_at") if r else None)
+        start, commits = run_commits(rec["cwd"], rec.get("start_sha"), r.get("ended_at") if r else None, rec.get("branch"))
         past.append({
             "run_id": rec["run_id"], "project": rec["project"], "label": rec["label"], "status": st,
             "duration_s": int(r["duration_seconds"]) if r and r.get("duration_seconds") else None,
