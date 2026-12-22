@@ -10,6 +10,25 @@
   "want": []
  },
  {
+  "name": "neutral side line from 2px",
+  "html": "<div style=\"width:300px;height:60px;background:var(--panel);border-left:2px solid var(--fg)\">card</div>",
+  "want": [
+   "SIDE-LINE"
+  ]
+ },
+ {
+  "name": "neutral side line as a shadow",
+  "html": "<div style=\"width:300px;height:60px;background:var(--panel);box-shadow:inset 4px 0 0 var(--fg)\">card</div>",
+  "want": [
+   "SIDE-LINE"
+  ]
+ },
+ {
+  "name": "neutral outline of 2px",
+  "html": "<div style=\"width:300px;height:60px;background:var(--panel);border:2px solid var(--line)\">card</div>",
+  "want": []
+ },
+ {
   "name": "full outline in a state colour",
   "html": "<div style=\"width:300px;height:60px;background:var(--panel);border:1px solid var(--c-n)\">card</div>",
   "want": []

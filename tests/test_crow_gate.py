@@ -89,10 +89,10 @@ def test_order_roadmap_then_request_then_input(tmp_path):  # AC3
     items = [doc("item_001_a"), doc("item_002_b"), doc("item_005_e", "req_009"), doc("item_003_c"),
              doc("item_006_f", "req_002_two"), doc("item_004_d")]
     out = crow_gate.gate(items, {"p": str(root)}, unlanded=lambda _r: [])
-    assert [i["ref"][:8] for i in out] == ["item_004", "item_006", "item_003", "item_001", "item_002", "item_005"]
+    assert [i["ref"][:8] for i in out] == ["item_004", "item_006", "item_003", "item_005", "item_001", "item_002"]
     assert out[0]["order"] == "roadmap 1"
     assert out[2]["order"] == "roadmap 3 via req_001, req_001 backlog 1"
-    assert out[-1]["order"] == "no roadmap or request order"
+    assert out[3]["order"] == "no roadmap or request order"  # before parked work
     assert all(i["held"] == [] for i in out)
 
 

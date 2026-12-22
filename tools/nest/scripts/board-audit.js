@@ -77,6 +77,8 @@
   const COLOR = /(?:rgba?|color|oklab|oklch|hsla?|lab|lch)\([^()]*\)|#[0-9a-f]{3,8}\b/gi
   const chroma = ([r, gg, b]) => Math.max(r, gg, b) - Math.min(r, gg, b)
   const coloured = (c) => { const v = rgba(c); return v[3] > 25 && chroma(v) > 40 }
+  // a side line shows in a state colour at any width, in a neutral from 2px (owner, 22/12): 1px is a divider
+  const lined = (c, w) => coloured(c) || (w >= 2 && rgba(c)[3] > 25)
   const hex = (c) => '#' + rgba(c).slice(0, 3).map((v) => v.toString(16).padStart(2, '0')).join('')
 
   // Theme tokens, resolved on a probe element.
@@ -129,28 +131,28 @@
       const w = pseudo ? px(s.width) : r.width, h = pseudo ? px(s.height) : r.height
       const painted = e.tagName !== 'svg' && e.tagName !== 'CANVAS'
 
-      // 1. side line: one coloured vertical edge on a box, however it is drawn
+      // 1. side line: one vertical edge on a box, however it is drawn
       const bl = px(s.borderLeftWidth), br = px(s.borderRightWidth)
       for (const [side, a, b, c] of [['left', bl, br, s.borderLeftColor], ['right', br, bl, s.borderRightColor]]) {
         const other = side === 'left' ? s.borderRightColor : s.borderLeftColor
-        if (a > 0 && w >= 40 && h >= 16 && coloured(c) && (b === 0 || a > b || hex(other) !== hex(c))) add('SIDE-LINE', `${side} border ${a}px ${hex(c)}`, who)
+        if (a > 0 && w >= 40 && h >= 16 && lined(c, a) && (b === 0 || a > b || (coloured(c) && hex(other) !== hex(c)))) add('SIDE-LINE', `${side} border ${a}px ${hex(c)}`, who)
       }
       for (const l of s.boxShadow === 'none' ? [] : layers(s.boxShadow)) {
         const c = l.match(COLOR)?.[0], [x, y, blur] = l.replace(COLOR, '').match(/-?[\d.]+px/g).map(px)
         if (!c) continue
-        if (blur === 0 && x !== 0 && y === 0 && Math.abs(x) <= 8 && w >= 40 && coloured(c)) add('SIDE-LINE', `shadow edge ${x}px ${hex(c)}`, who)
+        if (blur === 0 && x !== 0 && y === 0 && Math.abs(x) <= 8 && w >= 40 && lined(c, Math.abs(x))) add('SIDE-LINE', `shadow edge ${x}px ${hex(c)}`, who)
         // 2. glow: a blurred light, on the box
         if (blur > 0 && glows(c)) add('GLOW', `box-shadow blur ${blur}px ${hex(c)}`, who)
       }
       const bar = (pseudo && s.position === 'absolute') || (!pseudo && e.children.length === 0 && !e.textContent.trim())
-      const fill = [s.backgroundColor, ...(s.backgroundImage.match(COLOR) || [])].find(coloured)
+      const fill = [s.backgroundColor, ...(s.backgroundImage.match(COLOR) || [])].find((c) => lined(c, w))
       if (bar && w > 0 && w <= 6 && h >= 16 && fill) {
         const host = pseudo ? e : e.parentElement, hr = host.getBoundingClientRect()
         const left = pseudo ? px(s.left) : r.left - hr.left, right = pseudo ? px(s.right) : hr.right - r.right
         if (hr.width >= 40 && h >= hr.height * 0.6 && Math.min(Math.abs(left), Math.abs(right)) <= 8) add('SIDE-LINE', `${w}px bar ${hex(fill)}`, who)
       }
       const edge = s.backgroundImage.match(/linear-gradient\((?:to right|to left|90deg|270deg), ((?:rgba?|color)\([^()]*\)) 0(?:px|%), \1 ([\d.]+)px/)
-      if (edge && +edge[2] <= 8 && !s.backgroundImage.includes('repeating') && coloured(edge[1])) add('SIDE-LINE', `gradient edge ${edge[2]}px ${hex(edge[1])}`, who)
+      if (edge && +edge[2] <= 8 && !s.backgroundImage.includes('repeating') && lined(edge[1], +edge[2])) add('SIDE-LINE', `gradient edge ${edge[2]}px ${hex(edge[1])}`, who)
 
       // 2. glow: text, filter and radial light
       if (s.textShadow !== 'none') for (const l of layers(s.textShadow)) {

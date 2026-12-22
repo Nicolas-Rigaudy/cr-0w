@@ -94,7 +94,7 @@ def test_prints_the_autopilot_order(tmp_path, monkeypatch, capsys):  # item_521 
         m.main()
         return json.loads(capsys.readouterr().out)["items"]
     plain, plan = printed(), printed("--gate")
-    assert [i["ref"][:8] for i in plain] == ["item_002", "item_001", "item_003", "item_005", "item_004"]
+    assert [i["ref"][:8] for i in plain] == ["item_002", "item_001", "item_005", "item_004", "item_003"]
     assert [(i["ref"], i["order"]) for i in plan] == [(i["ref"], i["order"]) for i in plain]
     assert "held" in plan[0] and "held" not in plain[0]
 

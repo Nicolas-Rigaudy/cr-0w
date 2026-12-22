@@ -14,7 +14,7 @@ The doc is the registry's `release.roadmap` for the repo, else the newest `logic
 `> Status: Active`. A pinned doc that is missing or marked `Superseded` gives way to the Active one.
 `--roadmap PATH` overrides it.
 `crow-ready` and the autopilot gate read the same doc: projects in registry order, then inside each one open
-milestones in order, parked work, and unplaced items, newest first. A ref the roadmap names itself is placed
+milestones in order, unplaced items (newest first), then parked work. A ref the roadmap names itself is placed
 there, whatever milestone its request is in. `crow-ready` names a missing pinned file in `skipped`.
 Exception: a project planned in another repo (its `release.roadmap` points outside its own checkout) gets no
 roadmap order from the gate. That doc names the other repo's refs.

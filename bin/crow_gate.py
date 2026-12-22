@@ -3,8 +3,8 @@
 An item is held when one of its dependencies is not Done on main or still has an unlanded
 branch, when it carries the `> Gate: owner` header, or when its own work sits on an unlanded
 branch. Order: projects in registry order, then inside each project its roadmap
-(crow_lib.roadmap_doc), parked work after the rest, then the request's `# Backlog` order, then the
-input order. crow-ready and autopilot both sort with `order`.
+(crow_lib.roadmap_doc), then unplaced items, then parked work. Ties follow the request's `# Backlog`
+order, then the input order. crow-ready and autopilot both sort with `order`.
 """
 import os
 import re
@@ -201,8 +201,8 @@ def gate_item(repo, ref, text):
 
 
 def rank(repo, ref, text):
-    """(roadmap position, request position, why) for sorting. The item's own ref places it, open or
-    parked, before its request does."""
+    """(sort position, request position, why). The item's own ref places it, open or parked, before
+    its request does. Parked work sorts after unplaced items (FAR)."""
     todo, parked = repo.roadmap()
     req = request_of(text)
     pos, via, note = next(((road[r], r, note) for r in (ref, req)
@@ -213,7 +213,7 @@ def rank(repo, ref, text):
         why.append(f"roadmap {pos + 1}{note}" + ("" if via == ref else f" via {req}"))
     if rpos < FAR:
         why.append(f"{req} backlog {rpos + 1}")
-    return pos, rpos, ", ".join(why) or "no roadmap or request order"
+    return pos + (FAR + 1 if note else 0), rpos, ", ".join(why) or "no roadmap or request order"
 
 
 def short(ref):

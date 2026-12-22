@@ -7,7 +7,7 @@
       adds held (reasons) to each Logics item (crow_gate, item_498). Autopilot reads this.
 
 Order, with or without --gate: sprint tickets, then projects in registry order. Inside a project: place
-in the repo's roadmap, then request backlog order, then unplaced items newest first (file mtime).
+in the repo's roadmap, then request backlog order, then unplaced items newest first (file mtime), then parked work.
 `order` says why. At most --per-project items of one project (default 2) and --limit items in all
 (default 30); `total` counts them all. Nest trims the list further per scope.
 Reads each repo through `logics-manager flow list --kind backlog --format json`.
