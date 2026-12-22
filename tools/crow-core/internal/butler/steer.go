@@ -18,7 +18,8 @@ import (
 // CutWait is how long an interrupted turn may take to end before its process is stopped.
 const CutWait = 10 * time.Second
 
-// maxTries bounds how often a message is sent again after its process died unread.
+// maxTries bounds how often a message is sent again by itself after its process died unread.
+// Past it the message stays queued and goes with the next one.
 const maxTries = 2
 
 // cut says why a running turn is being interrupted.
@@ -225,15 +226,19 @@ func (p *proc) awaited() bool {
 	return slices.ContainsFunc(p.unread, func(w written) bool { return !w.lead && w.t.owner() })
 }
 
-// requeueUnread puts the messages p never read back at the head of the queue, up to maxTries
-// times each. The one that opened the turn is left out: its failure is already a note, and a
-// process that cannot start would loop on it. c.mu is held.
+// requeueUnread puts the messages p never read back at the head of the queue; next bounds how
+// often they are sent. The one that opened the turn is left out, its failure is already a note,
+// unless it was resent after a restart or a Clear and the owner did not press Stop on it.
+// c.mu is held.
 func (c *conv) requeueUnread(p *proc) {
 	var back []turn
 	for _, w := range p.unread {
-		if w.t.tries++; !w.lead && w.t.tries <= maxTries {
-			back = append(back, w.t)
+		resent := w.t.late == lateRestart || w.t.late == lateNewChat
+		if w.lead && (!resent || w.begun || p.cut == cutStop) {
+			continue
 		}
+		w.t.tries++
+		back = append(back, w.t)
 	}
 	p.unread = nil
 	c.queue = append(back, c.queue...)
@@ -296,14 +301,23 @@ func (m *Manager) finish(c *conv, now time.Time, why cut, aborted bool) {
 	c.arm(m.o.Idle)
 }
 
-// next sends the first queued turn and reports whether there was one. c.mu is held.
+// next sends the first queued turn and reports whether it tried one. A turn that cannot be sent
+// stays queued, and so does one whose processes died unread more than maxTries times.
+// c.mu is held.
 func (m *Manager) next(c *conv, now time.Time) bool {
 	if len(c.queue) == 0 {
 		return false
 	}
 	t := c.queue[0]
+	if c.proc == nil && t.tries > maxTries {
+		c.note(now, m.o.Name+" keeps stopping before it reads your messages. They go with the next one.")
+		return false
+	}
 	c.queue = c.queue[1:]
 	if err := m.send(c, t); err != nil {
+		if !t.wrap { // finish queues a new wrap while the context is over the cap
+			c.queue = slices.Insert(c.queue, 0, t)
+		}
 		c.note(now, m.o.Name+" could not continue: "+err.Error())
 	}
 	return true

@@ -222,6 +222,7 @@ type conv struct {
 
 	sending    *turn  // out of the queue, its process not started yet
 	unreadDisk []byte // unread.json as last written
+	unreadErr  bool   // the last write of unread.json failed, and the log says so
 	closed     bool   // Close ran: unread.json stays for the next core
 }
 
@@ -841,7 +842,7 @@ func (m *Manager) moveOnLimit(c *conv, now time.Time) {
 	c.note(now, m.o.Name+" hit the usage limit on account "+acct+": moving to the next account.")
 	c.queue = append(turns[1:], c.queue...)
 	if err := m.send(c, turns[0]); err != nil {
-		c.queue = nil
+		c.queue = slices.DeleteFunc(append(turns[:1], c.queue...), func(t turn) bool { return !t.owner() })
 		c.note(now, m.o.Name+" could not move: "+err.Error())
 	}
 }
@@ -1203,11 +1204,12 @@ func (c *conv) load() error {
 	return sc.Err()
 }
 
-func writeAtomic(path string, b []byte) {
+func writeAtomic(path string, b []byte) error {
 	tmp := path + ".tmp"
-	if os.WriteFile(tmp, b, 0o600) == nil {
-		os.Rename(tmp, path)
+	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+		return err
 	}
+	return os.Rename(tmp, path)
 }
 
 // toolLine is the one-line summary of a tool call shown in the transcript.

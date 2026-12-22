@@ -1,12 +1,18 @@
 package butler
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 )
 
 // restarted is the next core on the same folder.
@@ -157,4 +163,166 @@ func TestASecondCoreLeavesUnreadMessagesAlone(t *testing.T) {
 	if got := s.unread(); before == "" || got != before {
 		t.Fatalf("unread.json changed: %s", got)
 	}
+}
+
+// launch swaps how the next process starts.
+func (s steered) launch(f func(string, string) (*exec.Cmd, error)) {
+	c, err := s.get("main")
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	s.o.Launch = f
+}
+
+func noAccount(string, string) (*exec.Cmd, error) { return nil, errors.New("no account free") }
+
+// kept checks that the texts are queued in order, in memory and in unread.json.
+func (s steered) kept(texts ...string) {
+	s.t.Helper()
+	c, err := s.get("main")
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	var mem, disk []string
+	for _, q := range c.queue {
+		mem = append(mem, q.text)
+	}
+	var list []unreadMsg
+	_ = json.Unmarshal([]byte(s.unread()), &list)
+	for _, u := range list {
+		disk = append(disk, u.Text)
+	}
+	if !slices.Equal(mem, texts) || !slices.Equal(disk, texts) {
+		s.t.Fatalf("want %q kept, queue %q, unread.json %q", texts, mem, disk)
+	}
+}
+
+// A process that starts and exits before it reads anything loses no resent message, and is not
+// started forever.
+func TestResentMessagesSurviveAProcessThatExitsUnread(t *testing.T) {
+	for _, how := range []string{"restart", "clear"} {
+		t.Run(how, func(t *testing.T) {
+			s := unreadPair(t, Options{})
+			ok := s.o.Launch
+			var starts atomic.Int32
+			s.launch(func(string, string) (*exec.Cmd, error) {
+				starts.Add(1)
+				return exec.Command("sh", "-c", "read l; sleep 0.05; exit 3"), nil
+			})
+			if how == "restart" {
+				s = s.restarted()
+			} else if _, err := s.Clear("main"); err != nil {
+				t.Fatal(err)
+			}
+			s.until(func(v View) bool { return !v.Busy && has(v, "note", "keeps stopping") })
+			s.kept("two", "three")
+			if n := starts.Load(); n != maxTries+1 {
+				t.Fatalf("%d processes started", n)
+			}
+			s.launch(ok)
+			s.say("four", "nest")
+			s.until(func(v View) bool { return !v.Busy && s.times("four") > 0 })
+			if s.times("two") != 1 || s.times("three") != 1 {
+				t.Fatalf("turns %q", s.got())
+			}
+			s.kept()
+		})
+	}
+}
+
+// Stop on a resent message claude never read drops it: the owner asked for that.
+func TestStopDropsAResentMessageTheProcessNeverReads(t *testing.T) {
+	s := newSteered(t, Options{CutWait: 100 * time.Millisecond})
+	if err := s.Resume(); err != nil {
+		t.Fatal(err)
+	}
+	s.say("hold one", "nest")
+	s.held()
+	s.say("two", "nest")
+	s.launch(func(string, string) (*exec.Cmd, error) { return exec.Command("sleep", "30"), nil })
+	if _, err := s.Clear("main"); err != nil {
+		t.Fatal(err)
+	}
+	_, _ = s.Interrupt("main")
+	s.until(func(v View) bool { return !v.Busy && has(v, "note", "Stopped.") })
+	s.kept()
+}
+
+func TestUnreadMessagesStayWhenTheProcessDiesAndNoneStarts(t *testing.T) {
+	s := unreadPair(t, Options{})
+	s.launch(noAccount)
+	c, _ := s.get("main")
+	c.mu.Lock()
+	_ = c.proc.cmd.Process.Kill()
+	c.mu.Unlock()
+	s.until(func(v View) bool { return !v.Busy && has(v, "note", "could not continue") })
+	s.kept("two", "three")
+}
+
+func TestOwnerTurnsStayWhenTheMoveToAnotherAccountFails(t *testing.T) {
+	s := newSteered(t, Options{})
+	if err := s.Resume(); err != nil {
+		t.Fatal(err)
+	}
+	s.launch(func(string, string) (*exec.Cmd, error) {
+		return exec.Command("sh", "-c", `read l; read l
+echo '{"type":"result","is_error":true,"result":"Claude AI usage limit reached","session_id":"S"}'
+read l`), nil
+	})
+	s.say("one", "nest")
+	s.say("notice", "core")
+	s.launch(noAccount)
+	s.say("two", "nest")
+	s.until(func(v View) bool { return !v.Busy && has(v, "note", "could not move") })
+	s.kept("one", "two")
+}
+
+func TestRestartDropsAStopOrder(t *testing.T) {
+	s := unreadPair(t, Options{})
+	s.say("/stop", "nest")
+	s.launch(noAccount)
+	s = s.restarted()
+	s.until(func(v View) bool { return has(v, "note", "no account free") })
+	s.kept("two", "three")
+}
+
+func TestAFailedWriteOfUnreadMessagesIsLoggedOnce(t *testing.T) {
+	var out bytes.Buffer
+	log.SetOutput(&out)
+	defer log.SetOutput(os.Stderr)
+	s := newSteered(t, Options{})
+	c, err := s.get("main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	s.lock = os.Stderr // this manager keeps the file; Close is not reached with it
+	defer func() { s.lock = nil }()
+	path := filepath.Join(c.dir, UnreadName)
+	lines := func(want int, when string) {
+		t.Helper()
+		s.saveUnread(c)
+		s.saveUnread(c)
+		if n := strings.Count(out.String(), "unread messages not saved"); n != want {
+			t.Fatalf("%s: %d lines, want %d: %s", when, n, want, out.String())
+		}
+	}
+	c.queue = []turn{{text: "two", surface: "nest"}}
+	lines(1, "write in a missing folder")
+	if err := os.MkdirAll(c.dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	lines(1, "write that works")
+	// A folder with a file in its place cannot be removed.
+	_ = os.Remove(path)
+	if err := os.MkdirAll(filepath.Join(path, "x"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	c.queue = nil
+	lines(2, "remove")
 }

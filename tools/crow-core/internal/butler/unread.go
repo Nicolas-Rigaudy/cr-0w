@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -95,12 +96,17 @@ func (m *Manager) saveUnread(c *conv) {
 		if err = os.Remove(path); errors.Is(err, os.ErrNotExist) {
 			err = nil
 		}
-	} else if err = os.WriteFile(path+".tmp", b, 0o600); err == nil {
-		err = os.Rename(path+".tmp", path)
+	} else {
+		err = writeAtomic(path, b)
 	}
-	if err == nil {
-		c.unreadDisk = b
+	if err != nil {
+		if !c.unreadErr { // every event tries again: one line until a write works
+			log.Printf("%s: unread messages not saved: %v", m.o.Name, err)
+		}
+		c.unreadErr = true
+		return
 	}
+	c.unreadDisk, c.unreadErr = b, false
 }
 
 // Resume queues the owner messages the last core left unread, then sends them in the background.
@@ -138,7 +144,8 @@ func (m *Manager) Resume() error {
 	return errors.Join(errs...)
 }
 
-// restore reads unread.json into the queue, without the messages claude did read.
+// restore reads unread.json into the queue, without the messages claude did read and the stop
+// orders: the turn they were for is gone.
 func (m *Manager) restore(c *conv, path string) error {
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -163,7 +170,7 @@ func (m *Manager) restore(c *conv, path string) error {
 		read = m.o.Delivered(c.meta.Account, c.meta.SessionID, handed)
 	}
 	for _, u := range list {
-		if !read[u.UUID] {
+		if !read[u.UUID] && !stopOrder.MatchString(u.Text) {
 			c.queue = append(c.queue, turn{text: u.Text, surface: u.Surface, view: u.View, seq: u.Seq, late: lateRestart,
 				sent: &asOf{at: u.At, seq: u.Seq, read: u.Read, partial: u.Partial}})
 		}
