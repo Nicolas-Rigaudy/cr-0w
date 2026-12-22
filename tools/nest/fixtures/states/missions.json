@@ -540,5 +540,49 @@
     "mr": null,
     "created": "2026-11-09T15:28:00+01:00",
     "updated": "2026-11-09T15:52:00+01:00"
+  },
+  {
+    "id": "20261109-build-export-page",
+    "kind": "build",
+    "batch": null,
+    "scope": "personal",
+    "data_class": "personal",
+    "project": "cr-0w",
+    "goal": "Add the export page.",
+    "end_state": "A commit with the page and its tests.",
+    "autonomy": "ask",
+    "gates": [
+      "plan",
+      "report"
+    ],
+    "state": "waiting",
+    "runs": [
+      {
+        "run": "c6d7e8f9",
+        "mission": "20261109-build-export-page",
+        "account": "main",
+        "version": 1,
+        "cold": true,
+        "started": "2026-11-09T13:02:00+01:00",
+        "ended": "2026-11-09T13:50:00+01:00",
+        "cause": "budget",
+        "exit": 1
+      }
+    ],
+    "version": 1,
+    "validation": null,
+    "file_scope": [
+      "**"
+    ],
+    "budget": {
+      "time_min": 90,
+      "budget_usd": 8.0,
+      "resumes": 2
+    },
+    "branch": "mission/20261109-build-export-page",
+    "worktree": "cr-0w.wt/mission-20261109-build-export-page",
+    "mr": null,
+    "created": "2026-11-09T13:00:00+01:00",
+    "updated": "2026-11-09T13:50:00+01:00"
   }
 ]

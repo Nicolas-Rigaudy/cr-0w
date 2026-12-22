@@ -244,10 +244,10 @@ function raySpheres(g: Grid, cam: Cam, spheres: Sphere[]) {
 const RT = 4.6
 const PY = -0.55
 const RING = 0.8
-const RANK: Record<UiState, number> = { failed: 0, needs: 1, working: 2, sleeping: 3, queued: 3, idle: 4, done: 4 }
-const ALT: Record<UiState, number> = { failed: 0.95, needs: 0.62, working: 0.38, sleeping: 0.2, queued: 0.2, idle: 0.14, done: 0.08 }
+const RANK: Record<UiState, number> = { failed: 0, needs: 1, working: 2, paused: 3, sleeping: 3, queued: 3, idle: 4, done: 4 }
+const ALT: Record<UiState, number> = { failed: 0.95, needs: 0.62, working: 0.38, paused: 0.2, sleeping: 0.2, queued: 0.2, idle: 0.14, done: 0.08 }
 // Size by priority, so the same state always reads the same (not by open missions).
-const SIZE: Record<UiState, number> = { failed: 0.34, needs: 0.34, working: 0.3, sleeping: 0.26, queued: 0.26, idle: 0.25, done: 0.24 }
+const SIZE: Record<UiState, number> = { failed: 0.34, needs: 0.34, working: 0.3, paused: 0.26, sleeping: 0.26, queued: 0.26, idle: 0.25, done: 0.24 }
 const MAXP = 9
 // Lit table (item_217): size by planet type (owner 2026-11-16), hex cell size, phone breakpoint (one label).
 const TSIZE: Record<HeroProject['planet'], number> = { bands: 0.44, terrain: 0.34, ice: 0.3, rock: 0.26 }
@@ -432,7 +432,7 @@ export function drawScene(cv: HTMLCanvasElement, w: number, h: number, dpr: numb
       ringOnPlane(g, cam, flat, p.r * 1.2, '.', mix(col, [20, 20, 50], 0.35), 0.5, 0.06)
       for (let y = 0.05; y < p.stalk; y += 0.07) splat(g, cam, add(p.base, V(0, y, 0)), ':', col, 0.55)
     }
-    const quiet = p.state === 'sleeping' || p.state === 'queued' || p.state === 'idle' || p.state === 'done'
+    const quiet = p.state === 'paused' || p.state === 'sleeping' || p.state === 'queued' || p.state === 'idle' || p.state === 'done'
     // One light for every live planet; the target stands out by its marker and the head's gaze.
     const emit = (quiet ? 0.12 : 0.45) + (p.state === 'working' ? 0.25 * pulse : 0) + 0.25 * p.hk + 0.35 * p.ping ** 2
     // Quiet planets go grey so only live states carry a colour; the working one glows a bit more (item_200 pick B).
@@ -487,7 +487,7 @@ export function drawScene(cv: HTMLCanvasElement, w: number, h: number, dpr: numb
       const t = (i / p.members!.length) * Math.PI * 2 + tt * 0.0002 + 0.4
       const RL = laneR(p, 0) * (1 + 0.4 * p.hk)
       const c = mb ? orbitAt(p.c, RL, 0.35, t) : add(p.c, V(R * Math.cos(t), R * 0.5 * Math.sin(t), R * 0.8 * Math.sin(t)))
-      const quiet = q.state === 'sleeping' || q.state === 'queued'
+      const quiet = q.state === 'paused' || q.state === 'sleeping' || q.state === 'queued'
       if (mb) mb.moons.push({ c, r: moonR(p), col: quiet ? qgrey : SC[q.state], t, R: RL, ty: 0.35, tl: Math.min(1.6, (Math.PI * 2 / p.members!.length) * 0.6) })
       else spheres.push({ c, r: 0.1 + 0.04 * p.hk, col: quiet ? qgrey : SC[q.state], emit: quiet ? 0.12 : 0.35, dimf: (quiet ? 0.6 : 1) * fade })
       if (p.hk > 0) moons.push({ c, r: mb ? moonR(p) : 0.1 + 0.04 * p.hk, id: 'm:' + q.name, title: q.label ?? q.name, state: q.state, member: true })

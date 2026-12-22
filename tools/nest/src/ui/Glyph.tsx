@@ -1,7 +1,7 @@
 import type { UiState } from '../data/state'
 import { LABEL } from '../data/state'
 
-const CLASS: Record<UiState, string> = { working: 'c-w', needs: 'c-n', failed: 'c-f', sleeping: 'c-s', queued: 'c-q', idle: 'c-i', done: 'c-d' }
+const CLASS: Record<UiState, string> = { working: 'c-w', needs: 'c-n', failed: 'c-f', paused: 'c-n', sleeping: 'c-s', queued: 'c-q', idle: 'c-i', done: 'c-d' }
 export const stateClass = (s: UiState) => CLASS[s]
 
 // Shape carries the state; colour only repeats it. Pair it with the status word.
@@ -26,6 +26,12 @@ export function Glyph({ state, size = 14 }: { state: UiState; size?: number }) {
         <svg {...common} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6">
           <path d="M8 2a6 6 0 0 1 6 6M8 14a6 6 0 0 1-6-6" />
           <path d="M5.5 5.5l5 5M10.5 5.5l-5 5" />
+        </svg>
+      )
+    case 'paused':
+      return (
+        <svg {...common} viewBox="0 0 16 16">
+          <path d="M4 3h3v10H4zM9 3h3v10H9z" fill="currentColor" />
         </svg>
       )
     case 'sleeping':

@@ -53,7 +53,7 @@ export type WorkFilter = 'needs' | 'running' | 'ready' | 'all'
 export function inFilter(w: WorkItem, f: WorkFilter): boolean {
   if (f === 'all') return true
   if (f === 'needs') return w.state === 'needs' || w.state === 'failed'
-  if (f === 'running') return w.state === 'working' || w.state === 'sleeping' || w.state === 'queued'
+  if (f === 'running') return w.state === 'working' || w.state === 'paused' || w.state === 'sleeping' || w.state === 'queued'
   return false
 }
 

@@ -23,7 +23,7 @@ import type { NestBuild, NestKnown, NestSave, NestSaved, NestSettings, SettingsA
 import { EMPTY_REVIEW, postText, verdictOf, type Decision, type FindingState, type Review, type ReviewAction, type ReviewCommit, type ReviewRef, type ReviewStart } from './review'
 import type { DataSource } from './source'
 import type { WorkItem } from './work'
-import { CANCELLABLE, replyVersion } from './state'
+import { budgetPaused, CANCELLABLE, replyVersion } from './state'
 import type { AgendaEvent, AskCards, GateAnswer, GateQuestion, InboxItem, InboxVerb, Mission, SectionBody, SectionName } from './types'
 import type { UsageData } from './usage'
 import type { SupervisorFeed } from './supervisorCard'
@@ -59,7 +59,7 @@ const LIVE: LiveData = {
 // (404 unknown, 409 full slots) and change the section so a refetch shows the result.
 // The last answer sent, for headless checks (doc comments, item_351): fixtures only.
 const last = (a: { item: string; verb: string; text: string; words?: string[] }) => { (globalThis as { nestLastAnswer?: unknown }).nestLastAnswer = a }
-type MissionActions = 'missionAnswer' | 'missionNote' | 'missionReply' | 'missionStop' | 'missionCancel' | 'inboxHide' | 'askAnswer' | 'decisionAnswer'
+type MissionActions = 'missionAnswer' | 'missionNote' | 'missionReply' | 'missionStop' | 'missionContinue' | 'missionCancel' | 'inboxHide' | 'askAnswer' | 'decisionAnswer'
 type QueueActions = 'missionMove' | 'missionNext' | 'missionStart'
 
 function fixtureActions(data: LiveData, bodies: Map<SectionName, SectionBody>, now: Date): Omit<Actions, MissionActions | QueueActions> {
@@ -153,6 +153,23 @@ function fixtureActions(data: LiveData, bodies: Map<SectionName, SectionBody>, n
         agents: [...d.agents, { kind: 'run', pid: 9500 + d.agents.length, account, project: f.project, cwd: `/src/${f.project}.wt/${f.label ?? run}`, run_id: id, label: f.label ?? run, title: f.label ?? run, state: 'working', started_at: now.toISOString() }],
       })
       return reply('run-retry', run, { account, project: f.project, run_id: id, message: `retried ${run} as ${id}` })
+    },
+    async continueRun(run) {
+      const d = dispatch()
+      const f = (d.finished ?? []).find((x) => x.run_id === run)
+      if (!f) throw new ApiError(404, `no finished run "${run}"`)
+      if (f.status !== 'budget') throw new ApiError(409, `run ${run} is ${f.status}; only a run cut by its budget continues`)
+      if (d.slots.busy >= d.slots.max) throw new ApiError(409, `too_many_runs: ${d.slots.busy} runs already running`)
+      const id = `r${String(d.agents.length).padStart(7, '0')}`
+      set('dispatch', {
+        ...d,
+        slots: { ...d.slots, busy: d.slots.busy + 1 },
+        finished: (d.finished ?? []).filter((x) => x !== f),
+        agents: [...d.agents, { kind: 'run', pid: 9500 + d.agents.length, account: f.account ?? 'work', project: f.project, cwd: `/src/${f.project}`, run_id: id, label: f.label ?? run, title: f.label ?? run, state: 'working', started_at: now.toISOString() }],
+      })
+      const rows = data.work as WorkItem[]
+      set('work', rows.map((x) => (x.kind === 'run' && x.source.ref === run ? { ...x, id: `run:${id}`, state: 'working', why: undefined, since: now.toISOString(), source: { ...x.source, ref: id } } : x)))
+      return reply('run-continue', run, { project: f.project, run_id: id, message: `continued ${run} as ${id}` })
     },
     async dismissRun(run) {
       const d = dispatch()
@@ -758,6 +775,12 @@ function missionActions(rec: { missions: Mission[]; inbox: InboxItem[]; answers:
       const m = find(mission)
       if (m.state !== 'running') throw new ApiError(409, `${mission} is ${m.state}; only a running mission stops`)
       put({ ...m, state: 'waiting', updated: ts, runs: m.runs.map((r) => (r.ended ? r : { ...r, ended: ts, cause: 'stopped' as const })) })
+      return find(mission)
+    },
+    async missionContinue(mission: string) {
+      const m = find(mission)
+      if (!budgetPaused(m)) throw new ApiError(409, `${mission} is ${m.state}; only a mission paused by its budget continues`)
+      put({ ...m, state: 'queued', updated: ts })
       return find(mission)
     },
     async missionCancel(mission: string) {

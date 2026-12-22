@@ -253,6 +253,8 @@ export interface Actions {
   stopRun(runId: string): Promise<LiveReply>
   /** Start a finished run again on its prompt, account and worktree (crow-runs retry). */
   retryRun(runId: string, account?: string): Promise<LiveReply>
+  /** Resume a run its budget cut (item_486): same conversation, twice the budget, that run only. */
+  continueRun(runId: string): Promise<LiveReply>
   /** Mark a finished run dismissed: it leaves needs and stays in history (crow-runs dismiss). */
   dismissRun(runId: string): Promise<LiveReply>
   /** Push a finished run's branch to its remote (item_391); 403 on main of a work repo. */
@@ -269,6 +271,8 @@ export interface Actions {
   // words are answer points, one per question ("q1: url"), written ahead of text (item_423).
   missionAnswer(mission: string, item: string, verb: InboxVerb, text: string, version: number, words?: string[]): Promise<unknown>
   missionStop(mission: string): Promise<unknown>
+  // Queues a mission paused by its budget; the next run gets twice the budget, that run only (item_486).
+  missionContinue(mission: string): Promise<unknown>
   // A note for the mission's next run (item_447): the brief and resume prompt list it.
   missionNote(mission: string, text: string): Promise<unknown>
   // A reply to a mission with no row to answer (item_461): done, failed, or parked on a

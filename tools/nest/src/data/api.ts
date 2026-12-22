@@ -139,6 +139,7 @@ export function apiActions(base = '/api', get: Fetch = (i, init) => fetch(i, ini
     dispatch: (r) => post('/dispatch', r),
     stopRun: (run) => post(`/dispatch/${id(run)}/stop`),
     retryRun: (run, account) => post(`/dispatch/${id(run)}/retry`, account ? { account } : undefined),
+    continueRun: (run) => post(`/dispatch/${id(run)}/continue`),
     dismissRun: (run) => post(`/dispatch/${id(run)}/dismiss`),
     pushRun: (run) => post(`/dispatch/${id(run)}/push`),
     landRun: (run) => post(`/dispatch/${id(run)}/land`),
@@ -152,6 +153,7 @@ export function apiActions(base = '/api', get: Fetch = (i, init) => fetch(i, ini
     missionAnswer: (mission, item, verb, text, version, words) =>
       post<unknown>(`/missions/${id(mission)}/answer`, { item, verb, ...(text.trim() ? { text } : {}), ...(words?.length ? { words } : {}), version }),
     missionStop: (mission) => post<unknown>(`/missions/${id(mission)}/stop`),
+    missionContinue: (mission) => post<unknown>(`/missions/${id(mission)}/continue`),
     missionNote: (mission, text) => post<unknown>(`/missions/${id(mission)}/note`, { text }),
     missionReply: (mission, text, version) => post<unknown>(`/missions/${id(mission)}/reply`, { text, version }),
     missionCancel: (mission, reason) => post<CancelReply>(`/missions/${id(mission)}/cancel`, reason ? { reason } : undefined),

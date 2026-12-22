@@ -6,7 +6,7 @@ import type { WorkGroup, WorkItem } from './work'
 // Desk layout C (item_295): six deck panes over the work feed.
 // Needs you holds what waits on the owner, failures included. Blocked holds what core stops
 // (item_439): a usage limit with its reset, a mission the tick holds, a launch refused for a
-// busy checkout or account, each with core's reason and its start when core knows it. Moving
+// busy checkout or account, work its budget cut before it delivered (item_486), each with core's reason and its start when core knows it. Moving
 // holds what runs. Idle holds live sessions at their prompt (item_373). Queued holds
 // jobs that wait for a slot. Done is history: closed sessions, ended runs and missions; a failure
 // the owner dismissed stays there with a red DISM tag (live failures sit in Needs you).
@@ -16,7 +16,7 @@ export const PANE_IDS: PaneId[] = ['needs', 'blocked', 'moving', 'idle', 'queued
 export const PANE_TITLE: Record<PaneId, string> = { needs: 'Needs you', blocked: 'Blocked', moving: 'Moving', idle: 'Idle', queued: 'Queued', done: 'Done' }
 export type Panes = Record<PaneId, WorkItem[]>
 
-const PANE_OF: Record<WorkItem['state'], PaneId> = { needs: 'needs', failed: 'needs', working: 'moving', sleeping: 'blocked', queued: 'queued', idle: 'idle', done: 'done' }
+const PANE_OF: Record<WorkItem['state'], PaneId> = { needs: 'needs', failed: 'needs', working: 'moving', paused: 'blocked', sleeping: 'blocked', queued: 'queued', idle: 'idle', done: 'done' }
 
 // A queued mission the feed does not list yet (it only knows started work).
 const missionUnit = (m: Mission): WorkItem => ({
@@ -53,10 +53,10 @@ export const agentUnit = (a: Agent): WorkItem => {
   }
 }
 
-// A finished run the feed no longer lists: history for the Done pane.
+// A finished run the feed no longer lists: history for the Done pane. A budget end is no failure (item_486).
 const finishedUnit = (f: FinishedRun): WorkItem => ({
-  id: `run:${f.run_id}`, kind: 'run', project: f.project, title: f.label || f.run_id, state: f.status === 'done' ? 'done' : 'failed',
-  since: f.ended_at ?? undefined, why: f.status === 'done' ? undefined : f.status, source: { section: 'dispatch', ref: f.run_id },
+  id: `run:${f.run_id}`, kind: 'run', project: f.project, title: f.label || f.run_id, state: f.status === 'done' || f.status === 'budget' ? 'done' : 'failed',
+  since: f.ended_at ?? undefined, why: f.status === 'done' ? undefined : f.status === 'budget' ? 'stopped by its budget' : f.status, source: { section: 'dispatch', ref: f.run_id },
 })
 
 // forecast is the ops queue (GET /api/state/ops): the start of a held mission and the refused launches.
@@ -207,6 +207,7 @@ export function deskTag(w: WorkItem): { tag: string; tone: TagTone } {
     case 'failed': return { tag: w.kind === 'mr' ? 'PIPE' : 'FAIL', tone: 'f' }
     case 'needs': return needsTag(w)
     case 'working': return { tag: w.kind === 'session' ? 'LIVE' : 'RUN', tone: 'w' }
+    case 'paused': return { tag: 'PAUS', tone: 'n' }
     case 'sleeping': return { tag: 'HOLD', tone: 'q' }
     case 'queued': return { tag: 'NEXT', tone: 'q' }
     case 'idle': return { tag: 'IDLE', tone: 'i' }
