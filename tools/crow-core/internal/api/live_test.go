@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"crow-core/internal/testfix"
 )
@@ -480,6 +481,21 @@ func TestDispatchTwiceThenFull(t *testing.T) {
 	s.ext["dispatch"].src.Fetch = func() (any, error) {
 		var v any
 		return v, json.Unmarshal([]byte(`{"slots":{"busy":2,"max":2},"agents":[]}`), &v)
+	}
+	// Each dispatch above left a background refresh: one still running holds the old body.
+	full := func() bool {
+		s.Refresh("dispatch")
+		e := s.ext["dispatch"]
+		e.mu.Lock()
+		defer e.mu.Unlock()
+		m, _ := e.data.(map[string]any)
+		slots, _ := m["slots"].(map[string]any)
+		return slots["busy"] == 2.0
+	}
+	for end := time.Now().Add(5 * time.Second); !full(); time.Sleep(time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("the full slots never showed")
+		}
 	}
 	w := do(t, s, post("/api/dispatch", request(t, "run")))
 	if w.Code != 409 || !strings.Contains(w.Body.String(), "2 runs already running (max 2)") {
