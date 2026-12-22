@@ -84,6 +84,7 @@ Landing rule (from the audit): work is done when it is on main, not when a branc
   - `req_019_release_leverage_cdx_0_25_logics_2_24`: Use what cdx 0.25 and logics-manager 2.24 added
   - `req_085_nest_colour_readability`: Nest colour and readability pass
   - `req_087_see_core_decisions_quota_blockers_and_a_fuller_queue`: See core decisions and quota blockers, and keep the queue full
+  - `req_091_nest_screen_redesign_pass_home_desk_projects_ops`: Nest screen redesign pass: Home, Desk, Projects, Ops
 - Exit signal: these requests Done or pulled into a numbered milestone.
 - Progress: 9/32 closed
 
