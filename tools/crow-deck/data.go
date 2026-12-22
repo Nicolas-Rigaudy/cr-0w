@@ -6,6 +6,7 @@ package main
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -114,6 +115,7 @@ type limitRow struct {
 	Burn5h           *float64 `json:"burn_5h_pct_per_h"`
 	EmptyAt          string   `json:"empty_at"`
 	Active           bool     `json:"active"`
+	Policy           string   `json:"policy"`
 }
 
 type usageSession struct {
@@ -730,7 +732,7 @@ func gaugeRows(runs *runsSnap, usage *usageSnap, acct []acctPolicy, now time.Tim
 		}
 	}
 	for _, l := range usage.Limits {
-		pol := policy[l.Account]
+		pol := cmp.Or(policy[l.Account], l.Policy) // the usage row says it when the accounts read failed
 		if l.Remaining5hPct == nil || pol == "never" && tier[l.Account] != "team" {
 			continue
 		}

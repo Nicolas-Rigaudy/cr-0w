@@ -23,6 +23,22 @@ const page = (w: number, opts: { account?: string; search?: string; data?: Usage
 
 afterEach(() => { vi.unstubAllGlobals() })
 
+describe('an off-limits account', () => {
+  const d = usageFixture(fixtureSource().now())
+  const locked = { ...d.limits[1], account: 'locked', active: false, policy: 'never' as const, in_policy: false }
+  it('is never the default pick while another account is usable', () => {
+    const idle = d.limits.map((l) => ({ ...l, active: false }))
+    expect(pickAccount([locked, ...idle])?.account).toBe('acct1')
+    expect(pickAccount([locked, ...idle], 'locked')?.account).toBe('locked')
+  })
+  it('keeps its figures and says off limits', () => {
+    const h = page(1440, { account: 'locked', data: { ...d, limits: [...d.limits, locked] } })
+    expect(h).toMatch(/<b>locked<\/b><span class="sub">5h 91% left · wk 30%<span class="dim"> · off limits</)
+    expect(h).toContain('<dt>Policy</dt><dd>off limits</dd>')
+    expect(page(1440, { account: 'acct1' })).not.toContain('off limits')
+  })
+})
+
 describe('Usage page, laptop (item_227, option C)', () => {
   it('shows the head with the account seg and the week summary', () => {
     const h = page(1440, { account: 'acct1' })

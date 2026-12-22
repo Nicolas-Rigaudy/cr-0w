@@ -141,6 +141,14 @@ func TestGaugeRowsSkipsNever(t *testing.T) {
 	}
 }
 
+func TestGaugeRowsSkipsNeverWithoutAccounts(t *testing.T) {
+	five := 40
+	usage := &usageSnap{Limits: []limitRow{{Account: "main", Remaining5hPct: &five, Policy: "use"}, {Account: "locked", Remaining5hPct: &five, Policy: "never"}}}
+	if g, team := gaugeRows(testRuns(), usage, nil, testNow()); len(g) != 1 || g[0].Account != "main" || len(team) != 0 {
+		t.Fatalf("gauges %+v team %+v", g, team)
+	}
+}
+
 func TestDoneToday(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "day.md")
 	body := "- 09:10 [crow] first\n- 14:02 [retro] skipped\n- 11:30 [hub] daily posted\nnoise\n"

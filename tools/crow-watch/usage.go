@@ -23,6 +23,7 @@ type limit struct {
 	RemainingWeekPct *int     `json:"remaining_week_pct"`
 	ResetWeekAt      string   `json:"reset_week_at"`
 	Active           bool     `json:"active"`
+	InPolicy         *bool    `json:"in_policy"` // false: crow may not use the account; nil: older data
 	Burn5h           *float64 `json:"burn_5h_pct_per_h"`
 	EmptyAt          string   `json:"empty_at"`
 }
@@ -185,15 +186,19 @@ func (u *usage) todayKey() string {
 	return time.Now().Format("2006-01-02")
 }
 
-// current: the account cdx marks active, else the first listed.
+func (l limit) offLimits() bool { return l.InPolicy != nil && !*l.InPolicy }
+
+// current: the account cdx marks active, else the first crow may use.
 func (u *usage) current() *limit {
 	for i := range u.Limits {
 		if u.Limits[i].Active {
 			return &u.Limits[i]
 		}
 	}
-	if len(u.Limits) > 0 {
-		return &u.Limits[0]
+	for i := range u.Limits {
+		if !u.Limits[i].offLimits() {
+			return &u.Limits[i]
+		}
 	}
 	return nil
 }
@@ -318,6 +323,10 @@ func (u *usage) limitLines(width int) []line {
 			out = append(out, five, append(line{{strings.Repeat(" ", 2+nameW-3), sPlain}, {"wk ", sSub}}, week...))
 		} else {
 			out = append(out, append(append(five, seg{"  ", sPlain}), week...))
+		}
+		if l.offLimits() {
+			out = append(out, line{{strings.Repeat(" ", 2+nameW), sPlain}, {"off limits, shown for watching only", sSub}})
+			continue
 		}
 		if l.Active && l.Burn5h != nil && *l.Burn5h > 0.5 {
 			b := line{{strings.Repeat(" ", 2+nameW), sPlain}, {fmt.Sprintf("▼ %.0f%% per hour", *l.Burn5h), sYellow}}

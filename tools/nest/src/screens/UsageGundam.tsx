@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { offLimits } from '../data/home'
 import type { CostDay, UsageData, UsageLimit, UsageSession } from '../data/usage'
 import {
   bars, bySession, cachePct, cellsLabel, cut, dayLimits, dayShort, dow, floorOf, accountsInUse, limitAccounts, localDay, modelName, modelsOf, niceMax,
@@ -105,6 +106,7 @@ function Meters({ l }: { l: UsageLimit }) {
 }
 
 function Forecast({ l }: { l: UsageLimit }) {
+  if (offLimits(l)) return <div className="ug-fc dim"><span className="og-tag" data-tone="x">OFF LIMITS</span>For watching only</div>
   const e = emptyAt(l)
   if (e) return <div className="ug-fc"><span className="og-tag" data-tone="n">LOW</span>Empty at {time(e)}, resets {resetText(l.reset_5h_at, time)}</div>
   return <div className="ug-fc dim">{burnOf(l) ? 'Lasts past the reset' : 'Idle'}</div>
@@ -156,6 +158,7 @@ function WindowPlate({ lim, now, days, phone }: { lim: UsageLimit; now: Date; da
       <h2 className="og-ph">5h window {!phone && <span className="n">{lim.account}</span>}<span className="pc">U-02</span><span className="side">{phone ? `now ${time(now)}` : `Paris time, now ${time(now)}`}</span></h2>
       <dl className="ug-strip">{cells.map(([k, v, a]) => <div key={k}><dt>{k}</dt><dd className={a ? 'acc' : undefined}>{v}</dd></div>)}</dl>
       {phone && <Meters l={lim} />}
+      {offLimits(lim) && <Forecast l={lim} />}
       <div className="ug-charts">
         <FiveHour lim={lim} now={now} phone={phone} />
         {!phone && <WeekFree lim={lim} now={now} days={days} />}

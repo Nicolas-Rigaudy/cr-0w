@@ -53,7 +53,7 @@ func mcpTools() []mcpTool {
 			call: func(c *coreClient, in map[string]any) (string, error) {
 				return c.get("/api/state/" + url.PathEscape(arg(in, "section")))
 			}},
-		{Name: "usage", Description: "Quota used and left per account (5h and week windows).",
+		{Name: "usage", Description: "Quota used and left per account (5h and week windows). A limits row with in_policy false (policy never, or not in the account policy) is off limits: its figures are for watching only. Never suggest, offer or pick that account.",
 			InputSchema: obj(nil, map[string]any{}),
 			call:        func(c *coreClient, in map[string]any) (string, error) { return c.get("/api/state/usage") }},
 		{Name: "mission_get", Description: "One mission with its runs, gates, inbox rows and last report.",

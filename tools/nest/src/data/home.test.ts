@@ -73,6 +73,13 @@ describe('homeModel', () => {
   it('shows every limit without the accounts section', () => {
     expect(homeModel(snap({ usage: s.sections.usage })).quota.map((q) => q.account)).toEqual(['main', 'locked', 'work'])
   })
+  it('drops an off-limits account without the accounts section', () => {
+    const usage = body({ limits: [
+      { account: 'locked', policy: 'never', in_policy: false, remaining_5h_pct: 100, remaining_week_pct: 79 },
+      { account: 'main', policy: 'use', in_policy: true, remaining_5h_pct: 99, remaining_week_pct: 43 },
+    ] })
+    expect(homeModel(snap({ usage })).quota.map((q) => q.account)).toEqual(['main'])
+  })
   it('lists alerts before waiting sessions', () => {
     expect(m.needs.map((n) => [n.kind, n.action, n.href])).toEqual([
       ['alert', 'Review it', '/desk'],

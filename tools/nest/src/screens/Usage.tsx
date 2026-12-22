@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useSource } from '../data/useData'
+import { offLimits } from '../data/home'
 import type { UsageData, UsageLimit } from '../data/usage'
 import { cut, floorOf, freshnessLabel, localDay, periodLabel, resetText, tiles, tok, usd, weekOf, window5h, type Period } from '../data/usageView'
 import { time } from '../format'
@@ -48,9 +49,9 @@ export function Usage({ account }: { account?: string }) {
 
 const pct = (v: number) => `${Math.round(v)}%`
 
-// The picked account: the route's, else the active one, else the first.
+// The picked account: the route's, else the active one, else the first crow may use.
 export function pickAccount(limits: UsageLimit[], account?: string): UsageLimit | undefined {
-  return limits.find((l) => l.account === account) ?? limits.find((l) => l.active) ?? limits[0]
+  return limits.find((l) => l.account === account) ?? limits.find((l) => l.active) ?? limits.find((l) => !offLimits(l)) ?? limits[0]
 }
 
 export function UsageView({ data, account, now }: { data: UsageData; account?: string; now: Date }) {
@@ -116,7 +117,7 @@ function AccountRow({ l, on, days, now }: { l: UsageLimit; on: boolean; days: Da
   const fresh = freshnessLabel(l)
   return (
     <Link href={usagePath(l.account)} className={`urow${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined}>
-      <span className="ti"><b>{l.account}</b><span className="sub">5h {pct(l.remaining_5h_pct)} left · wk {pct(l.remaining_week_pct)}{fresh ? <span className="dim" title={fresh}> · {fresh}</span> : null}</span></span>
+      <span className="ti"><b>{l.account}</b><span className="sub">5h {pct(l.remaining_5h_pct)} left · wk {pct(l.remaining_week_pct)}{offLimits(l) ? <span className="dim"> · off limits</span> : null}{fresh ? <span className="dim" title={fresh}> · {fresh}</span> : null}</span></span>
       <span className="usw">
         <Spark values={vals} floorLeft={floorOf(l)} label={`${l.account}: week used ${vals.map((v) => pct(v ?? 0)).join(', ')}`} />
         <span className="dim">{typeof l.burn_5h_pct_per_h === 'number' && l.burn_5h_pct_per_h > 0 ? `${l.burn_5h_pct_per_h}%/h` : 'idle'}</span>
@@ -136,6 +137,7 @@ function Facts({ lim, phone }: { lim: UsageLimit; phone?: boolean }) {
         ['Week resets', lim.reset_week_at ? resetText(lim.reset_week_at, weekReset) : '–'],
         ['Quota', freshnessLabel(lim) ?? (lim.freshness === 'fresh' ? 'fresh' : '–')],
       ]
+  if (offLimits(lim)) f.push(['Policy', 'off limits'])
   return <dl className="facts">{f.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
 }
 

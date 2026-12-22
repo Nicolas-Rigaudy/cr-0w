@@ -16,7 +16,13 @@ export interface Limit {
   reset_5h_at?: string | null
   reset_week_at?: string | null
   active?: boolean
+  policy?: 'use' | 'ask-first' | 'never' | null
+  // False for an account crow may not use (policy never, or not in accounts.yaml): shown for watching only.
+  in_policy?: boolean
 }
+
+// An account crow may not use: shown for watching, never offered.
+export const offLimits = (l: Pick<Limit, 'policy' | 'in_policy'>) => l.policy === 'never' || l.in_policy === false
 
 // One `crow-checks json` row.
 export interface Check {
@@ -89,11 +95,11 @@ const deskOf = (a: Agent, tell = false) => `/desk?pid=${a.pid}${tell ? '&tell=1'
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
 // The quota HUD and the laptop header gauges show the accounts crow may use (policy
-// other than never), in accounts order; without the accounts section, every limit row.
+// other than never), in accounts order; without the accounts section, every limit row not off limits.
 export function quotaOf(snap: Snapshot): QuotaRow[] {
   const limits = usageOf(snap.sections.usage)
   const allowed = accountsOf(snap.sections.accounts).map((a) => a.name)
-  const pick = allowed.length ? allowed.flatMap((n) => limits.filter((l) => l.account === n)) : limits
+  const pick = allowed.length ? allowed.flatMap((n) => limits.filter((l) => l.account === n)) : limits.filter((l) => !offLimits(l))
   return pick.map((l) => ({ account: l.account, h: l.remaining_5h_pct, w: l.remaining_week_pct }))
 }
 

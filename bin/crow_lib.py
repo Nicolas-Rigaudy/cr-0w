@@ -760,12 +760,6 @@ def account_policies(path=None):
     return {a["name"]: a.get("policy") for a in cfg.get("accounts") or [] if isinstance(a, dict) and a.get("name")}
 
 
-def policy_names(path=None):
-    """Account names local/accounts.yaml lists; None when the file is missing or unreadable (no filter)."""
-    listed = account_policies(path)
-    return None if listed is None else set(listed)
-
-
 def row_policy(row, listed):
     """Policy of a cdx status row: use, ask-first, never, or None (unlisted, or unknown without accounts.yaml).
     listed: account_policies(). Same rule as crow-accounts: cdx's own policy first, then accounts.yaml, else never."""

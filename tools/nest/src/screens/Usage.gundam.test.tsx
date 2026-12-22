@@ -2,20 +2,21 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fixtureSource } from '../data/fixtures'
 import { DataContext } from '../data/useData'
+import type { UsageData } from '../data/usage'
 import { usageFixture } from '../data/usageFixture'
 import { Router } from '../router'
 import { UsageView } from './Usage'
 
 vi.mock('../ui/theme', async (orig) => ({ ...(await orig<object>()), useTheme: () => 'gundam' }))
 
-const page = (w: number, search = '') => {
+const page = (w: number, search = '', edit = (d: UsageData) => d) => {
   vi.stubGlobal('window', {
     matchMedia: (q: string) => ({ matches: Number(/min-width:\s*(\d+)/.exec(q)?.[1] ?? 0) <= w, addEventListener() {}, removeEventListener() {} }),
   })
   vi.stubGlobal('location', { search, pathname: '/usage/acct1' })
   const src = fixtureSource()
   const now = src.now()
-  return renderToStaticMarkup(<DataContext.Provider value={src}><Router><UsageView data={usageFixture(now)} account="acct1" now={now} /></Router></DataContext.Provider>)
+  return renderToStaticMarkup(<DataContext.Provider value={src}><Router><UsageView data={edit(usageFixture(now))} account="acct1" now={now} /></Router></DataContext.Provider>)
 }
 afterEach(() => { vi.unstubAllGlobals() })
 
@@ -36,6 +37,12 @@ describe('Usage, gundam laptop (item_304)', () => {
     expect(h).toContain('data-tone="n">LOW</span>Empty at 17:53, resets 18:00')
     expect(h).toContain('Lasts past the reset')
     expect(h).toContain('aria-label="5h 38% free"')
+  })
+
+  it('tags an off-limits account and keeps its meters', () => {
+    const h = page(1440, '', (d) => ({ ...d, limits: d.limits.map((l, i) => (i ? { ...l, policy: 'never', in_policy: false } : l)) }))
+    expect(h.match(/data-tone="x">OFF LIMITS</g)).toHaveLength(1)
+    expect(h).toContain('91% free')
   })
 
   it('draws the 5h window strip and both % free charts with the floor', () => {

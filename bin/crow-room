@@ -36,12 +36,16 @@ def age_min(row, now):
 
 
 def verdict(row, now, reserve=0, minutes=60, policy=None):
-    """(room, admit, why) for one cdx status row. policy: account names accounts.yaml lists (None: no filter);
-    an account outside it is tagged, its auth or quota state is not crow's concern."""
+    """(room, admit, why) for one cdx status row. policy: name -> policy from accounts.yaml (None: no filter);
+    an account outside it or with policy never is tagged, its auth or quota state is not crow's concern."""
     provider = row.get("provider") or "claude"
     if policy is not None and row.get("session_name") not in policy:
         r5, rw = row.get("remaining_5h_pct"), row.get("remaining_week_pct")
         return (None if r5 is None or rw is None else min(r5, rw)), False, "not in policy"
+    pol = crow_lib.row_policy(row, policy)
+    if pol == "never":
+        r5, rw = row.get("remaining_5h_pct"), row.get("remaining_week_pct")
+        return (None if r5 is None or rw is None else min(r5, rw)), False, "policy never"
     if provider == "ollama":
         return None, False, "no quota signal; check reachability and the model by hand"
     r5, rw = row.get("remaining_5h_pct"), row.get("remaining_week_pct")
@@ -51,8 +55,8 @@ def verdict(row, now, reserve=0, minutes=60, policy=None):
     if r5 is None or rw is None:
         return None, False, "no quota reading"
     room = min(r5, rw)
-    if row.get("policy") != "use":
-        return room, False, f"policy {row.get('policy') or 'unknown'}"
+    if pol != "use":
+        return room, False, f"policy {pol or 'unknown'}"
     if row.get("auth_status") != "authenticated":
         return room, False, f"auth {row.get('auth_status') or 'unknown'}"
     if row.get("rate_limit_reached"):
@@ -83,7 +87,7 @@ def main():
     if not rows:
         sys.exit("crow-room: cdx did not answer")
     out = []
-    policy = crow_lib.policy_names()
+    policy = crow_lib.account_policies()
     for r in rows:
         name = r["session_name"]
         room, admit, why = verdict(r, now, reserve.get(name, 0), a.minutes, policy)
