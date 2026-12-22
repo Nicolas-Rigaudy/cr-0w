@@ -234,7 +234,7 @@ describe('One ask per finished run (item_391, item_499)', () => {
     expect(t.lead).toBe('Land item-457-inbox of cr-0w on main, local and remote.')
     expect(t.quote!.split('\n')).toHaveLength(3)
     expect(t.quote).toContain('c7d8e9f chg[MD]: notes from main not pushed yet')
-    expect(t.note).toBe('1 of these are other unpushed commits of main. They go too.')
+    expect(t.note).toBe('1 of these is another unpushed commit of main. It goes too.')
   })
 
   it('one Land turns the row done and leaves no second ask (AC2)', async () => {
