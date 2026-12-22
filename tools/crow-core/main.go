@@ -136,9 +136,9 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 		Projects: cfg.Projects, Prefs: cfg.Prefs, Now: time.Now, StopRun: stopRun(cfg.Engine),
 		AsksDir: cfg.Asks, Deliver: mission.CdxSend, AfkDir: afkDir(cfg.Home),
 		SignalsDir: stateDir(cfg.Home),
-		Followups:  followups(cfg.Engine),
 		ScratchDir: scratchDir(),
 	}
+	env.Followups, env.SettleFollowup = followups(cfg.Engine)
 	env.NotesDir, _ = config.NotesDir(cfg)
 	switch cmd {
 	case "serve", "install", "status", "restart", "url":

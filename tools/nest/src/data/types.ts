@@ -129,6 +129,11 @@ export interface Followup {
   since: string
   origin: string
   answer: string
+  // The whole ask, what the owner does then, and whether Settled can tick the source line.
+  // Absent from an older core.
+  text?: string
+  next?: string
+  settle?: boolean
 }
 
 export interface Compare {

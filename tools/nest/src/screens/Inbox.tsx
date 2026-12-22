@@ -1,14 +1,16 @@
 import { createContext, Fragment, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ApiError } from '../data/api'
-import { answerOf, askDesignOf, designOf, hasPreviews, previewAnswer, previewBoardsOf, docsOf, doneToday, followupTag, followupWhen, readingText, waitingOn, type RowDoc, inboxTag, isAskBoards, isAskFigures, images, isDesign, kindOf, kindWord, KINDS, type AnswerRow, type InboxKind } from '../data/inbox'
+import { answerOf, askDesignOf, designOf, hasPreviews, previewAnswer, previewBoardsOf, docsOf, checkPrompt, doneToday, followupAge, followupTag, followupWhen, readingText, waitingOn, type RowDoc, inboxTag, isAskBoards, isAskFigures, images, isDesign, kindOf, kindWord, KINDS, type AnswerRow, type InboxKind } from '../data/inbox'
 import { askAgent, cacheLine } from '../data/cacheView'
 import { dispatchOf, type Agent, type AskAnswer, type LiveReply, type Mail, type MailThread } from '../data/live'
 import { fixPrompt, landText, mrPrompt } from '../data/landing'
 import { promptOf, useMarkAnswered } from '../data/answered'
+import { orderOf, shownRow, strayClick } from '../data/nextUp'
 import { agentOf } from '../data/deskPanes'
 import { agentName, PromptAnswer } from '../ui/PromptAnswer'
 import { initials, linkParts, parseMail, type MailBlock } from '../ui/mailText'
 import type { GateChoice, GateQuestion, InboxItem, InboxVerb, Mission } from '../data/types'
+import { useButler } from '../data/useButler'
 import { useSource, type Snapshot } from '../data/useData'
 import type { WorkItem } from '../data/work'
 import { time, title } from '../format'
@@ -199,18 +201,42 @@ function useInbox(raw: Snapshot, refresh: () => Promise<void>) {
     const ans = doneToday(inbox, snap.now).find((r) => r.id === id && opensDone(r))
     return rows.find((r) => r.key === id || (r.kind === 'ask' && r.item.id === id))?.key ?? (ans && `q:${ans.id}`)
   })
-  const [open, setOpen] = useState(!!linked)
-  const [choice, setChoice] = useState<string | undefined>()
+  // A follow-up opens beside the questions, never in their walk: `held` is its row id.
+  const [held, setHeld] = useState<string | undefined>(() => {
+    const id = new URLSearchParams(globalThis.location?.search ?? '').get('item')
+    return waitingOn(inbox).find((r) => r.id === id)?.id
+  })
+  const [open, setOpen] = useState(!!linked || !!held)
+  // The option in view, kept with its row: the next row never inherits it.
+  const [choice, setChoiceRaw] = useState<{ key?: string; id: string } | undefined>()
   const shown = filter === 'all' ? rows : rows.filter((r) => kindOf(r) === filter)
   const done = filter === 'all' ? doneToday(inbox, snap.now) : []
   // An answered crow ask stays readable (item_381): its done row opens it, read only.
   // So does a mission question answered on its boards (item_487).
   const decided: AnswerRow[] = done.filter(opensDone).map((r) => ({ key: `q:${r.id}`, kind: 'ask', at: r.answered!, item: r }))
   // Follow-ups wait on someone else (item_238): their own list, most overdue first.
-  const waiting = waitingOn(inbox)
+  const waiting = waitingOn(inbox).filter((r) => !ua.pending(answerId(r.id)))
   const count = (k: InboxKind) => k === 'followup' ? waiting.length : rows.filter((r) => kindOf(r) === k).length
   const [sel, setSelRaw] = useState<string | undefined>(linked ?? shown[0]?.key)
-  const picked = shown.find((r) => r.key === sel) ?? decided.find((r) => r.key === sel) ?? shown[0]
+  // A done row shows only when it was opened as one: an ask answered here gives way to the next.
+  const [past, setPast] = useState(!!linked && !rows.some((r) => r.key === linked))
+  const order = useRef<string[]>([])
+  order.current = orderOf(order.current, rows, sel)
+  const picked = (past ? decided.find((r) => r.key === sel) : undefined)
+    ?? (rows.some((r) => r.key === sel) && !shown.some((r) => r.key === sel) ? shown[0] : shownRow(shown, order.current, sel))
+  const setChoice = (id: string) => setChoiceRaw({ key: picked?.key, id })
+  const seen = useRef({ rows, key: picked?.key, first: picked?.key })
+  seen.current.rows = rows
+  seen.current.key = picked?.key
+  useEffect(() => {
+    const click = (e: MouseEvent) => {
+      const c = seen.current
+      if (e.detail <= 1) c.first = c.rows.some((r) => r.key === c.key) ? c.key : undefined
+      else if (strayClick(e.detail, c.first, c.rows)) { e.stopImmediatePropagation(); e.preventDefault() }
+    }
+    window.addEventListener('click', click, true)
+    return () => window.removeEventListener('click', click, true)
+  }, [])
   const q = picked?.kind === 'ask' ? picked.item : undefined
   const { list: qs, loaded } = useQuestions(q)
   // A design review offers its option letters (item_211); other rows their version questions.
@@ -227,9 +253,9 @@ function useInbox(raw: Snapshot, refresh: () => Promise<void>) {
     : q && !planMode ? optionsOf(qs, q) : { choices: [] }
   // A crow ask with images shows them on the same stage (item_350), answered with its cards.
   const design = prev?.design ?? plain ?? (q && isAsk(q) && isAskBoards(q, opts.choices.length, loaded) ? askDesignOf(q, opts.choices, opts.q?.recommended) : undefined)
-  const a = useAnswer(q, inbox, missions, refresh, design ? undefined : ua)
-  // A board ask (item_392): select a card, comment per board, Approve. The reader
-  // stays on the ask, now under Done today, with its decision.
+  const a = useAnswer(q, inbox, missions, refresh, ua)
+  // A board ask (item_392): select a card, comment per board, Approve. Once sent
+  // the row leaves and the reader moves to the next one; Done today keeps the decision.
   const boards = !!q && !!design && !plain
   const pick = useBoardPick(boards ? q!.id : undefined, opts.choices, async (c) => {
     try {
@@ -243,9 +269,9 @@ function useInbox(raw: Snapshot, refresh: () => Promise<void>) {
       if (e instanceof ApiError && e.status === 409) void refresh()
       throw e
     }
-    void refresh()
+    void ua.run(answerId(q!.id), async () => {}, { until: closed(q!.id) })
   })
-  const chosen = opts.choices.find((c) => c.id === choice) ?? opts.choices.find((c) => c.id === (opts.q?.recommended ?? design?.recommend)) ?? opts.choices[0]
+  const chosen = opts.choices.find((c) => choice?.key === picked?.key && c.id === choice?.id) ?? opts.choices.find((c) => c.id === (opts.q?.recommended ?? design?.recommend)) ?? opts.choices[0]
   // A crow ask with options answers with cards (item_349, option A): nothing preselected,
   // a note per pick, Other, a general note, then a review sheet.
   const cardMode = !!q && isAsk(q) && !design && opts.choices.length > 0
@@ -277,7 +303,23 @@ function useInbox(raw: Snapshot, refresh: () => Promise<void>) {
       },
     })
   }
-  const setSel = (k: string) => { setSelRaw(k); setChoice(undefined) }
+  // Settling one brings the next one; a refused one comes back in view with its error.
+  const holds = waiting.map((r) => ({ key: r.id, r }))
+  const holdOrder = useRef<string[]>([])
+  holdOrder.current = orderOf(holdOrder.current, holds, held)
+  const wait = held === undefined ? undefined : shownRow(holds, holdOrder.current, held)?.r
+  const stepWait = (d: 1 | -1) => {
+    const to = waiting[waiting.findIndex((r) => r.id === wait?.id) + d]
+    if (to) setHeld(to.id)
+  }
+  const settle = (r: InboxItem) => setSheet({
+    title: 'Settle this follow-up?', lead: r.ask,
+    target: [['project', r.project], ['source', r.followup?.origin ?? '']],
+    note: 'Ticks its line in the source note, dated today. Nothing is sent.', ok: 'Settled',
+    run: async () => { void ua.run(answerId(r.id), () => act.inboxHide(r.id), { until: closed(r.id) }) },
+  })
+  const waitError = wait ? ua.error(answerId(wait.id)) : ''
+  const setSel = (k: string, done = false) => { setHeld(undefined); setSelRaw(k); setPast(done); setChoiceRaw(undefined) }
   const step = (d: 1 | -1) => {
     const n = shown.findIndex((r) => r.key === picked?.key)
     const to = shown[n + d]
@@ -338,7 +380,7 @@ function useInbox(raw: Snapshot, refresh: () => Promise<void>) {
     if (await a.send(v, undefined, undefined, plan.words)) plan.reset()
   }
   const planOff = (v: InboxVerb) => VALIDATING.includes(v) && plan.open.length > 0
-  return { planMode, plan, planSend, planOff, said, prompt, runActs, runError, filter, setFilter, rows, shown, waiting, done, decided, boards, pick, count, sel: picked?.key, setSel, picked, q, a, design, opts, chosen, setChoice, cardMode, cards, answer, review, shots, docMode, docRoute, cm, docSend, open, setOpen, step, missions, line, hide, flag, mail, sheet, setSheet, agents }
+  return { planMode, plan, planSend, planOff, said, prompt, runActs, runError, filter, setFilter, rows, shown, waiting, done, decided, boards, pick, count, held, wait, hold: setHeld, stepWait, settle, waitError, now: snap.now, sel: wait ? undefined : picked?.key, setSel, picked, q, a, design, opts, chosen, setChoice, cardMode, cards, answer, review, shots, docMode, docRoute, cm, docSend, open, setOpen, step, missions, line, hide, flag, mail, sheet, setSheet, agents }
 }
 type I = ReturnType<typeof useInbox>
 
@@ -382,17 +424,19 @@ function Row({ i, r }: { i: I; r: AnswerRow }) {
   )
 }
 
-// A follow-up (item_238) only lists: it is settled by editing its source line.
-function WaitRow({ r }: { r: InboxItem }) {
+// A follow-up (item_238) opens in the reader: what waits, since when, and what comes next.
+function WaitRow({ i, r }: { i: I; r: InboxItem }) {
+  const on = i.wait?.id === r.id
   const g = useContext(Gd)
-  const when = followupWhen(r)
+  const age = followupAge(r, i.now)
+  const when = r.followup?.due || age === null ? followupWhen(r) : `${age} d`
   const sub = [r.project, ...(r.followup?.expected ? [`expects ${r.followup.expected}`] : []), ...(r.followup ? [r.followup.origin] : [])].filter(Boolean)
   return (
-    <div className="irow wait" data-id={r.id} title={r.followup?.answer}>
+    <button type="button" className={`irow wait${on ? ' on' : ''}`} data-id={r.id} aria-pressed={on} onClick={() => { i.hold(r.id); i.setOpen(true) }}>
       <span className="ic k-followup" {...(g ? tagOf(followupTag(r)) : {})}><Icon k="followup" /></span>
       <span className="t"><b>{r.ask}</b><span>{g ? joined(sub) : sub.join(' · ')}</span></span>
       {when && <span className="tm num">{when}</span>}
-    </div>
+    </button>
   )
 }
 
@@ -412,7 +456,7 @@ function DoneRow({ i, r }: { i: I; r: InboxItem }) {
     </>
   )
   if (!opens) return <div className="irow done" data-id={r.id}>{inner}</div>
-  return <button type="button" className={`irow done${on ? ' on' : ''}`} data-id={r.id} aria-pressed={on} onClick={() => { i.setSel(key); i.setOpen(true) }}>{inner}</button>
+  return <button type="button" className={`irow done${on ? ' on' : ''}`} data-id={r.id} aria-pressed={on} onClick={() => { i.setSel(key, true); i.setOpen(true) }}>{inner}</button>
 }
 
 function List({ i }: { i: I }) {
@@ -427,7 +471,7 @@ function List({ i }: { i: I }) {
       {show('followup') && (
         <>
           <div className="grp c-q"><span>Waiting on others</span><span className="num">{i.waiting.length}</span></div>
-          <div className="alist">{i.waiting.map((r) => <WaitRow key={r.id} r={r} />)}</div>
+          <div className="alist">{i.waiting.map((r) => <WaitRow key={r.id} i={i} r={r} />)}</div>
           {i.waiting.length === 0 && <div className="sm empty">No follow-up tracked yet.</div>}
         </>
       )}
@@ -623,7 +667,79 @@ function ViewerBody({ r, cm }: { r: InboxItem; cm?: DocComments }) {
   )
 }
 
+// One follow-up: who, since when, what the owner does then, and where the line lives. Settled
+// ticks that line; Ask CR-0W to check sends the question to the chat, which only reports.
+function WaitReader({ i, r, back }: { i: I; r: InboxItem; back?: () => void }) {
+  const g = useContext(Gd)
+  const b = useButler()
+  const laptop = useMedia(LAPTOP)
+  const [sent, setSent] = useState('')
+  const swipe = useRef<{ x: number; y: number } | null>(null)
+  useEffect(() => {
+    if (!back) return
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') back() }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  })
+  const f = r.followup
+  const age = followupAge(r, i.now)
+  const n = i.waiting.findIndex((x) => x.id === r.id)
+  const meta = [r.project, ...(age === null ? [] : [age === 0 ? 'written today' : `waiting ${age} day${age === 1 ? '' : 's'}`]), ...(f?.due ? [followupWhen(r)] : [])].filter(Boolean)
+  const pager = (
+    <div className="rnav">
+      <span className="num">{`${n + 1} of ${i.waiting.length}`}</span>
+      <button type="button" className="btn" aria-label="Previous" onClick={() => i.stepWait(-1)} disabled={n <= 0}>‹</button>
+      <button type="button" className="btn" aria-label="Next" onClick={() => i.stepWait(1)} disabled={n >= i.waiting.length - 1}>›</button>
+    </div>
+  )
+  const head = f?.who ? `Waiting on ${f.who}` : 'Waiting on others'
+  const row = (label: string, text?: string | null) => text ? <><h3 className="sh">{label}</h3><div className="body">{text}</div></> : null
+  const content = <>
+    {row('What waits', f?.text || r.ask)}
+    {row('Expected', f?.expected)}
+    {row('Then', f?.next)}
+    {row('Written', [f?.since, f?.origin].filter(Boolean).join(', '))}
+  </>
+  const foot = (
+    <div className="foot">
+      {i.waitError && <div className="err" role="alert">{i.waitError}</div>}
+      <div className="btnrow">
+        {f?.settle && <button type="button" className="btn p" onClick={() => i.settle(r)}>Settled</button>}
+        {b && <button type="button" className="btn" disabled={sent === r.id} onClick={() => { setSent(r.id); void b.say(checkPrompt(r), laptop ? 'nest' : 'phone') }}>{sent === r.id ? 'Asked CR-0W' : 'Ask CR-0W to check'}</button>}
+        <span className="route">{f?.settle ? 'Settled ticks the line in its source note.' : `To settle it, ${f?.answer ?? 'edit its source line'}.`}</span>
+      </div>
+    </div>
+  )
+  return (
+    <section className="pn read" aria-labelledby="rt" aria-live="polite"
+      onTouchStart={back && ((e) => { swipe.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } })}
+      onTouchEnd={back && ((e) => {
+        const s = swipe.current
+        swipe.current = null
+        if (!s) return
+        const dx = e.changedTouches[0].clientX - s.x
+        const dy = e.changedTouches[0].clientY - s.y
+        if (Math.abs(dx) > 60 && Math.abs(dx) > 1.5 * Math.abs(dy)) i.stepWait(dx < 0 ? 1 : -1)
+      })}>
+      {g ? <>
+        <header className="rh">
+          {back && <button type="button" className="back" onClick={back}>‹ Inbox</button>}
+          {back && pager}
+          <h2 id="rt" className="rt">{head}</h2>
+        </header>
+        <div className="meta">{joined(meta)}{!back && pager}</div>
+      </> : <>
+        <h2 id="rt" className="rt">{head}</h2>
+        <div className="meta">{meta.join(' · ')}</div>
+      </>}
+      {content}
+      {foot}
+    </section>
+  )
+}
+
 function Reader({ i, back }: { i: I; back?: () => void }) {
+  if (i.wait) return <WaitReader i={i} r={i.wait} />
   const p = i.picked
   if (!p) return <section className="pn read"><div className="sm">Inbox is empty.</div></section>
   const l = i.line(p)
@@ -1064,8 +1180,10 @@ function PhoneSheet({ i }: { i: I }) {
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   })
-  if (!i.open || !i.picked) return null
-  const n = i.shown.findIndex((r) => r.key === i.picked!.key)
+  if (!i.open || (i.held ? !i.wait : !i.picked)) return null
+  const n = i.wait ? i.waiting.findIndex((r) => r.id === i.wait!.id) : i.shown.findIndex((r) => r.key === i.picked!.key)
+  const total = i.wait ? i.waiting.length : i.shown.length
+  const step = i.wait ? i.stepWait : i.step
   return (
     <div className="iscrim" onClick={(e) => { if (e.target === e.currentTarget) i.setOpen(false) }}>
       <div className="isheet" role="dialog" aria-modal="true" aria-labelledby="rt"
@@ -1076,10 +1194,10 @@ function PhoneSheet({ i }: { i: I }) {
           if (!s) return
           const dx = e.changedTouches[0].clientX - s.x
           const dy = e.changedTouches[0].clientY - s.y
-          if (Math.abs(dx) > 60 && Math.abs(dx) > 1.5 * Math.abs(dy)) i.step(dx < 0 ? 1 : -1)
+          if (Math.abs(dx) > 60 && Math.abs(dx) > 1.5 * Math.abs(dy)) step(dx < 0 ? 1 : -1)
         }}>
         <button type="button" className="handle" aria-label="Close" onClick={() => i.setOpen(false)}><span /></button>
-        <div className="pos sm num" aria-label={`Item ${n + 1} of ${i.shown.length}, swipe for the next`}>{n + 1} / {i.shown.length}</div>
+        <div className="pos sm num" aria-label={`Item ${n + 1} of ${total}, swipe for the next`}>{n + 1} / {total}</div>
         <Reader i={i} />
       </div>
     </div>
@@ -1202,7 +1320,7 @@ function GList({ i }: { i: I }) {
       </Plate>
       {show('followup') && (
         <Plate title="Waiting on others" n={i.waiting.length} pc="I-02" side="Most overdue first">
-          <div className="alist">{i.waiting.map((r) => <WaitRow key={r.id} r={r} />)}</div>
+          <div className="alist">{i.waiting.map((r) => <WaitRow key={r.id} i={i} r={r} />)}</div>
           {i.waiting.length === 0 && <div className="sm empty">No follow-up tracked yet.</div>}
         </Plate>
       )}
@@ -1322,21 +1440,30 @@ export function Inbox({ snap, refresh }: { snap: Snapshot; refresh: () => Promis
   // titles; "← Inbox" or Escape brings the full list back until another row is picked.
   const [listFor, setListFor] = useState<string | null>(null)
   const key = i.picked?.key ?? null
-  const wide = (laptop || inner) && !!i.design && listFor !== key
+  const wide = (laptop || inner) && !!i.design && !i.wait && listFor !== key
   useEffect(() => {
     if (!wide) return
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setListFor(key) }
     window.addEventListener('keydown', esc)
     return () => window.removeEventListener('keydown', esc)
   }, [wide, key])
+  // Another row starts at its top, and its row stays in view in the list. The phone page takes
+  // the screen of the list, so it starts at the top as well.
+  const shown = i.wait?.id ?? key
+  const page = !!g && !inner && i.open && (i.held ? !!i.wait : !!i.picked)
+  useEffect(() => {
+    document.querySelector('.ibx .read')?.scrollTo(0, 0)
+    if (page) document.querySelector('.main')?.scrollTo(0, 0)
+    else document.querySelector('.ibx .irow.on')?.scrollIntoView({ block: 'nearest' })
+  }, [shown, page])
   if (g) {
     // Gundam (item_304, design-system/inbox): page header with kind chips, list plates and the
     // detail on laptop and fold, the design review inline; the phone opens a detail page.
-    const page = !inner && i.open && !!i.picked
+    const read = (back?: () => void) => i.wait ? <WaitReader i={i} r={i.wait} back={back} /> : <GReader i={i} back={back} />
     return (
       <Gd.Provider value>
         <div className={`desk ibx ib-g ${laptop ? 'lp' : inner ? 'in' : 'ph'}`}>
-          {page ? <GReader i={i} back={() => i.setOpen(false)} /> : <><GHead i={i} /><GList i={i} />{inner && <GReader i={i} />}</>}
+          {page ? read(() => i.setOpen(false)) : <><GHead i={i} /><GList i={i} />{inner && read()}</>}
         </div>
         {i.sheet && <Sheet c={i.sheet} onClose={() => i.setSheet(null)} />}
       </Gd.Provider>

@@ -124,7 +124,7 @@ func (env Env) Hide(ref, surface string) (contract.InboxItem, error) {
 		return a.Decision.Row(), err
 	}
 	if it.Source == "followup" {
-		return it, settledBySource(it)
+		return env.settleFollowup(it)
 	}
 	id := it.ID
 	ad := contract.ActionData{Action: "hide", Surface: surface, Item: &id}

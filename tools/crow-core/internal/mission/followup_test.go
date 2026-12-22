@@ -10,7 +10,7 @@ import (
 const pendingOut = `[
  {"id": "followup:threads:aaa", "kind": "followup", "group": "waiting", "project": "lambda", "who": "Alex",
   "ask": "send the box list", "expected": "the list", "due": "2026-12-01", "overdue_days": 14, "since": "2026-11-20",
-  "origin": {"source": "threads", "line": 59}, "answer": "edit or remove the source line"},
+  "next": "order the boxes", "settle": true, "origin": {"source": "threads", "line": 59}, "answer": "edit or remove the source line"},
  {"id": "followup:paul:bbb", "kind": "followup", "group": "waiting", "project": "cr-0w", "who": "",
   "ask": "review   the\nproposal", "expected": null, "due": "2026-12-10", "overdue_days": 5, "since": "2026-12-02",
   "origin": {"source": "paul", "line": 4}, "answer": "edit or remove the source line"},
@@ -103,8 +103,30 @@ func TestFollowupIsSettledAtItsSource(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "Waiting on Alex; expected: the list; due 2026-12-01, 14 days late; since 2026-11-20. Source threads:59; edit or remove the source line."
+	want := "Waiting on Alex; expected: the list; due 2026-12-01, 14 days late; since 2026-11-20; then: order the boxes. Source threads:59; edit or remove the source line."
 	if d.Summary != want || d.Path != "threads:59" {
 		t.Fatalf("show %q %q", d.Summary, d.Path)
+	}
+}
+
+func TestHideTicksTheSourceLineOfAFollowup(t *testing.T) {
+	env, _ := newEnv(t)
+	env = withFollowups(env, pendingOut, nil)
+	var settled []string
+	env.SettleFollowup = func(id string) error { settled = append(settled, id); return nil }
+	it, err := env.Hide("followup:threads:aaa", "nest")
+	if err != nil || it.State != "dropped" || strings.Join(settled, " ") != "followup:threads:aaa" {
+		t.Fatalf("hide: %+v %v %v", it, settled, err)
+	}
+	if f := it.Followup; f.Text != "send the box list" || f.Next != "order the boxes" {
+		t.Fatalf("followup %+v", f)
+	}
+	// A table row has no box to tick.
+	if _, err := env.Hide("followup:paul:bbb", "nest"); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "paul:4") {
+		t.Fatalf("table row: %v", err)
+	}
+	env.SettleFollowup = func(string) error { return errors.New("threads:59 changed while it was settled") }
+	if _, err := env.Hide("followup:threads:aaa", "nest"); !errors.Is(err, ErrConflict) || !strings.Contains(err.Error(), "changed") {
+		t.Fatalf("refused: %v", err)
 	}
 }

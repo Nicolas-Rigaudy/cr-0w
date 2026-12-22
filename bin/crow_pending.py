@@ -40,6 +40,8 @@ STATUS = {"🔴": "urgent", "🟠": "soon", "🟡": "review", "🟢": "go", "�
 SEPARATOR = re.compile(r"^\s*\|?[\s:|-]+\|\s*$")
 CHECKBOX = re.compile(r"^- \[([ xX])\] (\d{4}-\d{2}-\d{2}) (?:\[([^\]]*)\] )?(.*)$")
 DUE_MARK = re.compile(r"📅 ?(\d{4}-\d{2}-\d{2})")
+DONE_MARK = re.compile(r" ?✅ ?(\d{4}-\d{2}-\d{2})")
+DATED = re.compile(r"^- (\d{4}-\d{2}-\d{2}):? (.*)$")
 ISO = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
 DMY = re.compile(r"\b(\d{1,2})/(\d{1,2})(?:/(\d{4}))?\b")
 WEEK = re.compile(r"\b[SW](\d{1,2})\b")
@@ -153,6 +155,8 @@ def _item_id(source, section, raw, seen):
 
 def _checkbox(m, rec, kind):
     mark, date, project, body = m.groups()
+    done = DONE_MARK.search(body)
+    body = DONE_MARK.sub("", body)
     text, _, nxt = body.partition(" → ")
     due = DUE_MARK.search(body)
     text = DUE_MARK.sub("", text).strip()
@@ -164,7 +168,7 @@ def _checkbox(m, rec, kind):
             rec["who"], text = who.group(1).strip(), text[who.end():]
     rec["title"] = text
     if mark != " ":
-        rec["kind"], rec["settled_on"] = "settled", date
+        rec["kind"], rec["settled_on"] = "settled", done.group(1) if done else date
 
 
 def parse(text, source="pending", sections=None, columns=None, today=None):
@@ -267,12 +271,51 @@ def write_atomic(path, text):
     os.replace(tmp, path)
 
 
+def settle_line(raw, today):
+    """The raw text of a waiting line, ticked and marked with the day it was settled; None when it cannot be."""
+    first, brk, rest = raw.partition("\n")
+    if CHECKBOX.match(first):
+        first = "- [x]" + first[5:]
+    elif DATED.match(first):
+        first = DATED.sub(r"- [x] \1 \2", first)
+    else:
+        return None
+    return f"{first.rstrip()} ✅ {today.isoformat()}{brk}{rest}"
+
+
+def settle(cfg, threads, ref, today=None):
+    """Tick the source line of the waiting row `ref` (its Inbox id). Returns (source, line).
+    ValueError when no open row has that id, the row is a table row, or the file changed meanwhile."""
+    today = today or dt.date.today()
+    docs, _ = load(cfg, threads, today)
+    for doc in docs:
+        it = next((i for i in doc["items"] if i["kind"] == "waiting" and inbox_id(i) == ref), None)
+        if not it:
+            continue
+        where = f"{it['source']}:{it['line']}"
+        ticked = settle_line(it["raw"], today) if it["shape"] == "line" else None
+        if ticked is None:
+            raise ValueError(f"{where} has no checkbox to tick: edit or remove the line")
+        if Path(doc["path"]).read_text(encoding="utf-8") != "".join(s[2] for s in doc["spans"]):
+            raise ValueError(f"{where} changed while it was settled: try again")
+        write_atomic(doc["path"], "".join(
+            ticked if typ == "list" and start == it["line"] - 1 else raw for typ, start, raw, _ in doc["spans"]))
+        return it["source"], it["line"]
+    raise ValueError(f"no open follow-up {ref}")
+
+
+def inbox_id(item):
+    return f"followup:{item['source']}:{item['id']}"
+
+
 def to_inbox(item):
     """An Inbox `followup` row (Waiting on others) from a waiting item; the shape item_223's adapter reads."""
-    return {"id": f"followup:{item['source']}:{item['id']}", "kind": "followup", "group": "waiting",
-            "project": item["project"], "who": item["who"], "ask": item["title"], "expected": item["expected"],
+    return {"id": inbox_id(item), "kind": "followup", "group": "waiting",
+            "project": item["project"], "who": item["who"], "ask": item["title"], "next": item["next"], "expected": item["expected"],
             "due": item["due"], "overdue_days": item.get("overdue_days"), "since": item["since"] or item["touched"],
-            "origin": {"source": item["source"], "line": item["line"]}, "answer": "edit or remove the source line"}
+            "origin": {"source": item["source"], "line": item["line"]},
+            "settle": item["shape"] == "line" and settle_line(item["raw"], dt.date.today()) is not None,
+            "answer": "edit or remove the source line"}
 
 
 # --- configured files ---------------------------------------------------------------

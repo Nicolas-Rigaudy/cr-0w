@@ -49,6 +49,8 @@ type Env struct {
 	SignalsDir string
 	// Followups prints the follow-up rows of crow-pending inbox (item_238); nil: none.
 	Followups func() ([]byte, error)
+	// SettleFollowup ticks the source line of a follow-up row id (crow-pending settle); nil: refused.
+	SettleFollowup func(id string) error
 	// Image roots besides the registered repos (item_356): the owner-facing notes folder and
 	// the session scratch folder (only its scratchpad folders are served). Empty: none.
 	NotesDir   string

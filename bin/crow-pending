@@ -8,6 +8,7 @@ Usage:
   crow-pending list [FILE ...] [--kind K] [--json]   items of the schema
   crow-pending check FILE ...                         loss check: counts only, exit 1 on loss
   crow-pending inbox [FILE ...]                       open follow-ups as Inbox `followup` rows (JSON)
+  crow-pending settle ID [FILE ...]                   tick the source line of an open follow-up (its Inbox id)
   crow-pending brief [FILE ...]                       the summary crow-gather brief embeds (JSON)
   crow-pending purge [FILE ...] [--days N] [--apply]  drop settled rows older than N days
                                                       (default pending_settled_days, 14), never Open Threads; dry run without --apply
@@ -36,7 +37,7 @@ def settings(files, days=None):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=("list", "check", "inbox", "brief", "purge"))
+    ap.add_argument("cmd", choices=("list", "check", "inbox", "settle", "brief", "purge"))
     ap.add_argument("files", nargs="*")
     ap.add_argument("--kind", choices=cp.KINDS)
     ap.add_argument("--days", type=int)
@@ -45,7 +46,21 @@ def main():
     a = ap.parse_args()
     if a.cmd == "check" and not a.files:
         ap.error("check wants at least one FILE")
+    ref = None
+    if a.cmd == "settle":
+        if not a.files:
+            ap.error("settle wants the id of a follow-up")
+        ref = a.files.pop(0)
     cfg, threads = settings(a.files, a.days)
+
+    if ref:
+        try:
+            source, line = cp.settle(cfg, threads, ref)
+        except (OSError, ValueError) as exc:
+            print(f"crow-pending: {exc}", file=sys.stderr)
+            return 1
+        print(f"settled {source}:{line}")
+        return 0
 
     if a.cmd == "brief":
         print(json.dumps(cp.brief(cfg, threads), ensure_ascii=False))

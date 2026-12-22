@@ -162,6 +162,9 @@ type Followup struct {
 	Since       string  `json:"since"`
 	Origin      string  `json:"origin"`
 	Answer      string  `json:"answer"`
+	Text        string  `json:"text"`   // the whole ask; the row's Ask is one cut line
+	Next        string  `json:"next"`   // what the owner does then, or empty
+	Settle      bool    `json:"settle"` // hide ticks the source line
 }
 
 // Compare is the first decision of a crow-compare spec: the options and scenarios of a design review.

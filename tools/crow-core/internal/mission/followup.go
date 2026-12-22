@@ -4,7 +4,8 @@ package mission
 //
 // bin/crow-pending inbox prints the waiting items of the Open Threads note and the pending
 // files as JSON rows, most overdue first. Each is an open inbox row of kind, type and source
-// followup with no verb: the owner settles one by editing its source line. The rows keep
+// followup with no verb: the owner settles one by hiding it, which ticks its source line, or by
+// editing that line. The rows keep
 // that order after the other rows. Nest lists them under Waiting on others, never in To answer.
 
 import (
@@ -37,6 +38,8 @@ type pendingRow struct {
 		Line   int    `json:"line"`
 	} `json:"origin"`
 	Answer string `json:"answer"`
+	Next   string `json:"next"`
+	Settle bool   `json:"settle"`
 }
 
 // followupRaw is the output of Env.Followups, or nil without a source or on its error.
@@ -105,7 +108,8 @@ func (r pendingRow) row() contract.InboxItem {
 	return contract.InboxItem{ID: r.ID, Kind: "followup", Project: r.Project, Type: "followup",
 		Source: "followup", Ask: ask, Verbs: []string{}, Artifacts: []string{}, State: "open", Created: created,
 		Followup: &contract.Followup{Who: oneLine(r.Who), Expected: r.Expected, Due: r.Due,
-			OverdueDays: r.OverdueDays, Since: r.Since, Origin: origin, Answer: r.Answer}}
+			OverdueDays: r.OverdueDays, Since: r.Since, Origin: origin, Answer: r.Answer,
+			Text: strings.TrimSpace(r.Ask), Next: strings.TrimSpace(r.Next), Settle: r.Settle}}
 }
 
 // followupDetail is the detail of a follow-up row: who, what is expected, the due date and
@@ -129,6 +133,9 @@ func followupDetail(d ItemDetail) ItemDetail {
 	if f.Since != "" {
 		parts = append(parts, "since "+f.Since)
 	}
+	if f.Next != "" {
+		parts = append(parts, "then: "+oneLine(f.Next))
+	}
 	d.Summary = strings.Join(parts, "; ") + ". Source " + f.Origin + "; " + orWord(f.Answer, "edit or remove the source line") + "."
 	d.Path = f.Origin
 	return d
@@ -141,7 +148,20 @@ func orWord(s, def string) string {
 	return def
 }
 
-// settledBySource refuses an answer or hide on a follow-up row.
+// settleFollowup ticks the source line of a follow-up row. A row whose line cannot be ticked
+// (a table row) is refused with its source.
+func (env Env) settleFollowup(it contract.InboxItem) (contract.InboxItem, error) {
+	if env.SettleFollowup == nil || it.Followup == nil || !it.Followup.Settle {
+		return it, settledBySource(it)
+	}
+	if err := env.SettleFollowup(it.ID); err != nil {
+		return it, failf(ErrConflict, "%s: %v", it.ID, err)
+	}
+	it.State = "dropped"
+	return it, nil
+}
+
+// settledBySource refuses an answer on a follow-up row, or a hide that cannot tick its line.
 func settledBySource(it contract.InboxItem) error {
 	origin := "its source"
 	if it.Followup != nil && it.Followup.Origin != "" {

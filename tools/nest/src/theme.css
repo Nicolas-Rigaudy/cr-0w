@@ -871,6 +871,13 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
   .ib-wide .stage .shot { display: grid; place-items: center; }
   .ib-wide .stage .shot img { width: auto; max-width: 100%; max-height: calc(100vh - 420px); }
   .ib-lp { display: grid; grid-template-columns: 200px minmax(300px, 380px) 1fr; gap: 16px; padding: 20px 24px; flex: 1; min-height: 0; max-width: var(--page-max); margin: 0 auto; width: 100%; box-sizing: border-box; }
+  /* A long list scrolls the page: the reader stays on screen and scrolls inside, so a row picked
+     far down opens at its top. 56px header on laptop; 44px header and 60px tab bar on the fold. */
+  .ibx .read > :is(.meta, .rh, .rt) { flex-shrink: 0; }
+  .ibx:is(.ib-lp, .ib-in, .ib-wide, .ib-g.in) > .read { position: sticky; top: 16px; align-self: start; box-sizing: border-box; height: calc(100dvh - 136px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+}
+@media (min-width: 1100px) {
+  .ibx:is(.ib-lp, .ib-wide) > .read { height: calc(100dvh - 92px); }
 }
 /* Flip stage (item_211, board 211-B): the option image large, letters and scenarios beside it */
 .ibx .stage { display: flex; flex-direction: column; gap: 10px; }

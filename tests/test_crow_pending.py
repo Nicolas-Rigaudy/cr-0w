@@ -5,6 +5,7 @@ import importlib.util
 import json
 import sys
 
+import pytest
 from conftest import BIN, FIXTURES, run
 
 sys.path.insert(0, str(BIN))
@@ -238,3 +239,39 @@ def test_purge_never_touches_open_threads(tmp_path):
     cfg = {"files": [str(pending)], "settled_days": 14, "sections": {}, "columns": {}}
     assert cp.purge(cfg, threads, apply=True, today=TODAY) == [("pending", 1)]
     assert threads.read_text(encoding="utf-8") == THREADS
+
+
+def test_settle_ticks_one_waiting_line_and_keeps_the_rest(tmp_path):
+    threads = tmp_path / "threads.md"
+    text = ("# Open threads\n\n## Waiting\n- [ ] 2026-11-01 [api] Person A: the review → merge it\n  more\n"
+            "- 2026-11-02: a full report\n- free text\n\n## Crow\n- [ ] 2026-11-03 other\n")
+    threads.write_text(text, encoding="utf-8")
+    cfg = {"files": [], "settled_days": 14, "sections": {}, "columns": {}}
+
+    def rows():
+        docs, _ = cp.load(cfg, threads, TODAY)
+        return [cp.to_inbox(i) for i in docs[0]["items"] if i["kind"] == "waiting"]
+
+    first, second, free = rows()
+    assert (first["next"], first["settle"], second["settle"], free["settle"]) == ("merge it", True, True, False)
+    assert cp.settle(cfg, threads, first["id"], TODAY) == ("threads", 4)
+    cp.settle(cfg, threads, second["id"], TODAY)
+    day = TODAY.isoformat()
+    assert threads.read_text(encoding="utf-8") == text.replace(
+        "- [ ] 2026-11-01 [api] Person A: the review → merge it", f"- [x] 2026-11-01 [api] Person A: the review → merge it ✅ {day}"
+    ).replace("- 2026-11-02: a full report", f"- [x] 2026-11-02 a full report ✅ {day}")
+    done = [i for i in cp.load(cfg, threads, TODAY)[0][0]["items"] if i["kind"] == "settled"]
+    assert [(i["settled_on"], i["touched"]) for i in done] == [(day, "2026-11-01"), (day, "2026-11-02")]
+    assert "✅" not in (done[0]["next"] + done[1]["title"])
+    for ref in (free["id"], first["id"], "followup:threads:nope"):
+        with pytest.raises(ValueError):
+            cp.settle(cfg, threads, ref, TODAY)
+
+
+def test_cli_settle_drops_the_row_from_the_inbox(hub):
+    hub_with_pending(hub)
+    row, vendor = json.loads(run(hub, "crow-pending", "inbox").stdout)
+    assert run(hub, "crow-pending", "settle", row["id"]).returncode == 0
+    assert [r["who"] for r in json.loads(run(hub, "crow-pending", "inbox").stdout)] == ["Vendor"]
+    out = run(hub, "crow-pending", "settle", vendor["id"])
+    assert out.returncode == 1 and "no checkbox" in out.stderr

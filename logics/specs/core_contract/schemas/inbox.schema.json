@@ -17,7 +17,7 @@
     "version": {"type": "integer", "minimum": 1},
     "file": {"type": "string", "pattern": "^((plan|report|mockup)\\.v[0-9]+\\.md|outbox/questions\\.json)$"},
     "ask": {"type": "string", "minLength": 1, "maxLength": 200, "description": "One line: block summary or question text."},
-    "verbs": {"type": "array", "uniqueItems": true, "description": "Empty on a followup row: it is settled by editing its source line.",
+    "verbs": {"type": "array", "uniqueItems": true, "description": "Empty on a followup row: it is settled by hide, or by editing its source line.",
               "items": {"enum": ["go", "dig", "no", "ok", "msg", "abandon", "pick", "change", "approve", "answer"]}},
     "blocking": {"type": "boolean", "description": "An open blocking question refuses go, ok and approve."},
     "artifacts": {"type": "array", "items": {"type": "string", "pattern": "^outbox/"}},
@@ -54,7 +54,7 @@
     "followup": {
       "type": "object", "additionalProperties": false,
       "description": "Set on a followup row (item_238): a waiting item of crow-pending inbox, shown under Waiting on others.",
-      "required": ["who", "expected", "due", "overdue_days", "since", "origin", "answer"],
+      "required": ["who", "expected", "due", "overdue_days", "since", "origin", "answer", "text", "next", "settle"],
       "properties": {
         "who": {"type": "string", "description": "Who the owner waits on, or empty."},
         "expected": {"type": ["string", "null"]},
@@ -62,7 +62,10 @@
         "overdue_days": {"type": ["integer", "null"], "description": "Days past due, null when not due yet or undated."},
         "since": {"type": "string", "description": "Date the item was written or last touched."},
         "origin": {"type": "string", "description": "Source label and line, e.g. threads:59."},
-        "answer": {"type": "string", "description": "How the owner settles it."}
+        "answer": {"type": "string", "description": "How the owner settles it by hand."},
+        "text": {"type": "string", "description": "The whole ask; the row's ask is one cut line."},
+        "next": {"type": "string", "description": "What the owner does then, or empty."},
+        "settle": {"type": "boolean", "description": "Hide ticks the source line."}
       }
     }
   }

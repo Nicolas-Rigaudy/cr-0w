@@ -292,9 +292,32 @@ describe('Inbox waiting on others (item_238)', () => {
       expect(wait).not.toContain('No follow-up tracked yet.')
       expect(wait.indexOf('send the box list')).toBeLessThan(wait.indexOf('confirm the butler'))
       expect(wait).toContain('14 days late')
-      expect(wait).toContain('since 2026-12-01')
+      expect(wait).toContain(' d</span>')
       expect(wait).toContain('data-id="followup:threads:a"')
       expect(html).toMatch(/Follow-ups(?:<\/span>)? ?(?:<span class="n num">|<span class="num">)?2/)
     })
   }
+
+  const open = async (w: number, f: Partial<NonNullable<InboxItem['followup']>>) => {
+    at(w)
+    vi.stubGlobal('location', { search: '?item=followup%3Athreads%3Aa', pathname: '/inbox' })
+    const s = await snapshot()
+    const row = fu('followup:threads:a', 'Alex: send the box…', 14, '2026-12-01')
+    const html = render(<Inbox snap={{ ...s, inbox: [...s.inbox, { ...row, followup: { ...row.followup!, ...f } }] }} refresh={refresh} />)
+    vi.unstubAllGlobals()
+    return html
+  }
+  for (const w of [380, 707, 1440]) {
+    it(`opens one at ${w}px: who, the whole text, what comes next and the source`, async () => {
+      const html = await open(w, { text: 'send the box list for the third car', next: 'order the boxes', settle: true })
+      for (const t of ['Waiting on Alex', 'send the box list for the third car', 'order the boxes', 'threads:59', 'the list', '>Settled<']) expect(html).toContain(t)
+      if (w > 380) expect(html).toMatch(/irow wait on" data-id="followup:threads:a" aria-pressed="true"/)
+    })
+  }
+  it('offers no Settled on a line that has no box to tick', async () => {
+    const html = await open(1440, { settle: false })
+    expect(html).toContain('Waiting on Alex')
+    expect(html).not.toContain('>Settled<')
+    expect(html).toContain('edit or remove the source line')
+  })
 })

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -36,10 +37,11 @@ func stopRun(engine string) func(string) error {
 const followupTTL = time.Minute
 
 // followups runs `crow-pending inbox` of the engine checkout (item_238), at most once per
-// followupTTL. The Open Threads note and the pending files are only read.
-func followups(engine string) func() ([]byte, error) {
+// followupTTL. The second function settles a row by its id (`crow-pending settle` ticks the
+// source line) and drops the cached rows.
+func followups(engine string) (func() ([]byte, error), func(string) error) {
 	if engine == "" {
-		return nil
+		return nil, nil
 	}
 	var (
 		mu   sync.Mutex
@@ -47,7 +49,8 @@ func followups(engine string) func() ([]byte, error) {
 		out  []byte
 		last error
 	)
-	return func() ([]byte, error) {
+	bin := filepath.Join(engine, "bin", "crow-pending")
+	list := func() ([]byte, error) {
 		mu.Lock()
 		defer mu.Unlock()
 		if !at.IsZero() && time.Since(at) < followupTTL {
@@ -55,13 +58,30 @@ func followups(engine string) func() ([]byte, error) {
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
-		b, err := exec.CommandContext(ctx, filepath.Join(engine, "bin", "crow-pending"), "inbox").Output()
+		b, err := exec.CommandContext(ctx, bin, "inbox").Output()
 		at, out, last = time.Now(), b, err
 		if err != nil {
 			out, last = nil, fmt.Errorf("crow-pending inbox: %w", err)
 		}
 		return out, last
 	}
+	settle := func(id string) error {
+		mu.Lock()
+		defer mu.Unlock()
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		b, err := exec.CommandContext(ctx, bin, "settle", id).CombinedOutput()
+		at = time.Time{}
+		if err != nil {
+			why := strings.TrimPrefix(strings.TrimSpace(string(b)), "crow-pending: ")
+			if why == "" {
+				why = err.Error()
+			}
+			return errors.New(why)
+		}
+		return nil
+	}
+	return list, settle
 }
 
 // missionCmd runs `mission new|ensure|list|show|stop|cancel|brief`.

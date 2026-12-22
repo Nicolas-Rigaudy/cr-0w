@@ -30,6 +30,15 @@ export function followupWhen(r: InboxItem): string {
   if (f.due) return `due ${f.due}`
   return f.since ? `since ${f.since}` : ''
 }
+// Whole days since the item was written, or null when the date is unreadable.
+export function followupAge(r: InboxItem, now: Date): number | null {
+  const at = Date.parse(`${r.followup?.since}T00:00:00`)
+  return isNaN(at) ? null : Math.max(0, Math.floor((now.getTime() - at) / 86400000))
+}
+// What CR-0W is asked when the owner is not sure an item still waits. It reads and reports only.
+export const checkPrompt = (r: InboxItem) =>
+  `Does this still wait? "${r.followup?.who ? `${r.followup.who}: ` : ''}${r.followup?.text || r.ask}" (${[r.project, r.followup?.origin].filter(Boolean).join(', ')}). `
+  + 'Check mail, Teams, Jira, the forge and Logics, then tell me what you found and if I can settle it. Change nothing.'
 export const followupTag = (r: InboxItem): { tag: string; tone: TagTone } =>
   ({ tag: 'WAIT', tone: (r.followup?.overdue_days ?? 0) > 0 ? 'n' : 'q' })
 // A session or run waiting on a prompt or choice. MRs waiting on a review stay on Desk
