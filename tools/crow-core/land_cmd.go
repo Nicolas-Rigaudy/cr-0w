@@ -2,6 +2,7 @@ package main
 
 import (
 	"cmp"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -50,7 +51,7 @@ func landDeps(engine string, finished func() ([]land.Run, error), projects func(
 		out, err := runScoped(cwd, stdin, filepath.Join(engine, "bin", "crow-prepush-check"))
 		return strings.TrimSpace(out), err
 	}
-	return land.Deps{Finished: finished, Projects: projects, Check: runChecks, Prepush: prepush, Now: time.Now}
+	return land.Deps{Finished: finished, Projects: projects, Check: runChecks, Prepush: prepush, StopOld: stopOldChecks, Now: time.Now}
 }
 
 // checkDetail caps the detail after the names in a failure; the names are never cut.
@@ -61,16 +62,42 @@ var (
 	ansiCode      = regexp.MustCompile("\x1b\\[[0-9;]*[A-Za-z]")
 )
 
+// scoped reports whether the landing commands get their own scope: core runs as a service.
+func scoped() bool {
+	_, err := exec.LookPath("systemd-run")
+	return err == nil && os.Getenv("INVOCATION_ID") != ""
+}
+
+// landUnit starts the scope names of the run in worktree cwd. A run keeps its worktree, so the next
+// core finds the scopes the last one left there.
+func landUnit(cwd string) string {
+	sum := sha256.Sum256([]byte(filepath.Clean(cwd)))
+	return fmt.Sprintf("crow-land-%x-", sum[:8])
+}
+
+var landScopes atomic.Int64 // numbers the scopes: systemd frees a name a moment after its command ends
+
 // ownScope runs argv in its own systemd user scope when core runs as a service, so a core restart
 // does not kill it with the core's cgroup (crow_term.own_scope does the same for dispatched runs).
-func ownScope(argv []string) []string {
-	if os.Getenv("INVOCATION_ID") == "" {
+func ownScope(cwd string, argv []string) []string {
+	if !scoped() {
 		return argv
 	}
-	if _, err := exec.LookPath("systemd-run"); err != nil {
-		return argv
+	unit := fmt.Sprintf("--unit=%s%d-%d", landUnit(cwd), os.Getpid(), landScopes.Add(1))
+	return append([]string{"systemd-run", "--user", "--scope", "--quiet", "--collect", unit, "--property=TimeoutStopSec=10s"}, argv...)
+}
+
+// stopOldChecks stops the landing commands that still run in worktree cwd after a core restart cut
+// their landing, and waits for their end. systemd kills them after 10 s.
+func stopOldChecks(cwd string) error {
+	if !scoped() {
+		return nil
 	}
-	return append([]string{"systemd-run", "--user", "--scope", "--quiet", "--collect"}, argv...)
+	out, err := exec.Command("systemctl", "--user", "stop", landUnit(cwd)+"*.scope").CombinedOutput() // none: no error
+	if err != nil {
+		return fmt.Errorf("systemctl stop: %w: %s", err, strings.TrimSpace(string(out)))
+	}
+	return nil
 }
 
 // runScoped runs argv from cwd in its own scope and returns its output. The output goes to a file:
@@ -82,7 +109,7 @@ func runScoped(cwd, stdin string, argv ...string) (string, error) {
 	}
 	defer f.Close()
 	defer os.Remove(f.Name())
-	argv = ownScope(argv)
+	argv = ownScope(cwd, argv)
 	c := exec.Command(argv[0], argv[1:]...)
 	c.Dir, c.Stdout, c.Stderr = cwd, f, f
 	if stdin != "" {

@@ -221,6 +221,7 @@ type Deps struct {
 	Projects func() ([]Project, error)
 	Check    func(cmds []string, cwd string) (string, error)  // runs the project's check commands; the failed checks on failure
 	Prepush  func(cwd, stdin string) (string, error)          // bin/crow-prepush-check fed a pre-push line
+	StopOld  func(cwd string) error                           // stops the commands a cut landing left running in cwd, nil: none
 	Git      func(cwd string, args ...string) (string, error) // nil: run git
 	Now      func() time.Time
 }
@@ -479,6 +480,11 @@ func (l *lander) land(repo, main string) (commit string, pushed bool, step, why 
 	cwd := l.run.Cwd
 	if st, err := os.Stat(cwd); err != nil || !st.IsDir() {
 		return "", false, StepWorktree, "run worktree is gone"
+	}
+	if l.d.StopOld != nil { // before git touches the worktree
+		if err := l.d.StopOld(cwd); err != nil {
+			return "", false, StepWorktree, "a check of an earlier landing may still run there: " + err.Error()
+		}
 	}
 	if len(l.check) == 0 {
 		return "", false, StepCheck, "no check is declared for " + l.run.Project + " (check in local/projects.yaml)"

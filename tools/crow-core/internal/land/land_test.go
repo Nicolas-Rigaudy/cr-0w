@@ -418,3 +418,22 @@ func TestTickNamesWhatTheHoldKeepsBack(t *testing.T) {
 		t.Fatalf("%+v %v", rep, err)
 	}
 }
+
+// Commands a cut landing left in the worktree are stopped before the landing touches it.
+func TestLandStopsTheOldCheckFirst(t *testing.T) {
+	f := newFake(t, true)
+	d := f.deps()
+	main, origin, before := f.head("main"), f.originMain(), git(t, f.wt, "rev-parse", "HEAD")
+	d.StopOld = func(cwd string) error { return errors.New("no bus") }
+	d.Check = func([]string, string) (string, error) { t.Error("checked over the old check"); return "", nil }
+	f.untouched(Land(f.run(), personal(f), d), StepWorktree, main, origin)
+	if git(t, f.wt, "rev-parse", "HEAD") != before {
+		t.Fatal("rebased over the old check")
+	}
+	var order []string
+	d.StopOld = func(cwd string) error { order = append(order, "stop "+cwd); return nil }
+	d.Check = func([]string, string) (string, error) { order = append(order, "check"); return "", nil }
+	if o := Land(f.run(), personal(f), d); o.State != "landed" || strings.Join(order, ",") != "stop "+f.wt+",check" {
+		t.Fatalf("%+v %q", o, order)
+	}
+}

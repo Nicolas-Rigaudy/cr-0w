@@ -17,7 +17,7 @@
 - While it waits, no new landing starts (a tap on Land answers 409) and supervisor events stay queued. The butler still answers. The journal names the runs the land tick leaves for later (`land: not started while a core restart waits:`), and `bin/crow core status` shows `restart waits for:`.
 - `bin/crow core restart now` does not wait. It first prints the work it cuts.
 - An owner message sent in the last moment before the stop stays in `unread.json`, and the next core sends it.
-- Landing checks run in their own systemd scope. After `restart now` the check runs to its end, but its result is lost and the landing has to run again.
+- Landing checks run in their own systemd scope, `crow-land-<worktree hash>-<core pid>-<n>.scope`. After `restart now` the check goes on, but its result is lost and the landing has to run again. The next landing of that run first stops the old check.
 - A core built before item_542 has no `/api/restart`. The command refuses to restart it without `now`.
 - `systemctl --user restart crow-core` skips the wait for the butler and landings. Do not use it.
 

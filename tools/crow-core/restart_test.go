@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -392,9 +393,51 @@ func TestLandingCheckRunsInItsOwnScope(t *testing.T) {
 		t.Fatalf("%q %v", s, err)
 	}
 	b, _ := os.ReadFile(filepath.Join(bin, "args"))
-	if n := strings.Count(string(b), "--user --scope --quiet --collect sh -c "); n != 2 {
-		t.Fatalf("scoped %d times: %s", n, b)
+	units := regexp.MustCompile(`(?m)^--user --scope --quiet --collect --unit=(\S+) \S+ sh -c`).FindAllStringSubmatch(string(b), -1)
+	if len(units) != 2 || units[0][1] == units[1][1] || !strings.HasPrefix(units[0][1], landUnit(bin)) || !strings.HasPrefix(units[1][1], landUnit(bin)) {
+		t.Fatalf("scopes %q: %s", units, b)
 	}
+	if landUnit(bin) == landUnit(bin+"2") {
+		t.Fatal("two worktrees share a scope name")
+	}
+}
+
+// After `restart now` the check of the cut landing still runs: the next landing of that run stops it,
+// and leaves the check of another run alone. CROW_LIVE_SYSTEMD=1 runs it.
+func TestNextLandingStopsTheOldCheck(t *testing.T) {
+	if os.Getenv("CROW_LIVE_SYSTEMD") != "1" {
+		t.Skip("set CROW_LIVE_SYSTEMD=1")
+	}
+	t.Setenv("INVOCATION_ID", "x")
+	wt, other := t.TempDir(), t.TempDir()
+	ended := make(chan string, 2)
+	for _, cwd := range []string{wt, other} {
+		go func() { _, _ = runScoped(cwd, "", "sh", "-c", "touch on; sleep 60"); ended <- cwd }()
+		eventually(t, "the check did not start", func() bool { _, err := os.Stat(filepath.Join(cwd, "on")); return err == nil })
+	}
+	if err := stopOldChecks(wt); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case cwd := <-ended:
+		if cwd != wt {
+			t.Fatal("stopped the check of another run")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the old check still runs")
+	}
+	if err := stopOldChecks(wt); err != nil { // nothing left to stop
+		t.Fatal(err)
+	}
+	select {
+	case <-ended:
+		t.Fatal("stopped the check of another run")
+	case <-time.After(200 * time.Millisecond):
+	}
+	if err := stopOldChecks(other); err != nil {
+		t.Fatal(err)
+	}
+	<-ended
 }
 
 // TestLandingCheckOutlivesItsService stops a real transient service while its check runs.
