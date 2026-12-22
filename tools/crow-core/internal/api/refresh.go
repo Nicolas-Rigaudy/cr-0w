@@ -27,9 +27,10 @@ type ext struct {
 	src     Source
 	mu      sync.Mutex
 	running bool
-	ran     time.Time // end of the last run, good or bad; zero before the first
-	asked   time.Time // last request
-	have    bool      // one run succeeded
+	ran     time.Time     // end of the last run, good or bad; zero before the first
+	took    time.Duration // how long the last run took
+	asked   time.Time     // last request
+	have    bool          // one run succeeded
 	data    any
 	hash    string
 	updated string // when data last changed, RFC 3339
@@ -93,6 +94,7 @@ func (s *Server) kick(e *ext, now time.Time) {
 func (s *Server) run(e *ext) {
 	var data any
 	var err error
+	from := s.o.Now()
 	if e.src.Fetch == nil {
 		data = []any{}
 	} else {
@@ -101,7 +103,7 @@ func (s *Server) run(e *ext) {
 	now := s.o.Now()
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	e.running, e.ran = false, now
+	e.running, e.ran, e.took = false, now, now.Sub(from)
 	if err != nil {
 		e.err = err.Error()
 		return

@@ -21,7 +21,8 @@ const (
 	butlerStateRows = 5
 	// butlerStateOld is the age past which a section is refreshed before the block is written.
 	butlerStateOld = 15 * time.Second
-	// butlerStateWait bounds that refresh: the owner's message never waits longer.
+	// butlerStateWait bounds that refresh. A section whose last read took longer is not waited for:
+	// the block shows its age and the next message gets the new data (crow-runs json takes 4 to 10 s).
 	butlerStateWait = time.Second
 )
 
@@ -36,25 +37,29 @@ func (s *Server) ButlerState() string {
 	s.freshen("dispatch", "sessions")
 	now := s.o.Now()
 	var lists []stateList
-	var notes []string
+	var notes, ages []string
+	inbox := s.openInbox()
 
 	if items, err := s.work(); err != nil {
 		notes = append(notes, "work feed failed")
 	} else {
+		var left []contract.InboxItem
+		items.Data, left = foldAsks(items, inbox)
+		inbox = left
 		lists = append(lists, workLists(items, now)...)
 	}
-	lists = append(lists, s.inboxList())
-	lists = append(lists, quotaList(s.stateSection("usage", &notes), now))
+	lists = append(lists, inboxList(inbox))
+	lists = append(lists, quotaList(s.stateSection("usage", &notes, &ages), now))
 	queue := stateList{name: "queued launches"}
 	for _, l := range launchQueue(s.o.StateDir) {
 		queue.rows = append(queue.rows, stateRow(l.Kind, l.Project, l.Account, l.Why))
 	}
-	lists = append(lists, queue, launchList(s.stateSection("dispatch", &notes), now))
-	s.stateSection("sessions", &notes)
+	lists = append(lists, queue, launchList(s.stateSection("dispatch", &notes, &ages), now))
+	s.stateSection("sessions", &notes, &ages)
 
 	head := "[live state from core at " + now.Local().Format("15:04:05") + "]\n"
 	for n := butlerStateRows; ; n-- {
-		out := head + stateLines(lists, notes, n) + "[end of live state]"
+		out := head + stateLines(lists, ages, notes, n) + "[end of live state]"
 		if len(out) <= butlerStateMax {
 			return out
 		}
@@ -65,7 +70,7 @@ func (s *Server) ButlerState() string {
 }
 
 // stateLines writes each list with at most n rows. The count is always the true one.
-func stateLines(lists []stateList, notes []string, n int) string {
+func stateLines(lists []stateList, ages, notes []string, n int) string {
 	var b strings.Builder
 	for _, l := range lists {
 		fmt.Fprintf(&b, "%s (%d)", l.name, len(l.rows))
@@ -77,6 +82,9 @@ func stateLines(lists []stateList, notes []string, n int) string {
 			fmt.Fprintf(&b, "; +%d more", more)
 		}
 		b.WriteByte('\n')
+	}
+	if len(ages) > 0 {
+		b.WriteString("read: " + strings.Join(ages, ", ") + "\n")
 	}
 	if len(notes) > 0 {
 		b.WriteString("not current: " + strings.Join(notes, ", ") + "\n")
@@ -110,15 +118,56 @@ func workLists(sec Section, now time.Time) []stateList {
 	return []stateList{moving, needs, failed, rest}
 }
 
-// inboxList is the open inbox. Follow-ups wait on someone else and are left out.
-func (s *Server) inboxList() stateList {
-	l := stateList{name: "inbox asks"}
+// openInbox is what the inbox asks of the owner. FYI rows ask nothing and follow-ups wait on someone else.
+func (s *Server) openInbox() []contract.InboxItem {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	var out []contract.InboxItem
+	if s.syncStore() != nil {
+		return nil // work reports the failure
+	}
 	for _, it := range s.storeInbox() {
-		if it.State == "open" && it.Followup == nil {
-			l.rows = append(l.rows, stateRow(it.Ask, it.Project, "", ""))
+		if it.State == "open" && it.Type != "fyi" && it.Followup == nil {
+			out = append(out, it)
 		}
+	}
+	return out
+}
+
+// foldAsks puts the ask of each waiting mission on its own row and returns the asks no row of
+// the feed shows, so an ask counts once.
+func foldAsks(sec Section, inbox []contract.InboxItem) ([]contract.WorkItem, []contract.InboxItem) {
+	src, _ := sec.Data.([]contract.WorkItem)
+	items, left := slices.Clone(src), slices.Clone(inbox)
+	for i := range items {
+		it := &items[i]
+		if it.State != "needs" {
+			continue
+		}
+		shown := -1
+		for j, r := range left {
+			switch {
+			case it.Kind == contract.WorkMission && r.Mission == it.Source.Ref:
+				if shown < 0 || r.Created < left[shown].Created { // the feed shows the oldest one
+					shown = j
+				}
+			case it.Kind == contract.WorkSession && r.Session != nil && r.Ask != "" && strings.HasSuffix(it.Why, ": "+r.Ask):
+				shown = j
+			}
+		}
+		if shown >= 0 {
+			it.Why = left[shown].Ask
+			left = slices.Delete(left, shown, shown+1)
+		}
+	}
+	return items, left
+}
+
+// inboxList is the asks no other line shows.
+func inboxList(rows []contract.InboxItem) stateList {
+	l := stateList{name: "other inbox asks"}
+	for _, it := range rows {
+		l.rows = append(l.rows, stateRow(it.Ask, it.Project, "", ""))
 	}
 	return l
 }
@@ -200,15 +249,17 @@ func launchList(data map[string]any, now time.Time) stateList {
 	return l
 }
 
-// stateSection reads one external section and notes it when it is missing, failed or old.
-func (s *Server) stateSection(name string, notes *[]string) map[string]any {
+// stateSection reads one external section and says how old its data is. A section that is off,
+// not loaded or failed goes to notes.
+func (s *Server) stateSection(name string, notes, ages *[]string) map[string]any {
 	e := s.ext[name]
 	if e == nil || s.mods().sectionOff(name) {
+		*notes = append(*notes, name+" switched off")
 		return nil
 	}
 	sec := s.readExt(e)
 	e.mu.Lock()
-	ran, ttl := e.ran, e.src.TTL
+	from := e.ran.Add(-e.took) // the data is from the start of the read
 	e.mu.Unlock()
 	now := s.o.Now()
 	switch {
@@ -216,14 +267,22 @@ func (s *Server) stateSection(name string, notes *[]string) map[string]any {
 		*notes = append(*notes, name+" not loaded")
 	case sec.Stale:
 		*notes = append(*notes, name+" refresh failed, data of "+clockTime(*sec.UpdatedAt, now))
-	case now.Sub(ran) > ttl+butlerStateOld:
-		*notes = append(*notes, name+" read at "+ran.Local().Format("15:04"))
+	default:
+		*ages = append(*ages, name+" "+ageText(now.Sub(from))+" ago")
 	}
 	m, _ := sec.Data.(map[string]any)
 	return m
 }
 
-// freshen refreshes the named sections when they are old and waits for them, butlerStateWait at most.
+func ageText(d time.Duration) string {
+	if d = max(0, d); d < 2*time.Minute {
+		return fmt.Sprintf("%ds", int(d.Seconds()))
+	}
+	return fmt.Sprintf("%dm", int(d.Minutes()))
+}
+
+// freshen refreshes the named sections when they are old. It waits, butlerStateWait at most, for
+// the ones whose last read took less than that, and for no other.
 func (s *Server) freshen(names ...string) {
 	var wait []*ext
 	for _, name := range names {
@@ -236,7 +295,9 @@ func (s *Server) freshen(names ...string) {
 		if e.ran.IsZero() || now.Sub(e.ran) > butlerStateOld {
 			e.asked = now
 			s.kick(e, now)
-			wait = append(wait, e)
+			if e.running && !e.ran.IsZero() && e.took < butlerStateWait {
+				wait = append(wait, e)
+			}
 		}
 		e.mu.Unlock()
 	}

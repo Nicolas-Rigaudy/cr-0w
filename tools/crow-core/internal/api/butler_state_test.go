@@ -30,7 +30,7 @@ func setSection(s *Server, name string, body any) {
 		var v any
 		return v, json.Unmarshal(b, &v)
 	}
-	s.ext[name].ran = time.Time{} // due now
+	s.Refresh(name)
 }
 
 // stateServer is liveServer with its section bodies in place of the ones newServer loaded.
@@ -38,9 +38,8 @@ func stateServer(t *testing.T) *Server {
 	t.Helper()
 	s, _, _ := liveServer(t, nil)
 	for name := range liveData {
-		s.ext[name].ran = time.Time{}
+		s.Refresh(name)
 	}
-	s.freshen("dispatch", "sessions", "accounts", "projects")
 	return s
 }
 
@@ -58,7 +57,6 @@ func TestButlerStateMatchesCore(t *testing.T) {
 		map[string]any{"account": "spare", "policy": "ask-first", "freshness": "stale", "remaining_5h_pct": 8.0, "reset_5h_at": "Nov 10 15:00", "remaining_week_pct": 40.0},
 		map[string]any{"account": "locked", "policy": "never", "in_policy": false, "remaining_5h_pct": 99.0},
 	}})
-	s.freshen("usage")
 	got := s.ButlerState()
 	t.Log("\n" + got)
 
@@ -81,15 +79,6 @@ func TestButlerStateMatchesCore(t *testing.T) {
 		if l := stateLine(t, got, name); !strings.HasPrefix(l, fmt.Sprintf("%s (%d)", name, n)) {
 			t.Errorf("core has %d %s, block says %q", n, name, l)
 		}
-	}
-	open := 0
-	for _, it := range s.storeInbox() {
-		if it.State == "open" && it.Followup == nil {
-			open++
-		}
-	}
-	if l := stateLine(t, got, "inbox asks"); !strings.HasPrefix(l, fmt.Sprintf("inbox asks (%d)", open)) {
-		t.Errorf("core has %d open asks, block says %q", open, l)
 	}
 	if l := stateLine(t, got, "quota left, 5h/week"); l != "quota left, 5h/week (2): main 62%/70%; spare 8%/40% 5h resets Nov 10 15:00 (ask first) (stale)" {
 		t.Error(l)
@@ -144,7 +133,85 @@ func TestButlerStateSaysWhatIsMissing(t *testing.T) {
 	s := stateServer(t)
 	s.ext["sessions"].ran, s.ext["sessions"].have = time.Time{}, false
 	s.ext["sessions"].src.Fetch = func() (any, error) { return nil, fmt.Errorf("down") }
-	if got := s.ButlerState(); !strings.Contains(got, "not current: ") || !strings.Contains(got, "sessions not loaded") {
-		t.Errorf("no word on the missing section:\n%s", got)
+	delete(s.ext, "usage")
+	if got := s.ButlerState(); !strings.Contains(got, "not current: ") || !strings.Contains(got, "sessions not loaded") || !strings.Contains(got, "usage switched off") {
+		t.Errorf("no word on the missing sections:\n%s", got)
+	}
+}
+
+// A section whose read takes longer than the wait never holds the owner's message: crow-runs json takes 4 to 10 s.
+func TestButlerStateNeverWaitsForASlowSection(t *testing.T) {
+	s := stateServer(t)
+	clk := &fakeClock{t: clock}
+	s.o.Now = clk.Now
+	e, block := s.ext["dispatch"], make(chan struct{})
+	e.src.TTL = 10 * time.Second
+	e.src.Fetch = func() (any, error) { clk.Add(6 * time.Second); return map[string]any{}, nil }
+	s.Refresh("dispatch")
+	clk.Add(20 * time.Second)
+	old := e.src.Fetch
+	e.src.Fetch = func() (any, error) { <-block; return old() }
+	from := time.Now()
+	got := s.ButlerState()
+	if d := time.Since(from); d > butlerStateWait/2 {
+		t.Errorf("the message waited %s", d)
+	}
+	close(block)
+	idle(t, s, "dispatch")
+	// 20 s since the read ended, 6 s for the read itself.
+	if !strings.Contains(got, "dispatch 26s ago") {
+		t.Errorf("the age of the runs is missing:\n%s", got)
+	}
+}
+
+// A fast section is read again before the message goes.
+func TestButlerStateWaitsForAFastSection(t *testing.T) {
+	s := stateServer(t)
+	clk := &fakeClock{t: clock}
+	s.o.Now = clk.Now
+	s.Refresh("sessions")
+	clk.Add(time.Minute)
+	if got := s.ButlerState(); !strings.Contains(got, "sessions 0s ago") {
+		t.Errorf("sessions were not read again:\n%s", got)
+	}
+}
+
+// An ask counts once: on the row of what waits on it, or in the inbox list. FYI rows ask nothing.
+func TestButlerStateCountsAnAskOnce(t *testing.T) {
+	str := func(s string) contract.InboxItem { return contract.InboxItem{State: "open", Ask: s} }
+	first, second, session, loose := str("Which library?"), str("Which color?"), str("Push it?"), str("Buy the domain?")
+	first.Mission, first.Created = "m1", "2026-11-10T08:00:00Z"
+	second.Mission, second.Created = "m1", "2026-11-10T09:00:00Z"
+	session.Session = &contract.InboxSession{Pid: 7}
+	sec := Section{Data: []contract.WorkItem{
+		{Kind: contract.WorkMission, State: "needs", Title: "research", Why: "decision", Source: contract.WorkSource{Ref: "m1"}},
+		{Kind: contract.WorkSession, State: "needs", Title: "demo", Why: "asks you in the Inbox: Push it?"},
+	}}
+	items, left := foldAsks(sec, []contract.InboxItem{second, first, session, loose})
+	if items[0].Why != "Which library?" || items[1].Why != "Push it?" {
+		t.Errorf("rows %+v", items)
+	}
+	if len(left) != 2 || left[0].Ask != "Which color?" || left[1].Ask != "Buy the domain?" {
+		t.Errorf("left %+v", left)
+	}
+
+}
+
+func TestButlerStateAsksInTheBlock(t *testing.T) {
+	s := stateServer(t)
+	s.ButlerState()
+	s.mu.Lock()
+	s.store.data["missions"] = []contract.Mission{{ID: "m1", Kind: "research", Project: "demo", State: "waiting"}}
+	s.store.data["inbox"] = []contract.InboxItem{
+		{ID: "a", Mission: "m1", State: "open", Type: "decision", Ask: "Which library?", Created: "2026-11-10T08:00:00Z"},
+		{ID: "f", State: "open", Type: "fyi", Ask: "Report on providers"},
+		{ID: "q", State: "open", Type: "decision", Ask: "Buy the domain?"}}
+	s.mu.Unlock()
+	got := s.ButlerState()
+	if !strings.Contains(got, "inbox asks (1): Buy the domain?\n") || strings.Contains(got, "Report on providers") {
+		t.Errorf("want the loose ask alone in the inbox line:\n%s", got)
+	}
+	if strings.Count(got, "Which library?") != 1 || !strings.Contains(stateLine(t, got, "waits on the owner"), "Which library?") {
+		t.Errorf("the mission's ask shows once, on its row:\n%s", got)
 	}
 }
