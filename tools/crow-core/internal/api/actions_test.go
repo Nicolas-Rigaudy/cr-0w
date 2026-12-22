@@ -271,6 +271,38 @@ func TestQueueRoutes(t *testing.T) {
 	}
 }
 
+// item_486: Continue requeues a mission paused by its budget on twice that budget and runs a
+// tick at once; any other mission refuses.
+func TestContinueMissionRaisesTheBudgetOnce(t *testing.T) {
+	s, root, _ := actionServer(t)
+	kicks := 0
+	s.SetKick(func() { kicks++ })
+	id := "20261218-research-queue-flow"
+	b, err := os.ReadFile("../mission/testdata/budget-end/events.jsonl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	head := `{"actor":"core","mission":"` + id + `","ts":"2026-12-18T11:40:00+01:00",`
+	b = append(b, head+`"type":"run_end","data":{"run":"a505994262e54831b611b9bc7244339c","cause":"budget"}}`+"\n"+
+		head+`"type":"state","data":{"from":"running","to":"waiting"}}`+"\n"...)
+	if err := os.MkdirAll(filepath.Join(root, id), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(root, id, "events.jsonl"), b)
+	path := "/api/missions/" + id + "/continue"
+	if w := do(t, s, post(path, "")); w.Code != 200 || kicks != 1 {
+		t.Fatalf("continue: %d %s, kicks %d", w.Code, w.Body, kicks)
+	}
+	if m, err := s.o.Env.Show(id); err != nil || m.State != "queued" || m.RunBudget() != 10 {
+		t.Errorf("mission = %+v, %v", m, err)
+	}
+	for _, p := range []string{path, "/api/missions/" + testfix.Waiting + "/continue"} {
+		if w := do(t, s, post(p, "")); w.Code != 409 || kicks != 1 {
+			t.Errorf("%s: %d, kicks %d", p, w.Code, kicks)
+		}
+	}
+}
+
 // AC3: start now marks the mission over cap and runs a tick at once.
 func TestStartNowKicksATick(t *testing.T) {
 	s, _, _ := actionServer(t)

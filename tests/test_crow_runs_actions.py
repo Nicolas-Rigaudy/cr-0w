@@ -360,6 +360,33 @@ def test_retry_args_move_the_run_out_of_the_sandbox_and_tree(cr, tmp_path):
     assert "--isolate" not in args and args[args.index("--cwd") + 1] == str(wt)
 
 
+def test_continue_args_raise_the_budget_on_the_same_conversation(cr, tmp_path, monkeypatch):
+    monkeypatch.setattr(cr, "project", lambda name: {"path": "/src/hub"})
+    rec = {"run_id": "abcd1234ef", "project": "hub", "label": "fix", "account": "spare", "kind": "task",
+           "budget_usd": 25.0, "cwd": str(tmp_path), "logics_ref": "item_1"}
+    args, why = cr.continue_args(rec)
+    assert why == ""
+    for pair in (["--continue-run", "abcd1234ef"], ["--resumes", "abcd1234ef"], ["--budget", "50"],
+                 ["--account", "spare"], ["--cwd", str(tmp_path)], ["--logics", "item_1"]):
+        i = args.index(pair[0])
+        assert args[i:i + 2] == pair
+    assert "--cwd" not in cr.continue_args({**rec, "cwd": "/src/hub"})[0]
+    assert cr.continue_args({**rec, "budget_usd": None}) == (None, "no budget on record to raise")
+
+
+def test_continue_refuses_a_run_that_broke(cr, monkeypatch, capsys):
+    monkeypatch.setattr(cr, "ledger", lambda: [{"run_id": "abcd1234ef", "project": "hub", "label": "fix", "budget_usd": 5.0}])
+    monkeypatch.setattr(cr, "running_runs", lambda: [])
+    monkeypatch.setattr(cr, "finished", lambda since: {"abcd1234ef": {"run_id": "abcd1234ef"}})
+    monkeypatch.setattr(cr, "run_state", lambda r: "failed")
+    started = []
+    monkeypatch.setattr(cr.subprocess, "run", lambda *a, **k: started.append(a))
+    with pytest.raises(SystemExit) as e:
+        cr.continue_run("abcd", True)
+    assert e.value.code == 1 and not started
+    assert "it ended failed, not on its budget" in capsys.readouterr().out
+
+
 def test_retry_args_refuse_without_prompt(cr):
     args, why = cr.retry_args({"run_id": "x", "project": "hub", "label": "l", "prompt_file": "/gone.md"})
     assert args is None and "no prompt" in why

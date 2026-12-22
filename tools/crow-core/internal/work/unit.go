@@ -85,6 +85,7 @@ func (b *builder) unit(u *contract.WorkItem, m contract.Mission, items []contrac
 		a := attempt(it.Source.Ref, facts[it.Source.Ref])
 		a.State, a.Project, a.Title, a.Why, a.Since = it.State, it.Project, it.Title, it.Why, it.Since
 		a.WaitS, a.ResetsAt, a.Push, a.Land, a.OpenMR = it.WaitS, it.ResetsAt, it.Push, it.Land, it.OpenMR
+		a.OverBudget = it.OverBudget
 		byRun[a.Run] = a
 	}
 	round := m.Version
@@ -95,6 +96,7 @@ func (b *builder) unit(u *contract.WorkItem, m contract.Mission, items []contrac
 		}
 		// The mission record is the authority on its own runs.
 		a.Started, a.Ended, a.Account, a.Cold = first(r.Started, a.Started), first(deref(r.Ended), a.Ended), first(r.Account, a.Account), r.Cold
+		a.OverBudget = r.OverBudget
 		byRun[r.Run] = a
 		round = max(round, r.Version)
 	}

@@ -1842,11 +1842,52 @@ def retry_args(rec, account=None, cwd=None, isolate=None):
     return args, ""
 
 
+def continue_args(rec):
+    """`crow-runs dispatch` arguments that continue the conversation of a run its budget cut, with twice that
+    budget (item_486), or (None, why). cdx may count the earlier spend: twice leaves a full budget either way."""
+    budget = rec.get("budget_usd")
+    if not budget:
+        return None, "no budget on record to raise"
+    args = ["dispatch", rec["project"], rec["label"], "--prompt", CONTINUE_PROMPT, "--continue-run", rec["run_id"],
+            "--resumes", rec["run_id"], "--budget", f"{2 * budget:g}", "--kind", rec.get("kind") or "task",
+            "--context", rec.get("context") or "day"]
+    for flag, key in (("--account", "account"), ("--logics", "logics_ref"), ("--scope", "scope"),
+                      ("--write-dir", "write_dir"), ("--mission-kind", "mission_kind")):
+        if v := rec.get(key):
+            args += [flag, v]
+    if rec.get("notes"):
+        args.append("--notes")
+    if (where := rec.get("cwd")) and os.path.isdir(where) and where != project(rec["project"])["path"]:
+        args += ["--cwd", where]
+    if rec.get("permission") == "review":
+        args += ["--permission", "review"]
+    return args, ""
+
+
+CONTINUE_PROMPT = ("CONTINUE NOTE: your run was cut by its budget before it delivered. The owner raised the budget once. "
+                   "Check the git status and the last commits first, then continue the task from where it stopped.")
+
+
+def continue_run(run_id, as_json):
+    """Continue a finished run its budget cut, on a raised budget."""
+    def args_of(rec):
+        done = finished(MISSION_WINDOW).get(rec["run_id"])
+        if not done or (st := run_state(done)) != "budget":
+            return None, f"it ended {st}, not on its budget" if done else "no finished run on record"
+        return continue_args(rec)
+    start_again(run_id, as_json, "continue", "continued", args_of)
+
+
 def retry(run_id, as_json, account=None, cwd=None, isolate=None):
     """Start a finished run again on the same prompt, project, account and worktree (--resumes hides the old one)."""
+    start_again(run_id, as_json, "retry", "retried", lambda rec: retry_args(rec, account, cwd, isolate))
+
+
+def start_again(run_id, as_json, verb, past, args_of):
+    """Dispatch a finished run again with the arguments args_of(rec) gives, or say why not."""
     def out(code, target, msg):
         if as_json:
-            sys.exit(crow_lib.action_result(code == 0, "retry", target, msg, code))
+            sys.exit(crow_lib.action_result(code == 0, verb, target, msg, code))
         if code:
             sys.exit(f"crow: {msg}")
         print(msg)
@@ -1857,9 +1898,9 @@ def retry(run_id, as_json, account=None, cwd=None, isolate=None):
     rec = recs[-1]
     if any(r.get("run_id") == rec["run_id"] for r in running_runs()):
         out(1, rec["run_id"], f"run {rec['run_id'][:8]} is still running")
-    args, why = retry_args(rec, account, cwd, isolate)
+    args, why = args_of(rec)
     if not args:
-        out(1, rec["run_id"], f"cannot retry {rec['run_id'][:8]}: {why}")
+        out(1, rec["run_id"], f"cannot {verb} {rec['run_id'][:8]}: {why}")
     r = subprocess.run([sys.executable, os.path.realpath(__file__), *args, "--json"], capture_output=True, text=True)
     try:
         res = json.loads(r.stdout.strip().splitlines()[-1])
@@ -1867,10 +1908,10 @@ def retry(run_id, as_json, account=None, cwd=None, isolate=None):
         res = {"ok": False, "error": {"message": (r.stderr or r.stdout).strip()[:200]}}
     if not res.get("ok"):
         err = res.get("error") or {}
-        out(1, rec["run_id"], f"retry failed: {err.get('message') if isinstance(err, dict) else err}")
+        out(1, rec["run_id"], f"{verb} failed: {err.get('message') if isinstance(err, dict) else err}")
     if res.get("queued"):
-        out(0, rec["run_id"], f"retry of {rec['run_id'][:8]} queued ({res['queue_id']}): {res['why']}")
-    out(0, rec["run_id"], f"retried {rec['run_id'][:8]} as {res['run_id'][:8]}")
+        out(0, rec["run_id"], f"{verb} of {rec['run_id'][:8]} queued ({res['queue_id']}): {res['why']}")
+    out(0, rec["run_id"], f"{past} {rec['run_id'][:8]} as {res['run_id'][:8]}")
 
 
 def prompt_task(path, fallback):
@@ -2386,6 +2427,9 @@ def main():
     rp.add_argument("--cwd", help="start it in this working tree instead of the run's own")
     rp.add_argument("--no-isolate", action="store_true", help="start it without the OS sandbox (the sandbox failed to start)")
     rp.add_argument("--json", action="store_true", help="print {schema, ok, action, target, message, code}; exit 0 started, 1 refused")
+    cp = sub.add_parser("continue", help="continue a run its budget cut: same conversation, twice the budget")
+    cp.add_argument("run_id")
+    cp.add_argument("--json", action="store_true", help="print {schema, ok, action, target, message, code}; exit 0 started, 1 refused")
     dp = sub.add_parser("dismiss", help="mark a finished run dismissed: out of needs, kept in history")
     dp.add_argument("run_id")
     dp.add_argument("--json", action="store_true", help="print {schema, ok, action, target, message, code}; exit 0 dismissed, 1 refused, 2 error")
@@ -2417,6 +2461,8 @@ def main():
         stop(a.run_id, a.json)
     elif a.cmd == "retry":
         retry(a.run_id, a.json, a.account, a.cwd, False if a.no_isolate else None)
+    elif a.cmd == "continue":
+        continue_run(a.run_id, a.json)
     elif a.cmd == "dismiss":
         dismiss(a.run_id, a.json)
     elif a.cmd == "state":

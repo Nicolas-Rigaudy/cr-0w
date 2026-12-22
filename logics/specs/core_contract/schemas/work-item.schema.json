@@ -10,7 +10,7 @@
     "id": {"type": "string", "pattern": "^(session|run|parked|mr|mission):.+$", "description": "<kind>:<source ref>."},
     "kind": {"enum": ["session", "run", "parked", "mr", "mission"], "description": "Type of the unit. work_kind says what the work is."},
     "project": {"type": "string", "description": "Registry name: by cwd (worktrees under <path>.wt/ included), then the source's own project, then the largest usage share."},
-    "state": {"enum": ["failed", "needs", "working", "sleeping", "queued", "idle", "done"]},
+    "state": {"enum": ["failed", "needs", "working", "paused", "sleeping", "queued", "idle", "done"], "description": "paused: the budget cut the work before it delivered (item_486)."},
     "title": {"type": "string"},
     "since": {"type": "string", "description": "Start of the work, or its last change for MRs and missions."},
     "wait_s": {"type": "integer", "minimum": 0, "description": "Seconds a needs item has waited on the owner."},
@@ -36,6 +36,7 @@
     "cost_usd": {"type": "number", "minimum": 0, "description": "Sum of the known costs of the attempts. Absent when none is known: a live run has no cost yet."},
     "budget_usd": {"type": "number", "minimum": 0, "description": "Budget of the mission, else of its latest run."},
     "attempts": {"type": "array", "items": {"$ref": "#/$defs/attempt"}, "description": "Runs of a mission, oldest first. A run without a mission lists itself."},
+    "over_budget": {"type": "string", "description": "Set when the last run delivered its report, then crossed its budget: \"over budget $5.02 of $5\" (item_486)."},
     "live": {"type": "boolean", "description": "True on a session the owner has open: a terminal is attached to it."}
   },
   "$defs": {
@@ -101,7 +102,8 @@
         "resets_at": {"type": "string", "format": "date-time"},
         "push": {"$ref": "#/$defs/push"},
         "land": {"$ref": "#/$defs/land"},
-        "open_mr": {"$ref": "#/$defs/open_mr"}
+        "open_mr": {"$ref": "#/$defs/open_mr"},
+        "over_budget": {"$ref": "#/properties/over_budget"}
       }
     }
   }

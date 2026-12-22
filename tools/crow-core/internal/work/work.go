@@ -123,6 +123,9 @@ func MissionState(m contract.Mission, inbox []contract.InboxItem) string {
 	case "done", "cancelled":
 		return "done"
 	case "waiting", "review":
+		if m.BudgetPaused() && asked(m.ID, inbox) == nil {
+			return "paused"
+		}
 		return "needs"
 	}
 	if asked(m.ID, inbox) != nil {
@@ -271,7 +274,10 @@ func Build(in Input) []contract.WorkItem {
 			Why: "run " + st, Source: contract.WorkSource{Section: "dispatch", Ref: id},
 			Mission: b.linked(str(f, "mission"), id, ""),
 		}
-		// A failed run the owner dismissed, or a later run on the same work ended done: out of needs, kept in history.
+		if st == "budget" {
+			b.budgetEnd(&it, id)
+		}
+		// A failed or paused run the owner dismissed, or a later run on the same work ended done: out of needs, kept in history.
 		if it.State != "done" {
 			if d, _ := f["dismissed"].(bool); d {
 				it.State, it.Why = "done", "run "+st+", dismissed"
@@ -429,7 +435,12 @@ func (b *builder) mission(m contract.Mission) contract.WorkItem {
 	if n := len(m.Runs); n > 0 && m.Runs[n-1].Ended == nil && st == "working" {
 		it.Since = m.Runs[n-1].Started
 	}
+	if n := len(m.Runs); n > 0 && (st == "done" || st == "needs") {
+		it.OverBudget = m.Runs[n-1].OverBudget
+	}
 	switch st {
+	case "paused":
+		it.Why = PausedBudget
 	case "queued":
 		if m.Held != "" {
 			it.Why = oneLineWhy(m.Held)
@@ -468,8 +479,8 @@ func (b *builder) mission(m contract.Mission) contract.WorkItem {
 }
 
 // linkedMission maps a linked mission: its state is the most urgent state of the work
-// linked to it (failed > needs > working > sleeping > queued > idle), done once all of it is
-// done. A failure counts only while no newer work exists: after it, the state rolls up
+// linked to it (failed > needs > working > paused > sleeping > queued > idle), done once all of it is
+// done. A failure or a budget pause counts only while no newer work exists: after it, the state rolls up
 // from the newer work alone. An open inbox ask still makes it needs. With no work in
 // sight it is done since its last linked work ended, so it leaves the feed DoneFor later.
 // Skipped: an MR in needs on a branch a live session or run of the mission, not done, works on (item_472).
@@ -500,7 +511,7 @@ func (b *builder) linkedMission(m contract.Mission) contract.WorkItem {
 			w = &c
 		}
 		work = append(work, w)
-		if w.State == "failed" && (failed == nil || at(w.Since).After(at(failed.Since))) {
+		if (w.State == "failed" || w.State == "paused") && (failed == nil || at(w.Since).After(at(failed.Since))) {
 			failed = w
 		}
 		latest = later(latest, w.Since)
@@ -516,7 +527,7 @@ func (b *builder) linkedMission(m contract.Mission) contract.WorkItem {
 	if failed != nil {
 		var newer []*contract.WorkItem
 		for _, w := range work {
-			if w.State != "failed" && at(w.Since).After(at(failed.Since)) {
+			if w.State != "failed" && w.State != "paused" && at(w.Since).After(at(failed.Since)) {
 				newer = append(newer, w)
 			}
 		}
@@ -846,12 +857,36 @@ func commitsText(n int) string {
 // finishedState maps a finished dispatch run status (crow-runs run_state).
 func finishedState(status string) string {
 	switch status {
-	case "failed", "stuck", "budget":
+	case "failed", "stuck":
 		return "failed"
+	case "budget":
+		return "paused"
 	case "limit":
 		return "sleeping"
 	}
 	return "done"
+}
+
+// PausedBudget is the Why of work its budget cut before it delivered (item_486).
+const PausedBudget = "paused: budget"
+
+// budgetEnd words a run its budget cut. The mission record says whether the run delivered:
+// then it is done, over budget. Without that it is paused, unless its mission moved on.
+func (b *builder) budgetEnd(it *contract.WorkItem, run string) {
+	it.Why = PausedBudget
+	for _, m := range b.in.Missions {
+		for i, r := range m.Runs {
+			if r.Run != run {
+				continue
+			}
+			if it.OverBudget = r.OverBudget; it.OverBudget != "" {
+				it.State, it.Why = "done", "run done"
+			} else if i < len(m.Runs)-1 || !m.BudgetPaused() {
+				it.State, it.Why = "done", "run budget"
+			}
+			return
+		}
+	}
 }
 
 // agentSince is when a live agent started: started_at, else its oldest recent action.

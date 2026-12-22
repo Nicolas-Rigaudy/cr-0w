@@ -42,6 +42,9 @@ type WorkItem struct {
 	Attempts []WorkAttempt `json:"attempts,omitempty"`
 	// Live is true on a session the owner has open: a terminal is attached to it.
 	Live bool `json:"live,omitempty"`
+	// OverBudget is set when the last run delivered its report, then crossed its budget:
+	// "over budget $5.02 of $5" (item_486).
+	OverBudget string `json:"over_budget,omitempty"`
 }
 
 // WorkAttempt is one run of a work unit (item_494). The fields from State on are set only on a
@@ -65,6 +68,9 @@ type WorkAttempt struct {
 	Push     *WorkPush   `json:"push,omitempty"`
 	Land     *WorkLand   `json:"land,omitempty"`
 	OpenMR   *WorkOpenMR `json:"open_mr,omitempty"`
+	// OverBudget is set on a run whose report was taken although it crossed its budget:
+	// "over budget $5.02 of $5" (item_486).
+	OverBudget string `json:"over_budget,omitempty"`
 }
 
 // WorkLand is what Land on main of a finished run would do (item_499, crow-core land).
@@ -123,7 +129,8 @@ var WorkKinds = []string{WorkSession, WorkRun, WorkParked, WorkMR, WorkMission}
 
 // Work states, most urgent first (the Nest planet order of item_199). idle is a live
 // session at its prompt after a finished turn: not done until the session closes (item_373).
-var WorkStates = []string{"failed", "needs", "working", "sleeping", "queued", "idle", "done"}
+// paused is work cut by its budget before it delivered: Continue raises the budget once (item_486).
+var WorkStates = []string{"failed", "needs", "working", "paused", "sleeping", "queued", "idle", "done"}
 
 // WorkRank orders states for sorting: lower is more urgent.
 func WorkRank(state string) int {

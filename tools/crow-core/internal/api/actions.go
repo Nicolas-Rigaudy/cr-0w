@@ -72,6 +72,7 @@ func (s *Server) routeActions(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/missions/{id}/move", s.move)
 	mux.HandleFunc("POST /api/missions/{id}/next", s.next)
 	mux.HandleFunc("POST /api/missions/{id}/start", s.startNow)
+	mux.HandleFunc("POST /api/missions/{id}/continue", s.continueMission)
 	mux.HandleFunc("POST /api/inbox/{id...}", s.hide)
 	mux.HandleFunc("GET /api/asks/{id}", s.askShow)
 	mux.HandleFunc("POST /api/asks/{id}/answer", s.askAnswer)
@@ -370,6 +371,18 @@ func (s *Server) startNow(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	ok := s.act(w, http.StatusOK, func(env mission.Env) (any, error) { return env.StartNow(id, Surface) })
+	if ok && s.tickNow != nil {
+		s.tickNow()
+	}
+}
+
+// continueMission resumes a mission paused by its budget on a raised one (item_486).
+func (s *Server) continueMission(w http.ResponseWriter, r *http.Request) {
+	if !decode(w, r, &struct{}{}, true) {
+		return
+	}
+	id := r.PathValue("id")
+	ok := s.act(w, http.StatusOK, func(env mission.Env) (any, error) { return env.Continue(id, Surface) })
 	if ok && s.tickNow != nil {
 		s.tickNow()
 	}

@@ -142,6 +142,7 @@ func (s *Server) routeLive(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/dispatch", s.dispatchRun)
 	mux.HandleFunc("POST /api/dispatch/{run}/stop", s.stopRun)
 	mux.HandleFunc("POST /api/dispatch/{run}/retry", s.retryRun)
+	mux.HandleFunc("POST /api/dispatch/{run}/continue", s.continueRun)
 	mux.HandleFunc("POST /api/dispatch/{run}/dismiss", s.dismissRun)
 	mux.HandleFunc("POST /api/dispatch/{run}/push", s.pushRun)
 	mux.HandleFunc("POST /api/dispatch/{run}/land", s.landRun)
@@ -612,28 +613,9 @@ func (s *Server) retryRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	run := r.PathValue("run")
-	m, err := s.live("dispatch")
-	if err != nil {
-		liveFail(w, err, http.StatusNotFound)
+	row, ok := s.restartable(w, run)
+	if !ok {
 		return
-	}
-	var row map[string]any
-	for _, a := range rows(m, "finished") {
-		if run != "" && str(a, "run_id") == run {
-			row = a
-		}
-	}
-	if row == nil {
-		fail(w, http.StatusNotFound, fmt.Sprintf("no finished run %q", run))
-		return
-	}
-	if slots, _ := m["slots"].(map[string]any); slots != nil {
-		busy, _ := slots["busy"].(float64)
-		max, _ := slots["max"].(float64)
-		if max > 0 && busy >= max {
-			fail(w, http.StatusConflict, fmt.Sprintf("%d runs already running (max %d)", int(busy), int(max)))
-			return
-		}
 	}
 	ev := LiveAction{Action: "run_retry", Target: run, Account: str(row, "account"), Project: str(row, "project")}
 	args := []string{"retry", run, "--json"}
@@ -643,6 +625,53 @@ func (s *Server) retryRun(w http.ResponseWriter, r *http.Request) {
 	}
 	s.runAction(w, ev, nil, "crow-runs", args...)
 	go s.Refresh("dispatch") // the reply does not wait: Nest polls the new state
+}
+
+// continueRun continues a run its budget cut on a raised budget (crow-runs continue, item_486).
+func (s *Server) continueRun(w http.ResponseWriter, r *http.Request) {
+	if !decode(w, r, &struct{}{}, true) {
+		return
+	}
+	run := r.PathValue("run")
+	row, ok := s.restartable(w, run)
+	if !ok {
+		return
+	}
+	if st := str(row, "status"); st != "budget" {
+		fail(w, http.StatusConflict, fmt.Sprintf("run %q ended %s; only a run cut by its budget continues", run, st))
+		return
+	}
+	ev := LiveAction{Action: "run_continue", Target: run, Account: str(row, "account"), Project: str(row, "project")}
+	s.runAction(w, ev, nil, "crow-runs", "continue", run, "--json")
+	go s.Refresh("dispatch") // the reply does not wait: Nest polls the new state
+}
+
+// restartable is the finished row of run when a run slot is free; else it answers the refusal.
+func (s *Server) restartable(w http.ResponseWriter, run string) (map[string]any, bool) {
+	m, err := s.live("dispatch")
+	if err != nil {
+		liveFail(w, err, http.StatusNotFound)
+		return nil, false
+	}
+	var row map[string]any
+	for _, a := range rows(m, "finished") {
+		if run != "" && str(a, "run_id") == run {
+			row = a
+		}
+	}
+	if row == nil {
+		fail(w, http.StatusNotFound, fmt.Sprintf("no finished run %q", run))
+		return nil, false
+	}
+	if slots, _ := m["slots"].(map[string]any); slots != nil {
+		busy, _ := slots["busy"].(float64)
+		max, _ := slots["max"].(float64)
+		if max > 0 && busy >= max {
+			fail(w, http.StatusConflict, fmt.Sprintf("%d runs already running (max %d)", int(busy), int(max)))
+			return nil, false
+		}
+	}
+	return row, true
 }
 
 // dismissRun marks a finished run dismissed (crow-runs dismiss): it leaves needs and stays in history.
