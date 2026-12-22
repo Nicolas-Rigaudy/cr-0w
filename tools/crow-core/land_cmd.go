@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+	"unicode/utf8"
 
 	"crow-core/internal/autopilot"
 	"crow-core/internal/land"
@@ -69,6 +70,7 @@ var (
 	crowCheckFail = regexp.MustCompile(`^fail\s+(\S+)\s*(.*)$`) // a red crow-check row: status, group, note
 	// A line that names a failure: FAIL, an error word, or a linter's path:line.
 	failLine = regexp.MustCompile(`FAIL|\b(error|ERROR)\b|^[^\s:]+:\d+[:\s]`)
+	lineCol  = regexp.MustCompile(`^\d+:\d+\s`) // an ESLint line, its file stands above
 	ansiCode = regexp.MustCompile("\x1b\\[[0-9;]*[A-Za-z]")
 )
 
@@ -135,56 +137,81 @@ func runScoped(cwd, stdin string, argv ...string) (string, error) {
 // runChecks runs every check command from cwd, also after a red one. On failure it returns
 // "failed: <names>" with the detail of each.
 func runChecks(cmds []string, cwd string) (string, error) {
-	var names, details []string
-	var first error
+	type red struct {
+		cmd, out string
+		err      error
+	}
+	var reds []red
 	for _, cmd := range cmds {
 		out, err := runScoped(cwd, "", "sh", "-c", cmd)
 		if err == nil {
 			continue
 		}
-		first = cmp.Or(first, err)
-		n, d := failures(cmd, out, err)
-		names, details = append(names, n...), append(details, d...)
+		reds = append(reds, red{cmd, strings.ReplaceAll(out, cwd+"/", ""), err})
 	}
-	if first == nil {
+	if len(reds) == 0 {
 		return "", nil
 	}
-	detail := []rune(strings.Join(details, "; "))
-	if len(detail) > checkDetail {
-		detail = append(detail[:checkDetail], '…')
+	var names, details []string
+	room := checkDetail
+	for i, r := range reds { // each gets an equal share of the room the ones before left
+		n, d := failures(r.cmd, r.out, r.err, room/(len(reds)-i))
+		names, details = append(names, n...), append(details, d)
+		room -= utf8.RuneCountInString(d)
 	}
-	return "failed: " + strings.Join(names, ", ") + ". " + string(detail), first
+	return "failed: " + strings.Join(names, ", ") + ". " + strings.Join(details, "; "), reds[0].err
 }
 
 // failures names what went red in one command: the red groups of crow-check output, else the
 // command itself with every line that names a failure, or its last line when none does.
-func failures(cmd, out string, err error) (names, details []string) {
+// The detail keeps to room characters, and a command's dropped lines are counted.
+func failures(cmd, out string, err error, room int) (names []string, detail string) {
 	lines := strings.Split(strings.TrimSpace(ansiCode.ReplaceAllString(out, "")), "\n")
-	var red []string
+	var red, notes []string
+	file := "" // ESLint names a file on its own line, then its errors as line:column
 	for _, l := range lines {
 		l = strings.TrimSpace(l)
+		if lineCol.MatchString(l) {
+			if file != "" {
+				l = file + ":" + l
+			}
+		} else if l != "" {
+			file = l
+		}
 		if m := crowCheckFail.FindStringSubmatch(l); m != nil {
-			names, details = append(names, m[1]), append(details, m[1]+": "+m[2])
+			names, notes = append(names, m[1]), append(notes, m[1]+": "+m[2])
 		} else if failLine.MatchString(l) && !slices.Contains(red, l) {
 			red = append(red, l)
 		}
 	}
 	if len(names) > 0 {
-		return names, details
+		return names, clip(strings.Join(notes, "; "), room)
 	}
 	if len(red) == 0 {
 		red = []string{cmp.Or(strings.TrimSpace(lines[len(lines)-1]), err.Error())}
 	}
-	for i, l := range red {
-		if r := []rune(l); len(r) > checkLine {
-			red[i] = string(r[:checkLine]) + "…"
-		}
-	}
-	if n := len(red) - checkLines; n > 0 {
-		red = append(red[:checkLines], fmt.Sprintf("and %d more", n))
-	}
 	cmd = strings.Join(strings.Fields(cmd), " ") // a multi-line command stays one name
-	return []string{cmd}, []string{cmd + ": " + strings.Join(red, ", ")}
+	detail = clip(cmd, checkLine) + ": "
+	for i, l := range red {
+		l = clip(l, checkLine)
+		if i > 0 {
+			l = ", " + l
+		}
+		if i == checkLines || i > 0 && utf8.RuneCountInString(detail+l)+len(", and 1000 more") > room {
+			detail += fmt.Sprintf(", and %d more", len(red)-i)
+			break
+		}
+		detail += l
+	}
+	return []string{cmd}, detail
+}
+
+// clip cuts s to n characters.
+func clip(s string, n int) string {
+	if r := []rune(s); len(r) > n {
+		return string(r[:n]) + "…"
+	}
+	return s
 }
 
 // finishedItems hides the rounds of a prep item that still waits for answers or runs again

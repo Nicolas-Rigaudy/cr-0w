@@ -76,6 +76,32 @@ func TestRunChecksShowsEveryLintError(t *testing.T) {
 	}
 }
 
+// ESLint prints the file on its own line: each error still says where it is.
+func TestRunChecksNamesTheFileOfAnESLintError(t *testing.T) {
+	dir := t.TempDir()
+	eslint := `printf "\n$PWD/src/a.ts\n  4:1  error  no-undef\n\n$PWD/src/b.ts\n  4:1  error  no-undef\n\n2 problems\n"; exit 1`
+	out, _ := runChecks([]string{eslint}, dir)
+	if !strings.Contains(out, ": src/a.ts:4:1  error  no-undef, src/b.ts:4:1  error  no-undef") {
+		t.Errorf("%q", out)
+	}
+}
+
+// Long lines past the cap are counted, for each red command.
+func TestRunChecksCountsTheLongLinesItDrops(t *testing.T) {
+	long := `for i in $(seq 40); do echo "%s.sh:$i: $(printf '%%0250d' 0)"; done; exit 1`
+	out, _ := runChecks([]string{fmt.Sprintf(long, "a"), fmt.Sprintf(long, "b")}, t.TempDir())
+	_, detail, _ := strings.Cut(out, "exit 1. ")
+	for _, f := range []string{"a", "b"} {
+		shown := strings.Count(detail, f+".sh:") - 1 // the command names it once
+		if want := fmt.Sprintf(", and %d more", 40-shown); shown < 5 || !strings.Contains(detail, want) {
+			t.Errorf("%s: %d shown, no %q in %q", f, shown, want, detail)
+		}
+	}
+	if len(detail) > checkDetail+10 {
+		t.Errorf("detail of %d characters", len(detail))
+	}
+}
+
 func TestRunChecksGreen(t *testing.T) {
 	if out, err := runChecks([]string{"echo 0 failed", "true"}, t.TempDir()); err != nil || out != "" {
 		t.Fatalf("%q %v", out, err)
