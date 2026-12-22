@@ -35,6 +35,8 @@ core_routes:
   - POST /api/sessions/{pid}/stop
   - POST /api/sessions/{pid}/attach
   - POST /api/sessions/{pid}/answer
+  - GET /api/restart
+  - POST /api/restart
   - POST /api/dispatch
   - POST /api/portfolio/{project}/pin
   - POST /api/portfolio/{project}/unpin
