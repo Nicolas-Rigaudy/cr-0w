@@ -143,3 +143,11 @@ func TestButlerSettingsWriteOnlyItsNotes(t *testing.T) {
 		t.Fatalf("guard %q", cmd)
 	}
 }
+
+// A question past three look-ups gets what is known and an offer: only asked work starts a run (item_540).
+func TestPersonaStartsNoRunForAQuestion(t *testing.T) {
+	p := string(butlerPersona)
+	if strings.Contains(p, "hand the rest to a background run") || !strings.Contains(p, "a question alone never starts a run") {
+		t.Error("the look-up rule starts work the owner did not ask for")
+	}
+}
