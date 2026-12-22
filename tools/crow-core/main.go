@@ -70,7 +70,9 @@ const usage = `usage: crow-core <command>
                     port tailscale serve proxies to (owner login or core token required) and a unix socket
   install           write and start the crow-core systemd user unit, point tailscale serve at it
   status            unit state, listen addresses and tailscale serve config
-  restart           restart the unit (crow core rebuilds the binary first)
+  restart [now]     restart the unit (crow core rebuilds the binary first) once the butler turn,
+                    the supervisor turn and any landing end; it returns at once and core waits.
+                    now restarts at once and names the work it cuts
   url               print the login link: opening it once sets the core token cookie, for
                     browsers without the tailnet login (WSL, LAN)
   mcp               MCP stdio server of the butler: core tools over the unix socket (item_176)
@@ -142,7 +144,7 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	env.NotesDir, _ = config.NotesDir(cfg)
 	switch cmd {
 	case "serve", "install", "status", "restart", "url":
-		return coreCmd(cmd, env, cfg, stdout)
+		return coreCmd(cmd, rest, env, cfg, stdout)
 	case "mission":
 		return missionCmd(env, rest, stdout)
 	case "steer":

@@ -195,3 +195,14 @@ var errCheck = &checkErr{}
 type checkErr struct{}
 
 func (*checkErr) Error() string { return "exit status 1" }
+
+// A core restart that waits for a landing starts no other one (item_542).
+func TestLandRunRefusedWhileARestartWaits(t *testing.T) {
+	f := landServer(t, false)
+	land.Hold(true)
+	defer land.Hold(false)
+	w := do(t, f.s, post("/api/dispatch/c0de0001/land", ""))
+	if w.Code != 409 || !strings.Contains(w.Body.String(), "a core restart waits") {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+}

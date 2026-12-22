@@ -85,7 +85,9 @@ func serve(env mission.Env, cfg config.Config, stdout io.Writer) error {
 		ownerTouch, supFailure = ctl.Touch, ctl.Failure
 		defer sm.Close()
 	}
+	rs := newRestarter(bm, sm, ctl)
 	srv := api.New(api.Options{
+		Restart:    rs,
 		OwnerTouch: ownerTouch,
 		Butler:     bm,
 		Supervisor: sm, // nil when the supervisor is off
@@ -185,8 +187,9 @@ func serve(env mission.Env, cfg config.Config, stdout io.Writer) error {
 	case <-sig:
 	case err = <-errc:
 	}
-	// A restart lets the supervisor finish its turn (AC5); the unit's TimeoutStopSec covers it.
-	if ctl != nil && !ctl.Drain(context.Background(), supervisorDrain, time.Second) {
+	// A stop lets the supervisor finish its turn (AC5); the unit's TimeoutStopSec covers it. A restart
+	// core fired itself has waited already, or the owner asked for it now (item_542).
+	if ctl != nil && !rs.fired.Load() && !ctl.Drain(context.Background(), supervisorDrain, time.Second) {
 		log.Printf("supervisor still busy after %s: stopping anyway", supervisorDrain)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -583,7 +586,7 @@ func install(cfg config.Config, stdout io.Writer) error {
 	if err := systemctl(stdout, "enable", "--now", unitName); err != nil {
 		return err
 	}
-	if err := systemctl(stdout, "restart", unitName); err != nil {
+	if err := restartCore(cfg, false, stdout); err != nil {
 		return err
 	}
 	_, port, err := net.SplitHostPort(cfg.Serve.Listen)
@@ -628,7 +631,7 @@ func status(cfg config.Config, stdout io.Writer) error {
 	return nil
 }
 
-func coreCmd(cmd string, env mission.Env, cfg config.Config, stdout io.Writer) error {
+func coreCmd(cmd string, args []string, env mission.Env, cfg config.Config, stdout io.Writer) error {
 	switch cmd {
 	case "serve":
 		return serve(env, cfg, stdout)
@@ -637,7 +640,11 @@ func coreCmd(cmd string, env mission.Env, cfg config.Config, stdout io.Writer) e
 	case "status":
 		return status(cfg, stdout)
 	case "restart":
-		if err := systemctl(stdout, "restart", unitName); err != nil {
+		now := len(args) == 1 && (args[0] == "now" || args[0] == "--now")
+		if len(args) > 0 && !now {
+			return errors.New("usage: crow core restart [now]")
+		}
+		if err := restartCore(cfg, now, stdout); err != nil {
 			return err
 		}
 		return status(cfg, stdout)

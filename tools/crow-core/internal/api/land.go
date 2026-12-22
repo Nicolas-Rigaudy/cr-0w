@@ -76,7 +76,11 @@ func (s *Server) landRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !land.TryStart(rn.Project, rn.RunID) {
-		fail(w, http.StatusConflict, fmt.Sprintf("run %s: %v", run, land.ErrBusy))
+		why := land.ErrBusy
+		if land.Held() {
+			why = land.ErrHeld
+		}
+		fail(w, http.StatusConflict, fmt.Sprintf("run %s: %v", run, why))
 		return
 	}
 	ev := LiveAction{Action: "run_land", Target: run, Project: rn.Project, OK: true,
@@ -92,7 +96,6 @@ func (s *Server) landRun(w http.ResponseWriter, r *http.Request) {
 		defer lt.runs.Done()
 		o := land.Land(rn, p, lt.d)
 		rerr := lt.st.Record(o)
-		land.Finish(rn.Project)
 		done := LiveAction{Action: "run_land", Target: run, Project: rn.Project, OK: o.State == "landed" && rerr == nil,
 			TS: s.o.Now().UTC().Format(time.RFC3339), Actor: "owner", Surface: Surface, Message: o.Line()}
 		if rerr != nil {
@@ -101,6 +104,7 @@ func (s *Server) landRun(w http.ResponseWriter, r *http.Request) {
 			done.Code = 2
 		}
 		_ = s.logAction(done)
+		land.Finish(rn.Project) // recorded and logged first: a waiting core restart goes on from here
 		s.Refresh("dispatch")
 	}()
 	go s.Refresh("dispatch") // the row turns to landing

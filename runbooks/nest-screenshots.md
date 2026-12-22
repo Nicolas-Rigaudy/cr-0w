@@ -68,7 +68,7 @@ Put a temporary `globalThis.__ring`-style switch in the scene, shoot each varian
 - `reducedMotion: 'reduce'` hides the GL head: screenshot `.hero-box` without it.
 - Live core data for a check: `curl --unix-socket local/state/core.sock http://x/api/state/<section>`.
 - After a Nest change, run `npm run build`: core serves `tools/nest/dist`, so the phone keeps the old app until then (no restart needed).
-- After a core (Go) change, rebuild the binary before restarting: `cd tools/crow-core && go build -o crow-core . && systemctl --user restart crow-core`. A restart alone reruns the old binary. A section Nest reads but the old core lacks returns 404, and Nest shows every screen empty with "core down".
+- After a core (Go) change, run `bin/crow core restart`: it rebuilds the binary, then waits for the running butler turn and landing (`runbooks/core-service.md`). A section Nest reads but the old core lacks returns 404, and Nest shows every screen empty with "core down".
 
 ## Live shots of the real page (headless)
 - The core answers "owner only" without its token. Open the URL `bin/crow core url` prints first (it sets the cookie), then go to the page, e.g. `/mrs?mr=<n>&tab=overview`.

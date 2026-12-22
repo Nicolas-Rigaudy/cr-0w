@@ -7,7 +7,17 @@
 2. `bin/crow core install`: writes `~/.config/systemd/user/crow-core.service` under the real home (cdx sandboxes HOME), enables and restarts it, runs `tailscale serve --bg --https=443 http://127.0.0.1:8787`.
 3. Linger keeps the unit up after logout: `loginctl enable-linger <user>` (install prints the hint when it is off).
 4. `bin/crow core status`: unit state, listen address, socket, Nest dir, `tailscale serve status`.
-5. After rebuilding the binary (any `bin/crow core|mission|inbox` call rebuilds when Go sources are newer): `bin/crow core restart`. Embedded files (`internal/butler/persona.md`) do not count: after editing one, run `go build -o crow-core .` in `tools/crow-core` first.
+5. After rebuilding the binary (any `bin/crow core|mission|inbox` call rebuilds when Go sources are newer): `bin/crow core restart` (see Restart). Embedded files (`internal/butler/persona.md`) do not count: after editing one, run `go build -o crow-core .` in `tools/crow-core` first.
+
+## Restart
+- `bin/crow core restart` asks core over its socket. Core restarts itself once no butler turn, butler background command, supervisor turn or landing runs. With nothing running that is at once.
+- When it has to wait, the command prints what it waits for and returns. The butler can call it from its own turn: the restart comes after that turn. `journalctl --user -u crow-core` shows `restart waits for:` then `restarting`.
+- While it waits, no new landing starts (a tap on Land answers 409) and supervisor events stay queued. The butler still answers.
+- `bin/crow core restart now` does not wait. It first prints the work it cuts.
+- An owner message sent in the last moment before the stop stays in `unread.json`, and the next core sends it.
+- Landing checks run in their own systemd scope. After `restart now` the check runs to its end, but its result is lost and the landing has to run again.
+- A core built before item_542 has no `/api/restart`. The command refuses to restart it without `now`.
+- `systemctl --user restart crow-core` skips the wait for the butler and landings. Do not use it.
 
 ## Access rules
 - TCP `127.0.0.1:8787` needs the `Tailscale-User-Login` header equal to the owner login. tailscale serve sets it for tailnet requests. The login comes from `serve.owner_login` in the config, else from `tailscale status --json`.

@@ -14,9 +14,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -271,8 +273,9 @@ func Tick(st Store, d Deps) (Report, error) {
 				continue
 			}
 			o := Land(r, p, d)
-			Finish(r.Project)
-			if err := st.Record(o); err != nil {
+			err := st.Record(o)
+			Finish(r.Project) // recorded first: a waiting core restart goes on once no landing runs
+			if err != nil {
 				return rep, err
 			}
 			rep.Outcomes = append(rep.Outcomes, o)
@@ -285,13 +288,39 @@ func Tick(st Store, d Deps) (Report, error) {
 var running = struct {
 	sync.Mutex
 	byProject map[string]string
+	hold      bool // a core restart waits: start no landing
 }{byProject: map[string]string{}}
 
-// TryStart claims the project for one landing; false when another one runs.
+// Hold stops new landings from starting (a core restart waits) or lifts the hold.
+func Hold(on bool) {
+	running.Lock()
+	defer running.Unlock()
+	running.hold = on
+}
+
+// Held reports whether a waiting core restart keeps new landings from starting.
+func Held() bool {
+	running.Lock()
+	defer running.Unlock()
+	return running.hold
+}
+
+// Work names the landings in progress, one line each, by project.
+func Work() []string {
+	running.Lock()
+	defer running.Unlock()
+	var out []string
+	for _, p := range slices.Sorted(maps.Keys(running.byProject)) {
+		out = append(out, fmt.Sprintf("landing of run %s (%s)", running.byProject[p], p))
+	}
+	return out
+}
+
+// TryStart claims the project for one landing; false when another one runs or a restart waits.
 func TryStart(project, runID string) bool {
 	running.Lock()
 	defer running.Unlock()
-	if _, busy := running.byProject[project]; busy {
+	if _, busy := running.byProject[project]; busy || running.hold {
 		return false
 	}
 	running.byProject[project] = runID
@@ -322,6 +351,7 @@ var (
 	ErrScope   = errors.New("only a personal project is landed")
 	ErrNothing = errors.New("nothing to land")
 	ErrBusy    = errors.New("a landing already runs for this project")
+	ErrHeld    = errors.New("a core restart waits, land it again after the restart")
 )
 
 // Find resolves a finished run and its project for a landing the owner asked for. Unlike the

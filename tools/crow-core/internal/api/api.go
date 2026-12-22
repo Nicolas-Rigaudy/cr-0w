@@ -71,6 +71,9 @@ type Options struct {
 	// SupervisorFailure is why the supervisor session is down, empty when it runs
 	// (item_416); nil reads as running.
 	SupervisorFailure func() string
+	// Restart asks for a core restart, or with now an immediate one; Work lists what one would cut
+	// (item_542). Nil when serve cannot restart itself.
+	Restart Restarter
 	// NestBuild is the command that rebuilds Nest after a settings save (item_283); core
 	// appends --outDir <staging> --emptyOutDir. Nil turns rebuilds off.
 	NestBuild []string
@@ -187,6 +190,7 @@ func (s *Server) Handler(trusted bool) http.Handler {
 	s.routeBrief(mux)
 	s.routePush(mux)
 	s.routeClientErrors(mux)
+	s.routeRestart(mux)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "no route")
 	})

@@ -167,6 +167,7 @@ type Manager struct {
 	convs map[string]*conv
 	lock  *os.File // held by the manager that keeps unread.json (Resume)
 	live  atomic.Pointer[func() string]
+	hold  bool // a core restart is on its way: start no turn. Written with mu and every conv's mu held
 }
 
 // liveWait bounds the read of the live state: past it the owner's message goes without.
@@ -553,6 +554,13 @@ func (m *Manager) deliver(c *conv, t turn) error {
 	if c.busy {
 		t.late = lateBusy
 		m.sayBusy(c, t)
+		return nil
+	}
+	if m.hold {
+		if !t.owner() {
+			return ErrHold
+		}
+		c.queue = slices.Insert(c.queue, c.owners(), t) // unread.json carries it to the next core
 		return nil
 	}
 	if n := c.owners(); n > 0 { // unread messages wait for a process: they go first

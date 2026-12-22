@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
@@ -46,11 +47,8 @@ func landCmd(home string, args []string, stdout io.Writer) error {
 // project's own check commands and the engine's prepush script. Both run as plain processes: no Claude, no prompt.
 func landDeps(engine string, finished func() ([]land.Run, error), projects func() ([]land.Project, error)) land.Deps {
 	prepush := func(cwd, stdin string) (string, error) {
-		c := exec.Command(filepath.Join(engine, "bin", "crow-prepush-check"))
-		c.Dir = cwd
-		c.Stdin = strings.NewReader(stdin)
-		out, err := c.CombinedOutput()
-		return strings.TrimSpace(string(out)), err
+		out, err := runScoped(cwd, stdin, filepath.Join(engine, "bin", "crow-prepush-check"))
+		return strings.TrimSpace(out), err
 	}
 	return land.Deps{Finished: finished, Projects: projects, Check: runChecks, Prepush: prepush, Now: time.Now}
 }
@@ -63,20 +61,50 @@ var (
 	ansiCode      = regexp.MustCompile("\x1b\\[[0-9;]*[A-Za-z]")
 )
 
+// ownScope runs argv in its own systemd user scope when core runs as a service, so a core restart
+// does not kill it with the core's cgroup (crow_term.own_scope does the same for dispatched runs).
+func ownScope(argv []string) []string {
+	if os.Getenv("INVOCATION_ID") == "" {
+		return argv
+	}
+	if _, err := exec.LookPath("systemd-run"); err != nil {
+		return argv
+	}
+	return append([]string{"systemd-run", "--user", "--scope", "--quiet", "--collect"}, argv...)
+}
+
+// runScoped runs argv from cwd in its own scope and returns its output. The output goes to a file:
+// on a pipe the command would die at its first write once core is gone.
+func runScoped(cwd, stdin string, argv ...string) (string, error) {
+	f, err := os.CreateTemp("", "crow-land-*.log")
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	defer os.Remove(f.Name())
+	argv = ownScope(argv)
+	c := exec.Command(argv[0], argv[1:]...)
+	c.Dir, c.Stdout, c.Stderr = cwd, f, f
+	if stdin != "" {
+		c.Stdin = strings.NewReader(stdin)
+	}
+	err = c.Run()
+	out, rerr := os.ReadFile(f.Name())
+	return string(out), cmp.Or(err, rerr)
+}
+
 // runChecks runs every check command from cwd, also after a red one. On failure it returns
 // "failed: <names>" with the detail of each.
 func runChecks(cmds []string, cwd string) (string, error) {
 	var names, details []string
 	var first error
 	for _, cmd := range cmds {
-		c := exec.Command("sh", "-c", cmd)
-		c.Dir = cwd
-		out, err := c.CombinedOutput()
+		out, err := runScoped(cwd, "", "sh", "-c", cmd)
 		if err == nil {
 			continue
 		}
 		first = cmp.Or(first, err)
-		n, d := failures(cmd, string(out), err)
+		n, d := failures(cmd, out, err)
 		names, details = append(names, n...), append(details, d...)
 	}
 	if first == nil {

@@ -186,7 +186,7 @@ func (m *Manager) restore(c *conv, path string) error {
 // sendQueue starts a turn on the first queued message and hands claude the owner messages behind
 // it. When no process starts, the queue stays for the next message. c.mu is held, no turn runs.
 func (m *Manager) sendQueue(c *conv) error {
-	if len(c.queue) == 0 {
+	if len(c.queue) == 0 || m.hold {
 		return nil
 	}
 	t := c.queue[0]
