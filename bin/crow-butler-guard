@@ -359,7 +359,8 @@ def decide(event):
     """The hook decision as (decision, reason), or None. The butler runs in the mode of a normal
     session: on the owner's turn only the write guard applies; on a core or agent turn every call
     but a read, a core tool, a free shell verb or a notes write asks the owner (item_421). The wrap
-    turn is stricter on notes: only the open threads file is written without asking (item_541)."""
+    turn is stricter: only the open threads file is written without asking, and a shell call that is not
+    a plain read is refused, never asked (item_541)."""
     tool = event.get("tool_name") or ""
     inp = event.get("tool_input") or {}
     turn = turn_kind()
@@ -381,6 +382,8 @@ def decide(event):
             return got
         if owner:
             return None
+        if turn == "wrap":  # nobody is there to answer, and the wrap needs no shell (item_541)
+            return "deny", "the wrap turn runs no shell: Read the open threads file and change it with Edit (crow-butler-guard)"
         return "ask", "not the owner's turn: the owner decides (crow-butler-guard)"
     if owner is False and not tool.startswith("mcp__core__") and tool not in READ_TOOLS:
         return "ask", "not the owner's turn: the owner decides (crow-butler-guard)"

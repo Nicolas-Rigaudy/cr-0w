@@ -32,7 +32,7 @@
 
 # AC Traceability
 - AC1 -> this item. Proof: `test_wrap_turn_writes_the_threads_file_only`, `test_wrap_turn_still_asks_for_the_rest` in `tests/test_crow_butler_guard.py`; `TestContextCapWrapsAndStartsFresh` proves the turn file says `wrap`.
-- AC2 -> this item. Proof: live check, still to run after landing and a core restart.
+- AC2 -> this item. First live wrap, 2026-12-22 23:53: the edit passed, but a shell look at the file asked. The wrap now gets a refusal there (`test_wrap_turn_refuses_the_shell_without_asking`). Second live wrap still to run.
 
 # Decision framing
 - Product framing: Not needed

@@ -214,11 +214,18 @@ def test_wrap_turn_writes_the_threads_file_only(hub, tmp_path, tool):
     assert on("owner", notes / "Status.md") is None
 
 
-@pytest.mark.parametrize("tool,inp", [("Bash", {"command": "sed -i s/a/b/ 'Open Threads.md'"}),
-                                      ("Bash", {"command": "glab ci retry 4512"}), ("WebFetch", {})])
-def test_wrap_turn_still_asks_for_the_rest(hub, tmp_path, tool, inp):
+def test_wrap_turn_still_asks_for_the_rest(hub, tmp_path):
     _vault_hub(hub, tmp_path)
-    assert decide_turn(hub, tmp_path, "wrap", tool, inp) == "ask"
+    assert decide_turn(hub, tmp_path, "wrap", "WebFetch", {}) == "ask"
+
+
+@pytest.mark.parametrize("cmd", ["sed -i s/a/b/ 'Open Threads.md'", "glab ci retry 4512",
+                                 "rtk wc 'Open Threads.md'; grep -nE '^#|x' 'Open Threads.md' | cut -c1-200"])
+def test_wrap_turn_refuses_the_shell_without_asking(hub, tmp_path, cmd):
+    """Live 2026-12-22: a wrap waited on the owner for the third line, a plain look at the file."""
+    _vault_hub(hub, tmp_path)
+    assert decide_turn(hub, tmp_path, "wrap", "Bash", {"command": cmd}) == "deny"
+    assert decide_turn(hub, tmp_path, "other", "Bash", {"command": cmd}) == "ask"
 
 
 @pytest.mark.parametrize("tool,inp", [("Read", {"file_path": "/x"}), ("Bash", {"command": "git status"})])

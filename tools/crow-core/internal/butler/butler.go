@@ -1221,7 +1221,7 @@ func WrapPrompt(ctx, cap int, threads string) string {
 	return fmt.Sprintf("Your context is at %dk tokens, past the %dk cap: this session ends after this turn. "+
 		"Wrap now. In %s, add or update one line per thread of this conversation that is still open: "+
 		"what it is, where it stands, the next step. Keep every other line as it is. "+
-		"Read the file with Read and change it with the Edit tool only: Edit passes, a shell write (sed, python) waits for the owner. "+
+		"Read the file with Read and change it with the Edit tool only: Edit passes, every shell call is refused. "+
 		"Write nothing else, start no work, then reply in one line: how many threads you saved.",
 		ctx/1000, cap/1000, threadsFile(threads))
 }
