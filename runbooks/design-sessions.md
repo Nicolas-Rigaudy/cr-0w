@@ -37,8 +37,9 @@ Run it on every board before the owner sees it, from the repo root:
 
 - It opens the fixture Nest headless in gundam dark, injects the board files in order, and prints theme faults, then layout findings.
 - Faults: `SIDE-LINE`, `GLOW`, `CORNER`, `TYPE`, `COLOUR`, `FONT`, `BUTTONS` (more than two in a row). Exit 1 when one is left.
-- `--root` limits it to the board, e.g. `--root=.c8`. Leave it out for a board drawn into a live page.
-- A fault the live page already has on the same kind of element is counted as live, not listed.
+- `--root` limits it to the board, e.g. `--root=.c8`, and every fault inside counts. Use it whenever the board has its own element.
+- Without `--root` (a board drawn into a live page), a fault the live page already has on the same kind of element is printed as `live:` and does not fail the check. Read those lines: a new element of a known kind lands there too.
+- Exit 2: the files changed nothing on the page, no element matches `--root`, or vite did not start (its output is printed).
 - An accepted fault goes in a JSON file passed with `--except=<file>`: `[{ "rule", "match", "why" }]`. Example: `tools/nest/fixtures/board-exceptions-desk-d4.json`.
 - Several boards at once: give each its own `--port`.
 - It does not see inside a canvas, an image or an svg, and it does not judge layout or hierarchy. Those stay by eye.

@@ -32,8 +32,15 @@
 - AC3: `runbooks/design-sessions.md` names the command.
 
 # AC Traceability
-- AC1 -> `tools/nest/scripts/board-check.mjs`. Proof: `valve-clean-3` reports three left borders and radius 6px and pill corners. The V1-V4 valve parts report 11 glows.
-- AC2 -> same script. Proof: D4 reports 0 faults and 6 text sizes, listed in `tools/nest/fixtures/board-exceptions-desk-d4.json`.
+- AC1 -> `tools/nest/scripts/board-check.mjs`. Proof: shown across two rejected boards, not on one. `valve-clean-3` reports three left borders and radius 6px, 50% and 999px corners. The V1-V4 valve parts report 11 glows (first run, not repeated).
+- AC2 -> same script. Proof: two runs on 2026-12-22, on a redraw of D4 over today's fixture Desk.
+  - The two parts D4 draws (`--root=.d3h,.d3a`, nothing masked): 0 faults and 6 text sizes (9.5, 10, 10.5, 11.5, 12.5 and 22px), listed in `tools/nest/fixtures/board-exceptions-desk-d4.json`.
+  - The whole page (no `--root`): 0 faults, the same 6 exceptions, 31 lines counted as already live. None of the 31 is on an element D4 draws. They sit in the rest of the Desk, which the D4 picture keeps as it is:
+    - BUTTONS (2): `home screen | fix timeout | Details` in the supervisor strip, `Pause | Wrap | Clear | Stop` in the session controls.
+    - COLOUR (3): `#c7a2f9` and `#c6a0f6` on the owner's chat message, `#a6da95` on a `b` bullet.
+    - CORNER (7): the logo cut, square filled segments (`Now`), radius 3px (`!231`), 7px (`Launch`), 8px (tool call box), 10px (chat message) and 50% (rail head).
+    - TYPE (19): 11px (11 lines: scope chip, count chips, `Which kind when`, session list, supervisor strip, `Chat` segment, rail label), 11.5px (2: tool call box), 12.5px (3: chat table and bold text), 10.5px (2: chat author line, status dot), 22px (1: logo).
+  - The run does not say these 31 are fine. They are faults of the live Desk, out of scope here.
 - AC3 -> `runbooks/design-sessions.md`, section Theme check.
 
 # Decision framing
@@ -60,5 +67,6 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-22T16:54:45.910410+00:00 | cdx | 56e92b906b894d2ca254e208382e1eaa | night-510-fix | running |  |  |
 | 2026-12-22T16:45:20.468979+00:00 | cdx | 94098a1993a34560b9d72ef7b0d65aa6 | night-510 | succeeded |  |  |
 
