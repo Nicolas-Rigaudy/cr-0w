@@ -74,6 +74,7 @@
 - AC7: Inbox `workHref` sends a run to `/desk?unit=run:<id>`; Desk test selects the run. Core notices name the Desk action (hubfeed `shipping`, `bin/crow-runs shipping_note`, commit 0e17ea82).
 - AC8: fake repos and remotes in Go tests; Nest tests (890 pass). Shots in the vault `CR-0W/Research/item-499-landing/` (`desk-land`, `desk-land-sheet`, `desk-land-stopped`, 1440x900 gundam dark), reproducible with `scripts/shots.mjs --only=desk-land,desk-land-sheet,desk-land-stopped`.
 - Open: "Push all" in Desk only covered personal runs and no longer shows. Core notices have no Nest link yet.
+- Follow-up, on main 2026-12-22 (9c7cd509): the Inbox carries the same actions, Land on main, Retry landing, Fix in a session, Keep on branch and Open MR, on laptop and phone.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
