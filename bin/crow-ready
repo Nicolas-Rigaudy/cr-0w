@@ -4,7 +4,7 @@
   crow-ready json [--limit N] [--per-project N]
       {"schema", "total", "items": [{project, ref, title, path, progress, modified, order}]}
   crow-ready json --gate ...
-      adds held (reasons) to each Logics item (crow_gate, item_498). Autopilot reads this.
+      adds held (reasons), gate, kind and source to each Logics item (crow_gate, item_498, item_524). Autopilot reads this.
 
 Order, with or without --gate: sprint tickets, then projects in registry order. Inside a project: place
 in the repo's roadmap, then request backlog order, then unplaced items newest first (file mtime), then parked work.

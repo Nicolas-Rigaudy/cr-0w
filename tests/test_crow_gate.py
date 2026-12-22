@@ -145,3 +145,25 @@ def test_roadmap_that_is_not_utf8_orders_nothing(tmp_path, monkeypatch):  # item
     assert crow_gate.order(rows, {"p": root})[0]["order"] == "no roadmap or request order"
     reg["projects"] = [{"name": "p", "path": root, "release": {"roadmap": "logics/roadmap/road_001_now.md"}}]
     assert crow_gate.order(rows, {"p": root})[0]["order"] == "no roadmap or request order"
+
+
+def test_gate_kind_and_source_fields():  # item_524
+    f = crow_gate.fields
+    assert f(_item("item_001")) == {"gate": "unattended"}
+    for g in ("unattended", "prep", "live", "owner"):
+        assert f(_item("item_001", gate=f"> Gate: {g} (why)"))["gate"] == g
+    assert f(_item("item_001", gate="> Gate: Prep\n> Kind: mech\n> Source: github#12")) == {
+        "gate": "prep", "kind": "mech", "source": "github#12"}
+    assert f(_item("item_001", gate="> Gate:\n> Kind: mech")) == {"gate": "unattended", "kind": "mech"}
+    assert f(_item("item_001") + "> Kind: quoted\n> Gate: prep\n") == {"gate": "unattended"}  # header only
+
+
+def test_only_owner_and_unknown_gates_hold(tmp_path):  # item_524
+    held = {}
+    for n, g in enumerate(("unattended", "prep", "live", "owner", "perp"), 1):
+        p = tmp_path / f"item_00{n}.md"
+        p.write_text(_item(f"item_00{n}", gate=f"> Gate: {g}"))
+        it = {"project": "p", "ref": f"item_00{n}", "path": str(p)}
+        crow_gate.gate([it], {"p": str(tmp_path)}, unlanded=lambda root: [])
+        held[it["gate"]] = it["held"]
+    assert held == {"unattended": [], "prep": [], "live": [], "owner": ["owner gate"], "perp": ["unknown gate: perp"]}

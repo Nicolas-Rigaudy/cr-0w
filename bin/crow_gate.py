@@ -1,10 +1,14 @@
 """Autopilot gate (item_498): which Ready backlog items may start, and in which order.
 
 An item is held when one of its dependencies is not Done on main or still has an unlanded
-branch, when it carries the `> Gate: owner` header, or when its own work sits on an unlanded
+branch, when its `> Gate:` header is owner or not a known value, or when its own work sits on an unlanded
 branch. Order: projects in registry order, then inside each project its roadmap
 (crow_lib.roadmap_doc), then unplaced items, then parked work. Ties follow the request's `# Backlog`
 order, then the input order. crow-ready and autopilot both sort with `order`.
+
+Header fields (item_524): `> Gate:` is unattended (the default), prep, live or owner; autopilot acts on
+prep and live (tools/crow-core/internal/autopilot/gates.go). `> Kind:` is the work kind and `> Source:`
+where the item came from, for example `github#12`.
 """
 import os
 import re
@@ -16,6 +20,7 @@ import crow_lib
 ITEM_REF = re.compile(r"(?<![A-Za-z0-9])item[_-](\d+)(?![0-9])")
 DEP_VERB = re.compile(r"(?i)\b(depends on|needs|requires|waits on|after)\b")
 GATE_OWNER = re.compile(r"(?im)^>\s*Gate:\s*owner\b")
+GATES = ("unattended", "prep", "live", "owner")
 REQ_REF = re.compile(r"(?<![A-Za-z0-9])req_\d+")
 DONE = {"Done", "Archived"}
 FAR = 10 ** 6
@@ -66,6 +71,19 @@ def dependencies(text, own=""):
 
 def owner_gate(text):
     return bool(GATE_OWNER.search(text))
+
+
+def fields(text):
+    """{gate, kind, source} of an item, from its header lines. kind and source only when set."""
+    head = re.split(r"(?m)^# ", text, maxsplit=1)[0]
+    out = {"gate": "owner" if owner_gate(text) else "unattended"}
+    for name, value in re.findall(r"(?im)^>[ \t]*(Gate|Kind|Source):[ \t]*(\S.*?)[ \t]*$", head):
+        name = name.lower()
+        if name == "source":
+            out[name] = value
+        elif name == "kind" or out["gate"] != "owner":
+            out[name] = re.split(r"[\s,;(]", value.lower(), maxsplit=1)[0]
+    return out
 
 
 def request_of(text):
@@ -189,6 +207,8 @@ def gate_item(repo, ref, text):
     held = []
     if owner_gate(text):
         held.append("owner gate")
+    elif (g := fields(text)["gate"]) not in GATES:
+        held.append(f"unknown gate: {g}")
     for dep in dependencies(text, own=ref):
         st = repo.main_status(dep)
         if st not in DONE:
@@ -239,6 +259,7 @@ def _place(items, roots, unlanded, held):
         ref = short(it.get("ref", ""))
         if held:
             it["held"] = gate_item(repo, ref, text)
+            it.update(fields(text))
         pos, rpos, it["order"] = rank(repo, ref, text)
         keyed.append(((projects[it["project"]], pos, rpos, i), it))
     keyed.sort(key=lambda k: k[0])
@@ -252,5 +273,5 @@ def order(items, roots):
 
 
 def gate(items, roots, unlanded=crow_lib.unlanded):
-    """`order`, plus held (reasons) on each item."""
+    """`order`, plus held (reasons), gate, kind and source on each item."""
     return _place(items, roots, unlanded, held=True)
