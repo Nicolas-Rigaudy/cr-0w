@@ -100,6 +100,34 @@ func TestUnshippedRuns(t *testing.T) {
 	}
 }
 
+// A resumed run shares the branch of the attempt it continues: one landing ask, on the last run.
+// An attempt on another branch, or whose successor left the list, keeps its own ask.
+func TestSupersededAttemptAsksOnce(t *testing.T) {
+	run := func(id, status, branch, by string) any {
+		r := finishedRun(id, "cr-0w", shipBlock(branch, 0, 2))
+		r["status"], r["branch"], r["cwd"], r["superseded_by"] = status, branch, "/wt/"+branch, by
+		return r
+	}
+	got := map[string]contract.WorkItem{}
+	for _, it := range Build(Input{Projects: testRegistry, Now: now, Dispatch: map[string]any{"finished": []any{
+		run("cut", "limit", "item-486", "resumed"), run("first", "done", "item-486", "resumed"), run("resumed", "done", "item-486", ""),
+		run("other", "limit", "item-487", "resumed"), run("orphan", "limit", "item-488", "gone"),
+	}}}) {
+		got[it.ID] = it
+	}
+	for id, w := range map[string][2]string{
+		"run:cut":     {"done", "run limit, superseded by resumed"},
+		"run:first":   {"done", "run done, superseded by resumed"},
+		"run:resumed": {"needs", "Ready to land: 2 commits on item-486"},
+		"run:other":   {"needs", "Ready to land: 2 commits on item-487"},
+		"run:orphan":  {"needs", "Ready to land: 2 commits on item-488"},
+	} {
+		if g := got[id]; g.State != w[0] || g.Why != w[1] || (g.Land != nil) != (w[0] == "needs") {
+			t.Errorf("%s: %s %q land %v, want %s %q", id, g.State, g.Why, g.Land, w[0], w[1])
+		}
+	}
+}
+
 // Every state a finished run can take (AC6, item_499): status, scope, branch, push and land
 // state, dismissal and MR. A needs row with no resolving action fails.
 func TestFinishedRunNeedsAreResolvable(t *testing.T) {

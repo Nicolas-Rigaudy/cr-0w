@@ -288,7 +288,9 @@ func Build(in Input) []contract.WorkItem {
 		if r := str(f, "stall_reason"); r != "" && st == "stuck" {
 			it.Why = "run stuck: " + stallText(r)
 		}
-		if it.State == "done" {
+		if by := carriedBy(rows(in.Dispatch, "finished"), f); it.State == "done" && by != "" {
+			it.Why = "run " + st + ", superseded by " + by[:min(8, len(by))]
+		} else if it.State == "done" {
 			b.unshipped(&it, f)
 		}
 		b.addAt(it, "", str(f, "branch"))
@@ -799,6 +801,21 @@ func (b *builder) unshipped(it *contract.WorkItem, f map[string]any) {
 	push := &contract.WorkPush{Remote: str(s, "remote"), Branch: branch, Unpushed: unpushed, Allowed: true, Scope: scope, Commits: lines(s, "to_push")}
 	it.Why = fmt.Sprintf("%s not pushed (%s)", commitsText(unpushed), branch)
 	it.Push = push
+}
+
+// carriedBy is the later run that finished the work of f on the same checkout and branch, else
+// empty: that run asks to ship the commits of both. On another branch f still asks for its own.
+func carriedBy(finished []map[string]any, f map[string]any) string {
+	by, cwd, branch := str(f, "superseded_by"), str(f, "cwd"), str(f, "branch")
+	if by == "" || cwd == "" || branch == "" {
+		return ""
+	}
+	for _, x := range finished {
+		if str(x, "run_id") == by && str(x, "cwd") == cwd && str(x, "branch") == branch {
+			return by
+		}
+	}
+	return ""
 }
 
 // lines reads a list of strings of a shipping block.
