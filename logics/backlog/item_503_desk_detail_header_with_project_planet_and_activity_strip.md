@@ -64,5 +64,5 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-22T11:38:56.798444+00:00 | cdx | 892d171f09564123a4d515d805b9f7a3 | desk detail header | running |  |  |
+| 2026-12-22T11:59:42.375217+00:00 | cdx | 892d171f09564123a4d515d805b9f7a3 | desk detail header | succeeded |  |  |
 
