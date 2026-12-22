@@ -2,8 +2,9 @@
 
 An item is held when one of its dependencies is not Done on main or still has an unlanded
 branch, when it carries the `> Gate: owner` header, or when its own work sits on an unlanded
-branch. Order: the repo's roadmap (crow_lib.roadmap_doc), its parked work after the rest, then the
-request's `# Backlog` order, then the input order. crow-ready and autopilot both sort with `order`.
+branch. Order: projects in registry order, then inside each project its roadmap
+(crow_lib.roadmap_doc), parked work after the rest, then the request's `# Backlog` order, then the
+input order. crow-ready and autopilot both sort with `order`.
 """
 import os
 import re
@@ -135,7 +136,10 @@ class Repo:
             todo, parked = {}, {}
             doc = crow_lib.roadmap_doc(self.root)
             if doc and doc.resolve().is_relative_to(Path(self.root).resolve()):
-                text = _read(doc)
+                try:
+                    text = _read(doc)
+                except UnicodeDecodeError:  # an unreadable roadmap orders nothing
+                    text = ""
                 for refs, lines in zip((todo, parked), roadmap_lines(section(text, "Milestones") or text)):
                     for line in lines:
                         for m in re.finditer(r"(?<![A-Za-z0-9])(item|req|task)_(\d+)", line):
@@ -197,11 +201,12 @@ def gate_item(repo, ref, text):
 
 
 def rank(repo, ref, text):
-    """(roadmap position, request position, why) for sorting."""
+    """(roadmap position, request position, why) for sorting. The item's own ref places it, open or
+    parked, before its request does."""
     todo, parked = repo.roadmap()
     req = request_of(text)
-    pos, via, note = next(((road[r], r, note) for road, note in ((todo, ""), (parked, " parked"))
-                           for r in (ref, req) if r in road), (FAR, ref, ""))
+    pos, via, note = next(((road[r], r, note) for r in (ref, req)
+                           for road, note in ((todo, ""), (parked, " parked")) if r in road), (FAR, ref, ""))
     rpos = repo.request_order(req).get(ref, FAR) if req else FAR
     why = []
     if pos < FAR:
@@ -220,13 +225,14 @@ def short(ref):
 def _place(items, roots, unlanded, held):
     repos = {}
     keyed = []
+    projects = {name: n for n, name in enumerate(roots)}
     for i, it in enumerate(items):
         root = roots.get(it.get("project"))
         if it.get("kind") == "ticket":  # sprint tickets keep their Jira rank, ahead of Logics items
-            keyed.append(((-1, -1, i), it))
+            keyed.append(((-1, -1, -1, i), it))
             continue
         if not root or not it.get("path"):
-            keyed.append(((FAR, FAR, i), it))
+            keyed.append(((projects.get(it.get("project"), FAR), FAR, FAR, i), it))
             continue
         repo = repos.get(root) or repos.setdefault(root, Repo(root, unlanded))
         text = _read(it["path"])
@@ -234,14 +240,14 @@ def _place(items, roots, unlanded, held):
         if held:
             it["held"] = gate_item(repo, ref, text)
         pos, rpos, it["order"] = rank(repo, ref, text)
-        keyed.append(((pos, rpos, i), it))
+        keyed.append(((projects[it["project"]], pos, rpos, i), it))
     keyed.sort(key=lambda k: k[0])
     return [it for _, it in keyed]
 
 
 def order(items, roots):
-    """Adds order (why) to each crow-ready item and sorts them: roadmap, then request backlog order,
-    then the input order. roots maps a project name to its checkout."""
+    """Adds order (why) to each crow-ready item and sorts them: project, roadmap, request backlog
+    order, then the input order. roots maps a project name to its checkout, in registry order."""
     return _place(items, roots, crow_lib.unlanded, held=False)
 
 

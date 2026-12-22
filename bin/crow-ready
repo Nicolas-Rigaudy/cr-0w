@@ -6,11 +6,13 @@
   crow-ready json --gate ...
       adds held (reasons) to each Logics item (crow_gate, item_498). Autopilot reads this.
 
-Roadmap order, with or without --gate: sprint tickets, then items by their place in the repo's roadmap, then
-by request backlog order, then unplaced ones newest first (file mtime). `order` says why. At most --per-project items of one project (default 2) and
---limit items in all (default 30); `total` counts them all. Nest trims the list further per scope.
+Order, with or without --gate: sprint tickets, then projects in registry order. Inside a project: place
+in the repo's roadmap, then request backlog order, then unplaced items newest first (file mtime).
+`order` says why. At most --per-project items of one project (default 2) and --limit items in all
+(default 30); `total` counts them all. Nest trims the list further per scope.
 Reads each repo through `logics-manager flow list --kind backlog --format json`.
-A repo without logics/backlog, or whose listing fails, is skipped and named in "skipped".
+A repo without logics/backlog, or whose listing fails, is skipped and named in "skipped". A pinned
+roadmap file that does not exist is named there too; the repo's items stay listed.
 With local/jira.yaml, work-scope projects show their open sprint tickets instead of Logics items
 ({kind: "ticket", project, ref: key, title, status, url}); a Jira error is named in skipped.jira.
 """
@@ -53,6 +55,9 @@ def ready(projects, lister=listing):
         root = p["path"]
         if err:
             skipped[p["name"]] = err
+        pinned = crow_lib.pinned_roadmap(root)
+        if pinned and not pinned.is_file():
+            skipped[p["name"]] = "; ".join(filter(None, (err, f"roadmap not found: {pinned}")))
         for e in entries:
             if e.get("status") != "Ready":
                 continue

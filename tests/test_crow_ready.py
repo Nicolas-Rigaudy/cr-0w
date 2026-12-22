@@ -97,3 +97,18 @@ def test_prints_the_autopilot_order(tmp_path, monkeypatch, capsys):  # item_521 
     assert [i["ref"][:8] for i in plain] == ["item_002", "item_001", "item_003", "item_005", "item_004"]
     assert [(i["ref"], i["order"]) for i in plan] == [(i["ref"], i["order"]) for i in plain]
     assert "held" in plan[0] and "held" not in plain[0]
+
+
+def test_missing_pinned_roadmap_falls_back_and_is_named(tmp_path, monkeypatch):  # item_521 review
+    m = _mod()
+    root = _repo(tmp_path, "p", [("item_001_a", 100)])
+    (tmp_path / "p" / "logics" / "roadmap").mkdir()
+    live = tmp_path / "p" / "logics" / "roadmap" / "road_003_live.md"
+    live.write_text("> Status: Active\n# Milestones\n## 1 - Now\n- `item_001_a`\n")
+    projects = [{"name": "p", "path": root, "release": {"roadmap": "logics/roadmap/road_009_gone.md"}}]
+    monkeypatch.setattr(m.crow_lib, "registry", lambda home=None: {"projects": projects})
+    entry = {"ref": "item_001_a", "path": "logics/backlog/item_001_a.md", "status": "Ready"}
+    items, skipped = m.ready(projects, lambda _root: [entry])
+    assert m.crow_lib.roadmap_doc(root) == live
+    assert m.crow_gate.order(items, {"p": root})[0]["order"] == "roadmap 1"
+    assert list(skipped) == ["p"] and skipped["p"].endswith("logics/roadmap/road_009_gone.md")

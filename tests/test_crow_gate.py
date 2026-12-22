@@ -89,7 +89,7 @@ def test_order_roadmap_then_request_then_input(tmp_path):  # AC3
     items = [doc("item_001_a"), doc("item_002_b"), doc("item_005_e", "req_009"), doc("item_003_c"),
              doc("item_006_f", "req_002_two"), doc("item_004_d")]
     out = crow_gate.gate(items, {"p": str(root)}, unlanded=lambda _r: [])
-    assert [i["ref"][:8] for i in out] == ["item_004", "item_006", "item_003", "item_002", "item_001", "item_005"]
+    assert [i["ref"][:8] for i in out] == ["item_004", "item_006", "item_003", "item_001", "item_002", "item_005"]
     assert out[0]["order"] == "roadmap 1"
     assert out[2]["order"] == "roadmap 3 via req_001, req_001 backlog 1"
     assert out[-1]["order"] == "no roadmap or request order"
@@ -100,3 +100,48 @@ def test_gate_leaves_tickets_and_unknown_projects():
     items = [{"kind": "ticket", "project": "w", "ref": "ABC-1", "path": ""}, {"project": "x", "ref": "item_1", "path": "/p"}]
     out = crow_gate.gate(items, {}, unlanded=lambda _r: [])
     assert [i["ref"] for i in out] == ["ABC-1", "item_1"] and "held" not in out[0]
+
+
+def _planned(tmp_path, name, roadmap, items):
+    """A repo with an Active roadmap (str or bytes) and Ready items: {ref: request}. Returns crow-ready rows."""
+    root = tmp_path / name
+    for d in ("backlog", "roadmap"):
+        (root / "logics" / d).mkdir(parents=True)
+    doc = roadmap if isinstance(roadmap, bytes) else roadmap.encode()
+    (root / "logics" / "roadmap" / "road_001_now.md").write_bytes(b"> Status: Active\n# Milestones\n" + doc)
+    rows = []
+    for ref, req in items.items():
+        p = root / "logics" / "backlog" / f"{ref}.md"
+        p.write_text(f"## {ref}\n> Status: Ready\n# Links\n- Request: `{req}`\n")
+        rows.append({"project": name, "ref": ref, "path": str(p)})
+    return str(root), rows
+
+
+def test_projects_rank_in_registry_order_before_roadmap_position(tmp_path):  # item_521 review
+    side, side_rows = _planned(tmp_path, "side", "## 1 - Now\n- `item_001_a`\n", {"item_001_a": "req_001"})
+    main, main_rows = _planned(tmp_path, "main", "## 1 - Now\n- `item_008_x` `item_002_b` `item_001_a`\n",
+                               {"item_003_c": "req_009", "item_001_a": "req_001", "item_002_b": "req_001"})
+    ticket = {"kind": "ticket", "project": "side", "ref": "ABC-1", "path": ""}
+    stray = {"project": "gone", "ref": "item_001_a", "path": "/p"}
+    out = crow_gate.gate([stray, *side_rows, *main_rows, ticket], {"main": main, "side": side}, unlanded=lambda _r: [])
+    assert [(i["project"], i["ref"]) for i in out] == [
+        ("side", "ABC-1"), ("main", "item_002_b"), ("main", "item_001_a"), ("main", "item_003_c"),
+        ("side", "item_001_a"), ("gone", "item_001_a")]
+
+
+def test_item_parked_by_name_stays_parked_when_its_request_is_open(tmp_path):  # item_521 review
+    root, rows = _planned(tmp_path, "p", "## 1 - Now\n- `req_014_r`\n- `req_015_r`\n## 9 - Later\n- `item_064_x`\n",
+                          {"item_064_x": "req_014_r", "item_065_y": "req_014_r", "item_066_z": "req_015_r"})
+    out = crow_gate.gate(rows, {"p": root}, unlanded=lambda _r: [])
+    assert [(i["ref"], i["order"]) for i in out] == [
+        ("item_065_y", "roadmap 1 via req_014"), ("item_066_z", "roadmap 2 via req_015"), ("item_064_x", "roadmap 3 parked")]
+
+
+def test_roadmap_that_is_not_utf8_orders_nothing(tmp_path, monkeypatch):  # item_521 review
+    root, rows = _planned(tmp_path, "p", b"\xff\xfe `item_001_a`\n", {"item_001_a": "req_001"})
+    reg = {"projects": []}
+    monkeypatch.setattr(crow_gate.crow_lib, "registry", lambda home=None: reg)
+    assert crow_gate.crow_lib.roadmap_doc(root) is None
+    assert crow_gate.order(rows, {"p": root})[0]["order"] == "no roadmap or request order"
+    reg["projects"] = [{"name": "p", "path": root, "release": {"roadmap": "logics/roadmap/road_001_now.md"}}]
+    assert crow_gate.order(rows, {"p": root})[0]["order"] == "no roadmap or request order"

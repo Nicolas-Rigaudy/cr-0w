@@ -65,21 +65,32 @@ def registry(home=None):
         return {}
 
 
-def roadmap_doc(root, home=None):
-    """Path of a repo's one roadmap doc, or None: the registry's release.roadmap, else the newest Active
-    doc in logics/roadmap/. A pinned doc marked Superseded gives way to the Active one."""
+def pinned_roadmap(root, home=None):
+    """Path the registry's release.roadmap names for a repo (it may not exist), or None."""
     root = Path(root).resolve()
     try:
         projects = registry(home).get("projects") or []
     except Exception:  # noqa: BLE001 - no readable registry means no pinned doc
         projects = []
     docs = [(p.get("path"), (p.get("release") or {}).get("roadmap")) for p in projects]
-    pinned = next((root / doc for path, doc in docs if path and doc and Path(path).resolve() == root), None)
+    return next((root / doc for path, doc in docs if path and doc and Path(path).resolve() == root), None)
+
+
+def roadmap_doc(root, home=None):
+    """Path of a repo's one roadmap doc, or None: the registry's release.roadmap, else the newest Active
+    doc in logics/roadmap/. A pinned doc that is missing or marked Superseded gives way to the Active one."""
+    root = Path(root).resolve()
+    pinned = pinned_roadmap(root, home)
+    if pinned and not pinned.is_file():
+        pinned = None
 
     def status(doc):
-        m = re.search(r"(?m)^> Status:\s*(\w+)", doc.read_text(encoding="utf-8"))
+        try:
+            m = re.search(r"(?m)^> Status:\s*(\w+)", doc.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError):  # an unreadable doc has no status
+            return ""
         return m.group(1) if m else ""
-    if pinned and not (pinned.is_file() and status(pinned) == "Superseded"):
+    if pinned and status(pinned) != "Superseded":
         return pinned
     active = [d for d in sorted((root / "logics" / "roadmap").glob("road_*.md")) if status(d) == "Active"]
     return active[-1] if active else pinned
