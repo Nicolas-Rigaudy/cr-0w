@@ -1,10 +1,10 @@
 ## item_521_roadmap_order_drives_the_ready_list - Roadmap order drives the Ready list
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
-> Understanding: 90%
-> Confidence: 80%
-> Progress: 0%
+> Status: In progress
+> Understanding: 95%
+> Confidence: 90%
+> Progress: 90%
 > Complexity: Medium
 > Theme: workflow
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -33,9 +33,9 @@
 - AC3: The upstream draft is in the vault for the owner.
 
 # AC Traceability
-- AC1 -> this item. Proof: lint and a diff of refs.
-- AC2 -> this item. Proof: test.
-- AC3 -> this item. Proof: note path.
+- AC1 -> this item. Proof: a diff of refs, no open ref of road_002 is missing from the road_003 milestones. Open: `release.roadmap` in the private registry still has to name road_003.
+- AC2 -> this item. Proof: `test_prints_the_autopilot_order`, and `crow-core autopilot plan cr-0w --json` against `crow-ready json` on the 152 Ready items: same order.
+- AC3 -> this item. Proof: vault `CR-0W/Drafts/logics-roadmap-ordered-ready-list-issue.md`.
 
 # Decision framing
 - Product framing: Not needed
@@ -53,6 +53,8 @@
 
 # Notes
 - Source: vault `CR-0W/Research/2026-12-18 Queue flow research.md`. Read the sections that cover this part before building.
+- Built on branch `mission/night-521`, not merged. Closes once it is on main and the registry names road_003.
+- The road_002 leftovers kept their lane: supervising hub and AFK view in R2b, schedule view and laptop parity in R2a, the rest in 9.0.
 
 # Dependencies
 - (none)
@@ -60,3 +62,5 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-22T16:40:15.336445+00:00 | cdx | 621a1720547944438c157cc571f1d0e1 | night-521 | running |  |  |
+
