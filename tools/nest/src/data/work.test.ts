@@ -29,6 +29,25 @@ describe('work feed (item_204)', () => {
     expect(workOf(body)).toEqual(contract.data)
   })
 
+  it('gives a folded run its row back until the Desk shows units (item_494)', () => {
+    const land = { branch: 'b', main: 'main', count: 1 }
+    const data = [
+      item({ id: 'mission:m', kind: 'mission', mission: 'm', project: 'demo', state: 'working', source: { section: 'missions', ref: 'm' }, cost_usd: 3,
+        attempts: [
+          { run: 'old', cold: true, cost_usd: 3 },
+          { run: 'r1', cold: true, account: 'a', state: 'needs', title: 'fix', why: 'Ready to land: 1 commit on b', since: '2026-11-09T10:00:00Z', wait_s: 5, land },
+        ] }),
+      item({ id: 'run:solo', kind: 'run', state: 'done', source: { section: 'dispatch', ref: 'solo' }, attempts: [{ run: 'solo', cold: true }] }),
+    ]
+    const body = { section: 'work', data } as unknown as Parameters<typeof workOf>[0]
+    const rows = workOf(body)!
+    expect(rows.map((w) => w.id)).toEqual(['run:r1', 'mission:m', 'run:solo'])
+    expect(rows[0]).toEqual({ id: 'run:r1', kind: 'run', project: 'demo', state: 'needs', title: 'fix', mission: 'm', why: 'Ready to land: 1 commit on b',
+      since: '2026-11-09T10:00:00Z', wait_s: 5, land, source: { section: 'dispatch', ref: 'r1' } })
+    // A screen that reads the rows again adds none.
+    expect(workOf({ ...body, data: rows } as typeof body)).toEqual(rows)
+  })
+
   it('counts match the feed', async () => {
     expect(workCounts(contract.data)).toEqual({ failed: 0, needs: 0, working: 1, sleeping: 0, queued: 1, idle: 0, done: 2 })
     const s = await snapshot()

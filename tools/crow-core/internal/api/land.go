@@ -107,16 +107,32 @@ func (s *Server) landRun(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusAccepted, ev)
 }
 
-// markLanding shows a landing in progress on its run row.
+// markLanding shows a landing in progress on its run row, or on its mission's attempt and
+// on the mission when that run gives the mission its reason (item_494).
 func markLanding(items []contract.WorkItem, running map[string]bool) {
+	mark := func(l *contract.WorkLand) string {
+		l.State, l.Step, l.Reason = "landing", "", ""
+		n := fmt.Sprintf("%d commits", l.Count)
+		if l.Count == 1 {
+			n = "1 commit"
+		}
+		return fmt.Sprintf("Landing %s from %s on %s", n, l.Branch, l.Main)
+	}
 	for i := range items {
-		if l := items[i].Land; l != nil && running[items[i].Source.Ref] {
-			l.State, l.Step, l.Reason = "landing", "", ""
-			n := fmt.Sprintf("%d commits", l.Count)
-			if l.Count == 1 {
-				n = "1 commit"
+		it := &items[i]
+		if it.Land != nil && running[it.Source.Ref] {
+			it.Why = mark(it.Land)
+		}
+		for j := range it.Attempts {
+			a := &it.Attempts[j]
+			if a.Land == nil || !running[a.Run] {
+				continue
 			}
-			items[i].Why = fmt.Sprintf("Landing %s from %s on %s", n, l.Branch, l.Main)
+			old := a.Why
+			a.Why = mark(a.Land)
+			if it.Why == work.RunWhy(old) {
+				it.Why = work.RunWhy(a.Why)
+			}
 		}
 	}
 }

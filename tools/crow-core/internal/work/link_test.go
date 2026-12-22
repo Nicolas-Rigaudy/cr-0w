@@ -1,6 +1,7 @@
 package work
 
 import (
+	"slices"
 	"testing"
 
 	"crow-core/contract"
@@ -66,8 +67,6 @@ func TestLinkedWorkCarriesTheMission(t *testing.T) {
 		"session:301":             linkedID, // handoff note
 		"session:302":             linkedID, // same worktree
 		"session:303":             "",       // unknown mission id
-		"run:r-live":              linkedID, // run id
-		"run:r-done":              linkedID,
 		"parked:conv-m":           linkedID,
 		"mr:https://forge/demo/7": linkedID, // branch of the handoff session
 		"mr:https://forge/demo/8": "",       // other branch
@@ -80,6 +79,14 @@ func TestLinkedWorkCarriesTheMission(t *testing.T) {
 		} else if it.Mission != want {
 			t.Errorf("%s: mission = %q, want %q", id, it.Mission, want)
 		}
+	}
+	// its runs are its attempts, not rows (item_494)
+	var runs []string
+	for _, a := range items["mission:"+linkedID].Attempts {
+		runs = append(runs, a.Run+" "+a.State)
+	}
+	if !slices.Equal(runs, []string{"r-done done", "r-live working"}) {
+		t.Errorf("attempts = %v", runs)
 	}
 	// working sessions outrank the parked session, the queued MR and the done run
 	if m := items["mission:"+linkedID]; m.State != "working" || m.Why != "session" {

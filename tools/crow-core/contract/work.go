@@ -5,7 +5,7 @@ package contract
 // joining sessions, runs, parked sessions, MRs and missions themselves.
 type WorkItem struct {
 	ID      string `json:"id"`      // <kind>:<source id>, stable while the source lives
-	Kind    string `json:"kind"`    // WorkKinds
+	Kind    string `json:"kind"`    // WorkKinds: the type of the unit; WorkKind says what the work is
 	Project string `json:"project"` // registry name when matched, else the source's own name
 	State   string `json:"state"`   // WorkStates
 	Title   string `json:"title"`
@@ -27,6 +27,44 @@ type WorkItem struct {
 	Land *WorkLand `json:"land,omitempty"`
 	// OpenMR is set on a finished run of a work project whose pushed branch has no MR yet (item_499).
 	OpenMR *WorkOpenMR `json:"open_mr,omitempty"`
+	// WorkKind is what the work is (item_494): the mission kind (build, plan, review...) or, for a
+	// run without a mission, the crow dispatch kind (task, mech, ritual...). Kind above stays the
+	// type of the unit. Empty on sessions, parked sessions and MRs.
+	WorkKind string `json:"work_kind,omitempty"`
+	// Round is the version a core-run mission is on, RoundsCap the most its kind allows.
+	Round     int `json:"round,omitempty"`
+	RoundsCap int `json:"rounds_cap,omitempty"`
+	// CostUSD sums the known costs of the attempts; nil when none is known (a live run has none yet).
+	CostUSD *float64 `json:"cost_usd,omitempty"`
+	// BudgetUSD is the mission's budget, else the budget of its latest run.
+	BudgetUSD *float64 `json:"budget_usd,omitempty"`
+	// Attempts are the runs of a mission, oldest first; a run without a mission lists itself.
+	Attempts []WorkAttempt `json:"attempts,omitempty"`
+	// Live is true on a session the owner has open: a terminal is attached to it.
+	Live bool `json:"live,omitempty"`
+}
+
+// WorkAttempt is one run of a work unit (item_494). The fields from State on are set only on a
+// mission's run the dispatch section still lists: they are what its own row would say.
+type WorkAttempt struct {
+	Run     string   `json:"run"`
+	Started string   `json:"started,omitempty"`
+	Ended   string   `json:"ended,omitempty"` // empty while it runs, or when its end is unknown
+	Account string   `json:"account,omitempty"`
+	CostUSD *float64 `json:"cost_usd,omitempty"`
+	Cold    bool     `json:"cold"` // true: a fresh conversation; false: it continued an earlier run's
+
+	State    string      `json:"state,omitempty"` // WorkStates
+	Project  string      `json:"project,omitempty"`
+	Title    string      `json:"title,omitempty"`
+	Why      string      `json:"why,omitempty"`
+	Sub      string      `json:"sub,omitempty"`
+	Since    string      `json:"since,omitempty"`
+	WaitS    *int64      `json:"wait_s,omitempty"`
+	ResetsAt string      `json:"resets_at,omitempty"`
+	Push     *WorkPush   `json:"push,omitempty"`
+	Land     *WorkLand   `json:"land,omitempty"`
+	OpenMR   *WorkOpenMR `json:"open_mr,omitempty"`
 }
 
 // WorkLand is what Land on main of a finished run would do (item_499, crow-core land).

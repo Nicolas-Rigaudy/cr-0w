@@ -33,6 +33,8 @@ type Input struct {
 	Parent func(pid int) int
 	// Signals holds the stored run signals by run id (item_457).
 	Signals map[string][]contract.RunSignal
+	// RoundsCap is the most versions a mission kind allows, 0 when unknown (item_494).
+	RoundsCap func(kind string) int
 }
 
 // DoneFor keeps a done or cancelled mission in the feed this long after its last change.
@@ -197,6 +199,8 @@ func Build(in Input) []contract.WorkItem {
 			Mission: b.linked(str(a, "mission"), str(a, "run_id"), str(a, "cwd")),
 		}
 		// A headless run never waits on a prompt: only a session can. A run asks through a question signal.
+		it.Live, _ = a["attached"].(bool)
+		it.Live = it.Live && kind == contract.WorkSession
 		if str(a, "state") == "waiting" && kind == contract.WorkSession {
 			it.State, it.Why = "needs", "waiting on you"
 			if p, _ := a["prompt"].(map[string]any); p != nil {
@@ -319,11 +323,13 @@ func Build(in Input) []contract.WorkItem {
 		} else {
 			it = b.mission(m)
 		}
-		if it.State == "done" && b.age(it.Since) > DoneFor {
+		// A mission with a run that still asks or works stays: the run has no row of its own (item_494).
+		if it.State == "done" && b.age(it.Since) > DoneFor && !b.hasOpenRun(m.ID) {
 			continue
 		}
 		b.add(it)
 	}
+	b.fold()
 
 	slices.SortStableFunc(b.out, func(x, y contract.WorkItem) int {
 		return cmp.Or(

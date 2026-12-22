@@ -62,6 +62,7 @@ func (s *Server) work() (Section, error) {
 		return Section{}, err
 	}
 	in.Asking, in.Parent, in.Signals = s.openAsks(), procParent, s.runSignals()
+	in.RoundsCap = s.roundsCap
 	items := s.closed.track(work.Build(in), in.Now, in.Dispatch != nil && !slices.ContainsFunc(stale, func(e string) bool { return strings.HasPrefix(e, "dispatch:") }))
 	work.Settle(items)
 	markLanding(items, land.Landing())
@@ -72,6 +73,18 @@ func (s *Server) work() (Section, error) {
 		sec.Version = hash([]any{sec.Version, sec.Error})
 	}
 	return sec, nil
+}
+
+// roundsCap is the rounds cap of a mission kind file, 0 when the kind is unknown or has none.
+func (s *Server) roundsCap(kind string) int {
+	if s.o.Env.Kinds == nil {
+		return 0
+	}
+	k, err := s.o.Env.Kinds(kind)
+	if err != nil || k.Caps.Rounds == nil {
+		return 0
+	}
+	return *k.Caps.Rounds
 }
 
 // storeMissions and storeInbox read the last store sync. The caller holds mu.

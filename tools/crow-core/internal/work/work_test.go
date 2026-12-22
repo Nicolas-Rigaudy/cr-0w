@@ -100,8 +100,6 @@ func TestItems(t *testing.T) {
 	}{
 		// live session waiting on a prompt, in a hub worktree: needs, project by cwd
 		{"session:101", "cr-0w", "needs", "asks Bash", "", 90},
-		// live run under a repo worktree, linked to its mission by run id
-		{"run:r-live", "platform-api", "working", "", "20261113-build-x", -1},
 		// session in no registry path: its own project when known
 		{"session:102", "nest-app", "working", "", "", -1},
 		// session in no registry path with an unknown project: largest share

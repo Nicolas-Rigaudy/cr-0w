@@ -50,6 +50,7 @@ func (c *closedSessions) track(items []contract.WorkItem, now time.Time, scanned
 		for id, it := range c.seen {
 			if _, live := cur[id]; !live {
 				it.State, it.Why, it.Since, it.WaitS = "done", "closed", stamp, nil
+				it.Live = false
 				c.gone = append(slices.DeleteFunc(c.gone, func(g contract.WorkItem) bool { return g.ID == id }), it)
 				changed = true
 			}

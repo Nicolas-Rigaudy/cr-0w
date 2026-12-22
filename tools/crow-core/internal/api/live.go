@@ -681,6 +681,27 @@ var gitPush = func(dir, remote, branch string) ([]byte, error) {
 	return cmd.CombinedOutput()
 }
 
+// runItem finds a run in the work feed: its own item, or its mission's attempt (item_494)
+// read as one. Nil when the feed does not list it.
+func runItem(items []contract.WorkItem, run string) *contract.WorkItem {
+	if run == "" {
+		return nil
+	}
+	for i := range items {
+		if items[i].Kind == contract.WorkRun && items[i].Source.Ref == run {
+			return &items[i]
+		}
+		for _, a := range items[i].Attempts {
+			if items[i].Kind == contract.WorkMission && a.Run == run && a.State != "" {
+				return &contract.WorkItem{ID: contract.WorkRun + ":" + run, Kind: contract.WorkRun, Project: a.Project,
+					State: a.State, Title: a.Title, Why: a.Why, Mission: items[i].Mission, Push: a.Push,
+					Source: contract.WorkSource{Section: "dispatch", Ref: run}}
+			}
+		}
+	}
+	return nil
+}
+
 // pushRun pushes a finished run's branch to its remote on the owner's tap (item_391): the
 // work feed's push block names remote and branch, and a refused push (main of a work repo)
 // never runs.
@@ -695,12 +716,7 @@ func (s *Server) pushRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	items, _ := sec.Data.([]contract.WorkItem)
-	var it *contract.WorkItem
-	for i := range items {
-		if items[i].Kind == contract.WorkRun && items[i].Source.Ref == run && run != "" {
-			it = &items[i]
-		}
-	}
+	it := runItem(items, run)
 	switch {
 	case it == nil:
 		fail(w, http.StatusNotFound, fmt.Sprintf("no finished run %q", run))

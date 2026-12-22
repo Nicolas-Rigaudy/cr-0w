@@ -34,6 +34,32 @@ export interface WorkItem {
   land?: WorkLand
   // A finished work run pushed with no MR yet (item_499): Open MR.
   open_mr?: WorkOpenMR
+  // item_494. What the work is: mission kind, or dispatch kind of a run without a mission.
+  work_kind?: string
+  // Version a core-run mission is on, and the most its kind allows.
+  round?: number
+  rounds_cap?: number
+  // Sum of the known attempt costs; unset while none is known.
+  cost_usd?: number
+  budget_usd?: number
+  // Runs of a mission, oldest first; a run without a mission lists itself.
+  attempts?: WorkAttempt[]
+  // The owner has the session open.
+  live?: boolean
+}
+
+// One run of a unit. state and the fields after it are set while the dispatch section lists the run.
+export interface WorkAttempt extends Pick<WorkItem, 'why' | 'sub' | 'since' | 'wait_s' | 'resets_at' | 'push' | 'land' | 'open_mr'> {
+  run: string
+  started?: string
+  ended?: string
+  account?: string
+  cost_usd?: number
+  // False when it continued an earlier run's conversation.
+  cold: boolean
+  state?: UiState
+  project?: string
+  title?: string
 }
 
 export interface WorkLand {
@@ -78,8 +104,25 @@ const isItem = (v: unknown): v is WorkItem => {
 
 // Items of the work section; null while the section has no data (not loaded, or a core without the feed).
 export function workOf(b: SectionBody | undefined): WorkItem[] | null {
-  return Array.isArray(b?.data) ? (b.data as unknown[]).filter(isItem) : null
+  return Array.isArray(b?.data) ? withRunRows((b.data as unknown[]).filter(isItem)) : null
 }
+
+// The core folds a mission's runs into its attempts (item_494). The screens still read one row
+// per run, so the attempts the feed describes come back as rows. item_497 shows units and drops this.
+function withRunRows(items: WorkItem[]): WorkItem[] {
+  const ids = new Set(items.map((w) => w.id))
+  const runs = items.filter((w) => w.kind === 'mission').flatMap((m) => (m.attempts ?? []).flatMap((a): WorkItem[] => {
+    const id = `run:${a.run}`
+    if (!a.state || ids.has(id)) return []
+    const { run, started: _s, ended: _e, account: _a, cold: _c, cost_usd: _u, state, project, title, ...rest } = a
+    return [{ ...rest, id, kind: 'run', state, project: project ?? m.project, title: title ?? '', mission: m.mission, source: { section: 'dispatch', ref: run } }]
+  }))
+  if (!runs.length) return items
+  // The core's order: state, longest wait, newest, id.
+  return [...items, ...runs].sort((x, y) => STATES.indexOf(x.state) - STATES.indexOf(y.state)
+    || (y.wait_s ?? -1) - (x.wait_s ?? -1) || cmp(y.since, x.since) || cmp(x.id, y.id))
+}
+const cmp = (a = '', b = '') => (a < b ? -1 : a > b ? 1 : 0)
 
 export function workCounts(items: WorkItem[]): Record<UiState, number> {
   const c: Record<UiState, number> = { failed: 0, needs: 0, working: 0, sleeping: 0, queued: 0, idle: 0, done: 0 }

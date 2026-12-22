@@ -5,9 +5,9 @@
   ]},
   "dispatch": {
     "agents": [
-      {"kind": "session", "pid": 101, "session_id": "s101", "cwd": "/p/cr-0w.wt/x", "project": "cr-0w", "state": "waiting",
+      {"kind": "session", "pid": 101, "attached": true, "session_id": "s101", "cwd": "/p/cr-0w.wt/x", "project": "cr-0w", "state": "waiting",
        "title": "wire the feed", "last_activity_s": 90, "started_at": "2026-11-13T10:00:00Z", "prompt": {"id": "p1", "tool": "Bash", "detail": "make"}},
-      {"kind": "run", "pid": 201, "run_id": "r-live", "session_id": "s201", "cwd": "/p/platform-api.wt/feat-x", "project": "platform-api",
+      {"kind": "run", "pid": 201, "run_id": "r-live", "run_kind": "task", "account": "main", "cold": true, "session_id": "s201", "cwd": "/p/platform-api.wt/feat-x", "project": "platform-api",
        "state": "working", "label": "build x", "started_at": "2026-11-13T11:00:00Z"},
       {"kind": "session", "pid": 102, "session_id": "s102", "cwd": "/tmp/elsewhere", "project": "nest-app", "state": "working",
        "last_prompt": "tidy", "recent": [{"action": "Edit", "ts": "2026-11-13T11:40:00Z"}, {"action": "Read", "ts": "2026-11-13T11:20:00Z"}]},
@@ -15,9 +15,13 @@
        "projects": [{"name": "cr-0w", "share_pct": 20}, {"name": "platform-api", "share_pct": 50}]},
       {"kind": "session", "pid": 104, "session_id": "conv-live", "cwd": "/p/platform-api", "project": "platform-api", "state": "working"}
     ],
+    "mission_runs": [
+      {"run_id": "r-first", "mission": "20261113-build-x", "run_kind": "task", "account": "main", "started_at": "2026-11-11T09:00:00Z", "ended_at": "2026-11-11T10:00:00Z", "status": "failed", "cost_usd": 3.1, "budget_usd": 25, "cold": true},
+      {"run_id": "r-live", "mission": "20261113-build-x", "run_kind": "task", "account": "main", "started_at": "2026-11-13T11:00:00Z", "ended_at": null, "status": "running", "cost_usd": null, "budget_usd": 25, "cold": true}
+    ],
     "finished": [
-      {"run_id": "r-fail", "project": "cr-0w", "label": "night job", "status": "failed", "ended_at": "2026-11-13T07:00:00Z"},
-      {"run_id": "r-done", "project": "crow", "label": "docs", "status": "done", "ended_at": "2026-11-13T08:00:00Z"},
+      {"run_id": "r-fail", "run_kind": "task", "account": "main", "started_at": "2026-11-13T06:00:00Z", "cost_usd": 0.8, "budget_usd": 25, "cold": true, "project": "cr-0w", "label": "night job", "status": "failed", "ended_at": "2026-11-13T07:00:00Z"},
+      {"run_id": "r-done", "run_kind": "task", "account": "main", "started_at": "2026-11-13T07:00:00Z", "cost_usd": 2.4, "budget_usd": 25, "cold": true, "project": "crow", "label": "docs", "status": "done", "ended_at": "2026-11-13T08:00:00Z"},
       {"run_id": "r-live", "project": "platform-api", "label": "build x", "status": "done", "ended_at": "2026-11-13T09:00:00Z"}
     ]
   },
@@ -52,7 +56,7 @@
      "created": "2026-11-13T10:00:00Z", "updated": "2026-11-13T11:00:00Z"},
     {"id": "20261113-build-x", "kind": "build", "project": "api", "goal": "build feature x", "state": "running",
      "branch": "feat-x", "worktree": "/p/platform-api.wt/feat-x",
-     "runs": [{"run": "r-live", "mission": "20261113-build-x", "started": "2026-11-13T11:00:00Z", "ended": null}],
+     "runs": [{"run": "r-live", "mission": "20261113-build-x", "cold": true, "started": "2026-11-13T11:00:00Z", "ended": null}],
      "created": "2026-11-13T10:00:00Z", "updated": "2026-11-13T11:00:00Z"},
     {"id": "20261113-limit", "kind": "build", "project": "cr-0w", "goal": "long build", "state": "queued",
      "runs": [{"run": "r-old", "mission": "20261113-limit", "started": "2026-11-13T06:00:00Z", "ended": "2026-11-13T07:00:00Z", "cause": "usage_limit"}],

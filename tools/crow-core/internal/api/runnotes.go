@@ -111,28 +111,37 @@ func (s *Server) missionByID(id string) *contract.Mission {
 	return nil
 }
 
-// withSubs sets Sub on the run items: the end state of the run's mission, else the first
-// line of its prompt (item_452).
+// withSubs sets Sub on the run items and on a mission's attempts the feed lists: the end state
+// of the run's mission, else the first line of its prompt (item_452).
 func (s *Server) withSubs(items []contract.WorkItem, missions []contract.Mission) {
 	var recs map[string]ledgerRecord
-	for i := range items {
-		it := &items[i]
-		if it.Kind != contract.WorkRun {
-			continue
-		}
+	sub := func(mission, run string) string {
 		for _, m := range missions {
-			if m.ID == it.Mission && m.EndState != "" {
-				it.Sub = firstLine(m.EndState)
+			if m.ID == mission && m.EndState != "" {
+				return firstLine(m.EndState)
 			}
 		}
-		if it.Sub != "" || s.o.StateDir == "" {
-			continue
+		if s.o.StateDir == "" {
+			return ""
 		}
 		if recs == nil {
 			recs = s.notes.ledger(s.o.StateDir)
 		}
-		if x, ok := recs[it.Source.Ref]; ok {
-			it.Sub = firstLine(readPrompt(x.PromptCopy))
+		if x, ok := recs[run]; ok {
+			return firstLine(readPrompt(x.PromptCopy))
+		}
+		return ""
+	}
+	for i := range items {
+		it := &items[i]
+		if it.Kind == contract.WorkRun {
+			it.Sub = sub(it.Mission, it.Source.Ref)
+			continue
+		}
+		for j := range it.Attempts {
+			if a := &it.Attempts[j]; a.State != "" {
+				a.Sub = sub(it.Mission, a.Run)
+			}
 		}
 	}
 }

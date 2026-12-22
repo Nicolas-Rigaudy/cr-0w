@@ -8,9 +8,9 @@
   "required": ["id", "kind", "project", "state", "title", "source"],
   "properties": {
     "id": {"type": "string", "pattern": "^(session|run|parked|mr|mission):.+$", "description": "<kind>:<source ref>."},
-    "kind": {"enum": ["session", "run", "parked", "mr", "mission"]},
+    "kind": {"enum": ["session", "run", "parked", "mr", "mission"], "description": "Type of the unit. work_kind says what the work is."},
     "project": {"type": "string", "description": "Registry name: by cwd (worktrees under <path>.wt/ included), then the source's own project, then the largest usage share."},
-    "state": {"enum": ["failed", "needs", "working", "sleeping", "queued", "done"]},
+    "state": {"enum": ["failed", "needs", "working", "sleeping", "queued", "idle", "done"]},
     "title": {"type": "string"},
     "since": {"type": "string", "description": "Start of the work, or its last change for MRs and missions."},
     "wait_s": {"type": "integer", "minimum": 0, "description": "Seconds a needs item has waited on the owner."},
@@ -27,6 +27,18 @@
         "ref": {"type": "string", "description": "pid, run id, conversation id, MR url or mission id."}
       }
     },
+    "push": {"$ref": "#/$defs/push"},
+    "land": {"$ref": "#/$defs/land"},
+    "open_mr": {"$ref": "#/$defs/open_mr"},
+    "work_kind": {"type": "string", "description": "Mission kind (build, plan, review...) or, for a run without a mission, crow dispatch kind (task, mech, ritual...). Absent on sessions, parked sessions and MRs (item_494)."},
+    "round": {"type": "integer", "minimum": 1, "description": "Version a core-run mission is on."},
+    "rounds_cap": {"type": "integer", "minimum": 1, "description": "Most versions the mission kind allows."},
+    "cost_usd": {"type": "number", "minimum": 0, "description": "Sum of the known costs of the attempts. Absent when none is known: a live run has no cost yet."},
+    "budget_usd": {"type": "number", "minimum": 0, "description": "Budget of the mission, else of its latest run."},
+    "attempts": {"type": "array", "items": {"$ref": "#/$defs/attempt"}, "description": "Runs of a mission, oldest first. A run without a mission lists itself."},
+    "live": {"type": "boolean", "description": "True on a session the owner has open: a terminal is attached to it."}
+  },
+  "$defs": {
     "push": {
       "type": "object",
       "additionalProperties": false,
@@ -65,6 +77,31 @@
       "properties": {
         "branch": {"type": "string"},
         "cwd": {"type": "string"}
+      }
+    },
+    "attempt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["run", "cold"],
+      "description": "One run of a work unit (item_494). state and the fields after it are set only on a mission's run the dispatch section still lists.",
+      "properties": {
+        "run": {"type": "string"},
+        "started": {"type": "string"},
+        "ended": {"type": "string", "description": "Absent while it runs, or when its end is unknown."},
+        "account": {"type": "string"},
+        "cost_usd": {"type": "number", "minimum": 0},
+        "cold": {"type": "boolean", "description": "True: a fresh conversation. False: it continued an earlier run's."},
+        "state": {"$ref": "#/properties/state"},
+        "project": {"type": "string"},
+        "title": {"type": "string"},
+        "why": {"type": "string"},
+        "sub": {"type": "string"},
+        "since": {"type": "string"},
+        "wait_s": {"type": "integer", "minimum": 0},
+        "resets_at": {"type": "string", "format": "date-time"},
+        "push": {"$ref": "#/$defs/push"},
+        "land": {"$ref": "#/$defs/land"},
+        "open_mr": {"$ref": "#/$defs/open_mr"}
       }
     }
   }

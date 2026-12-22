@@ -287,6 +287,17 @@ def tmux_sessions_by_pid():
     return out
 
 
+def tmux_attached():
+    """Names of the tmux sessions with a client attached; empty without a server."""
+    try:
+        r = subprocess.run(["tmux", "list-sessions", "-F", "#{session_attached} #{session_name}"], check=False,
+                           capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        return set()
+    rows = [line.partition(" ") for line in r.stdout.splitlines()] if r.returncode == 0 else []
+    return {name for n, _, name in rows if name and n not in ("", "0")}
+
+
 def tmux_session_for(pid, panes=None, proc="/proc"):
     """tmux session holding pid or its nearest ancestor, else None. panes: tmux_sessions_by_pid()."""
     panes = tmux_sessions_by_pid() if panes is None else panes

@@ -24,7 +24,20 @@
     "source": {
       "section": "dispatch",
       "ref": "r-fail"
-    }
+    },
+    "work_kind": "task",
+    "cost_usd": 0.8,
+    "budget_usd": 25,
+    "attempts": [
+      {
+        "run": "r-fail",
+        "started": "2026-11-13T06:00:00Z",
+        "ended": "2026-11-13T07:00:00Z",
+        "account": "main",
+        "cost_usd": 0.8,
+        "cold": true
+      }
+    ]
   },
   {
     "id": "mr:https://forge/lambda/230",
@@ -67,7 +80,8 @@
     "source": {
       "section": "missions",
       "ref": "20261113-ask"
-    }
+    },
+    "work_kind": "research"
   },
   {
     "id": "session:101",
@@ -81,7 +95,8 @@
     "source": {
       "section": "dispatch",
       "ref": "101"
-    }
+    },
+    "live": true
   },
   {
     "id": "session:102",
@@ -106,20 +121,30 @@
     "source": {
       "section": "missions",
       "ref": "20261113-build-x"
-    }
-  },
-  {
-    "id": "run:r-live",
-    "kind": "run",
-    "project": "platform-api",
-    "state": "working",
-    "title": "build x",
-    "since": "2026-11-13T11:00:00Z",
-    "mission": "20261113-build-x",
-    "source": {
-      "section": "dispatch",
-      "ref": "r-live"
-    }
+    },
+    "work_kind": "build",
+    "cost_usd": 3.1,
+    "budget_usd": 25,
+    "attempts": [
+      {
+        "run": "r-first",
+        "started": "2026-11-11T09:00:00Z",
+        "ended": "2026-11-11T10:00:00Z",
+        "account": "main",
+        "cost_usd": 3.1,
+        "cold": true
+      },
+      {
+        "run": "r-live",
+        "started": "2026-11-13T11:00:00Z",
+        "account": "main",
+        "cold": true,
+        "state": "working",
+        "project": "platform-api",
+        "title": "build x",
+        "since": "2026-11-13T11:00:00Z"
+      }
+    ]
   },
   {
     "id": "session:103",
@@ -168,7 +193,16 @@
     "source": {
       "section": "missions",
       "ref": "20261113-limit"
-    }
+    },
+    "work_kind": "build",
+    "attempts": [
+      {
+        "run": "r-old",
+        "started": "2026-11-13T06:00:00Z",
+        "ended": "2026-11-13T07:00:00Z",
+        "cold": false
+      }
+    ]
   },
   {
     "id": "mr:https://forge/lambda/232",
@@ -220,6 +254,19 @@
     "source": {
       "section": "dispatch",
       "ref": "r-done"
-    }
+    },
+    "work_kind": "task",
+    "cost_usd": 2.4,
+    "budget_usd": 25,
+    "attempts": [
+      {
+        "run": "r-done",
+        "started": "2026-11-13T07:00:00Z",
+        "ended": "2026-11-13T08:00:00Z",
+        "account": "main",
+        "cost_usd": 2.4,
+        "cold": true
+      }
+    ]
   }
 ]

@@ -1,6 +1,6 @@
 {
   "contract_version": 1,
-  "version": "fd37d978577c4fa7",
+  "version": "1c46cc0b56670dc4",
   "sections": {
     "accounts": {
       "section": "accounts",
@@ -1062,7 +1062,7 @@
     },
     "work": {
       "section": "work",
-      "version": "9ff756fec05cb46d",
+      "version": "58c5d94e347cfdca",
       "updated_at": "2026-11-10T09:00:00Z",
       "data": [
         {
@@ -1102,7 +1102,20 @@
           "source": {
             "section": "missions",
             "ref": "20261109-research-android-push-options"
-          }
+          },
+          "work_kind": "research",
+          "round": 1,
+          "rounds_cap": 3,
+          "budget_usd": 5,
+          "attempts": [
+            {
+              "run": "d4e5f6a7",
+              "started": "2026-11-09T14:05:01+01:00",
+              "ended": "2026-11-09T14:52:00+01:00",
+              "account": "main",
+              "cold": true
+            }
+          ]
         },
         {
           "id": "mission:20261109-build-item-095",
@@ -1116,7 +1129,31 @@
           "source": {
             "section": "missions",
             "ref": "20261109-build-item-095"
-          }
+          },
+          "work_kind": "build",
+          "round": 3,
+          "rounds_cap": 3,
+          "budget_usd": 25,
+          "attempts": [
+            {
+              "run": "a1b2c3d4",
+              "started": "2026-11-09T09:01:00+01:00",
+              "ended": "2026-11-09T09:10:00+01:00",
+              "cold": true
+            },
+            {
+              "run": "b2c3d4e5",
+              "started": "2026-11-09T09:13:00+01:00",
+              "ended": "2026-11-09T09:20:00+01:00",
+              "cold": false
+            },
+            {
+              "run": "c3d4e5f6",
+              "started": "2026-11-09T09:41:00+01:00",
+              "ended": "2026-11-09T10:30:00+01:00",
+              "cold": false
+            }
+          ]
         }
       ]
     }

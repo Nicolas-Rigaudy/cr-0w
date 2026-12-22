@@ -105,6 +105,7 @@ def ledger():
 
 
 _finished_cache = {}
+MISSION_WINDOW, MISSION_WINDOW_S = "30d", 30 * 24 * 3600  # how far back a mission's runs are summed (item_494)
 
 
 def finished_rows(since, ttl=8):
@@ -112,7 +113,7 @@ def finished_rows(since, ttl=8):
     hit = _finished_cache.get(since)
     if hit and time.time() - hit[0] < ttl:
         return hit[1]
-    out = sh("cdx", "runs", "--since", since, "--limit", "200", "--json")
+    out = sh("cdx", "runs", "--since", since, "--limit", "1000" if since == MISSION_WINDOW else "200", "--json")
     runs = {r["run_id"]: r for r in (json.loads(out).get("runs", []) if out else [])}
     _finished_cache[since] = (time.time(), runs)
     return runs
@@ -1211,6 +1212,28 @@ def run_mission(rec):
     return rec.get("mission") or rec.get("linked_mission")
 
 
+def run_cold(rec):
+    """False when the run continued another run's conversation (--continue-run), else True."""
+    return not rec.get("continues")
+
+
+def mission_runs(recs, done, running, now):
+    """Every ledger run of the last 30 days that belongs to a mission, oldest first (item_494): superseded and
+    older runs too, which the feed's `finished` leaves out, so core can list a mission's attempts and sum their cost.
+    done: the feed window's ended runs. cdx is asked for the longer window only when a mission run is outside it."""
+    mine = [r for r in recs if run_mission(r) and in_window(None, r) >= now - MISSION_WINDOW_S]
+    if any(r["run_id"] not in done and r["run_id"] not in running for r in mine):
+        done = {**finished(MISSION_WINDOW), **done}
+    out = []
+    for rec in mine:
+        rid, r = rec["run_id"], done.get(rec["run_id"])
+        out.append({"run_id": rid, "mission": run_mission(rec), "run_kind": rec.get("kind"), "account": rec.get("account"),
+                    "started_at": rec.get("started_at"), "ended_at": r.get("ended_at") if r else None,
+                    "status": run_state(r) if r else "running" if rid in running else "lost",
+                    "cost_usd": run_cost(r), "budget_usd": rec.get("budget_usd"), "cold": run_cold(rec)})
+    return out
+
+
 def transcript_mission(path):
     """Mission id of a handoff session (item_203): the `Mission:` line of its first user message, the note."""
     try:
@@ -1516,6 +1539,7 @@ def collect(since="today", include_unledgered=False):
     agents, claimed, butler = [], set(), []
     titles = session_titles()
     panes = crow_term.tmux_sessions_by_pid()
+    attached = crow_term.tmux_attached() if panes else set()
     boot = boot_time()
 
     procs = agent_procs()
@@ -1589,6 +1613,8 @@ def collect(since="today", include_unledgered=False):
             "mission": transcript_mission(tpath) if tpath and kind == "session" else None,
             "branch": t.get("branch") if kind == "session" else None,
             "tmux": tmux,
+            # The owner has it open (item_494): a tmux client is attached; outside tmux it is its own terminal window.
+            "attached": kind == "session" and (tmux is None or tmux in attached),
             "state_source": "cdx" if cdx else "proc",
             "state_reason": (cdx or {}).get("reason"),
             "reset_at": crow_lib.cdx_reset_epoch((cdx or {}).get("reset_at")),
@@ -1603,7 +1629,8 @@ def collect(since="today", include_unledgered=False):
                     # The run's own label: the process's session title may belong to another conversation.
                     a.update(run_id=rec["run_id"], label=rec["label"], title=rec["label"],
                              commits=commits_since(rec["cwd"], rec.get("start_sha")),
-                             mission=run_mission(rec), branch=rec.get("branch") or None)
+                             mission=run_mission(rec), branch=rec.get("branch") or None,
+                             run_kind=rec.get("kind"), budget_usd=rec.get("budget_usd"), cold=run_cold(rec))
                     break
         agents.append(a)
 
@@ -1649,6 +1676,7 @@ def collect(since="today", include_unledgered=False):
             "mission": run_mission(rec), "branch": rec.get("branch") or None, "cwd": rec.get("cwd") or None,
             "worktree_removed": not os.path.isdir(rec.get("cwd") or ""),
             "superseded_by": by, "dismissed": rec["run_id"] in dismissed, "land": landed.get(rec["run_id"]),
+            "run_kind": rec.get("kind"), "account": rec.get("account"), "started_at": rec.get("started_at"), "cold": run_cold(rec),
         })
     if include_unledgered:
         known = {rec["run_id"] for rec in recs}
@@ -1683,6 +1711,7 @@ def collect(since="today", include_unledgered=False):
         a["projects"] = split["projects"] if split else []
     return {"usage_by_project": pu["today"], "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "slots": {"busy": busy, "max": MAX_PARALLEL}, "agents": agents, "finished": past,
+            "mission_runs": mission_runs(recs, done, {*cdx_rows, *claimed}, now),
             "butler": {"live": bool(butler), "pids": butler}}
 
 
