@@ -1,10 +1,10 @@
 ## item_503_desk_detail_header_with_project_planet_and_activity_strip - Desk detail header with project planet and activity strip
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 90%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -57,7 +57,12 @@
 
 # Notes
 - Read `local/owner-prefs.md` and `local/prefs/design.md` first. Keep approved elements (planets, holo table, droid).
+- Built on branch `mission/item-503-desk-header`, not on main yet. AC1 to AC3 proven, shots in `local/state/afk/shots/item-503/` (`before/`, `after/`, `live/`). AC4 is open.
+- The strip reads the ops lanes: `activity` (tokens per 10 minutes) and spans with `ask` (the session asked something). A session that only finished its turn gets no mark.
+- crow-core must be rebuilt and restarted for the live strip. Asks logged before that carry no `ask` flag and get no mark.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-22T11:38:56.798444+00:00 | cdx | 892d171f09564123a4d515d805b9f7a3 | desk detail header | running |  |  |
+
