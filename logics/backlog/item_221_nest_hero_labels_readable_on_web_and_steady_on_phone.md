@@ -2,12 +2,14 @@
 > From version: 1.0.0
 > Schema version: 1.0
 > Status: Ready
+> Gate: owner
 > Understanding: 85
 > Confidence: 80
 > Progress: 0%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-22 10:10:46
 
 # AI Context
 - Summary: Planet labels are too small on the laptop/web table, hover shows only some moon labels and they are too small, and moon labels on the phone jump around. One label placement pass, moons first.

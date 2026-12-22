@@ -2,12 +2,14 @@
 > From version: 1.0.0
 > Schema version: 1.0
 > Status: Ready
+> Gate: owner
 > Understanding: 90%
 > Confidence: 85%
 > Progress: 0%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-22 10:10:45
 
 # AI Context
 - Summary: Set the first kinds to full auto in their kind files once item_151 holds: research reports and briefs first; review fixes matching ledger patterns up to a local commit, the retro batch and mail triage (drafts only) when they run as missions.

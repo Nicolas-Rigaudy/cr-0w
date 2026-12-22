@@ -2,12 +2,14 @@
 > From version: 1.0.0
 > Schema version: 1.0
 > Status: Ready
+> Gate: owner
 > Understanding: 85%
 > Confidence: 80%
 > Progress: 0%
 > Complexity: Medium
 > Theme: release
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-22 10:10:43
 
 # AI Context
 - Summary: Tag-triggered release workflow: wait for green CI, GitHub Release with notes and checksummed assets.

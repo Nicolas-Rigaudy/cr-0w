@@ -2,12 +2,14 @@
 > From version: 1.0.0
 > Schema version: 1.0
 > Status: Ready
+> Gate: owner
 > Understanding: 85%
 > Confidence: 80%
 > Progress: 0%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-22 10:10:48
 
 # AI Context
 - Summary: For work projects the portfolio card uses Jira (epics, current sprint, the owner's tickets) as progress and the team roadmap doc (Confluence or vault 10 Work) as direction; Logics items show as small slices and debt.

@@ -2,13 +2,14 @@
 > From version: 1.0.0
 > Schema version: 1.0
 > Status: Ready
+> Gate: owner
 > Understanding: 90%
 > Confidence: 80%
 > Progress: 75%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
-> Indicators reviewed: 2026-12-16 00:29:34
+> Indicators reviewed: 2026-12-22 10:10:47
 
 # AI Context
 - Summary: Measure and fix the lag on the laptop Desk and other screens, not only the Home hologram.

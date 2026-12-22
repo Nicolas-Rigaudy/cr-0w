@@ -2,12 +2,14 @@
 > From version: 1.0.0
 > Schema version: 1.0
 > Status: Ready
+> Gate: owner
 > Understanding: 70%
 > Confidence: 70%
 > Progress: 0%
 > Complexity: Medium
 > Theme: Hub observability
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-22 10:10:44
 
 # AI Context
 - Summary: Rebuild the archeotech bar modules (crow-agents, crow-usage) so they match the crow deck: same four questions, same data, shared design tokens. Includes per-session cost, the leftover of item_005.
@@ -64,4 +66,3 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-
