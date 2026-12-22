@@ -4,10 +4,20 @@ import json
 import subprocess
 
 import pytest
-from conftest import BIN, PYTHON, run, write_jsonl
+from conftest import run, write_jsonl
 
 NOW = dt.datetime.now(dt.UTC).replace(microsecond=0)
 MODEL = "claude-opus-5-5"
+# Stands in for the module crow-usage takes its prices from: the stub on PATH hides the real one.
+PRICES = """
+def token_prices(env=None):
+    return {"claude-opus-5-5": {"input": 4.0, "output": 20.0}}, "test"
+
+
+def estimate_cost(usage, model, prices=None):
+    rate = (prices or token_prices()[0]).get(model)
+    return rate and (usage["input_tokens"] * rate["input"] + usage["output_tokens"] * rate["output"]) / 1_000_000
+"""
 
 
 def at(minutes):
@@ -70,7 +80,11 @@ class World:
         (stub / "cdx").write_text(f'#!/bin/sh\n[ "$1" = runs ] && cat {self.tmp / "runs.json"} || exit 1\n' if cdx_ok
                                   else "#!/bin/sh\nexit 1\n")
         (stub / "cdx").chmod(0o755)
-        return run(self.hub, "crow-item-cost", *args, env={"PATH": f"{stub}:/usr/bin:/bin"})
+        lib = self.tmp / "lib" / "cdx_manager"
+        lib.mkdir(parents=True, exist_ok=True)
+        (lib / "__init__.py").touch()
+        (lib / "run_usage.py").write_text(PRICES)
+        return run(self.hub, "crow-item-cost", *args, env={"PATH": f"{stub}:/usr/bin:/bin", "PYTHONPATH": str(lib.parent)})
 
     def json(self, *args):
         r = self.call(*args, "--json")
@@ -85,19 +99,8 @@ def world(hub, tmp_path):
 
 @pytest.fixture
 def usd():
-    """Dollars of one 1000-output-token turn, from crow-usage's own price table."""
-    code = f"""
-import importlib.machinery as m, importlib.util as u
-l = m.SourceFileLoader("c", {str(BIN / "crow-usage")!r})
-x = u.module_from_spec(u.spec_from_loader("c", l))
-l.exec_module(x)
-print(x.price(dict(input_tokens=0, cache_read_tokens=0, cache_creation_tokens=0, output_tokens=1000,
-                   cache_1h_tokens=0), {MODEL!r}) or 0)
-"""
-    v = float(subprocess.run([PYTHON, "-c", code], check=True, capture_output=True, text=True).stdout)
-    if not v:
-        pytest.skip("no price table (cdx missing)")
-    return v
+    """Dollars of one 1000-output-token turn in PRICES."""
+    return 0.02
 
 
 def test_row_splits_build_repair_review_and_driver(world, usd):
