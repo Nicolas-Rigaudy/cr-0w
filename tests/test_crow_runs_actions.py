@@ -376,7 +376,7 @@ def test_continue_args_raise_the_budget_on_the_same_conversation(cr, tmp_path, m
 
 def test_continue_refuses_a_run_that_broke(cr, monkeypatch, capsys):
     monkeypatch.setattr(cr, "ledger", lambda: [{"run_id": "abcd1234ef", "project": "hub", "label": "fix", "budget_usd": 5.0}])
-    monkeypatch.setattr(cr, "running_runs", lambda: [])
+    monkeypatch.setattr(cr, "running_runs", list)
     monkeypatch.setattr(cr, "finished", lambda since: {"abcd1234ef": {"run_id": "abcd1234ef"}})
     monkeypatch.setattr(cr, "run_state", lambda r: "failed")
     started = []
