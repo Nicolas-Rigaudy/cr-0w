@@ -74,12 +74,16 @@ func (f *fake) deps(runs ...Run) Deps {
 	return Deps{
 		Finished: func() ([]Run, error) { return runs, nil },
 		Projects: func() ([]Project, error) {
-			return []Project{{Name: "proj", Path: f.repo, Scope: "personal"}, {Name: "job", Path: f.repo, Scope: "work"}}, nil
+			return []Project{{Name: "proj", Path: f.repo, Scope: "personal", Check: []string{"make check"}}, {Name: "job", Path: f.repo, Scope: "work"}}, nil
 		},
-		Check:   func(string) (string, error) { return "", nil },
+		Check:   func([]string, string) (string, error) { return "", nil },
 		Prepush: func(string, string) (string, error) { return "", nil },
 		Now:     func() time.Time { return time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC) },
 	}
+}
+
+func personal(f *fake) Project {
+	return Project{Name: "proj", Path: f.repo, Scope: "personal", Check: []string{"make check"}}
 }
 
 func (f *fake) head(ref string) string { return git(f.t, f.repo, "rev-parse", ref) }
@@ -141,7 +145,7 @@ func TestOriginMovedRebasesFirst(t *testing.T) { // AC1
 	git(t, filepath.Dir(other), "clone", "-q", f.origin, other)
 	moved := commit(t, other, "c.txt", "c\n")
 	git(t, other, "push", "-q", "origin", "main")
-	o := Land(f.run(), Project{Name: "proj", Path: f.repo, Scope: "personal"}, f.deps())
+	o := Land(f.run(), Project{Name: "proj", Path: f.repo, Scope: "personal", Check: []string{"make check"}}, f.deps())
 	if o.State != "landed" {
 		t.Fatalf("outcome %+v", o)
 	}
@@ -163,7 +167,7 @@ func TestPushRaceRetriesOnce(t *testing.T) { // AC1: a moved origin is handled b
 		}
 		return Git(cwd, args...)
 	}
-	o := Land(f.run(), Project{Name: "proj", Path: f.repo, Scope: "personal"}, d)
+	o := Land(f.run(), Project{Name: "proj", Path: f.repo, Scope: "personal", Check: []string{"make check"}}, d)
 	if o.State != "landed" || pushes != 2 {
 		t.Fatalf("outcome %+v pushes %d", o, pushes)
 	}
@@ -184,12 +188,11 @@ func (f *fake) untouched(o Outcome, step, main, origin string) {
 }
 
 func TestStopsLeaveMainUntouched(t *testing.T) { // AC2
-	personal := func(f *fake) Project { return Project{Name: "proj", Path: f.repo, Scope: "personal"} }
 	t.Run("check", func(t *testing.T) {
 		f := newFake(t, true)
 		main, origin := f.head("main"), f.originMain()
 		d := f.deps()
-		d.Check = func(string) (string, error) { return "pytest: 2 failed", errors.New("exit 1") }
+		d.Check = func([]string, string) (string, error) { return "pytest: 2 failed", errors.New("exit 1") }
 		f.untouched(Land(f.run(), personal(f), d), StepCheck, main, origin)
 	})
 	t.Run("prepush", func(t *testing.T) {
@@ -259,7 +262,7 @@ func TestNeedsOutcomeIsRecorded(t *testing.T) { // AC2: the needs row carries th
 	f := newFake(t, true)
 	st := f.on("proj")
 	d := f.deps(f.run())
-	d.Check = func(string) (string, error) { return "ruff: 3 errors", errors.New("exit 1") }
+	d.Check = func([]string, string) (string, error) { return "ruff: 3 errors", errors.New("exit 1") }
 	if _, err := Tick(st, d); err != nil {
 		t.Fatal(err)
 	}
@@ -309,7 +312,7 @@ func TestOnlyDoneAutopilotRuns(t *testing.T) {
 func TestLocalOnlyRepoLandsOnMain(t *testing.T) { // AC1 without a remote: main is the target
 	f := newFake(t, false)
 	tip := git(t, f.wt, "rev-parse", "HEAD")
-	o := Land(f.run(), Project{Name: "proj", Path: f.repo, Scope: "personal"}, f.deps())
+	o := Land(f.run(), Project{Name: "proj", Path: f.repo, Scope: "personal", Check: []string{"make check"}}, f.deps())
 	if o.State != "landed" || o.Pushed || f.head("main") != tip {
 		t.Fatalf("outcome %+v main %s", o, f.head("main"))
 	}
@@ -319,7 +322,7 @@ func TestMainNotCheckedOutMovesByRef(t *testing.T) {
 	f := newFake(t, false)
 	git(t, f.repo, "checkout", "-q", "-b", "elsewhere")
 	tip := git(t, f.wt, "rev-parse", "HEAD")
-	o := Land(f.run(), Project{Name: "proj", Path: f.repo, Scope: "personal"}, f.deps())
+	o := Land(f.run(), Project{Name: "proj", Path: f.repo, Scope: "personal", Check: []string{"make check"}}, f.deps())
 	if o.State != "landed" || f.head("main") != tip || git(t, f.repo, "rev-parse", "--abbrev-ref", "HEAD") != "elsewhere" {
 		t.Fatalf("outcome %+v", o)
 	}
@@ -371,5 +374,31 @@ func TestFindRefusals(t *testing.T) {
 		if _, _, err := Find(d, id); !errors.Is(err, want) {
 			t.Errorf("%s: %v, want %v", id, err, want)
 		}
+	}
+}
+
+func TestNoDeclaredCheckIsNotLanded(t *testing.T) {
+	f := newFake(t, true)
+	main, origin := f.head("main"), f.originMain()
+	d := f.deps()
+	d.Check = func([]string, string) (string, error) { t.Error("a check ran"); return "", nil }
+	p := personal(f)
+	p.Check = nil
+	o := Land(f.run(), p, d)
+	f.untouched(o, StepCheck, main, origin)
+	if !strings.Contains(o.Reason, "no check is declared for proj") {
+		t.Fatalf("reason %q", o.Reason)
+	}
+}
+
+func TestLandRunsTheProjectsOwnCheck(t *testing.T) {
+	f := newFake(t, true)
+	d := f.deps()
+	var got []string
+	var in string
+	d.Check = func(cmds []string, cwd string) (string, error) { got, in = cmds, cwd; return "", nil }
+	r := f.run()
+	if o := Land(r, personal(f), d); o.State != "landed" || len(got) != 1 || got[0] != "make check" || in != r.Cwd {
+		t.Fatalf("%+v ran %q in %q", o, got, in)
 	}
 }

@@ -43,14 +43,24 @@ const DoneFor = 24 * time.Hour
 // IdleDone files a session idle at its prompt this long as done (item_376): it stays open.
 const IdleDone = 4 * time.Hour
 
-// Project is one registry row.
-type Project struct{ Name, Short, Path, Scope string }
+// Project is one registry row. Check holds the repo's own check commands.
+type Project struct {
+	Name, Short, Path, Scope string
+	Check                    []string
+}
 
 // Registry reads the registry rows of a crow-registry body.
 func Registry(m map[string]any) []Project {
 	var out []Project
 	for _, p := range rows(m, "projects") {
-		out = append(out, Project{Name: str(p, "name"), Short: str(p, "short"), Path: str(p, "path"), Scope: str(p, "scope")})
+		var check []string
+		cmds, _ := p["check"].([]any)
+		for _, c := range cmds {
+			if s, ok := c.(string); ok && s != "" {
+				check = append(check, s)
+			}
+		}
+		out = append(out, Project{Name: str(p, "name"), Short: str(p, "short"), Path: str(p, "path"), Scope: str(p, "scope"), Check: check})
 	}
 	return out
 }

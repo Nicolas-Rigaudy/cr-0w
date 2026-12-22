@@ -24,7 +24,7 @@ func (s *Server) FinishedRuns() ([]land.Run, error) {
 	return land.FinishedRows(m), nil
 }
 
-// RegistryProjects are the registered projects with their path and scope.
+// RegistryProjects are the registered projects with their path, scope and check commands.
 func (s *Server) RegistryProjects() ([]land.Project, error) {
 	var reg []work.Project
 	if e := s.ext["projects"]; e != nil {
@@ -33,7 +33,7 @@ func (s *Server) RegistryProjects() ([]land.Project, error) {
 	}
 	out := make([]land.Project, 0, len(reg))
 	for _, p := range reg {
-		out = append(out, land.Project{Name: p.Name, Path: p.Path, Scope: p.Scope})
+		out = append(out, land.Project{Name: p.Name, Path: p.Path, Scope: p.Scope, Check: p.Check})
 	}
 	return out, nil
 }

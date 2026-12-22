@@ -1,11 +1,13 @@
 package main
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -40,15 +42,9 @@ func landCmd(home string, args []string, stdout io.Writer) error {
 	return nil
 }
 
-// landDeps wires a land tick to the dispatch section (finished runs), the registry and the
-// engine's check scripts. Both checks run as plain processes: no Claude, no prompt.
+// landDeps wires a land tick to the dispatch section (finished runs), the registry, the
+// project's own check commands and the engine's prepush script. Both run as plain processes: no Claude, no prompt.
 func landDeps(engine string, finished func() ([]land.Run, error), projects func() ([]land.Project, error)) land.Deps {
-	check := func(cwd string) (string, error) {
-		c := exec.Command(filepath.Join(engine, "bin", "crow-check"), "--root", cwd)
-		c.Dir = cwd
-		out, err := c.CombinedOutput()
-		return failLine(string(out)), err
-	}
 	prepush := func(cwd, stdin string) (string, error) {
 		c := exec.Command(filepath.Join(engine, "bin", "crow-prepush-check"))
 		c.Dir = cwd
@@ -56,18 +52,64 @@ func landDeps(engine string, finished func() ([]land.Run, error), projects func(
 		out, err := c.CombinedOutput()
 		return strings.TrimSpace(string(out)), err
 	}
-	return land.Deps{Finished: finished, Projects: projects, Check: check, Prepush: prepush, Now: time.Now}
+	return land.Deps{Finished: finished, Projects: projects, Check: runChecks, Prepush: prepush, Now: time.Now}
 }
 
-// failLine is the first red line of crow-check, else its last line.
-func failLine(out string) string {
-	lines := strings.Split(strings.TrimSpace(out), "\n")
+// checkDetail caps the detail after the names in a failure; the names are never cut.
+const checkDetail = 600
+
+var (
+	crowCheckFail = regexp.MustCompile(`^fail\s+(\S+)\s*(.*)$`) // a red crow-check row: status, group, note
+	ansiCode      = regexp.MustCompile("\x1b\\[[0-9;]*[A-Za-z]")
+)
+
+// runChecks runs every check command from cwd, also after a red one. On failure it returns
+// "failed: <names>" with the detail of each.
+func runChecks(cmds []string, cwd string) (string, error) {
+	var names, details []string
+	var first error
+	for _, cmd := range cmds {
+		c := exec.Command("sh", "-c", cmd)
+		c.Dir = cwd
+		out, err := c.CombinedOutput()
+		if err == nil {
+			continue
+		}
+		first = cmp.Or(first, err)
+		n, d := failures(cmd, string(out), err)
+		names, details = append(names, n...), append(details, d...)
+	}
+	if first == nil {
+		return "", nil
+	}
+	detail := []rune(strings.Join(details, "; "))
+	if len(detail) > checkDetail {
+		detail = append(detail[:checkDetail], '…')
+	}
+	return "failed: " + strings.Join(names, ", ") + ". " + string(detail), first
+}
+
+// failures names what went red in one command: the red groups of crow-check output, else the
+// command itself with its FAIL lines, or its last line when it prints none.
+func failures(cmd, out string, err error) (names, details []string) {
+	lines := strings.Split(strings.TrimSpace(ansiCode.ReplaceAllString(out, "")), "\n")
+	var red []string
 	for _, l := range lines {
-		if strings.Contains(strings.ToLower(l), "fail") {
-			return strings.TrimSpace(l)
+		l = strings.TrimSpace(l)
+		if m := crowCheckFail.FindStringSubmatch(l); m != nil {
+			names, details = append(names, m[1]), append(details, m[1]+": "+m[2])
+		} else if strings.Contains(l, "FAIL") {
+			red = append(red, l)
 		}
 	}
-	return strings.TrimSpace(lines[len(lines)-1])
+	if len(names) > 0 {
+		return names, details
+	}
+	if len(red) == 0 {
+		red = []string{cmp.Or(strings.TrimSpace(lines[len(lines)-1]), err.Error())}
+	}
+	cmd = strings.Join(strings.Fields(cmd), " ") // a multi-line command stays one name
+	return []string{cmd}, []string{cmd + ": " + strings.Join(red, ", ")}
 }
 
 // landRun runs the land tick once per core tick, after autopilot. A pass still going skips the next.

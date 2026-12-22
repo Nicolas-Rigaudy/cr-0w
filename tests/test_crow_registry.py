@@ -68,6 +68,16 @@ def test_registry_json_serves_kind_and_planet(hub, tmp_path):
     assert got == [("tool", "ice"), ("", ""), ("", "")]
 
 
+def test_registry_json_serves_check_as_a_list(hub, tmp_path):
+    home, _ = hub
+    (home / "local" / "projects.yaml").write_text(
+        f"projects:\n  - {{name: a, check: make check, path: {tmp_path}/a}}\n"
+        f"  - {{name: b, check: [npm test, npm run lint], path: {tmp_path}/b}}\n  - {{name: c, path: {tmp_path}/c}}\n")
+    out = run(hub, "crow-registry", "json")
+    assert out.returncode == 0, out.stderr
+    assert [p["check"] for p in json.loads(out.stdout)["projects"]] == [["make check"], ["npm test", "npm run lint"], []]
+
+
 def test_work_days_counts_the_identity_commits_per_day(tmp_path):
     mod = load_registry()
     repo = tmp_path / "w"

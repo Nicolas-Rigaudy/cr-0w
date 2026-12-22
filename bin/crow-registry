@@ -2,12 +2,14 @@
 """crow-registry: the project registry (local/projects.yaml) plus cheap git state, as JSON for the deck.
 
   crow-registry json   {identities, state_dir, projects: [{name, short, scope, nest_scope, layout, kind, planet, forge, remote, path, release,
-                        status, logics, road, git: {email, dirty, ahead, stale_trees}, work: {YYYY-MM-DD: commits},
+                        status, check: [command], logics, road, git: {email, dirty, ahead, stale_trees}, work: {YYYY-MM-DD: commits},
                         in_flight: [...]}], in_flight_note}
 
 scope (work or personal) picks the identity and the accounts. nest_scope (work, personal or both) files the project
 under the Nest scope filter; both shows it under work and perso. It defaults to scope when absent or unknown.
 status: external hides a project (someone else's repo, e.g. a fork) from this list, the doctor checks, tidy and the brief.
+check (one shell command or a list, run from the repo root) is what landing runs before main moves; without it a run
+of the project is not landed. It is served as a list, [] when absent.
 layout (repo or folder, adr_002) is the projects.yaml key, else repo when the path holds .git, else folder. A folder
 project has no git state; its work counts files changed per day (mtime, the subdir only when set).
 kind (work, tool, world or notes) and planet (bands, terrain, rock or ice, an override) pick the Nest planet type;
@@ -162,6 +164,12 @@ def pick(p, key, allowed):
     return v if v in allowed else ""
 
 
+def check_commands(p):
+    """The project's declared check commands: a string or a list in projects.yaml, always a list here."""
+    v = p.get("check")
+    return [c.strip() for c in (v if isinstance(v, list) else [v]) if isinstance(c, str) and c.strip()]
+
+
 def load():
     try:
         reg = yaml.safe_load(open(os.path.join(HOME, "local", "projects.yaml"))) or {}
@@ -179,6 +187,7 @@ def load():
             "scope": p.get("scope", ""), "nest_scope": nest_scope(p), "layout": "folder" if folder else "repo",
             "kind": pick(p, "kind", KINDS), "planet": pick(p, "planet", PLANETS), "forge": p.get("forge", "none"), "remote": p.get("remote", ""),
             "path": p.get("path", ""), "release": p.get("release") or {}, "status": p.get("status", ""),
+            "check": check_commands(p),
             "logics": bool(p.get("logics")),
             "system": p.get("system") or p["name"], "nest": p.get("nest", True) is not False,
             "road": road_info(p.get("path", ""), (p.get("release") or {}).get("roadmap")), "git": git_state("" if folder else p.get("path", "")),

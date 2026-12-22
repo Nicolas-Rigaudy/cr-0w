@@ -1,15 +1,16 @@
 // Package land puts the commits of finished autopilot runs on main for personal projects
 // (item_275). It runs in the core process with git only: no Claude, no prompt. Landing has
 // its own per-project flag (local/land.json), off by default, apart from the autopilot flag.
-// Steps: rebase the run branch on main (origin/main when the repo has a remote), the repo
-// check, a fast-forward check, the pre-push check, push tip:main, then fast-forward the
-// local main. Any failure stops before main moves and records a needs outcome with its step.
+// Steps: rebase the run branch on main (origin/main when the repo has a remote), the project's
+// own check commands (none declared: not landed), a fast-forward check, the pre-push check,
+// push tip:main, then fast-forward the local main. Any failure stops before main moves and records a needs outcome with its step.
 // A work project is never landed.
 package land
 
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -205,14 +206,17 @@ type Run struct {
 	Dismissed                          bool
 }
 
-// Project is a registry entry.
-type Project struct{ Name, Path, Scope string }
+// Project is a registry entry. Check holds the repo's own check commands (check in projects.yaml).
+type Project struct {
+	Name, Path, Scope string
+	Check             []string
+}
 
 // Deps are the outside calls of one land tick, replaced in tests.
 type Deps struct {
 	Finished func() ([]Run, error)
 	Projects func() ([]Project, error)
-	Check    func(cwd string) (string, error)                 // the repo check (bin/crow-check --root); output on failure
+	Check    func(cmds []string, cwd string) (string, error)  // runs the project's check commands; the failed checks on failure
 	Prepush  func(cwd, stdin string) (string, error)          // bin/crow-prepush-check fed a pre-push line
 	Git      func(cwd string, args ...string) (string, error) // nil: run git
 	Now      func() time.Time
@@ -359,6 +363,7 @@ func Find(d Deps, runID string) (Run, Project, error) {
 type lander struct {
 	d     Deps
 	run   Run
+	check []string // the project's check commands
 	steps []string
 }
 
@@ -411,7 +416,7 @@ func Land(r Run, p Project, d Deps) Outcome {
 	if d.Now != nil {
 		now = d.Now
 	}
-	l := &lander{d: d, run: r}
+	l := &lander{d: d, run: r, check: p.Check}
 	o := Outcome{TS: now().UTC().Format(time.RFC3339), RunID: r.RunID, Project: r.Project, Branch: r.Branch, Main: r.Main}
 	if o.Main == "" {
 		o.Main = "main"
@@ -439,6 +444,9 @@ func (l *lander) land(repo, main string) (commit string, pushed bool, step, why 
 	cwd := l.run.Cwd
 	if st, err := os.Stat(cwd); err != nil || !st.IsDir() {
 		return "", false, StepWorktree, "run worktree is gone"
+	}
+	if len(l.check) == 0 {
+		return "", false, StepCheck, "no check is declared for " + l.run.Project + " (check in local/projects.yaml)"
 	}
 	branch, err := l.git(cwd, "rev-parse", "--abbrev-ref", "HEAD")
 	if err != nil || branch == "HEAD" {
@@ -488,10 +496,8 @@ func (l *lander) land(repo, main string) (commit string, pushed bool, step, why 
 			return "", false, StepRebase, err.Error()
 		}
 		l.log("check " + short(tip))
-		if l.d.Check != nil {
-			if out, err := l.d.Check(cwd); err != nil {
-				return "", false, StepCheck, firstLine(out, err.Error())
-			}
+		if out, err := l.d.Check(l.check, cwd); err != nil {
+			return "", false, StepCheck, cmp.Or(strings.TrimSpace(out), err.Error())
 		}
 		if !l.ancestor(cwd, main, tip) || !l.ancestor(cwd, base, tip) {
 			return "", false, StepMerge, main + " cannot fast-forward to " + short(tip)

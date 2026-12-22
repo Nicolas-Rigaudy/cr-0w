@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -25,11 +27,35 @@ func TestLandCmdOffByDefault(t *testing.T) {
 	}
 }
 
-func TestFailLine(t *testing.T) {
-	if got := failLine("pytest   ok\nruff     FAIL 3 errors\nleak ok\n"); got != "ruff     FAIL 3 errors" {
-		t.Fatalf("%q", got)
+func TestRunChecksNamesEveryFailedCheck(t *testing.T) {
+	dir := t.TempDir()
+	crow := `printf 'pass  leak        ok\nfail  pytest      2 failed\nmore\nfail  ruff        E501\ncrow-check: RED\n'; exit 1`
+	out, err := runChecks([]string{crow, "true", "echo lint broke; false", "printf -- '--- FAIL: TestA\n--- FAIL: TestB\n'; exit 2", "touch ran"}, dir)
+	if err == nil {
+		t.Fatal("red checks passed")
 	}
-	if got := failLine("one\nlast\n"); got != "last" {
-		t.Fatalf("%q", got)
+	for _, want := range []string{"failed: pytest, ruff, echo lint broke; false, printf", "pytest: 2 failed", "ruff: E501", "lint broke", "TestA", "TestB"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("no %q in %q", want, out)
+		}
+	}
+	if strings.Contains(out, "leak") || strings.Contains(out, "\n") {
+		t.Errorf("%q", out)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "ran")); err != nil {
+		t.Error("a check after a red one did not run in the worktree")
+	}
+}
+
+func TestRunChecksKeepsNamesPastALongDetail(t *testing.T) {
+	out, _ := runChecks([]string{"head -c 5000 /dev/zero | tr '\\0' x; exit 1", "exit 3 # second"}, t.TempDir())
+	if !strings.Contains(out, "exit 3 # second") || len(out) > 1000 {
+		t.Fatalf("%d %q", len(out), out)
+	}
+}
+
+func TestRunChecksGreen(t *testing.T) {
+	if out, err := runChecks([]string{"echo 0 failed", "true"}, t.TempDir()); err != nil || out != "" {
+		t.Fatalf("%q %v", out, err)
 	}
 }

@@ -53,7 +53,7 @@ func landServer(t *testing.T, hold bool) *landFix {
 	empty["shipping"] = map[string]any{"branch": "item-8", "main": "main", "unpushed": 0.0, "unlanded": 0.0}
 	data := map[string]any{
 		"projects": map[string]any{"projects": []any{
-			map[string]any{"name": "demo", "scope": "personal", "path": f.repo},
+			map[string]any{"name": "demo", "scope": "personal", "path": f.repo, "check": []any{"make check"}},
 			map[string]any{"name": "job", "scope": "work", "path": f.repo}}},
 		"dispatch": map[string]any{"agents": []any{}, "finished": []any{run("c0de0001", "demo"), run("c0de0002", "job"), empty}},
 	}
@@ -68,7 +68,7 @@ func landServer(t *testing.T, hold bool) *landFix {
 	s.SetLand(land.NewStore(f.home), land.Deps{
 		Finished: s.FinishedRuns,
 		Projects: s.RegistryProjects,
-		Check: func(string) (string, error) {
+		Check: func([]string, string) (string, error) {
 			f.checkOnce.Do(func() { close(f.checkStarted) })
 			if hold {
 				<-f.release
@@ -165,7 +165,7 @@ func TestLandRunRefusals(t *testing.T) {
 // AC3: a red check stops the landing, main is untouched, the row names step and reason.
 func TestLandRunStopped(t *testing.T) {
 	f := landServer(t, false)
-	f.s.lands.d.Check = func(string) (string, error) { return "FAIL go test ./...", errCheck }
+	f.s.lands.d.Check = func([]string, string) (string, error) { return "FAIL go test ./...", errCheck }
 	before := gitT(t, f.bare, "rev-parse", "main")
 	if w := do(t, f.s, post("/api/dispatch/c0de0001/land", "")); w.Code != 202 {
 		t.Fatalf("status %d: %s", w.Code, w.Body)
