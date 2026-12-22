@@ -29,6 +29,23 @@ def sh(cmd, cwd, timeout=1800):
     return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout)
 
 
+SHOWN = 40  # failures one note lists before it counts the rest
+
+
+def every(items, sep="; "):
+    """All failures of a group on one line, so a landing shows them at once (item_543)."""
+    items = list(dict.fromkeys(i.strip() for i in items if i.strip()))
+    more = f"{sep}and {len(items) - SHOWN} more" if len(items) > SHOWN else ""
+    return sep.join(items[:SHOWN]) + more
+
+
+def linter(cmd, root):
+    """A linter that prints one line per error: its status and every line, paths relative to root."""
+    r = sh(cmd, root)
+    out = (r.stdout + r.stderr).replace(f"{root}/", "")
+    return ("pass" if r.returncode == 0 else "fail"), every(out.splitlines())
+
+
 def tracked(root):
     r = sh(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], root)
     if r.returncode != 0:
@@ -55,7 +72,7 @@ def g_pytest(root):
     if not (root / "tests").is_dir():
         return "skip", "no tests/ directory"
     try:
-        r = sh([sys.executable, "-m", "pytest", "-q", "-x", "tests"], root)
+        r = sh([sys.executable, "-m", "pytest", "-q", "tests"], root)
     except subprocess.TimeoutExpired as e:
         out = e.stdout.decode(errors="replace") if isinstance(e.stdout, bytes) else (e.stdout or "")
         tail = out.strip().splitlines()[-40:]
@@ -67,8 +84,8 @@ def g_pytest(root):
         return "pass", lines[-1]
     if os.environ.get("CI"):  # the full tail on a CI runner, where nothing else is kept
         print("\n".join(lines[-120:]), file=sys.stderr)
-    why = [l for l in lines if l.startswith(("ERROR", "FAILED", "E  "))][:12]
-    return "fail", "; ".join(why + lines[-1:])
+    why = [l for l in lines if l.startswith(("ERROR", "FAILED"))]
+    return "fail", "; ".join(x for x in (every(why), lines[-1]) if x)
 
 
 def g_shellcheck(root):
@@ -77,15 +94,15 @@ def g_shellcheck(root):
     files = shell_scripts(root)
     if not files:
         return "skip", "no shell scripts"
-    r = sh(["shellcheck", "-S", "warning", *map(str, files)], root)
-    return ("pass" if r.returncode == 0 else "fail"), (r.stdout + r.stderr).strip()[:400] or f"{len(files)} scripts"
+    st, note = linter(["shellcheck", "-S", "warning", "-f", "gcc", *map(str, files)], root)
+    return st, note or f"{len(files)} scripts"
 
 
 def g_ruff(root):
     if not shutil.which("ruff"):
         return "skip", "ruff not installed"
-    r = sh(["ruff", "check", "."], root)
-    return ("pass" if r.returncode == 0 else "fail"), (r.stdout + r.stderr).strip()[:400] or "clean"
+    st, note = linter(["ruff", "check", "--output-format", "concise", "."], root)
+    return st, note or "clean"
 
 
 def deny_patterns(root):
@@ -115,7 +132,7 @@ def g_leak(root):
                 hits.append(f"{rel}:{n}")
     note = "personal paths" + (" and deny list" if deny else "; no deny list")
     if hits:
-        return "fail", f"{len(hits)} hit(s) outside local/: " + ", ".join(hits[:8])
+        return "fail", f"{len(hits)} hit(s) outside local/: " + every(hits, ", ")
     return "pass", f"no hits ({note})"
 
 
@@ -133,7 +150,7 @@ def g_commits(root):
     bad = [l for l in r.stdout.splitlines() if not COMMIT_FORMAT.match(l.split(" ", 1)[1] if " " in l else "")
            and not l.split(" ", 1)[1].startswith(COMMIT_EXEMPT)]
     if bad:
-        return "fail", f"{len(bad)} bad subject(s) {label}: " + "; ".join(bad[:3])
+        return "fail", f"{len(bad)} bad subject(s) {label}: " + every(bad)
     return "pass", f"subjects ok {label}"
 
 
@@ -179,16 +196,17 @@ def g_contract(root):
     test = root / "tests" / "test_core_contract.py"
     if not test.is_file():
         return "skip", "no core contract test"
-    r = sh([sys.executable, "-m", "pytest", "-q", "-x", str(test)], root)
+    r = sh([sys.executable, "-m", "pytest", "-q", str(test)], root)
     if r.returncode != 0:
-        return "fail", "python: " + ((r.stdout + r.stderr).strip().splitlines() or [""])[-1]
+        lines = (r.stdout + r.stderr).strip().splitlines() or [""]
+        return "fail", "python: " + every([l for l in lines if l.startswith(("ERROR", "FAILED"))] + lines[-1:])
     core = root / "tools" / "crow-core"
     if not shutil.which("go") or not core.is_dir():
         return "pass", "python schemas pass; go not installed, Go side skipped"
     r = sh(["go", "test", "./contract/...", "./internal/api/...", "./internal/config/..."], core)
     if r.returncode != 0:
         lines = [x for x in (r.stdout + r.stderr).splitlines() if "FAIL" in x or "--- " in x]
-        return "fail", "go: " + "; ".join(lines[:3])
+        return "fail", "go: " + every(lines)
     return "pass", "python schemas and Go contract tests pass"
 
 

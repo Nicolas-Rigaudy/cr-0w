@@ -4,6 +4,7 @@ import importlib.util
 import json
 import os
 import subprocess
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from conftest import BIN
@@ -180,3 +181,57 @@ def test_branch_merged_on_local_main_not_pushed_still_counts(repo):
     git(repo, "checkout", "-q", "item-4")
     s = cr.unshipped(str(repo), start, commits)
     assert s["unpushed"] == 2 and s["unlanded"] == 0
+
+
+def ended_run(cwd, monkeypatch, n):
+    """A run of n commits made an hour ago: (start, commits, ended_at)."""
+    now = datetime.now(timezone.utc)
+    for k in ("GIT_AUTHOR_DATE", "GIT_COMMITTER_DATE"):
+        monkeypatch.setenv(k, (now - timedelta(hours=1)).isoformat(timespec="seconds"))
+    start, commits = run_on(cwd, n)
+    for k in ("GIT_AUTHOR_DATE", "GIT_COMMITTER_DATE"):
+        monkeypatch.delenv(k)
+    return start, commits, (now - timedelta(minutes=30)).isoformat()
+
+
+def test_run_rebased_after_its_end_still_has_its_commits_to_land(repo, monkeypatch):
+    git(repo, "checkout", "-q", "-b", "item-5")
+    start, before, ended = ended_run(repo, monkeypatch, 2)
+    assert cr.run_commits(str(repo), start, ended) == (start, before)
+    git(repo, "checkout", "-q", "main")
+    commit(repo, "main-moves")
+    git(repo, "push", "-q", "origin", "main")
+    commit(repo, "main-unpushed")
+    git(repo, "checkout", "-q", "item-5")
+    git(repo, "rebase", "-q", "main")
+    commit(repo, "later-work")
+    assert cr.commits_since(str(repo), start, ended) == []  # what refused it with "nothing to land"
+    base, commits = cr.run_commits(str(repo), start, ended)
+    assert [c.split(" ", 1)[1] for c in commits] == ["run1", "run0"]
+    assert base == git(repo, "rev-parse", "main")
+    s = cr.unshipped(str(repo), base, commits)
+    assert s["unlanded"] == 2 and s["unpushed"] == 2 and s["branch"] == "item-5"
+    assert [line.split(" ", 1)[1] for line in s["to_land"]] == ["run1", "run0", "main-unpushed"]
+
+
+def test_rebased_run_that_landed_has_nothing_left(repo, monkeypatch):
+    git(repo, "checkout", "-q", "-b", "item-6")
+    start, _, ended = ended_run(repo, monkeypatch, 1)
+    git(repo, "checkout", "-q", "main")
+    commit(repo, "main-moves")
+    git(repo, "checkout", "-q", "item-6")
+    git(repo, "rebase", "-q", "main")
+    git(repo, "checkout", "-q", "main")
+    git(repo, "merge", "-q", "--ff-only", "item-6")
+    git(repo, "push", "-q", "origin", "main")
+    git(repo, "checkout", "-q", "item-6")
+    base, commits = cr.run_commits(str(repo), start, ended)
+    s = cr.unshipped(str(repo), base, commits)
+    assert len(commits) == 1 and s["unlanded"] == 0 and s["unpushed"] == 0
+
+
+def test_commits_after_an_untouched_run_stay_out(repo, monkeypatch):
+    git(repo, "checkout", "-q", "-b", "item-7")
+    start, before, ended = ended_run(repo, monkeypatch, 1)
+    commit(repo, "later-work")
+    assert cr.run_commits(str(repo), start, ended) == (start, before)

@@ -173,6 +173,30 @@ def test_linter_failure_is_red(tree, tmp_path, tool):
     assert code == 1 and g[tool]["status"] == "fail"
 
 
+@pytest.mark.skipif(not shutil.which("shellcheck"), reason="needs shellcheck")
+def test_two_shellcheck_errors_are_both_on_the_red_line(tree):
+    for name in ("a.sh", "b.sh"):
+        (tree / name).write_text("#!/bin/bash\nunused=1\ncd /tmp\n")
+    r = subprocess.run([sys.executable, CHECK, "--root", str(tree), "--fast"], check=False, capture_output=True, text=True)
+    red = [line for line in r.stdout.splitlines() if line.startswith("fail")]
+    assert len(red) == 1 and red[0].count("SC2034") == 2 and red[0].count("SC2164") == 2, r.stdout
+    assert "a.sh:2" in red[0] and "b.sh:3" in red[0] and str(tree) not in red[0]
+
+
+@pytest.mark.skipif(not shutil.which("ruff"), reason="needs ruff")
+def test_two_ruff_errors_are_both_on_the_red_line(tree):
+    (tree / "a.py").write_text("import os\n")
+    (tree / "b.py").write_text("import sys\n")
+    note = check(tree, "--fast")[1]["ruff"]["note"]
+    assert "a.py:1" in note and "b.py:1" in note and "\n" not in note
+
+
+def test_every_failing_test_is_named(tree):
+    (tree / "tests" / "test_ok.py").write_text("def test_a():\n    assert False\n\n\ndef test_b():\n    assert False\n")
+    note = check(tree)[1]["pytest"]["note"]
+    assert "test_a" in note and "test_b" in note and "2 failed" in note
+
+
 def test_text_output_lists_every_group(tree):
     r = subprocess.run([sys.executable, CHECK, "--root", str(tree), "--fast"], check=False, capture_output=True, text=True)
     for name in ("pytest", "shellcheck", "ruff", "leak", "commits", "version"):

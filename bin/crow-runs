@@ -1482,6 +1482,24 @@ def commits_since(cwd, sha, until=None):
     return sh("git", "log", "--oneline", *extra, f"{sha}..HEAD", cwd=cwd).splitlines()
 
 
+def run_commits(cwd, sha, until):
+    """(start, commits) of a run that ended at until. A rebase after the end gives its commits new shas
+    and dates, on a base that may be past sha: they are found again by author and author date, which a
+    rebase keeps, and start is the parent of the first one (item_543)."""
+    commits = commits_since(cwd, sha, until)
+    if not until or not sha or not os.path.isdir(cwd or ""):
+        return sha, commits
+    old = sh("git", "rev-parse", "--verify", "-q", f"@{{{until}}}", cwd=cwd)  # the branch tip at the end, from its reflog
+    if not old or not sh("git", "rev-list", "-1", old, "--not", "HEAD", cwd=cwd):
+        return sha, commits
+    own = set(sh("git", "log", "--format=%at %ae", f"{sha}..{old}", cwd=cwd).splitlines())
+    moved = [line.split("\t", 1) for line in sh("git", "log", "--format=%at %ae%x09%h %s", f"{sha}..HEAD", cwd=cwd).splitlines()]
+    moved = [c for key, c in moved if key in own]
+    if not moved:
+        return sha, commits
+    return sh("git", "rev-parse", "--verify", "-q", f"{moved[-1].split()[0]}^", cwd=cwd) or sha, moved
+
+
 def cherry_count(cwd, upstream, tip, start):
     """Commits in start..tip with no equivalent on upstream (`git cherry`, so a rebase that landed counts as landed)."""
     out = sh("git", "cherry", upstream, tip, *([start] if start else []), cwd=cwd)
@@ -1707,14 +1725,14 @@ def collect(since="today", include_unledgered=False):
             st = run_state(r)
         else:
             st = "lost"
-        commits = commits_since(rec["cwd"], rec.get("start_sha"), r.get("ended_at") if r else None)
+        start, commits = run_commits(rec["cwd"], rec.get("start_sha"), r.get("ended_at") if r else None)
         past.append({
             "run_id": rec["run_id"], "project": rec["project"], "label": rec["label"], "status": st,
             "duration_s": int(r["duration_seconds"]) if r and r.get("duration_seconds") else None,
             "ended_at": r.get("ended_at") if r else None,
             "cost_usd": run_cost(r), "budget_usd": rec.get("budget_usd"), "denials": crow_lib.run_denials(r),
             "resumed_from": [k for k, v in superseded.items() if v == rec["run_id"]],
-            "commits": commits, "shipping": unshipped(rec["cwd"], rec.get("start_sha"), commits),
+            "commits": commits, "shipping": unshipped(rec["cwd"], start, commits),
             "logics_ref": rec.get("logics_ref"), "mission": run_mission(rec), "branch": rec.get("branch") or None, "cwd": rec.get("cwd") or None,
             "worktree_removed": not os.path.isdir(rec.get("cwd") or ""),
             "superseded_by": by, "dismissed": rec["run_id"] in dismissed, "land": landed.get(rec["run_id"]),
