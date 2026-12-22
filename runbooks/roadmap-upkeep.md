@@ -19,6 +19,24 @@ there, whatever milestone its request is in. `crow-ready` names a missing pinned
 Exception: a project planned in another repo (its `release.roadmap` points outside its own checkout) gets no
 roadmap order from the gate. That doc names the other repo's refs.
 
+## Item header fields
+
+Optional lines in the header of a backlog item. `bin/crow_gate.py` reads them, `crow-core autopilot plan <project>`
+says what each item waits for.
+
+- `> Gate:` who the item needs. Without it an item is `unattended`. An unknown value holds the item.
+  - `unattended`: starts when its turn comes.
+  - `prep`: the run does all it can, writes its questions last and parks with its branch. Questions found in one
+    tick go out as one Inbox doc (copy in the vault Drafts). The answer starts the next round on the same branch,
+    ahead of the project's other items. Landing skips the branch until a round ends without a question.
+  - `live`: while the owner is in Nest (an action in the last 15 minutes) one Inbox row asks to start it. It starts
+    on a yes, with the owner still there. "Not now" asks again after 12 hours.
+  - `owner`: never starts from autopilot.
+- `> Kind:` the work kind (`build`, `mech`, `design`...). Recorded on the start, no effect yet.
+- `> Source:` where the item came from, for example `github#12` or `jira#AB-34`. Recorded on the start.
+
+State: `local/state/autopilot/parked.json`, questions and answers in `local/state/autopilot/prep/<project>/<ref>/`.
+
 ## Commands
 
 - `crow-roadmap place <ref> [--lane now|next|later] [--after <ref>]`: cite a request (or item). New refs go
