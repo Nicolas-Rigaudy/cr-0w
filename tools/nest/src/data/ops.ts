@@ -27,6 +27,8 @@ export interface OpsLane {
   signal?: RunSignal
   // Tokens per 10-minute bucket that had any, oldest first (item_503); older cores omit it.
   activity?: OpsBar[]
+  // Budget end of the last run (item_486): "paused: budget" or "over budget $5.02 of $5".
+  end?: string
 }
 export interface OpsBar { start: string; tokens: number }
 // A line a run wrote with crow-signal (item_457). Signals live on the run, never in the Inbox.
@@ -83,6 +85,23 @@ export interface RunReport {
   signals?: RunSignal[]
   // Older cores omit it; null for live, mission and non-git runs.
   diffstat?: DiffStat | null
+  // Budget end in words, as on the lane (item_486).
+  end?: string
+  spend?: KindSpend
+}
+
+// What the finished runs of one kind cost, this one included (item_486).
+export interface KindSpend { kind: string; budget_usd: number | null; runs: number; avg_usd: number; max_usd: number; cut: number }
+
+// How a run ended: a budget end reads as on the Desk, any other keeps its status.
+export const endText = (state: string, end?: string) => (!end ? state : end.startsWith('paused') ? end : `done, ${end}`)
+
+// Footer of a run report: spend against budget, then the kind's recent runs.
+export function spendText(r: Pick<RunReport, 'cost_usd' | 'spend'>): string {
+  const s = r.spend
+  if (!s) return ''
+  const own = r.cost_usd == null ? '' : `Spent ${usd(r.cost_usd)}${s.budget_usd ? ` of $${s.budget_usd}` : ''}. `
+  return `${own}Recent ${s.kind} runs: ${s.runs}, average ${usd(s.avg_usd)}, highest ${usd(s.max_usd)}, ${s.cut} over budget.`
 }
 
 export interface FileStat {
@@ -237,6 +256,7 @@ export function opsTag(l: OpsLane): { tag: string; tone: OpsTone } {
     case 'stuck': return { tag: 'STUCK', tone: 'n' }
     case 'failed': return { tag: 'FAIL', tone: 'f' }
     case 'done': return { tag: 'DONE', tone: 'd' }
+    case 'paused': return { tag: 'PAUS', tone: l.end ? 'n' : 'q' }
     default: return { tag: l.state.slice(0, 5).toUpperCase(), tone: 'q' }
   }
 }

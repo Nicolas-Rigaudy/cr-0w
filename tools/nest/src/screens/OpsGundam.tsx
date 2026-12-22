@@ -3,7 +3,7 @@
 // segments; a lane opens as a page with ‹ Ops and a 44px action bar.
 import { Fragment, useEffect, useState } from 'react'
 import {
-  axis, clock, groups, hhmm, hours, isLive, isoWeek, opsKind, opsTag, parisDay, parisHour, runId, shiftDay, usd,
+  axis, clock, endText, groups, hhmm, hours, isLive, isoWeek, opsKind, opsTag, parisDay, parisHour, runId, shiftDay, spendText, usd,
   type OpsLane, type OpsQueued, type OpsSpan, type RunReport, type Scale,
 } from '../data/ops'
 import type { Snapshot } from '../data/useData'
@@ -42,6 +42,7 @@ export function wellOf(l: OpsLane, now: Date): string {
   if (l.state === 'needs') { const s = at('waiting'); return s ? `Waits on you since ${clock(s.start)}.` : 'Waits on you.' }
   if (l.state === 'stuck') { const s = at('stuck'); return s ? `No progress for ${age(s.start, now)}, since ${clock(s.start)}.` : 'No progress.' }
   if (l.state === 'failed') { const s = at('failed'); return s ? `Failed at ${clock(s.start)}.` : 'Failed.' }
+  if (l.end) { const t = endText(l.state, l.end); return `${t[0].toUpperCase()}${t.slice(1)}.` }
   return ''
 }
 
@@ -125,7 +126,7 @@ export function OpsG({ snap, refresh }: { snap: Snapshot; refresh?: () => Promis
   }
   const report = (l: OpsLane) => runId(l) && (
     rep === undefined ? <div className="og-empty">Loading the run report…</div>
-      : rep ? <><RunSignals signals={rep.signals} label={rep.label || l.title} /><pre className="og-rep">{rep.report || 'No report.'}</pre></>
+      : rep ? <><RunSignals signals={rep.signals} label={rep.label || l.title} /><pre className="og-rep">{rep.report || 'No report.'}</pre>{rep.spend && <div className="sm num">{spendText(rep)}</div>}</>
         : <div className="og-empty">No run report for this run.</div>
   )
 
@@ -151,7 +152,7 @@ export function OpsG({ snap, refresh }: { snap: Snapshot; refresh?: () => Promis
         <Said said={said} at="lane" />
         {well && <div className="og-well">{well}</div>}
         <dl className="og-fx">{facts(l, false).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-        {runId(l) && <><h3 className="og-h3">Run report{rep ? <span className="pc">{rep.status}</span> : null}</h3>{report(l)}</>}
+        {runId(l) && <><h3 className="og-h3">Run report{rep ? <span className={rep.end ? 'pc c-n' : 'pc'}>{endText(rep.status, rep.end)}</span> : null}</h3>{report(l)}</>}
       </section>
     )
   }
@@ -183,7 +184,7 @@ export function OpsG({ snap, refresh }: { snap: Snapshot; refresh?: () => Promis
           </section>
           {runId(l) && (
             <section className="og-pn" aria-labelledby="orp">
-              <h2 className="og-ph" id="orp"><span>Run report</span>{rep && <span className="pc">{rep.status}</span>}</h2>
+              <h2 className="og-ph" id="orp"><span>Run report</span>{rep && <span className={rep.end ? 'pc c-n' : 'pc'}>{endText(rep.status, rep.end)}</span>}</h2>
               {report(l)}
             </section>
           )}

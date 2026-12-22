@@ -55,6 +55,8 @@ describe('Ops in gundam (item_304, design-system/ops)', () => {
     expect(wellOf(lane('mr12-threads-ci'), now)).toMatch(/^No progress for .+, since \d\d:\d\d\.$/)
     expect(wellOf(lane('item-87-tick'), now)).toMatch(/^Failed at \d\d:\d\d\.$/)
     expect(wellOf(lane('item-88-docs'), now)).toBe('')
+    expect(wellOf(lane('item-90-cards'), now)).toBe('Paused: budget.')
+    expect(wellOf(lane('budget-research'), now)).toBe('Done, over budget $5.02 of $5.')
   })
 
   it('colours blocks: live work in the accent, finished work neutral, idle not drawn', () => {
@@ -71,9 +73,10 @@ describe('Ops in gundam (item_304, design-system/ops)', () => {
 
   it('draws the day: project groups, text tags, outlined blocks, a now line and planned routines', () => {
     const html = renderToStaticMarkup(<GDay lanes={ops.lanes} queue={ops.queue} day="2026-11-09" today="2026-11-09" now={now} scale="work" sel={pick(ops.lanes)!.id} onOpen={() => {}} />)
-    expect(html).toContain('<b>crow</b> 6 lanes')
+    expect(html).toContain('<b>crow</b> 8 lanes')
     expect(html).toContain('<b>planned</b> 1')
     expect(html).toContain('>PLAN<')
+    expect(html).toContain('>PAUS<')
     expect(html).toContain('>WAIT<')
     expect(html).toContain('>FAIL<')
     expect(html).toContain('og-b w')

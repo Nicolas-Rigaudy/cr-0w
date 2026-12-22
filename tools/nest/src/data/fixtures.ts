@@ -874,6 +874,8 @@ function fixtureRun(id: string) {
     started: l.spans[0]?.start ?? null, ended: l.spans.at(-1)?.end ?? null, cost_usd: l.cost_usd, commits: [],
     branch: l.title, worktree: `/work/${l.project}.wt/${l.title}`, item: null, mission: null,
     report: `## ${l.title}\n\nFixture report: what the run did and what is left.`,
+    ...(l.end ? { end: l.end } : {}),
+    ...(isLive(l) ? {} : { spend: { kind: 'task', budget_usd: 5, runs: 14, avg_usd: 2.31, max_usd: 5.05, cut: 2 } }),
     ...(isLive(l) ? {} : {
       commits: ['4e1a9c2 chg[MD]: ops docs name the lane sheet tabs', '91b0d3e new[MD]: runbook for the ops page'],
       diffstat: { base: '0f3c2a1', files: 2, insertions: 64, deletions: 9, truncated: false, per_file: [

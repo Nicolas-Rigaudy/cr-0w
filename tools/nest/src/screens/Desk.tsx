@@ -9,7 +9,7 @@ import { accountsOf, agentNeeds, agentSaid, dispatchOf, projectsOf, resumableOf,
 import { useSource, type Snapshot } from '../data/useData'
 import { ago, time, title } from '../format'
 import type { GateQuestion, InboxVerb, Mission } from '../data/types'
-import type { OpsLane, OpsQueued, RunReport } from '../data/ops'
+import { spendText, type OpsLane, type OpsQueued, type RunReport } from '../data/ops'
 import { budgetPaused, CANCELLABLE, LABEL, missionOfRun, replyable, replyVersion } from '../data/state'
 import { RunSignals } from '../ui/RunSignals'
 import { DeskHead } from '../ui/DeskHead'
@@ -898,7 +898,7 @@ function Facts({ d, w, a }: { d: D; w: WorkItem; a?: Agent }) {
         {end && <div><dt>End state</dt><dd>{end}</dd></div>}
       </dl>
       {w.kind === 'run' && <RunSignals signals={rep?.signals} label={rep?.label || w.title} report={`/ops?run=${encodeURIComponent(w.source.ref)}`} />}
-      {w.kind === 'run' && rep?.report && <div><div className="lbl"><span>Report</span></div><div className="quote md"><Reply text={rep.report} /></div></div>}
+      {w.kind === 'run' && rep?.report && <div><div className="lbl"><span>Report</span></div><div className="quote md"><Reply text={rep.report} /></div>{rep.spend && <div className="sm num">{spendText(rep)}</div>}</div>}
     </>
   )
 }

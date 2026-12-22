@@ -3,7 +3,7 @@ import { Reply } from '../ui/Reply'
 import { dispatchOf } from '../data/live'
 import { fmt } from '../format'
 import {
-  axis, cleanOps, clock, groups, hours, isLive, isoWeek, oneline, parisDay, parisHour, runId, shiftDay, shortPath, stats, usd,
+  axis, cleanOps, clock, endText, groups, hours, isLive, isoWeek, oneline, parisDay, parisHour, runId, shiftDay, shortPath, spendText, stats, usd,
   type Changes, type DiffStat, type Ops as OpsData, type Scale, type OpsLane, type OpsQueued, type RunReport,
 } from '../data/ops'
 import { useAction, type ActionSpec } from '../data/useAction'
@@ -863,7 +863,7 @@ function LaneSheet({ lane, now, pid, onClose }: { lane: OpsLane; now: Date; pid?
   const git = Boolean(chg || diff || commits.length)
   const shown: LaneTab = git ? tab : 'run'
   const props: Array<[string, string]> = [
-    ['Project', lane.project], ['Kind', lane.kind], ['State', lane.state], ['Account', lane.account],
+    ['Project', lane.project], ['Kind', lane.kind], ['State', endText(lane.state, lane.end)], ['Account', lane.account],
     ...(lane.model ? [['Model', lane.model] as [string, string]] : []),
     ['Span', lane.spans.length ? `${clock(lane.spans[0].start)}–${live ? clock(now) : clock(lane.spans.at(-1)!.end)}` : '—'],
     ['Active', `${hours(lane.active_s)}h`], ['Waiting on you', `${hours(lane.wait_s)}h`],
@@ -901,7 +901,7 @@ function LaneSheet({ lane, now, pid, onClose }: { lane: OpsLane; now: Date; pid?
           <dl className="props">{props.map(([k, v]) => [<dt key={`${k}-t`}>{k}</dt>, <dd key={`${k}-d`}>{v}</dd>])}</dl>
           {rid && rep === undefined && <div className="sub">Loading the run report…</div>}
           {rep && <RunSignals signals={rep.signals} label={rep.label || lane.title} />}
-          {rep && <><div className="sub">Run report · {rep.status}</div><div className="quote md">{rep.report ? <Reply text={rep.report} /> : 'No report.'}</div></>}
+          {rep && <><div className="sub">Run report · {rep.end ? <span className="c-n">{endText(rep.status, rep.end)}</span> : rep.status}</div><div className="quote md">{rep.report ? <Reply text={rep.report} /> : 'No report.'}</div>{rep.spend && <div className="sm num">{spendText(rep)}</div>}</>}
           {rid && rep === null && <div className="sub">No run report for this run.</div>}
         </>}
         {shown === 'changes' && <>

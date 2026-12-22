@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { redirect } from '../router'
-import { axis, busy, groups, hhmm, isoWeek, opsKind, opsTag, parisHour, runId, shiftDay, stats, type OpsLane } from './ops'
+import { axis, busy, endText, groups, hhmm, isoWeek, opsKind, opsTag, parisHour, runId, shiftDay, spendText, stats, type OpsLane } from './ops'
 
 const lane = (id: string, project: string, kind: OpsLane['kind'], state: string, spans: Array<[string, string, string]>, extra: Partial<OpsLane> = {}): OpsLane => ({
   id, day: '2026-11-09', project, account: 'personal', kind, title: id, state, keys: [id], active_s: 3600, wait_s: 0, cost_usd: 1, tokens: 0, commits: 0, runs: 1,
@@ -59,6 +59,22 @@ describe('ops helpers', () => {
     expect(hhmm(39600)).toBe('11h00')
     expect(hhmm(6000)).toBe('1h40')
     expect(hhmm(0)).toBe('0h00')
+  })
+
+  it('words a budget end as the Desk does and keeps FAIL for a run that broke (item_486)', () => {
+    expect(opsTag(lane('a', 'crow', 'run', 'paused', [], { end: 'paused: budget' }))).toEqual({ tag: 'PAUS', tone: 'n' })
+    expect(opsTag(lane('a', 'crow', 'mission', 'done', [], { end: 'over budget $5.02 of $5' }))).toEqual({ tag: 'DONE', tone: 'd' })
+    expect(opsTag(lane('a', 'crow', 'run', 'failed', []))).toEqual({ tag: 'FAIL', tone: 'f' })
+    expect(endText('budget', 'paused: budget')).toBe('paused: budget')
+    expect(endText('budget', 'over budget $5.02 of $5')).toBe('done, over budget $5.02 of $5')
+    expect(endText('failed')).toBe('failed')
+  })
+
+  it('writes the spend footer of a run report (item_486)', () => {
+    const spend = { kind: 'task', budget_usd: 5, runs: 14, avg_usd: 2.31, max_usd: 5.05, cut: 2 }
+    expect(spendText({ cost_usd: 5.02, spend })).toBe('Spent $5.02 of $5. Recent task runs: 14, average $2.31, highest $5.05, 2 over budget.')
+    expect(spendText({ cost_usd: null, spend: { ...spend, budget_usd: null } })).toMatch(/^Recent task runs: 14/)
+    expect(spendText({ cost_usd: 1 })).toBe('')
   })
 
   it('redirects the old Missions list to Ops, one mission to Desk (item_292)', () => {
