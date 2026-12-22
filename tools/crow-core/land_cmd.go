@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -108,7 +109,9 @@ func runScoped(cwd, stdin string, argv ...string) (string, error) {
 		return "", err
 	}
 	defer f.Close()
-	defer os.Remove(f.Name())
+	if err := os.Remove(f.Name()); err != nil { // open and unlinked: a core cut here leaves no file
+		return "", err
+	}
 	argv = ownScope(cwd, argv)
 	c := exec.Command(argv[0], argv[1:]...)
 	c.Dir, c.Stdout, c.Stderr = cwd, f, f
@@ -116,7 +119,7 @@ func runScoped(cwd, stdin string, argv ...string) (string, error) {
 		c.Stdin = strings.NewReader(stdin)
 	}
 	err = c.Run()
-	out, rerr := os.ReadFile(f.Name())
+	out, rerr := io.ReadAll(io.NewSectionReader(f, 0, math.MaxInt64)) // from the start, the command moved the offset
 	return string(out), cmp.Or(err, rerr)
 }
 

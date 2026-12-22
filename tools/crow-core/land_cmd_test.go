@@ -72,3 +72,12 @@ func TestLandRunLogsWhatTheRestartHoldsBack(t *testing.T) {
 		t.Fatal(s)
 	}
 }
+
+// A core cut during a landing check leaves no log file: none exists while the check runs.
+func TestLandingCheckLeavesNoFile(t *testing.T) {
+	tmp := t.TempDir()
+	t.Setenv("TMPDIR", tmp)
+	if out, err := runScoped(tmp, "", "sh", "-c", "ls; echo done"); err != nil || out != "done\n" {
+		t.Fatalf("%q %v", out, err)
+	}
+}
