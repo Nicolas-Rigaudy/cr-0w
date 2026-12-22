@@ -113,10 +113,11 @@ export function useButlerState(api: ButlerApi | undefined, conv: string): Butler
       const v = await api.clear(conv)
       cleared.current = v.cleared ?? v.last
       last.current = Math.max(last.current, v.last)
-      setMsgs([])
+      setMsgs(v.messages) // what the butler had not read opens the new chat
       setPartial('')
-      setBusy(false)
+      setBusy(v.busy)
       setError('')
+      if (v.busy) kick.current()
     } catch (e) {
       setError((e as Error).message)
     }
