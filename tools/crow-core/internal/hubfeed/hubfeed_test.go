@@ -283,6 +283,35 @@ func TestChildEventOneLabelledMessage(t *testing.T) {
 	}
 }
 
+// item_530: a child event never goes into the session it describes. It waits for the supervisor.
+func TestChildEventNeverGoesToItsOwnSession(t *testing.T) {
+	f, out, _, _ := harness(t)
+	a := &fakeAgent{state: AgentDown}
+	f.Agent = a
+	pass(t, f)
+	var lines []byte
+	for _, account := range []string{"main", "spare"} { // main is the vision target
+		b, _ := json.Marshal(map[string]any{"key": account + ":idle", "text": "child on " + account, "account": account})
+		lines = append(append(lines, b...), '\n')
+	}
+	if err := os.WriteFile(filepath.Join(f.StateDir, "child-events.jsonl"), lines, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r := pass(t, f)
+	if len(*out) != 1 || !strings.HasPrefix((*out)[0].text, "child on spare") || r.Waiting != 1 {
+		t.Fatalf("want only the other session's event: %v, report %+v", *out, r)
+	}
+	if r = pass(t, f); len(*out) != 1 || r.Held != "child events wait for the supervisor" {
+		t.Fatalf("held: %v, report %+v", *out, r)
+	}
+	a.state = AgentUp
+	pass(t, f)
+	pass(t, f)
+	if len(a.took) != 1 || !strings.HasPrefix(a.took[0].text, "child on main") || len(*out) != 1 {
+		t.Fatalf("supervisor took %v, vision %v", a.took, *out)
+	}
+}
+
 func TestSweepFindingOneLabelledMessage(t *testing.T) {
 	f, out, _, _ := harness(t)
 	appendSweep(t, f.StateDir, "old", "history")

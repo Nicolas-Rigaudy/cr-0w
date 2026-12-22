@@ -51,6 +51,8 @@ type Event struct {
 	Project string `json:"project,omitempty"`
 	Text    string `json:"text"`
 	At      string `json:"at"`
+	// Account is the cdx session a child event describes (item_530): the vision path never sends it there.
+	Account string `json:"account,omitempty"`
 }
 
 // Hours are the owner's work hours: events wait outside them.
@@ -338,6 +340,24 @@ func (f Feed) deliver(st *state, rep *Report, now time.Time) {
 			st.LastError = err.Error()
 		}
 		return
+	}
+	// `cdx send` names an account, not a launch: a child event for that account could land in the very
+	// session it describes and wake it. It waits for the supervisor (item_530).
+	var own, others []Event
+	for _, e := range st.Queue {
+		if e.Kind == Child && e.Account == target {
+			own = append(own, e)
+		} else {
+			others = append(others, e)
+		}
+	}
+	if len(own) > 0 {
+		st.Queue = others
+		defer func() { st.Queue = append(own, st.Queue...) }()
+		if len(others) == 0 {
+			rep.Held = "child events wait for the supervisor"
+			return
+		}
 	}
 	if !open && !f.ownerActive(target, now) {
 		// A child report answers a hub hand-off: it goes now, the rest waits for work hours.
