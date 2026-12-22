@@ -8,7 +8,7 @@
 > Complexity: Medium
 > Theme: workflow
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
-> Indicators reviewed: 2026-12-16 00:29:34
+> Indicators reviewed: 2026-12-22 15:28:43
 
 # AI Context
 - Summary: Model per role in routing, then measured.
@@ -51,8 +51,8 @@
 - Dependencies: After 4.
 - 2026-12-15 AC1 built on branch `item-434-model-per-role`, commit d2a1c65f (not on main yet: stays In progress).
   - `crow_route.role_model` picks the role and its default model per route; `decide` returns `role`, `kind`, `model`
-    (exact id) and the line names them: `Route: background run in deck on item_900, builder (kind task) on
-    claude-opus-5-5: ...`. Background runs take the dispatch kind's model (`RUN_KINDS`, mech = Sonnet), missions
+    (exact id) and the line names them: `Route: background run in deck on item_900, builder (kind build) on
+    claude-opus-5-5: ...`. Background runs take the dispatch kind's model (`share/kinds/`, build with profile mech = Sonnet), missions
     the kind file's model, sessions the reviewer, designer or builder card.
   - `crow handoff` without `--model` asks `crow-route --route session` and passes `--model <exact id>`; it prints
     `crow: hand-off as <role> on <id>`. A Codex account gets no default model.

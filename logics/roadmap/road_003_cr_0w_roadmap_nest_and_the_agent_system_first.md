@@ -26,6 +26,7 @@ Owner decisions (2026-12-16): deck items that assume the deck is the hub stay pa
 - Parked with a reason (noted on each item): motion `item_401_gundam_motion_identity_pass`, `item_402_motion_effects_deeper_research`, `item_403_drones_effect_redo`, `item_404_workspace_motion_engine`, `item_405_motion_layer_desk` (no mock approved); `item_249_nest_feels_smooth_on_every_screen` (AC3 needs the owner's feel check); `item_398_personal_page_and_domain_cloudflare_registrar_and_pages_dev_preferred` (personal, Later); `item_178_phone_push_when_something_needs_the_owner` and `item_316_reply_from_the_phone_notification` continue in R2a.
 - Also: `req_088_every_agent_knows_the_cr_0w_workflow_in_every_project` closes when `item_430_per_project_rule_fixes` and `item_433_live_check_both_directions` land in R2b.
 - Exit signal: `logics-manager status` lists under 10 In progress docs, each with a reason; `git branch --no-merged main` holds only noted branches.
+- `req_090_work_kinds_rework`: Work kinds rework: one kind file, research with the web, one Nest row per mission
 
 ## 2.0 - R2a Nest full featured (Top priority, Dec to Feb)
 - Goal: every Desk, MRs, Inbox and Ops action works from the laptop with clear UX. The owner never opens a terminal on a normal work day.

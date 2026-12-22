@@ -21,13 +21,13 @@ Owner-gated actions (push, merge, mail, Teams, int/prod) never go to a backgroun
 routes to a supervised session (repo) or stays inline (hub), and the action waits for the owner's OK.
 
 ## State it
-One line, then start: `Route: background run in deck on item_900, builder (kind task) on claude-opus-5-6:
+One line, then start: `Route: background run in deck on item_900, builder (kind build) on claude-opus-5-6:
 item_900 is Ready, no owner decision or owner-gated action expected.` No question to the owner about where to run it. Name the work in plain words when
 talking to the owner (owner-prefs: no bare ids).
 
 ## Model per role
 The line names the role the route puts on and its default model, as an exact id (item_434, role cards in
-agent-roles.md). Start the route on that model: `crow dispatch --kind <kind>` (the kind carries the model),
+agent-roles.md). Start the route on that model: `crow dispatch --kind <kind> [--profile mech]` (the kind file carries the model),
 `crow mission new` (the mission kind file), a hub session on Opus. `crow handoff` passes it on its own
 (`--model <id>`, from `crow route --route session`) and prints `crow: hand-off as <role> on <id>`; `--model` overrides it,
 and a Codex account keeps its own default.
@@ -36,7 +36,7 @@ and a Codex account keeps its own default.
 |---|---|---|
 | inline | chief of staff | Opus |
 | session | reviewer (review, threads) / designer (design, UI) / builder | Opus; Sonnet for a personal self-review and for mech work |
-| background | builder (kind `task` or `mech`) / reviewer (kind `review`) | the dispatch kind's model (`crow_lib.RUN_KINDS`) |
+| background | builder (kind `build`, `--profile mech` for mech work) / reviewer (kind `review`) | the model in the kind file (`share/kinds/`) |
 | mission | planner (`plan`, `research`, `write`) / designer / reviewer | the mission kind file's model |
 
 Mech work: named mechanical edits (rename, wiring, a flag, cleanup, recordings) with no debugging or design call.

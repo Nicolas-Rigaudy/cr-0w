@@ -6,7 +6,7 @@ may do, what it must ask, who hands it work, who it reports to and its default m
 message (`from` label, `crow-core:<event>`) never carries it.
 
 Sources: the kinds (which-kind-when.md), the routes (hub-routing.md), the event triage (hub-events.md) and the
-run kinds (`RUN_KINDS` in `bin/crow_lib.py`, mission kind files in `share/kinds/` with their `run` block: tools, Bash groups from `share/kind-groups.yaml`, MCP, preamble; `local/kinds/` overrides).
+run and mission kinds (one file each in `share/kinds/` with a `run` block: tools, Bash groups from `share/kind-groups.yaml`, MCP, preamble; `local/kinds/` overrides).
 
 ## Summary
 
@@ -14,7 +14,7 @@ run kinds (`RUN_KINDS` in `bin/crow_lib.py`, mission kind files in `share/kinds/
 |---|---|---|
 | Chief of staff | hub session; Butler as its voice in Nest | Opus |
 | Planner | mission `plan` and `research`, `/corpus` in a session | Opus |
-| Builder | supervised repo session, background run (`task`, `mech`), mission `build` and `repair` | Sonnet (`mech`); Opus (`task`) |
+| Builder | supervised repo session, background run (`build`, profile `mech`), mission `build` and `repair` | Opus; Sonnet with profile `mech` |
 | Reviewer | `review` skill, `code-review`, run kind `review`, mission `review` and `review-fix` | Opus for work MRs; Sonnet for personal self-review |
 | Designer | design session, mission `design` | Opus |
 | Verifier | verifier agents (screenshots, linters, live walks) | Sonnet |
@@ -42,7 +42,7 @@ run kinds (`RUN_KINDS` in `bin/crow_lib.py`, mission kind files in `share/kinds/
 - Default model: Opus (mission kinds `plan` and `research`; subagents Sonnet).
 
 ## Builder
-- Runs as: a supervised repo session (`crow handoff`), a background run (`crow dispatch`, kind `task` or `mech`),
+- Runs as: a supervised repo session (`crow handoff`), a background run (`crow dispatch`, kind `build`, with or without `--profile mech`),
   or a mission of kind `build` or `repair` (not started by the tick yet: phase 3).
 - May do: run the repo's hooks, edit inside its worktree, run the gate, commit on a branch with
   `type[SCOPE]: message`. Push and merge on personal repos from a session. A background run has the kind's
@@ -54,8 +54,8 @@ run kinds (`RUN_KINDS` in `bin/crow_lib.py`, mission kind files in `share/kinds/
   (re-dispatch after a stall or a failed run, `crow-supervise answer`).
 - Reports to: the hub with `crow talk hub --from <project>` (session) or `crow-signal` plus the final report
   (background run). The report arrives as `crow-core:report` or `crow-core:run-finished`.
-- Default model: Sonnet for `mech` (named files, mechanical edits: cleanup, rename, wiring, a flag, recordings).
-  Opus for `task` when files are not named, the bug has no known cause or a design call is needed. Mission
+- Default model: Sonnet for `build --profile mech` (named files, mechanical edits: cleanup, rename, wiring, a flag, recordings).
+  Opus for plain `build` when files are not named, the bug has no known cause or a design call is needed. Mission
   `build` is Opus, `repair` Sonnet.
 
 ## Reviewer
@@ -116,10 +116,10 @@ what enforces it changes.
 
 ## Check against the sources
 - Routes (hub-routing.md): inline and the start of every unit belong to the chief of staff; supervised session to
-  the builder, reviewer or designer; background run to the builder (`task`, `mech`) or reviewer (`review`);
+  the builder, reviewer or designer; background run to the builder (`build`) or reviewer (`review`);
   mission to the planner (plan, research), designer (design) or reviewer (review).
 - Events (hub-events.md): every `crow-core:<event>` goes to the supervisor; the terminal hub gets them only as
   the fallback.
-- Run kinds: `task` Opus, `mech` Sonnet, `review` Opus, `retro`, `oneshot` and `ritual` Sonnet (hub chores of the
+- Run kinds: `build` Opus (Sonnet with `--profile mech`), `review` Opus, `retro`, `oneshot` and `ritual` Sonnet (hub chores of the
   chief of staff). Mission kinds: plan, research, design, review, review-fix and build on Opus; repair and write
   on Sonnet.

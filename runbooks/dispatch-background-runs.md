@@ -18,8 +18,9 @@ Use when the user wants work done in project repos without opening a session the
    log lines, API output, a zoom crop. A run that starts from evidence does not hunt.
 7. **Batch review rounds.** Collect every decision on the previous result in one AskUserQuestion round, then
    dispatch once. Each new round is a fresh run that re-reads the same context.
-8. **Pick the kind (it picks the model).** `mech` (Sonnet, $8, 60 min) for mechanical edits: cleanup, delete,
-   rename, wiring, a flag, recordings. `task` (Opus, $25) for design and debugging. `review` for read-only review.
+8. **Pick the kind (it picks the model).** `--kind build --profile mech` (Sonnet, $8, 60 min) for mechanical edits: cleanup, delete,
+   rename, wiring, a flag, recordings. `--kind build` (the default; Opus, $25) for design and debugging. `--kind review`
+   for read-only review. The old names `task` and `mech` still work and print the new one.
    `--model` overrides one run. The dispatch line prints the kind and model.
 
 ## Prompt template (write it to the scratchpad, then pass it with --prompt-file)
@@ -30,8 +31,8 @@ Use when the user wants work done in project repos without opening a session the
 - Quality gate: tests or build green before every commit. Commit on the branch the autonomy table allows; push when green.
 - No AI attribution.
 - "Stop and report if something needs a product decision", naming the likely one.
-- The stop-and-report budget is added by dispatch: task and mech prompts get a footer (`crow_lib.run_brief`) that
-  stops the run after the kind's `call_cap` tool calls (task 60, mech 40) without a confirmed cause or a passing step.
+- The stop-and-report budget is added by dispatch: build prompts get a footer (`crow_lib.run_brief`) that
+  stops the run after the kind's `call_cap` tool calls (build 60, its mech profile 40) without a confirmed cause or a passing step.
 - End with: report commits, what is left, open questions.
 
 - **Two runs in one repo:** dispatch refuses a second run in a checkout where one is working. Give the second its own
@@ -47,11 +48,11 @@ Use when the user wants work done in project repos without opening a session the
   from the tick: they run in `<repo>.wt/<mission id>` on branch `mission/<mission id>`, created from main when missing.
 - **Gate before dispatch:** a run can only commit when the repo's gate is green on main. Run it from the hub first;
   a red main stops every run at its first commit.
-- **Tools a step needs:** the kind's allowlist is `RUN_SANDBOX` in `bin/crow_lib.py`. If a step needs a command it lacks
+- **Tools a step needs:** the kind's allowlist is the `run` block of `share/kinds/<kind>.yaml`. If a step needs a command it lacks
   (bench, linter), add the narrowest prefix with the owner's OK before dispatching, not after the run stops.
 
 ## Dispatch
-`crow dispatch <project> "<short label>" --prompt-file <file> [--kind task|mech|review] [--power medium]`
+`crow dispatch <project> "<short label>" --prompt-file <file> [--kind build|review] [--profile mech] [--power medium]`
 This records the run in `<state>/runs.jsonl` so `crow runs` can show its label and commits.
 When relaunching an interrupted run, add `--resumes <run_id>` so the old run is folded into the new one.
 
@@ -109,10 +110,10 @@ When relaunching an interrupted run, add `--resumes <run_id>` so the old run is 
 - Turn the answers into the next dispatch, update the open threads, and start queued work in the freed slots.
 
 ## Headless flags (every launch, `crow_lib.run_flags`)
-- Every `cdx run` from crow (dispatch, review runs, retro, `crow` one-shots) takes its flags from one helper, per run kind (`crow_lib.RUN_KINDS`: task, mech, review, retro, oneshot):
+- Every `cdx run` from crow (dispatch, review runs, retro, `crow` one-shots) takes its flags from one helper, per run kind (`share/kinds/<kind>.yaml`: build, review, retro, oneshot, ritual):
   exact model id (`--model claude-opus-5-6`, never an alias), effort fixed at launch (`--power`), `--budget` USD (Claude only; cdx stops the run with `budget_exceeded`, exit 125) and `--timeout-seconds`.
   Every run also carries `--failover` (a usage-limit stop moves to another allowed account) and retro runs `--kind retro`. `cdx run` has no `--fallback-model` flag: set it per account with `cdx set <account> --fallback-model MODEL`.
-  Override per kind with `CROW_<KIND>_BUDGET` and `CROW_<KIND>_TIMEOUT_MIN`, or for one run with `crow-runs dispatch ... --budget USD` (no default cap beyond the kind's budget). `crow-runs dispatch ... --dry-run` prints the full command and env.
+  Override per kind with `CROW_<KIND>_BUDGET`, `CROW_<KIND>_TIMEOUT_MIN` and `CROW_<KIND>_CALL_CAP` (build also reads the older `CROW_TASK_*`; the mech profile reads `CROW_MECH_*` only), or for one run with `crow-runs dispatch ... --budget USD` (no default cap beyond the kind's budget). `crow-runs dispatch ... --dry-run` prints the full command and env.
 - Env: `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` (no phantom background results) and `ENABLE_CLAUDEAI_MCP_SERVERS=false` (no claude.ai connectors).
 - Watchdog: the run's notifier kills a Claude run whose transcript (and subagent transcripts) has not moved for `CROW_STUCK_MIN` minutes (20) and marks it stuck (`<state>/runs-stuck.json`).
 - Claude runs also carry `--extra-args "--strict-mcp-config --settings <state>/run-sandbox/<kind>.json"` (see Run sandbox): a repo's own `.mcp.json` servers do not load.
@@ -130,20 +131,23 @@ One file lists the risky actions: `share/risky-actions.json` (item_448). `bin/cr
 
 Risky: push, merge, MR/PR create or comment, forge API writes, HTTP clients (curl, wget, httpie), mail and Teams sends, Jira and Confluence writes, any other MCP write, cloud and infra changes (terraform/tofu/terragrunt apply or destroy, kubectl writes, aws, gcloud, az, pulumi, helm), destructive git (reset --hard, clean -f, branch -D, stash drop), `rm` outside the run's worktree and writes outside its roots. Cloud CLIs are denied whole: a command does not say whether it targets dev or a shared environment.
 
-**Free kinds (task, mech, retro, oneshot on Claude, not isolated):** `crow dispatch` starts them with `--permission full` (bypass mode). Everything off the list is allowed. Two layers refuse the list: `permissions.deny` (prefix rules from `deny_prefixes` and `deny_tools`, each Bash prefix also as `rtk <prefix>`) and the `crow-run-guard` PreToolUse hook, which matches the regexes, MCP writes, `rm` outside the worktree and its write folders, and file writes outside the worktree, write folders, hub and vault crow folder. A continued run keeps its parent's permission. If the guard cannot read the list it denies every tool but Read, Grep and Glob.
+**Free kinds (build, retro, oneshot on Claude, not isolated):** `crow dispatch` starts them with `--permission full` (bypass mode). Everything off the list is allowed. Two layers refuse the list: `permissions.deny` (prefix rules from `deny_prefixes` and `deny_tools`, each Bash prefix also as `rtk <prefix>`) and the `crow-run-guard` PreToolUse hook, which matches the regexes, MCP writes, `rm` outside the worktree and its write folders, and file writes outside the worktree, write folders, hub and vault crow folder. A continued run keeps its parent's permission. If the guard cannot read the list it denies every tool but Read, Grep and Glob.
 
 **Allowlist kinds:** review and ritual stay read-only with their allowlist, and so do isolated runs and Codex runs. `crow-retro`, `crow-ritual` and `crow-toolwatch` still launch with the account permission (`crow-accounts permission`), so their runs keep the allowlist below.
 
 **Supervisor:** crow-core starts it in bypass mode with the same deny rules; a missing list stops it from starting. `crow-supervisor-guard` denies the whole list and what the butler would ask the owner, and keeps writes in the hub notes and each project's `logics/`. A Go change here needs a core restart.
 
-Config lives in `bin/crow_lib.py` next to `RUN_KINDS`: `RUN_SANDBOX` (per kind), `RUN_DENY` (every kind, loaded from the shared list), `FREE_KINDS`, `CREDENTIAL_ENV`, `RUN_KEEP_ENV`, `MCP_SERVERS`.
+Tools, Bash prefixes, MCP names, model, effort, budget and caps live in `share/kinds/<kind>.yaml` (`local/kinds/` overrides). A named Bash group is in `share/kind-groups.yaml`. A `profiles` entry changes model, effort, budget, time or call cap for dispatched runs: `dispatch` applies when no profile is named, `mech` with `--profile mech`. A kind with `scopes: []` (retro, oneshot, ritual) is never a mission.
+
+The rest is in `bin/crow_lib.py`: `DISPATCH_KINDS`, `KIND_ALIASES` (old names), `RUN_DENY` (every kind, loaded from the shared list), `FREE_KINDS`, `CREDENTIAL_ENV`, `RUN_KEEP_ENV`, `MCP_SERVERS`.
 
 | Kind | Tools | Bash prefixes (each also as `rtk <prefix>`) | MCP |
 |---|---|---|---|
 | review | Read, Grep, Glob, TodoWrite | git read (status, log, diff, show, branch, rev-parse, ls-files, blame, merge-base, remote -v), shell read (ls, cat, head, tail, wc, grep, rg, sort, uniq, cut, jq, pwd, echo, date, diff), git fetch, gh pr view/diff/checks, glab mr view/diff, logics-manager | none |
-| task | review's file tools + Edit, Write, NotebookEdit | git read, shell read, git add/commit/switch/checkout/restore/stash/rebase/mv/rm, mkdir, touch, cp, mv, pytest, go test/build/vet, gofmt, make, npm test/run, logics-manager, `node scripts/`, `node tools/nest/scripts/`, `python3 scripts/`, `bin/crow-compare`, git config user.email | none |
+| build | review's file tools + Edit, Write, NotebookEdit | git read, shell read, git add/commit/switch/checkout/restore/stash/rebase/mv/rm, mkdir, touch, cp, mv, pytest, go test/build/vet, gofmt, make, npm test/run, logics-manager, `node scripts/`, `node tools/nest/scripts/`, `python3 scripts/`, `bin/crow-compare`, git config user.email | none |
 | retro | Read, Grep, Glob, Edit, Write, TodoWrite, Skill | shell read, bin/crow-log, bin/crow-note, bin/crow-state, bin/crow-digest, git status/diff/add/check-ignore | none |
 | oneshot | Read, Grep, Glob, Edit, Write, TodoWrite, Skill | shell read, git read, git fetch, bin/crow-log, bin/crow-note, bin/crow-state (brief, daily, weekly skills add their own `allowed-tools`) | none |
+| ritual | Read, Grep, Glob, TodoWrite, Skill | shell read, git read, git fetch, logics-manager status, forge read, the hub's read scripts (`hub_read`) | none |
 
 `rtk` twins use the name the RTK hook rewrites to: `cat` and `head` become `rtk read`, `rg` becomes `rtk grep` on rtk 0.x and `rtk rg` on 1.x; both are allowed (`_RTK_ALIAS`). The hook never auto-allows a command (`rtk rewrite` exits 3, "ask", or 1, passthrough), so the allowlist decides.
 
@@ -160,15 +164,15 @@ Denied for every kind (a deny beats any allow, hook or bypass mode): the `deny_p
 
 ### Widen an allowlist
 1. A run shows `denied Bash: <command>` in `crow runs`. Decide that the kind really needs it.
-2. Add the prefix to `RUN_SANDBOX[kind]["bash"]` (or the tool to `"tools"`), never to every kind at once. Keep risky-list items out. A free kind needs no allowlist change: a denial there comes from the risky list, which stays as it is unless the owner says otherwise.
-3. An MCP server: add its `.mcp.json` entry to `MCP_SERVERS` and its name to the kind's `"mcp"`.
+2. Add the prefix to `run.bash` in the kind file (or the tool to `run.tools`) and to `tests/fixtures/kind_runs.json`, never to every kind at once. Keep risky-list items out. A free kind needs no allowlist change: a denial there comes from the risky list, which stays as it is unless the owner says otherwise.
+3. An MCP server: add its `.mcp.json` entry to `MCP_SERVERS` and its name to the kind's `run.mcp`.
 4. A credential a kind needs: add the variable name to `RUN_KEEP_ENV[kind]` only after the owner approves it.
-5. Run `python3 -m pytest tests/test_crow_run_sandbox.py`, then rerun the probe for that kind from a scratch folder.
+5. Run `python3 -m pytest tests/test_crow_run_sandbox.py tests/test_kinds.py`, then rerun the probe for that kind from a scratch folder.
 
 ## Isolated runs: OS boundary (`--isolate`, item_100)
 `crow dispatch <project> <label> --isolate --cwd <path>.wt/<name> --prompt-file F` starts `cdx run --isolate-workspace`. The run sits in bwrap: volatile home, read-only toolchains, the worktree read-write (read-only for kind review), read-only private git with no config, remotes or hooks, an env allowlist, and pasta + nftables egress (public internet, no private, CGNAT or loopback range).
 
-- **Kinds:** `RUN_KINDS[kind]["isolate"]`: task and mech `rw`, review `ro` (dispatch forces `--permission review`). retro and oneshot read host data and are refused.
+- **Kinds:** `run.isolate` in the kind file: build `rw`, review `ro` (dispatch forces `--permission review`). retro and oneshot read host data and are refused.
 - **Refusals, never a fallback:** `--continue-run` of an unisolated run, no `--cwd` or a cwd that is not a linked worktree, a missing bwrap/pasta/nft/python3 (`sudo pacman -S passt nftables`), a Claude profile with no setup token.
 - **Continuation:** since cdx 0.26.10 `--continue-run` of an isolated run resumes inside the parent's boundary (same worktree, network and permission). `crow-runs dispatch --continue-run` of an isolated parent isolates itself and pins the parent's account and permission; a review continuation stays read-only.
 - **Host env:** cdx allowlists toolchains under `Path.home()`, so dispatch hands cdx the real HOME (and `CDX_HOME`). In a crow session HOME is the cdx profile home, which holds no claude binary ("Executable is outside the permitted toolchains"). The kind's settings file goes to `<worktree>/.crow-run/run-sandbox/` (`crow_lib.isolated_state_dir`, in `info/exclude`): the sandbox mounts only the worktree.
