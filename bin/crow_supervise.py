@@ -522,6 +522,7 @@ def done(child_id, state=None, home=None, run=subprocess.run, threads=None, proc
             else:
                 cc._set(e, "done", f"filed in Open Threads ({now_iso()})", live=False)
             e["filed"] = line
+            e.pop("notice", None)  # the supervisor just handled it: no idle event for a filed child
     return 0, {"child": child_id, "filed": True, "line": line, "tree": st}
 
 

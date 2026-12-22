@@ -29,6 +29,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import crow_lib
+import crow_term
 
 SCHEMA = 1
 KEEP_DAYS = 7
@@ -221,13 +222,15 @@ def _refresh_session(entry, proc, env):
     if rec.get("cwd") and not entry.get("cwd"):
         entry["cwd"] = rec["cwd"]
     state = SESSION_STATES.get(rec.get("state"), "working")
+    if state == "waiting" and rec.get("reason") == "idle_prompt":
+        state = "idle"  # cdx renames done to waiting after a minute at the prompt: the same state (item_530)
     if state == "limit" and rec.get("reset_at"):
         entry["reset_at"] = crow_lib.cdx_reset_epoch(rec.get("reset_at"))
     why = f": {rec['reason']}" if rec.get("reason") else ""
     return _set(entry, state, f"{state}{why} at {rec.get('updated_at') or now_iso()}")
 
 
-# Child states the supervisor acts on (item_414): each transition lands in child-events.jsonl,
+# Child states the supervisor acts on (item_414): a real transition lands in child-events.jsonl,
 # which crow-core's hub feed reads like sweep findings.
 EVENT_STATES = ("waiting", "failed", "limit", "idle")
 
@@ -236,16 +239,78 @@ def events_path(state=None):
     return state_dir(state) / "child-events.jsonl"
 
 
-def emit_event(entry, state=None):
-    """Append one child event line {key, project, text, at} for the hub feed."""
-    line = {"key": f"{entry['id']}:{entry.get('state')}:{entry.get('updated_at')}",
+def emit_event(entry, state=None, what=None):
+    """Append one child event line for the hub feed, keyed on the child and its state only (item_530).
+    account names the session the event describes: the feed never sends the event there."""
+    line = {"key": f"{entry['id']}:{entry.get('state')}",
             "project": entry.get("project") or "",
-            "text": f"child {entry['id']} {entry.get('last_event')}; task: {entry.get('task') or '-'}",
+            "text": f"child {entry['id']} {what or entry.get('last_event')}; task: {entry.get('task') or '-'}",
             "child": entry["id"], "state": entry.get("state"), "at": now_iso()}
+    if entry.get("launch_pid") and entry.get("account"):
+        line["account"] = entry["account"]
     p = events_path(state)
     p.parent.mkdir(parents=True, exist_ok=True)
     with open(p, "a") as fh:
         fh.write(json.dumps(line) + "\n")
+
+
+# A state that flips back and forth (item_530): the wait after the 1st, 2nd and every later notice of
+# that state. The count starts over once the state stayed away for NOTICE_RESET.
+NOTICE_STEPS = (timedelta(minutes=10), timedelta(minutes=30), timedelta(hours=1))
+NOTICE_RESET = timedelta(hours=2)
+
+
+def owner_in(pid, proc="/proc"):
+    """True when the owner has the session open: a tmux client is attached, or it runs in its own
+    terminal window outside tmux (the rule of crow-runs `attached`, item_494)."""
+    panes = crow_term.tmux_sessions_by_pid()
+    name = crow_term.tmux_session_for(pid, panes, proc)
+    return name is None or name in crow_term.tmux_attached()
+
+
+def asks_owner(entry, state=None):
+    """True when the session has an open `crow ask`: it waits on the owner's answer."""
+    for p in (state_dir(state) / "asks").glob("*/ask.json"):
+        try:
+            ask = json.loads(p.read_text())
+        except (OSError, ValueError):
+            continue
+        if not isinstance(ask, dict) or ask.get("state") != "open":
+            continue
+        who = ask.get("session") or {}
+        if who.get("pid") == entry.get("launch_pid") and who.get("account") == entry.get("account"):
+            return True
+    return False
+
+
+def notify(entry, changed, state=None, proc="/proc", now=None):
+    """Send the event of a state change once, when it is due. True when one went out.
+
+    The change is kept on the entry (`notice`) while the state backs off, the owner is in the session or
+    its own ask is open. It goes out later if the state still holds, and is dropped once the state changes."""
+    now = now or datetime.now(UTC)
+    st = entry.get("state")
+    if changed:
+        entry.pop("notice", None)
+        if st in EVENT_STATES:
+            entry["notice"] = {"state": st, "what": entry.get("last_event")}
+    due = entry.get("notice")
+    if not due or due.get("state") != st:
+        entry.pop("notice", None)
+        return False
+    past = entry.get("notices", {}).get(st) or {}
+    last, n = _parse(past.get("at")), past.get("n", 0)
+    if last and now - last < NOTICE_STEPS[min(n, len(NOTICE_STEPS)) - 1]:
+        return False
+    if st in ("waiting", "idle") and entry.get("launch_pid") and (
+            owner_in(entry["launch_pid"], proc) or asks_owner(entry, state)):
+        return False
+    if last and now - last >= NOTICE_RESET:
+        n = 0
+    entry.setdefault("notices", {})[st] = {"at": now.isoformat(timespec="seconds"), "n": n + 1}
+    del entry["notice"]
+    emit_event(entry, state, due.get("what"))
+    return True
 
 
 def refresh(state=None, proc="/proc", env=None):
@@ -261,8 +326,8 @@ def refresh(state=None, proc="/proc", env=None):
                 continue
             if c.get("kind") == "run" and rows is not None:
                 _refresh_run(c, rows, stopped)
-            elif c.get("kind") == "session" and _refresh_session(c, proc, env) and c.get("state") in EVENT_STATES:
-                emit_event(c, state)
+            elif c.get("kind") == "session":
+                notify(c, _refresh_session(c, proc, env), state, proc)
         for cid in [k for k, c in kids.items() if not c.get("live") and (_parse(c.get("updated_at")) or cutoff) < cutoff]:
             del kids[cid]
         out = json.loads(json.dumps(doc))
