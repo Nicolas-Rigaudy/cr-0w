@@ -3,11 +3,14 @@ package api
 import (
 	"encoding/json"
 	"net/http"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"crow-core/internal/queue"
+	"crow-core/internal/queuelog"
 )
 
 // The queue (item_525): add with its expected start, list in start order, cancel.
@@ -92,5 +95,31 @@ func TestQueueDismissDaily(t *testing.T) {
 	}
 	if l := logLines(t, log); len(l) != 1 || l[0].Action != "queue_dismiss" {
 		t.Errorf("log %+v", l)
+	}
+}
+
+// The report of a window (item_532): figures from the log, and the mark of an opened report.
+func TestQueueReportAPI(t *testing.T) {
+	s, _, _ := liveServer(t, nil)
+	s.o.StateDir = t.TempDir()
+	now := s.o.Now()
+	st, cost := queuelog.NewStore(s.o.StateDir, ""), 2.0
+	ts := now.Add(-time.Hour).Format(time.RFC3339)
+	if _, err := st.Collect(queuelog.Inputs{Runs: []queuelog.Run{{ID: "r", Project: "demo", Kind: "build", Started: ts, Ended: ts, Status: "done", CostUSD: &cost}}}, now); err != nil {
+		t.Fatal(err)
+	}
+	w := do(t, s, call{path: "/api/queue/report?since=2h"})
+	var f queuelog.Figures
+	if err := json.Unmarshal(w.Body.Bytes(), &f); err != nil || w.Code != 200 || len(f.Projects) != 1 || len(f.Kinds) != 1 || f.Kinds[0].CostUSD != 2 {
+		t.Fatalf("report %d %s", w.Code, w.Body)
+	}
+	if w := do(t, s, call{path: "/api/queue/report?since=soon"}); w.Code != 400 {
+		t.Errorf("bad since: %d", w.Code)
+	}
+	if w := do(t, s, post("/api/queue/report/opened", `{"until":"`+ts+`"}`)); w.Code != 200 {
+		t.Errorf("opened: %d %s", w.Code, w.Body)
+	}
+	if b, err := os.ReadFile(st.State); err != nil || !strings.Contains(string(b), "opened") {
+		t.Errorf("state: %s %v", b, err)
 	}
 }

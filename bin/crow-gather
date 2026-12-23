@@ -212,9 +212,8 @@ def afk(state):
     """Last AFK run: its summary when it started since yesterday, else only the log tail."""
     root = state / "afk"
     summaries = sorted(root.glob("summary-*.json"))
-    reports = sorted(root.glob("report-*.html"))
     out = {"log_tail": cap("\n".join((read(root / "log.md", 200000) or "").splitlines()[-10:]), 3000) or None,
-           "latest_report": str(reports[-1]) if reports else None, "summary": None}
+           "summary": None}
     if summaries:
         try:
             data = json.loads(summaries[-1].read_text())

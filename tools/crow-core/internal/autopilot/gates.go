@@ -18,6 +18,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -115,6 +116,25 @@ func (s Store) loadParked() (map[string]*parked, error) {
 	if err := json.Unmarshal(b, &out); err != nil {
 		return nil, fmt.Errorf("%s: %w", s.parkedFile(), err)
 	}
+	return out, nil
+}
+
+// Asked is one item that waits for the owner's answer in the Inbox.
+type Asked struct{ Project, Ref, Title, Gate, Ask, At string }
+
+// Asked lists the items with an open ask, in a fixed order.
+func (s Store) Asked() ([]Asked, error) {
+	ps, err := s.loadParked()
+	if err != nil {
+		return nil, err
+	}
+	var out []Asked
+	for _, p := range ps {
+		if p.State == stAsked {
+			out = append(out, Asked{p.Project, p.Ref, p.Title, p.Gate, p.Ask, p.Asked})
+		}
+	}
+	slices.SortFunc(out, func(a, b Asked) int { return strings.Compare(key(a.Project, a.Ref), key(b.Project, b.Ref)) })
 	return out, nil
 }
 

@@ -4,7 +4,7 @@ package mission
 //
 // An AFK run leaves the decisions it paused on in local/state/afk/summary-<date>.json
 // (projects[].decisions[{q, context, recommend, doc, options[{label, note, images}]}]), the
-// shape bin/crow-afk-page shows. Each decision of the latest summary is an inbox row of type choice
+// shape skills/afk/SKILL.md describes. Each decision of the latest summary is an inbox row of type choice
 // (id afk:<date>:<project>:<n>). Answering or hiding one appends a line to
 // decisions-<date>.md, the file the afk skill reads; that line keeps the row closed after a
 // restart. The line is matched by project and question, not by <n>: <n> is the place in the
@@ -309,7 +309,7 @@ func (d AfkDecision) InboxQuestion() contract.Question {
 	return q
 }
 
-// recommended is the option number recommend names, as crow-afk-page matches it: the label
+// recommended is the option number recommend names: the label
 // starts with, or holds, the recommend text. 0 when none matches.
 func (d AfkDecision) recommended() int {
 	rec := strings.ToLower(strings.TrimSpace(d.Recommend))

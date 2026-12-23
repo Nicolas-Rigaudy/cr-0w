@@ -39,6 +39,26 @@ var accountName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}$`)
 // so a live session on the account is no block (allow).
 var butlerPickArgs = []string{"pick", "--on-busy", "allow", "--provider", "claude"}
 
+// claudePaths are the claude binary and the folder of the cdx profiles.
+func claudePaths() (claude, profiles string, err error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", "", err
+	}
+	if claude = os.Getenv("CROW_CLAUDE"); claude == "" {
+		if claude, err = exec.LookPath("claude"); err != nil {
+			claude = filepath.Join(home, ".local", "bin", "claude")
+		}
+	}
+	if _, err := os.Stat(claude); err != nil {
+		return "", "", fmt.Errorf("claude not found (set CROW_CLAUDE): %w", err)
+	}
+	if profiles = os.Getenv("CROW_CDX_PROFILES"); profiles == "" {
+		profiles = filepath.Join(home, ".cdx", "profiles")
+	}
+	return claude, profiles, nil
+}
+
 // butlerManager builds the manager, or nil (logged) when claude or the cdx profiles are
 // missing: the rest of the core serves without the butler.
 func butlerManager(cfg config.Config, actionLog string) (*butler.Manager, error) {
@@ -46,20 +66,9 @@ func butlerManager(cfg config.Config, actionLog string) (*butler.Manager, error)
 	if err != nil {
 		return nil, err
 	}
-	claude := os.Getenv("CROW_CLAUDE")
-	if claude == "" {
-		if p, err := exec.LookPath("claude"); err == nil {
-			claude = p
-		} else {
-			claude = filepath.Join(home, ".local", "bin", "claude")
-		}
-	}
-	if _, err := os.Stat(claude); err != nil {
-		return nil, fmt.Errorf("claude not found (set CROW_CLAUDE): %w", err)
-	}
-	profiles := os.Getenv("CROW_CDX_PROFILES")
-	if profiles == "" {
-		profiles = filepath.Join(home, ".cdx", "profiles")
+	claude, profiles, err := claudePaths()
+	if err != nil {
+		return nil, err
 	}
 	self, err := os.Executable()
 	if err != nil {

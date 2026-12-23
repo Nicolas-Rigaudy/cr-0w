@@ -40,7 +40,7 @@ Record the answers in `local/state/afk/decisions-<today>.md`.
 Show the owner the queue as a short table (job, account, expected result, stops when) plus the WARNs left. On "go":
 - start `bin/crow-keep-awake` as a background command and check it prints `awake for`;
 - append the start line to `log.md`;
-- orchestrate per `runbooks/afk-runs.md`, rebuilding the morning page after every finished run.
+- orchestrate per `runbooks/afk-runs.md`. Core writes the report (a "Queue report" note) from its log.
 
 Write each decision in the summary (`decisions[]`) to be answered from the Nest Inbox alone, without opening a report:
 - `q`: the full question. Each question of a project has its own wording. Keep the wording once written: core finds an answer by project and wording, and a reworded question comes back as open.

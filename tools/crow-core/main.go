@@ -50,6 +50,8 @@ const usage = `usage: crow-core <command>
                     (CDX_SESSION_NAME, CDX_AGENT_PID) gets the answer as the owner's words
   ask wait <id> [--timeout S] [--json]  block until answered, print the answer as JSON
   ask show|cancel <id> [--json]         ask list [--all] [--json]
+  queue-report [--since 24h|T] [--until T] [--json]
+                        what the queue did in a window, from its log
   autopilot [list|on P|off P]
                     per-project autopilot (off by default): serve starts the next Ready item of a
                     project with autopilot on when a background slot is free, in its own worktree
@@ -125,6 +127,9 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	}
 	if cmd == "autopilot" {
 		return autopilotCmd(cfg.Home, cfg.Engine, mission.Env{AsksDir: cfg.Asks, Now: time.Now}, rest, stdout)
+	}
+	if cmd == "queue-report" {
+		return queueReportCmd(cfg, autopilotDeps(cfg.Home, cfg.Engine, mission.Env{AsksDir: cfg.Asks, Now: time.Now}, nil), rest, stdout)
 	}
 	if cmd == "land" {
 		return landCmd(cfg.Home, registryProjects(cfg.Engine), rest, stdout)

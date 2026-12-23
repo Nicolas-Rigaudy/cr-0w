@@ -7,7 +7,7 @@
 > Related task: (none yet)
 > Drivers: a second user installs only what fits; a folder without git is a valid project; the owner's setup keeps working unchanged; one switch per brick; Nest and deck show nothing for a brick that is off.
 > Reminder: Update status, linked refs, decision rationale, consequences, and follow-up work when you edit this doc.
-> Indicators reviewed: 2026-11-19 15:20:34
+> Indicators reviewed: 2026-12-23 23:16:10
 
 # Overview
 Crow is one always-on core plus optional bricks. One manifest, `crow.yaml` at the CROW_HOME root (`local/crow.yaml` in a checkout), turns bricks on and holds their config. Each brick ships an engine-side module manifest that lists what it owns. Projects are `repo` or `folder`. crow-core is the back brick with a versioned contract; Nest and the deck are front bricks that hide what is off.
@@ -70,7 +70,7 @@ Source of truth: the engine module manifests `modules/<brick>.yaml` (bricks.tsv 
 | vault | 5 | crow-notes, crow-vault-migrate | eod | vault-capture, vault-sync-new-device | | | |
 | mail | 5 | crow-today | | graph-today | | routes today done and snooze; section today | |
 | team | 3 | crow-checks, crow_checks.py | | | | section checks | |
-| afk | 7 | crow-afk-page, crow-afk-preflight, crow-night-page, crow-night-preflight | afk, night | afk-runs | | | |
+| afk | 7 | crow-afk-preflight, crow-night-preflight | afk, night | afk-runs | | | |
 | retro | 8 | crow-cost-audit, crow-digest, crow-retro, crow-toolwatch | retro | cost-audit, session-retros, tool-update-watch | | | |
 | design | 12 | ansi-shot, crow-compare, crow-crop, crow-design-notes, crow-skills-ext | skills/ext.list | design-canvas, design-references-in-items, design-sessions, headless-webgl-render, visual-concepts | crow-design-notes hook | | |
 | releases | 5 | crow-changelog, crow-release-propose, crow-releases | | readme-showcase, releases | | | |

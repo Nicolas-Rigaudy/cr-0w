@@ -17,6 +17,8 @@ func (s *Server) routeEntries(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/queue", s.queueCancel)
 	mux.HandleFunc("POST /api/queue/retry", s.queueRetry)
 	mux.HandleFunc("POST /api/queue/dismiss", s.queueDismiss)
+	mux.HandleFunc("GET /api/queue/report", s.queueReport)
+	mux.HandleFunc("POST /api/queue/report/opened", s.queueReportOpened)
 }
 
 // QueueList is GET /api/queue: the AFK window and the entries in start order.

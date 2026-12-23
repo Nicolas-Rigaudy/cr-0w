@@ -29,13 +29,14 @@ type ReportDirs struct {
 	Rollups string `json:"rollups"`
 	Retros  string `json:"retros"`
 	Rituals string `json:"rituals"`
+	Queue   string `json:"queue"`
 	Vault   string `json:"-"`
 }
 
 // Report is one settled output.
 type Report struct {
 	ID      string `json:"id"`
-	Kind    string `json:"kind"` // afk | weekly | retro | brief | daily | mgmt-weekly
+	Kind    string `json:"kind"` // afk | queue | weekly | retro | brief | daily | mgmt-weekly
 	Title   string `json:"title"`
 	At      string `json:"at"`
 	Summary string `json:"summary,omitempty"`
@@ -65,7 +66,7 @@ func BuildReports(d ReportDirs) (Reports, error) {
 	}
 	out.Held = held
 	out.Items = append(out.Items, afk...)
-	for _, k := range []struct{ kind, dir string }{{"weekly", d.Rollups}, {"retro", d.Retros}, {"ritual", d.Rituals}} {
+	for _, k := range []struct{ kind, dir string }{{"weekly", d.Rollups}, {"retro", d.Retros}, {"ritual", d.Rituals}, {"queue", d.Queue}} {
 		rs, err := noteReports(k.kind, k.dir, d.Vault)
 		if err != nil {
 			return out, err

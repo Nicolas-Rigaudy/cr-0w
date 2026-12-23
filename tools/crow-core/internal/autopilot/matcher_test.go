@@ -255,6 +255,9 @@ func TestARefusedStartTriesTheNextItemAndCostsNoShare(t *testing.T) {
 	if strings.Join(y.starts, ",") != "item_p1" || len(rep.Skipped) != 1 {
 		t.Fatalf("started %v skipped %v", y.starts, rep.Skipped)
 	}
+	if !slices.ContainsFunc(rep.Waits, func(w Wait) bool { return w.Ref == "item_p0" && w.Why == "start refused: no_room" }) {
+		t.Fatalf("waits %+v", rep.Waits) // the queue log makes its skip row from it (item_532)
+	}
 	tries := 0
 	y.now = y.now.Add(time.Hour)
 	y.d.Dispatch = func(Item, string, string, string) (Result, error) { tries++; return Result{}, errors.New("down") }

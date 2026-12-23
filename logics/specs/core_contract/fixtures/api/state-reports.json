@@ -1,6 +1,6 @@
 {
   "section": "reports",
-  "version": "a78ee2855f483fd3",
+  "version": "9e74df63daec7a5b",
   "updated_at": "2026-11-10T09:00:00Z",
   "data": {
     "items": [
@@ -29,7 +29,8 @@
       "afk": "/crow/local/state/afk",
       "rollups": "/vault/CR-0W/Rollups",
       "retros": "/vault/CR-0W/Retros",
-      "rituals": "/vault/CR-0W/Rituals"
+      "rituals": "/vault/CR-0W/Rituals",
+      "queue": ""
     }
   }
 }

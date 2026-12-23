@@ -484,6 +484,7 @@ func (t *tick) start(it Item) (bool, error) {
 	}
 	res, err := t.d.Dispatch(it, label(it.Ref, round), prompt(t.d.Home, it, wt)+more, wt)
 	if err != nil {
+		t.waits[k] = Wait{Project: it.Project, Ref: it.Ref, Title: it.Title, Why: "start refused: " + err.Error()}
 		t.skip("%s: %v", it.Ref, err)
 		if gated {
 			restore()

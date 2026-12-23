@@ -69,6 +69,13 @@
 - Each route refreshes the section it checks first. A failed refresh is a stale view: 409, nothing runs. Accounts with policy `never` are 400.
 - Replies: 200 done, 409 refused (script code 1), 502 failed (code 2), 503 no script runner. Every POST needs the `X-Crow: 1` header (curl tests too). Every run appends one line to `local/state/actions.jsonl` with `actor: owner`, `surface: nest`.
 
+## Queue log and report (item_532)
+- After each start pass, core adds the missing rows to `local/state/queue/log.jsonl`: `start`, `end`, `skip`, `park`, `land`, each with its source (`now`, `next`, `tonight`, `daily`, `manual`, `land`, `mission`, `autopilot` or the item's own source) and cost. Rows are derived from the run ledger, the dispatch section, `landings.jsonl`, `parked.json`, `waits.json` and the queue entries (`queuelog_cmd.go`), so a run started by hand has one too. An item gets a new skip row only when its reason changes.
+- One report goes out per trigger (`internal/queuelog/report.go`): `return` (an owner action in Nest after 2 hours without one, covers the time since the last opened report), `stop` (no queue run left for 10 minutes), `needs` (new items wait for the owner), and `landed` (work landed, at most every 4 hours). It is a "Queue reports" note in the vault crow folder, a row of kind `queue` in the `reports` section, and one Butler line. One Sonnet call writes the two lines on top; when it fails, code writes them.
+- `GET /api/queue/report?since=24h|<time>&until=<time>`: the figures of any window. `projects` feeds the Work strip, `kinds` the weekly kind table (runs, done, failed, cost, mean per project and kind). `POST /api/queue/report/opened` (body `{until}`) records that the owner opened the report that ends there.
+- `crow-core queue-report [--since 24h|<time>] [--until <time>] [--json]` prints the same with tokens, quota and next starts.
+- The first pass after the install only logs the past 7 days. It sends nothing.
+
 ## Butler messages and Stop
 - An owner message never waits for the running turn (`internal/butler/steer.go`). During an owner turn it goes to claude's stdin at once, with a `background_tasks` control request: the command claude waits on goes on in the background, and claude reads the message there. During a core turn it cuts the turn, which runs again after the answer.
 - Stop: the button in the chat, Escape in the message box, `/stop`, or `POST /api/butler/<conv>/interrupt`. A process that has not stopped after 10 s (`CutWait`) is ended; its session resumes on the next message.

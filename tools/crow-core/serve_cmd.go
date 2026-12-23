@@ -196,7 +196,7 @@ func serve(env mission.Env, cfg config.Config, stdout io.Writer) error {
 	}
 	loops := newLoopWatchRun(cfg.Home, srv.SessionName, loopNotice(note, log.Printf), log.Printf)
 	watch := newProgressRun(cfg.Home, env, srv.DispatchRows, ownerNotice(note, log.Printf), log.Printf)
-	startTicker(bg, srv, env, cfg.Home, cfg.Engine, feed, cfg.AskCompact, loops, watch)
+	startTicker(bg, srv, env, cfg, feed, note, loops, watch)
 	errc := make(chan error, 2)
 	for i, l := range []net.Listener{tcp, sock} {
 		go func(s *http.Server, l net.Listener) { errc <- s.Serve(l) }(servers[i], l)
@@ -228,7 +228,8 @@ func serve(env mission.Env, cfg config.Config, stdout io.Writer) error {
 // startTicker runs the mission tick every CROW_TICK_INTERVAL (default 2 min, 0 off)
 // until ctx ends. A pass that started or finished runs refreshes the dispatch section.
 // Every pass then appends live lane state changes to the ops state log.
-func startTicker(ctx context.Context, srv *api.Server, env mission.Env, home, engine string, feed func() error, compact config.AskCompact, loops *loopWatchRun, watch *progressRun) {
+func startTicker(ctx context.Context, srv *api.Server, env mission.Env, cfg config.Config, feed func() error, note func(string) error, loops *loopWatchRun, watch *progressRun) {
+	home, engine := cfg.Home, cfg.Engine
 	every, err := tickInterval(os.Getenv)
 	if err != nil {
 		log.Printf("tick: %v; using %s", err, every)
@@ -250,13 +251,15 @@ func startTicker(ctx context.Context, srv *api.Server, env mission.Env, home, en
 	srv.SetLand(land.NewStore(home), ld) // Land on main from Desk (item_499)
 	lands.taps = srv.DrainTaps
 	planned := newQueueRun(home, engine, log.Printf)
-	asks := newAskCompactRun(compact, srv.CompactAsks, log.Printf)
+	asks := newAskCompactRun(cfg.AskCompact, srv.CompactAsks, log.Printf)
 	runAsks := &runAskRun{locked: srv.Locked, launch: launchAskRun(engine), record: recordAskAnswer(srv.RegistryProjects, srv.FinishedRuns),
 		runs: srv.FinishedRuns, logf: log.Printf}
+	qlog := newQueueLogRun(cfg, srv.DispatchRows, autopilotDeps(home, engine, env, srv.DispatchSlots), note, log.Printf)
 	flow := &startFlow{steps: []func() <-chan struct{}{ // in this order, so a manual entry takes a free place before an auto one (item_525)
 		planned.kick, // due queue entries start (item_454)
 		drain.kick,   // queued launches start once their account has room (item_413)
 		pilot.kick,   // autopilot fills free slots from Ready items (item_445)
+		qlog.kick,    // each decision gets its log row, and a due report goes out (item_532)
 	}}
 	events := newKickWatch(home, env, srv.RegistryProjects, srv.AccountResets, onKick(flow.kick, lands.kick, func() { resume.kick() }, log.Printf))
 	t := &ticker{
@@ -403,6 +406,7 @@ func reportsFetch(cfg config.Config) api.Fetch {
 			Rollups: config.NotePath(cfg, "rollups"),
 			Retros:  config.NotePath(cfg, "retros"),
 			Rituals: config.NotePath(cfg, "rituals"),
+			Queue:   config.NotePath(cfg, "queue"),
 			Vault:   vault,
 		})
 	}

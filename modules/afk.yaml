@@ -1,9 +1,9 @@
 # Module manifest of the afk brick (adr_002).
 name: afk
-summary: "AFK and night runs: page, preflight, keep-awake, afk and night skills."
+summary: "AFK and night runs: preflight, keep-awake, afk and night skills."
 default: true
 requires: []
-scripts: [crow-afk-page, crow-afk-preflight, crow-keep-awake, crow-night-page, crow-night-preflight]
+scripts: [crow-afk-preflight, crow-keep-awake, crow-night-preflight]
 skills: []
 hub_skills: [afk, night]
 skill_lists: []
@@ -20,6 +20,8 @@ core_routes:
   - DELETE /api/queue
   - POST /api/queue/retry
   - POST /api/queue/dismiss
+  - GET /api/queue/report
+  - POST /api/queue/report/opened
   - GET /api/decisions/{id}
   - POST /api/decisions/{id}/answer
 apps: []
