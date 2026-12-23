@@ -19,11 +19,12 @@
 # limits: values shared by every account (crow_limits.py). Shown below with their defaults.
 #   owner_reserve_pct: part of the 5h window auto runs leave free on an account with a live session.
 #   auto_share_pct: part of the week auto runs may use, spread over the active days left before the reset.
+#   low_only_pct: with less room than this left in the 5h window, auto runs start only Low items.
 #   max_pct: 5h window use past which nothing starts. min_room above is the floor a run's expected cost must respect.
 # tier: mine (default) = full rows on the deck Pulse; team = one compact line (teammates' accounts).
 min_room: 10
 default: main
-limits: {max_runs: 2, max_live: 2, max_pct: 75, owner_reserve_pct: 25, auto_share_pct: 60, weekend: {work: 0, personal: 0.3}}
+limits: {max_runs: 2, max_live: 2, max_pct: 75, owner_reserve_pct: 25, auto_share_pct: 60, low_only_pct: 20, weekend: {work: 0, personal: 0.3}}
 accounts:
   - {name: main, policy: use,       memory: permanent, scopes: {work: 1, hub: 1, personal: 2}, scope_min_room: {personal: 40}}
   - {name: home, policy: use,       memory: permanent, scopes: {personal: 1, hub: 1, work: 2}}

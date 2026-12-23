@@ -1,10 +1,10 @@
 ## item_527_matcher_shares_slots_across_projects - Matcher shares slots across projects
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
-> Understanding: 90%
-> Confidence: 80%
-> Progress: 0%
+> Status: In progress
+> Understanding: 95%
+> Confidence: 90%
+> Progress: 90%
 > Complexity: High
 > Theme: workflow
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -34,9 +34,9 @@
 - AC3: Each kick starts a tick at once.
 
 # AC Traceability
-- AC1 -> this item. Proof: simulation test.
-- AC2 -> this item. Proof: test.
-- AC3 -> this item. Proof: tests.
+- AC1 -> this item. Proof: the day simulation in `tools/crow-core/internal/autopilot/matcher_test.go`: 4:3:2:1 in work hours, no work start outside them.
+- AC2 -> this item. Proof: `TestSkipsWhatDoesNotFitAndGivesItsStart` (matcher), the `fit` tests in `tests/test_crow_launch_limits.py`, `TestAutopilotViewShowsTheWaits` (API).
+- AC3 -> this item. Proof: `tools/crow-core/kick_cmd_test.go`: one test per event, and one that a kick runs the passes at once.
 
 # Decision framing
 - Product framing: Not needed
@@ -55,9 +55,15 @@
 # Notes
 - Source: vault `CR-0W/Research/2026-12-18 Queue flow research.md`. Read the sections that cover this part before building.
 
+- Branch: `mission/slot-sharing`, not landed. Runbooks: `core-service.md` (matcher, shares, kicks), `roadmap-upkeep.md` (`Kind`, `Touches`).
+- After landing: `crow-core autopilot weight <project> <n>` for the shares that differ from the defaults (work 4, others 1), since the engine names no project.
+- Not proven: the kicks on the live core, and the shares over a real day.
+
 # Dependencies
 - `item_526_account_slots_owner_reserve_and_day_share`
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-23T14:28:27.083869+00:00 | cdx | 6f481952f3b94b6a9848d19ff57ef662 | slot-sharing | running |  |  |
+

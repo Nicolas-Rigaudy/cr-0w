@@ -36,7 +36,10 @@ says what each item waits for.
     on a yes, with the owner still there. A yes holds 15 minutes, then the row comes back. "Not now" asks again 12
     hours after that answer.
   - `owner`: never starts from autopilot.
-- `> Kind:` the work kind (`build`, `mech`, `design`...). Recorded on the start, no effect yet.
+- `> Kind:` the work kind (`build`, `mech`, `design`...). `mech` starts the run on the `mech` profile
+  of the build kind (smaller model and budget). Recorded on the start, no effect for the other values.
+- `> Touches:` the files or folders the item changes. Two items of one repo run together only when both name
+  areas that do not overlap. Without the line an item counts as touching any file, and runs alone in its repo.
 - `> Source:` where the item came from, for example `github#12` or `jira#AB-34`. Recorded on the start.
 
 State: `local/state/autopilot/parked.json`, questions and answers in `local/state/autopilot/prep/<project>/<ref>/`.
