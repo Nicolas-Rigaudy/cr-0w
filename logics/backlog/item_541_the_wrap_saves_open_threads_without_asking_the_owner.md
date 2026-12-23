@@ -1,10 +1,10 @@
 ## item_541_the_wrap_saves_open_threads_without_asking_the_owner - The wrap saves open threads without asking the owner
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 90%
 > Confidence: 80%
-> Progress: 80%
+> Progress: 100%
 > Complexity: Low
 > Theme: butler
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -32,7 +32,7 @@
 
 # AC Traceability
 - AC1 -> this item. Proof: `test_wrap_turn_writes_the_threads_file_only`, `test_wrap_turn_still_asks_for_the_rest` in `tests/test_crow_butler_guard.py`; `TestContextCapWrapsAndStartsFresh` proves the turn file says `wrap`.
-- AC2 -> this item. First live wrap, 2026-12-22 23:53: the edit passed, but a shell look at the file asked. The wrap now gets a refusal there (`test_wrap_turn_refuses_the_shell_without_asking`). Second live wrap still to run.
+- AC2 -> this item. First live wrap, 2026-12-22 23:53: the edit passed, but a shell look at the file asked. The wrap now gets a refusal there (`test_wrap_turn_refuses_the_shell_without_asking`). Second live wrap, 2026-12-23 08:56 in the test chat at 124k: Read, a read-only search and Edit, no ask, then a fresh session.
 
 # Decision framing
 - Product framing: Not needed
@@ -61,4 +61,3 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-22T22:21:42.889031+00:00 | cdx | 875a05a9a03c4cee9757a34b5aa554f3 | night-541 | succeeded |  |  |
-

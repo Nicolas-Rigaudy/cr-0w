@@ -27,6 +27,7 @@ Owner decisions (2026-12-16): deck items that assume the deck is the hub stay pa
 - Parked with a reason (noted on each item): motion `item_401_gundam_motion_identity_pass`, `item_402_motion_effects_deeper_research`, `item_403_drones_effect_redo`, `item_404_workspace_motion_engine`, `item_405_motion_layer_desk` (no mock approved); `item_249_nest_feels_smooth_on_every_screen` (AC3 needs the owner's feel check); `item_398_personal_page_and_domain_cloudflare_registrar_and_pages_dev_preferred` (personal, Later); `item_178_phone_push_when_something_needs_the_owner` and `item_316_reply_from_the_phone_notification` continue in R2a.
 - Also: `req_088_every_agent_knows_the_cr_0w_workflow_in_every_project` closes when `item_430_per_project_rule_fixes` and `item_433_live_check_both_directions` land in R2b.
 - Exit signal: `logics-manager status` lists under 10 In progress docs, each with a reason; `git branch --no-merged main` holds only noted branches.
+- Progress: 15/45 closed
 - `req_090_work_kinds_rework`: Work kinds rework: one kind file, research with the web, one Nest row per mission
 
 ## 2.0 - R2a Nest full featured (Top priority, Dec to Feb)
@@ -35,27 +36,32 @@ Owner decisions (2026-12-16): deck items that assume the deck is the hub stay pa
 - Waiting on the owner: the pipeline viewer plan (mission `20261216-plan-pipeline-viewer`, board pick in the Inbox). It joins the Desk and MR panel once picked.
 - `req_091_nest_screen_redesign_pass_home_desk_projects_ops`: Nest screen redesign pass: Home, Desk, Projects, Ops
 - Exit signal: terminal opens per day: 0 on a normal work day.
+- Progress: 6/33 closed
 
 ## 2.1 - R2b Agent system you can trust (Top priority, Dec to Feb)
 - Goal: agents, supervisor, butler, runs, sessions and missions take the right account, write readable reports, ask answerable questions and land their work. A night away fills both slots.
 - Scope, in order: `item_461_mission_report_blocks_that_fail_to_parse_keep_their_report_and_questions_answerable` → `item_470_inbox_asks_late_answer_cost` (high value) → `item_473_work_scope_for_hub_work_sessions` → `item_442_desk_queued_pane` → `item_439_desk_blocked_pane` → `item_466_supervisor_filing_check_ignores_generated_files_and_never_repeats_a_message` → `item_467_butler_relay_keeps_the_session_owner_authorization_for_the_guard` → `item_148_run_conversation_poller_with_cursors_in_core` → `item_149_one_line_run_summaries_from_a_cheap_model_cached_per_cursor` (live summary only) → `item_275_core_lands_finished_afk_branches` → `item_441_ops_timeline_live_loud_past_quiet` → `item_444_ops_plan_lanes_and_ready_rail` → `item_445_autopilot_per_project` → `item_233_afk_quota_scheduler_report_languages_and_summary_schema` → `item_297_core_data_for_ops_capacity_and_the_afk_batch` → `item_239_deck_and_nest_tag_accounts_outside_the_policy` → `item_430_per_project_rule_fixes` (flesh from the doctor baseline) → `item_433_live_check_both_directions` (flesh) → `req_047_make_the_hub_rules_configurable_in_local_policy_yaml` (owner: important) → `item_390_complexity_ratchet_at_commit_flag_growth_and_duplicate_scripts_against_a_baseline` → `req_027_conversations_feed_for_core_deck_nest` (scope what the Nest session view lacks) → `req_087_see_core_decisions_quota_blockers_and_a_fuller_queue` → `req_067_afk_queue_runs_itself`, `item_276_nest_afk_queue_runner_view` → `req_023_scheduled_jobs_that_survive_lid_closed_and_offline`, `req_093_queue_flow_one_code_queue_and_a_daily_groomer`, `req_076_crow_agents_talk_through_cdx_channels_and_a_supervising_hub`, `task_036_orchestrate_the_crow_multi_agent_channel`.
 - `req_092_usage_system_pass_sessions_fill_and_reload_too_fast`: Usage system pass sessions fill and reload too fast
 - Exit signal: failed missions with finished work: 0. Stalled runs per week trending to 0.
+- Progress: 7/29 closed
 
 ## 3.0 - R4 Work assistant (February, before cars on the road)
 - Goal: the day job gets the attention Nest design got, ready for the car rollout in March.
 - Scope, in order: `item_123_checks_engine_reads_sprint_dates_from_jira` → `item_067_sprint_rituals_planning_review_retro_prep` → `item_091_mail_rules_file` → `req_024_background_mail_drafts` → `item_179_mail_and_calendar_actions_from_nest` → `item_065_calendar_actions_propose_and_book_meetings` → `item_066_one_on_one_prep_and_capture_per_dev` → `item_286_nest_mrs_follow_ups_review_through_crow_review_run_key_hints_rerun_ci` → `item_327_work_projects_take_their_roadmap_from_jira_and_the_team_roadmap_doc` → `req_014_crow_management_checks_and_actionable_deck` (actions land in Nest). New: a work-side request for the launch period (incident triage, pipeline watch, sprint prep, March to July 2027).
 - Exit signal: work items landed per week, tracked from February.
+- Progress: 0/10 closed
 
 ## 4.0 - R5 Autonomy (after R2b)
 - Goal: chosen mission kinds run with no owner tap, under the hard rules.
 - Scope, in order: `item_112_skill_and_reply_contract_for_each_mission_kind` → `item_113_preflight_questions_per_mission_kind_at_dispatch` → `item_110_stop_guard_for_runs_that_end_without_a_valid_version_file` → `item_160_core_runs_workspace_write_missions_isolated` → `item_151_autonomy_dial_per_kind_and_mission_under_the_hard_rules` → `item_322_independent_send_checker_before_each_outward_action` → `item_387_personal_repos_with_ci_agent_prs_merge_on_green` → `item_152_turn_on_full_auto_for_the_first_mission_kinds` → `item_321_crow_drafts_autonomy_rules_from_repeated_approvals` → `item_099_core_publishes_and_holds_every_forge_credential`. Groundwork: `req_030_spike_mission_safety_and_sandbox`, `req_037_mission_kinds_and_run_contract`, `task_017_orchestrate_jarvis_core_slices_3_to_5_api_summaries_and_autonomy` (re-cut).
 - Exit signal: owner taps per landed item; one kind runs full auto behind the send checker.
+- Progress: 0/13 closed
 
 ## 5.0 - R6 Rituals that learn (after R5)
 - Goal: brief, eod, retro and learnings run alone and feed each other.
 - Scope, in order: `req_078_daily_learnings_review_approve_what_crow_learns_then_plan_and_launch_it` via `task_037_orchestrate_the_daily_learnings_review`: `item_359_learnings_store_crow_learn_cli_and_daily_vault_note` → `item_360_retro_feeds_the_learnings_store_with_a_deeper_redesign_pass` → `item_361_nexus_and_review_ledger_sources_for_the_learnings_store` → `item_362_daily_review_step_that_approves_dispatches_and_plans` → `item_363_learnings_feed_in_nest_and_deck`; then `req_079_daily_automation_prepared_rituals_nest_buttons_push_watchers_evening_card` via `task_038_orchestrate_daily_automation_in_nest`: `item_366_nest_quick_buttons_for_routines_ready_items_and_rescue` → `item_368_evening_eod_card_in_nest` → `item_294_core_snooze_route_for_threads_and_checks_agenda_snooze_button` → `item_320_follow_up_watch_list_for_things_the_owner_asks_crow_to_keep_an_eye_on` → `item_180_rituals_as_mission_kinds_started_from_nest` → `item_182_retro_mission_kind_that_improves_crow`.
 - Exit signal: a week of unattended days.
+- Progress: 0/15 closed
 
 ## 9.0 - Parked, nothing dropped (Later)
 - Goal: parked until R4 closes or the owner pulls one forward.
@@ -74,6 +80,7 @@ Owner decisions (2026-12-16): deck items that assume the deck is the hub stay pa
 - Also parked: `task_022_orchestrate_crow_on_the_windows_tower` (with the hosts).
 - Dropped or merged on 2026-12-16 (withdrawn): `item_102`, `item_118`, `item_181`, `item_296`, `req_015`. `item_163_design_skills_audit_of_the_laptop_home` and `item_264_recover_past_owner_waits_from_session_transcripts` stay parked: the review gave no drop reason. `item_205` stays parked with the deck items (owner 2026-12-16).
 - Exit signal: each request is pulled into a numbered milestone before it starts.
+- Progress: 8/79 closed
 
 # Risks
 - Built work left on branches: three builds were lost under road_002. Mitigation: landing rule above and `crow doctor` unlanded check.
