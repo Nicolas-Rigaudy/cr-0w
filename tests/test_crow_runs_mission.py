@@ -330,6 +330,22 @@ def test_a_full_account_queues_the_dispatch(fake, capsys, monkeypatch, live, pct
     assert len(cr.crow_children.queued(st)) == 1
 
 
+# item_525: a drained launch keeps its queue marker to itself. A notifier that inherits it would drop its own
+# requeue after a usage limit: "still queued" for an entry that has left the queue.
+def test_a_drained_launch_hides_its_queue_marker_from_the_run_and_its_notifier(fake, capsys, monkeypatch):
+    envs = []
+    monkeypatch.setattr(cr.subprocess, "Popen", lambda *a, **k: envs.append(k["env"]))
+    monkeypatch.setenv("CROW_LAUNCH_QUEUED", "q-1")
+    brief = fake.tmp / "brief.md"
+    brief.write_text("# Task\n")
+    cr.dispatch(args(mission=None, kind="task", permission=None, prompt_file=str(brief)))
+    assert json.loads(capsys.readouterr().out)["ok"] is True
+    envs.append(next(c for c in fake.calls if c["cmd"][:2] == ["cdx", "run"])["env"])
+    assert len(envs) == 2
+    for env in envs:
+        assert "CROW_LAUNCH_QUEUED" not in env and env["PATH"]
+
+
 # item_431 AC1: a run that only reads the checkout starts while another run holds it.
 def test_a_shared_checkout_run_starts_beside_a_run_holding_the_checkout(fake, capsys, monkeypatch):
     monkeypatch.setattr(cr, "running_runs", lambda: [{"cwd": str(fake.tmp), "run_id": "busy"}])

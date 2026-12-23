@@ -2328,6 +2328,12 @@ def admit_or_queue(a, acct, argv=None):
     sys.exit(0)
 
 
+def unqueued(env):
+    """env for a started run and its notifier, without the drain marker: with it, their own refused launch (a requeue
+    after a usage limit) would exit "still queued" for an entry that has already left the queue."""
+    return {k: v for k, v in env.items() if k != "CROW_LAUNCH_QUEUED"}
+
+
 BARE_LABEL = re.compile(r"^(lane|run|job|task|test|tmp)?[-_ ]?[a-z]?\d*$", re.I)
 
 
@@ -2505,7 +2511,7 @@ def dispatch(a):
         return
     # own scope: under crow-core the cdx worker would stay in the service cgroup and die on a core restart
     out = subprocess.run(crow_term.own_scope(cmd), capture_output=True, text=True,
-                         env=crow_lib.run_env(env, a.kind)).stdout.strip()
+                         env=unqueued(crow_lib.run_env(env, a.kind))).stdout.strip()
     try:
         res = json.loads(out)
     except ValueError:
@@ -2570,7 +2576,7 @@ def dispatch(a):
     if a.mission:  # crow-core tick finishes mission runs and parks them on a limit: no notify, no requeue
         return
     subprocess.Popen(crow_term.own_scope([sys.executable, os.path.realpath(__file__), "notify", rec["run_id"]]),
-                     start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                     start_new_session=True, env=unqueued(os.environ), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     if a.json:
         return
     shown = flags[flags.index("--model") + 1].replace("claude-", "") if "--model" in flags else "parent's model"

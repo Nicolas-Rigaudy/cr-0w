@@ -320,6 +320,7 @@ case "$cmd" in
               echo "crow: hand-off queued ($q): $why; it opens when the account has room (crow children queue)" >&2
               exit 0
             fi
+            unset CROW_LAUNCH_QUEUED  # admitted: the session's own launches must queue as new ones
             task="$("$CROW_ENGINE/bin/crow-project" handoff --for-cdx "$@")"
             end=""; prev=""; for a in "$@"; do [[ "$prev" == --end-state ]] && end="$a"; [[ "$a" == --end-state=* ]] && end="${a#--end-state=}"; prev="$a"; done
             raw=""; prev=""; for a in "$@"; do [[ "$prev" == --task ]] && raw="$a"; [[ "$a" == --task=* ]] && raw="${a#--task=}"; prev="$a"; done
