@@ -4,6 +4,8 @@
   crow-ctx [--json]            live sessions past the warning (default 120k), from crow-usage
   crow-ctx --brief             the same as one line per session, nothing when all are short
   crow-ctx advice [--json]     every live session past CROW_CTX_HOT with its compact advice
+  crow-ctx restarts [--project P] [--since ISO] [--last N] [--parts] [--json]
+                               tokens each summary makes a session write again, from the transcripts (item_505)
   crow-ctx idle-hook           Stop hook: arm one idle nudge for this session (replaces the previous one)
   crow-ctx cap check           every allowed profile has the auto-compact window and the shell output cap set (exit 1 if not)
   crow-ctx cap apply           set both in every allowed profile's settings.json (env.CLAUDE_CODE_AUTO_COMPACT_WINDOW
@@ -24,8 +26,8 @@ CROW_CTX_IDLE_LEAD_MIN (10) minutes before a 1h cache expires, once per idle per
 CROW_USAGE_JSON=<file> reads a saved `crow-usage --json` instead of running it.
 The warning proposes `/wrap`, then one crow handoff per narrow end state (runbooks/long-sessions.md).
 """
-import json, os, re, signal, subprocess, sys, time
-from datetime import datetime
+import argparse, json, os, re, signal, statistics, subprocess, sys, time
+from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import crow_lib  # noqa: E402
@@ -265,7 +267,114 @@ def handoff_hook():
         "(runbooks/open-threads.md) and replace that line.")}}))
 
 
+# Parts of a restart, by transcript attachment type. Anything else sent again is `kept`: the last messages and notices.
+RESTART_PARTS = {"instructions": "instructions", "skill_listing": "skills", "deferred_tools_delta": "tool names",
+                 "mcp_instructions_delta": "connector instructions", "agent_listing_delta": "agents"}
+RESTART_ROWS = ("compact_boundary", '"attachment"', "isCompactSummary", '"api-request', '"assistant"')
+CHARS_PER_TOKEN = 2.43  # median of 38 Opus 5.6 restarts, 2026-12-22 (36 within 10%)
+
+
+def _chars(o):
+    """Characters of a message content the model reads (thinking is dropped at a restart)."""
+    if isinstance(o, str):
+        return len(o)
+    if isinstance(o, list):
+        return sum(_chars(x) for x in o)
+    if not isinstance(o, dict) or o.get("type") == "thinking":
+        return 0
+    if "input" in o:
+        return len(json.dumps(o["input"], ensure_ascii=False))
+    return _chars(o.get("text") or o.get("content") or "")
+
+
+def restarts_in(path):
+    """One dict per restart of a transcript: at, model, write and read (tokens of the first call after the summary)
+    and parts (characters sent again). A restart with no call after it is left out."""
+    out, cur = [], None
+    with open(path, errors="replace") as f:
+        for raw in f:
+            if not any(k in raw for k in RESTART_ROWS):
+                continue
+            try:
+                r = json.loads(raw)
+            except ValueError:
+                continue
+            if r.get("isSidechain"):
+                continue
+            if r.get("subtype") == "compact_boundary":
+                cur = {"at": r.get("timestamp") or "", "parts": {}, "blobs": {}, "tail": None}
+            elif cur is None:
+                continue
+            elif r.get("attachment"):
+                name = RESTART_PARTS.get(r["attachment"].get("type"))
+                if name:
+                    cur["parts"][name] = cur["parts"].get(name, 0) + sum(_chars(x) for x in r.get("rendered") or [])
+            elif r.get("isCompactSummary"):
+                cur["parts"]["summary"] = _chars(r["message"]["content"])
+            elif r.get("type") == "api-request-blob":
+                cur["blobs"][r["hash"]] = _chars((r.get("message") or {}).get("content"))
+            elif r.get("type") == "api-request" and r.get("querySource") == "repl_main_thread" and cur["tail"] is None:
+                cur["tail"] = r.get("tail") or []
+            elif r.get("type") == "assistant":
+                m = r.get("message") or {}
+                u = m.get("usage") or {}
+                write, read = u.get("cache_creation_input_tokens") or 0, u.get("cache_read_input_tokens") or 0
+                if not write + read:
+                    continue
+                parts, tail = cur["parts"], cur["tail"] or []
+                if tail and all(h in cur["blobs"] for h in tail):
+                    parts["kept"] = max(0, sum(cur["blobs"][h] for h in tail) - sum(parts.values()))
+                out.append({"at": cur["at"], "model": m.get("model"), "write": write, "read": read, "parts": parts})
+                cur = None
+    return out
+
+
+def restarts(project=None, since=None, last=None):
+    """Restarts of the main sessions, oldest first. project matches the transcript folder's end (its cwd)."""
+    floor = datetime.fromisoformat(since.replace("Z", "+00:00")).astimezone(timezone.utc) if since else None
+    found = []
+    for account, path in crow_lib.claude_transcripts():
+        if project and not os.path.basename(os.path.dirname(path)).endswith("-" + project):
+            continue
+        if floor and os.path.getmtime(path) < floor.timestamp():
+            continue
+        for r in restarts_in(path):
+            at = datetime.fromisoformat(r["at"].replace("Z", "+00:00")) if r["at"] else None
+            if not floor or (at and at >= floor):
+                found.append({**r, "account": account, "session": os.path.basename(path)[:8]})
+    found.sort(key=lambda r: r["at"])
+    return found[-last:] if last else found
+
+
+def restarts_cmd(argv):
+    ap = argparse.ArgumentParser(prog="crow-ctx restarts")
+    ap.add_argument("--project")
+    ap.add_argument("--since", help="ISO time; only restarts after it")
+    ap.add_argument("--last", type=int)
+    ap.add_argument("--parts", action="store_true", help="median tokens per part, estimated from characters")
+    ap.add_argument("--json", action="store_true")
+    a = ap.parse_args(argv)
+    rows = restarts(a.project, a.since, a.last)
+    if a.json:
+        print(json.dumps(rows))
+        return
+    if not rows:
+        print("no restart found")
+        return
+    for r in rows:
+        est = sum(r["parts"].values()) / CHARS_PER_TOKEN if "kept" in r["parts"] else 0
+        print(f"{r['at'][:16]} {r['account']} {r['session']} {r['model']}: wrote {r['write']}, cached {r['read']}"
+              + (f", parts add up to {est:.0f} ({est / r['write'] - 1:+.0%})" if est and r["write"] else ""))
+    print(f"{len(rows)} restarts, median written {statistics.median(r['write'] for r in rows):.0f} tokens")
+    if a.parts:
+        full = [r["parts"] for r in rows if "kept" in r["parts"]]
+        for name in [*RESTART_PARTS.values(), "summary", "kept"] if full else []:
+            print(f"  {name}: about {statistics.median(p.get(name, 0) for p in full) / CHARS_PER_TOKEN:.0f}")
+
+
 def main(argv):
+    if argv[:1] == ["restarts"]:
+        return restarts_cmd(argv[1:])
     if argv[:1] == ["handoff-hook"]:
         return handoff_hook()
     if argv[:1] == ["handoff-file"] and len(argv) == 2:

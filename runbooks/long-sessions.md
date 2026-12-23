@@ -43,6 +43,9 @@ Cache reads on a long context are most of the spend: Opus turns above 150k token
 
 ## Compact only when it pays (levers 9, 10)
 - The base load (system prompt, tools, CLAUDE.md, 20-60k) reloads in full after any compaction. Compacting a small session costs more than it saves.
+- `bin/crow-ctx restarts --project <name> --since <ISO> --last 5 --parts`: tokens each summary made a session write
+  again, from the transcripts, and the median per part (skills, instructions, tool names, connectors, agents, summary,
+  kept messages). Parts are characters divided by 2.43, the median of 38 Opus 5.6 restarts on 2026-12-22.
 - `bin/crow-ctx advice [--json]`: every live session past 65k with `compact_advice`:
   `compact` past 65k while the cache is warm, or past 125k once it expired; `reload` between the two when cold (just continue or close; do not compact); `none` otherwise.
   `crow-ctx --json` rows carry the same field. Thresholds: `CROW_CTX_HOT`, `CROW_CTX_COLD`.

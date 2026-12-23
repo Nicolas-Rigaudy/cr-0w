@@ -99,3 +99,29 @@ def test_cap_check_reports_a_profile_without_the_output_cap(hub):
     assert "shared: window 200000, output unset" in r.stdout and "main: window 200000, output 8000" in r.stdout
     run(hub, "crow-ctx", "cap", "apply")
     assert run(hub, "crow-ctx", "cap", "check").returncode == 0
+
+
+def test_restarts_reports_what_a_summary_makes_a_session_write_again(hub):
+    d = hub[1] / "main" / "claude-home" / ".claude" / "projects" / "-x-demo"
+    d.mkdir(parents=True)
+    text = [{"content": "s" * 100}]
+    call = {"cache_creation_input_tokens": 200, "cache_read_input_tokens": 50}
+    rows = [
+        {"type": "assistant", "message": {"model": "m", "usage": {"cache_creation_input_tokens": 9}}},
+        {"type": "system", "subtype": "compact_boundary", "timestamp": "2026-01-02T10:00:00.000Z"},
+        {"type": "attachment", "attachment": {"type": "skill_listing"}, "rendered": text},
+        {"type": "user", "isCompactSummary": True, "message": {"content": "y" * 60}},
+        {"type": "api-request-blob", "hash": "h", "message": {"content": [{"type": "text", "text": "z" * 486}]}},
+        {"type": "api-request", "querySource": "repl_main_thread", "tail": ["h"]},
+        {"type": "assistant", "message": {"model": "m", "usage": {}}},
+        {"type": "assistant", "message": {"model": "m", "usage": call}},
+        {"type": "assistant", "message": {"model": "m", "usage": {"cache_creation_input_tokens": 7}}},
+        {"type": "system", "subtype": "compact_boundary", "timestamp": "2026-01-02T11:00:00.000Z"},
+    ]
+    (d / "abc.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    got = json.loads(run(hub, "crow-ctx", "restarts", "--project", "demo", "--json").stdout)
+    assert [(r["write"], r["read"], r["parts"]) for r in got] == [(200, 50, {"skills": 100, "summary": 60, "kept": 326})]
+    out = run(hub, "crow-ctx", "restarts", "--parts").stdout
+    assert "parts add up to 200 (+0%)" in out and "median written 200 tokens" in out and "skills: about 41" in out
+    late = run(hub, "crow-ctx", "restarts", "--since", "2026-01-02T10:30:00+00:00")
+    assert "no restart found" in late.stdout
