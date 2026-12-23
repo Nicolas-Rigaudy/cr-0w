@@ -58,6 +58,8 @@
 
 - Built on branch `mission/night-526`, not on main yet. Left: landing and the live checks (core restart, one manual Now past a limit, one queued auto run).
 - Limits live in `bin/crow_limits.py`. Rules: `runbooks/dispatch-background-runs.md`, Account limits. Values: `docs/accounts.example.yaml`.
+- Review fixes of 2026-12-23, same branch: a queued launch survives a cdx failure or a held lock, full slots never use the `fallback: auto` account, a restart keeps its budget, a mission started now always passes the soft limits, weekend weight 0 holds on the last days.
+- `max_runs: 0` on an ask-first account is the "0 unless named" of the scope: a launch that names it gets the shared default. On a `use` account it means no background run.
 - The quota samples of `item_297_core_data_for_ops_capacity_and_the_afk_batch` (`limit-samples.jsonl`) feed the learned weekend weight.
 - Comparison with cdx and issue draft: vault `CR-0W/Research/2026-12-23 cdx pacing issue draft.md`. Not posted.
 
@@ -68,5 +70,6 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-23T08:42:14.167773+00:00 | cdx | eea733aaf84d4e3d9c822cb4c49190ae | night-526-fix | running |  |  |
 | 2026-12-23T08:37:58.559012+00:00 | cdx | 70a04cec5d414e59920721e00f6a5da1 | night-526 | succeeded |  |  |
 
