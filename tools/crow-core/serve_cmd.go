@@ -186,7 +186,12 @@ func serve(env mission.Env, cfg config.Config, stdout io.Writer) error {
 			}
 		}()
 	}
-	startTicker(bg, srv, env, cfg.Home, cfg.Engine, feed, cfg.AskCompact)
+	var note func(string) error // a Butler line in Nest
+	if bm != nil {
+		note = func(text string) error { return bm.Note(api.ButlerConv, text) }
+	}
+	loops := newLoopWatchRun(cfg.Home, srv.SessionName, loopNotice(note, log.Printf), log.Printf)
+	startTicker(bg, srv, env, cfg.Home, cfg.Engine, feed, cfg.AskCompact, loops)
 	errc := make(chan error, 2)
 	for i, l := range []net.Listener{tcp, sock} {
 		go func(s *http.Server, l net.Listener) { errc <- s.Serve(l) }(servers[i], l)
@@ -218,7 +223,7 @@ func serve(env mission.Env, cfg config.Config, stdout io.Writer) error {
 // startTicker runs the mission tick every CROW_TICK_INTERVAL (default 2 min, 0 off)
 // until ctx ends. A pass that started or finished runs refreshes the dispatch section.
 // Every pass then appends live lane state changes to the ops state log.
-func startTicker(ctx context.Context, srv *api.Server, env mission.Env, home, engine string, feed func() error, compact config.AskCompact) {
+func startTicker(ctx context.Context, srv *api.Server, env mission.Env, home, engine string, feed func() error, compact config.AskCompact, loops *loopWatchRun) {
 	every, err := tickInterval(os.Getenv)
 	if err != nil {
 		log.Printf("tick: %v; using %s", err, every)
@@ -256,7 +261,8 @@ func startTicker(ctx context.Context, srv *api.Server, env mission.Env, home, en
 				<-drain.kick()   // queued launches start once their account has room (item_413)
 				pilot.kick()     // autopilot fills free slots from Ready items (item_445)
 			}()
-			asks.kick() // long waits on an ask compact before the cache cools (item_470)
+			asks.kick()  // long waits on an ask compact before the cache cools (item_470)
+			loops.kick() // a session that summarises in a loop raises one notice (item_506)
 		},
 		logf: log.Printf,
 	}

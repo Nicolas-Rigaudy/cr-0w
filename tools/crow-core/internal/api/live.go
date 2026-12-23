@@ -240,6 +240,25 @@ func agentOf(m map[string]any, pid string) map[string]any {
 	return nil
 }
 
+// SessionName is what the live view calls a session: its project and its run label or title.
+// Empty when the view does not list it.
+func (s *Server) SessionName(session string) string {
+	for _, a := range rows(s.cached("dispatch"), "agents") {
+		if session == "" || str(a, "session_id") != session || str(a, "project") == "" {
+			continue
+		}
+		title := str(a, "label")
+		if title == "" {
+			title = str(a, "title")
+		}
+		if title == "" {
+			return str(a, "project")
+		}
+		return str(a, "project") + " (" + title + ")"
+	}
+	return ""
+}
+
 // cached is the section's last good view without a refresh, nil when it has none.
 func (s *Server) cached(name string) map[string]any {
 	e := s.ext[name]
