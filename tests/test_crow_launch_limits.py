@@ -86,6 +86,21 @@ def test_a_full_account_sends_the_run_to_the_next_one(hub, capsys):
     assert code is None and out["account"] == "spare" and calls[0][2] == "spare"
 
 
+def test_full_slots_never_move_a_run_to_the_fallback_account(hub, capsys):
+    """`fallback: auto` takes unnamed work once the others are past their quota, whatever its policy says."""
+    last = {**SPARE, "name": "last", "fallback": "auto", "scopes": {"work": 3, "personal": 3}}
+    hub.accts, hub.running = [MAIN, SPARE, last], hub.busy("main") + hub.busy("spare")
+    for used in ({}, {"main": 80, "spare": 89}, {"main": 100, "spare": 20}):
+        hub.used = used
+        code, out, _, calls = hub.go(capsys=capsys)
+        assert code == 0 and out["queued"] and not calls, used
+    hub.used = {"main": 95, "spare": 91}
+    code, out, _, calls = hub.go(capsys=capsys)
+    assert code is None and out["account"] == "last" and calls[0][2] == "last"
+    hub.used = {}
+    assert hub.go("--account", "last", capsys=capsys)[1]["account"] == "last"  # named: no wait for the others
+
+
 def test_every_account_full_queues_with_the_reason(hub, capsys):
     hub.running = hub.busy("main") + hub.busy("spare")
     code, out, _, calls = hub.go(capsys=capsys)

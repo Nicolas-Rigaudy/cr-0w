@@ -2239,10 +2239,11 @@ def pick_account(a):
 
 def roomy_pick(a, st, scope):
     """dispatch_pick, moved off every account whose limits hold this run back; the first pick when they all do,
-    so the run waits there with its reason."""
+    so the run waits there with its reason. Full slots never move it to a `fallback: auto` account."""
     limits = limits_of(a)
     limits.state = st
     first = p = crow_lib.dispatch_pick(st, ACCOUNT, scope)
+    st = crow_lib.without_fallback(st, keep=first["account"])
     tried = set()
     while p["account"] and p["account"] not in tried:
         does, found = limits.verdict(p["account"])

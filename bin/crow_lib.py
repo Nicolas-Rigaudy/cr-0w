@@ -805,6 +805,20 @@ def background_state(st):
     return {**st, "accounts": rows, "auto_target": target}
 
 
+def without_fallback(st, keep=None):
+    """st with the `fallback: auto` accounts held back, unless every other `use` account is out on quota: blocked,
+    under a floor for the scope, without a trusted reading or past AUTO_FALLBACK_PCT. Read it on the state as
+    measured, before held_state: an account whose run slots are full still has quota. keep: an account left alone."""
+    others = [a for a in st["accounts"] if a["policy"] == "use" and a.get("fallback") != "auto"]
+    if all(a["blocked"] or a["scope_skip"] or a["quota_skip"] or (a["used_5h_pct"] or 0) >= AUTO_FALLBACK_PCT
+           for a in others):
+        return st
+    for a in st["accounts"]:
+        if a.get("fallback") == "auto" and a["name"] != keep:
+            st = held_state(st, a["name"], f"fallback account: the others are not past {AUTO_FALLBACK_PCT}%")
+    return st
+
+
 ACCOUNT_POLICIES = ("use", "ask-first", "never")
 
 
