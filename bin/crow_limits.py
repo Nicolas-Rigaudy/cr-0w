@@ -147,7 +147,7 @@ def day_share(week_left, spent_today, spent_before, reset, now, weekend, cfg=DEF
 
     The auto part of the week left, times today's weight over the weights of the days left. A day the
     reset falls on counts when the reset is in its afternoon. What a day leaves goes to the next ones.
-    On the last active day everything above the floor may go."""
+    On the last active day everything above the floor may go. A day of weight 0 gets nothing, the last ones included."""
     above = max(week_left + spent_today - floor, 0)
     left = min(max(cfg["auto_share_pct"] - spent_before, 0), above)
     reset = reset.astimezone(now.tzinfo)
@@ -156,6 +156,8 @@ def day_share(week_left, spent_today, spent_before, reset, now, weekend, cfg=DEF
 
     def weight(d):
         return weekend if d.weekday() >= 5 else 1
+    if not weight(today):
+        return 0
     later = sum(weight(today + timedelta(days=i)) for i in range(1, (last - today).days + 1))
     if not later:
         return above

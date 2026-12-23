@@ -113,7 +113,9 @@ def test_todays_spend_does_not_shrink_todays_share():
 def test_a_weekend_day_has_its_weight():
     assert share(weekend=0.3) == pytest.approx(55 / 4.6)
     assert share(now=TUE + timedelta(days=4), weekend=0.3) == pytest.approx(55 / 2)
-    assert share(now=TUE + timedelta(days=4), weekend=0) == pytest.approx(55)
+    for day in (4, 5):  # Saturday and Sunday before the Monday reset: nothing comes later, weight 0 still gives nothing
+        assert share(now=TUE + timedelta(days=day), weekend=0) == 0
+    assert share(week_left=50, spent_before=5, now=TUE + timedelta(days=5), weekend=0.3) == 40  # the last active day
 
 
 def test_the_last_active_day_may_spend_all_above_the_floor():
