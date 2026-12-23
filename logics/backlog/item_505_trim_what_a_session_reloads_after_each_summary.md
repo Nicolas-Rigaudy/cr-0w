@@ -68,5 +68,5 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-23T07:54:17.734013+00:00 | cdx | deeb8f85a52046428fd565bda80e6759 | night-505 | running |  |  |
+| 2026-12-23T08:06:11.774530+00:00 | cdx | deeb8f85a52046428fd565bda80e6759 | night-505 | succeeded |  |  |
 
