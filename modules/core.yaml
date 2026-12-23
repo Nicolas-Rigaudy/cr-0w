@@ -96,6 +96,7 @@ runbooks:
   - desktop-apps-hang
   - dispatch-background-runs
   - hub-events
+  - find-a-skill
   - hub-routing
   - install-and-update
   - interrupted-sessions
