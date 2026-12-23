@@ -8,8 +8,8 @@ import { canLand, fixPrompt, landingOf, landText, landWhen, mrPrompt } from '../
 import { accountsOf, agentNeeds, agentSaid, dispatchOf, projectsOf, resumableOf, type Agent, type AskAnswer, type LiveReply, type Resumable } from '../data/live'
 import { useSource, type Snapshot } from '../data/useData'
 import { ago, time, title } from '../format'
-import type { GateQuestion, InboxVerb, Mission } from '../data/types'
-import { spendText, type OpsLane, type OpsQueued, type RunReport } from '../data/ops'
+import type { GateQuestion, InboxVerb, Mission, SectionBody } from '../data/types'
+import { clock, spendText, type OpsLane, type OpsQueued, type RunReport } from '../data/ops'
 import { budgetPaused, CANCELLABLE, LABEL, missionOfRun, replyable, replyVersion } from '../data/state'
 import { RunSignals } from '../ui/RunSignals'
 import { DeskHead } from '../ui/DeskHead'
@@ -34,7 +34,7 @@ import { setPicked } from '../data/view'
 import { deskPick, readPick, savePick } from '../data/deskPick'
 import {
   PANE_IDS, PANE_TITLE, agentOf, agentUnit, deskTag, itemRef, itemRefs, liveSessionOf, missionMrLinks, mrSummaryOf, paneGroups, panesOf, paneUnits, summaryOf, unitOfAgent,
-  type PaneId, type Panes,
+  type PaneId,
 } from '../data/deskPanes'
 import { failedOnly, missionUnitOf } from '../data/tabRows'
 import { readDraft, useDraft, writeDraft } from '../ui/draft'
@@ -540,11 +540,20 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
     sheet, setSheet, log, tell, setTell, text, setText, 
     form, setForm, run, setRun, start, setStart, mode, setMode, task, setTask, launch, dispatch, open,
     send, settle, retell, answer, answerAsk, asking, said, busyOf,
-    work, lanes, panes: shown, failedView, showAll: () => navigate(keptUrl(location.href, { failed: null })), unit, agent, focus, setFocus, paneTab: (focusSet === 'detail' ? null : focusSet) ?? 'needs' as PaneId, folded, setFolded, tab: tab ?? ((agent && agent.state !== 'setup') || unit?.kind === 'mission' ? 'transcript' : 'overview') as Tab, setTab, page, setPage,
+    note: runsNote(snap.sections.dispatch), work, lanes, panes: shown, failedView, showAll: () => navigate(keptUrl(location.href, { failed: null })), unit, agent, focus, setFocus, paneTab: (focusSet === 'detail' ? null : focusSet) ?? 'needs' as PaneId, folded, setFolded, tab: tab ?? ((agent && agent.state !== 'setup') || unit?.kind === 'mission' ? 'transcript' : 'overview') as Tab, setTab, page, setPage,
     choose, actsOf, missionOf, paneOf, pushAll,
   }
 }
 type D = ReturnType<typeof useDesk>
+
+// How old the runs on the Desk are: null when current. The raw refresh error stays in the core log.
+export function runsNote(b: SectionBody | undefined): { text: string; loading: boolean } | null {
+  if (!b || b.off || !b.stale) return null
+  return b.updated_at ? { text: `Updating, runs as of ${clock(b.updated_at)}`, loading: false } : { text: 'Loading runs', loading: true }
+}
+// A count while the runs never loaded: a dash where a 0 would read as "none".
+const countOf = (n: number, d: D) => (d.note?.loading && !n ? '–' : n)
+const RunsNote = ({ d }: { d: D }) => (d.note ? <div className="empty dim runs-note" role="status">{d.note.text}</div> : null)
 
 // The run the Ops page opens for a mission: its own last run, else the run of the linked work (the row itself or the
 // latest run row of the mission). undefined when it has none: the button is not shown (item_452).
@@ -712,9 +721,10 @@ function Launcher({ d }: { d: D }) {
   )
 }
 
-function Summary({ p }: { p: Panes }) {
-  const s = summaryOf(p)
-  return <span className="sum"><span className={s.needs ? 'c-n' : undefined}><span className="n">{s.needs}</span> need you</span><Sep /><span className="n">{s.blocked}</span> blocked<Sep /><span className="n">{s.moving}</span> moving<Sep /><span className="n">{s.idle}</span> idle<Sep /><span className="n">{s.queued}</span> queued</span>
+function Summary({ d }: { d: D }) {
+  const s = summaryOf(d.panes)
+  const num = (n: number) => <span className="n">{countOf(n, d)}</span>
+  return <span className="sum"><span className={s.needs ? 'c-n' : undefined}>{num(s.needs)} need you</span><Sep />{num(s.blocked)} blocked<Sep />{num(s.moving)} moving<Sep />{num(s.idle)} idle<Sep />{num(s.queued)} queued</span>
 }
 
 // ---- panes ----
@@ -868,23 +878,24 @@ function Pane({ d, id, phone }: { d: D; id: PaneId; phone?: boolean }) {
   const items = d.panes[id]
   const n = PANE_IDS.indexOf(id) + 1
   const on = d.focus === id
+  const empty = d.note?.loading ? 'Not loaded yet.' : EMPTY[id]
   const pushable = id === 'needs' ? pushAllOf(items) : []
   if (id === 'queued' && d.folded && !phone) {
     return (
-      <Deck n={n} title={PANE_TITLE[id]} cls={`p-${id} folded`} on={on} aside={<span className="num">{items.length} · folded ▸</span>}>
+      <Deck n={n} title={PANE_TITLE[id]} cls={`p-${id} folded`} on={on} aside={<span className="num">{countOf(items.length, d)} · folded ▸</span>}>
         <button type="button" className="mrow qline" aria-expanded={false} onClick={() => { d.setFolded(false); d.setFocus('queued') }}>
-          <span className="ti sub">{items.length ? items.map((w) => w.title).join(' · ') : EMPTY.queued}</span>
+          <span className="ti sub">{items.length ? items.map((w) => w.title).join(' · ') : empty}</span>
         </button>
       </Deck>
     )
   }
   return (
-    <Deck n={n} title={PANE_TITLE[id]} cls={`p-${id}`} on={on} count={items.length}
-      aside={id === 'needs' && d.failedView ? <span className="num">{items.length} failed · <button type="button" className="lnk" onClick={d.showAll}>Show all</button></span>
+    <Deck n={n} title={PANE_TITLE[id]} cls={`p-${id}`} on={on} count={countOf(items.length, d)}
+      aside={id === 'needs' && d.failedView ? <span className="num">{countOf(items.length, d)} failed · <button type="button" className="lnk" onClick={d.showAll}>Show all</button></span>
         : id === 'needs' && pushable.length > 1 ? <span className="num">{items.length} · <button type="button" className="lnk" onClick={() => d.pushAll(pushable)}>Push all {pushable.length}</button></span> : undefined}>
       {(phone || id === PANE_IDS[0]) && <KindLegend />}
       <div className="mlist">
-        {items.length === 0 && <div className="empty dim">{EMPTY[id]}</div>}
+        {items.length === 0 && <div className="empty dim">{empty}</div>}
         {id === 'needs' && <MrLine items={items} />}
         {paneGroups(paneUnits(id, items)).map((g) => (
           <Fragment key={g.item.id}>
@@ -1145,6 +1156,7 @@ function DeskLaptop({ d }: { d: D }) {
       {/* No title bar: the nav pill names the page and each pane carries its count. */}
       <h1 className="sr-only">Desk</h1>
       <Launcher d={d} />
+      <RunsNote d={d} />
       <SupStrip d={d} />
       <LastReply d={d} />
       <div className="mgrid">
@@ -1154,7 +1166,7 @@ function DeskLaptop({ d }: { d: D }) {
         </div>
         {d.unit
           ? <Detail d={d} w={d.unit} />
-          : <Deck n={PANE_IDS.length + 1} title="Detail" cls="p-detail"><div className="empty dim">Nothing on the desk. Launch a task above.</div><KindGuide open /></Deck>}
+          : <Deck n={PANE_IDS.length + 1} title="Detail" cls="p-detail"><div className="empty dim">{d.note?.loading ? 'Not loaded yet.' : 'Nothing on the desk. Launch a task above.'}</div><KindGuide open /></Deck>}
       </div>
     </div>
   )
@@ -1170,12 +1182,13 @@ function DeskPhone({ d }: { d: D }) {
   const tab = d.paneTab
   return (
     <div className="desk dk m-ph">
-      <div className="mhead"><h1>Desk</h1><Summary p={d.panes} /></div>
+      <div className="mhead"><h1>Desk</h1><Summary d={d} /></div>
+      <RunsNote d={d} />
       <SupStrip d={d} />
       <div className="segs ptabs" role="tablist" aria-label="Panes">
         {PANE_IDS.map((id) => (
           <button type="button" role="tab" key={id} className={`seg${tab === id ? ' on' : ''}`} aria-selected={tab === id} onClick={() => d.setFocus(id)}>
-            {SHORT[id]} <span className="num">{d.panes[id].length}</span>
+            {SHORT[id]} <span className="num">{countOf(d.panes[id].length, d)}</span>
           </button>
         ))}
       </div>

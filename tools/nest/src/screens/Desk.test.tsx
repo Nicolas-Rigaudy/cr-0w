@@ -4,7 +4,8 @@ import { feed, type Snapshot } from '../data/feed'
 import { fixtureSource } from '../data/fixtures'
 import { DataContext } from '../data/useData'
 import { fixPrompt, landingOf, landText, landWhen, mrPrompt } from '../data/landing'
-import { Desk, lastRunOf, openLabel, pushText } from './Desk'
+import { Desk, lastRunOf, openLabel, pushText, runsNote } from './Desk'
+import { clock } from '../data/ops'
 import { workHref } from './Inbox'
 import { workOf } from '../data/work'
 import type { WorkItem } from '../data/work'
@@ -640,5 +641,48 @@ describe('Detail header (item_503)', () => {
     const h = await head('?unit=run%3Ab0a7c0d1')
     expect(h).toContain('class="dplanet"')
     expect(h).not.toContain('class="dstrip"')
+  })
+})
+
+describe('The run list is slow (item_551)', () => {
+  const RAW = 'crow-runs: timed out after 20s'
+  const render = (src: ReturnType<typeof fixtureSource>, s: Snapshot, width: number) => {
+    at(width)
+    return renderToStaticMarkup(<DataContext.Provider value={src}><Desk snap={s} refresh={refresh} /></DataContext.Provider>)
+  }
+
+  it('keeps the rows and says how old they are, on laptop and phone', async () => {
+    const src = fixtureSource()
+    const s = await snapshot(src)
+    const old = s.sections.dispatch!
+    const stale = { ...s, sections: { ...s.sections, dispatch: { ...old, stale: true, error: RAW } } }
+    for (const width of [1300, 390]) {
+      const rows = (h: string) => h.match(/class="mrow/g)?.length ?? 0
+      const h = render(src, stale, width)
+      expect(h).toContain(`Updating, runs as of ${clock(old.updated_at!)}`)
+      expect(h).not.toContain('timed out')
+      expect(rows(h)).toBe(rows(render(src, s, width)))
+      expect(rows(h)).toBeGreaterThan(0)
+      expect(render(src, s, width)).not.toContain('Updating, runs')
+    }
+  })
+
+  it('never shows 0 while the runs never loaded', async () => {
+    const src = fixtureSource()
+    const s = await snapshot(src)
+    const none = { data: [], stale: true, error: RAW, updated_at: null }
+    const empty = { ...s, missions: [], inbox: [], sections: { ...s.sections, dispatch: none, work: { ...none }, sessions: { ...none } } }
+    for (const width of [1300, 390]) {
+      const h = render(src, empty, width)
+      expect(h).toContain('Loading runs')
+      expect(h).not.toMatch(/class="(?:num|n)">0\b/)
+      expect(h).not.toMatch(/Nothing (?:runs|blocked|waits)/)
+      expect(h).not.toContain('timed out')
+    }
+  })
+
+  it('says nothing when the runs are current or their brick is off', () => {
+    expect(runsNote({ data: {}, stale: false, updated_at: '2026-12-23T10:33:00+01:00' })).toBeNull()
+    expect(runsNote({ data: null, stale: true, off: true, updated_at: null })).toBeNull()
   })
 })
