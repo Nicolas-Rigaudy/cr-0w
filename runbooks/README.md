@@ -15,6 +15,7 @@ want to trigger it by name.
 - [land-stage](land-stage.md): from a finished run to main: review, one repair, landing or MR draft, `crow land`, `land_hook`
 - [hub-events](hub-events.md): `crow-core:<event>` messages in the hub session (run finished, signal, stall, limit, review, batch): who sends them, how to triage each, quiet hours and rate
 - [which-kind-when](which-kind-when.md): session, background run or mission, the three tests in order; shown in Nest and followed by Butler
+- [find-a-skill](find-a-skill.md): find and turn on a skill or connector that is off in the hub
 - [agent-roles](agent-roles.md): one card per role (chief of staff, planner, builder, reviewer, designer, verifier, supervisor): may do, must ask, receives work from, reports to, default model; Codex sessions
 - [hub-routing](hub-routing.md): `crow route` picks inline, supervised session, background run or mission per ask, one stated line; dispatch refuses push, merge, mail, Teams and int/prod prompts
 - [dispatch-background-runs](dispatch-background-runs.md): start, track and recover cdx background runs in project repos; isolated runs (`--isolate`) and `crow-isolation-probe`
