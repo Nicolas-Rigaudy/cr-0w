@@ -8,35 +8,33 @@
 > Complexity: High
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
-> Indicators reviewed: 2026-11-25 10:10:53
+> Indicators reviewed: 2026-12-23 09:36:03
 
 # AI Context
-- Summary: `crow queue run` launches queued AFK jobs by itself: picks the account under floors per 5h and week window, waits for resets, aims for a target left at a given hour. Report section titles become configurable (French and English parsed), and the AFK summary JSON gets a documented schema checked on load.
-- Keywords: afk, queue, scheduler, quota, floors, reports, language, schema
-- Use when: changing the AFK queue, crow-afk-page or the summary JSON.
+- Summary: Report section titles become configurable (French and English parsed), and the AFK summary JSON gets a documented schema checked on load.
+- Keywords: afk, reports, language, schema
+- Use when: changing crow-afk-page or the summary JSON.
 - Skip when: the afk skill's question phase.
 
 # Problem
-- Paul made 9 launch decisions and 4 timed wake-ups by hand on the 16-17/11 night (§4.4). Floors live as text in queue.md.
 - crow-afk-page only knows English headings; French reports lose their sections. The summary JSON KeyErrors without `end` tz and `q`.
 
 # Scope
 - In:
-  - Queue config: per account floors (5h %, week %), end target (`60% of 5h left at 09:00`), max parallel.
-  - `crow queue run`: loop reading `cdx status`, launching the next eligible job on the best account, sleeping until the next reset or job end; log every decision.
   - Heading map in config (`reports.headings`) with en and fr defaults; parser uses it.
   - JSON schema for the AFK summary in `logics/specs/script_contract`; load errors name the missing key.
   - Report decisions feed the Inbox `decision` kind.
 - Out:
+  - Launching queued jobs under account limits: `item_526_account_slots_owner_reserve_and_day_share` (limits) and the core tick (queue).
   - Merging job branches (stays a hub step).
 
 # Acceptance criteria
-- AC1: A dry-run night with 5 jobs and 2 accounts launches in the right order without manual steps and never under a floor.
+- AC1: Moved to `item_526_account_slots_owner_reserve_and_day_share` with the launcher part.
 - AC2: A French report renders its sections in crow-afk-page.
 - AC3: A summary missing `q` fails with a message naming it.
 
 # AC Traceability
-- req_064_paul_s_feedback_and_a_modular_public_crow-AC -> This backlog slice. Proof: A dry-run night with 5 jobs and 2 accounts launches in the right order without manual steps and never under a floor.
+- req_064_paul_s_feedback_and_a_modular_public_crow-AC -> This backlog slice. Proof: a French report renders its sections, and a summary missing `q` fails with a message naming it.
 
 # Dependencies
 - Paul's code item (permission, model flags).
@@ -46,7 +44,7 @@
 
 # Priority
 - Priority: Medium
-- Rationale: Frees the hub during nights for both users.
+- Rationale: French reports keep their sections, and a bad summary names its error.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |

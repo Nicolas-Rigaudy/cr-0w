@@ -1,10 +1,10 @@
 ## item_526_account_slots_owner_reserve_and_day_share - Account slots, owner reserve and day share
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
-> Understanding: 90%
-> Confidence: 80%
-> Progress: 0%
+> Status: In progress
+> Understanding: 95%
+> Confidence: 90%
+> Progress: 90%
 > Complexity: High
 > Theme: workflow
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -34,9 +34,9 @@
 - AC3: An ask-first account never runs an item that does not name it.
 
 # AC Traceability
-- AC1 -> this item. Proof: tests.
-- AC2 -> this item. Proof: tests.
-- AC3 -> this item. Proof: test.
+- AC1 -> this item. Proof: `tests/test_crow_limits.py` (each rule and its reason) and `tests/test_crow_launch_limits.py` (the same through `crow dispatch`).
+- AC2 -> this item. Proof: `tests/test_crow_launch_limits.py`: a manual Now passes a soft limit with a warning and a ledger `override`, and is refused on a hard one, `--force` included.
+- AC3 -> this item. Proof: `tests/test_crow_launch_limits.py` and `test_an_ask_first_account_never_runs_a_dispatch_that_does_not_name_it` in `tests/test_crow_quota_failover.py`. The failover of cdx keeps accounts with the `use` policy only (`session_ranking.py`, read, not run).
 
 # Decision framing
 - Product framing: Not needed
@@ -56,6 +56,11 @@
 - Source: vault `CR-0W/Research/2026-12-18 Queue flow research.md`. Read the sections that cover this part before building.
 - `item_233_afk_quota_scheduler_report_languages_and_summary_schema` planned a per-account launcher. Take over its launcher part and trim that item.
 
+- Built on branch `mission/night-526`, not on main yet. Left: landing and the live checks (core restart, one manual Now past a limit, one queued auto run).
+- Limits live in `bin/crow_limits.py`. Rules: `runbooks/dispatch-background-runs.md`, Account limits. Values: `docs/accounts.example.yaml`.
+- The quota samples of `item_297_core_data_for_ops_capacity_and_the_afk_batch` (`limit-samples.jsonl`) feed the learned weekend weight.
+- Comparison with cdx and issue draft: vault `CR-0W/Research/2026-12-23 cdx pacing issue draft.md`. Not posted.
+
 # Dependencies
 - `item_522_cost_baseline_per_item_and_dollars_per_quota_point`
 - `item_525_one_queue_file_with_manual_and_auto_entries`
@@ -63,3 +68,5 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-23T08:16:49.471316+00:00 | cdx | 70a04cec5d414e59920721e00f6a5da1 | night-526 | running |  |  |
+
