@@ -721,7 +721,7 @@ func repairPrompt(home string, w Item) string {
 	var why string
 	switch w.Step {
 	case StepRebase:
-		why = fmt.Sprintf("The branch does not rebase on %s. Rebase it on the newer of %s and its remote copy, and solve the conflicts so that both sides keep working.", w.Main, w.Main)
+		why = fmt.Sprintf("The branch does not rebase on %s. Rebase it on the newer of %s and its remote copy, and solve the conflicts so that both sides keep working. Continue with git -c core.editor=true rebase --continue, which opens no editor.", w.Main, w.Main)
 	case StepCheck:
 		why = "The project's checks are red on the branch after its rebase. Fix the cause in the code, never by weakening a check."
 	default:
@@ -733,7 +733,7 @@ Read %s first, then the repo CLAUDE.md.
 
 %s
 
-Item and commit only in this worktree, on this branch. Do nothing beyond the repair.
+Work and commit only in this worktree, on this branch. Do nothing beyond the repair.
 End state: the cause above is gone, the repo's tests pass, everything is committed.
 Core lands the branch after you. Never push, merge, mail or post.
 `, w.Branch, w.Project, filepath.Join(home, "local", "owner-prefs.md"), why, w.Cause)
