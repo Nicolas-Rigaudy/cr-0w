@@ -1,10 +1,10 @@
 ## item_529_land_stage_reviews_repairs_and_prepares_work_mrs - Land stage: review, one fix round, work MR drafts
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 90%
 > Confidence: 80%
-> Progress: 0%
+> Progress: 90%
 > Complexity: High
 > Theme: workflow
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -35,9 +35,9 @@
 - AC3: A conflict or red test goes to repair, main stays green.
 
 # AC Traceability
-- AC1 -> this item. Proof: real run.
-- AC2 -> this item. Proof: test.
-- AC3 -> this item. Proof: test.
+- AC1 -> this item. Proof: `TestCleanReviewLandsWithOneAgentRun` (real git repos, scripted runs). The real run is still to do.
+- AC2 -> this item. Proof: `TestWorkBranchStopsAtTheDraft`, `TestWorkBranchStaysLocalWithoutTheOwnersPick`.
+- AC3 -> this item. Proof: `TestConflictGoesToRepair`, `TestRedCheckGoesToRepairOnce`, `TestHalfDoneRepairNeverLands`.
 
 # Decision framing
 - Product framing: Not needed
@@ -55,6 +55,7 @@
 
 # Notes
 - Source: vault `CR-0W/Research/2026-12-18 Queue flow research.md`. Read the sections that cover this part before building.
+- Built on branch `mission/night-529`. Runbook: `runbooks/land-stage.md`. Left before closing: land the branch, one real personal run (AC1).
 
 # Dependencies
 - `item_509_land_works_on_a_finished_run_with_a_logics_item`
@@ -63,3 +64,5 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-23T07:54:04.508260+00:00 | cdx | 9d151de200a34b62ad761ebd2723a17f | night-529 | running |  |  |
+
