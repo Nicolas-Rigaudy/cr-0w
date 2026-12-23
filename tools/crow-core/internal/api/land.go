@@ -26,6 +26,9 @@ func (s *Server) FinishedRuns() ([]land.Run, error) {
 	return land.FinishedRows(m), nil
 }
 
+// DispatchRows is the live dispatch section: every session and run core knows (item_531).
+func (s *Server) DispatchRows() (map[string]any, error) { return s.live("dispatch") }
+
 // RegistryProjects are the registered projects with their path, scope and check commands.
 // Before the section's first good read it answers land.ErrLoading: an empty registry would
 // read as a project without a scope (item_543).

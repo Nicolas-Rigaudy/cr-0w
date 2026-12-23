@@ -1,9 +1,7 @@
 package main
 
 import (
-	"context"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sync/atomic"
 	"time"
@@ -58,19 +56,8 @@ func (r *loopWatchRun) kick() (done <-chan struct{}) {
 // run signals, and a Butler line in Nest like child reports (note is nil without a butler).
 // Neither one reaches the phone push.
 func loopNotice(note func(string) error, logf func(string, ...any)) func(string) {
-	return func(text string) {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		if err := exec.CommandContext(ctx, "notify-send", "-a", "crow", "-u", "normal", "Session in a summary loop", text).Run(); err != nil {
-			logf("loop notice: notify-send: %v", err)
-		}
-		if note == nil {
-			return
-		}
-		if err := note("Session in a summary loop: " + text); err != nil {
-			logf("loop notice: butler note: %v", err)
-		}
-	}
+	notice := ownerNotice(note, logf)
+	return func(text string) { notice("Session in a summary loop", text) }
 }
 
 // cdxProfiles is the cdx profiles dir: CROW_CDX_PROFILES, CDX_PROFILES, else under CDX_HOME.

@@ -24,6 +24,15 @@ The terminal hub is a plain chat (item_417). It gets events only as the vision f
 - `crow hub` launch does not touch the vision target. `crow-accounts vision` (no argument) sets the
   cdx fallback to the allowed accounts by hub rank. The fallback receives events only while the
   supervisor is down or off.
+- The progress watch (item_531) runs in crow-core at every tick, day and night, on the rows of
+  `crow-runs json`: interactive sessions, unattended drivers and background runs. State:
+  `local/state/progress-watch.json`; each flag is a `progress watch:` line in core's journal.
+  - Held 10 minutes on a permission prompt, a question, a first-run dialog or a failed turn: one
+    Inbox ask with the Desk link, a desktop notification and a Butler line. No event: it needs neither
+    the supervisor nor an open chat. The ask closes when the session moves.
+  - Stalled (cdx's stall field, or a run silent for 20 minutes), a build run 90 minutes without a
+    commit, a run that ended without a receipt, more than 3 notices from one session in an hour: one
+    `crow-core:sweep` event each. A stall also notifies the desktop and Butler.
 - The supervisor sweep (`crow-sweep run`, item_385) runs every 30 minutes in work hours as the
   `sweep` routine (`crow-sweep install`). It finds dead or stalled runs, stale or failed routines,
   blocking inbox items waiting over 2h and own MRs red or green and unmerged for a day. Each new

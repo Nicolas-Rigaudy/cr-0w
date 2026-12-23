@@ -32,9 +32,9 @@
 - AC3: A second failure reaches the Inbox with both causes.
 
 # AC Traceability
-- AC1 -> this item. Proof: tests.
-- AC2 -> this item. Proof: test.
-- AC3 -> this item. Proof: test.
+- AC1 -> this item. Proof: `test_each_recorded_failure_takes_its_path` on `tests/fixtures/run-failures.jsonl`, `TestClassedFailureWakesTheOneWhoActs`.
+- AC2 -> this item. Proof: `TestAStalledRunIsFlaggedWithin30Minutes`, and `TestRecordedHeldDriversReachTheInbox` for held sessions.
+- AC3 -> this item. Proof: `test_a_second_failure_reaches_the_inbox_with_both_causes`.
 
 # Decision framing
 - Product framing: Not needed
@@ -52,6 +52,9 @@
 
 # Notes
 - Source: vault `CR-0W/Research/2026-12-18 Queue flow research.md`. Read the sections that cover this part before building.
+- Branch: `mission/night-531`, not landed yet. The item stays in progress until its commits are on main.
+- The watch runs at every core tick with its own time limits, so a flag never waits for a 30-minute pass.
+- Live proof still open: a real session held on a prompt with core on the new build.
 
 # Dependencies
 - `item_529_land_stage_reviews_repairs_and_prepares_work_mrs`
@@ -60,3 +63,5 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-23T08:29:22.683481+00:00 | cdx | 820712683f5f4737a53b5400c76989d1 | night-531 | running |  |  |
+
