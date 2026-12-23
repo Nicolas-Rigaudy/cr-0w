@@ -2347,9 +2347,14 @@ def budget_args(rec):
     return ["--budget", f"{rec['budget_usd']:g}"] if rec.get("budget_usd") else []
 
 
-def retry_args(rec, account=None, cwd=None, isolate=None, note=None):
+def by_args(rec, by=None):
+    """`--by` of a run started again: by when the caller says who asked, else the origin of the run."""
+    return ["--by", by or rec.get("by") or "manual"]
+
+
+def retry_args(rec, account=None, cwd=None, isolate=None, note=None, by=None):
     """`crow-runs dispatch` arguments that start rec's run again on its prompt, or (None, why).
-    account replaces the run's own account; cwd its working tree; isolate=False drops --isolate.
+    account replaces the run's own account; cwd its working tree; isolate=False drops --isolate; by its origin.
     note: a file whose text goes ahead of the prompt (the supervisor's repair, item_531)."""
     src = next((f for f in (rec.get("prompt_copy"), rec.get("prompt_file")) if f and Path(f).is_file()), None)
     if not src:
@@ -2360,7 +2365,7 @@ def retry_args(rec, account=None, cwd=None, isolate=None, note=None):
         f.write_text(Path(note).read_text() + Path(src).read_text())
         src = str(f)
     args = ["dispatch", rec["project"], rec["label"], "--prompt-file", src, "--resumes", rec["run_id"],
-            *kind_args(rec), *budget_args(rec), "--context", rec.get("context") or "day"]
+            *kind_args(rec), *budget_args(rec), *by_args(rec, by), "--context", rec.get("context") or "day"]
     for flag, key in (("--account", "account"), ("--model", "model"), ("--power", "power"), ("--logics", "logics_ref"),
                       ("--scope", "scope")):
         if (v := account if key == "account" and account else rec.get(key)):
@@ -2374,14 +2379,14 @@ def retry_args(rec, account=None, cwd=None, isolate=None, note=None):
     return args, ""
 
 
-def continue_args(rec):
+def continue_args(rec, by=None):
     """`crow-runs dispatch` arguments that continue the conversation of a run its budget cut, with twice that
     budget (item_486), or (None, why). cdx may count the earlier spend: twice leaves a full budget either way."""
     budget = rec.get("budget_usd")
     if not budget:
         return None, "no budget on record to raise"
     args = ["dispatch", rec["project"], rec["label"], "--prompt", CONTINUE_PROMPT, "--continue-run", rec["run_id"],
-            "--resumes", rec["run_id"], "--budget", f"{2 * budget:g}", *kind_args(rec),
+            "--resumes", rec["run_id"], "--budget", f"{2 * budget:g}", *kind_args(rec), *by_args(rec, by),
             "--context", rec.get("context") or "day"]
     for flag, key in (("--account", "account"), ("--logics", "logics_ref"), ("--scope", "scope"),
                       ("--write-dir", "write_dir"), ("--mission-kind", "mission_kind")):
@@ -2400,19 +2405,19 @@ CONTINUE_PROMPT = ("CONTINUE NOTE: your run was cut by its budget before it deli
                    "Check the git status and the last commits first, then continue the task from where it stopped.")
 
 
-def continue_run(run_id, as_json):
+def continue_run(run_id, as_json, by=None):
     """Continue a finished run its budget cut, on a raised budget."""
     def args_of(rec):
         done = finished(MISSION_WINDOW).get(rec["run_id"])
         if not done or (st := run_state(done)) != "budget":
             return None, f"it ended {st}, not on its budget" if done else "no finished run on record"
-        return continue_args(rec)
+        return continue_args(rec, by)
     start_again(run_id, as_json, "continue", "continued", args_of)
 
 
-def retry(run_id, as_json, account=None, cwd=None, isolate=None, note=None):
+def retry(run_id, as_json, account=None, cwd=None, isolate=None, note=None, by=None):
     """Start a finished run again on the same prompt, project, account and worktree (--resumes hides the old one)."""
-    start_again(run_id, as_json, "retry", "retried", lambda rec: retry_args(rec, account, cwd, isolate, note))
+    start_again(run_id, as_json, "retry", "retried", lambda rec: retry_args(rec, account, cwd, isolate, note, by))
 
 
 def start_again(run_id, as_json, verb, past, args_of):
@@ -3042,6 +3047,8 @@ def main():
     cp = sub.add_parser("continue", help="continue a run its budget cut: same conversation, twice the budget")
     cp.add_argument("run_id")
     cp.add_argument("--json", action="store_true", help="print {schema, ok, action, target, message, code}; exit 0 started, 1 refused")
+    for p in (rp, cp):
+        p.add_argument("--by", choices=("manual", "auto"), help="who asked for the restart (default: the origin of the run)")
     dp = sub.add_parser("dismiss", help="mark a finished run dismissed: out of needs, kept in history")
     dp.add_argument("run_id")
     dp.add_argument("--json", action="store_true", help="print {schema, ok, action, target, message, code}; exit 0 dismissed, 1 refused, 2 error")
@@ -3072,9 +3079,9 @@ def main():
     elif a.cmd == "stop":
         stop(a.run_id, a.json)
     elif a.cmd == "retry":
-        retry(a.run_id, a.json, a.account, a.cwd, False if a.no_isolate else None, a.note_file)
+        retry(a.run_id, a.json, a.account, a.cwd, False if a.no_isolate else None, a.note_file, a.by)
     elif a.cmd == "continue":
-        continue_run(a.run_id, a.json)
+        continue_run(a.run_id, a.json, a.by)
     elif a.cmd == "dismiss":
         dismiss(a.run_id, a.json)
     elif a.cmd == "state":

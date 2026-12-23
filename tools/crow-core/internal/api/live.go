@@ -619,7 +619,7 @@ func (s *Server) stopRun(w http.ResponseWriter, r *http.Request) {
 }
 
 // retryRun starts a finished run again on its prompt, account and worktree (crow-runs retry).
-// Account, when set, starts it on that account instead of the run's own.
+// Account, when set, starts it on that account instead of the run's own. The owner asked: it counts as manual.
 func (s *Server) retryRun(w http.ResponseWriter, r *http.Request) {
 	var b struct {
 		Account string `json:"account,omitempty"`
@@ -637,7 +637,7 @@ func (s *Server) retryRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ev := LiveAction{Action: "run_retry", Target: run, Account: str(row, "account"), Project: str(row, "project")}
-	args := []string{"retry", run, "--json"}
+	args := []string{"retry", run, "--json", "--by", "manual"}
 	if b.Account != "" {
 		ev.Account = b.Account
 		args = append(args, "--account", b.Account)
@@ -661,7 +661,7 @@ func (s *Server) continueRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ev := LiveAction{Action: "run_continue", Target: run, Account: str(row, "account"), Project: str(row, "project")}
-	s.runAction(w, ev, nil, "crow-runs", "continue", run, "--json")
+	s.runAction(w, ev, nil, "crow-runs", "continue", run, "--json", "--by", "manual")
 	go s.Refresh("dispatch") // the reply does not wait: Nest polls the new state
 }
 

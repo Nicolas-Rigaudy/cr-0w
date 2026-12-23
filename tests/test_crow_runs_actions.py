@@ -348,6 +348,43 @@ def test_retry_args_keep_the_budget(cr, tmp_path):
     assert "--budget" not in cr.retry_args({**rec, "budget_usd": None})[0]
 
 
+def test_a_restart_keeps_the_origin_of_the_run(cr, tmp_path, monkeypatch):
+    monkeypatch.setattr(cr, "project", lambda name: {"path": "/src/hub"})
+    p = tmp_path / "kept.md"
+    p.write_text("x")
+    rec = {"run_id": "abcd1234ef", "project": "hub", "label": "fix", "prompt_copy": str(p), "budget_usd": 5.0}
+    for build in (cr.retry_args, cr.continue_args):
+        for origin, asked, want in (("auto", None, "auto"), ("manual", None, "manual"), (None, None, "manual"),
+                                    ("auto", "manual", "manual")):
+            args, _ = build({**rec, "by": origin}, by=asked)
+            assert args.count("--by") == 1 and args[args.index("--by") + 1] == want
+
+
+def test_the_restart_commands_pass_the_origin_to_dispatch(cr, tmp_path, monkeypatch, capsys):
+    p = tmp_path / "kept.md"
+    p.write_text("x")
+    rec = {"run_id": "abcd1234ef", "project": "hub", "label": "fix", "prompt_copy": str(p), "budget_usd": 5.0, "by": "auto"}
+    monkeypatch.setattr(cr, "project", lambda name: {"path": "/src/hub"})
+    monkeypatch.setattr(cr, "ledger", lambda: [rec])
+    monkeypatch.setattr(cr, "running_runs", list)
+    monkeypatch.setattr(cr, "finished", lambda since: {"abcd1234ef": rec})
+    monkeypatch.setattr(cr, "run_state", lambda r: "budget")
+    calls = []
+
+    def run(cmd, **kw):
+        calls.append(cmd)
+        return cr.subprocess.CompletedProcess(cmd, 0, '{"ok": true, "run_id": "beef5678"}', "")
+    monkeypatch.setattr(cr.subprocess, "run", run)
+    for verb in ("retry", "continue"):
+        for extra, want in (([], "auto"), (["--by", "manual"], "manual")):
+            monkeypatch.setattr(cr.sys, "argv", ["crow-runs", verb, "abcd", "--json", *extra])
+            with pytest.raises(SystemExit) as e:
+                cr.main()
+            assert e.value.code == 0
+            assert calls[-1][calls[-1].index("--by") + 1] == want
+    capsys.readouterr()
+
+
 def test_retry_args_take_a_picked_account(cr, tmp_path):
     p = tmp_path / "kept.md"
     p.write_text("x")

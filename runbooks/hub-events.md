@@ -131,7 +131,7 @@ Every verb prints JSON, and every fix is logged in `local/state/supervisor/fixes
   again on its own branch with the cause and T ahead of its prompt. Exit 75: the chain already had its
   repair, and the owner has the ask. Runs labelled `land-*` belong to the land stage and are refused.
 - `fix-run --id <run>`: a failed run with a hub-side cause in its report is fixed and started again
-  once on the same prompt (`crow-runs retry`), in a personal repo only (exit 2 elsewhere): a missing
+  once on the same prompt and origin (`crow-runs retry`), in a personal repo only (exit 2 elsewhere): a missing
   worktree or busy checkout gets a worktree under `<repo>.wt/`, on the run's own branch when it had one;
   a sandbox that fails to start (bwrap) reruns without `--isolate`. Not for a `blocked` signal.
   Any second failure in the run's chain posts one Inbox ask with both causes and exits 75.
