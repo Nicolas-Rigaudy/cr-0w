@@ -3,6 +3,8 @@
 
   crow-cost-audit --days N          readable summary
   crow-cost-audit --days N --json   the same figures as JSON (baseline and re-measure use the same window)
+  crow-cost-audit --from 2026-12-22 --until 2026-12-22T15:10   a fixed window, local time (replaces --days)
+  crow-cost-audit --days 7 --growth  only the summaries and growth lines, one per model (weekly rollup)
 
 Method: assistant events of every transcript in the cdx profiles (subagents included), deduplicated on
 (message.id, requestId). Context of a turn = input + cache reads + cache writes. Prices come from crow-usage
@@ -21,6 +23,11 @@ sessions: top sessions by cost (--top N, default 15), each {session, account, pr
 peak_context, avg_context, long_cost_usd (turns at 50k+), first, last}: the long sessions behind the 50-150k spend.
 start_context: context of each session's first turn (the start cost every hub session pays), hub sessions only
 when a hub path is given with --hub. run_start_context: the same for headless (dispatched) sessions.
+growth: how fast sessions fill and summarise (item_506), one row per local day and model {date, model, calls,
+summaries, calls_per_summary, added_per_call, written_per_reload, outputs{kind: {results, tokens, images}}}.
+growth_by_model: the same rows over the whole window. A summary is the first call after a compact boundary, its cache
+write is the reload; added_per_call is the cache write of a call that follows another one in the same context.
+Output tokens are characters / 4, images are counted apart.
 """
 import argparse
 import datetime as dt
@@ -28,7 +35,9 @@ import glob
 import importlib.machinery
 import importlib.util
 import json
+import multiprocessing
 import os
+import re
 import statistics
 import sys
 
@@ -99,16 +108,139 @@ def day_series(by_day, limits):
     return out
 
 
+FILE_DUMP = re.compile(r"\b(cat|sed -n|head|tail)\b")
+FILE_SEARCH = re.compile(r"\b(grep|find|rg)\b")
+WORKERS = 4  # processes that parse transcripts
+MISS_BELOW = 0.8  # a call that reads less than this share of the previous context lost its cache
+
+
+def output_kind(name, args):
+    """Kind of a tool output: the tool name, with shell commands split by what they print."""
+    if name != "Bash":
+        return name
+    cmd = str((args or {}).get("command") or "")
+    if FILE_DUMP.search(cmd) and "<<" not in cmd:
+        return "Bash:cat/sed/head"
+    if FILE_SEARCH.search(cmd):
+        return "Bash:grep/find"
+    return "Bash:git" if "git " in cmd else "Bash:crow" if "crow" in cmd else "Bash:other"
+
+
+class Growth:
+    """Calls and tool outputs of one transcript file, fed line by line. A transcript repeats a message once per
+    content block: each message id counts once.
+    calls: (ts, model, kind, cache write), kind first, compact (after a summary), miss or growth.
+    outputs: (ts, model, output kind, tokens, images)."""
+
+    def __init__(self):
+        self.calls, self.outputs = [], []
+        self._ids, self._prev, self._compact, self._tools = set(), None, False, {}
+
+    def feed(self, ev):
+        typ, ts = ev.get("type"), ev.get("timestamp")
+        msg = ev.get("message") or {}
+        if typ == "system" and ev.get("subtype") == "compact_boundary":
+            self._compact = True
+        elif typ == "assistant":
+            for b in self._blocks(msg, "tool_use"):
+                self._tools[b.get("id")] = (msg.get("model"), output_kind(b.get("name") or "?", b.get("input")))
+            if msg.get("usage") and ts:
+                self._call(ts, msg)
+        elif typ == "user" and ts:
+            for b in self._blocks(msg, "tool_result"):
+                if b.get("tool_use_id") in self._tools:
+                    model, kind = self._tools.pop(b["tool_use_id"])
+                    self.outputs.append((ts, model, kind, *self._size(b.get("content"))))
+
+    def _call(self, ts, msg):
+        u = msg["usage"]
+        read, write = u.get("cache_read_input_tokens") or 0, u.get("cache_creation_input_tokens") or 0
+        context = read + write + (u.get("input_tokens") or 0)
+        if msg.get("id") in self._ids or not context:
+            return
+        self._ids.add(msg.get("id"))
+        kind = ("first" if self._prev is None else "compact" if self._compact
+                else "miss" if read < self._prev * MISS_BELOW else "growth")
+        self.calls.append((ts, msg.get("model"), kind, write))
+        self._prev, self._compact = context, False
+
+    @staticmethod
+    def _blocks(msg, typ):
+        content = msg.get("content")
+        return [b for b in content if isinstance(b, dict) and b.get("type") == typ] if isinstance(content, list) else []
+
+    @staticmethod
+    def _size(content):
+        """(tokens of the text, images) of a tool result."""
+        if isinstance(content, str):
+            return len(content) // 4, 0
+        blocks = [b for b in content or [] if isinstance(b, dict)]
+        return (sum(len(b.get("text") or "") for b in blocks if b.get("type") == "text") // 4,
+                sum(1 for b in blocks if b.get("type") == "image"))
+
+
+def growth_rows(table):
+    """{(day, model): counters} as report rows, by day then by calls."""
+    out = []
+    for (day, model), g in sorted(table.items(), key=lambda kv: (kv[0][0] or "", -kv[1]["calls"])):
+        if not g["calls"]:
+            continue
+        per = lambda total, n: total // n if n else None
+        out.append({"date": day, "model": model, "calls": g["calls"], "summaries": g["compact"],
+                    "calls_per_summary": round(g["calls"] / g["compact"], 1) if g["compact"] else None,
+                    "added_per_call": per(g["growth_write"], g["growth"]),
+                    "written_per_reload": per(g["compact_write"], g["compact"]),
+                    "outputs": {k: dict(zip(("results", "tokens", "images"), v))
+                                for k, v in sorted(g["outputs"].items(), key=lambda kv: -kv[1][1])[:8]}})
+    return out
+
+
+def add_growth(tables, growth, since, until, pseudo):
+    """Add one transcript file to the per day and per window tables; until is exclusive, None for no end."""
+    def slots(ts, model):
+        if ts < since or (until and ts >= until) or pseudo(model or "unknown"):
+            return []
+        name = model.replace("claude-", "")
+        by_day, total = tables
+        return [t.setdefault(key, {**dict.fromkeys(("calls", "first", "compact", "miss", "growth", "compact_write",
+                                                    "growth_write", "first_write", "miss_write"), 0), "outputs": {}})
+                for t, key in ((by_day, (local_day(ts), name)), (total, (None, name)))]
+    for ts, model, kind, write in growth.calls:
+        for g in slots(ts, model):
+            g["calls"] += 1
+            g[kind] += 1
+            g[kind + "_write"] += write
+    for ts, model, kind, tokens, images in growth.outputs:
+        for g in slots(ts, model):
+            row = g["outputs"].setdefault(kind, [0, 0, 0])
+            row[0] += 1
+            row[1] += tokens
+            row[2] += images
+
+
+def growth_line(g):
+    """One report line of a growth row."""
+    k = lambda n: "-" if n is None else f"{n / 1000:.1f}k"
+    top = ", ".join(f"{kind} {k(v['tokens'])}" for kind, v in list(g["outputs"].items())[:3])
+    return (f"  {(g['date'] or 'all days'):<10} {g['model']:<14} {g['calls']:>6} calls {g['summaries']:>4} summaries "
+            f"{g['calls_per_summary'] or '-':>6} calls/summary  +{k(g['added_per_call'])}/call  "
+            f"{k(g['written_per_reload'])}/reload  top: {top or '-'}")
+
+
 def read_transcript(path, cu):
-    """Deduplicated turns of one session file plus its subagents, with the session's first prompt."""
-    seen, turns, first_prompt, entry, cwd = set(), [], None, None, None
+    """Deduplicated turns of one session file plus its subagents, with the session's first prompt and the Growth of
+    each file."""
+    seen, turns, first_prompt, entry, cwd, growths = set(), [], None, None, None, []
     for fpath in [path] + glob.glob(os.path.join(path[:-6], "subagents", "*.jsonl")):
+        growth = Growth()
+        growths.append(growth)
         with open(fpath, encoding="utf-8", errors="replace") as fh:
             for raw in fh:
                 try:
                     ev = json.loads(raw)
                 except json.JSONDecodeError:
                     continue
+                growth.feed(ev)
                 if fpath == path:
                     cwd = cwd or ev.get("cwd")
                     entry = entry or ev.get("entrypoint")
@@ -122,7 +254,26 @@ def read_transcript(path, cu):
                     continue
                 seen.add(key)
                 turns.append((ev["timestamp"], msg.get("model"), usage, fpath == path))
-    return turns, first_prompt, entry, cwd
+    return turns, first_prompt, entry, cwd, growths
+
+
+def read_all(paths, cu):
+    """read_transcript of each path, in order; a few processes share a long list."""
+    workers = min(WORKERS, os.cpu_count() or 1)
+    if len(paths) < 8 or workers < 2:
+        yield from (read_transcript(p, cu) for p in paths)
+        return
+    with multiprocessing.get_context("fork").Pool(workers, initializer=_worker, initargs=(cu,)) as pool:
+        yield from pool.imap(_read_one, paths, chunksize=4)
+
+
+def _worker(cu):
+    global _CU
+    _CU = cu
+
+
+def _read_one(path):
+    return read_transcript(path, _CU)
 
 
 def top_sessions(sessions, n):
@@ -136,20 +287,28 @@ def top_sessions(sessions, n):
     return out
 
 
-def audit(days, hub=None, profiles=None, samples=None, n_sessions=15):
+def audit(days, hub=None, profiles=None, samples=None, n_sessions=15, start_at=None, until=None):
+    """The report over the last days, or from start_at (aware datetime) to until (exclusive)."""
     cu = load_usage()
     registry = cu.load_registry()
-    cutoff = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=days)
+    now = dt.datetime.now(dt.timezone.utc)
+    cutoff = start_at.astimezone(dt.timezone.utc) if start_at else now - dt.timedelta(days=days)
     since = cutoff.isoformat(timespec="seconds")
+    end = until.astimezone(dt.timezone.utc).isoformat(timespec="seconds") if until else None
+    if start_at:
+        days = round(((until or now) - start_at).total_seconds() / 86400, 2)
     total = {"turns": 0, "cost": 0.0, "context": 0}
     by_model, buckets, by_project, by_skill = {}, {}, {}, {}
     top_ctx, top_proj, start, run_start = [], {}, [], []
     hub_root = os.path.realpath(hub).rstrip("/") if hub else None
     by_account, by_day, sessions = {}, {}, []
-    for account, path in cu.crow_lib.claude_transcripts(profiles or cu.PROFILES):
-        if dt.datetime.fromtimestamp(os.stat(path).st_mtime, dt.timezone.utc) < cutoff:
-            continue
-        turns, prompt, entry, cwd = read_transcript(path, cu)
+    growth_day, growth_all = {}, {}
+    recent = [(account, path) for account, path in cu.crow_lib.claude_transcripts(profiles or cu.PROFILES)
+              if dt.datetime.fromtimestamp(os.stat(path).st_mtime, dt.timezone.utc) >= cutoff]
+    for (account, path), parsed in zip(recent, read_all([path for _, path in recent], cu)):
+        turns, prompt, entry, cwd, growths = parsed
+        for g in growths:
+            add_growth((growth_day, growth_all), g, since, end, cu.pseudo_model)
         project = cu.project_of(cwd, registry) or os.path.basename(cwd or "") or "?"
         skill = skill_class(prompt, entry)
         first_main = True
@@ -157,7 +316,7 @@ def audit(days, hub=None, profiles=None, samples=None, n_sessions=15):
                 "prompt": " ".join((prompt or "").split())[:80], "turns": 0, "cost_usd": 0.0, "context_tokens": 0,
                 "peak_context": 0, "long_cost_usd": 0.0, "first": None, "last": None}
         for ts, model, usage, main in sorted(turns, key=lambda t: t[0]):
-            if ts < since or cu.pseudo_model(model or "unknown"):
+            if ts < since or (end and ts >= end) or cu.pseudo_model(model or "unknown"):
                 continue
             u = {"input_tokens": usage.get("input_tokens") or 0,
                  "cache_read_tokens": usage.get("cache_read_input_tokens") or 0,
@@ -206,10 +365,11 @@ def audit(days, hub=None, profiles=None, samples=None, n_sessions=15):
     spread = lambda xs: {"sessions": len(xs), "median": int(statistics.median(xs)) if xs else None,
                          "min": min(xs) if xs else None, "max": max(xs) if xs else None}
     sc, rsc = spread(start), spread(run_start)
-    return {"days": days, "since": since, "dedup_key": DEDUP_KEY, "turns": total["turns"],
+    return {"days": days, "since": since, "until": end, "dedup_key": DEDUP_KEY, "turns": total["turns"],
             "cost_usd": round(total["cost"], 2), "context_tokens": total["context"], "by_model": rnd(by_model), "buckets": rnd(buckets),
             "top_bucket": top, "by_project": rnd(by_project), "by_skill": rnd(by_skill), "start_context": sc,
             "run_start_context": rsc, "by_account": rnd(by_account), "sessions": top_sessions(sessions, n_sessions),
+            "growth": growth_rows(growth_day), "growth_by_model": growth_rows(growth_all),
             "by_day": day_series(by_day, cu.limit_days(read_samples(samples or cu.SAMPLES)))}
 
 
@@ -233,6 +393,18 @@ def per_turn(r):
     return r["context_tokens"] // r["turns"] if r["turns"] else 0
 
 
+def growth_text(r, days=7):
+    """The summaries and growth lines: the window per model, then the last days."""
+    dates = sorted({g["date"] for g in r["growth"]})[-days:]
+    return (["summaries and growth per model:"] + [growth_line(g) for g in r["growth_by_model"]]
+            + ["summaries and growth per day:"] + [growth_line(g) for g in r["growth"] if g["date"] in dates])
+
+
+def local_time(value):
+    """A --from or --until value: a date or date and time, local unless it carries an offset."""
+    return dt.datetime.fromisoformat(value).astimezone()
+
+
 def text(r):
     lines = [f"window {r['days']}d since {r['since']}, {r['turns']} turns, ${r['cost_usd']}, "
              f"{r['context_tokens'] / 1e6:.1f}M context read, {per_turn(r) // 1000}k per turn, dedup {r['dedup_key']}"]
@@ -247,6 +419,7 @@ def text(r):
     lines.append(f"hub start context: {s['sessions']} sessions, median {s['median']}, min {s['min']}, max {s['max']}")
     s = r["run_start_context"]
     lines.append(f"run start context: {s['sessions']} runs, median {s['median']}, min {s['min']}, max {s['max']}")
+    lines += growth_text(r)
     lines.append("top sessions (cost, turns, peak/avg ctx, cost at 50k+):")
     lines += [f"  {x['session'][:8]} {x['account']:<7} {x['project'][:16]:<16} {x['kind'][:11]:<11} "
               f"${x['cost_usd']:>7.2f} {x['turns']:>5}t {x['peak_context'] // 1000:>4}k/{x['avg_context'] // 1000:>3}k "
@@ -260,10 +433,18 @@ def main():
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--top", type=int, default=15, help="sessions listed in the top-sessions table")
     ap.add_argument("--hub", default=os.environ.get("CROW_HOME"), help="hub path for the start-context figure")
+    ap.add_argument("--from", dest="start", type=local_time, help="start of a fixed window (local date or time)")
+    ap.add_argument("--until", type=local_time, help="end of the window, exclusive (local date or time)")
+    ap.add_argument("--growth", action="store_true", help="print only the summaries and growth lines, one per model")
     a = ap.parse_args()
-    r = audit(a.days, a.hub, n_sessions=a.top)
+    r = audit(a.days, a.hub, n_sessions=a.top, start_at=a.start, until=a.until)
     r["per_turn"] = per_turn(r)
-    print(json.dumps(r, indent=2) if a.json else text(r))
+    if a.json:
+        print(json.dumps(r, indent=2))
+    elif a.growth:
+        print("\n".join(growth_line(g) for g in r["growth_by_model"]))
+    else:
+        print(text(r))
 
 
 if __name__ == "__main__":

@@ -78,6 +78,7 @@ def test_daily_since_last_daily_and_work_threads_only(hub):
 
 def test_weekly_week_bounds_and_decisions(hub):
     data = gather(hub, "weekly", env=setup(hub))
+    assert data["growth"] == {"skipped": "offline"}  # the per-model summaries and growth lines (item_506)
     assert data["monday"] == str(MONDAY)
     assert data["iso_week"] == "{}-W{:02d}".format(*TODAY.isocalendar()[:2])
     assert len(data["decisions"]) == 1 and "new one" in data["decisions"][0]

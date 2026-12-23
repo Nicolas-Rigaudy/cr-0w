@@ -16,6 +16,7 @@ apps: []
 integrations: []
 gather:
   brief: [retros, toolwatch]
+  weekly: [growth]
 doctor: {}
 nest: {}
 deck: {}

@@ -16,6 +16,18 @@ Measure where hub tokens and money go, and re-measure after a change with the sa
 - `bin/crow-cost-audit --days N [--json] [--hub PATH]` runs the method below: dedup, context buckets by model, per project, per skill class, and the first-turn context of interactive hub sessions (`start_context`). Use it for the baseline and the re-measure (same `--days`). The tracked figure is context read per turn (`per_turn`, `k per turn` in the first line): it stays comparable when the amount of work changes. The Friday rollup records it weekly (baseline 84k, 2026-12-08). `--top N` (default 15) lists the costliest sessions with turns, peak and average context and the cost at 50k+; a peak near 116k means the session lived on through auto-compaction.
 - `bin/crow-usage` `by_model` gives each model its own turns (a multi-model session no longer lands on its first model); `tests/test_crow_usage_by_model.py` recounts a transcript.
 
+## Summaries and context growth (item_506)
+- `bin/crow-cost-audit --days 7 --growth`: one line per model with calls, summaries, calls per summary, tokens added per call, tokens written per reload and the top tool outputs by kind. The full report also prints them per day; `--json` has `growth` (per day and model) and `growth_by_model`.
+- Fixed window: `--from 2026-12-22 --until 2026-12-22T15:10` (local time, end exclusive).
+- Baseline 2026-12-22 up to 15:10: Opus 5.6 10.2 calls per summary, 7.6k added per call, 40.8k per reload; Opus 5.5 35.3, 1.8k, 37.6k.
+- Output tokens are characters / 4. Images are counted, not priced. Each message id counts once per transcript.
+- crow-core raises one notice per session at 3 summaries in 60 minutes: a desktop notification and a Butler line in Nest, no phone push. It never stops or messages the session. Thresholds, read at every tick, in `local/policy.yaml`:
+
+  ```yaml
+  loop_notice: {summaries: 3, within: 60m}   # off: true turns it off
+  ```
+  Sessions already named are in `<state>/loop-notices.json`.
+
 ## Cost per landed item, dollars per quota point (item_522)
 - `crow item-cost [items] --days N`: one row per item whose doc turned Done on main: build, repair, review and driver dollars at list price, plus the session spend that belongs to no single item and the sum of the runs that name none.
 - `crow item-cost quota --days N`: per account, account spend during run windows over the drop of `h5` and `wk` in `limit-samples.jsonl`, with the sample count. Turns with no known price are counted (`unpriced_turns`) and their steps left out.

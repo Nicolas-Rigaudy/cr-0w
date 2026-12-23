@@ -17,7 +17,8 @@ Runs in its own context. Write the rollup file, then return a short summary and 
 
 ## Pre-gathered
 One JSON from `bin/crow-gather weekly`: `monday`, `iso_week`, `activity` (all scopes), `notes`,
-`activity_logs`, `decisions`, `carry_over` (open threads) and `targets`. Don't read the files again.
+`activity_logs`, `decisions`, `carry_over` (open threads), `growth` (summaries and context growth, one line per
+model) and `targets`. Don't read the files again.
 !`"${CLAUDE_PROJECT_DIR}/bin/crow-gather" weekly --json 2>&1 || true`
 
 ## Gather
@@ -29,6 +30,7 @@ Optional: your tracker through its MCP server, from `monday`.
 ## Shipped
 ## Reviews
 ## Decisions
+## Agent cost     (the `growth` lines as they are, one per model)
 ## Carry-over     (threads still open)
 ## Outline        (one achievement per slide: outcome as title, 2-3 bullets of impact)
 ```

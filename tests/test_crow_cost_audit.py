@@ -88,3 +88,59 @@ def test_top_sessions_rank_long_sessions(hub):
     assert s["session"] == "s1" and s["turns"] == 3 and s["kind"] == "interactive"
     assert s["peak_context"] == 120_010 and s["avg_context"] == 80_010
     assert 0 < s["long_cost_usd"] < s["cost_usd"]
+
+
+def call(mid, minute, read, write, tools=(), model="claude-opus-5-6"):
+    """One assistant message; tools are (id, name, input)."""
+    return {"type": "assistant", "cwd": "/w/hub", "requestId": "r" + mid, "timestamp": f"{day(0)}T12:{minute:02d}:00.000Z",
+            "message": {"id": mid, "model": model, "usage": {"input_tokens": 0, "cache_read_input_tokens": read,
+                                                             "cache_creation_input_tokens": write, "output_tokens": 5},
+                        "content": [{"type": "tool_use", "id": i, "name": n, "input": a} for i, n, a in tools]}}
+
+
+def result(tool, minute, content):
+    return {"type": "user", "timestamp": f"{day(0)}T12:{minute:02d}:30.000Z",
+            "message": {"content": [{"type": "tool_result", "tool_use_id": tool, "content": content}]}}
+
+
+def summary(minute):
+    return {"type": "system", "subtype": "compact_boundary", "timestamp": f"{day(0)}T12:{minute:02d}:45.000Z"}
+
+
+def growth_session(hub):
+    first = call("a", 1, 0, 20_000, [("t1", "Bash", {"command": "sed -n 1,900p x.go"})])
+    setup(hub, "s1", [
+        first, call("a", 1, 0, 20_000, [("t2", "Read", {"file_path": "a.png"})]),  # one message, two content blocks
+        result("t1", 1, "x" * 8_000), result("t2", 1, [{"type": "image"}, {"type": "text", "text": "y" * 40}]),
+        call("b", 2, 20_000, 6_000), call("c", 3, 26_000, 2_000),
+        summary(4), call("d", 5, 15_000, 41_000), call("e", 6, 56_000, 1_000)])
+
+
+def test_growth_counts_summaries_growth_reloads_and_outputs(hub):
+    growth_session(hub)
+    r = audit(hub)
+    [g] = r["growth_by_model"]
+    assert (g["model"], g["calls"], g["summaries"], g["calls_per_summary"]) == ("opus-5-6", 5, 1, 5.0)
+    assert g["added_per_call"] == 3_000  # b, c and e; the first call and the reload are apart
+    assert g["written_per_reload"] == 41_000
+    assert g["outputs"] == {"Bash:cat/sed/head": {"results": 1, "tokens": 2_000, "images": 0},
+                            "Read": {"results": 1, "tokens": 10, "images": 1}}
+    [d] = r["growth"]
+    assert d["date"] and {**d, "date": None} == g
+
+
+def test_growth_window_and_line(hub):
+    growth_session(hub)
+    until = audit(hub, "--from", day(3), "--until", f"{day(0)}T12:05:00+00:00")
+    assert until["turns"] == 3 and until["growth_by_model"][0]["summaries"] == 0  # the end is exclusive
+    r = run(hub, "crow-cost-audit", "--days", "3", "--growth", env={"CROW_TITLES_OFF": "1"})
+    assert r.returncode == 0, r.stderr
+    assert len(r.stdout.splitlines()) == 1  # one line per model
+    assert "1 summaries" in r.stdout and "+3.0k/call" in r.stdout and "41.0k/reload" in r.stdout
+
+
+def test_a_long_list_is_shared_and_gives_the_same_figures(hub):
+    for i in range(12):
+        setup(hub, f"s{i}", [turn(f"m{i}", "r", 30_000)])
+    r = audit(hub)
+    assert r["turns"] == 12 and r["growth_by_model"][0]["calls"] == 12

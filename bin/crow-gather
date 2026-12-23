@@ -466,6 +466,7 @@ def weekly(state, since):
         "activity": lambda: run([str(BIN / "crow-activity"), "--since", monday.isoformat(),
                                  "--scope", "all", "--limit", "50"], 30000, 240),
         "notes": lambda: run([str(BIN / "crow-notes"), "--since", monday.isoformat()], as_json=True),
+        "growth": lambda: run([str(BIN / "crow-cost-audit"), "--from", monday.isoformat(), "--growth"], 2000),
     })
     prev = sorted(note("rollups").glob("*.md"))
     return {
