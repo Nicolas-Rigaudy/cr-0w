@@ -1,6 +1,7 @@
 """Supervisor unblocks children and relays only owner decisions (item_414): bin/crow_supervise.py."""
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -64,6 +65,14 @@ def world(tmp_path):
     kid = cc.add("session", "demo", "Build item_001", "item_001 on a branch", "acct", child_id="k1", state=st,
                  cwd=str(main), launch_pid=4242, env={"CROW_PARENT": "hub"})
     return SimpleNamespace(home=home, st=st, main=main, kid=kid, threads=tmp_path / "Open Threads.md")
+
+
+@pytest.fixture
+def own(world):
+    """world with its project in the personal scope: code may start runs there."""
+    reg = world.home / "local" / "projects.yaml"
+    reg.write_text(reg.read_text().replace("scope: work", "scope: personal"))
+    return world
 
 
 def test_owner_only_actions_are_recognised():
@@ -319,26 +328,26 @@ def ledger(world, *recs):
 
 
 # AC1: a run refused `git worktree add` is re-dispatched in a new worktree, no owner message.
-def test_missing_worktree_is_created_and_the_run_retried(world):
-    ledger(world, {"run_id": "run-aaaa1111"})
+def test_missing_worktree_is_created_and_the_run_retried(own):
+    ledger(own, {"run_id": "run-aaaa1111"})
     r = RetryRunner()
-    rc, out = cs.fix_run("run-aaaa", state=world.st, home=world.home, run=r,
+    rc, out = cs.fix_run("run-aaaa", state=own.st, home=own.home, run=r,
                          report="Permission denied: git worktree add is not in the allowlist")
     assert rc == 0, out
-    wt = world.main.parent / "demo.wt" / "item-001"
+    wt = own.main.parent / "demo.wt" / "item-001"
     assert (wt / ".git").is_file()
     (cmd,) = r.retries()
     assert cmd[cmd.index("--cwd") + 1] == str(wt) and "--no-isolate" not in cmd
     assert not any("post" in c for c, _ in r.calls)
-    (fix,) = cs.fixes(world.st, "run-aaaa1111")
+    (fix,) = cs.fixes(own.st, "run-aaaa1111")
     assert fix["cause"] == "missing worktree" and str(wt) in fix["action"]
 
 
 # AC2: an isolated run whose sandbox fails to start is re-dispatched without --isolate.
-def test_sandbox_failure_retries_without_isolate(world):
-    ledger(world, {"run_id": "run-bbbb2222", "isolated": True, "cwd": str(world.main)})
+def test_sandbox_failure_retries_without_isolate(own):
+    ledger(own, {"run_id": "run-bbbb2222", "isolated": True, "cwd": str(own.main)})
     r = RetryRunner()
-    rc, out = cs.fix_run("run-bbbb2222", state=world.st, home=world.home, run=r,
+    rc, out = cs.fix_run("run-bbbb2222", state=own.st, home=own.home, run=r,
                          report="bwrap: setting up uid map: uid 0 without CAP_SETFCAP")
     assert rc == 0 and out["cause"] == "sandbox start failure"
     (cmd,) = r.retries()
@@ -346,24 +355,24 @@ def test_sandbox_failure_retries_without_isolate(world):
 
 
 # AC4: the same cause again in the run's chain sends one owner line, never a third retry.
-def test_same_cause_twice_asks_the_owner_once(world):
-    ledger(world, {"run_id": "run-cccc3333", "isolated": True},
+def test_same_cause_twice_asks_the_owner_once(own):
+    ledger(own, {"run_id": "run-cccc3333", "isolated": True},
            {"run_id": "run-dddd4444", "isolated": True, "resumes": "run-cccc3333"})
     bwrap = "bwrap: uid map failed"
-    assert cs.fix_run("run-cccc3333", state=world.st, home=world.home, run=RetryRunner(), report=bwrap)[0] == 0
+    assert cs.fix_run("run-cccc3333", state=own.st, home=own.home, run=RetryRunner(), report=bwrap)[0] == 0
     r = RetryRunner()
-    rc, _out = cs.fix_run("run-dddd4444", state=world.st, home=world.home, run=r, report=bwrap)
+    rc, _out = cs.fix_run("run-dddd4444", state=own.st, home=own.home, run=r, report=bwrap)
     assert rc == cs.CAPPED_EXIT and r.retries() == []
     (post,) = [c for c, _ in r.calls if "post" in c]
     assert post[post.index("--child") + 1] == "run-dddd4444" and "--session" not in post
     r2 = RetryRunner()
-    assert cs.fix_run("run-dddd4444", state=world.st, home=world.home, run=r2, report=bwrap)[0] == cs.CAPPED_EXIT
+    assert cs.fix_run("run-dddd4444", state=own.st, home=own.home, run=r2, report=bwrap)[0] == cs.CAPPED_EXIT
     assert r2.calls == []
 
 
-def test_unknown_cause_is_left_to_the_supervisor(world):
-    ledger(world, {"run_id": "run-eeee5555", "cwd": str(world.main)})
-    rc, out = cs.fix_run("run-eeee5555", state=world.st, home=world.home, run=RetryRunner(), report="tests failed")
+def test_unknown_cause_is_left_to_the_supervisor(own):
+    ledger(own, {"run_id": "run-eeee5555", "cwd": str(own.main)})
+    rc, out = cs.fix_run("run-eeee5555", state=own.st, home=own.home, run=RetryRunner(), report="tests failed")
     assert rc == 1 and out["cause"] is None
 
 
@@ -399,11 +408,11 @@ FAILED = {f["expect"][0] + ":" + f["state"]: f for f in
           map(json.loads, (FIXTURES / "run-failures.jsonl").read_text().splitlines())}
 
 
-def fail(world, rid, f, r, **rec):
+def fail(world, rid, f, r, launch="", **rec):
     ledger(world, {"run_id": rid, "cwd": str(world.main), **rec})
     row = {"run_id": rid, "project": "demo", "label": "Build item_001", "cwd": str(world.main), "logics_ref": "item_001", **rec}
     return cs.failure(row, f["state"], state=world.st, home=world.home, run=r, report=f["report"],
-                      signals=f["signals"], commits=f["commits"])
+                      signals=f["signals"], commits=f["commits"], launch=launch)
 
 
 # AC1: each recorded failure gets its class and takes its path.
@@ -412,8 +421,8 @@ def test_each_recorded_failure_takes_its_path(world, name):
     f, r = FAILED[name], RetryRunner()
     out = fail(world, "run-aaaa1111", f, r)
     assert [out["class"], out["cause"]] == f["expect"]
-    assert out["route"] == {"hub": "code", "limit": "code"}.get(out["class"], "supervisor")
-    assert len(r.retries()) == (out["class"] == "hub")  # a limit is requeued by crow-runs itself
+    assert out["route"] == ("code" if out["class"] == "limit" else "supervisor")
+    assert r.retries() == []  # a limit is requeued by crow-runs itself
     assert not any("post" in c for c, _ in r.calls) and out["follow_up"] is False
 
 
@@ -448,10 +457,79 @@ def test_a_second_failure_reaches_the_inbox_with_both_causes(world):
     assert r3.calls == []
 
 
-def test_a_hub_rerun_that_fails_for_another_cause_is_the_second_failure(world):
-    assert fail(world, "run-aaaa1111", FAILED["hub:done"], RetryRunner())["route"] == "code"
+DEAD = {"state": "failed", "commits": 0, "report": "", "signals": []}
+NO_DIR = "Failed to start claude: [Errno 2] No such file or directory"
+
+
+def lost_tree(world):
+    """A run branch with one commit whose worktree folder was deleted, as ledger fields."""
+    wt = world.main.parent / "demo.wt" / "night-1"
+    git(world.main, "worktree", "add", "-q", "-b", "mission/night-1", str(wt))
+    (wt / "b.txt").write_text("b\n")
+    git(wt, "add", "b.txt")
+    git(wt, "commit", "-q", "-m", "new[TXT]: b")
+    shutil.rmtree(wt)
+    return {"cwd": str(wt), "branch": "mission/night-1"}
+
+
+def test_a_hub_rerun_that_fails_for_another_cause_is_the_second_failure(own):
+    assert fail(own, "run-aaaa1111", DEAD, RetryRunner(), launch=NO_DIR, **lost_tree(own))["route"] == "code"
     r = RetryRunner()
-    assert fail(world, "run-bbbb2222", FAILED["red:failed"], r, resumes="run-aaaa1111")["route"] == "inbox"
+    assert fail(own, "run-bbbb2222", FAILED["red:failed"], r, resumes="run-aaaa1111")["route"] == "inbox"
+
+
+# Review of item_531: only a launch error may rerun a run, never words of its report.
+@pytest.mark.parametrize("report", ["git worktree add was fine. FAILED tests/a.py::t",
+                                    "the bwrap wrapper works. FAILED tests/a.py::t"])
+def test_a_report_that_mentions_a_hub_phrase_stays_red(own, report):
+    r = RetryRunner()
+    out = fail(own, "run-1", {**DEAD, "report": report}, r)
+    assert (out["class"], out["cause"], out["route"]) == ("red", "test tests/a.py::t fails", "supervisor")
+    assert r.calls == []
+    assert cs.fix_run("run-1", state=own.st, home=own.home, run=r, report=report)[1]["cause"] is None and r.calls == []
+
+
+def test_a_launch_error_needs_the_cwd_to_be_gone_to_count_as_a_missing_worktree(own):
+    r = RetryRunner()
+    out = fail(own, "run-1", DEAD, r, launch="git worktree add: not a worktree marker")
+    assert out["class"] == "blocked" and r.calls == []
+
+
+def test_the_rerun_keeps_the_branch_and_commits_of_the_run(own):
+    rec, r = lost_tree(own), RetryRunner()
+    out = fail(own, "run-1", DEAD, r, launch=NO_DIR, **rec)
+    assert (out["class"], out["cause"], out["route"]) == ("hub", "missing worktree", "code"), out
+    (cmd,) = r.retries()
+    assert cmd[cmd.index("--cwd") + 1] == rec["cwd"]
+    assert git(rec["cwd"], "branch", "--show-current").strip() == "mission/night-1"
+    assert (Path(rec["cwd"]) / "b.txt").is_file()
+
+
+def test_a_run_whose_branch_is_gone_goes_to_the_supervisor(own):
+    rec, r = lost_tree(own), RetryRunner()
+    git(own.main, "worktree", "prune")
+    git(own.main, "branch", "-D", "mission/night-1")
+    out = fail(own, "run-1", DEAD, r, launch=NO_DIR, **rec)
+    assert out["route"] == "supervisor" and "is gone" in out["error"] and r.retries() == []
+
+
+def test_a_sandbox_failure_never_drops_isolation_by_itself(own):
+    r = RetryRunner()
+    out = fail(own, "run-1", DEAD, r, launch="bwrap: setting up uid map: Permission denied", isolated=True)
+    assert (out["class"], out["cause"], out["route"]) == ("hub", "sandbox start failure", "supervisor")
+    assert r.calls == []
+
+
+# A work repo: code starts no run and makes no branch or worktree, by itself or through fix-run.
+def test_code_starts_nothing_in_a_work_repo(world):
+    rec, r = lost_tree(world), RetryRunner()
+    before = git(world.main, "worktree", "list"), git(world.main, "branch")
+    out = fail(world, "run-1", DEAD, r, launch=NO_DIR, **rec)
+    assert (out["class"], out["cause"], out["route"]) == ("hub", "missing worktree", "supervisor")
+    assert cs.fix_run("run-1", state=world.st, home=world.home, run=r, report="git worktree add")[0] == cs.REFUSED_EXIT
+    assert cs.repair_run("run-1", "x", state=world.st, home=world.home, run=r)[0] == 1  # never in the main checkout
+    assert r.calls == [] and not Path(rec["cwd"]).exists() and cs.fixes(world.st) == []
+    assert (git(world.main, "worktree", "list"), git(world.main, "branch")) == before
 
 
 def test_the_same_cause_in_two_runs_within_a_week_asks_for_a_follow_up_once(world):

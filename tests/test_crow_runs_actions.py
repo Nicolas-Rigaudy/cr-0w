@@ -473,6 +473,21 @@ def test_an_ended_run_logs_its_failure_class(cr, monkeypatch):
     assert (data["class"], data["cause"], data["route"]) == ("blocked", "commit refused", "supervisor")
 
 
+def test_a_launch_error_is_only_that_of_an_agent_that_never_started(cr, monkeypatch, tmp_path):
+    out, err = tmp_path / "o.log", tmp_path / "e.log"
+    out.write_text("")
+    err.write_text("bwrap: setting up uid map: Permission denied\n")
+    row = {"run_id": "r1", "error": {"message": "Provider process exited with a non-zero status."},
+           "artifacts": {"stdout_path": str(out), "stderr_path": str(err)}}
+    monkeypatch.setattr(cr, "run_transcript", lambda row: None)
+    assert "bwrap" in cr.launch_error(row) and "non-zero" in cr.launch_error(row)
+    out.write_text('{"type": "result", "result": "git worktree add was fine"}')
+    assert cr.launch_error(row) == ""
+    out.write_text("")
+    monkeypatch.setattr(cr, "run_transcript", lambda row: tmp_path / "t.jsonl")
+    assert cr.launch_error(row) == "" and cr.launch_error({}) == ""
+
+
 def test_retry_args_put_the_repair_note_ahead_of_the_prompt(cr, tmp_path):
     prompt, note = tmp_path / "p.md", tmp_path / "n.md"
     prompt.write_text("the task")

@@ -124,9 +124,10 @@ Every verb prints JSON, and every fix is logged in `local/state/supervisor/fixes
 - `repair-run --id <run> --text T`: the one repair of a red, blocked or question run. It starts the run
   again on its own branch with the cause and T ahead of its prompt. Exit 75: the chain already had its
   repair, and the owner has the ask. Runs labelled `land-*` belong to the land stage and are refused.
-- `fix-run --id <run>`: a failed or blocked run with a hub-side cause is fixed and started again
-  once on the same prompt (`crow-runs retry`): missing worktree or busy checkout gets its own
-  worktree under `<repo>.wt/`; a sandbox that fails to start (bwrap) reruns without `--isolate`.
+- `fix-run --id <run>`: a failed run with a hub-side cause in its report is fixed and started again
+  once on the same prompt (`crow-runs retry`), in a personal repo only (exit 2 elsewhere): a missing
+  worktree or busy checkout gets a worktree under `<repo>.wt/`, on the run's own branch when it had one;
+  a sandbox that fails to start (bwrap) reruns without `--isolate`. Not for a `blocked` signal.
   Any second failure in the run's chain posts one Inbox ask with both causes and exits 75.
   Exit 1 with `cause: null`: no hub-side cause, read the report.
 - `tick`: runs from crow-core each settle. Once the reset time passes, a child cut by a usage limit
@@ -158,9 +159,10 @@ Anything left undone goes in Open Threads (only when it is not in a Logics item)
 
 | Class | Recognised by | Path |
 | --- | --- | --- |
-| hub | sandbox start failure, busy checkout, missing worktree | code reruns it once (`fix-run`), no event |
+| hub | the launch error of a run whose agent never started: worktree gone, busy checkout | personal repo: code reruns it once on its own branch, no event. Work repo: event to the supervisor, code starts nothing |
+| hub | the launch error names the sandbox (bwrap) | event to the supervisor: code never drops isolation |
 | limit | usage limit | `crow-runs` requeues it; when it cannot, one `crow-core:limit` event with the reason |
-| red | tests or checks fail | event to the supervisor: `repair-run` once |
+| red | tests or checks fail, whatever else the report mentions | event to the supervisor: `repair-run` once |
 | blocked | a `blocked` signal and no commit, budget cut, watchdog stop, unknown cause | same |
 | question | a failed run whose last signal is a question | same: T is the answer when the rules cover it, else `crow ask post --child <run>` |
 

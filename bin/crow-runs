@@ -503,14 +503,26 @@ def commit_record(ref, top, path):
         print(f"crow: warning: run record of {ref} not committed: {(r.stderr or r.stdout).strip()[:160]}", file=sys.stderr)
 
 
-def failure_of(rec, state, commits=()):
-    """Class a failed run and take its path (item_531): {class, cause, route, follow_up} for its event, or {}.
+def launch_error(row):
+    """Error text of a cdx run row whose agent never started, "" once it wrote a transcript or any output:
+    from then on the error can quote the agent's own words."""
+    def read(key):
+        f = Path((row.get("artifacts") or {}).get(key) or "/nonexistent")
+        return f.read_text(errors="replace") if f.is_file() else ""
+    if run_transcript(row) or read("stdout_path").strip():
+        return ""
+    return f"{(row.get('error') or {}).get('message') or ''}\n{read('stderr_path')[-2000:]}".strip()
+
+
+def failure_of(rec, state, row=None, commits=()):
+    """Class a failed run (row: its cdx row) and take its path (item_531): {class, cause, route, follow_up} for its event, or {}.
     commits: the run's own, from run_shipping(), never those of other sessions on main.
     A warning at most, so a failure here never loses the run's own event."""
     try:
         import crow_supervise
         mine = [x for x in crow_supervise._jsonl(SIGNALS) if x.get("run_id") == rec["run_id"]]
-        return crow_supervise.failure(rec, state, signals=mine, commits=len(commits)) or {}
+        return crow_supervise.failure(rec, state, signals=mine, commits=len(commits),
+                                      launch=launch_error(row or {})) or {}
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as e:
         print(f"crow: warning: failure of {rec.get('run_id', '?')[:8]} not classed: {e}", file=sys.stderr)
         return {}
@@ -593,7 +605,7 @@ def notify(run_ids, poll=20, max_hours=12):
                 commits, ship = [], None
                 if st == "done" and rec.get("cwd"):
                     commits, ship = run_shipping(rec, done[rid])
-                record_run(rec, st, ship, failure_of(rec, st, commits) if rec else None)
+                record_run(rec, st, ship, failure_of(rec, st, done[rid], commits) if rec else None)
                 receipt_run(rid, rec, done[rid], st)
                 msg = requeue(rec, deadline) if st == "limit" and rec else shipping_note(ship, project_scope(rec.get("project")))
                 if msg.startswith("not requeued"):

@@ -252,11 +252,12 @@ def ask(child_id, title, question, options=(), recommend=0, state=None, run=subp
 
 # -- fix-run ---------------------------------------------------------------------------------------
 
-# Hub-side causes of a failed or blocked run, the text that names each one in its report, and the fix.
+# Hub-side causes of a failed or blocked run, the text that names each one, and the fix.
+SANDBOX, BUSY, NO_TREE = "sandbox start failure", "busy checkout", "missing worktree"
 RUN_CAUSES = (
-    ("sandbox start failure", re.compile(r"bwrap|uid map|CAP_SETFCAP|sandbox (failed|could not|did not) start", re.IGNORECASE)),
-    ("busy checkout", re.compile(r"cwd_busy|already working in", re.IGNORECASE)),
-    ("missing worktree", re.compile(r"git worktree add|needs --cwd|dispatched without --cwd|not a worktree marker|worktree .*(missing|does not exist)", re.IGNORECASE)),
+    (SANDBOX, re.compile(r"bwrap|uid map|CAP_SETFCAP|sandbox (failed|could not|did not) start", re.IGNORECASE)),
+    (BUSY, re.compile(r"cwd_busy|already working in", re.IGNORECASE)),
+    (NO_TREE, re.compile(r"git worktree add|needs --cwd|dispatched without --cwd|not a worktree marker|worktree .*(missing|does not exist)", re.IGNORECASE)),
 )
 
 
@@ -291,8 +292,18 @@ def run_cause(rec, text):
         if rx.search(text or ""):
             return cause
     if rec.get("cwd") and not os.path.isdir(rec["cwd"]):
-        return "missing worktree"
+        return NO_TREE
     return None
+
+
+def launch_cause(rec, error):
+    """The hub-side cause of a run that never started, from its launch error alone, else None. A worktree
+    counts as missing only when the run's cwd is really gone."""
+    if not (error or "").strip():
+        return None
+    if rec.get("cwd") and not os.path.isdir(rec["cwd"]):
+        return NO_TREE
+    return next((cause for cause, rx in RUN_CAUSES if cause != NO_TREE and rx.search(error)), None)
 
 
 def slug(text):
@@ -300,15 +311,26 @@ def slug(text):
 
 
 def make_worktree(rec, home=None):
-    """A worktree for the run under <repo>.wt/, on its own branch. Returns its path."""
+    """A worktree for the run under <repo>.wt/. Returns its path. A run that had its own branch gets that
+    branch back with its commits, at its old path when that one is gone. Any other run gets a new branch."""
     repo = project_row(rec.get("project"), home).get("path") or ""
     if not repo or not os.path.isdir(repo):
         raise RuntimeError(f"no registered checkout for project {rec.get('project')!r}")
-    branch = slug(rec.get("logics_ref") or rec.get("label"))
-    path = Path(f"{repo.rstrip('/')}.wt") / branch
+    own = rec.get("branch") if rec.get("branch") not in (None, "", *MAIN) else ""
+    branch = own or slug(rec.get("logics_ref") or rec.get("label"))
+    root, cwd = Path(f"{repo.rstrip('/')}.wt"), rec.get("cwd") or ""
+    path = root / slug(branch)
+    if cwd and not os.path.isdir(cwd) and Path(cwd).parent == root:
+        path = Path(cwd)
     if (path / ".git").exists():
+        if own and (on := _git(str(path), "branch", "--show-current")) != own:
+            raise RuntimeError(f"{path} is on {on or 'no branch'}, not on the run's branch {own}")
         return str(path)
     has = _git(repo, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}") is not None
+    if own and not has:
+        raise RuntimeError(f"the run's branch {own} is gone: its commits must be found first")
+    if cwd and not os.path.isdir(cwd):
+        _git(repo, "worktree", "remove", "--force", cwd)  # git still holds the branch for the folder that is gone
     r = subprocess.run(["git", "-C", repo, "worktree", "add",
                         *([str(path), branch] if has else ["-b", branch, str(path), "HEAD"])],
                        capture_output=True, text=True, check=False)
@@ -317,19 +339,24 @@ def make_worktree(rec, home=None):
     return str(path)
 
 
-# Classes of a failed run (item_531). limit: crow-runs requeues it; hub: code reruns it once (fix_run);
-# red, blocked, question: the supervisor repairs it once (repair_run).
+def is_personal(rec, home=None):
+    """Code starts runs and makes branches by itself in personal repos only."""
+    return project_row(rec.get("project"), home).get("scope") == "personal"
+
+
+# Classes of a failed run (item_531). limit: crow-runs requeues it; hub: the run never started, and code
+# reruns it once in a personal repo (fix_run); a sandbox failure always goes to the supervisor. red, blocked, question: the supervisor repairs it once (repair_run).
 HUB, LIMIT, RED, BLOCKED, QUESTION = "hub", "limit", "red", "blocked", "question"
 BY_CODE, BY_SUPERVISOR, BY_OWNER = "code", "supervisor", "inbox"
 LAND_LABEL = "land-"  # runs of the land stage: it repairs and drafts them itself (item_529)
 REPEAT_DAYS = 7
-RED_TEST = re.compile(r"^(?:FAILED|ERROR) (\S+::\S+)|--- FAIL: (\S+)", re.MULTILINE)
+RED_TEST = re.compile(r"\b(?:FAILED|ERROR) (\S+::\S+)|--- FAIL: (\S+)", re.MULTILINE)
 RED_WORDS = re.compile(r"\b(tests?|checks?|lint|build)\b[^.\n]{0,40}\b(red|fail(s|ed|ing|ures?)?)\b", re.IGNORECASE)
 
 
-def classify(rec, state, text="", signals=(), commits=0):
-    """(class, cause) of an ended run, or None when it did not fail. Only a run that failed or raised
-    `blocked` is searched for a hub-side cause: a budget cut on a long report must not rerun it."""
+def classify(rec, state, text="", signals=(), commits=0, launch=""):
+    """(class, cause) of an ended run, or None when it did not fail. Only the launch error names a hub-side
+    cause: a report or a signal that mentions a worktree or bwrap must not rerun the run."""
     raised = [x for x in signals if x.get("level") in (BLOCKED, QUESTION)]
     last = raised[-1] if raised else None
     if state == "limit":
@@ -343,7 +370,7 @@ def classify(rec, state, text="", signals=(), commits=0):
     if state not in ("done", "failed"):
         return None  # stopped by hand
     said = last.get("text", "") if last else ""
-    if hub := run_cause(rec, f"{said}\n{text}" if state == "failed" else said):
+    if state == "failed" and (hub := launch_cause(rec, launch)):
         return HUB, hub
     if last:
         return last["level"], first_sentence(said) or "no reason given"
@@ -420,14 +447,15 @@ def second_failure(rec, cause, chain, state=None, run=subprocess.run):
     return CAPPED_EXIT, out
 
 
-def failure(rec, run_state, state=None, home=None, run=subprocess.run, report=None, signals=(), commits=0):
-    """Class an ended run and take its path (item_531). None when it did not fail or the land stage owns it,
+def failure(rec, run_state, state=None, home=None, run=subprocess.run, report=None, signals=(), commits=0,
+            launch=""):
+    """Class an ended run and take its path (item_531). launch is the error of a run that never started. None when it did not fail or the land stage owns it,
     else {class, cause, route, follow_up}; route says who acts next: code, supervisor or inbox."""
     if (rec.get("label") or "").startswith(LAND_LABEL):
         return None
     if report is None:
         report = run_report(rec["run_id"], run) if run_state == "failed" else ""
-    found = classify(rec, run_state, report, signals, commits)
+    found = classify(rec, run_state, report, signals, commits, launch)
     if not found:
         return None
     cls, cause = found
@@ -439,7 +467,8 @@ def failure(rec, run_state, state=None, home=None, run=subprocess.run, report=No
     if twice := second_failure(rec, cause, chain, state, run):
         # An ask that could not be posted leaves the run with the supervisor.
         return {**out, "route": BY_OWNER} if twice[0] == CAPPED_EXIT else {**out, "error": twice[1].get("error")}
-    if cls == HUB and not rec.get("mission_kind"):  # core settles a mission's own runs
+    # Core settles a mission's own runs. Code never drops isolation and starts nothing in a work repo.
+    if cls == HUB and cause != SANDBOX and not rec.get("mission_kind") and is_personal(rec, home):
         rc, res = fix_run(rec["run_id"], state, home, run, cause=cause)
         return {**out, "route": BY_CODE} if rc == 0 else {**out, "error": res.get("error")}
     return out
@@ -471,6 +500,9 @@ def repair_run(run_id, text="", state=None, home=None, run=subprocess.run):
         return 1, {"run": rid, "error": "no failure on record: give the cause with --text"}
     if twice := second_failure(rec, cause, set(run_chain(rec, runs)), state, run):
         return twice
+    if rec.get("cwd") and not os.path.isdir(rec["cwd"]):  # crow-runs would start it in the main checkout
+        return 1, {"run": rid, "cause": cause, "error": f"its worktree {rec['cwd']} is gone: create it again on branch "
+                                                        f"{rec.get('branch') or '(none on record)'}, then repair"}
     note = sup_dir(state) / "repairs" / f"{rid}.md"
     note.parent.mkdir(parents=True, exist_ok=True)
     note.write_text(REPAIR_NOTE.format(cls=cls, cause=cause, text=text.strip()))
@@ -502,7 +534,7 @@ def run_report(run_id, run=subprocess.run):
 
 
 def fix_run(run_id, state=None, home=None, run=subprocess.run, report=None, cause=None):
-    """Fix a failed or blocked run's hub-side cause and start it again once on the same prompt.
+    """Fix a failed run's hub-side cause and start it again once on the same prompt, in a personal repo only.
     Any second failure in the run's chain goes to the owner as one Inbox ask."""
     runs = runs_ledger(home)
     recs = [r for k, r in runs.items() if run_id and k.startswith(run_id)]
@@ -510,13 +542,18 @@ def fix_run(run_id, state=None, home=None, run=subprocess.run, report=None, caus
         return 1, {"run": run_id, "error": f"{len(recs)} runs match {run_id!r}"}
     rec = recs[0]
     rid = rec["run_id"]
-    cause = cause or run_cause(rec, report if report is not None else run_report(rid, run))
+    if not is_personal(rec, home):
+        return REFUSED_EXIT, {"run": rid, "error": f"{rec.get('project')} is not a personal repo: code starts nothing there. "
+                                                   "Read the report, then use repair-run"}
+    if not cause:
+        text = report if report is not None else run_report(rid, run)
+        cause = None if RED_TEST.search(text) else run_cause(rec, text)
     if not cause:
         return 1, {"run": rid, "cause": None,
                    "next": "no hub-side cause found: read the report, answer or ask the owner"}
     if twice := second_failure(rec, cause, set(run_chain(rec, runs)), state, run):
         return twice
-    if cause == "sandbox start failure":
+    if cause == SANDBOX:
         return _retry(rec, cause, ["--no-isolate"], "re-dispatched without --isolate", state, run)
     try:
         wt = make_worktree(rec, home)
