@@ -156,6 +156,8 @@ The rest is in `bin/crow_lib.py`: `DISPATCH_KINDS`, `KIND_ALIASES` (old names), 
 Denied for every kind (a deny beats any allow, hook or bypass mode): the `deny_prefixes` and `deny_tools` of `share/risky-actions.json`.
 
 **Web (item_492):** WebSearch and WebFetch (`web_tools` in the same file) are denied for every kind except one with `network: web`; only `research` has it. Such a kind loads with no MCP server and no `RUN_KEEP_ENV` entry (`kinds.resolve_run`, `contract.ResolveRun`, `crow_lib.check_web`), and `--notes` opens only the vault `Research` folder. Do not use cdx `--scrub-env` for it: `run_env` already drops credentials (runbooks/afk-runs.md). `GH_CONFIG_DIR` and `GLAB_CONFIG_DIR` stay, for the read-only forge commands.
+- WebFetch may show up as the built-in `web-fetch` agent, on Haiku. The WebFetch deny rule also hides that agent.
+- A run that fetched a page mixes two models. cdx (seen 2026-12-23) cannot price it: it ends `budget_unverifiable`, exit 125, shown as state `budget`, and the USD cap is not enforced. The time cap holds. core still reads the report and finishes the mission. The real cost is `total_cost_usd` in the attempt's `.stdout.log`.
 
 - **Probe a settings file (item_448):** `bin/crow-risky-probe <settings.json> --cwd <dir>` applies the file's deny rules and runs its guard hook on usual work (go build, npm test, git worktree add, commit) and on the risky list, plain and chained (`cd . && git push`), the way bypass mode does. Exit 1 on any mismatch. Get a run's file with `crow dispatch ... --dry-run` (`--settings <state>/run-sandbox/<kind>-free-*.json`); the supervisor's is `<state>/supervisor/settings-*.json` (`--supervisor`). It runs none of the commands. Test: `tests/test_crow_risky_probe.py`.
 

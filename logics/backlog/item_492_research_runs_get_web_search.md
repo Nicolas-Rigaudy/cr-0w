@@ -1,10 +1,10 @@
 ## item_492_research_runs_get_web_search - Research runs get web search and fetch, scrubbed, no MCP
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 85%
 > Confidence: 80%
-> Progress: 0%
+> Progress: 90%
 > Complexity: Medium
 > Theme: workflow
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -59,6 +59,20 @@
 - Read `local/owner-prefs.md` first.
 - Owner decision 2026-12-21 (queue flow open choice 5): research runs get WebSearch and WebFetch, scrubbed, no MCP.
 
+- Branch `mission/fix-research-web-search` holds the work, not on main yet (2026-12-23). Land it, do not build it again. Core needs a rebuild and restart after landing, for the brief to name the vault `Research` folder.
+- WebSearch is now denied for the other kinds too. Before, only WebFetch was.
+- A kind file has no env field: the secret check refuses a `network: web` kind with a `RUN_KEEP_ENV` entry (`crow_lib.check_web`).
+- `--notes` opens only the vault `Research` folder for a web run, instead of the whole crow folder.
+
+# Validation
+- AC1 pass: scratch mission `20261223-research-e2e-web-1`, run `94f85c6b65e244a5b1e48ea6f66f4e55` (Sonnet low, $0.18). One WebSearch, one page fetched, https://go.dev/doc/devel/release cited in `report.v1.md`. Core closed it `done`. A write in the cwd was refused.
+- AC2 pass: the run was started with fake `GH_TOKEN`, `GITLAB_TOKEN`, `AWS_SECRET_ACCESS_KEY`, `AWS_PROFILE` and `CDX_TOKEN`. Its process environment (55 names) held none of them and no fake value. Names matching TOKEN, SECRET, AWS, KEY, PASS, CRED, OAUTH or SSH_AUTH: only `CDX_TOKEN_PRICES`, a price table. `ENABLE_CLAUDEAI_MCP_SERVERS` is set.
+- AC3 pass: dry-run settings of a build run, with and without the mission kind, deny `WebFetch` and `WebSearch`. `test_only_research_reaches_the_web` covers every shipped kind, `test_dispatch_kinds_have_no_web` every dispatch kind.
+- AC4 part: `test_web_with_mcp_or_a_secret_fails_to_load` and the Go `TestCheckKindFileNamesField` pass. Merge to main is left.
+- Open: cdx cannot price a run that used two models, so a run that fetched a page ends as `budget_unverifiable` and its USD cap is not enforced (runbooks/dispatch-background-runs.md).
+
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-23T11:25:25.170256+00:00 | cdx | 98388effff4e4749937a4028f624958c | fix-research-web-search | running |  |  |
+
