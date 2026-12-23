@@ -152,6 +152,30 @@ def test_notes_adds_the_vault_crow_folder_and_keeps_the_deny_list(fake, capsys, 
     assert json.loads(cr.LEDGER.read_text())["notes"] is True
 
 
+def test_a_web_run_writes_only_its_folder_and_research_and_gets_no_token(fake, capsys, monkeypatch):
+    """item_492: a research run edits its mission folder and the vault Research folder, with a scrubbed env."""
+    import shlex
+    from pathlib import Path
+    mdir, notes = fake.tmp / "missions" / "m", fake.tmp / "vault" / "crow"
+    mdir.mkdir(parents=True)
+    notes.mkdir(parents=True)
+    monkeypatch.setattr(cr, "notes_dir", lambda: os.path.realpath(notes))
+    secrets = ("GH_TOKEN", "GITLAB_TOKEN", "AWS_SECRET_ACCESS_KEY", "AWS_PROFILE", "CDX_TOKEN")
+    for n in secrets:
+        monkeypatch.setenv(n, "secret")
+    cr.dispatch(args(kind="review", mission_kind="research", write_dir=str(mdir), notes=True))
+    call = next(c for c in fake.calls if c["cmd"][:2] == ["cdx", "run"])
+    extra = shlex.split(call["cmd"][call["cmd"].index("--extra-args") + 1])
+    research = os.path.join(os.path.realpath(notes), "Research")
+    assert [extra[i + 1] for i, x in enumerate(extra) if x == "--add-dir"] == [os.path.realpath(mdir), research]
+    assert "--strict-mcp-config" in extra and "--mcp-config" not in extra
+    allow = json.loads(Path(extra[extra.index("--settings") + 1]).read_text())["permissions"]["allow"]
+    edits = {r for r in allow if r.startswith(("Edit", "Write", "NotebookEdit"))}
+    assert edits == {f"{t}(/{d}/**)" for t in ("Edit", "Write") for d in (os.path.realpath(mdir), research)}
+    env = call["env"]
+    assert not set(secrets) & set(env) and env["ENABLE_CLAUDEAI_MCP_SERVERS"] == "false"
+
+
 def test_notes_without_a_vault_folder_is_refused(fake, capsys, monkeypatch):
     monkeypatch.setattr(cr, "notes_dir", lambda: None)
     with pytest.raises(SystemExit):

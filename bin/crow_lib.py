@@ -1034,9 +1034,9 @@ _ENGINE_BIN = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__fi
 # Denied for every kind: the shared risky list (share/risky-actions.json, item_448), each Bash prefix also as
 # `rtk <prefix>`. A deny rule beats an allow rule, a hook's allow and bypass mode. Loaded on first use
 # (crow_lib.RUN_DENY or run_deny()): a minimal engine (package install, crow update) has no share/ folder.
-def run_deny():
+def run_deny(web=False):
     import crow_risky
-    return crow_risky.deny_rules(run=True)
+    return crow_risky.deny_rules(run=True, web=web)
 
 
 def __getattr__(name):
@@ -1086,6 +1086,18 @@ CREDENTIAL_ENV = re.compile(r"TOKEN|SECRET|PASSW|CREDENTIAL|API_?KEY|ACCESS_KEY|
 RUN_KEEP_ENV = {}
 
 
+def check_web(kind, spec=None):
+    """Raise ValueError when a run with web access would also get an MCP server or keep a credential (item_492)."""
+    k = spec or kind_settings(kind)["run"]
+    if k["network"] != "web":
+        return
+    name = k.get("name") or kind
+    if k["mcp"]:
+        raise ValueError(f"kind {name}: run.mcp: a kind with network: web takes no MCP server")
+    if kept := sorted({*RUN_KEEP_ENV.get(canonical_kind(kind)[0], ()), *RUN_KEEP_ENV.get(name, ())}):
+        raise ValueError(f"kind {name}: network: web keeps no credential in its environment, got {', '.join(kept)}")
+
+
 # Commands the RTK hook rewrites under another name (`rtk rewrite "cat f"` -> `rtk read f`).
 # rg: rtk 0.x rewrites it to `rtk grep`, 1.x to `rtk rg`.
 _RTK_ALIAS = {"cat": ["read"], "head": ["read"], "rg": ["grep", "rg"], "npx tsc": ["tsc"], "npx vitest": ["vitest"]}
@@ -1122,7 +1134,8 @@ def sandbox_settings(kind, write_dir=None, bash=None, shared=False, guard=None, 
     spec: a mission kind's run block (sandbox_allow)."""
     allow = sandbox_allow(kind, spec) + [r for d in _dirs(write_dir) for r in write_dir_allow(d)]
     allow += [f"Bash({c}:*)" for c in bash or [] if f"Bash({c}:*)" not in allow]
-    run = run_deny()
+    check_web(kind, spec)
+    run = run_deny(web=(spec or kind_settings(kind)["run"])["network"] == "web")
     deny = run + ([r for r in SHARED_DENY if r not in run] if shared else [])
     out = {"permissions": {"allow": allow, "deny": deny}}
     if guard or steer:

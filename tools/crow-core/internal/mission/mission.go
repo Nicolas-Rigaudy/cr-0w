@@ -366,6 +366,9 @@ func (env Env) Brief(ref string) (string, brief.Input, error) {
 	in := brief.Input{Mission: m, Kind: k}
 	if k.Permission != nil && *k.Permission == "read-only" {
 		in.NotesDir = env.NotesDir // the run gets --notes (dispatchFor): its document goes to the vault crow folder
+		if in.NotesDir != "" && k.Run != nil && k.Run.Network != nil && *k.Run.Network == "web" {
+			in.NotesDir = filepath.Join(in.NotesDir, "Research") // all crow-runs lets a run with web write there (item_492)
+		}
 	}
 	dir, err := filepath.Abs(filepath.Join(env.Store.Root(), m.ID))
 	if err != nil {

@@ -42,7 +42,47 @@ def test_kind_keeps_the_sandbox_of_its_crow_runs_kind(name):
     """Moving the lists into the kind files changed no run's rights."""
     run = _resolve(name)
     box = BEFORE[{"build": "task"}.get(MAPPED[name], MAPPED[name])]
-    assert (run["tools"], run["bash"], run["mcp"]) == (box["tools"], box["bash"], box["mcp"])
+    tools = [t for t in run["tools"] if t not in kinds.WEB_TOOLS] if name == "research" else run["tools"]
+    assert (tools, run["bash"], run["mcp"]) == (box["tools"], box["bash"], box["mcp"])
+
+
+@pytest.mark.parametrize("name", SHIPPED)
+def test_only_research_reaches_the_web(name):
+    """item_492: research gets WebSearch and WebFetch; every other kind has both denied and not allowed."""
+    spec = kinds.run_spec(name)
+    perms = crow_lib.sandbox_settings(MAPPED[name], spec=spec)["permissions"]
+    web = set(kinds.WEB_TOOLS)
+    if name == "research":
+        assert spec["network"] == "web" and spec["mcp"] == []
+        assert web <= set(perms["allow"]) and not web & set(perms["deny"])
+        assert set(crow_lib.run_deny()) - set(perms["deny"]) == web  # nothing else is lifted
+    else:
+        assert spec["network"] == "none"
+        assert web <= set(perms["deny"]) and not web & set(perms["allow"])
+
+
+@pytest.mark.parametrize("kind", crow_lib.DISPATCH_KINDS)
+def test_dispatch_kinds_have_no_web(kind):
+    """item_492 AC3: a run without a mission kind, build first, has the web tools denied."""
+    perms = crow_lib.sandbox_settings(kind)["permissions"]
+    assert set(kinds.WEB_TOOLS) <= set(perms["deny"]) and not set(kinds.WEB_TOOLS) & set(perms["allow"])
+
+
+def test_web_with_mcp_or_a_secret_fails_to_load(monkeypatch):
+    """item_492 AC4."""
+    run = yaml.safe_load((REPO / "share" / "kinds" / "research.yaml").read_text())["run"]
+    with pytest.raises(kinds.KindError, match=r"run\.mcp: .*network: web"):
+        kinds.resolve_run({**run, "mcp": ["context7"]}, str(REPO / "share" / "kinds"))
+    with pytest.raises(kinds.KindError, match=r"run\.tools: .*needs network: web"):
+        kinds.resolve_run({**run, "network": "none"}, str(REPO / "share" / "kinds"))
+    spec = kinds.run_spec("research")
+    with pytest.raises(ValueError, match="takes no MCP server"):
+        crow_lib.sandbox_settings("review", spec={**spec, "mcp": ["context7"]})
+    for key in ("review", "research"):
+        monkeypatch.setattr(crow_lib, "RUN_KEEP_ENV", {key: ["GH_TOKEN"]})
+        with pytest.raises(ValueError, match="GH_TOKEN"):
+            crow_lib.sandbox_settings("review", spec=spec)
+        crow_lib.sandbox_settings("review")  # a kind without web may keep an approved one
 
 
 @pytest.mark.parametrize("change,field", [
@@ -66,10 +106,11 @@ def test_a_malformed_run_block_names_the_field(change, field):
 
 def test_local_kinds_override_shipped(tmp_path):
     (tmp_path / "local" / "kinds").mkdir(parents=True)
-    src = (REPO / "share" / "kinds" / "research.yaml").read_text().replace("network: none", "network: web")
+    src = (REPO / "share" / "kinds" / "research.yaml").read_text().replace("effort: medium", "effort: low")
     (tmp_path / "local" / "kinds" / "research.yaml").write_text(src)
-    assert kinds.run_spec("research", kinds.kind_dirs(str(tmp_path)))["network"] == "web"
-    assert kinds.run_spec("build", kinds.kind_dirs(str(tmp_path)))["network"] == "none"
+    dirs = kinds.kind_dirs(str(tmp_path))
+    assert kinds.load("research", dirs)["effort"] == "low"
+    assert kinds.load("build", dirs)["path"].startswith(kinds.SHARE_KINDS)
 
 
 def test_unknown_kind_is_refused():
@@ -98,7 +139,7 @@ def test_build_brief_keeps_the_budget_line(monkeypatch):
 
 def test_sandbox_settings_take_the_kind_file(tmp_path, monkeypatch):
     monkeypatch.setitem(crow_lib.MCP_SERVERS, "context7", {"command": "c7"})
-    spec = {**kinds.run_spec("research"), "tools": ["Read"], "bash": ["git status"], "mcp": ["context7"]}
+    spec = {**kinds.run_spec("research"), "tools": ["Read"], "bash": ["git status"], "mcp": ["context7"], "network": "none"}
     allow = crow_lib.sandbox_settings("review", spec=spec)["permissions"]["allow"]
     assert "Read" in allow and "Grep" not in allow and "Bash(git status:*)" in allow
     args = crow_lib.sandbox_args("review", state=str(tmp_path), spec=spec)
@@ -159,7 +200,8 @@ def test_dry_run_refuses_an_unknown_kind(cr):
 
 def test_dry_run_refuses_an_mcp_server_without_config(cr, tmp_path, monkeypatch):
     (tmp_path / "local" / "kinds").mkdir()
-    src = (REPO / "share" / "kinds" / "research.yaml").read_text().replace("mcp: []", "mcp: [nowhere]")
+    src = (REPO / "share" / "kinds" / "research.yaml").read_text().replace("mcp: []", "mcp: [nowhere]").replace(
+        "WebSearch, WebFetch, ", "").replace("network: web", "network: none")
     (tmp_path / "local" / "kinds" / "research.yaml").write_text(src)
     monkeypatch.setattr(cr.kinds, "kind_dirs", lambda home=None: [str(tmp_path / "local" / "kinds"), str(REPO / "share" / "kinds")])
     with pytest.raises(SystemExit, match=r"run\.mcp: no server config for nowhere"):

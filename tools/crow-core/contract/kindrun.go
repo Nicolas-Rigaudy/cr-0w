@@ -56,6 +56,9 @@ var (
 	}
 )
 
+// webTools reach the web: only a kind with `network: web` may list them (item_492).
+var webTools = []string{"WebFetch", "WebSearch"}
+
 // alwaysGroups are added to every kind: any run may raise a signal (item_336).
 var alwaysGroups = []string{"signal"}
 
@@ -189,6 +192,16 @@ func ResolveRun(r *KindRun, kindDir string, groups map[string][]string) (*Resolv
 			out.Isolate = v
 		case "checkout":
 			out.Checkout = v
+		}
+	}
+	if out.Network == "web" && len(out.MCP) > 0 {
+		return nil, fmt.Errorf("run.mcp: a kind with network: web takes no MCP server")
+	}
+	if out.Network != "web" {
+		for _, t := range out.Tools {
+			if slices.Contains(webTools, t) {
+				return nil, fmt.Errorf("run.tools: %s needs network: web", t)
+			}
 		}
 	}
 	if r.CallCap != nil && *r.CallCap < 1 {

@@ -2359,6 +2359,10 @@ def dispatch(a):
             dispatch_fail(a, "bad_kind", f"kind file: {e}")
         if unknown := [s for s in spec["mcp"] if s not in crow_lib.MCP_SERVERS]:
             dispatch_fail(a, "bad_kind", f"kind {a.mission_kind}: run.mcp: no server config for {', '.join(unknown)}")
+        try:
+            crow_lib.check_web(a.kind, spec)
+        except ValueError as e:
+            dispatch_fail(a, "bad_kind", str(e))
     a.write_dir = getattr(a, "write_dir", None)  # callers that build the namespace by hand may omit it
     if a.write_dir:
         a.write_dir = os.path.realpath(a.write_dir)
@@ -2378,6 +2382,10 @@ def dispatch(a):
             dispatch_fail(a, "notes_missing", "--notes needs a vault crow folder (vault.crow_dir) that exists")
         if not a.write_dir:
             dispatch_fail(a, "write_dir_unsupported", "--notes goes with --write-dir (the run's own folder)")
+        if spec and spec["network"] == "web":  # item_492: a run with web writes its document in Research only
+            notes = os.path.join(notes, crow_lib.NOTES["research"][0])
+            if not a.dry_run:
+                os.makedirs(notes, exist_ok=True)
         write_dirs.append(notes)
     # item_448: build, retro and oneshot runs on Claude go in bypass mode with the shared risky list only.
     # A continued run keeps its parent's permission (cdx refuses another one).

@@ -62,13 +62,15 @@ func TestCheckKindFileNamesField(t *testing.T) {
 	_ = os.MkdirAll(filepath.Join(engine, "share", "kinds"), 0o755)
 	_ = os.WriteFile(KindGroupsFile(engine), gb, 0o644)
 	cases := map[string][2]string{
-		"network":   {"network: none", "network: wifi"},
+		"network":   {"network: web", "network: wifi"},
 		"isolate":   {"isolate: ro", "isolate: maybe"},
-		"tools":     {"tools: [Read, Grep, Glob, TodoWrite]", "tools: [read]"},
+		"tools":     {"tools: [Read, Grep, Glob, WebSearch, WebFetch, TodoWrite]", "tools: [read]"},
+		"mcp":       {"mcp: []", "mcp: [context7]"},
 		"bash":      {"bash: [git_read,", "bash: [no_such_group,"},
-		"call_cap":  {"network: none", "network: none\n  call_cap: 0"},
+		"call_cap":  {"network: web", "network: web\n  call_cap: 0"},
 		"preamble":  {"preamble: {text:", "preamble: {file: missing.md, text:"},
-		"run.tools": {"  tools: [Read, Grep, Glob, TodoWrite]\n", ""},
+		"run.tools": {"  tools: [Read, Grep, Glob, WebSearch, WebFetch, TodoWrite]\n", ""},
+		"run.tools: WebSearch needs network: web": {"network: web", "network: none"},
 	}
 	for field, c := range cases {
 		s := string(src)

@@ -16,6 +16,8 @@ TOOL_NAME = re.compile(r"^[A-Z][A-Za-z]+$")
 MCP_NAME = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
 ENUMS = {"network": ("none", "web"), "isolate": ("rw", "ro", "none"), "checkout": ("own", "shared")}
 DEFAULTS = {"network": "none", "isolate": "none", "checkout": "own"}
+# Tools that reach the web: only a kind with `network: web` may list them (item_492).
+WEB_TOOLS = ("WebFetch", "WebSearch")
 RUN_FIELDS = ("tools", "bash", "mcp", "network", "isolate", "checkout", "call_cap", "preamble")
 # Every kind may raise a signal to the owner's inbox (item_336).
 ALWAYS = ("signal",)
@@ -95,6 +97,10 @@ def resolve_run(run, kind_dir, engine=ENGINE, grp=None):
         if v not in allowed:
             raise KindError(f"run.{k}: want one of {', '.join(allowed)}, got {v!r}")
         out[k] = v
+    if out["network"] == "web" and out["mcp"]:
+        raise KindError("run.mcp: a kind with network: web takes no MCP server")
+    if out["network"] != "web" and (web := [t for t in out["tools"] if t in WEB_TOOLS]):
+        raise KindError(f"run.tools: {', '.join(web)} needs network: web")
     cap = run.get("call_cap")
     if cap is not None and (not isinstance(cap, int) or isinstance(cap, bool) or cap < 1):
         raise KindError("run.call_cap: want a positive integer")

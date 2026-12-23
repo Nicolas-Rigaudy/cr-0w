@@ -297,3 +297,20 @@ func TestNoteReachesTheBrief(t *testing.T) {
 		t.Error("note on a cancelled mission accepted")
 	}
 }
+
+// item_492: the brief of a kind with web access names the vault Research folder, the only one crow-runs lets it write.
+func TestBriefOfAWebKindNamesTheResearchFolder(t *testing.T) {
+	env, _ := newEnv(t)
+	env.NotesDir = "/vault/crow"
+	m, err := env.New(research("Find X."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, in, err := env.Brief(m.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if in.NotesDir != "/vault/crow/Research" {
+		t.Errorf("notes dir = %q", in.NotesDir)
+	}
+}

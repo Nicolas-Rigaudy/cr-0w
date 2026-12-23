@@ -24,13 +24,17 @@ def load():
     return d
 
 
-def deny_rules(run=False):
+def deny_rules(run=False, web=False):
     """Claude permission deny rules: each prefix as `Bash(p:*)` and `Bash(rtk p:*)`, then the denied tools.
-    run=True leaves out run_hook_prefixes: the run guard decides those by repo scope."""
+    run=True leaves out run_hook_prefixes: the run guard decides those by repo scope.
+    It also adds web_tools; web=True (a kind with `network: web`) lifts them."""
     d = load()
     skip = set(d.get("run_hook_prefixes") or []) if run else set()
+    tools = list(d["deny_tools"])
+    if run:
+        tools = [t for t in tools if t not in d["web_tools"]] + ([] if web else list(d["web_tools"]))
     return [f"Bash({c}:*)" for p in d["deny_prefixes"] if p not in skip
-            for c in (p, f"rtk {p}")] + list(d["deny_tools"])
+            for c in (p, f"rtk {p}")] + tools
 
 
 def owner_only():
