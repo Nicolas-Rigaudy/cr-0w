@@ -7,6 +7,9 @@ import type { Mission, MissionState, SectionBody } from './types'
 export type WorkKind = 'session' | 'run' | 'parked' | 'mr' | 'mission'
 export const WORK_KINDS: WorkKind[] = ['session', 'run', 'parked', 'mr', 'mission']
 
+// The Inbox ask of an ended run: open waits on the owner, failed was answered and its fresh run could not start.
+export interface WorkAsk { id: string; title: string; state: 'open' | 'failed'; reason?: string; since?: string }
+
 export interface WorkItem {
   // <kind>:<source id>
   id: string
@@ -34,6 +37,7 @@ export interface WorkItem {
   land?: WorkLand
   // A finished work run pushed with no MR yet (item_499): Open MR.
   open_mr?: WorkOpenMR
+  ask?: WorkAsk // the question an ended run left in the Inbox (item_553)
   // item_494. What the work is: mission kind, or dispatch kind of a run without a mission.
   work_kind?: string
   // Version a core-run mission is on, and the most its kind allows.
@@ -51,7 +55,7 @@ export interface WorkItem {
 }
 
 // One run of a unit. state and the fields after it are set while the dispatch section lists the run.
-export interface WorkAttempt extends Pick<WorkItem, 'why' | 'sub' | 'since' | 'wait_s' | 'resets_at' | 'push' | 'land' | 'open_mr' | 'over_budget'> {
+export interface WorkAttempt extends Pick<WorkItem, 'why' | 'sub' | 'since' | 'wait_s' | 'resets_at' | 'push' | 'land' | 'open_mr' | 'ask' | 'over_budget'> {
   run: string
   started?: string
   ended?: string

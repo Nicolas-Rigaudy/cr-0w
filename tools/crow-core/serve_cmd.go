@@ -251,6 +251,8 @@ func startTicker(ctx context.Context, srv *api.Server, env mission.Env, home, en
 	lands.taps = srv.DrainTaps
 	planned := newQueueRun(home, engine, log.Printf)
 	asks := newAskCompactRun(compact, srv.CompactAsks, log.Printf)
+	runAsks := &runAskRun{locked: srv.Locked, launch: launchAskRun(engine), record: recordAskAnswer(srv.RegistryProjects),
+		runs: srv.FinishedRuns, logf: log.Printf}
 	flow := &startFlow{steps: []func() <-chan struct{}{ // in this order, so a manual entry takes a free place before an auto one (item_525)
 		planned.kick, // due queue entries start (item_454)
 		drain.kick,   // queued launches start once their account has room (item_413)
@@ -270,9 +272,10 @@ func startTicker(ctx context.Context, srv *api.Server, env mission.Env, home, en
 			resume.kick()              // limit-cut children resume once their window reset (item_414)
 			lands.kick()               // finished autopilot runs go through review to main where landing is on (item_275, item_529)
 			flow.kick()
-			asks.kick()  // long waits on an ask compact before the cache cools (item_470)
-			loops.kick() // a session that summarises in a loop raises one notice (item_506)
-			watch.kick() // a held session, a stalled run, a build without commits (item_531)
+			runAsks.kick() // the question of an ended run becomes an ask, its answer a record or one fresh run (item_553)
+			asks.kick()    // long waits on an ask compact before the cache cools (item_470)
+			loops.kick()   // a session that summarises in a loop raises one notice (item_506)
+			watch.kick()   // a held session, a stalled run, a build without commits (item_531)
 		},
 		logf: log.Printf,
 	}

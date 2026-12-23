@@ -37,6 +37,7 @@ const AskPrefix = "ask/"
 type AskOption struct {
 	Label       string `json:"label"`
 	Description string `json:"description,omitempty"`
+	Starts      bool   `json:"starts,omitempty"` // picking it starts a fresh run; only on an ask of an ended run (item_553)
 }
 
 // AskSession is the session that asked: the cdx account and launcher pid `cdx send` needs.
@@ -93,6 +94,9 @@ type Ask struct {
 	Project     string         `json:"project"`
 	Child       string         `json:"child,omitempty"`  // registry id of the child the supervisor asks for (item_414)
 	Prompt      string         `json:"prompt,omitempty"` // ref of the permission prompt a held session waits on (item_531)
+	From        *AskFrom       `json:"from,omitempty"`   // the ended run whose question this is (item_553)
+	Start       *AskStart      `json:"start,omitempty"`  // the fresh run its answer starts
+	Record      *AskRecord     `json:"record,omitempty"` // the answer written on the linked item
 	Session     AskSession     `json:"session"`
 	State       string         `json:"state"` // open, answered, dropped
 	Created     string         `json:"created"`
@@ -116,6 +120,7 @@ type AskSpec struct {
 	Child       string // the answer goes to this child's session
 	Prompt      string // the permission prompt this ask is about: the phone gets one notice for both
 	Session     AskSession
+	From        *AskFrom // an ended run asks: the answer goes to its item or a fresh run, never to a session
 }
 
 // AskTitleMax is the longest ask title: it shows whole as the Inbox reader heading.
@@ -200,10 +205,19 @@ func (env Env) PostAsk(spec AskSpec) (Ask, error) {
 			return Ask{}, failf(ErrInvalid, "option %d has no label", i+1)
 		}
 	}
+	if spec.From != nil {
+		old, found, err := env.askOfRun(*spec.From, q)
+		if err != nil || found {
+			return old, err
+		}
+		describeStarts(&spec)
+	} else if slices.ContainsFunc(spec.Options, func(o AskOption) bool { return o.Starts }) {
+		return Ask{}, failf(ErrInvalid, "only an ask of an ended run (--run) has options that start work")
+	}
 	now := env.Now()
 	a := Ask{ID: newAskID(now), Title: title, Summary: strings.TrimSpace(spec.Summary), Question: q, Options: spec.Options, Recommend: spec.Recommend,
 		Multi: spec.Multi, Other: spec.Other, Attachments: []string{}, Project: spec.Project,
-		Child: strings.TrimSpace(spec.Child), Prompt: spec.Prompt, Session: spec.Session, State: "open", Created: now.Format(time.RFC3339)}
+		Child: strings.TrimSpace(spec.Child), Prompt: spec.Prompt, From: spec.From, Session: spec.Session, State: "open", Created: now.Format(time.RFC3339)}
 	if a.Options == nil {
 		a.Options = []AskOption{}
 	}
@@ -326,6 +340,9 @@ func (env Env) readAsk(id string) (Ask, error) {
 // FindAsk finds an ask by id, unique id prefix, or its inbox row id.
 func (env Env) FindAsk(ref string) (Ask, error) {
 	ref = strings.TrimPrefix(ref, AskPrefix)
+	if run, ok := strings.CutPrefix(ref, RunRef); ok {
+		return env.findRunAsk(run)
+	}
 	if a, err := env.readAsk(ref); err == nil {
 		return a, nil
 	}
@@ -458,6 +475,7 @@ func (env Env) AnswerAsk(ref string, words []string, surface string) (Ask, error
 	}
 	ts := env.Now().Format(time.RFC3339)
 	a.State, a.Answered, a.Answer = "answered", &ts, ans
+	a.planStart()
 	if err := env.writeAsk(a); err != nil {
 		return a, err
 	}
@@ -514,6 +532,7 @@ func (env Env) AnswerAskCards(ref string, c AskCards, surface string) (Ask, erro
 	}
 	ts := env.Now().Format(time.RFC3339)
 	a.State, a.Answered, a.Answer = "answered", &ts, ans
+	a.planStart()
 	if err := env.writeAsk(a); err != nil {
 		return a, err
 	}
@@ -552,6 +571,8 @@ func (a Ask) AnswerText() string {
 func (env Env) deliver(a Ask) (Ask, error) {
 	d := &AskDelivery{State: "kept", At: env.Now().Format(time.RFC3339)}
 	switch {
+	case a.From != nil:
+		d.State = "recorded" // the run has ended: RecordAnswers and ClaimStarts take the answer on
 	case a.Session.Account == "" || a.Session.Pid <= 0:
 		d.Error = "no cdx session recorded"
 	case env.Deliver == nil:

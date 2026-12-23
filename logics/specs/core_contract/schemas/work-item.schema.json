@@ -30,6 +30,7 @@
     "push": {"$ref": "#/$defs/push"},
     "land": {"$ref": "#/$defs/land"},
     "open_mr": {"$ref": "#/$defs/open_mr"},
+    "ask": {"$ref": "#/$defs/ask"},
     "work_kind": {"type": "string", "description": "Mission kind (build, plan, review...) or, for a run without a mission, crow dispatch kind (task, mech, ritual...). Absent on sessions, parked sessions and MRs (item_494)."},
     "round": {"type": "integer", "minimum": 1, "description": "Version a core-run mission is on."},
     "rounds_cap": {"type": "integer", "minimum": 1, "description": "Most versions the mission kind allows."},
@@ -40,6 +41,19 @@
     "live": {"type": "boolean", "description": "True on a session the owner has open: a terminal is attached to it."}
   },
   "$defs": {
+    "ask": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "state"],
+      "description": "Set on a finished run that left a question in the Inbox (item_553). It stands next to push, land and open_mr.",
+      "properties": {
+        "id": {"type": "string", "description": "Inbox row id, ask/<id>."},
+        "title": {"type": "string"},
+        "state": {"enum": ["open", "failed"], "description": "open: waits on the owner. failed: answered, the fresh run could not start."},
+        "reason": {"type": "string", "description": "Why the fresh run could not start."},
+        "since": {"type": "string", "description": "When it was asked, or answered."}
+      }
+    },
     "push": {
       "type": "object",
       "additionalProperties": false,
@@ -105,6 +119,7 @@
         "push": {"$ref": "#/$defs/push"},
         "land": {"$ref": "#/$defs/land"},
         "open_mr": {"$ref": "#/$defs/open_mr"},
+        "ask": {"$ref": "#/$defs/ask"},
         "over_budget": {"$ref": "#/properties/over_budget"}
       }
     }

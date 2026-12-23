@@ -34,6 +34,8 @@ type Input struct {
 	Parent func(pid int) int
 	// Signals holds the stored run signals by run id (item_457).
 	Signals map[string][]contract.RunSignal
+	// Questions are the asks of ended runs, by run id (item_553).
+	Questions map[string]contract.WorkAsk
 	// RoundsCap is the most versions a mission kind allows, 0 when unknown (item_494).
 	RoundsCap func(kind string) int
 	// AutoLand are the finished runs that land without a tap, by run id, with what comes first (item_552).
@@ -315,6 +317,7 @@ func Build(in Input) []contract.WorkItem {
 		} else if it.State == "done" {
 			b.unshipped(&it, f)
 		}
+		b.runAsk(&it, f)
 		b.addAt(it, "", str(f, "branch"))
 	}
 
@@ -1070,6 +1073,30 @@ func stallWhy(a map[string]any) string {
 }
 
 // lastSignal is the newest signal a run sent (crow-signal), as "<level> <HH:MM>: <text>", else "".
+// runAsk puts the Inbox ask of an ended run on its row, next to what the row already asks (item_553).
+func (b *builder) runAsk(it *contract.WorkItem, f map[string]any) {
+	q, ok := b.in.Questions[it.Source.Ref]
+	if !ok {
+		return
+	}
+	why := "asks you in the Inbox: " + q.Title
+	if q.State == "failed" {
+		if d, _ := f["dismissed"].(bool); d {
+			return
+		}
+		why = "your answer could not start a run: " + q.Reason
+	}
+	it.Ask = &q
+	if it.State == "done" {
+		it.Why = why
+	} else {
+		it.Why += "; " + why
+	}
+	if it.State == "done" || it.State == "queued" {
+		it.State, it.WaitS = "needs", secs(int64(b.age(q.Since)/time.Second))
+	}
+}
+
 // openQuestion is the run's last signal when it is an open question, else nil.
 func openQuestion(ss []contract.RunSignal) *contract.RunSignal {
 	if len(ss) == 0 {

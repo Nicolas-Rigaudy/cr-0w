@@ -924,6 +924,7 @@ function Facts({ d, w, a }: { d: D; w: WorkItem; a?: Agent }) {
       <dl className="facts">
         <div><dt>State</dt><dd className={stateClass(w.state)}>{a?.state === 'setup' ? said(a) : LABEL[w.state]}</dd></div>
         <div><dt>When</dt><dd>{landing ? <LandClock land={landing} now={d.snap.now} /> : workWhen(w, d.snap.now) || '—'}</dd></div>
+        {w.ask && <div><dt>{w.ask.state === 'open' ? 'Question' : 'Answer not started'}</dt><dd><Link href={`/inbox?item=${encodeURIComponent(`q:${w.ask.id}`)}`}>{w.ask.title}</Link></dd></div>}
         <div><dt>Account</dt><dd>{a?.account ?? f?.account ?? rep?.account ?? '—'}</dd></div>
         {rep?.model && <div><dt>Model</dt><dd>{rep.model}</dd></div>}
         <div><dt>Last action</dt><dd>{a?.last_action ?? '—'}</dd></div>

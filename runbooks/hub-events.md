@@ -171,7 +171,7 @@ Anything left undone goes in Open Threads (only when it is not in a Logics item)
 | limit | usage limit | `crow-runs` requeues it; when it cannot, one `crow-core:limit` event with the reason |
 | red | tests or checks fail, whatever else the report mentions | event to the supervisor: `repair-run` once |
 | blocked | a `blocked` signal and no commit, budget cut, watchdog stop, unknown cause | same |
-| question | a failed run whose last signal is a question | same: T is the answer when the rules cover it, else `crow ask post --child <run>` |
+| question | a failed run whose last signal is a question | same: T is the answer when the rules cover it, else `crow ask post --run <run>` (ask-the-owner.md, "The question of an ended run"); core files the bare question itself, and either way there is one ask |
 
 - A second failure in the chain, whatever its cause, is an Inbox ask with both causes. No event.
 - The same cause in two chains of one project within 7 days: the event asks for one follow-up Logics item.

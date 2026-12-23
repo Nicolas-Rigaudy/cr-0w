@@ -62,6 +62,11 @@ func (c crowRuns) Dispatch(d mission.Dispatch) (mission.Started, error) {
 	if d.TimeoutMin > 0 {
 		args = append(args, "--timeout-min", strconv.Itoa(d.TimeoutMin))
 	}
+	return c.dispatch(args)
+}
+
+// dispatch runs a crow-runs dispatch and reads its JSON answer.
+func (c crowRuns) dispatch(args []string) (mission.Started, error) {
 	var stdout, stderr bytes.Buffer
 	cmd := exec.Command(c.bin, args...)
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr

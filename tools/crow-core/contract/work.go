@@ -25,6 +25,8 @@ type WorkItem struct {
 	Push *WorkPush `json:"push,omitempty"`
 	// Land is set on a finished run of a personal project whose commits are not on main (item_499).
 	Land *WorkLand `json:"land,omitempty"`
+	// Ask is the open question of a finished run. It stands next to Push, Land and OpenMR (item_553).
+	Ask *WorkAsk `json:"ask,omitempty"`
 	// OpenMR is set on a finished run of a work project whose pushed branch has no MR yet (item_499).
 	OpenMR *WorkOpenMR `json:"open_mr,omitempty"`
 	// WorkKind is what the work is (item_494): the mission kind (build, plan, review...) or, for a
@@ -45,6 +47,15 @@ type WorkItem struct {
 	// OverBudget is set when the last run delivered its report, then crossed its budget:
 	// "over budget $5.02 of $5" (item_486).
 	OverBudget string `json:"over_budget,omitempty"`
+}
+
+// WorkAsk is the question an ended run left, asked in the Inbox (item_553).
+type WorkAsk struct {
+	ID     string `json:"id"` // inbox row id, ask/<id>
+	Title  string `json:"title"`
+	State  string `json:"state"`            // open: waits on the owner; failed: answered, its fresh run could not start
+	Reason string `json:"reason,omitempty"` // why it could not
+	Since  string `json:"since,omitempty"`
 }
 
 // WorkAttempt is one run of a work unit (item_494). The fields from State on are set only on a
@@ -68,6 +79,7 @@ type WorkAttempt struct {
 	Push     *WorkPush   `json:"push,omitempty"`
 	Land     *WorkLand   `json:"land,omitempty"`
 	OpenMR   *WorkOpenMR `json:"open_mr,omitempty"`
+	Ask      *WorkAsk    `json:"ask,omitempty"`
 	// OverBudget is set on a run whose report was taken although it crossed its budget:
 	// "over budget $5.02 of $5" (item_486).
 	OverBudget string `json:"over_budget,omitempty"`

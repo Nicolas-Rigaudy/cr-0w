@@ -1,10 +1,10 @@
 ## item_553_a_question_outlives_its_run_and_its_answer_starts_fresh - A question outlives its run and its answer starts fresh
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 90%
 > Confidence: 80%
-> Progress: 0%
+> Progress: 90%
 > Complexity: Medium
 > Theme: agents
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -61,6 +61,10 @@
 
 # Notes
 - Written from the owner's request of 2026-12-23.
+- Built on branch `item-553-question-outlives-run`, not on main yet. Usage: runbooks/ask-the-owner.md, "The question of an ended run".
+- A starting answer always launches a background run. Skipped: launching a session instead. AC3 allows either.
+- The dispatch gate reads the whole prompt, question included. A question that names a push, a mail or a Teams post does not start a run, even for another option: Desk shows "Answer not started" and the owner does that step by hand.
+- Skipped: a live check on the running core and a browser look at the new Desk line. Both need the branch on main and a core restart.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |

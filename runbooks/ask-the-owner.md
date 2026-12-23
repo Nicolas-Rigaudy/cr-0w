@@ -70,6 +70,21 @@ crow ask wait <id> --timeout 1800   # prints the answer JSON once picked
 - Run `crow ask wait` in the background right after posting. It returns the answer even when live
   delivery failed or the session was closed.
 
+## The question of an ended run
+- A background run whose last signal is a question gets one Inbox ask when it ends. Core files it with the
+  text, the options, the default and the files. A run that ended more than 48 hours ago files none.
+- The run gives the options: `crow-signal question "text" --record "label::why" --start "label::why"
+  --default 1 --file /path`. Without options the owner picks "Keep the default" or "Go ahead".
+- By hand: `crow ask post --run <run id> ... --start N`, where option N starts work. A question that already
+  has its ask gets that ask back, never a second one. `crow ask cancel run:<run id>` drops it.
+- Every option says "Only records." or "Starts a fresh run." before the pick. An answer in the owner's own words only records.
+- Each answer becomes an Executions row on the linked item (runner `inbox`). A starting answer also launches one fresh
+  run, once. Its prompt holds the question, the answer, the item and the files, never the old transcript. It works in
+  the old run's worktree when that one still holds commits off main.
+- No room or no account: core tries again for 24 hours. Any other refusal shows on Desk as "Answer not started".
+- The dispatch gate still refuses mail, posts, work pushes and int/prod infra: the answer is no approval for them.
+- Without an answer the default stays and nothing starts.
+
 ## Visual choices: attach one image per option
 - Every mockup or render pick goes here, never AskUserQuestion. Post, then `crow ask wait` in the background.
 - Two or more image attachments (`--attach` png/jpg/webp/svg, in option order) put the ask on the

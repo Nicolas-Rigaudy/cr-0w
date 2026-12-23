@@ -837,7 +837,8 @@ def signals_sweep(rows=None, now=None, full=True, wait=True, ended=None):
                 cursor[rid] = idx
                 new.append({"run_id": rid, "index": idx, "level": x.get("level"), "text": x.get("text", ""),
                             "at": x.get("first_seen_at") or datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                            "project": rec.get("project"), "label": rec.get("label"), "mission": rec.get("mission")})
+                            "project": rec.get("project"), "label": rec.get("label"), "mission": rec.get("mission"),
+                            "logics_ref": rec.get("logics_ref")})
         if new:
             with SIGNALS.open("a") as f:
                 f.writelines(json.dumps(r) + "\n" for r in new)

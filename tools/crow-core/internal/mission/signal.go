@@ -1,7 +1,8 @@
 package mission
 
 // Run signals (item_336, item_457). They never reach the inbox: the inbox holds only asks that
-// wait on an owner answer. A signal shows on its run (run report, ops lane); the hub feed carries it too.
+// wait on an owner answer. The open question of an ended run becomes such an ask (runask.go).
+// A signal shows on its run (run report, ops lane); the hub feed carries it too.
 //
 // A background run writes blocked, question or warning lines to $CDX_SIGNAL_FILE (bin/crow-signal).
 // crow-runs polls cdx and stores each new one once in local/state/run-signals.jsonl
@@ -41,6 +42,7 @@ type Signal struct {
 	Project string `json:"project"`
 	Label   string `json:"label"`
 	Mission string `json:"mission"`
+	Item    string `json:"logics_ref"` // the item its run was linked to
 }
 
 func (env Env) signalsFile() string { return filepath.Join(env.SignalsDir, "run-signals.jsonl") }
@@ -161,7 +163,7 @@ func (env Env) RunSignals() (map[string][]contract.RunSignal, error) {
 	for _, s := range ss {
 		open := !hidden[s.key()] && signalClosed(s, ended, asks) == ""
 		out[s.RunID] = append(out[s.RunID], contract.RunSignal{Run: s.RunID, Index: s.Index, Level: s.Level,
-			Text: strings.TrimSpace(s.Text), At: s.created(), Open: open})
+			Text: parseQuestion(s.Text).Text, At: s.created(), Open: open})
 	}
 	return out, nil
 }

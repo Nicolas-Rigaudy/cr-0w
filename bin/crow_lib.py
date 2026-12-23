@@ -1311,9 +1311,9 @@ LANDING_RULE = ("Done means landed on main. Work on a branch that is not merged 
 
 SIGNAL_RULE = ("Signals: when you hit a problem only the owner can solve, run `{bin} <level> \"short text\"` "
                "and keep working on what you can. blocked: you cannot go on (missing tool, access, a lock held for long). "
-               "question: a decision for the owner; pick the safe default, say which, and go on. warning: something the "
-               "owner should know (a risky change, a flaky test). Nobody answers back into the run: never wait for a reply. "
-               "Not for progress updates.")
+               "question: a decision for the owner; pick the safe default, say which, and go on "
+               "(options for the ask it becomes: crow-signal --help). warning: something the owner should know "
+               "(a risky change, a flaky test). Nobody answers back into the run: never wait for a reply. Not for progress updates.")
 
 
 PREFS_RULE = ("Owner prefs: read {prefs} first (the owner's repeated corrections), then the `local/prefs/` "

@@ -84,7 +84,7 @@ func (b *builder) unit(u *contract.WorkItem, m contract.Mission, items []contrac
 	for _, it := range items {
 		a := attempt(it.Source.Ref, facts[it.Source.Ref])
 		a.State, a.Project, a.Title, a.Why, a.Since = it.State, it.Project, it.Title, it.Why, it.Since
-		a.WaitS, a.ResetsAt, a.Push, a.Land, a.OpenMR = it.WaitS, it.ResetsAt, it.Push, it.Land, it.OpenMR
+		a.WaitS, a.ResetsAt, a.Push, a.Land, a.OpenMR, a.Ask = it.WaitS, it.ResetsAt, it.Push, it.Land, it.OpenMR, it.Ask
 		a.OverBudget = it.OverBudget
 		byRun[a.Run] = a
 	}

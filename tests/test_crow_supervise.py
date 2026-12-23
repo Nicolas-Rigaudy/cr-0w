@@ -139,6 +139,18 @@ def test_design_question_becomes_an_inbox_ask_for_the_child(world):
     assert "ask-123" in text and "wait" in text
 
 
+# item_553: an ended run has no session: the ask names the run and nothing is sent.
+def test_an_ended_run_asks_without_a_session(world):
+    cc.add("run", "demo", "item-7", "g", "acct", child_id="run-7", state=world.st, env={"CROW_PARENT": "hub"})
+    with cc._locked(world.st) as doc:
+        doc["children"]["run-7"].update(live=False, state="done")
+    r = Runner()
+    rc, out = cs.ask("run-7", "Send", "Send the draft?", ["No", "Yes"], state=world.st, run=r)
+    assert rc == 0 and out["ask"] == "ask-123" and r.sends() == []
+    (post,) = [c for c, _ in r.calls if "post" in c]
+    assert post[post.index("--run") + 1] == "run-7" and "--session" not in post and "--child" not in post
+
+
 # AC3: a child asking for a push is refused and the push request goes to the owner.
 def test_push_request_is_refused_and_asked_to_the_owner(world):
     r = Runner()
@@ -589,3 +601,10 @@ def test_a_repair_needs_a_cause_and_leaves_land_runs_alone(world):
     ("0 tests failed. The build failed", True), ("checks are red", True)])
 def test_a_count_of_zero_is_no_red_test(text, red):  # item_527
     assert (cs.classify({}, "failed", text)[0] == cs.RED) is red
+
+
+def test_a_repair_drops_the_open_ask_of_its_run(own):  # item_553
+    ledger(own, {"run_id": "run-1", "project": "demo"})
+    r = RetryRunner()
+    assert cs.repair_run("run-1", "The flag stays.", state=own.st, home=own.home, run=r)[0] == 0
+    assert [c[1:] for c, _ in r.calls if "cancel" in c] == [["ask", "cancel", "run:run-1"]]

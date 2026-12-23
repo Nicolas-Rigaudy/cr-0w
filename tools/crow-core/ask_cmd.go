@@ -68,7 +68,11 @@ func askCmd(env mission.Env, args []string, getenv func(string) string, stdout i
 	project := fs.String("project", "", "project the ask is about")
 	child := fs.String("child", "", "registry id of the child the ask is for (supervisor)")
 	session := fs.String("session", "", "account:pid of the session that gets the answer (default: this session)")
-	var options, attach many
+	run := fs.String("run", "", "ended run whose question this is: the answer goes on its item or starts a fresh run, never to a session")
+	item := fs.String("item", "", "Logics item the answer is written on (default: the run's own; with --run)")
+	var options, attach, starts, files many
+	fs.Var(&starts, "start", "option number that starts a fresh run, the others only record (repeat; with --run)")
+	fs.Var(&files, "file", "path of a draft or report the question names (repeat; with --run)")
 	fs.Var(&options, "option", `an option, "label::description" (repeat)`)
 	fs.Var(&attach, "attach", "a file shown with the ask, copied into it (repeat)")
 	var pos []string
@@ -106,6 +110,22 @@ func askCmd(env mission.Env, args []string, getenv func(string) string, stdout i
 		for _, o := range options {
 			label, desc, _ := strings.Cut(o, "::")
 			spec.Options = append(spec.Options, mission.AskOption{Label: strings.TrimSpace(label), Description: strings.TrimSpace(desc)})
+		}
+		for _, v := range starts {
+			n, err := strconv.Atoi(v)
+			if err != nil || n < 1 || n > len(spec.Options) {
+				return fmt.Errorf("ask post: --start %q: want an option number", v)
+			}
+			spec.Options[n-1].Starts = true
+		}
+		if *run != "" {
+			from, err := env.RunFrom(*run, *item, files)
+			if err != nil {
+				return fmt.Errorf("ask post: %w", err)
+			}
+			spec.From, spec.Session = from, mission.AskSession{}
+		} else if *item != "" || len(files) > 0 {
+			return fmt.Errorf("ask post: --item and --file go with --run")
 		}
 		if err := mission.CheckAskStandard(&spec); err != nil {
 			return fmt.Errorf("ask post: %w", err)
@@ -203,8 +223,14 @@ func printAsk(w io.Writer, a mission.Ask) {
 	if a.Session.Account != "" {
 		fmt.Fprintf(w, "  session   %s pid %d\n", a.Session.Account, a.Session.Pid)
 	}
+	if a.From != nil {
+		fmt.Fprintf(w, "  run       %s %s\n", a.From.Run, a.From.Item)
+	}
 	if a.Answer != nil {
 		fmt.Fprintf(w, "  answer    %s (%s)\n", a.Answer.Text, a.Answer.Surface)
+	}
+	if a.Start != nil {
+		fmt.Fprintf(w, "  start     %s %s %s\n", a.Start.State, a.Start.Run, a.Start.Reason)
 	}
 	if a.Delivery != nil {
 		d := a.Delivery.State

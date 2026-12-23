@@ -2,12 +2,17 @@
 """Raise a signal from a background run to the owner's inbox (item_336).
 
 Usage: crow-signal blocked|question|warning "short text"
+       crow-signal question "text" [--record "label::why"] [--start "label::why"] [--default N] [--file PATH]
 
 Appends one JSON line to $CDX_SIGNAL_FILE, the file cdx gives every run. crow-runs picks it up
-within one poll: blocked and question raise a desktop alert, only question becomes an inbox row,
-and every level reaches the hub session (crow-core:signal).
-The run keeps going: nobody answers a signal back into the run.
+within one poll: blocked and question raise a desktop alert, and every level reaches the hub
+session (crow-core:signal). The run keeps going: nobody answers a signal back into the run.
+A question still open when the run ends becomes one inbox ask (item_553). Its options are the
+--record ones (the answer is written on the item) and the --start ones (the answer starts one
+fresh run), in the order given; --default is the option the run went on with, --file a draft or
+report to read. Without options the owner picks between the default and a go-ahead.
 """
+import argparse
 import json
 import os
 import sys
@@ -15,16 +20,61 @@ import sys
 LEVELS = ("blocked", "question", "warning")
 
 
+SEP = " || "  # crow-core parses it back (internal/mission/runask.go)
+CAP = 2000
+
+
+def flat(s):
+    return " ".join(s.split())
+
+
+def option(kind):
+    """An argparse action that keeps --record and --start in one list, in the order given."""
+    class Add(argparse.Action):
+        def __call__(self, parser, ns, value, flag=None):
+            ns.options = [*(ns.options or []), f"{kind}: {flat(value)}"]
+    return Add
+
+
+def encode(ns):
+    """The one line of the signal: the text, then its options, default and files. The cap cuts the text only."""
+    parts = list(ns.options or [])
+    if ns.default:
+        parts.append(f"default: {ns.default}")
+    parts += [f"file: {flat(f)}" for f in ns.file]
+    tail = "".join(SEP + p for p in parts)
+    if len(tail) > CAP // 2:
+        sys.exit("crow-signal: the options are too long: keep each to a short label and reason")
+    return flat(" ".join(ns.text))[:CAP - len(tail)] + tail
+
+
+def parse(argv):
+    p = argparse.ArgumentParser(prog="crow-signal", description="Raise a signal from a background run.")
+    p.add_argument("level", choices=LEVELS)
+    p.add_argument("text", nargs="+")
+    p.add_argument("--record", dest="options", action=option("record"), metavar="LABEL::WHY")
+    p.add_argument("--start", dest="options", action=option("start"), metavar="LABEL::WHY")
+    p.add_argument("--default", type=int, default=0, metavar="N")
+    p.add_argument("--file", action="append", default=[], metavar="PATH")
+    ns = p.parse_args(argv)
+    if not " ".join(ns.text).strip():
+        p.error("the text is empty")
+    if (ns.options or ns.default or ns.file) and ns.level != "question":
+        p.error("options, --default and --file go with a question")
+    if ns.default and not 1 <= ns.default <= len(ns.options or []):
+        p.error("--default names no option")
+    return ns
+
+
 def main(argv):
-    if len(argv) < 2 or argv[0] not in LEVELS or not " ".join(argv[1:]).strip():
-        sys.exit(f"usage: crow-signal {'|'.join(LEVELS)} \"short text\"")
+    ns = parse(argv)
     path = os.environ.get("CDX_SIGNAL_FILE")
     if not path:
         sys.exit("crow-signal: CDX_SIGNAL_FILE is not set (not a cdx run); say it in the final report instead")
-    text = " ".join(" ".join(argv[1:]).split())[:2000]
+    text = encode(ns)
     with open(path, "a", encoding="utf-8") as f:
-        f.write(json.dumps({"level": argv[0], "text": text}) + "\n")
-    print(f"signal sent: {argv[0]}")
+        f.write(json.dumps({"level": ns.level, "text": text}) + "\n")
+    print(f"signal sent: {ns.level}")
 
 
 if __name__ == "__main__":

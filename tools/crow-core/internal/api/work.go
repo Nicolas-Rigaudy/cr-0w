@@ -65,6 +65,9 @@ func (s *Server) work() (Section, error) {
 	var dead map[string]bool
 	in.Dispatch, dead = dropDead(in.Dispatch, s.o.Alive)
 	in.Asking, in.Parent, in.Signals = s.openAsks(), procParent, s.runSignals()
+	if in.Questions, err = s.o.Env.RunQuestions(); err != nil {
+		stale = append(stale, "asks: "+err.Error())
+	}
 	in.RoundsCap = s.roundsCap
 	if s.lands != nil && in.Projects != nil && in.Dispatch != nil {
 		auto, err := s.lands.st.AutoRuns(LandProjects(in.Projects), land.FinishedRows(in.Dispatch))

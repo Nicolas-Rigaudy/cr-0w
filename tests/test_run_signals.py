@@ -45,7 +45,7 @@ def test_sweep_stores_each_signal_once(monkeypatch, tmp_path):
     for name, f in [("STATE", tmp_path), ("SIGNALS", tmp_path / "s.jsonl"), ("SIGNALS_CURSOR", tmp_path / "c.json"),
                     ("SIGNALS_HIDDEN", tmp_path / "h.json")]:
         monkeypatch.setattr(cr, name, f)
-    monkeypatch.setattr(cr, "ledger", lambda: [{"run_id": "run1", "project": "cr-0w", "label": "scratch"}])
+    monkeypatch.setattr(cr, "ledger", lambda: [{"run_id": "run1", "project": "cr-0w", "label": "scratch", "logics_ref": "item_9"}])
     monkeypatch.setattr(cr, "finished", lambda since: {})
     monkeypatch.setattr(cr, "log_event", lambda *a: None)
     alerts = []
@@ -55,6 +55,7 @@ def test_sweep_stores_each_signal_once(monkeypatch, tmp_path):
     monkeypatch.setattr(cr, "run_signals", lambda rid, since: [x for x in cdx if x["index"] > since])
     new = cr.signals_sweep([{"run_id": "run1"}])
     assert [r["index"] for r in new] == [1, 2] and new[0]["label"] == "scratch"
+    assert new[0]["logics_ref"] == "item_9"
     assert len(alerts) == 1  # question alerts, warning does not
     assert cr.signals_sweep([{"run_id": "run1"}]) == []
     assert len(cr.read_signals()) == 2
@@ -94,3 +95,20 @@ def test_sweep_closes_signals_of_ended_runs(monkeypatch, tmp_path):
     cr.signals_sweep([])
     got = json.loads(ended.read_text())
     assert sorted(got) == ["run1", "run2"] and json.loads(first)["run2"] == got["run2"]  # first end time kept
+
+
+# item_553: a question carries its options, default and files on its one line; the cap never cuts them.
+def test_crow_signal_question_carries_its_options(tmp_path):
+    f = tmp_path / "sig.jsonl"
+    env = {**os.environ, "CDX_SIGNAL_FILE": str(f)}
+
+    def signal(*args):
+        return subprocess.run([str(BIN / "crow-signal"), *args], env=env, capture_output=True, check=False).returncode
+
+    assert signal("question", "Send it? " + "x" * 3000, "--record", "Keep::as is", "--start", "Fix it::one run",
+                  "--default", "1", "--file", "/v/draft.md") == 0
+    text = json.loads(f.read_text())["text"]
+    assert len(text) == 2000
+    assert text.endswith("x || record: Keep::as is || start: Fix it::one run || default: 1 || file: /v/draft.md")
+    assert signal("warning", "x", "--record", "a") != 0
+    assert signal("question", "x", "--record", "a", "--default", "2") != 0

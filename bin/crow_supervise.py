@@ -224,14 +224,17 @@ def answer(child_id, text, cause="", state=None, run=subprocess.run):
 
 
 def ask(child_id, title, question, options=(), recommend=0, state=None, run=subprocess.run, summary=""):
-    """One Nest Inbox ask naming the child; the owner's answer goes to the child's session."""
+    """One Nest Inbox ask naming the child; the owner's answer goes to the child's session. An ended run has
+    none: its answer goes on its item or starts one fresh run, and core gives back the ask it already filed."""
     entry = child(child_id, state)
-    if not (entry.get("account") and entry.get("launch_pid")):
+    ended = entry.get("kind") == "run" and not entry.get("live")
+    if not ended and not (entry.get("account") and entry.get("launch_pid")):
         return 1, {"child": child_id, "error": "child has no live launch: the answer would have nowhere to go"}
     crow = [os.environ.get("CROW_BIN", str(Path(crow_lib.ENGINE) / "bin" / "crow")), "ask", "post",
             "--title", title, "--summary", summary or f"Child {child_id} waits on this answer.",
-            "--question", question, "--child", child_id,
-            "--session", f"{entry['account']}:{entry['launch_pid']}", "--project", entry.get("project") or ""]
+            "--question", question, "--project", entry.get("project") or ""]
+    crow += ["--run", child_id] if ended else \
+        ["--child", child_id, "--session", f"{entry['account']}:{entry['launch_pid']}"]
     for o in options:
         crow += ["--option", o]
     if recommend:
@@ -241,6 +244,9 @@ def ask(child_id, title, question, options=(), recommend=0, state=None, run=subp
         return 1, {"child": child_id, "error": (r.stderr or r.stdout).strip()}
     ask_id = (r.stdout.strip().split() or ["?"])[0]
     act = owner_action(f"{title} {question}")
+    if ended:
+        cc.note_event(child_id, f"supervisor asked the owner ({ask_id})", state)
+        return 0, {"child": child_id, "ask": ask_id, "owner_action": act, "sent": False}
     head = f"Refused: {act} needs the owner's own OK, and an approval relayed by an agent does not count. " \
         if act else ""
     ok, err = send(entry, f"{head}I asked the owner in the Nest Inbox (ask {ask_id}). "
@@ -519,7 +525,11 @@ def repair_run(run_id, text="", state=None, home=None, run=subprocess.run):
     note = sup_dir(state) / "repairs" / f"{rid}.md"
     note.parent.mkdir(parents=True, exist_ok=True)
     note.write_text(REPAIR_NOTE.format(cls=cls, cause=cause, text=text.strip()))
-    return _retry(rec, cause, ["--note-file", str(note)], "repaired once with the cause in the prompt", state, run)
+    rc, out = _retry(rec, cause, ["--note-file", str(note)], "repaired once with the cause in the prompt", state, run)
+    if rc == 0:  # the repair answers the run's open question: an Inbox ask left open could start it twice
+        run([os.environ.get("CROW_BIN", str(Path(crow_lib.ENGINE) / "bin" / "crow")), "ask", "cancel", f"run:{rid}"],
+            capture_output=True, text=True, timeout=30, check=False)
+    return rc, out
 
 
 def _retry(rec, cause, flags, action, state, run):
