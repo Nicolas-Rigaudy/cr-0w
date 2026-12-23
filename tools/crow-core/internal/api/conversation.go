@@ -49,7 +49,15 @@ type Conversation struct {
 }
 
 func (s *Server) sessionConversation(w http.ResponseWriter, r *http.Request) {
-	a, err := s.agent(r.PathValue("pid"))
+	pid := r.PathValue("pid")
+	known := agentOf(s.cached("dispatch"), pid)
+	if s.o.SessionFile != nil && str(known, "run_id") == "" {
+		if acct, id, ok := s.o.SessionFile(pid); ok {
+			s.conversation(w, r, "--account", acct, "--conversation", id)
+			return
+		}
+	}
+	a, err := s.agent(pid)
 	if err != nil {
 		liveFail(w, err, http.StatusNotFound)
 		return

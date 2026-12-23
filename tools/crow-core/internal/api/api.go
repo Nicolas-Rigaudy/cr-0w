@@ -66,6 +66,9 @@ type Options struct {
 	Engine     string                   // CROW_ENGINE, holds the engine bin/
 	Token      func() string            // TCP login token (item_237); nil or empty turns it off
 	Logf       func(string, ...any)     // request log of non-GET /api calls (item_279); nil logs nothing
+	// SessionFile is the account and conversation id Claude itself records for a live pid: a chat
+	// opens on it whatever the state of the dispatch view. Nil reads the view only.
+	SessionFile func(pid string) (account, conversation string, ok bool)
 	// OwnerTouch hears every non-GET /api call from Nest (the TCP listener): the owner is active (item_412).
 	OwnerTouch func(time.Time)
 	// SupervisorFailure is why the supervisor session is down, empty when it runs

@@ -27,7 +27,9 @@ type ext struct {
 	src     Source
 	mu      sync.Mutex
 	running bool
+	done    chan struct{} // closed when the running refresh ends
 	ran     time.Time     // end of the last run, good or bad; zero before the first
+	good    time.Time     // end of the last run that succeeded
 	took    time.Duration // how long the last run took
 	asked   time.Time     // last request
 	have    bool          // one run succeeded
@@ -86,11 +88,16 @@ func (s *Server) kick(e *ext, now time.Time) {
 	if !e.dirty && !e.ran.IsZero() && now.Sub(e.ran) < e.src.TTL {
 		return
 	}
-	e.running, e.dirty = true, false
+	e.dirty = false
+	e.begin()
 	go s.run(e)
 }
 
-// run fetches once and stores the result. A failure keeps the last good body.
+// begin marks a refresh running. The caller holds e.mu.
+func (e *ext) begin() { e.running, e.done = true, make(chan struct{}) }
+
+// run fetches once and stores the result. A failure keeps the last good body; its error goes to the
+// core log when it changes, never to the owner.
 func (s *Server) run(e *ext) {
 	var data any
 	var err error
@@ -104,7 +111,11 @@ func (s *Server) run(e *ext) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.running, e.ran, e.took = false, now, now.Sub(from)
+	close(e.done)
 	if err != nil {
+		if s.o.Logf != nil && err.Error() != e.err {
+			s.o.Logf("section %s: refresh failed: %v", e.src.Name, err)
+		}
 		e.err = err.Error()
 		return
 	}
@@ -116,11 +127,11 @@ func (s *Server) run(e *ext) {
 		default:
 		}
 	}
-	e.have, e.err = true, ""
+	e.have, e.good, e.err = true, now, ""
 }
 
-// Refresh runs one section's fetch now and waits for it, whatever its TTL. Tests and a
-// warm start use it.
+// Refresh runs one section's fetch now and waits for it, whatever its TTL. When one is already
+// running it waits for that one and starts no second.
 func (s *Server) Refresh(name string) {
 	e := s.ext[name]
 	if e == nil {
@@ -128,10 +139,12 @@ func (s *Server) Refresh(name string) {
 	}
 	e.mu.Lock()
 	if e.running {
+		done := e.done
 		e.mu.Unlock()
+		<-done
 		return
 	}
-	e.running = true
+	e.begin()
 	e.mu.Unlock()
 	s.run(e)
 }

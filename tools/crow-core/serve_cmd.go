@@ -117,7 +117,10 @@ func serve(env mission.Env, cfg config.Config, stdout io.Writer) error {
 		StateDir:   stateDir,
 		Rituals:    config.NotePath(cfg, "rituals"),
 		Logf:       log.Printf,
-		NestBuild:  []string{filepath.Join(cfg.Engine, "bin", "crow"), "nest", "build"},
+		SessionFile: func(pid string) (string, string, bool) {
+			return sessionFile(cdxProfiles(os.Getenv), "/proc", pid)
+		},
+		NestBuild: []string{filepath.Join(cfg.Engine, "bin", "crow"), "nest", "build"},
 
 		SupervisorFailure: supFailure, // why the supervisor is down (item_416)
 	})
@@ -369,16 +372,8 @@ func sources(cfg config.Config) []api.Source {
 // scriptWatch lists the files whose change refreshes a script section at once while Nest
 // listens (item_378): the runs ledger and the cdx agent states feed runs and live sessions.
 func scriptWatch(home string, getenv func(string) string) map[string][]string {
-	cdx := getenv("CDX_HOME")
-	if cdx == "" {
-		cdx = filepath.Join(getenv("HOME"), ".cdx")
-	}
-	profs := filepath.Join(cdx, "profiles")
-	if p := getenv("CDX_PROFILES"); p != "" {
-		profs = strings.TrimRight(p, "/")
-		cdx = filepath.Dir(profs)
-	}
-	agents := filepath.Join(cdx, "state", "agents")
+	profs := filepath.Clean(cdxProfiles(getenv))
+	agents := filepath.Join(filepath.Dir(profs), "state", "agents")
 	ledger := filepath.Join(home, "local", "state", api.RunsLedger)
 	// Prompts move with the hook's prompt files and Claude's status files (item_332).
 	prompts := []string{filepath.Join(home, "local", "state", "prompts"), filepath.Join(getenv("HOME"), ".claude", "sessions")}
@@ -459,6 +454,10 @@ func scriptFetch(engine string, sc script) api.Fetch {
 		defer cancel()
 		cmd := exec.CommandContext(ctx, filepath.Join(engine, "bin", sc.args[0]), sc.args[1:]...)
 		cmd.Env = append(os.Environ(), sc.env...)
+		// A time-out ends the script's children too: they would go on loading the machine.
+		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+		cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
+		cmd.WaitDelay = 2 * time.Second
 		out, err := cmd.Output()
 		if err != nil {
 			if ctx.Err() != nil {

@@ -166,17 +166,31 @@ func (s *Server) live(name string) (map[string]any, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if !e.have || e.err != "" {
-		why := e.err
-		if why == "" {
-			why = "not loaded yet"
-		}
-		return nil, fmt.Errorf("%s view is stale (%s): %w", name, why, errStale)
+		return nil, e.stale()
 	}
 	m, _ := e.data.(map[string]any)
 	if m == nil {
 		return nil, fmt.Errorf("%s: not an object: %w", name, errStale)
 	}
 	return m, nil
+}
+
+// staleError is what the owner reads while a section has no fresh data. The raw error is in the core log.
+type staleError string
+
+func (e staleError) Error() string { return string(e) }
+func (staleError) Unwrap() error   { return errStale }
+
+// stale says how old the section's data is, in plain words. The caller holds e.mu.
+func (e *ext) stale() error {
+	what := e.src.Name
+	if what == "dispatch" {
+		what = "runs"
+	}
+	if !e.have {
+		return staleError("Updating, " + what + " not loaded yet. Try again in a moment.")
+	}
+	return staleError("Updating, " + what + " as of " + e.good.Local().Format("15:04") + ". Try again in a moment.")
 }
 
 // rows is the list under key of a section body.
@@ -209,14 +223,19 @@ func liveFail(w http.ResponseWriter, err error, code int) {
 	fail(w, code, err.Error())
 }
 
-// agent finds a live claude process by pid in the dispatch section.
-func (s *Server) agent(pid string) (map[string]any, error) {
+// agent finds a live claude process by pid in the dispatch section, in its last good view first.
+func (s *Server) agent(pid string) (map[string]any, error) { return s.agentIn(s.cached, pid) }
+
+// freshAgent is agent without data older than a failed refresh: what ends a process asks it.
+func (s *Server) freshAgent(pid string) (map[string]any, error) { return s.agentIn(s.current, pid) }
+
+func (s *Server) agentIn(view func(string) map[string]any, pid string) (map[string]any, error) {
 	if n, err := strconv.Atoi(pid); err != nil || n <= 0 {
 		return nil, fmt.Errorf("bad pid %q", pid)
 	}
 	// The cached view first: the scripts check the live state themselves (crow-prompt refuses
 	// a stale prompt id), so a fresh 2 s crow-runs read only runs for a pid the cache lacks.
-	if m := s.cached("dispatch"); m != nil {
+	if m := view("dispatch"); m != nil {
 		if a := agentOf(m, pid); a != nil {
 			return a, nil
 		}
@@ -259,7 +278,20 @@ func (s *Server) SessionName(session string) string {
 	return ""
 }
 
-// cached is the section's last good view without a refresh, nil when it has none.
+// current is cached, nil too when the last refresh failed.
+func (s *Server) current(name string) map[string]any {
+	if e := s.ext[name]; e != nil {
+		e.mu.Lock()
+		failed := e.err != ""
+		e.mu.Unlock()
+		if failed {
+			return nil
+		}
+	}
+	return s.cached(name)
+}
+
+// cached is the section's last good view without a refresh, however old, nil when it never loaded.
 func (s *Server) cached(name string) map[string]any {
 	e := s.ext[name]
 	if e == nil {
@@ -267,7 +299,7 @@ func (s *Server) cached(name string) map[string]any {
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if !e.have || e.err != "" {
+	if !e.have {
 		return nil
 	}
 	m, _ := e.data.(map[string]any)
@@ -375,7 +407,7 @@ func (s *Server) agentCtl(action string) http.HandlerFunc {
 			return
 		}
 		pid := r.PathValue("pid")
-		a, err := s.agent(pid)
+		a, err := s.freshAgent(pid)
 		if err != nil {
 			liveFail(w, err, http.StatusNotFound)
 			return

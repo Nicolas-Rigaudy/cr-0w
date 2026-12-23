@@ -267,7 +267,7 @@ func (s *Server) pushEvents() ([]push.Event, bool) {
 			s.Refresh("dispatch")
 		}
 	}
-	for _, a := range rows(s.cached("dispatch"), "agents") {
+	for _, a := range rows(s.current("dispatch"), "agents") {
 		if ev, ok := promptEvent(a); ok {
 			out = append(out, ev)
 		}
