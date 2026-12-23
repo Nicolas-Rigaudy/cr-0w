@@ -514,9 +514,15 @@ def repair_run(run_id, text="", state=None, home=None, run=subprocess.run):
 
 
 def _retry(rec, cause, flags, action, state, run):
-    """`crow-runs retry` of rec, logged as the one fix of its chain."""
+    """`crow-runs retry` of rec, logged as the one fix of its chain. A retry that gives no answer in time may
+    have started the run, so it counts as the fix too."""
     rid = rec["run_id"]
-    r = run([runs_bin(), "retry", rid, "--json", *flags], capture_output=True, text=True, timeout=120, check=False)
+    try:
+        r = run([runs_bin(), "retry", rid, "--json", *flags], capture_output=True, text=True, timeout=120, check=False)
+    except subprocess.TimeoutExpired:
+        log_fix({"id": rid, "project": rec.get("project") or ""}, cause, f"{action} (no answer in 120 s)", state)
+        return 1, {"run": rid, "cause": cause, "error": "the retry gave no answer in 120 s and counts as the one repair: "
+                                                        "look for the new run in `crow runs`"}
     try:
         res = json.loads((r.stdout or "").strip().splitlines()[-1])
     except (ValueError, IndexError):

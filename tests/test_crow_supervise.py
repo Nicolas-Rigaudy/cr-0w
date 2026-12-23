@@ -489,6 +489,24 @@ def test_a_second_look_at_a_restarted_run_posts_nothing(own):
     assert len(r.retries()) == 1 and not any("post" in c for c, _ in r.calls)
 
 
+# A retry that times out may have started the run: it uses up the one repair.
+def test_a_retry_that_times_out_counts_as_the_one_repair(own):
+    class Slow(RetryRunner):
+        def __call__(self, cmd, **kw):
+            super().__call__(cmd, **kw)
+            if "retry" in cmd:
+                raise subprocess.TimeoutExpired(cmd, kw["timeout"])
+            return SimpleNamespace(returncode=0, stdout="ask-9\n", stderr="")
+
+    rec, r = lost_tree(own), Slow()
+    out = fail(own, "run-1", DEAD, r, launch=NO_DIR, **rec)
+    assert out["route"] == "supervisor" and "no answer" in out["error"]
+    assert "already restarted" in cs.repair_run("run-1", "x", state=own.st, home=own.home, run=r)[1]["next"]
+    assert len(r.retries()) == 1
+    r2 = RetryRunner()
+    assert fail(own, "run-2", FAILED["red:failed"], r2, resumes="run-1")["route"] == "inbox" and r2.retries() == []
+
+
 # Review of item_531: only a launch error may rerun a run, never words of its report.
 @pytest.mark.parametrize("report", ["git worktree add was fine. FAILED tests/a.py::t",
                                     "the bwrap wrapper works. FAILED tests/a.py::t"])
