@@ -158,6 +158,40 @@ def test_a_run_with_a_running_task_is_not_killed(tmp_path, monkeypatch, tasks, l
     assert cr.stall_of(row)[0] is stalled
 
 
+@pytest.mark.parametrize(("answer", "killed"), [
+    ("", 0),  # sh on a non-zero exit
+    ("Traceback", 0),
+    ("[]", 0),
+    ('{"ok": false}', 0),
+    ('{"ok": true}', 1),  # an older cdx without the field
+    ('{"ok": true, "background_tasks": []}', 1),
+])
+def test_a_failed_cdx_call_never_kills(tmp_path, monkeypatch, answer, killed):
+    monkeypatch.setattr(cr, "sh", lambda *a, **k: answer)
+    monkeypatch.setattr(cr, "BG_CACHE", tmp_path / "bg")
+    monkeypatch.setattr(cr, "STUCK", tmp_path / "stuck.json")
+    hit = []
+    monkeypatch.setattr(cr, "kill_run", hit.append)
+    row = run_row(tmp_path, monkeypatch)
+    assert cr.watchdog(row) == ("no_activity" if killed else None)
+    row.pop("stalled")
+    assert cr.watchdog(row) == ("transcript_idle" if killed else None)
+    assert len(hit) == 2 * killed
+
+
+def test_a_failed_call_is_asked_again_and_leaves_the_scan(tmp_path, monkeypatch):
+    path = tmp_path / "s.jsonl"
+    path.write_text("a")
+    monkeypatch.setattr(cr, "BG_CACHE", tmp_path / "bg")
+    monkeypatch.setattr(cr, "sh", lambda *a, **k: "")
+    failed = cr.cdx_tasks("test", "s1", path)
+    assert failed is cr.CALL_FAILED
+    own, ended = cr.task_scan([agent()])
+    assert cr.running_tasks(failed, own, ended) == cr.running_tasks(None, own, ended) != []
+    monkeypatch.setattr(cr, "sh", lambda *a, **k: json.dumps({"ok": True, "background_tasks": [listed()]}))
+    assert cr.cdx_tasks("test", "s1", path) == [listed()]
+
+
 def test_the_row_field_wins_over_a_query(tmp_path, monkeypatch):
     monkeypatch.setattr(cr, "cdx_tasks", lambda *a: pytest.fail("asked cdx"))
     assert cr.stall_of(run_row(tmp_path, monkeypatch, background_tasks=[listed()])) == (False, None)

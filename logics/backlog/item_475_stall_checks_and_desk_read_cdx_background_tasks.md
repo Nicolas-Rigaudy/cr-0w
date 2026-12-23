@@ -63,6 +63,7 @@
 - Source is `cdx conversation` per session, cached per transcript version. `cdx agents` keeps one row per account and misses the others.
 - The transcript scan stays beside the cdx list: cdx does not list a command moved to the background on its timeout, nor a resumed agent.
 - A running monitor holds off the watchdog and shows in the Desk. It does not make a session at its prompt read working.
+- A failed cdx call never kills: the watchdog skips the run until the next poll. Valid JSON without the field keeps the old behaviour.
 - A hung background task now holds a run until its `--timeout`.
 - The list is in the Overview tab of the Desk detail. A session opens on Transcript.
 - AC1, AC2 proof: `tests/test_crow_runs_background.py`. AC3 proof: `tools/nest/scripts/desk-tasks-shots.mjs` (gundam dark, laptop and phone).

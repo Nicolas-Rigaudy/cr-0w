@@ -278,12 +278,16 @@ STALL_TEXT = {"no_activity": f"no activity for {STUCK_MIN} min", "transcript_idl
 
 
 def waits_on_task(row):
-    """True when cdx lists background tasks for this run and one still runs. A cdx without the field says False."""
+    """True when cdx lists background tasks for this run and one still runs. A cdx without the field says False.
+    A failed call says True: nobody knows, and the next poll asks again. The transcript scan cannot stand in for
+    cdx here: it reads the tail only and does not see monitors."""
     conv = row.get("conversation_id") or row.get("provider_session_id")
     t = run_transcript(row) if row.get("provider", "claude") == "claude" else None
     listed = row["background_tasks"] if "background_tasks" in row else cdx_tasks(row.get("session"), conv, t)
     if listed is None:
         return False
+    if listed is CALL_FAILED:
+        return True
     since = datetime.fromisoformat(row["started_at"]).timestamp() if row.get("started_at") else None
     own, ended = task_scan(tail_lines(t), since) if t else ([], set())
     return bool(running_tasks(listed, own, ended, since))
@@ -1562,12 +1566,13 @@ def open_tasks(lines, since=None):
 
 
 CDX_KIND = {"shell": "command", "subagent": "agent"}
+CALL_FAILED = ()  # cdx gave no answer. Empty: a reader that merges the transcript scan uses the scan alone
 BG_CACHE = STATE / "bg-tasks"  # one file per conversation
 
 
 def cdx_tasks(account, conv, path=None):
     """Background tasks of one conversation as cdx lists them, ended ones included; None for a cdx without
-    the field or a failed call. Kept per transcript version: a call costs about half a second."""
+    the field, CALL_FAILED when the call failed. Kept per transcript version: a call costs about half a second."""
     if not account or not conv:
         return None
     try:
@@ -1583,9 +1588,12 @@ def cdx_tasks(account, conv, path=None):
         except (OSError, ValueError, KeyError, TypeError):
             pass
     try:
-        tasks = json.loads(sh("cdx", "conversation", account, "--conversation", conv, "--tail", "1", "--limit", "1", "--json") or "{}").get("background_tasks")
-    except ValueError:
-        return None
+        page = json.loads(sh("cdx", "conversation", account, "--conversation", conv, "--tail", "1", "--limit", "1", "--json"))
+    except ValueError:  # sh gives an empty string on a non-zero exit
+        return CALL_FAILED
+    if not isinstance(page, dict) or page.get("ok") is False:
+        return CALL_FAILED
+    tasks = page.get("background_tasks")
     if not isinstance(tasks, list):
         return None
     if version:
