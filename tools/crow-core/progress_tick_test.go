@@ -15,14 +15,16 @@ func TestHeldSessionOpensAndClosesAnInboxAsk(t *testing.T) {
 	home := t.TempDir()
 	env := mission.Env{AsksDir: filepath.Join(home, "asks"), Now: time.Now}
 	row := map[string]any{"kind": "session", "session_id": "s1", "pid": 42.0, "account": "main", "project": "app",
-		"title": strings.Repeat("You are the driver ", 8), "state": "waiting", "state_reason": "permission_prompt", "last_activity_s": 900.0}
+		"title": strings.Repeat("You are the driver ", 8), "state": "waiting", "state_reason": "permission_prompt", "last_activity_s": 900.0,
+		"prompt": map[string]any{"id": "p1"}}
 	var told []string
 	r := newProgressRun(home, env, func() (map[string]any, error) { return map[string]any{"agents": []any{row}}, nil },
 		func(title, _ string) { told = append(told, title) }, t.Logf)
 	<-r.kick()
 	<-r.kick()
 	asks, err := env.ListAsks()
-	if err != nil || len(asks) != 1 || asks[0].State != "open" || !strings.Contains(asks[0].Summary, "/desk/42") || len(told) != 1 {
+	if err != nil || len(asks) != 1 || asks[0].State != "open" || !strings.Contains(asks[0].Summary, "/desk/42") || len(told) != 1 ||
+		asks[0].Prompt != "prompt:42:p1" {
 		t.Fatalf("asks %+v (%v), told %q", asks, err, told)
 	}
 	row["state"] = "working"

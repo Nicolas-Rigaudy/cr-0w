@@ -91,7 +91,8 @@ type Ask struct {
 	Other       bool           `json:"other"`
 	Attachments []string       `json:"attachments"` // copies under the ask folder
 	Project     string         `json:"project"`
-	Child       string         `json:"child,omitempty"` // registry id of the child the supervisor asks for (item_414)
+	Child       string         `json:"child,omitempty"`  // registry id of the child the supervisor asks for (item_414)
+	Prompt      string         `json:"prompt,omitempty"` // ref of the permission prompt a held session waits on (item_531)
 	Session     AskSession     `json:"session"`
 	State       string         `json:"state"` // open, answered, dropped
 	Created     string         `json:"created"`
@@ -113,6 +114,7 @@ type AskSpec struct {
 	Attachments []string // source paths, copied
 	Project     string
 	Child       string // the answer goes to this child's session
+	Prompt      string // the permission prompt this ask is about: the phone gets one notice for both
 	Session     AskSession
 }
 
@@ -201,7 +203,7 @@ func (env Env) PostAsk(spec AskSpec) (Ask, error) {
 	now := env.Now()
 	a := Ask{ID: newAskID(now), Title: title, Summary: strings.TrimSpace(spec.Summary), Question: q, Options: spec.Options, Recommend: spec.Recommend,
 		Multi: spec.Multi, Other: spec.Other, Attachments: []string{}, Project: spec.Project,
-		Child: strings.TrimSpace(spec.Child), Session: spec.Session, State: "open", Created: now.Format(time.RFC3339)}
+		Child: strings.TrimSpace(spec.Child), Prompt: spec.Prompt, Session: spec.Session, State: "open", Created: now.Format(time.RFC3339)}
 	if a.Options == nil {
 		a.Options = []AskOption{}
 	}

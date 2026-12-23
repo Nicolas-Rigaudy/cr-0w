@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"crow-core/contract"
+	"crow-core/internal/mission"
 	"crow-core/internal/push"
 )
 
@@ -232,9 +233,22 @@ func (s *Server) pushEvents() ([]push.Event, bool) {
 		missions = d.Missions
 	}
 	s.mu.Unlock()
+	told := map[string]string{} // ask row -> the permission prompt it is about
+	if asks, aerr := s.o.Env.ListAsks(); aerr == nil {
+		for _, a := range asks {
+			if a.Prompt != "" {
+				told[mission.AskPrefix+a.ID] = a.Prompt
+			}
+		}
+	}
+	var again []push.Event // after the prompts themselves: one pass can see both
 	if err == nil {
 		for _, it := range items {
 			if ev, ok := inboxEvent(it); ok {
+				if ev.Replaces = told[it.ID]; ev.Replaces != "" {
+					again = append(again, ev)
+					continue
+				}
 				out = append(out, ev)
 			}
 		}
@@ -258,7 +272,7 @@ func (s *Server) pushEvents() ([]push.Event, bool) {
 			out = append(out, ev)
 		}
 	}
-	return out, err == nil && derr == nil
+	return append(out, again...), err == nil && derr == nil
 }
 
 // inboxEvent is the notice of an open inbox row. Signals and FYI reports never notify.
@@ -284,7 +298,7 @@ func promptEvent(a map[string]any) (push.Event, bool) {
 		return push.Event{}, false
 	}
 	ev := push.Event{Kind: push.KindPrompt, Title: "Permission prompt: " + orDash(str(a, "project")),
-		Ref: "prompt:" + pid + ":" + str(p, "id"), URL: "/desk/" + url.PathEscape(pid)}
+		Ref: push.PromptRef(pid, str(p, "id")), URL: "/desk/" + url.PathEscape(pid)}
 	if str(p, "work_approval") != "" {
 		ev.Kind, ev.Title = push.KindApproval, "Approval waits: "+orDash(str(a, "project"))
 	}

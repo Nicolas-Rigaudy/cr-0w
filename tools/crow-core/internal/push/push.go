@@ -34,7 +34,17 @@ type Event struct {
 	Ref    string `json:"ref"` // stable key: the notice tag, and the dedupe key while held
 	URL    string `json:"url"` // Nest path the tap opens
 	Urgent bool   `json:"urgent,omitempty"`
+	// Replaces is the prompt ref this event tells again (item_531): only one of the two reaches the phone.
+	Replaces string `json:"replaces,omitempty"`
 }
+
+const (
+	promptPrefix = "prompt:"
+	sentKept     = 200 // prompt refs kept in sent.json
+)
+
+// PromptRef is the ref of a permission prompt: the session's pid and the prompt's id.
+func PromptRef(pid, id string) string { return promptPrefix + pid + ":" + id }
 
 // Notice is the payload the phone gets: no work text, well under 4096 bytes.
 type Notice struct {
@@ -269,6 +279,12 @@ func (s *Sender) Notify(ctx context.Context, ev Event) error {
 		s.mu.Unlock()
 		return nil
 	}
+	if ev.Replaces != "" {
+		if told, err := s.replace(ev.Replaces); err != nil || told {
+			s.mu.Unlock()
+			return err
+		}
+	}
 	if !ev.Urgent && st.Quiet.In(s.Now()) {
 		defer s.mu.Unlock()
 		held, err := s.held()
@@ -281,7 +297,50 @@ func (s *Sender) Notify(ctx context.Context, ev Event) error {
 		return writeJSON(s.path("held.json"), append(held, ev))
 	}
 	s.mu.Unlock()
-	return s.deliver(ctx, Notice{Kind: ev.Kind, Title: ev.Title, Tag: ev.Ref, URL: ev.URL}, ev.Urgent)
+	n, err := s.deliver(ctx, Notice{Kind: ev.Kind, Title: ev.Title, Tag: ev.Ref, URL: ev.URL}, ev.Urgent)
+	return errors.Join(err, s.markSent(n, ev))
+}
+
+// replace reports whether ref's own notice already went out. One still held for the digest is dropped.
+func (s *Sender) replace(ref string) (told bool, err error) {
+	var sent []string
+	if err := readJSON(s.path("sent.json"), &sent); err != nil {
+		return false, err
+	}
+	if slices.Contains(sent, ref) {
+		return true, nil
+	}
+	held, err := s.held()
+	if err != nil {
+		return false, err
+	}
+	left := slices.DeleteFunc(slices.Clone(held), func(x Event) bool { return x.Ref == ref })
+	if len(left) == len(held) {
+		return false, nil
+	}
+	return false, writeJSON(s.path("held.json"), left)
+}
+
+// markSent records the prompts a delivered notice told, on disk: a restart of core must not tell them
+// again. reached is how many channels took the notice.
+func (s *Sender) markSent(reached int, evs ...Event) error {
+	var refs []string
+	for _, ev := range evs {
+		if strings.HasPrefix(ev.Ref, promptPrefix) {
+			refs = append(refs, ev.Ref)
+		}
+	}
+	if reached == 0 || len(refs) == 0 {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var sent []string
+	if err := readJSON(s.path("sent.json"), &sent); err != nil {
+		return err
+	}
+	sent = append(sent, refs...)
+	return writeJSON(s.path("sent.json"), sent[max(0, len(sent)-sentKept):])
 }
 
 // Flush sends one digest of the held events once quiet hours are over. It reports how
@@ -304,11 +363,15 @@ func (s *Sender) Flush(ctx context.Context) (int, error) {
 	}
 	s.mu.Unlock()
 	n := Digest(held)
-	return n.Count, s.deliver(ctx, n, false)
+	reached, err := s.deliver(ctx, n, false)
+	return n.Count, errors.Join(err, s.markSent(reached, held...))
 }
 
 // Send delivers n now on both channels, past mutes and quiet hours (the settings test).
-func (s *Sender) Send(ctx context.Context, n Notice) error { return s.deliver(ctx, n, false) }
+func (s *Sender) Send(ctx context.Context, n Notice) error {
+	_, err := s.deliver(ctx, n, false)
+	return err
+}
 
 // Digest folds held events into one notice. One event keeps its own link.
 func Digest(held []Event) Notice {
@@ -331,19 +394,24 @@ func Payload(n Notice) ([]byte, error) {
 	return raw, err
 }
 
-// deliver sends n to every stored device and to ntfy. A gone device is forgotten.
-func (s *Sender) deliver(ctx context.Context, n Notice, urgent bool) error {
+// deliver sends n to every stored device and to ntfy, and reports how many took it. A gone device is
+// forgotten.
+func (s *Sender) deliver(ctx context.Context, n Notice, urgent bool) (int, error) {
 	raw, err := Payload(n)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	subs, err := s.Subscriptions()
 	if err != nil {
-		return err
+		return 0, err
 	}
+	reached := 0
 	var errs []error
 	for _, sub := range subs {
 		err := s.keys.sendWeb(ctx, s.Client, sub, s.Cfg.Contact, raw, urgent, s.Now())
+		if err == nil {
+			reached++
+		}
 		if errors.Is(err, ErrGone) {
 			s.mu.Lock()
 			_, err = s.drop(sub.Endpoint)
@@ -356,8 +424,10 @@ func (s *Sender) deliver(ctx context.Context, n Notice, urgent bool) error {
 	}
 	if err := s.sendNtfy(ctx, n, urgent); err != nil {
 		errs = append(errs, err)
+	} else if s.Cfg.NtfyServer != "" && s.Cfg.NtfyTopic != "" {
+		reached++
 	}
-	return errors.Join(errs...)
+	return reached, errors.Join(errs...)
 }
 
 // sendNtfy posts n to the ntfy topic; off when no server or topic is set.

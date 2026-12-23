@@ -364,3 +364,43 @@ func TestRFC8291Vector(t *testing.T) {
 		t.Fatalf("plaintext %q", got)
 	}
 }
+
+// item_531: an event that tells a prompt again replaces its held notice, and stays quiet once told.
+func TestReplacesTellsAPromptOnce(t *testing.T) {
+	srv, hits, _ := pushService(t, http.StatusCreated)
+	s := newSender(t, srv, Config{})
+	_, sub := newDevice(t, srv.URL+"/p")
+	s.Subscribe(sub)
+	s.SaveSettings(Settings{Quiet: &Quiet{Start: "22:00", End: "07:30"}, Mute: []string{KindApproval}})
+	night := time.Date(2026, 12, 16, 23, 10, 0, 0, time.Local)
+	s.Now = func() time.Time { return night }
+	ctx := context.Background()
+	prompt := func(id, kind string) string {
+		ref := PromptRef("42", id)
+		if err := s.Notify(ctx, Event{Kind: kind, Title: "Permission prompt: a", Ref: ref}); err != nil {
+			t.Fatal(err)
+		}
+		return ref
+	}
+	ask := func(ref string, want int, what string) {
+		t.Helper()
+		*hits = nil
+		if err := s.Notify(ctx, Event{Kind: KindAsk, Title: "Question from a", Ref: "ask " + ref, Urgent: true, Replaces: ref}); err != nil {
+			t.Fatal(err)
+		}
+		if len(*hits) != want {
+			t.Fatalf("%s: %d notices, want %d", what, len(*hits), want)
+		}
+	}
+	ask(prompt("held", KindPrompt), 1, "the ask of a held prompt")
+	if held, _ := s.Held(); len(held) != 0 {
+		t.Fatalf("the prompt stays for the digest: %v", held)
+	}
+	ask(prompt("muted", KindApproval), 1, "the ask of a muted prompt")
+	ref := prompt("digest", KindPrompt)
+	s.Now = func() time.Time { return night.Add(9 * time.Hour) }
+	if n, err := s.Flush(ctx); n != 1 || err != nil {
+		t.Fatalf("flush %d %v", n, err)
+	}
+	ask(ref, 0, "the ask of a prompt the digest told")
+}

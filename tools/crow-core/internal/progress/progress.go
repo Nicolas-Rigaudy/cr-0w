@@ -15,6 +15,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"crow-core/internal/push"
 )
 
 const (
@@ -50,11 +52,11 @@ type Finding struct {
 }
 
 // Watch runs one pass over the dispatch rows. Post puts a held session in the Inbox and answers the
-// ask id; Drop closes that ask once the session moves again. Notice tells the owner on the desktop.
+// ask id (prompt is the ref of its permission prompt, "" for another wait); Drop closes that ask once the session moves again. Notice tells the owner on the desktop.
 type Watch struct {
 	StateDir string
 	Now      func() time.Time
-	Post     func(title, summary, question, project string) (string, error)
+	Post     func(title, summary, question, project, prompt string) (string, error)
 	Drop     func(id string) error
 	Notice   func(title, text string)
 }
@@ -96,7 +98,7 @@ func (w Watch) Pass(rows map[string]any) ([]Finding, error) {
 				continue
 			}
 			f := heldFinding(a, id, why, now)
-			ask, err := w.Post(f.title, f.Text, "Can you answer it in Desk? This row closes when the session moves again.", f.Project)
+			ask, err := w.Post(f.title, f.Text, "Can you answer it in Desk? This row closes when the session moves again.", f.Project, promptRef(a))
 			if err != nil {
 				errs = append(errs, fmt.Errorf("held session %s: %w", id, err))
 				continue
@@ -171,6 +173,15 @@ func heldOn(a map[string]any) (string, bool) {
 		return "a failed turn (" + or(why, "no reason given") + ")", true
 	}
 	return "", false
+}
+
+// promptRef names the permission prompt whose own phone notice already went out, "" without one.
+func promptRef(a map[string]any) string {
+	p, _ := a["prompt"].(map[string]any)
+	if str(p, "id") == "" || str(a, "pid") == "" {
+		return ""
+	}
+	return push.PromptRef(str(a, "pid"), str(p, "id"))
 }
 
 // ownerThere is true while the owner uses the session. An attached terminal alone says nothing: a driver

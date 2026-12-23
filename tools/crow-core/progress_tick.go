@@ -22,9 +22,9 @@ type progressRun struct {
 
 func newProgressRun(home string, env mission.Env, rows func() (map[string]any, error), notice func(title, text string), logf func(string, ...any)) *progressRun {
 	return &progressRun{rows: rows, logf: logf, watch: progress.Watch{StateDir: stateDir(home), Now: time.Now, Notice: notice,
-		Post: func(title, summary, question, project string) (string, error) {
+		Post: func(title, summary, question, project, prompt string) (string, error) {
 			// No session on the ask: an answer typed into an open permission prompt could approve it.
-			spec := mission.AskSpec{Title: title, Summary: summary, Question: question, Project: project}
+			spec := mission.AskSpec{Title: title, Summary: summary, Question: question, Project: project, Prompt: prompt}
 			if err := mission.CheckAskStandard(&spec); err != nil {
 				return "", err
 			}

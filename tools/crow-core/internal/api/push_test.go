@@ -9,8 +9,10 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"crow-core/contract"
+	"crow-core/internal/mission"
 	"crow-core/internal/push"
 )
 
@@ -132,4 +134,57 @@ func TestPromptEvent(t *testing.T) {
 	if _, ok := promptEvent(map[string]any{"pid": "1"}); ok {
 		t.Fatal("no prompt notifies")
 	}
+}
+
+// item_531: a permission prompt and the held ask about it reach the phone once, across a restart of
+// core too. An ask with no prompt notice behind it still notifies.
+func TestAHeldPromptGivesOnePhoneNotice(t *testing.T) {
+	base, got := pushServer(t)
+	env, sender := base.o.Env, base.o.Push
+	env.AsksDir = t.TempDir()
+	agents := []any{}
+	serve := func() *Server {
+		s := New(Options{Env: env, Push: sender, Now: func() time.Time { return clock }, Sources: []Source{{Name: "dispatch",
+			Fetch: func() (any, error) { return map[string]any{"agents": agents}, nil }}}})
+		s.Refresh("dispatch")
+		s.pushOnce(context.Background()) // the first pass only learns what is there
+		return s
+	}
+	wait := func(s *Server, pid, id string) {
+		agents = append(agents, map[string]any{"pid": pid, "project": "cr-0w", "prompt": map[string]any{"id": id, "tool": "Bash"}})
+		s.Refresh("dispatch")
+	}
+	ask := func(ref string) {
+		t.Helper()
+		if _, err := env.PostAsk(mission.AskSpec{Title: "Held", Question: "What next?", Project: "cr-0w", Prompt: ref}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pass := func(s *Server, want int, what string) {
+		t.Helper()
+		*got = nil
+		s.pushOnce(context.Background())
+		if len(*got) != want {
+			t.Fatalf("%s: %d notices, want %d: %v", what, len(*got), want, *got)
+		}
+	}
+	s := serve()
+	wait(s, "42", "p1")
+	pass(s, 1, "the prompt")
+	ask(push.PromptRef("42", "p1"))
+	pass(s, 0, "its held ask")
+	wait(s, "42", "p2")
+	ask(push.PromptRef("42", "p2"))
+	pass(s, 1, "a prompt and its ask in one pass")
+	wait(s, "42", "p3")
+	pass(s, 1, "the prompt before a restart")
+	s = serve()
+	ask(push.PromptRef("42", "p3"))
+	pass(s, 0, "its ask after the restart")
+	ask("")
+	pass(s, 1, "an ask about no prompt")
+	wait(s, "42", "p4")
+	s = serve() // p4 came while core was down: nobody was told
+	ask(push.PromptRef("42", "p4"))
+	pass(s, 1, "the ask of a prompt never told")
 }

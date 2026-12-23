@@ -24,7 +24,7 @@ type fake struct {
 func newFake(t *testing.T, now time.Time) *fake {
 	f := &fake{now: now}
 	f.Watch = Watch{StateDir: t.TempDir(), Now: func() time.Time { return f.now },
-		Post: func(title, summary, _, _ string) (string, error) {
+		Post: func(title, summary, _, _, _ string) (string, error) {
 			if f.fail != nil {
 				return "", f.fail
 			}
