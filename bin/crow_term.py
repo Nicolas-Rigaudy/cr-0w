@@ -298,6 +298,30 @@ def tmux_attached():
     return {name for n, _, name in rows if name and n not in ("", "0")}
 
 
+def tmux_input():
+    """{tmux session: epoch of the last input of its attached clients}; a client that just attached counts."""
+    try:
+        r = subprocess.run(["tmux", "list-clients", "-F", "#{client_activity} #{session_name}"], check=False,
+                           capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        return {}
+    out = {}
+    for line in r.stdout.splitlines() if r.returncode == 0 else []:
+        at, _, name = line.partition(" ")
+        if at.isdigit() and name:
+            out[name] = max(int(at), out.get(name, 0))
+    return out
+
+
+def tty_input(pid, proc="/proc"):
+    """Epoch of the last input read from pid's own terminal (the tty's access time, as `w` does), else None."""
+    try:
+        tty = os.readlink(f"{proc}/{pid}/fd/0")
+        return os.stat(tty).st_atime if tty.startswith(("/dev/pts/", "/dev/tty")) else None
+    except OSError:
+        return None
+
+
 def tmux_session_for(pid, panes=None, proc="/proc"):
     """tmux session holding pid or its nearest ancestor, else None. panes: tmux_sessions_by_pid()."""
     panes = tmux_sessions_by_pid() if panes is None else panes

@@ -24,6 +24,7 @@ const (
 	HeldAfter     = 10 * time.Minute // a prompt nobody answered for this long
 	StallAfter    = 20 * time.Minute // a run without output; with the tick it is flagged within 30
 	CommitAfter   = 90 * time.Minute // a build run without a new commit
+	OwnerAway     = 10 * time.Minute // the owner typed in the session more recently: they have it in hand
 	ReceiptAfter  = 10 * time.Minute // after a run ended
 	receiptWindow = 24 * time.Hour
 	NoticeMax     = 3 // notices of one session in an hour; one more is a flag
@@ -89,6 +90,9 @@ func (w Watch) Pass(rows map[string]any) ([]Finding, error) {
 		if why, ok := heldOn(a); ok && idle(a) >= HeldAfter {
 			if _, asked := st.Held[id]; asked {
 				live["held:"+id] = true
+				continue
+			}
+			if ownerThere(a) {
 				continue
 			}
 			f := heldFinding(a, id, why, now)
@@ -167,6 +171,13 @@ func heldOn(a map[string]any) (string, bool) {
 		return "a failed turn (" + or(why, "no reason given") + ")", true
 	}
 	return "", false
+}
+
+// ownerThere is true while the owner uses the session. An attached terminal alone says nothing: a driver
+// left open overnight is attached too.
+func ownerThere(a map[string]any) bool {
+	s, ok := a["owner_input_s"].(float64)
+	return ok && time.Duration(s)*time.Second < OwnerAway
 }
 
 func heldFinding(a map[string]any, id, why string, now time.Time) Finding {

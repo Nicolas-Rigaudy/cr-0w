@@ -138,6 +138,28 @@ func TestWhatCountsAsHeld(t *testing.T) {
 	}
 }
 
+// The owner reading or answering in a session gets no ask about it. A session left attached does.
+func TestTheHeldAskWaitsWhileTheOwnerUsesTheSession(t *testing.T) {
+	row := func(input any) map[string]any {
+		return map[string]any{"kind": "session", "state": "waiting", "state_reason": "permission_prompt", "session_id": "s",
+			"attached": true, "last_activity_s": 1200.0, "owner_input_s": input}
+	}
+	f := newFake(t, time.Now())
+	if f.pass(t, row(30.0)); len(f.posted) != 0 || f.notices != 0 {
+		t.Fatalf("asked while the owner types: %q", f.posted)
+	}
+	if f.pass(t, row(700.0)); len(f.posted) != 1 {
+		t.Fatalf("the owner left: posted %q", f.posted)
+	}
+	if f.pass(t, row(5.0)); len(f.dropped) != 0 { // back at the prompt: the ask stays until the session moves
+		t.Errorf("dropped %q", f.dropped)
+	}
+	night := newFake(t, time.Now())
+	if night.pass(t, row(nil)); len(night.posted) != 1 {
+		t.Errorf("attached, no input known: posted %q", night.posted)
+	}
+}
+
 func TestAFailedAskIsTriedAgain(t *testing.T) {
 	f := newFake(t, time.Now())
 	row := map[string]any{"kind": "session", "state": "waiting", "session_id": "s", "last_activity_s": 700.0}

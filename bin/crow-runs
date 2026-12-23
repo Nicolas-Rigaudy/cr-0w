@@ -247,14 +247,17 @@ def run_transcript(row):
     return next((Path(t) for _, t in crow_lib.find_transcripts(sid)), None)
 
 
+def last_write(t):
+    """When a run's transcript last moved. A run waiting on subagents writes only to <sid>/subagents/*.jsonl."""
+    return max(f.stat().st_mtime for f in [t, *t.with_suffix("").glob("subagents/*.jsonl")])
+
+
 def transcript_idle(row, now=None):
     """Seconds since the run's Claude transcript (or a subagent file) last moved; the run's age without one."""
     now = now or time.time()
     t = run_transcript(row) if row.get("provider", "claude") == "claude" else None
     started = iso_age(row["started_at"]) if row.get("started_at") else 0
-    # A run waiting on subagents writes only to <sid>/subagents/*.jsonl.
-    files = [t, *t.with_suffix("").glob("subagents/*.jsonl")] if t else []
-    return min(now - max(f.stat().st_mtime for f in files), started) if files else started
+    return min(now - last_write(t), started) if t else started
 
 
 STALL_TEXT = {"no_activity": f"no activity for {STUCK_MIN} min", "transcript_idle": f"no transcript write for {STUCK_MIN} min",
@@ -1806,6 +1809,12 @@ def in_window(r, rec):
         return 0
 
 
+def owner_input_s(pid, tmux, typed, now):
+    """Seconds since the last input in the session's terminal: its tmux clients, else its own tty."""
+    at = typed.get(tmux) if tmux else crow_term.tty_input(pid)
+    return max(0, int(now - at)) if at else None
+
+
 def collect(since="today", include_unledgered=False):
     now = time.time()
     # "today" is a rolling 24h window: runs of the evening stay listed after midnight (item_459).
@@ -1817,6 +1826,7 @@ def collect(since="today", include_unledgered=False):
     titles = session_titles()
     panes = crow_term.tmux_sessions_by_pid()
     attached = crow_term.tmux_attached() if panes else set()
+    typed = crow_term.tmux_input() if attached else {}
     boot = boot_time()
 
     procs = agent_procs()
@@ -1852,7 +1862,9 @@ def collect(since="today", include_unledgered=False):
         if (kind == "session" and not setup and p["provider"] == "claude"
                 and is_young_helper(p["started"], now, tpath, (titles.get(sid) or {}).get("title"))):
             continue
-        mtime = tpath.stat().st_mtime if tpath and tpath.exists() else p["started"]
+        mtime = p["started"]
+        if tpath and tpath.exists():  # a session held on a prompt is held whatever its subagents do
+            mtime = last_write(tpath) if kind == "run" else tpath.stat().st_mtime
         t = read_transcript(tpath, p["started"]) if tpath else {}
         idle = now - mtime
         prompt = crow_lib.pending_prompt(p["pid"], meta)
@@ -1896,6 +1908,8 @@ def collect(since="today", include_unledgered=False):
             "tmux": tmux,
             # The owner has it open (item_494): a tmux client is attached; outside tmux it is its own terminal window.
             "attached": kind == "session" and (tmux is None or tmux in attached),
+            # Seconds since the owner last typed or scrolled there (item_531), None when no terminal tells.
+            "owner_input_s": owner_input_s(p["pid"], tmux, typed, now) if kind == "session" else None,
             "state_source": "cdx" if cdx else "proc",
             "state_reason": reason,
             "reset_at": crow_lib.cdx_reset_epoch((cdx or {}).get("reset_at")),
