@@ -23,11 +23,11 @@ func fixture(t *testing.T) (Store, *[]string, Deps) {
 			}, nil
 		},
 		Slots: func() (int, int, error) { return 0, 2, nil },
-		Dispatch: func(project, label, prompt, logics, worktree string) (Result, error) {
-			started = append(started, project+"/"+logics)
+		Dispatch: func(it Item, label, prompt, worktree string) (Result, error) {
+			started = append(started, it.Project+"/"+it.Ref)
 			worktrees = append(worktrees, worktree)
 			prompts = append(prompts, prompt)
-			return Result{RunID: "run-" + logics, Account: "acct-a"}, nil
+			return Result{RunID: "run-" + it.Ref, Account: "acct-a"}, nil
 		},
 		Home: "/srv/crow",
 		Now:  func() time.Time { return time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC) },
@@ -54,6 +54,7 @@ func TestOffByDefaultStartsNothing(t *testing.T) { // AC2
 
 func TestStartsFirstReadyItemAndRecordsDecision(t *testing.T) { // AC1
 	st, started, d := fixture(t)
+	d.Slots = func() (int, int, error) { return 1, 2, nil }
 	if err := st.Set("alpha", true); err != nil {
 		t.Fatal(err)
 	}
@@ -126,6 +127,7 @@ func TestHeldItemNeverStarts(t *testing.T) { // item_498 AC1, AC2
 
 func TestFollowsGateOrder(t *testing.T) { // item_498 AC3: crow-ready --gate sorts, Tick keeps it
 	st, started, d := fixture(t)
+	d.Slots = func() (int, int, error) { return 1, 2, nil }
 	_ = st.Set("alpha", true)
 	d.Ready = func() ([]Item, error) {
 		return []Item{
@@ -180,9 +182,9 @@ func TestPlanStartsNothing(t *testing.T) {
 func TestRefusedDispatchRecordsNothing(t *testing.T) {
 	st, _, d := fixture(t)
 	_ = st.Set("alpha", true)
-	d.Dispatch = func(_, _, _, _, _ string) (Result, error) { return Result{}, errors.New("no allowed account") }
+	d.Dispatch = func(Item, string, string, string) (Result, error) { return Result{}, errors.New("no allowed account") }
 	rep, err := Tick(st, d)
-	if err != nil || len(rep.Started) != 0 || len(rep.Skipped) != 1 {
+	if err != nil || len(rep.Started) != 0 || len(rep.Skipped) != 2 {
 		t.Fatalf("rep %+v err %v", rep, err)
 	}
 	if dec, _ := st.Recent(5); len(dec) != 0 {

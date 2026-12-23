@@ -84,7 +84,7 @@ def test_prints_the_autopilot_order(tmp_path, monkeypatch, capsys):  # item_521 
         f.write_text(f"## {ref}\n> Status: Ready\n")
         os.utime(f, (100 + n, 100 + n))
         entries.append({"ref": ref, "path": f"logics/backlog/{ref}.md", "status": "Ready"})
-    reg = {"projects": [{"name": "p", "path": str(root), "release": {"roadmap": "logics/roadmap/road_002_old.md"}}]}
+    reg = {"projects": [{"name": "p", "scope": "work", "path": str(root), "release": {"roadmap": "logics/roadmap/road_002_old.md"}}]}
     monkeypatch.setattr(m.crow_lib, "registry", lambda home=None: reg)
     monkeypatch.setattr(m.crow_sprint, "tickets", lambda: {"configured": False})
     monkeypatch.setattr(m.ready, "__defaults__", (lambda _root: entries,))
@@ -97,6 +97,7 @@ def test_prints_the_autopilot_order(tmp_path, monkeypatch, capsys):  # item_521 
     assert [i["ref"][:8] for i in plain] == ["item_002", "item_001", "item_005", "item_004", "item_003"]
     assert [(i["ref"], i["order"]) for i in plan] == [(i["ref"], i["order"]) for i in plain]
     assert "held" in plan[0] and "held" not in plain[0]
+    assert plan[0]["scope"] == "work" and "scope" not in plain[0]  # autopilot weighs by it (item_527)
 
 
 def test_missing_pinned_roadmap_falls_back_and_is_named(tmp_path, monkeypatch):  # item_521 review

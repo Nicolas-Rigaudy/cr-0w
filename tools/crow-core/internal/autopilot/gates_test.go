@@ -20,15 +20,16 @@ type belt struct {
 	labels  []string
 	trees   []string
 	prompts []string
+	busy    int // of 9 slots: one is free unless a test says so
 }
 
 func newBelt(t *testing.T, items ...Item) *belt {
 	t.Helper()
-	b := &belt{st: NewStore(t.TempDir()), now: time.Now(), items: items, replies: map[string]AskReply{}}
+	b := &belt{busy: 8, st: NewStore(t.TempDir()), now: time.Now(), items: items, replies: map[string]AskReply{}}
 	b.d = Deps{
 		Ready: func() ([]Item, error) { return append([]Item{}, b.items...), nil },
-		Slots: func() (int, int, error) { return 0, 9, nil },
-		Dispatch: func(_, label, prompt, _, wt string) (Result, error) {
+		Slots: func() (int, int, error) { return b.busy, 9, nil },
+		Dispatch: func(_ Item, label, prompt, wt string) (Result, error) {
 			b.labels, b.trees, b.prompts = append(b.labels, label), append(b.trees, wt), append(b.prompts, prompt)
 			return Result{RunID: label}, nil
 		},
@@ -197,6 +198,7 @@ func TestGatePrepParksAndResumesOnItsBranch(t *testing.T) { // AC1, AC2
 
 func TestPrepAsksOfOneTickAreOneDoc(t *testing.T) {
 	b := newBelt(t, Item{Project: "a", Ref: "item_1", Gate: GatePrep}, Item{Project: "b", Ref: "item_2", Gate: GatePrep})
+	b.busy = 7 // one free for each project
 	b.tick(t, "autopilot-item_1", "autopilot-item_2")
 	b.ask(t, "a", "item_1", 1, "first?")
 	b.ask(t, "b", "item_2", 1, "second?")
@@ -340,6 +342,7 @@ func TestSaysYes(t *testing.T) {
 func TestOneFailedAskHoldsItsItemOnly(t *testing.T) {
 	b := newBelt(t, Item{Project: "a", Ref: "item_1", Gate: GatePrep}, Item{Project: "b", Ref: "item_2", Gate: GatePrep},
 		Item{Project: "a", Ref: "item_3"}, Item{Project: "b", Ref: "item_4"}, Item{Project: "b", Ref: "item_5"})
+	b.busy = 7 // one free for each project
 	b.tick(t, "autopilot-item_1", "autopilot-item_2")
 	b.ask(t, "a", "item_1", 1, "bad?")
 	b.ask(t, "b", "item_2", 1, "good?")
@@ -367,6 +370,7 @@ func TestOneFailedAskHoldsItsItemOnly(t *testing.T) {
 
 func TestFailedLiveAskLeavesTheBeltRunning(t *testing.T) {
 	b := newBelt(t, Item{Project: "a", Ref: "item_1", Gate: GateLive}, Item{Project: "a", Ref: "item_2"}, Item{Project: "b", Ref: "item_3"})
+	b.busy = 7 // one free for each project
 	_ = b.st.Touch(b.now)
 	b.d.PostAsk = func(AskDoc) (string, error) { return "", errors.New("inbox refuses") }
 	b.tickSkips(t, []string{"a live ask: inbox refuses"}, "autopilot-item_2", "autopilot-item_3")
@@ -374,6 +378,7 @@ func TestFailedLiveAskLeavesTheBeltRunning(t *testing.T) {
 
 func TestAnAnswerResumesOnlyTheItemsItNames(t *testing.T) {
 	b := newBelt(t, Item{Project: "a", Ref: "item_1", Gate: GatePrep}, Item{Project: "b", Ref: "item_12", Gate: GatePrep})
+	b.busy = 7 // one free for each project
 	b.tick(t, "autopilot-item_1", "autopilot-item_12")
 	b.ask(t, "a", "item_1", 1, "first?")
 	b.ask(t, "b", "item_12", 1, "second?")
@@ -442,7 +447,7 @@ func TestNoStartWithoutARecord(t *testing.T) {
 		t.Fatal(err)
 	}
 	ok := b.d.Dispatch
-	b.d.Dispatch = func(_, _, _, _, _ string) (Result, error) { return Result{}, errors.New("refused") }
+	b.d.Dispatch = func(Item, string, string, string) (Result, error) { return Result{}, errors.New("refused") }
 	b.tickSkips(t, []string{"item_1: refused"})
 	b.d.Dispatch = ok
 	b.tick(t, "autopilot-item_1")                     // a refused start is tried again as round 1

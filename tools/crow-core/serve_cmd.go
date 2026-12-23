@@ -250,6 +250,12 @@ func startTicker(ctx context.Context, srv *api.Server, env mission.Env, home, en
 	lands.taps = srv.DrainTaps
 	planned := newQueueRun(home, engine, log.Printf)
 	asks := newAskCompactRun(compact, srv.CompactAsks, log.Printf)
+	flow := &startFlow{steps: []func() <-chan struct{}{ // in this order, so a manual entry takes a free place before an auto one (item_525)
+		planned.kick, // due queue entries start (item_454)
+		drain.kick,   // queued launches start once their account has room (item_413)
+		pilot.kick,   // autopilot fills free slots from Ready items (item_445)
+	}}
+	events := newKickWatch(home, env, srv.RegistryProjects, srv.AccountResets, onKick(flow.kick, lands.kick, func() { resume.kick() }, log.Printf))
 	t := &ticker{
 		env:     env,
 		runner:  crowRuns{bin: filepath.Join(engine, "bin", "crow-runs")},
@@ -262,11 +268,7 @@ func startTicker(ctx context.Context, srv *api.Server, env mission.Env, home, en
 			go srv.Refresh("children") // a finished child shows done within one tick (item_411)
 			resume.kick()              // limit-cut children resume once their window reset (item_414)
 			lands.kick()               // finished autopilot runs go through review to main where landing is on (item_275, item_529)
-			go func() {                // in this order, so a manual entry takes a free place before an auto one (item_525)
-				<-planned.kick() // due queue entries start (item_454)
-				<-drain.kick()   // queued launches start once their account has room (item_413)
-				pilot.kick()     // autopilot fills free slots from Ready items (item_445)
-			}()
+			flow.kick()
 			asks.kick()  // long waits on an ask compact before the cache cools (item_470)
 			loops.kick() // a session that summarises in a loop raises one notice (item_506)
 			watch.kick() // a held session, a stalled run, a build without commits (item_531)
@@ -276,6 +278,7 @@ func startTicker(ctx context.Context, srv *api.Server, env mission.Env, home, en
 	srv.SetKick(func() { go t.kick(ctx) })
 	log.Printf("tick every %s, first in %s", every, min(firstTickDelay, every))
 	go t.loop(ctx, firstTickDelay, every)
+	go events.loop(ctx)
 }
 
 func orNone(s string) string {

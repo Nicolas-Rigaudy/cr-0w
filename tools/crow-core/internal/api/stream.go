@@ -181,7 +181,7 @@ func (s *Server) watchFiles() {
 		if len(e.src.Watch) == 0 {
 			continue
 		}
-		sig := watchSig(e.src.Watch)
+		sig := WatchSig(e.src.Watch)
 		e.mu.Lock()
 		if e.watched != "" && sig != e.watched {
 			e.dirty = true
@@ -191,8 +191,8 @@ func (s *Server) watchFiles() {
 	}
 }
 
-// watchSig is the size and mtime of each path and, for a directory, of its entries.
-func watchSig(paths []string) string {
+// WatchSig is the size and mtime of each path and, for a directory, of its entries.
+func WatchSig(paths []string) string {
 	sig := ""
 	add := func(p string) {
 		fi, err := os.Stat(p)

@@ -240,3 +240,21 @@ func TestStageRefusalReadsTheCode(t *testing.T) { // item_527: a hard account li
 		}
 	}
 }
+
+func TestLowReviewRunsOnTheSmallerModel(t *testing.T) { // item_527
+	for kind, small := range map[string]bool{"review": false, land.ReviewLow: true, "build": false} {
+		out := filepath.Join(t.TempDir(), "args")
+		engine := fakeEngine(t, "crow-runs", `echo "$*" > '`+out+`'; echo '{"ok": true, "run_id": "r"}'`)
+		if err := stageDeps("", engine, mission.Env{}, nil).Dispatch("p", "l", kind, "x", "/w"); err != nil {
+			t.Fatal(err)
+		}
+		b, err := os.ReadFile(out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := "--kind " + strings.TrimSuffix(kind, "-low") + " "
+		if !strings.Contains(string(b), want) || strings.Contains(string(b), "--model sonnet") != small {
+			t.Errorf("%s: %s", kind, b)
+		}
+	}
+}

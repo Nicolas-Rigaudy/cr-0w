@@ -24,11 +24,12 @@ func TestPrepThroughTheInbox(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := autopilotDeps(home, "", env, func() (int, int, error) { return 0, 2, nil })
+	d.Fit = nil // no crow-runs in this home
 	d.Ready = func() ([]autopilot.Item, error) {
 		return []autopilot.Item{{Project: "alpha", Ref: "item_001_a", Title: "Colours", Path: "/a.md", Gate: "prep"}}, nil
 	}
 	var labels, trees []string
-	d.Dispatch = func(_, label, _, _, wt string) (autopilot.Result, error) {
+	d.Dispatch = func(_ autopilot.Item, label, _, wt string) (autopilot.Result, error) {
 		labels, trees = append(labels, label), append(trees, wt)
 		return autopilot.Result{RunID: label}, nil
 	}

@@ -177,7 +177,12 @@ func stageDeps(home, engine string, asks mission.Env, slots func() (int, int, er
 				return land.ErrHeld
 			}
 			defer launching.end("land stage")
-			_, err := crowRunsDispatch(engine, project, label, prompt, "--kind", kind, "--cwd", cwd, "--by", queue.Auto)
+			extra := []string{"--kind", kind, "--cwd", cwd, "--by", queue.Auto}
+			if kind == land.ReviewLow {
+				extra[1] = "review"
+				extra = append(extra, "--model", "sonnet")
+			}
+			_, err := crowRunsDispatch(engine, project, label, prompt, extra...)
 			return stageRefusal(err)
 		},
 		Final: func(run string) (string, error) {

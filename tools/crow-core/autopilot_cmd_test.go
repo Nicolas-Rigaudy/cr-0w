@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"crow-core/internal/mission"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -44,7 +46,7 @@ func TestAutopilotPlanPrintsNextAndHeld(t *testing.T) { // item_498
 				{Project: "p", Ref: "item_495_z"},
 			}, nil
 		},
-		Dispatch: func(_, _, _, _, _ string) (autopilot.Result, error) {
+		Dispatch: func(autopilot.Item, string, string, string) (autopilot.Result, error) {
 			t.Fatal("plan must not dispatch")
 			return autopilot.Result{}, nil
 		},
@@ -61,5 +63,66 @@ func TestAutopilotPlanPrintsNextAndHeld(t *testing.T) { // item_498
 	}
 	if err := autopilotPlan(st, d, nil, &b); err == nil {
 		t.Fatal("plan without a project must fail")
+	}
+}
+
+func TestAutopilotWeightCmd(t *testing.T) { // item_527
+	home := t.TempDir()
+	var b bytes.Buffer
+	if err := autopilotCmd(home, "", mission.Env{}, []string{"weight", "alpha", "3"}, &b); err != nil {
+		t.Fatal(err)
+	}
+	if w, err := autopilot.NewStore(home).Weights(); err != nil || w["alpha"] != 3 {
+		t.Fatal(w, err)
+	}
+	for _, bad := range []string{"0", "-1", "x", "NaN"} {
+		if err := autopilotCmd(home, "", mission.Env{}, []string{"weight", "alpha", bad}, &b); err == nil {
+			t.Errorf("weight %s must fail", bad)
+		}
+	}
+}
+
+// fitEngine is an engine whose crow-runs keeps its arguments and input, and prints answer.
+func fitEngine(t *testing.T, answer string) (engine string, read func(name string) string) {
+	t.Helper()
+	engine = t.TempDir()
+	script := "#!/bin/sh\necho \"$*\" > '" + engine + "/args'\ncat > '" + engine + "/in'\necho '" + answer + "'\n"
+	if err := os.MkdirAll(filepath.Join(engine, "bin"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(engine, "bin", "crow-runs"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return engine, func(name string) string {
+		b, err := os.ReadFile(filepath.Join(engine, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.TrimSpace(string(b))
+	}
+}
+
+func TestCrowRunsFitAsksForEachItem(t *testing.T) { // item_527
+	engine, read := fitEngine(t, `{"schema":1,"fits":[{"project":"a","ref":"item_1","ok":false,"why":"no room","at":"2026-12-21T10:00:00+00:00"}]}`)
+	got, err := crowRunsFit(engine)([]autopilot.Item{{Project: "a", Ref: "item_1", Kind: "mech", Touches: []string{"bin/x"}}})
+	if err != nil || len(got) != 1 || got[0].OK || got[0].Why != "no room" || got[0].At == "" {
+		t.Fatal(got, err)
+	}
+	if read("args") != "fit" || read("in") != `{"items":[{"project":"a","ref":"item_1","kind":"mech","touches":["bin/x"]}]}` {
+		t.Fatal(read("args"), read("in"))
+	}
+}
+
+func TestAutopilotDispatchFlags(t *testing.T) { // item_527
+	engine, read := fitEngine(t, `{"ok":true,"run_id":"r1"}`)
+	d := autopilotDeps(t.TempDir(), engine, mission.Env{}, nil)
+	for kind, mech := range map[string]bool{"": false, "mech": true} {
+		if _, err := d.Dispatch(autopilot.Item{Project: "a", Ref: "item_1_x", Kind: kind}, "l", "p", "w"); err != nil {
+			t.Fatal(err)
+		}
+		args := read("args")
+		if !strings.Contains(args, "--logics item_1_x") || !strings.Contains(args, "--no-queue") || strings.Contains(args, "--profile mech") != mech {
+			t.Errorf("kind %q: %s", kind, args)
+		}
 	}
 }

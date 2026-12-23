@@ -24,6 +24,27 @@ type AutopilotView struct {
 	Projects  []AutopilotProject   `json:"projects"`
 	Decisions []autopilot.Decision `json:"decisions"`
 	Lines     []string             `json:"lines"`
+	Waits     autopilot.WaitList   `json:"waits"` // what the last tick skipped, why and until when (item_527)
+}
+
+// AccountResets are the 5h and week resets of every account, from the last good plan body.
+func (s *Server) AccountResets() []time.Time {
+	e := s.ext["plan"]
+	if e == nil {
+		return nil
+	}
+	m, _ := s.extSection(e, false).Data.(map[string]any)
+	resets, _ := m["resets"].(map[string]any)
+	var out []time.Time
+	for _, v := range resets {
+		windows, _ := v.(map[string]any)
+		for _, key := range []string{"5h", "week"} {
+			if t, err := time.Parse(time.RFC3339, str(windows, key)); err == nil {
+				out = append(out, t)
+			}
+		}
+	}
+	return out
 }
 
 func (s *Server) routeAutopilot(mux *http.ServeMux) {
@@ -72,6 +93,10 @@ func (s *Server) autopilotGet(w http.ResponseWriter, r *http.Request) {
 	for i := len(recent) - 1; i >= 0; i-- {
 		v.Decisions = append(v.Decisions, recent[i])
 		v.Lines = append(v.Lines, recent[i].Line())
+	}
+	if v.Waits, err = st.Waits(); err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
 	}
 	reply(w, r, hash(v), v)
 }

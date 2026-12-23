@@ -369,3 +369,24 @@ func TestPromptsPassTheDispatchGate(t *testing.T) {
 		}
 	}
 }
+
+func TestReviewKindFollowsTheComplexityOnMain(t *testing.T) { // item_527
+	root := t.TempDir()
+	dir := filepath.Join(root, "logics", "backlog")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, size := range map[string]string{"item_1_a": "Low", "item_2_b": "High", "item_12_c": "Medium"} {
+		if err := os.WriteFile(filepath.Join(dir, name+".md"), []byte("## "+name+"\n> Complexity: "+size+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for ref, want := range map[string]string{"item_1_a": ReviewLow, "item_1": ReviewLow, "item_2_b": "review", "item_12": "review", "item_9": "review", "": "review"} {
+		if got := reviewKind(root, ref); got != want {
+			t.Errorf("%q: %s, want %s", ref, got, want)
+		}
+	}
+	if got := reviewKind("", "item_1"); got != "review" {
+		t.Error(got)
+	}
+}

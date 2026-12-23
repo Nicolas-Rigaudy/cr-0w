@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -8,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -17,7 +19,7 @@ import (
 	"crow-core/internal/queue"
 )
 
-const autopilotUsage = "usage: crow-core autopilot [list|on <project>|off <project>|plan <project> [--json]]"
+const autopilotUsage = "usage: crow-core autopilot [list|on <project>|off <project>|weight <project> <n>|plan <project> [--json]]"
 
 // autopilotCmd lists or switches the per-project autopilot flags (item_445). Off is the default.
 // plan prints what would start next and why each other Ready item waits; it starts nothing.
@@ -25,6 +27,17 @@ func autopilotCmd(home, engine string, asks mission.Env, args []string, stdout i
 	st := autopilot.NewStore(home)
 	if len(args) > 0 && args[0] == "plan" {
 		return autopilotPlan(st, autopilotDeps(home, engine, asks, nil), args[1:], stdout)
+	}
+	if len(args) == 3 && args[0] == "weight" {
+		n, err := strconv.ParseFloat(args[2], 64)
+		if err != nil {
+			return errors.New(autopilotUsage)
+		}
+		if err := st.Weigh(args[1], n); err != nil {
+			return err
+		}
+		fmt.Fprintf(stdout, "autopilot weight of %s is %g\n", args[1], n)
+		return nil
 	}
 	if len(args) == 0 || args[0] == "list" {
 		on, err := st.On()
@@ -87,7 +100,7 @@ func autopilotPlan(st autopilot.Store, d autopilot.Deps, args []string, stdout i
 		fmt.Fprintln(stdout, "next: nothing startable")
 	}
 	for _, h := range p.Held {
-		fmt.Fprintf(stdout, "held %s: %s\n", h.Ref, strings.Join(h.Reasons, "; "))
+		fmt.Fprintf(stdout, "held %s: %s\n", h.Ref, h.Text())
 	}
 	return nil
 }
@@ -104,7 +117,8 @@ func autopilotDeps(home, engine string, asks mission.Env, slots func() (int, int
 		var r struct {
 			Items []struct {
 				Kind, Project, Ref, Title, Path, Order, Gate, Source string
-				Held                                                 []string
+				Scope                                                string
+				Held, Touches                                        []string
 			} `json:"items"`
 		}
 		if err := json.Unmarshal(out, &r); err != nil {
@@ -116,14 +130,19 @@ func autopilotDeps(home, engine string, asks mission.Env, slots func() (int, int
 				continue
 			}
 			items = append(items, autopilot.Item{Project: i.Project, Ref: i.Ref, Title: i.Title, Path: i.Path,
-				Held: i.Held, Order: i.Order, Gate: i.Gate, Kind: i.Kind, Source: i.Source})
+				Held: i.Held, Order: i.Order, Gate: i.Gate, Kind: i.Kind, Source: i.Source, Scope: i.Scope, Touches: i.Touches})
 		}
 		return items, nil
 	}
-	dispatch := func(project, label, prompt, logics, worktree string) (autopilot.Result, error) {
-		return crowRunsDispatch(engine, project, label, prompt, "--logics", logics, "--worktree", worktree, "--by", queue.Auto)
+	dispatch := func(it autopilot.Item, label, prompt, worktree string) (autopilot.Result, error) {
+		// --no-queue: an account that filled up since the fit check lets the matcher try the next item.
+		args := []string{"--logics", it.Ref, "--worktree", worktree, "--by", queue.Auto, "--no-queue"}
+		if it.Kind == "mech" {
+			args = append(args, "--profile", "mech")
+		}
+		return crowRunsDispatch(engine, it.Project, label, prompt, args...)
 	}
-	d := autopilot.Deps{Ready: ready, Slots: slots, Dispatch: dispatch, Home: home, Now: time.Now,
+	d := autopilot.Deps{Ready: ready, Slots: slots, Fit: crowRunsFit(engine), Dispatch: dispatch, Home: home, Now: time.Now,
 		PostAsk: postAutopilotAsk(asks), AskState: autopilotAskState(asks)}
 	if asks.NotesDir != "" { // the owner reads the doc in the vault too
 		d.DocDir = filepath.Join(asks.NotesDir, "Drafts")
@@ -181,15 +200,20 @@ func newAutopilotRun(home, engine string, asks mission.Env, slots func() (int, i
 	return &autopilotRun{run: func() (autopilot.Report, error) { return autopilot.Tick(st, deps) }, logf: logf}
 }
 
-func (a *autopilotRun) kick() {
+// kick starts a pass in the background unless one is running. done is closed when it ends.
+func (a *autopilotRun) kick() (done <-chan struct{}) {
+	ch := make(chan struct{})
 	if !a.busy.CompareAndSwap(false, true) {
-		return
+		close(ch)
+		return ch
 	}
 	if !launching.begin("autopilot") { // a restart waits: the next tick does it
 		a.busy.Store(false)
-		return
+		close(ch)
+		return ch
 	}
 	go func() {
+		defer close(ch)
 		defer a.busy.Store(false)
 		defer launching.end("autopilot")
 		rep, err := a.run()
@@ -203,6 +227,40 @@ func (a *autopilotRun) kick() {
 			a.logf("autopilot: skipped %s", s)
 		}
 	}()
+	return ch
+}
+
+// crowRunsFit asks crow-runs which items an account could take now (item_527).
+func crowRunsFit(engine string) func([]autopilot.Item) ([]autopilot.Fit, error) {
+	type row struct {
+		Project string   `json:"project"`
+		Ref     string   `json:"ref"`
+		Kind    string   `json:"kind,omitempty"`
+		Touches []string `json:"touches,omitempty"`
+	}
+	return func(items []autopilot.Item) ([]autopilot.Fit, error) {
+		var q struct {
+			Items []row `json:"items"`
+		}
+		for _, it := range items {
+			q.Items = append(q.Items, row{it.Project, it.Ref, it.Kind, it.Touches})
+		}
+		in, err := json.Marshal(q)
+		if err != nil {
+			return nil, err
+		}
+		cmd := exec.Command(filepath.Join(engine, "bin", "crow-runs"), "fit")
+		cmd.Stdin = bytes.NewReader(in)
+		out, err := cmd.Output()
+		if err != nil {
+			return nil, withStderr(err)
+		}
+		var r struct {
+			Fits []autopilot.Fit `json:"fits"`
+		}
+		err = json.Unmarshal(out, &r)
+		return r.Fits, err
+	}
 }
 
 // crowRunsDispatch starts one background run through crow-runs dispatch, which picks the

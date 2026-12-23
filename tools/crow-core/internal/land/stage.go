@@ -421,7 +421,7 @@ func (s *stage) step(w *Item, p Project) (next bool, err error) {
 		if w.Reviews >= maxReviews {
 			return false, s.end(*w, "needs", StepReview, fmt.Sprintf("the branch changed again after %d reviews", w.Reviews))
 		}
-		return s.start(w, stReviewing, "review", "review", reviewPrompt(s.d.Stage.Home, *w, p, s.against(*w)))
+		return s.start(w, stReviewing, "review", reviewKind(p.Path, w.Ref), reviewPrompt(s.d.Stage.Home, *w, p, s.against(*w)))
 	case stReviewing:
 		r, ok, err := s.finished(*w, StepReview)
 		if err != nil || !ok {
@@ -826,6 +826,30 @@ func draftDoc(w Item, commits, checks string) string {
 	}
 	fmt.Fprintf(&b, "\n## Checks\n\n%s\nThe remote pipeline runs after the push.\n\n## Commits\n\n%s\n", checks, commits)
 	return b.String()
+}
+
+// ReviewLow is the kind of a review of a Low item: a review on the smaller model (item_527).
+const ReviewLow = "review-low"
+
+var (
+	itemNumber = regexp.MustCompile(`^item_\d+`)
+	lowItem    = regexp.MustCompile(`(?m)^> Complexity:\s*Low\b`)
+)
+
+// reviewKind reads the item on main: a branch cannot lower its own review.
+func reviewKind(root, ref string) string {
+	n := itemNumber.FindString(ref)
+	if root == "" || n == "" {
+		return "review"
+	}
+	docs, _ := filepath.Glob(filepath.Join(root, "logics", "backlog", n+"_*.md"))
+	if len(docs) != 1 {
+		return "review"
+	}
+	if b, err := os.ReadFile(docs[0]); err != nil || !lowItem.Match(b) {
+		return "review"
+	}
+	return ReviewLow
 }
 
 func reviewPrompt(home string, w Item, p Project, base string) string {

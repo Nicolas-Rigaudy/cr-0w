@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -36,7 +37,9 @@ func NewStore(home string) Store {
 var fileMu sync.Mutex
 
 type flagFile struct {
-	Projects map[string]bool `json:"projects"`
+	Projects map[string]bool    `json:"projects"`
+	Weights  map[string]float64 `json:"weights,omitempty"` // share of the slots, matcher.go
+	Hours    *Hours             `json:"hours,omitempty"`   // when work projects start, matcher.go
 }
 
 func (s Store) read() (flagFile, error) {
@@ -77,6 +80,17 @@ func (s Store) On() ([]string, error) {
 
 // Set switches autopilot on or off for one project. Off removes the key.
 func (s Store) Set(project string, on bool) error {
+	return s.change(project, func(f *flagFile, project string) {
+		if on {
+			f.Projects[project] = true
+		} else {
+			delete(f.Projects, project)
+		}
+	})
+}
+
+// change edits the flag file for one project.
+func (s Store) change(project string, edit func(*flagFile, string)) error {
 	project = strings.TrimSpace(project)
 	if project == "" {
 		return errors.New("project: required")
@@ -87,23 +101,12 @@ func (s Store) Set(project string, on bool) error {
 	if err != nil {
 		return err
 	}
-	if on {
-		f.Projects[project] = true
-	} else {
-		delete(f.Projects, project)
-	}
+	edit(&f, project)
 	b, err := json.MarshalIndent(f, "", "  ")
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(s.Flags), 0o755); err != nil {
-		return err
-	}
-	tmp := s.Flags + ".tmp"
-	if err := os.WriteFile(tmp, append(b, '\n'), 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, s.Flags)
+	return writeFile(s.Flags, append(b, '\n'))
 }
 
 // Decision is one autopilot start: what, where and why.
@@ -191,6 +194,8 @@ type Item struct {
 	Gate    string   // unattended (also when empty), prep, live or owner (gates.go)
 	Kind    string   // work kind of the item header, empty when unset
 	Source  string   // where the item came from ("github#12"), empty when unset
+	Scope   string   // work or personal, from the registry: decides the default weight and the hours
+	Touches []string // paths the item changes, empty when it does not say
 }
 
 // Result is what a dispatch answered.
@@ -200,10 +205,11 @@ type Result struct {
 
 // Deps are the outside calls of one tick, replaced in tests.
 type Deps struct {
-	Ready    func() ([]Item, error)                                                // Ready items in gate order
-	Slots    func() (busy, max int, err error)                                     // background slots in use and the cap
-	Dispatch func(project, label, prompt, logics, worktree string) (Result, error) // crow-runs dispatch
-	Home     string                                                                // CROW_HOME, named in the prompt
+	Ready    func() ([]Item, error)                                        // Ready items in gate order
+	Slots    func() (busy, max int, err error)                             // background slots in use and the cap
+	Fit      func([]Item) ([]Fit, error)                                   // crow-runs fit, one answer per item; nil: every item fits
+	Dispatch func(it Item, label, prompt, worktree string) (Result, error) // crow-runs dispatch
+	Home     string                                                        // CROW_HOME, named in the prompt
 	Now      func() time.Time
 	PostAsk  func(AskDoc) (string, error)      // posts an Inbox ask, returns its id; nil: none is posted
 	AskState func(id string) (AskReply, error) // reads an ask; nil: answers are not read
@@ -214,6 +220,7 @@ type Deps struct {
 type Report struct {
 	Started []Decision `json:"started"`
 	Skipped []string   `json:"skipped,omitempty"`
+	Waits   []Wait     `json:"waits,omitempty"` // items that did not fit, with their expected start
 }
 
 // Hold is one Ready item the gate keeps back, with why.
@@ -221,6 +228,7 @@ type Hold struct {
 	Ref     string   `json:"ref"`
 	Title   string   `json:"title,omitempty"`
 	Reasons []string `json:"reasons"`
+	At      string   `json:"at,omitempty"` // expected start, when a limit or the hours hold it
 }
 
 // Plan is what the next tick would do for one project. It starts nothing.
@@ -241,37 +249,25 @@ func Worktree(ref string) string {
 	return strings.ReplaceAll(ref, "_", "-") + "-autopilot"
 }
 
-// candidates splits a project's Ready items into the first startable one and the held ones,
-// in the gate order (roadmap, then request backlog, then crow-ready order). An item the owner
-// just answered goes first.
-func candidates(st Store, project string, items []Item, started map[string]bool, ps map[string]*parked, now time.Time) (*Item, []Hold) {
-	next, answered := -1, false
-	waits := make([][]string, len(items))
-	for i, it := range items {
+// candidates splits a project's Ready items into the startable ones and the held ones, in the gate
+// order (roadmap, then request backlog, then crow-ready order). An item the owner just answered goes first.
+func candidates(st Store, project string, items []Item, started map[string]bool, ps map[string]*parked, now time.Time) (free []Item, held []Hold) {
+	var rest []Item
+	for _, it := range items {
 		if it.Project != project {
 			continue
 		}
-		var head bool
-		head, waits[i] = verdict(st, it, ps[key(project, it.Ref)], started[key(project, it.Ref)], now)
-		if len(waits[i]) == 0 && (next < 0 || head && !answered) {
-			next, answered = i, head
+		head, why := verdict(st, it, ps[key(project, it.Ref)], started[key(project, it.Ref)], now)
+		switch {
+		case len(why) > 0:
+			held = append(held, Hold{Ref: it.Ref, Title: it.Title, Reasons: why})
+		case head:
+			free = append(free, it)
+		default:
+			rest = append(rest, it)
 		}
 	}
-	var held []Hold
-	for i, it := range items {
-		if it.Project != project || i == next {
-			continue
-		}
-		why := waits[i]
-		if len(why) == 0 {
-			why = []string{"after " + items[next].Ref}
-		}
-		held = append(held, Hold{Ref: it.Ref, Title: it.Title, Reasons: why})
-	}
-	if next < 0 {
-		return nil, held
-	}
-	return &items[next], held
+	return append(free, rest...), held
 }
 
 func startedSet(st Store) (map[string]bool, error) {
@@ -313,116 +309,28 @@ func PlanFor(st Store, d Deps, project string) (Plan, error) {
 		return p, err
 	}
 	refresh(ps, d) // an ask it cannot read shows as waiting; the tick logs why
-	p.Next, p.Held = candidates(st, project, items, done, ps, d.Now())
+	free, held := candidates(st, project, items, done, ps, d.Now())
+	next, waits, err := st.fits(d, project, free)
+	if err != nil {
+		return p, err
+	}
+	p.Next = next
+	for _, it := range free {
+		if next != nil && it.Ref == next.Ref {
+			continue
+		}
+		h := Hold{Ref: it.Ref, Title: it.Title}
+		if w, ok := waits[it.Ref]; ok {
+			h.Reasons, h.At = []string{w.Why}, w.At
+		} else if next != nil {
+			h.Reasons = []string{"after " + next.Ref}
+		} else {
+			h.Reasons = []string{"after the first " + strconv.Itoa(lookAhead)}
+		}
+		p.Held = append(p.Held, h)
+	}
+	p.Held = append(p.Held, held...)
 	return p, nil
-}
-
-// Tick starts, for each project with autopilot on, its next startable Ready item while a slot
-// is free: one start per project per tick, in the gate order, each in its own worktree. An item
-// the gate holds (dependency not on main, owner gate, unlanded branch) never starts.
-// An item autopilot started once is never started again, but for the next round of an answered
-// prep item. Questions of parked items are posted first, whatever the flags and slots.
-// A failed ask or start holds its own item, is named in Skipped and is tried again next tick.
-func Tick(st Store, d Deps) (Report, error) {
-	var rep Report
-	ps, err := st.loadParked()
-	if err != nil {
-		return rep, err
-	}
-	rep.Skipped = collect(st, d, ps)
-	changed, problems := refresh(ps, d)
-	rep.Skipped = append(rep.Skipped, problems...)
-	if changed {
-		if err := st.saveParked(ps); err != nil {
-			rep.Skipped = append(rep.Skipped, "answers: "+err.Error())
-		}
-	}
-	on, err := st.On()
-	if err != nil || len(on) == 0 {
-		return rep, err
-	}
-	busy, max, err := d.Slots()
-	if err != nil {
-		return rep, fmt.Errorf("slots: %w", err)
-	}
-	if busy >= max {
-		return rep, nil
-	}
-	items, err := d.Ready()
-	if err != nil {
-		return rep, fmt.Errorf("ready: %w", err)
-	}
-	done, err := startedSet(st)
-	if err != nil {
-		return rep, err
-	}
-	for _, project := range on {
-		if busy >= max {
-			break
-		}
-		if err := offerLive(st, d, project, items, done, ps); err != nil {
-			rep.Skipped = append(rep.Skipped, project+" live ask: "+err.Error())
-		}
-		it, _ := candidates(st, project, items, done, ps, d.Now()) // held items: crow-core autopilot plan says why
-		if it == nil {
-			continue
-		}
-		wt, k, round := Worktree(it.Ref), key(project, it.Ref), 1
-		if p := ps[k]; p != nil && p.Gate == GatePrep && it.Gate == GatePrep {
-			round = p.Round + 1
-		}
-		more, err := gatePrompt(st, *it, ps[k], round)
-		if err != nil {
-			rep.Skipped = append(rep.Skipped, it.Ref+": "+err.Error())
-			continue
-		}
-		// The record goes first: a start without one could be started twice.
-		before, gated := ps[k], it.Gate == GatePrep || it.Gate == GateLive
-		restore := func() {
-			if ps[k] = before; before == nil {
-				delete(ps, k)
-			}
-		}
-		if gated {
-			ps[k] = &parked{Project: project, Ref: it.Ref, Title: it.Title, Gate: it.Gate, State: stRunning, Round: round}
-			if err := st.saveParked(ps); err != nil {
-				restore()
-				rep.Skipped = append(rep.Skipped, it.Ref+": not started: "+err.Error())
-				continue
-			}
-		}
-		res, err := d.Dispatch(it.Project, label(it.Ref, round), prompt(d.Home, *it, wt)+more, it.Ref, wt)
-		if err != nil {
-			rep.Skipped = append(rep.Skipped, it.Ref+": "+err.Error())
-			if gated {
-				restore()
-				if err := st.saveParked(ps); err != nil {
-					rep.Skipped = append(rep.Skipped, it.Ref+": held, its record still says started: "+err.Error())
-				}
-			}
-			continue // the project's account is refused now: try again next tick
-		}
-		why := "first Ready item"
-		if it.Order != "" {
-			why += " (" + it.Order + ")"
-		}
-		if round > 1 {
-			why = fmt.Sprintf("your answer, round %d", round)
-		} else if it.Gate == GateLive {
-			why = "you said yes"
-		}
-		dec := Decision{Gate: it.Gate, Kind: it.Kind, Source: it.Source,
-			TS: d.Now().UTC().Format(time.RFC3339), Project: it.Project, Ref: it.Ref, Title: it.Title,
-			RunID: res.RunID, Queued: res.QueueID, Account: res.Account,
-			Reason: fmt.Sprintf("autopilot on, %d of %d slots busy, %s", busy, max, why)}
-		if err := st.record(dec); err != nil {
-			return rep, err
-		}
-		done[it.Project+"/"+it.Ref] = true
-		rep.Started = append(rep.Started, dec)
-		busy++
-	}
-	return rep, nil
 }
 
 func prompt(home string, it Item, worktree string) string {

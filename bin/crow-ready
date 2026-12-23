@@ -110,6 +110,9 @@ def main():
     items = with_sprint(items, skipped, projects, crow_sprint.tickets())
     roots = {p["name"]: p["path"] for p in projects if p.get("name") and p.get("path")}
     items = crow_gate.gate(items, roots) if a.gate else crow_gate.order(items, roots)
+    if a.gate:  # autopilot weighs and times a project by its scope
+        scopes = {p["name"]: p["scope"] for p in projects if p.get("scope")}
+        items = [{**i, "scope": scopes.get(i["project"], "")} for i in items]
     out = {"schema": 1, "total": len(items), "items": capped(items, a.per_project)[:max(a.limit, 0)]}
     if skipped:
         out["skipped"] = skipped
