@@ -101,6 +101,16 @@ def test_full_slots_never_move_a_run_to_the_fallback_account(hub, capsys):
     assert hub.go("--account", "last", capsys=capsys)[1]["account"] == "last"  # named: no wait for the others
 
 
+def test_a_mission_started_now_prefers_room_then_goes_past_the_slots(hub, capsys):
+    hub.running = hub.busy("main")
+    assert hub.go("--mission", "m1", "--over-cap", capsys=capsys)[1]["account"] == "spare"
+    hub.running = hub.busy("main") + hub.busy("spare")
+    code, out, _, calls = hub.go("--mission", "m2", "--over-cap", capsys=capsys)
+    assert code is None and out["account"] == "main" and len(calls) == 1
+    code, out, _, calls = hub.go("--mission", "m3", capsys=capsys)
+    assert code == 1 and out["error"]["code"] == "too_many_runs" and not calls
+
+
 def test_every_account_full_queues_with_the_reason(hub, capsys):
     hub.running = hub.busy("main") + hub.busy("spare")
     code, out, _, calls = hub.go(capsys=capsys)

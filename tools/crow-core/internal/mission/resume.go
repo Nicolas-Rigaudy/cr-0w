@@ -84,7 +84,7 @@ func (env Env) resume(r Runner, m contract.Mission, k *contract.Kind, cold, over
 			return nil, err
 		}
 		d := dispatchFor(m, k, dir, label, note, env.NotesDir != "")
-		d.ContinueRun, d.OverCap = prev.Run, overCap
+		d.ContinueRun, d.OverCap = prev.Run, m.OverCap
 		s, err = r.Dispatch(d)
 		var de *DispatchError
 		switch {
@@ -98,7 +98,7 @@ func (env Env) resume(r Runner, m contract.Mission, k *contract.Kind, cold, over
 	}
 	if mode == ResumeCold {
 		d := dispatchFor(m, k, dir, label, filepath.Join(dir, "brief.md"), env.NotesDir != "")
-		d.Resumes, d.OverCap = prev.Run, overCap
+		d.Resumes, d.OverCap = prev.Run, m.OverCap
 		if s, err = r.Dispatch(d); err != nil {
 			return nil, err
 		}

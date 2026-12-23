@@ -170,7 +170,8 @@ func TestTickStartNowOverCap(t *testing.T) {
 	}
 }
 
-// Start now with a free slot starts in the normal way, not over cap.
+// Start now with a free slot is not reported over cap, but its dispatch passes the soft
+// limits: the scope of the mission can reach fewer slots than the pool counts.
 func TestTickStartNowUnderCap(t *testing.T) {
 	env, _ := newEnv(t)
 	ids := queueOf(t, env, "First push study.", "Second push study.")
@@ -182,7 +183,17 @@ func TestTickStartNowUnderCap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(rep.Started) != 1 || rep.Started[0].Mission != ids[1] || r.dispatched[0].OverCap {
-		t.Fatalf("report = %+v, dispatched %+v", rep, r.dispatched)
+	if len(rep.Started) != 1 || rep.Started[0].Mission != ids[1] || strings.Contains(rep.Started[0].Detail, "over cap") {
+		t.Fatalf("report = %+v", rep)
+	}
+	if !r.dispatched[0].OverCap {
+		t.Errorf("dispatched %+v", r.dispatched)
+	}
+	// A mission nobody started now stays under every limit.
+	if _, err := env.Tick(r, 2); err != nil {
+		t.Fatal(err)
+	}
+	if len(r.dispatched) != 2 || r.dispatched[1].OverCap {
+		t.Errorf("dispatched %+v", r.dispatched)
 	}
 }

@@ -39,7 +39,7 @@ type Dispatch struct {
 	BudgetUSD                           float64
 	TimeoutMin                          int
 	ContinueRun                         string // cdx --continue-run of this run (same account and sandbox)
-	OverCap                             bool   // the owner started it now: past the run cap
+	OverCap                             bool   // the owner started it now: past the soft limits of crow-runs
 	Resumes                             string // a cold run that resumes this run (crow-runs ledger chain)
 	Worktree                            string // run in <repo>.wt/<Worktree> on branch mission/<Worktree> (kinds with worktree: true)
 	Scope                               string // crow-runs --scope: the mission scope as an account-pick scope (item_473)
@@ -250,7 +250,9 @@ func dispatchFor(m contract.Mission, k *contract.Kind, dir, label, prompt string
 }
 
 // start writes the brief, dispatches the run, then records running and run_start. A nil
-// line with an error means nothing started.
+// line with an error means nothing started. overCap says the pool was full, for the report;
+// the dispatch passes the soft limits for every mission started now, whose scope can reach
+// fewer slots than the pool counts.
 func (env Env) start(r Runner, m contract.Mission, k *contract.Kind, overCap bool) (*TickLine, error) {
 	// Held until the notes are marked: the hook of the new run shows none twice.
 	unlock, err := brief.LockSteer(env.dir(m.ID))
@@ -270,7 +272,7 @@ func (env Env) start(r Runner, m contract.Mission, k *contract.Kind, overCap boo
 		label = brief.Key(m)
 	}
 	d := dispatchFor(m, k, dir, label, filepath.Join(dir, "brief.md"), env.NotesDir != "")
-	d.OverCap = overCap
+	d.OverCap = m.OverCap
 	s, err := r.Dispatch(d)
 	if err != nil {
 		return nil, err

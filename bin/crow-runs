@@ -2164,11 +2164,12 @@ class LaunchLimits:
             live=auto and name in self.live, expected=self.expected, points=points,
             share=self.share(row, points) if auto or self.when == "now" else None, cfg=self.cfg)
 
-    def verdict(self, name):
+    def verdict(self, name, picking=False):
         """(refuse, wait, warn or start; the findings behind it) for this run on the account. A mission keeps
-        only the slot limit, the core holds it back on too_many_runs; --force and --over-cap skip the soft ones."""
+        only the slot limit, the core holds it back on too_many_runs; --force and --over-cap skip the soft ones.
+        picking: --over-cap still looks for an account with room before it goes past a limit."""
         found = self.check(name)
-        if self.a.force or getattr(self.a, "over_cap", False):
+        if self.a.force or (getattr(self.a, "over_cap", False) and not picking):
             found = [f for f in found if f["hard"]]
         elif self.a.mission:
             found = [f for f in found if f["hard"] or f["code"] == "slots"]
@@ -2246,7 +2247,7 @@ def roomy_pick(a, st, scope):
     st = crow_lib.without_fallback(st, keep=first["account"])
     tried = set()
     while p["account"] and p["account"] not in tried:
-        does, found = limits.verdict(p["account"])
+        does, found = limits.verdict(p["account"], picking=True)
         if does == "start":
             return p
         tried.add(p["account"])

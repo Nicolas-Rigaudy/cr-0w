@@ -134,7 +134,7 @@ When relaunching an interrupted run, add `--resumes <run_id>` so the old run is 
 - Without `--account`, a run held by a limit moves to the next account that has room. When none has, it queues.
 - `--when now` (manual) starts past the soft limits: warning on stderr, `override` in the ledger row. `--by auto` always waits.
 - `--dry-run` prints the verdict and its reasons on stderr.
-- A mission checks the slots and the refusals only; the tick holds it on `too_many_runs`. `--over-cap` skips the slots.
+- A mission checks the slots and the refusals only; the tick holds it on `too_many_runs`. `--over-cap` skips the soft limits, after trying the accounts with room; the tick sends it for every mission the owner starts now.
 - Budget of a build run with `--logics`: $4 Low, $8 Medium, $15 High, under the kind's own budget. `--budget` or `CROW_BUILD_BUDGET` wins.
 - Expected cost: $1.70, $2.50, $4.50 by Complexity, turned into quota points with `<state>/quota-points.json` (`crow-item-cost`).
 - The weekend weight of an account is learned from `limit-samples.jsonl` 14 days after the first ledger row with `by`.
