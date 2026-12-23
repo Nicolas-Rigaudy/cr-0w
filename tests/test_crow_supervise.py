@@ -501,8 +501,13 @@ def test_a_retry_that_times_out_counts_as_the_one_repair(own):
     rec, r = lost_tree(own), Slow()
     out = fail(own, "run-1", DEAD, r, launch=NO_DIR, **rec)
     assert out["route"] == "supervisor" and "no answer" in out["error"]
+    # No run resumes it: the supervisor is told, not reassured.
+    rc, out = cs.repair_run("run-1", "x", state=own.st, home=own.home, run=r)
+    assert rc == 1 and "no new run is on record" in out["error"] and len(r.retries()) == 1
+    assert fail(own, "run-1", DEAD, r, launch=NO_DIR, **rec)["route"] == "supervisor"
+    # A run that does resume it: the restart is under way.
+    ledger(own, {"run_id": "run-1", "cwd": str(own.main), **rec}, {"run_id": "run-2", "cwd": str(own.main), "resumes": "run-1"})
     assert "already restarted" in cs.repair_run("run-1", "x", state=own.st, home=own.home, run=r)[1]["next"]
-    assert len(r.retries()) == 1
     r2 = RetryRunner()
     assert fail(own, "run-2", FAILED["red:failed"], r2, resumes="run-1")["route"] == "inbox" and r2.retries() == []
 

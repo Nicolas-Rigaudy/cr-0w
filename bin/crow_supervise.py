@@ -419,10 +419,11 @@ def _jsonl(path):
     return out
 
 
-def second_failure(rec, cause, chain, state=None, run=subprocess.run):
+def second_failure(rec, cause, runs, state=None, run=subprocess.run):
     """The Inbox ask of a chain that failed again after its one repair, or None when it had no repair.
     It names both causes and is posted once per chain. A fix logged on this very run is its own restart,
-    still going: exit 0 and nothing is posted."""
+    still going: exit 0 and nothing is posted. Except a restart that gave no answer and left no run: an error."""
+    chain = set(run_chain(rec, runs)) | {rec["run_id"]}
     done = [f for f in fixes(state) if f.get("child") in chain]
     if not done:
         return None
@@ -432,6 +433,9 @@ def second_failure(rec, cause, chain, state=None, run=subprocess.run):
     if any(f.get("action", "").startswith("asked the owner") for f in done):
         return CAPPED_EXIT, out
     if own := next((f for f in done if f.get("child") == rid), None):
+        if NO_ANSWER in own["action"] and not any(rid in run_chain(r, runs)[1:] for r in runs.values()):
+            return 1, {"run": rid, "cause": cause, "error": "its restart gave no answer and no new run is on record: "
+                                                            f"check `crow runs`, then `crow-runs retry {rid[:8]}`"}
         return 0, {"run": rid, "cause": cause, "next": f"already restarted: {own['action']}"}
     name = rec.get("label") or rid[:8]
     crow = [os.environ.get("CROW_BIN", str(Path(crow_lib.ENGINE) / "bin" / "crow")), "ask", "post",
@@ -462,12 +466,13 @@ def failure(rec, run_state, state=None, home=None, run=subprocess.run, report=No
     if not found:
         return None
     cls, cause = found
-    chain = set(run_chain(rec, runs_ledger(home))) | {rec["run_id"]}
+    runs = runs_ledger(home)
+    chain = set(run_chain(rec, runs)) | {rec["run_id"]}
     out = {"class": cls, "cause": cause, "route": BY_SUPERVISOR,
            "follow_up": log_failure(rec, cls, cause, chain, state)["follow_up"]}
     if cls == LIMIT:
         return {**out, "route": BY_CODE}
-    if twice := second_failure(rec, cause, chain, state, run):
+    if twice := second_failure(rec, cause, runs, state, run):
         # An ask that could not be posted leaves the run with the supervisor.
         route = {CAPPED_EXIT: BY_OWNER, 0: BY_CODE}.get(twice[0])
         return {**out, "route": route} if route else {**out, "error": twice[1].get("error")}
@@ -477,6 +482,8 @@ def failure(rec, run_state, state=None, home=None, run=subprocess.run, report=No
         return {**out, "route": BY_CODE} if rc == 0 else {**out, "error": res.get("error")}
     return out
 
+
+NO_ANSWER = "no answer in 120 s"  # in the logged action of a retry that timed out
 
 REPAIR_NOTE = """REPAIR NOTE: an earlier run of this task failed. This is its only repair round.
 Cause ({cls}): {cause}
@@ -502,7 +509,7 @@ def repair_run(run_id, text="", state=None, home=None, run=subprocess.run):
     cls, cause = last.get("class") or BLOCKED, last.get("cause") or first_sentence(text)
     if not cause:
         return 1, {"run": rid, "error": "no failure on record: give the cause with --text"}
-    if twice := second_failure(rec, cause, set(run_chain(rec, runs)), state, run):
+    if twice := second_failure(rec, cause, runs, state, run):
         return twice
     if rec.get("cwd") and not os.path.isdir(rec["cwd"]):  # crow-runs would start it in the main checkout
         return 1, {"run": rid, "cause": cause, "error": f"its worktree {rec['cwd']} is gone: create it again on branch "
@@ -520,7 +527,7 @@ def _retry(rec, cause, flags, action, state, run):
     try:
         r = run([runs_bin(), "retry", rid, "--json", *flags], capture_output=True, text=True, timeout=120, check=False)
     except subprocess.TimeoutExpired:
-        log_fix({"id": rid, "project": rec.get("project") or ""}, cause, f"{action} (no answer in 120 s)", state)
+        log_fix({"id": rid, "project": rec.get("project") or ""}, cause, f"{action} ({NO_ANSWER})", state)
         return 1, {"run": rid, "cause": cause, "error": "the retry gave no answer in 120 s and counts as the one repair: "
                                                         "look for the new run in `crow runs`"}
     try:
@@ -561,7 +568,7 @@ def fix_run(run_id, state=None, home=None, run=subprocess.run, report=None, caus
     if not cause:
         return 1, {"run": rid, "cause": None,
                    "next": "no hub-side cause found: read the report, answer or ask the owner"}
-    if twice := second_failure(rec, cause, set(run_chain(rec, runs)), state, run):
+    if twice := second_failure(rec, cause, runs, state, run):
         return twice
     if cause == SANDBOX:
         return _retry(rec, cause, ["--no-isolate"], "re-dispatched without --isolate", state, run)
