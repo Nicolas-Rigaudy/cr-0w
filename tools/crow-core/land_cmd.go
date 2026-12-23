@@ -162,7 +162,7 @@ func stageRefusal(err error) error {
 	switch de.Code {
 	case "too_many_runs", "cwd_busy", "no_allowed_account", "session_busy":
 		return fmt.Errorf("%w: %s", land.ErrWait, de.Message)
-	case "outward_action", "bad_cwd", "invalid_cwd", "folder_project", "unlanded_work", "bad_kind":
+	case "outward_action", "bad_cwd", "invalid_cwd", "folder_project", "unlanded_work", "bad_kind", "account_limit":
 		return fmt.Errorf("%w: %s", land.ErrRefused, de.Message)
 	}
 	return err

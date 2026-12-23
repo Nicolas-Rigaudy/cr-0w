@@ -351,7 +351,9 @@ BY_CODE, BY_SUPERVISOR, BY_OWNER = "code", "supervisor", "inbox"
 LAND_LABEL = "land-"  # runs of the land stage: it repairs and drafts them itself (item_529)
 REPEAT_DAYS = 7
 RED_TEST = re.compile(r"\b(?:FAILED|ERROR) (\S+::\S+)|--- FAIL: (\S+)", re.MULTILINE)
-RED_WORDS = re.compile(r"\b(tests?|checks?|lint|build)\b[^.\n]{0,40}\b(red|fail(s|ed|ing|ures?)?)\b", re.IGNORECASE)
+NONE_RED = r"(?<!\b0 )(?<!\bno )"  # "0 failed", "no failures" and "0 tests failed" are green
+RED_WORDS = re.compile(NONE_RED + r"\b(tests?|checks?|lint|build)\b[^.\n]{0,40}" + NONE_RED
+                       + r"\b(red|fail(s|ed|ing|ures?)?)\b", re.IGNORECASE)
 
 
 def classify(rec, state, text="", signals=(), commits=0, launch=""):

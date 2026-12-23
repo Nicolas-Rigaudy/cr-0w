@@ -581,3 +581,11 @@ def test_a_repair_needs_a_cause_and_leaves_land_runs_alone(world):
     assert cs.repair_run("run-1", state=world.st, home=world.home, run=r)[0] == 1
     assert cs.repair_run("run-2", "x", state=world.st, home=world.home, run=r)[0] == cs.REFUSED_EXIT
     assert r.calls == []
+
+
+@pytest.mark.parametrize("text, red", [
+    ("tests: 212 passed, 0 failed", False), ("No tests failed.", False), ("0 checks failed", False),
+    ("lint: no failures", False), ("tests: 10 failed", True), ("tests: 0 failed, lint red", True),
+    ("0 tests failed. The build failed", True), ("checks are red", True)])
+def test_a_count_of_zero_is_no_red_test(text, red):  # item_527
+    assert (cs.classify({}, "failed", text)[0] == cs.RED) is red

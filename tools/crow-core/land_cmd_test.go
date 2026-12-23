@@ -232,3 +232,11 @@ func TestStageErrorsCarryStderr(t *testing.T) {
 		}
 	}
 }
+
+func TestStageRefusalReadsTheCode(t *testing.T) { // item_527: a hard account limit never passes later
+	for code, want := range map[string]error{"account_limit": land.ErrRefused, "bad_cwd": land.ErrRefused, "too_many_runs": land.ErrWait} {
+		if err := stageRefusal(&mission.DispatchError{Code: code, Message: "m"}); !errors.Is(err, want) {
+			t.Errorf("%s: %v", code, err)
+		}
+	}
+}
