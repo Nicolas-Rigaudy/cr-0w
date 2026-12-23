@@ -1,0 +1,182 @@
+"""Limits of an account (item_526): each one refuses a start and names its reason."""
+import json
+import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "bin"))
+import crow_limits as L  # noqa: E402
+
+POINTS = {"h5": 0.25, "wk": 2.5}
+TUE = datetime(2026, 12, 15, 9, 0, tzinfo=timezone.utc)
+RESET = datetime(2026, 12, 21, 9, 0, tzinfo=timezone.utc)  # the Monday after
+
+
+def acct(name="main", **kw):
+    return {"name": name, "policy": "use", "used_5h_pct": 10, "scopes": {"work": 1, "personal": 1}, **kw}
+
+
+def codes(found):
+    return [f["code"] for f in found]
+
+
+def one(found, code):
+    return next(f["reason"] for f in found if f["code"] == code)
+
+
+@pytest.mark.parametrize("account, kw, code, says", [
+    (acct(policy="never"), {}, "never", "main is never used"),
+    (acct(scopes={"personal": 1}), {"scope": "work"}, "scope", "main is not cleared for work"),
+    (acct("shared", policy="ask-first"), {}, "ask_first", "shared is ask-first"),
+    (acct(), {"running": [0, 0]}, "slots", "main has 2 of 2 run slots busy"),
+    (acct(max_runs=1), {"running": [0]}, "slots", "main has 1 of 1 run slots busy"),
+    (acct(used_5h_pct=76), {}, "window", "main is at 76% of its 5h window (max 75%)"),
+    (acct(used_5h_pct=70), {"expected": 2.5, "running": [2.5]}, "room", "main would keep 10%"),
+    (acct(used_5h_pct=70), {"expected": 2.5, "by": "auto", "live": True}, "reserve", "25% is reserved for the owner"),
+    (acct(), {"expected": 2.5, "by": "auto", "share": (13.8, 13)}, "day_share", "13.0 of the 13.8 weekly points"),
+])
+def test_each_limit_refuses_with_its_reason(account, kw, code, says):
+    if code == "room":
+        account["min_room"] = 15
+    found = L.check(account, points=POINTS, **kw)
+    assert says in one(found, code)
+    assert L.verdict(found, kw.get("by", "manual"), "next")[0] == ("refuse" if code in L.HARD else "wait")
+
+
+def test_a_free_account_starts():
+    assert L.verdict(L.check(acct(), scope="work", points=POINTS, expected=2.5)) == ("start", [])
+
+
+@pytest.mark.parametrize("account, kw, does", [
+    (acct(), {"running": [0, 0]}, "warn"),
+    (acct(used_5h_pct=90), {}, "warn"),
+    (acct(), {"expected": 2.5, "share": (1, 1)}, "warn"),
+    (acct(policy="never"), {}, "refuse"),
+    (acct(scopes={"personal": 1}), {"scope": "work"}, "refuse"),
+    (acct(policy="ask-first"), {}, "refuse"),
+])
+def test_manual_now_is_warned_by_soft_limits_and_refused_by_hard_ones(account, kw, does):
+    assert L.verdict(L.check(account, points=POINTS, **kw), "manual", "now")[0] == does
+
+
+def test_auto_never_overrides_a_soft_limit():
+    found = L.check(acct(), running=[0, 0], by="auto")
+    assert L.verdict(found, "auto", "now")[0] == "wait"
+
+
+def test_the_reserve_and_the_day_share_never_hold_a_manual_launch():
+    found = L.check(acct(used_5h_pct=70), live=True, expected=1, points=POINTS, share=(1, 1))
+    assert codes(found) == ["day_share"]
+    assert L.verdict(found, "manual", "next") == ("start", [])
+
+
+def test_an_ask_first_account_runs_only_when_named():
+    shared = acct("shared", policy="ask-first", max_runs=0)
+    assert L.slots(shared) == 0
+    assert L.slots(shared, named=True) == 2
+    assert codes(L.check(shared, by="auto")) == ["ask_first"]
+    assert L.check(shared, named=True) == []
+
+
+def test_pool_counts_every_account_but_ask_first():
+    assert L.pool([acct(), acct("b", max_runs=3), acct("shared", policy="ask-first"), acct("x", policy="never")]) == 5
+
+
+def test_missing_quota_leaves_its_limits_out():
+    assert L.check(acct(used_5h_pct=None), expected=9, live=True, by="auto") == []
+
+
+# ---------- day share ----------
+
+def share(week_left=65, spent_today=0, spent_before=5, now=TUE, weekend=0, **kw):
+    return L.day_share(week_left, spent_today, spent_before, RESET, now, weekend, **kw)
+
+
+def test_day_share_of_the_note():
+    assert share() == pytest.approx(55 / 4)  # Tuesday, 55% left for auto, no weekend, Monday morning reset
+
+
+def test_day_share_is_held_by_what_the_week_has_left():
+    assert share(week_left=30) == pytest.approx(20 / 4)
+
+
+def test_unused_share_goes_to_the_next_days():
+    assert share(now=TUE + timedelta(days=1)) == pytest.approx(55 / 3)
+
+
+def test_todays_spend_does_not_shrink_todays_share():
+    assert share(week_left=60, spent_today=5) == pytest.approx(share())
+
+
+def test_a_weekend_day_has_its_weight():
+    assert share(weekend=0.3) == pytest.approx(55 / 4.6)
+    assert share(now=TUE + timedelta(days=4), weekend=0.3) == pytest.approx(55 / 2)
+    assert share(now=TUE + timedelta(days=4), weekend=0) == pytest.approx(55)
+
+
+def test_the_last_active_day_may_spend_all_above_the_floor():
+    assert share(week_left=80, spent_before=50, now=TUE + timedelta(days=3)) == 70
+
+
+def test_an_afternoon_reset_counts_its_day():
+    late = RESET.replace(hour=15)
+    assert L.day_share(65, 0, 5, late, TUE, 0) == pytest.approx(55 / 5)
+
+
+def test_auto_spend_splits_today_and_counts_the_start_day():
+    rows = [{"account": "main", "by": "auto", "started": TUE - timedelta(hours=1), "usd": 5},
+            {"account": "main", "by": "auto", "started": TUE - timedelta(hours=11), "usd": 2.5},
+            {"account": "main", "by": "manual", "started": TUE, "usd": 50},
+            {"account": "b", "by": "auto", "started": TUE, "usd": 50},
+            {"account": "main", "by": "auto", "started": TUE - timedelta(days=9), "usd": 50}]
+    assert L.auto_spend(rows, "main", POINTS, RESET, TUE) == (2, 1)
+
+
+def test_weekend_weight_by_scope_then_learned_then_own():
+    assert L.weekend_weight(acct()) == 0.3
+    assert L.weekend_weight(acct(scopes={"work": 1})) == 0
+    assert L.weekend_weight(acct(), learned=0.6) == 0.6
+    assert L.weekend_weight(acct(weekend=1), learned=0.6) == 1
+
+
+def test_weekend_weight_is_learned_after_two_weeks_without_auto_use():
+    start = datetime(2026, 11, 30, 12, tzinfo=timezone.utc)  # a Monday
+    samples, left = [], 1000.0
+    for d in range(21):
+        day = start + timedelta(days=d)
+        samples.append({"t": day.timestamp(), "a": "main", "wk": left})
+        left -= 5 if day.weekday() >= 5 else 10
+        samples.append({"t": (day + timedelta(hours=6)).timestamp(), "a": "main", "wk": left})
+    rows = [{"account": "main", "by": "manual", "started": start, "usd": 1}]
+    assert L.learned_weekend(samples, rows, "main", POINTS, start + timedelta(days=10)) is None
+    now = start + timedelta(days=21)
+    assert L.learned_weekend(samples, rows, "main", POINTS, now) == 0.5
+    sat = start + timedelta(days=5)
+    auto = [{"account": "main", "by": "auto", "started": sat + timedelta(days=7 * i), "usd": 12.5} for i in range(3)]
+    assert L.learned_weekend(samples, rows + auto, "main", POINTS, now) == 0.25
+
+
+# ---------- size, cost, settings ----------
+
+def test_complexity_budget_and_points(tmp_path):
+    d = tmp_path / "logics" / "backlog"
+    d.mkdir(parents=True)
+    for n, c in ((1, "Medium"), (2, "small"), (3, "Large"), (4, "odd")):
+        (d / f"item_00{n}_x.md").write_text(f"## item_00{n}_x - X\n> Complexity: {c}\n")
+    size = [L.complexity(tmp_path, f"item_00{n}_x") for n in range(1, 6)]
+    assert size == ["medium", "low", "high", None, None]
+    assert [L.budget(s) for s in size] == [8, 4, 15, None, None]
+    assert L.budget("high", 10) == 10
+    assert L.usd_per_point("main", tmp_path) == L.USD_PER_POINT
+    (tmp_path / "quota-points.json").write_text(json.dumps({"accounts": {
+        "main": {"h5": {"usd_per_point": 0.3}}, "b": {"h5": {"usd_per_point": 0.2}, "wk": {"usd_per_point": 2}}}}))
+    assert L.usd_per_point("main", tmp_path) == {"h5": 0.3, "wk": 2}
+    assert L.usd_per_point("new", tmp_path) == {"h5": 0.25, "wk": 2}
+
+
+def test_settings_keep_the_default_of_a_bad_value():
+    got = L.settings({"max_runs": "3", "auto_share_pct": 50, "weekend": {"work": 2, "personal": 0.5}})
+    assert (got["max_runs"], got["auto_share_pct"], got["weekend"]) == (2, 50, {"work": 0, "personal": 0.5})
+    assert L.settings(None) == L.DEFAULTS
