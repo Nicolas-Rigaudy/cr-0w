@@ -33,7 +33,7 @@
 - AC2: Files still dirty after the window give the present ask, once.
 - AC3: Uncommitted files in the main checkout are never changed by the landing.
 - AC4: A conflict, a red check or a blocking review asks at once.
-- AC5: Keep on branch during the wait stops it. A core restart does not lose it.
+- AC5: The keep button of Desk (item_499) stops the wait. A core restart does not lose it.
 
 # Decisions
 - The window is a setting with a default of 15 minutes. Adjust it if the code suggests a better value, and say why.
