@@ -70,9 +70,20 @@ func (f *fake) run() Run {
 	return Run{RunID: "r1", Project: "proj", Label: Label + "item_1", Status: "done", Cwd: f.wt, Branch: "run-1", Main: "main", Unlanded: 1, Unpushed: 1}
 }
 
+// Its review and repair runs end at once: the review passes, the repair changes nothing.
 func (f *fake) deps(runs ...Run) Deps {
 	return Deps{
 		Finished: func() ([]Run, error) { return runs, nil },
+		Stage: StageDeps{
+			Slots: func() (int, int, error) { return 0, 2, nil },
+			Dispatch: func(project, label, kind, _, cwd string) error {
+				runs = append([]Run{{RunID: label, Project: project, Label: label, Status: "done", Cwd: cwd}}, runs...)
+				return nil
+			},
+			Final: func(string) (string, error) { return `{"verdict":"pass","summary":"fine","findings":[]}`, nil },
+			Post:  func(Draft) (string, error) { return "ask1", nil },
+			Reply: func(string) (Reply, error) { return Reply{Open: true}, nil },
+		},
 		Projects: func() ([]Project, error) {
 			return []Project{{Name: "proj", Path: f.repo, Scope: "personal", Check: []string{"make check"}}, {Name: "job", Path: f.repo, Scope: "work"}}, nil
 		},
@@ -267,7 +278,7 @@ func TestNeedsOutcomeIsRecorded(t *testing.T) { // AC2: the needs row carries th
 		t.Fatal(err)
 	}
 	got, _ := st.Outcomes()
-	if o := got["r1"]; o.State != "needs" || o.Step != StepCheck || o.Reason != "ruff: 3 errors" {
+	if o := got["r1"]; o.State != "needs" || o.Step != StepCheck || !strings.HasSuffix(o.Reason, "ruff: 3 errors") {
 		t.Fatalf("log %+v", got)
 	}
 }
@@ -287,7 +298,7 @@ func TestWorkProjectNeverLanded(t *testing.T) { // AC3
 		return Git(cwd, args...)
 	}
 	rep, err := Tick(st, d)
-	if err != nil || len(rep.Outcomes) != 0 || pushed || f.originMain() != origin {
+	if err != nil || len(rep.Outcomes) != 1 || rep.Outcomes[0].State != "drafted" || pushed || f.originMain() != origin {
 		t.Fatalf("rep %+v err %v pushed %v", rep, err, pushed)
 	}
 	if o := Land(r, Project{Name: "job", Path: f.repo, Scope: "work"}, d); o.State != "needs" || o.Step != StepScope || pushed {

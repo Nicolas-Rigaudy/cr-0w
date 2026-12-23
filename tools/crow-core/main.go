@@ -122,7 +122,7 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 		return autopilotCmd(cfg.Home, cfg.Engine, mission.Env{AsksDir: cfg.Asks, Now: time.Now}, rest, stdout)
 	}
 	if cmd == "land" {
-		return landCmd(cfg.Home, rest, stdout)
+		return landCmd(cfg.Home, registryProjects(cfg.Engine), rest, stdout)
 	}
 	if cmd == "hub-feed" {
 		return hubFeedCmd(cfg.Home, rest, stdout)

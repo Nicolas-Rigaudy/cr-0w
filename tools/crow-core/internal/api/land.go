@@ -6,6 +6,7 @@ package api
 import (
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"sync"
 	"time"
@@ -37,12 +38,17 @@ func (s *Server) RegistryProjects() ([]land.Project, error) {
 	if !loaded {
 		return nil, fmt.Errorf("%w (%s)", land.ErrLoading, sec.Error)
 	}
+	return LandProjects(m), nil
+}
+
+// LandProjects are the registry rows (crow-registry json) as the land stage reads them.
+func LandProjects(m map[string]any) []land.Project {
 	reg := work.Registry(m)
 	out := make([]land.Project, 0, len(reg))
 	for _, p := range reg {
-		out = append(out, land.Project{Name: p.Name, Path: p.Path, Scope: p.Scope, Check: p.Check})
+		out = append(out, land.Project{Name: p.Name, Path: p.Path, Scope: p.Scope, Check: p.Check, Hook: p.Hook})
 	}
-	return out, nil
+	return out
 }
 
 // landTap lands one run on the owner's tap: the same land.Land as the tick, any label.
@@ -115,6 +121,9 @@ func (s *Server) landRun(w http.ResponseWriter, r *http.Request) {
 		_ = s.logAction(done)
 		land.Finish(rn.Project) // recorded and logged first: a waiting core restart goes on from here
 		s.Refresh("dispatch")
+		if note := land.RunHook(p, o, lt.d); note != "" {
+			log.Print(note)
+		}
 	}()
 	go s.Refresh("dispatch") // the row turns to landing
 	writeJSON(w, http.StatusAccepted, ev)

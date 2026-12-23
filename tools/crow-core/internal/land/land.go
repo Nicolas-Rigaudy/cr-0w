@@ -4,7 +4,8 @@
 // Steps: rebase the run branch on main (origin/main when the repo has a remote), the project's
 // own check commands (none declared: not landed), a fast-forward check, the pre-push check,
 // push tip:main, then fast-forward the local main. Any failure stops before main moves and records a needs outcome with its step.
-// A work project is never landed.
+// Before that, a finished run goes through the stage (stage.go, item_529): a review run, then at most one repair run.
+// A work project is never landed: its branch is rebased and checked, then drafted to the Inbox.
 package land
 
 import (
@@ -36,7 +37,10 @@ const (
 	StepMerge     = "merge" // main cannot fast-forward to the run tip
 	StepPrepush   = "prepush"
 	StepPush      = "push"
-	StepScope     = "scope" // a work project: never landed
+	StepScope     = "scope"  // a work project: never landed
+	StepReview    = "review" // the review run failed or gave no verdict
+	StepRepair    = "repair" // the repair run failed
+	StepDraft     = "draft"  // a work branch: its MR draft or its push
 )
 
 // Label is the dispatch label prefix of autopilot runs (autopilot.Tick).
@@ -46,6 +50,7 @@ const Label = "autopilot-"
 type Store struct {
 	Flags string // local/land.json
 	Log   string // local/state/autopilot/landings.jsonl
+	Stage string // local/state/autopilot/land-stage.json, the branches on their way (stage.go)
 }
 
 // NewStore places both files under a CROW_HOME.
@@ -53,6 +58,7 @@ func NewStore(home string) Store {
 	return Store{
 		Flags: filepath.Join(home, "local", "land.json"),
 		Log:   filepath.Join(home, "local", "state", "autopilot", "landings.jsonl"),
+		Stage: filepath.Join(home, "local", "state", "autopilot", "land-stage.json"),
 	}
 }
 
@@ -130,6 +136,7 @@ func (s Store) Set(project string, on bool) error {
 }
 
 // Outcome is one landing attempt. State is landed or needs; Step names where a needs stopped.
+// A work branch ends as drafted (its MR draft is in the Inbox), then pushed on the owner's OK.
 type Outcome struct {
 	TS      string   `json:"ts"`
 	RunID   string   `json:"run_id"`
@@ -146,10 +153,17 @@ type Outcome struct {
 
 // Line is the one-line log text of an outcome.
 func (o Outcome) Line() string {
-	if o.State == "landed" {
-		return fmt.Sprintf("land %s: run %s landed on %s as %s", o.Project, short(o.RunID), o.Main, short(o.Commit))
+	what := "run " + short(o.RunID)
+	if strings.HasPrefix(o.RunID, manualID) {
+		what = "branch " + o.Branch
 	}
-	return fmt.Sprintf("land %s: run %s needs you at %s: %s", o.Project, short(o.RunID), o.Step, o.Reason)
+	switch o.State {
+	case "landed":
+		return fmt.Sprintf("land %s: %s landed on %s as %s", o.Project, what, o.Main, short(o.Commit))
+	case "drafted", "pushed":
+		return fmt.Sprintf("land %s: %s %s: %s", o.Project, what, o.State, o.Reason)
+	}
+	return fmt.Sprintf("land %s: %s needs you at %s: %s", o.Project, what, o.Step, o.Reason)
 }
 
 func short(s string) string {
@@ -209,10 +223,11 @@ type Run struct {
 	Dismissed                          bool
 }
 
-// Project is a registry entry. Check holds the repo's own check commands (check in projects.yaml).
+// Project is a registry entry. Check holds the repo's own check commands (check in projects.yaml),
+// Hook the commands run in its main checkout once a branch landed (land_hook).
 type Project struct {
 	Name, Path, Scope string
-	Check             []string
+	Check, Hook       []string
 }
 
 // Deps are the outside calls of one land tick, replaced in tests.
@@ -224,69 +239,14 @@ type Deps struct {
 	StopOld  func(cwd string) error                           // stops the commands a cut landing left running in cwd, nil: none
 	Git      func(cwd string, args ...string) (string, error) // nil: run git
 	Now      func() time.Time
+	Stage    StageDeps
 }
 
 // Report is what one land tick did.
 type Report struct {
 	Outcomes []Outcome `json:"outcomes"`
-	Held     []string  `json:"held,omitempty"` // runs to land, left for later while a core restart waits
-}
-
-// Tick lands every finished autopilot run of a project with landing on: personal scope,
-// status done, commits off main or off origin, never dismissed, never tried before.
-func Tick(st Store, d Deps) (Report, error) {
-	var rep Report
-	on, err := st.On()
-	if err != nil || len(on) == 0 {
-		return rep, err
-	}
-	projects, err := d.Projects()
-	if err != nil {
-		return rep, fmt.Errorf("projects: %w", err)
-	}
-	byName := map[string]Project{}
-	for _, p := range projects {
-		byName[p.Name] = p
-	}
-	runs, err := d.Finished()
-	if err != nil {
-		return rep, fmt.Errorf("finished: %w", err)
-	}
-	tried, err := st.Outcomes()
-	if err != nil {
-		return rep, err
-	}
-	for _, name := range on {
-		p, ok := byName[name]
-		if !ok || p.Scope != "personal" { // a work project, or one without a scope, is never landed
-			continue
-		}
-		for _, r := range runs {
-			if r.Project != name || !strings.HasPrefix(r.Label, Label) || r.Status != "done" || r.Dismissed {
-				continue
-			}
-			if r.Unlanded == 0 && r.Unpushed == 0 {
-				continue
-			}
-			if _, done := tried[r.RunID]; done {
-				continue
-			}
-			if !TryStart(r.Project, r.RunID) { // the owner's tap is landing this project now, or a restart waits
-				if Held() {
-					rep.Held = append(rep.Held, fmt.Sprintf("run %s (%s)", r.RunID, r.Project))
-				}
-				continue
-			}
-			o := Land(r, p, d)
-			err := st.Record(o)
-			Finish(r.Project) // recorded first: a waiting core restart goes on once no landing runs
-			if err != nil {
-				return rep, err
-			}
-			rep.Outcomes = append(rep.Outcomes, o)
-		}
-	}
-	return rep, nil
+	Held     []string  `json:"held,omitempty"`  // runs to land, left for later while a core restart waits
+	Notes    []string  `json:"notes,omitempty"` // starts, hook results and retries, one line each
 }
 
 // One landing per project at a time, shared by the tick and the owner's tap.
@@ -418,6 +378,7 @@ type lander struct {
 	d     Deps
 	run   Run
 	check []string // the project's check commands
+	stay  bool     // a work branch: rebase and check, main and the remote stay as they are
 	steps []string
 }
 
@@ -488,6 +449,13 @@ func Land(r Run, p Project, d Deps) Outcome {
 	return o
 }
 
+// prepare rebases a work branch on main and runs its checks. Nothing moves but the branch.
+func prepare(r Run, p Project, d Deps) (tip, step, why string, steps []string) {
+	l := &lander{d: d, run: r, check: p.Check, stay: true}
+	tip, _, step, why = l.land(p.Path, cmp.Or(r.Main, "main"))
+	return tip, step, why, l.steps
+}
+
 func needs(o Outcome, l *lander, step, why string) Outcome {
 	o.State, o.Step, o.Reason, o.Steps = "needs", step, why, l.steps
 	return o
@@ -505,7 +473,7 @@ func (l *lander) land(repo, main string) (commit string, pushed bool, step, why 
 			return "", false, StepWorktree, "a check of an earlier landing may still run there: " + err.Error()
 		}
 	}
-	if len(l.check) == 0 {
+	if len(l.check) == 0 && !l.stay {
 		return "", false, StepCheck, "no check is declared for " + l.run.Project + " (check in local/projects.yaml)"
 	}
 	branch, err := l.git(cwd, "rev-parse", "--abbrev-ref", "HEAD")
@@ -519,12 +487,22 @@ func (l *lander) land(repo, main string) (commit string, pushed bool, step, why 
 	if err != nil {
 		return "", false, StepMainDirty, err.Error()
 	}
-	if holder != "" && holder != cwd {
+	if holder != "" && holder != cwd && !l.stay {
 		if dirty, err := l.git(holder, "status", "--porcelain", "--untracked-files=no"); err != nil || dirty != "" {
 			return "", false, StepMainDirty, "the " + main + " checkout " + holder + " has uncommitted changes"
 		}
 	}
 	remote := l.remote(cwd)
+	if l.stay {
+		if branch == main {
+			return "", false, StepScope, "the work is on " + main + ": move it to a branch first"
+		}
+		if remote != "" {
+			if _, err := l.git(cwd, "rev-parse", "--verify", "-q", "refs/remotes/"+remote+"/"+branch); err == nil {
+				return "", false, StepScope, branch + " is already on " + remote + ": a rebase would need a forced push"
+			}
+		}
+	}
 	for attempt := 0; ; attempt++ {
 		base := main
 		if remote != "" {
@@ -559,11 +537,16 @@ func (l *lander) land(repo, main string) (commit string, pushed bool, step, why 
 		}
 		l.at(StepCheck)
 		l.log("check " + short(tip))
-		if out, err := l.d.Check(l.check, cwd); err != nil {
-			return "", false, StepCheck, cmp.Or(strings.TrimSpace(out), err.Error())
+		if len(l.check) > 0 {
+			if out, err := l.d.Check(l.check, cwd); err != nil {
+				return "", false, StepCheck, cmp.Or(strings.TrimSpace(out), err.Error())
+			}
 		}
 		if !l.ancestor(cwd, main, tip) || !l.ancestor(cwd, base, tip) {
 			return "", false, StepMerge, main + " cannot fast-forward to " + short(tip)
+		}
+		if l.stay {
+			return tip, false, "", ""
 		}
 		if remote != "" {
 			old, _ := l.git(cwd, "rev-parse", remote+"/"+main)

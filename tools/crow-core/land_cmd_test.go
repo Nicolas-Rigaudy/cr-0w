@@ -11,21 +11,23 @@ import (
 	"crow-core/internal/land"
 )
 
+func noProjects() ([]land.Project, error) { return nil, nil }
+
 func TestLandCmdOffByDefault(t *testing.T) {
 	home := t.TempDir()
 	var out bytes.Buffer
-	if err := landCmd(home, nil, &out); err != nil || !strings.Contains(out.String(), "off for every project") {
+	if err := landCmd(home, noProjects, nil, &out); err != nil || !strings.Contains(out.String(), "off for every project") {
 		t.Fatalf("list: %q %v", out.String(), err)
 	}
 	out.Reset()
-	if err := landCmd(home, []string{"on", "cr-0w"}, &out); err != nil {
+	if err := landCmd(home, noProjects, []string{"on", "cr-0w"}, &out); err != nil {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if err := landCmd(home, []string{"list"}, &out); err != nil || out.String() != "landing on: cr-0w\n" {
+	if err := landCmd(home, noProjects, []string{"list"}, &out); err != nil || out.String() != "landing on: cr-0w\n" {
 		t.Fatalf("list after on: %q %v", out.String(), err)
 	}
-	if err := landCmd(home, []string{"maybe"}, &out); err == nil {
+	if err := landCmd(home, noProjects, []string{"maybe"}, &out); err == nil {
 		t.Fatal("bad args accepted")
 	}
 }

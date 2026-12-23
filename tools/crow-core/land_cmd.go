@@ -3,6 +3,7 @@ package main
 import (
 	"cmp"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -17,15 +18,69 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"crow-core/internal/api"
 	"crow-core/internal/autopilot"
 	"crow-core/internal/land"
+	"crow-core/internal/mission"
+	"crow-core/internal/queue"
+	"crow-core/internal/work"
 )
 
-const landUsage = "usage: crow-core land [list|on <project>|off <project>]"
+const landUsage = "usage: crow land [status | <branch> [--project P] | list | on <project> | off <project>]"
 
-// landCmd lists or switches the per-project land flags (item_275). Off is the default.
-func landCmd(home string, args []string, stdout io.Writer) error {
+// landCmd lists or switches the per-project land flags (item_275, off is the default), shows the
+// land stage, or puts a branch in it by hand (item_529). projects reads the registry.
+func landCmd(home string, projects func() ([]land.Project, error), args []string, stdout io.Writer) error {
 	st := land.NewStore(home)
+	if len(args) == 1 && args[0] == "status" {
+		works, err := st.Works()
+		if err != nil {
+			return err
+		}
+		if len(works) == 0 {
+			fmt.Fprintln(stdout, "the land stage is empty")
+		}
+		for _, w := range works {
+			fmt.Fprintf(stdout, "%s  %s  %s since %s\n", w.Project, w.Branch, w.State, w.Since)
+		}
+		return nil
+	}
+	if n := len(args); (n == 1 || n == 3 && args[1] == "--project") && !strings.HasPrefix(args[0], "-") && args[0] != "list" && args[0] != "on" && args[0] != "off" {
+		all, err := projects()
+		if err != nil {
+			return err
+		}
+		name := ""
+		if n == 3 {
+			name = args[2]
+		} else {
+			cwd, err := os.Getwd()
+			if err != nil {
+				return err
+			}
+			var reg []work.Project
+			for _, p := range all {
+				reg = append(reg, work.Project{Name: p.Name, Path: p.Path})
+			}
+			if name = work.ProjectOfCwd(cwd, reg); name == "" {
+				return errors.New("this folder is in no registered project: add --project P")
+			}
+		}
+		i := slices.IndexFunc(all, func(p land.Project) bool { return p.Name == name })
+		if i < 0 {
+			return fmt.Errorf("no project %q in the registry", name)
+		}
+		w, err := st.Add(all[i], args[0], time.Now())
+		if err != nil {
+			return err
+		}
+		end := "then it lands on " + w.Main
+		if all[i].Scope == "work" {
+			end = "then its MR draft goes to the Inbox, nothing is pushed"
+		}
+		fmt.Fprintf(stdout, "%s of %s is in the land stage. The next core tick starts its review, %s. Follow it: crow land status\n", w.Branch, name, end)
+		return nil
+	}
 	if len(args) == 0 || args[0] == "list" {
 		on, err := st.On()
 		if err != nil {
@@ -46,6 +101,69 @@ func landCmd(home string, args []string, stdout io.Writer) error {
 	}
 	fmt.Fprintf(stdout, "landing %s for %s\n", args[0], args[1])
 	return nil
+}
+
+// registryProjects reads the registry through crow-registry, for a command outside the core service.
+func registryProjects(engine string) func() ([]land.Project, error) {
+	return func() ([]land.Project, error) {
+		out, err := exec.Command(filepath.Join(engine, "bin", "crow-registry"), "json").Output()
+		if err != nil {
+			return nil, fmt.Errorf("crow-registry: %w", err)
+		}
+		var m map[string]any
+		if err := json.Unmarshal(out, &m); err != nil {
+			return nil, fmt.Errorf("crow-registry: %w", err)
+		}
+		return api.LandProjects(m), nil
+	}
+}
+
+// stageDeps wires the review and repair runs, the Inbox draft and the land hook (item_529).
+func stageDeps(home, engine string, asks mission.Env, slots func() (int, int, error)) land.StageDeps {
+	d := land.StageDeps{
+		Home: home, Slots: slots, Hook: runChecks,
+		Dispatch: func(project, label, kind, prompt, cwd string) error {
+			if !launching.begin("land stage") {
+				return land.ErrHeld
+			}
+			defer launching.end("land stage")
+			_, err := crowRunsDispatch(engine, project, label, prompt, "--kind", kind, "--cwd", cwd, "--by", queue.Auto)
+			return err
+		},
+		Final: func(run string) (string, error) {
+			out, err := exec.Command(filepath.Join(engine, "bin", "crow-runs"), "final", run).Output()
+			return string(out), err
+		},
+		Post: func(q land.Draft) (string, error) {
+			ask := autopilot.AskDoc{Project: q.Project, Title: q.Title, Summary: q.Summary, Question: q.Question,
+				Attach: []string{q.Doc}, Recommend: q.Recommend}
+			for _, o := range q.Options {
+				ask.Options = append(ask.Options, autopilot.AskOption{Label: o[0], Why: o[1]})
+			}
+			return postAutopilotAsk(asks)(ask)
+		},
+		Reply: func(id string) (land.Reply, error) {
+			a, err := asks.FindAsk(id)
+			if errors.Is(err, mission.ErrNotFound) {
+				return land.Reply{}, nil // a removed ask is a no
+			}
+			if err != nil {
+				return land.Reply{}, err
+			}
+			r := land.Reply{Open: a.State == "open"}
+			if a.State == "answered" && a.Answer != nil {
+				r.Nest = a.Answer.Surface == api.Surface
+				if len(a.Answer.Picks) == 1 && strings.TrimSpace(a.Answer.Other+a.Answer.Note) == "" {
+					r.Pick = a.Answer.Picks[0]
+				}
+			}
+			return r, nil
+		},
+	}
+	if asks.NotesDir != "" { // the owner reads the draft in the vault too
+		d.Docs = filepath.Join(asks.NotesDir, "Drafts")
+	}
+	return d
 }
 
 // landDeps wires a land tick to the dispatch section (finished runs), the registry, the
@@ -263,6 +381,9 @@ func (l *landRun) kick() {
 		if err != nil {
 			l.logf("land: %v", err)
 			return
+		}
+		for _, n := range rep.Notes {
+			l.logf("%s", n)
 		}
 		for _, o := range rep.Outcomes {
 			l.logf("%s (%s)", o.Line(), strings.Join(o.Steps, ", "))

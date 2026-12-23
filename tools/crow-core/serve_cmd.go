@@ -240,6 +240,7 @@ func startTicker(ctx context.Context, srv *api.Server, env mission.Env, home, en
 	resume := newLimitResume(engine)
 	pilot := newAutopilotRun(home, engine, env, srv.DispatchSlots, log.Printf)
 	ld := landDeps(engine, srv.FinishedRuns, srv.RegistryProjects)
+	ld.Stage = stageDeps(home, engine, env, srv.DispatchSlots)
 	lands := newLandRun(home, finishedItems(autopilot.NewStore(home), ld), log.Printf)
 	srv.SetLand(land.NewStore(home), ld) // Land on main from Desk (item_499)
 	planned := newQueueRun(home, engine, log.Printf)
@@ -255,7 +256,7 @@ func startTicker(ctx context.Context, srv *api.Server, env mission.Env, home, en
 		settle: func() {
 			go srv.Refresh("children") // a finished child shows done within one tick (item_411)
 			resume.kick()              // limit-cut children resume once their window reset (item_414)
-			lands.kick()               // finished autopilot runs land on main where landing is on (item_275)
+			lands.kick()               // finished autopilot runs go through review to main where landing is on (item_275, item_529)
 			go func() {                // in this order, so a manual entry takes a free place before an auto one (item_525)
 				<-planned.kick() // due queue entries start (item_454)
 				<-drain.kick()   // queued launches start once their account has room (item_413)
