@@ -73,16 +73,16 @@ type state struct {
 // Pass raises what is new and returns it. State is saved even when one route failed: a failed ask is
 // tried again at the next pass and nothing else repeats.
 func (w Watch) Pass(rows map[string]any) ([]Finding, error) {
-	st, err := w.load()
+	st, bad, err := w.load()
 	if err == nil {
 		err = w.save(st) // a state that cannot be written would raise the same asks at every tick
 	}
 	if err != nil {
-		return nil, err
+		return nil, errors.Join(bad, err)
 	}
 	now := w.Now()
 	var out []Finding
-	var errs []error
+	errs := []error{bad}
 	live, stalled := map[string]bool{}, map[string]bool{}
 	for _, a := range list(rows, "agents") {
 		id := or(str(a, "run_id"), str(a, "session_id"), "pid-"+str(a, "pid"))
@@ -256,7 +256,7 @@ func (w Watch) receiptFindings(rows map[string]any, now time.Time) ([]Finding, e
 	return out, nil
 }
 
-// noticeFindings counts what each session or run raised in the last hour.
+// noticeFindings counts what each session or run raised in the last hour. A finished turn (idle) asks nothing.
 func (w Watch) noticeFindings(now time.Time) ([]Finding, error) {
 	type who struct{ id, project string }
 	count := map[who]int{}
@@ -267,7 +267,9 @@ func (w Watch) noticeFindings(now time.Time) ([]Finding, error) {
 	}
 	err := errors.Join(
 		lines(filepath.Join(w.StateDir, "child-events.jsonl"), func(m map[string]any) {
-			add(str(m, "at"), str(m, "child"), str(m, "project"))
+			if str(m, "state") != "idle" {
+				add(str(m, "at"), str(m, "child"), str(m, "project"))
+			}
 		}),
 		lines(filepath.Join(w.StateDir, "run-signals.jsonl"), func(m map[string]any) {
 			add(str(m, "at"), str(m, "run_id"), str(m, "project"))
@@ -289,11 +291,18 @@ func (st *state) tell(f Finding, now time.Time) Finding {
 	return f
 }
 
-func (w Watch) load() (*state, error) {
-	st := &state{}
-	b, err := os.ReadFile(filepath.Join(w.StateDir, StateFile))
+// load reads the state. A file that does not parse is set aside and the watch starts empty: bad says so.
+func (w Watch) load() (st *state, bad, err error) {
+	st = &state{}
+	p := filepath.Join(w.StateDir, StateFile)
+	b, err := os.ReadFile(p)
 	if err == nil {
-		err = json.Unmarshal(b, st)
+		if perr := json.Unmarshal(b, st); perr != nil {
+			st = &state{}
+			aside := p + ".bad-" + w.Now().UTC().Format("20060102T150405")
+			bad = fmt.Errorf("%s does not parse (%w): set aside as %s, starting empty", StateFile, perr, filepath.Base(aside))
+			err = os.Rename(p, aside)
+		}
 	} else if errors.Is(err, fs.ErrNotExist) {
 		err = nil
 	}
@@ -306,7 +315,7 @@ func (w Watch) load() (*state, error) {
 	if st.Told == nil {
 		st.Told = map[string]time.Time{}
 	}
-	return st, err
+	return st, bad, err
 }
 
 func (w Watch) save(st *state) error {

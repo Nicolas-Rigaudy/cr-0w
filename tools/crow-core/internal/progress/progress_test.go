@@ -173,6 +173,24 @@ func TestAFailedAskIsTriedAgain(t *testing.T) {
 	}
 }
 
+func TestACorruptStateIsSetAsideAndTheWatchGoesOn(t *testing.T) {
+	f := newFake(t, time.Date(2026, 12, 23, 2, 0, 0, 0, time.UTC))
+	if err := os.WriteFile(filepath.Join(f.StateDir, StateFile), []byte(`{"held":{"x":"ask-0"},"told`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	row := map[string]any{"kind": "session", "state": "waiting", "session_id": "s", "last_activity_s": 700.0}
+	_, err := f.Pass(map[string]any{"agents": []any{row}})
+	if err == nil || !strings.Contains(err.Error(), "set aside") || len(f.posted) != 1 || len(f.dropped) != 0 {
+		t.Errorf("err %v, posted %q, dropped %q", err, f.posted, f.dropped)
+	}
+	if b, err := os.ReadFile(filepath.Join(f.StateDir, StateFile+".bad-20261223T020000")); err != nil || !strings.Contains(string(b), "ask-0") {
+		t.Errorf("the bad file: %s (%v)", b, err)
+	}
+	if f.pass(t, row); len(f.posted) != 1 {
+		t.Errorf("asked again: %q", f.posted)
+	}
+}
+
 func TestNothingIsRaisedWhenTheStateCannotBeSaved(t *testing.T) {
 	f := newFake(t, time.Now())
 	if err := os.Mkdir(filepath.Join(f.StateDir, StateFile+".tmp"), 0o700); err != nil {
@@ -250,6 +268,7 @@ func TestReceiptsAndNotices(t *testing.T) {
 	var ev strings.Builder
 	for i := range 4 {
 		fmt.Fprintf(&ev, `{"key":"k%d","child":"busy","project":"app","at":%q}`+"\n", i, now.Add(-time.Duration(i)*10*time.Minute).Format(time.RFC3339))
+		fmt.Fprintf(&ev, `{"key":"i%d","child":"done-turns","state":"idle","project":"app","at":%q}`+"\n", i, now.Add(-time.Duration(i)*10*time.Minute).Format(time.RFC3339))
 		fmt.Fprintf(&ev, `{"key":"q%d","child":"calm","project":"app","at":%q}`+"\n", i, now.Add(-time.Duration(i)*25*time.Minute).Format(time.RFC3339))
 	}
 	write("child-events.jsonl", ev.String())
