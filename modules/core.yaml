@@ -43,6 +43,7 @@ scripts:
   - crow-children
   - crow_children.py
   - crow-queue
+  - crow_limits.py
   - crow_queue.py
   - crow_receipts.py
   - crow-project
