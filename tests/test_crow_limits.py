@@ -194,3 +194,12 @@ def test_settings_keep_the_default_of_a_bad_value():
     got = L.settings({"max_runs": "3", "auto_share_pct": 50, "weekend": {"work": 2, "personal": 0.5}})
     assert (got["max_runs"], got["auto_share_pct"], got["weekend"]) == (2, 50, {"work": 0, "personal": 0.5})
     assert L.settings(None) == L.DEFAULTS
+
+
+def test_under_a_fifth_of_the_window_only_low_items_start():  # item_527
+    def size(s, **kw):
+        kw = {"used_5h_pct": 75, "min_room": 0, **kw}
+        return codes(L.check(acct(**kw), size=s, by="auto", running=[2.5], points=POINTS))
+    assert "size" in size("medium") and "size" in size("high")
+    assert "size" not in size("low") and "size" not in size(None) and "size" not in size("medium", used_5h_pct=20)
+    assert "size" not in codes(L.check(acct(used_5h_pct=75), size="high", running=[2.5], points=POINTS))  # a manual launch

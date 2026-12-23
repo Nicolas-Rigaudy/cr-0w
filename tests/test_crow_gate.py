@@ -183,3 +183,12 @@ def test_malformed_and_duplicate_gate_lines_hold():  # item_524
         assert crow_gate.gate_item(repo, "item_1", text) == [why]
         assert crow_gate.fields(text)["gate"] == ("owner" if why == "owner gate" else "invalid")
     assert crow_gate.gate_item(repo, "item_1", _item("item_1", gate="> Gate: prep") + "Gate opens later\n") == []
+
+
+def test_touches_names_the_files_of_an_item():  # item_527
+    assert crow_gate.fields(_item("item_001", gate="> Touches: `bin/`, ./tools/core,"))["touches"] == ["bin", "tools/core"]
+    assert crow_gate.fields(_item("item_001", gate="> Touches: ."))["touches"] == [""]
+    o = crow_gate.overlap
+    assert not o(["bin"], ["tools/core"]) and not o(["bin"], ["bin2"])
+    assert o(["bin"], ["bin/crow"]) and o(["tools/core", "docs"], ["tools"]) and o([""], ["bin"])
+    assert o([], ["bin"]) and o(None, ["bin"])  # no area: any file

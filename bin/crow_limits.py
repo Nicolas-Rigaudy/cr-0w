@@ -11,6 +11,7 @@ crow-runs dispatch gathers the figures, tests pass them in.
   window      5h window use past max_pct                                     soft
   room        5h window left once this run and the ones going are paid       soft
   reserve     the same, above the owner reserve while a live session runs    auto only
+  size        under low_only_pct of the 5h window left only Low items start   auto only
   day_share   what auto work may still spend of the week today               auto; a warning on a manual Now
 
 A soft limit makes a launch wait. A manual Now launch starts anyway, with a warning, and the ledger keeps the
@@ -31,6 +32,7 @@ DEFAULTS = {
     "max_live": 2,            # live sessions before a warning
     "max_pct": 75,            # 5h window use past which no run starts
     "min_room": 10,           # 5h and weekly floor of an account that sets none
+    "low_only_pct": 20,       # 5h room under which auto work starts Low items only
     "owner_reserve_pct": 25,  # 5h window kept free of auto work next to a live session
     "auto_share_pct": 60,     # part of the week auto work may use
     "weekend": {"work": 0, "personal": 0.3},  # weight of a Saturday or Sunday, a weekday is 1
@@ -57,7 +59,7 @@ def settings(raw=None):
     for k in ("max_runs", "max_live"):
         if isinstance(raw.get(k), int) and number(raw[k]) is not None:
             out[k] = raw[k]
-    for k in ("max_pct", "min_room", "owner_reserve_pct", "auto_share_pct"):
+    for k in ("max_pct", "min_room", "low_only_pct", "owner_reserve_pct", "auto_share_pct"):
         if number(raw.get(k), 0, 100) is not None:
             out[k] = raw[k]
     week = raw.get("weekend")
@@ -210,11 +212,12 @@ def learned_weekend(samples, rows, account, points, now):
 # ---------- the check ----------
 
 def check(acct, *, scope=None, named=False, by="manual", running=(), live=False, expected=0.0, points=None, share=None,
-          cfg=DEFAULTS):
+          size=None, cfg=DEFAULTS):
     """What speaks against a run on acct: [{code, hard, reason}].
 
     acct: a pick_accounts row (policy, scopes, max_runs, min_room, used_5h_pct). running: expected dollars of each
     run going on it. live: an owner session runs there. expected: dollars of the new run. points: usd_per_point().
+    size: Complexity of the item the run builds, None for a run without one.
     share: (points auto work may use today, points it used), None when unknown. A limit whose reading is
     missing is left out."""
     name, policy = acct["name"], acct.get("policy")
@@ -245,6 +248,10 @@ def check(acct, *, scope=None, named=False, by="manual", running=(), live=False,
             add("room", f"{what} (min {floor:g}%)")
         if by == "auto" and live and left < cfg["owner_reserve_pct"]:
             add("reserve", f"{what}: {cfg['owner_reserve_pct']:g}% is reserved for the owner's live session there")
+        now_left = 100 - used - sum(running) / points["h5"]
+        if by == "auto" and size and size != "low" and now_left < cfg["low_only_pct"]:
+            add("size", f"{name} has {max(now_left, 0):.0f}% of its 5h window left: only Low items start under "
+                        f"{cfg['low_only_pct']:g}%")
     if share is not None:
         may, spent = share
         need = expected / points["wk"]

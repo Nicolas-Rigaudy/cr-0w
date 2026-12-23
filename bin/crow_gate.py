@@ -7,8 +7,8 @@ work sits on an unlanded branch. Order: projects in registry order, then inside 
 order, then the input order. crow-ready and autopilot both sort with `order`.
 
 Header fields (item_524): `> Gate:` is unattended (the default), prep, live or owner; autopilot acts on
-prep and live (tools/crow-core/internal/autopilot/gates.go). `> Kind:` is the work kind and `> Source:`
-where the item came from, for example `github#12`.
+prep and live (tools/crow-core/internal/autopilot/gates.go). `> Kind:` is the work kind, `> Source:`
+where the item came from, for example `github#12`, and `> Touches:` the paths it changes, comma separated.
 """
 import os
 import re
@@ -88,15 +88,30 @@ def gate_fault(text):
     return f"{len(lines)} Gate lines, keep one" if len(lines) > 1 else ""
 
 
+def areas(value):
+    """Path prefixes of a `> Touches:` line: `bin/, tools/core` -> ["bin", "tools/core"]. "" is the whole repo."""
+    parts = (p.strip(" \t`") for p in value.split(","))
+    return ["" if (n := os.path.normpath(p).strip("/")) == "." else n for p in parts if p]
+
+
+def overlap(a, b):
+    """True when two lists of areas can share a file. An item that names no area may touch any file."""
+    if not a or not b:
+        return True
+    return any(x == y or not x or not y or x.startswith(y + "/") or y.startswith(x + "/") for x in a for y in b)
+
+
 def fields(text):
-    """{gate, kind, source} of an item, from its header lines. kind and source only when set.
+    """{gate, kind, source, touches} of an item, from its header lines. All but gate only when set.
     gate is "invalid" when gate_fault finds something, so no reader takes it for unattended."""
     head = _head(text)
     out = {"gate": "owner" if owner_gate(text) else "unattended"}
-    for name, value in re.findall(r"(?im)^>[ \t]*(Gate|Kind|Source):[ \t]*(\S.*?)[ \t]*$", head):
+    for name, value in re.findall(r"(?im)^>[ \t]*(Gate|Kind|Source|Touches):[ \t]*(\S.*?)[ \t]*$", head):
         name = name.lower()
         if name == "source":
             out[name] = value
+        elif name == "touches":
+            out[name] = areas(value)
         elif name == "kind" or out["gate"] != "owner":
             out[name] = re.split(r"[\s,;(]", value.lower(), maxsplit=1)[0]
     if out["gate"] != "owner" and gate_fault(text):

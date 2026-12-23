@@ -245,3 +245,88 @@ def test_crow_accounts_slots_and_json(tmp_path, monkeypatch):
     assert ask("slots") == {"max": 3, "accounts": {"main": 2, "spare": 1, "shared": 0}}
     got = ask("json")
     assert got["limits"]["auto_share_pct"] == 50 and got["accounts"][0]["max_live"] == 3
+
+
+# ---------- crow-runs fit (item_527) ----------
+
+@pytest.fixture
+def fits(hub, monkeypatch, capsys):
+    """Answers of `crow-runs fit` for the given items, {ref: answer}."""
+    import io
+
+    def ask(*items):
+        hub.cr.REG = {"projects": [{"name": "demo", "path": str(hub.state.parent / "repo"), "scope": hub.scope},
+                                   {"name": "other", "path": str(hub.state.parent / "none"), "scope": hub.scope}]}
+        items = [{"project": "demo", "ref": f"item_00{i}_demo"} if isinstance(i, int) else i for i in items]
+        monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps({"items": items})))
+        monkeypatch.setattr(sys, "argv", ["crow-runs", "fit"])
+        hub.cr.main()
+        return {f["ref"]: f for f in json.loads(capsys.readouterr().out)["fits"]}
+    return ask
+
+
+def hours_left(fit):
+    return (datetime.fromisoformat(fit["at"]) - datetime.now(UTC)).total_seconds() / 3600
+
+
+def test_fit_skips_what_is_too_big_and_says_when_it_starts(hub, fits):
+    hub.accts, hub.used = [MAIN], {"main": 74}  # High needs 18 points of the 26 left, Low 7
+    out = fits(3, 1)
+    assert out["item_001_demo"] == {"project": "demo", "ref": "item_001_demo", "ok": True, "account": "main"}
+    high = out["item_003_demo"]
+    assert not high["ok"] and "(min 10%)" in high["why"] and 2.9 < hours_left(high) < 3.1  # the 5h reset
+
+
+def test_fit_under_a_fifth_of_the_window_takes_low_items_only(hub, fits):
+    hub.accts, hub.used = [{**MAIN, "min_room": 0}], {"main": 75}
+    hub.running = [{"run_id": "r1", "session": "main"}]
+    out = fits(1, 2)
+    assert out["item_001_demo"]["ok"] and "only Low items" in out["item_002_demo"]["why"]
+
+
+def test_fit_waits_for_the_run_that_frees_a_slot(hub, fits):
+    hub.accts, hub.running = [MAIN], hub.busy("main")
+    now = datetime.now(UTC)
+    hub.running[0]["started_at"], hub.running[1]["started_at"] = ((now - timedelta(minutes=m)).isoformat() for m in (30, 5))
+    fit = fits(1)["item_001_demo"]
+    assert "2 of 2 run slots busy" in fit["why"] and 0.2 < hours_left(fit) < 0.3  # 45 minutes from the first start
+
+
+def test_fit_keeps_two_runs_of_a_repo_on_separate_files(hub, fits):
+    backlog = hub.state.parent / "repo/logics/backlog"
+    (backlog / "item_009_run.md").write_text("## item_009_run - Run\n> Touches: tools/core, docs\n")
+    hub.state.mkdir(exist_ok=True)
+
+    def runs(**rec):
+        rec = {"run_id": "r1", "project": "demo", "kind": "build", "account": "main", **rec}
+        (hub.state / "runs.jsonl").write_text(json.dumps(rec) + "\n")
+        hub.running = [{"run_id": "r1", "session": "main"}]
+    apart = {"project": "demo", "ref": "item_001_demo", "touches": ["bin"]}
+    same = {"project": "demo", "ref": "item_002_demo", "touches": ["tools"]}
+    runs(logics_ref="item_009_run")
+    out = fits(apart, same, 3, {"project": "other", "ref": "item_004_x"})
+    assert out["item_001_demo"]["ok"] and out["item_004_x"]["ok"]
+    assert "same files as item_009_run" in out["item_002_demo"]["why"] and out["item_002_demo"]["at"]
+    assert not out["item_003_demo"]["ok"]  # no Touches line: any file
+    runs(label="by hand")
+    assert not fits(apart)["item_001_demo"]["ok"]  # a build without an item: any file
+    runs(kind="review", permission="review")
+    assert fits(apart, same)["item_002_demo"]["ok"]
+
+
+def test_fit_waits_for_the_day_auto_work_gets_a_share_again(hub, fits):
+    hub.accts, hub.week = [MAIN], {"main": 10}  # the week is at its floor
+    fit = fits(1)["item_001_demo"]
+    assert "weekly points" in fit["why"] and datetime.fromisoformat(fit["at"]).hour == 0
+
+
+def test_an_auto_launch_that_may_not_queue_says_no_room(hub, capsys):
+    hub.running = hub.busy("main") + hub.busy("spare")
+    code, out, _, calls = hub.go("--by", "auto", "--no-queue", capsys=capsys)
+    assert code == 1 and out["error"]["code"] == "no_room" and not calls
+
+
+def test_a_mech_item_runs_on_sonnet_with_the_budget_of_its_size(hub, capsys):
+    calls = hub.go("--by", "auto", "--profile", "mech", "--logics", "item_001_demo", capsys=capsys)[3]
+    cmd = calls[0]
+    assert "sonnet" in cmd[cmd.index("--model") + 1] and float(cmd[cmd.index("--budget") + 1]) == 4

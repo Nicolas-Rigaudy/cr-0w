@@ -32,6 +32,7 @@ import yaml
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import crow_children  # noqa: E402
+import crow_gate  # noqa: E402
 import crow_lib  # noqa: E402
 import crow_limits  # noqa: E402
 import crow_receipts  # noqa: E402
@@ -2172,10 +2173,15 @@ class LaunchLimits:
         return {r["run_id"]: r for r in ledger()}
 
     @functools.cached_property
+    def going(self):
+        """Rows of the runs going now, on any account."""
+        return running_runs()
+
+    @functools.cached_property
     def running(self):
         """{account: [expected dollars of each run going on it]}"""
         out = {}
-        for r in running_runs():
+        for r in self.going:
             rec = self.recs.get(r.get("run_id")) or {}
             if acct := r.get("session") or rec.get("account"):
                 out.setdefault(acct, []).append(rec.get("expected_usd") or crow_limits.EXPECTED["medium"])
@@ -2193,6 +2199,12 @@ class LaunchLimits:
             return None
         return next((s for where in (a.cwd, project(a.project)["path"]) if where
                      and (s := crow_limits.complexity(where, a.logics))), None)
+
+    @functools.cached_property
+    def item_size(self):
+        """size for the limits: an item without a readable Complexity counts as medium."""
+        build = crow_lib.canonical_kind(self.a.kind, getattr(self.a, "profile", None))[0] == "build"
+        return self.size or ("medium" if build and self.a.logics else None)
 
     @functools.cached_property
     def expected(self):
@@ -2263,7 +2275,8 @@ class LaunchLimits:
         return crow_limits.check(
             row, scope=self.scope, named=self.named, by=self.by, running=self.running.get(name, []),
             live=auto and name in self.live, expected=self.expected, points=points,
-            share=self.share(row, points) if auto or self.when == "now" else None, cfg=self.cfg)
+            share=self.share(row, points) if auto or self.when == "now" else None,
+            size=self.item_size, cfg=self.cfg)
 
     def verdict(self, name, picking=False):
         """(refuse, wait, warn or start; the findings behind it) for this run on the account. A mission keeps
@@ -2280,6 +2293,141 @@ class LaunchLimits:
         """Accounts this run could start on now."""
         names = [x["name"] for x in self.state["accounts"] if x["policy"] == "use" and not x.get("blocked")]
         return [n for n in names if self.verdict(n)[0] == "start"]
+
+
+RUN_TIME = timedelta(minutes=45)  # a build before any finished one says better
+
+
+class Fit:
+    """Which Ready items autopilot could start now, and when the others should (item_527). One reading of the
+    accounts and the running runs serves every candidate."""
+
+    SHARED = ("recs", "going", "running", "live", "spend", "samples")
+
+    def __init__(self):
+        self.first = None
+        self.states = {}
+
+    def limits(self, it):
+        kind, profile = crow_lib.canonical_kind("mech" if it.get("kind") == "mech" else "build", None)
+        a = argparse.Namespace(project=it["project"], label="", logics=it["ref"], kind=kind, profile=profile, by="auto",
+                               when="next", account=None, continue_run=None, cwd=None, budget=None, mission=None, force=False,
+                               prompt=None, prompt_file=None, scope=None, json=False)
+        new = limits_of(a)
+        if self.first is None:
+            self.first = new
+        for k in self.SHARED:
+            new.__dict__[k] = getattr(self.first, k)
+        return a, new
+
+    @functools.cached_property
+    def run_time(self):
+        """Median time of the build runs that ended this week."""
+        took = []
+        for rid, r in finished_rows("7d").items():
+            if r.get("ended_at") and r.get("started_at") and (self.first.recs.get(rid) or {}).get("kind") == "build":
+                with contextlib.suppress(ValueError):
+                    took.append(datetime.fromisoformat(r["ended_at"]) - datetime.fromisoformat(r["started_at"]))
+        return sorted(took)[len(took) // 2] if took else RUN_TIME
+
+    def ends(self, run):
+        """When a running run should end: its start plus the usual time, five minutes from now at the earliest."""
+        now = self.first.now
+        try:
+            start = datetime.fromisoformat((self.first.recs.get(run.get("run_id")) or run).get("started_at") or "")
+        except ValueError:
+            start = now
+        start = start if start.tzinfo else start.astimezone()
+        return max(start + self.run_time, now + timedelta(minutes=5)).astimezone()
+
+    def clash(self, it):
+        """(why, when it ends) of the running run of the same repo whose files the item may touch, else None."""
+        root = project(it["project"])["path"]
+        out = []
+        for r in self.first.going:
+            rec = self.first.recs.get(r.get("run_id")) or {}
+            if rec.get("project") != project(it["project"])["name"] or rec.get("checkout") == "shared" \
+                    or rec.get("permission") == "review" or rec.get("kind") == "review":
+                continue
+            if crow_gate.overlap(it.get("touches"), item_areas(root, rec.get("logics_ref"))):
+                out.append((self.ends(r), rec.get("logics_ref") or rec.get("label") or r["run_id"][:8]))
+        if not out:
+            return None
+        at, ref = max(out)
+        return f"may touch the same files as {ref}, which runs now", at
+
+    def free(self, limits, row, found):
+        """When the account could take the run, None when nobody knows."""
+        def iso(v):
+            try:
+                return datetime.fromisoformat(v or "").astimezone()
+            except ValueError:
+                return None
+        now, name, at = limits.now, row["name"], [limits.now]
+        if row.get("blocked"):
+            at.append(iso(crow_lib.free_at(row)))
+        for code in {f["code"] for f in found}:
+            if code == "slots":
+                ends = sorted(self.ends(r) for r in limits.going
+                              if (r.get("session") or (limits.recs.get(r.get("run_id")) or {}).get("account")) == name)
+                most = crow_limits.slots(row, limits.cfg)
+                at.append(ends[len(ends) - most] if 0 < most <= len(ends) else None)
+            elif code in ("window", "room", "reserve", "size"):
+                at.append(iso(row.get("reset_5h_at_iso")))
+            elif code == "day_share":
+                day = now.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
+                while day.weekday() >= 5 and not crow_limits.weekend_weight(row, limits.cfg):
+                    day += timedelta(days=1)
+                at.append(min([day, *([w] if (w := iso(row.get("reset_week_at_iso"))) and w > now else [])]))
+            else:
+                at.append(None)
+        return None if None in at else max(at)
+
+    def of(self, it):
+        """{project, ref, ok, account, why, at}: at is the expected start of an item that waits."""
+        out = {"project": it["project"], "ref": it["ref"], "ok": False}
+        a, limits = self.limits(it)
+        if hit := self.clash(it):
+            return {**out, "why": hit[0], "at": hit[1].isoformat(timespec="minutes")}
+        scope = limits.scope
+        if scope not in self.states:
+            self.states[scope] = crow_lib.background_state(
+                crow_lib.account_state(ACCOUNT, cached=True, **({"scope": scope} if scope else {})))
+        st = self.states[scope]
+        p = roomy_pick(a, st, scope)
+        limits.state = st
+        does, found = limits.verdict(p["account"]) if p["account"] else ("wait", [])
+        why = crow_limits.reasons(found) if p["account"] else p["why"]
+        if does == "start":
+            why = crow_children.manual_waiting(p["account"], state=STATE)
+            if not why:
+                return {**out, "ok": True, "account": p["account"]}
+        times = [self.free(limits, x, limits.verdict(x["name"])[1]) for x in st["accounts"]
+                 if x["policy"] == "use" and not x.get("scope_skip")]
+        at = min((t for t in times if t), default=None)
+        if at and at > limits.now:
+            out["at"] = at.isoformat(timespec="minutes")
+        return {**out, "why": why}
+
+
+def item_areas(root, ref):
+    """Areas of the item a run builds; [] when it has none, so the run counts as touching every file."""
+    m = re.match(r"item_(\d+)", ref or "")
+    for f in sorted(Path(root, "logics", "backlog").glob(f"item_{m.group(1)}_*.md")) if m else []:
+        with contextlib.suppress(OSError, UnicodeDecodeError):
+            return crow_gate.fields(f.read_text(encoding="utf-8")).get("touches") or []
+    return []
+
+
+def fit():
+    """`crow-runs fit`: candidates {items: [{project, ref, kind?, touches?}]} on stdin, one answer each on stdout."""
+    f, out = Fit(), []
+    for it in json.load(sys.stdin)["items"]:
+        try:
+            out.append(f.of(it))
+        except SystemExit as e:  # an unknown project, or cdx does not answer
+            out.append({"project": it["project"], "ref": it["ref"], "ok": False, "why": str(e.code)})
+    print(json.dumps({"schema": crow_lib.SCRIPT_SCHEMA, "fits": out}))
 
 
 def limits_of(a):
@@ -2649,8 +2797,8 @@ def admit_or_queue(a, acct, argv=None):
         why = crow_children.manual_waiting(acct, state=STATE)
     if not why:
         return []
-    if a.no_queue:  # the caller tracks its own run (crow-review-run): a refusal, not a queued launch
-        sys.exit(f"crow: launch refused: {why}")
+    if a.no_queue:  # the caller tracks its own run (crow-review-run, autopilot): a refusal, not a queued launch
+        dispatch_fail(a, "no_room", f"launch refused: {why}")
     if os.environ.get("CROW_LAUNCH_QUEUED"):  # a drain re-run still refused: it stays queued
         not_now(why)
     cmd = [sys.executable, os.path.realpath(__file__), *queued_argv(a, sys.argv[1:] if argv is None else argv)]
@@ -3129,6 +3277,7 @@ def main():
                    "--logics ref (else this end state), created when missing (crow mission ensure)")
     d.add_argument("--timeout-min", type=int, help="wall-clock cap in minutes for this run (default: the kind's)")
     d.add_argument("--json", action="store_true", help="print {ok, run_id, account} or {ok: false, error: {code, message}}")
+    sub.add_parser("fit", help="which items on stdin could start now, and when the others should (crow-core autopilot)")
     sub.add_parser("state").add_argument("run_id")
     sub.add_parser("report").add_argument("run_id")
     fp = sub.add_parser("final")
@@ -3175,6 +3324,8 @@ def main():
     a = ap.parse_args()
     if a.cmd == "dispatch":
         dispatch(a)
+    elif a.cmd == "fit":
+        fit()
     elif a.cmd == "wait":
         wait(a.run_ids)
     elif a.cmd == "stop":
