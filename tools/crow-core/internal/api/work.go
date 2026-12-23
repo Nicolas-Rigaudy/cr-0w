@@ -3,6 +3,7 @@ package api
 import (
 	"bytes"
 	"crow-core/internal/land"
+	"maps"
 	"os"
 	"slices"
 	"strconv"
@@ -61,6 +62,8 @@ func (s *Server) work() (Section, error) {
 	if err != nil {
 		return Section{}, err
 	}
+	var dead map[string]bool
+	in.Dispatch, dead = dropDead(in.Dispatch, s.o.Alive)
 	in.Asking, in.Parent, in.Signals = s.openAsks(), procParent, s.runSignals()
 	in.RoundsCap = s.roundsCap
 	if s.lands != nil && in.Projects != nil && in.Dispatch != nil {
@@ -70,7 +73,7 @@ func (s *Server) work() (Section, error) {
 		}
 		in.AutoLand = auto
 	}
-	items := s.closed.track(work.Build(in), in.Now, in.Dispatch != nil && !slices.ContainsFunc(stale, func(e string) bool { return strings.HasPrefix(e, "dispatch:") }))
+	items := s.closed.track(work.Build(in), in.Now, in.Dispatch != nil && !slices.ContainsFunc(stale, func(e string) bool { return strings.HasPrefix(e, "dispatch:") }), dead)
 	work.Settle(items)
 	now := land.Landing()
 	markLanding(items, now)
@@ -131,6 +134,42 @@ func (s *Server) openAsks() map[int]string {
 		}
 	}
 	return out
+}
+
+// dropDead returns the dispatch section without the sessions whose process is gone, and their
+// feed ids. A slow or failed scan would list them as working until its next good read (item_489).
+func dropDead(dispatch map[string]any, alive func(int) bool) (map[string]any, map[string]bool) {
+	agents, _ := dispatch["agents"].([]any)
+	if alive == nil || len(agents) == 0 {
+		return dispatch, nil
+	}
+	dead := map[string]bool{}
+	kept := make([]any, 0, len(agents))
+	for _, r := range agents {
+		a, _ := r.(map[string]any)
+		if pid, ok := a["pid"].(float64); ok && pid > 0 && str(a, "kind") == "session" && !alive(int(pid)) {
+			dead["session:"+strconv.Itoa(int(pid))] = true
+			continue
+		}
+		kept = append(kept, r)
+	}
+	if len(dead) == 0 {
+		return dispatch, nil
+	}
+	out := maps.Clone(dispatch)
+	out["agents"] = kept
+	return out, dead
+}
+
+// PidAlive says whether pid runs; a zombie does not. Without /proc every pid counts as alive.
+func PidAlive(pid int) bool {
+	b, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
+	if err != nil {
+		_, noProc := os.Stat("/proc/self")
+		return noProc != nil || !os.IsNotExist(err)
+	}
+	f := strings.Fields(string(b[bytes.LastIndexByte(b, ')')+1:]))
+	return len(f) == 0 || f[0] != "Z"
 }
 
 // procParent reads a process's parent pid from /proc (0 when gone or unreadable).

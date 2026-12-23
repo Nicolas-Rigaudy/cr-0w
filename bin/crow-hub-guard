@@ -10,12 +10,14 @@ Wired in the hub's .claude/settings.json; reads the hook event on stdin.
                     project, or a git worktree under /tmp: ask the owner first.
                     xdg-open: deny, `bin/crow-open` opens the owner's real browser profile.
                     raw cdx launch (`cdx run`, `cdx <account>`): deny, `crow dispatch` or `crow handoff`.
+                    tmux send-keys / paste-buffer to a pane whose session shows a prompt: deny,
+                    the owner answers it (item_489).
   PreToolUse any    push, merge, int/prod infra, mail or Teams send whose latest instruction
                     is a labelled agent message (cdx send --from): ask the owner (crow_approval).
 
 CROW_HUB_GUARD=off disables it (unattended hub runs that nobody can answer).
 """
-import json, os, re, shlex, sys
+import json, os, re, shlex, subprocess, sys
 from pathlib import Path
 
 import yaml
@@ -24,6 +26,7 @@ sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import crow_approval  # noqa: E402
 import crow_cdx_launch  # noqa: E402
 import crow_lib  # noqa: E402
+import crow_term  # noqa: E402
 HOME = Path(crow_lib.data_home())
 
 WRITE = re.compile(
@@ -32,6 +35,63 @@ WRITE = re.compile(
 )
 XDG_OPEN = re.compile(r"(^|[;&|(\n])\s*(env\s+)?(\w+=\S*\s+)*xdg-open\b")
 TMP_WORKTREE = re.compile(r"\bgit\b[^|;&\n]*\sworktree\s+add\s[^|;&\n]*")
+
+
+TMUX_KEYS = re.compile(r"\btmux\b([^|;&\n]*?)\s(?:send-keys|send|paste-buffer|pasteb)(?=\s)([^|;&\n]*)")
+
+
+def tmux_target(before, after):
+    """(server options, pane) of one tmux key command; pane is None without -t."""
+    def words(s):
+        try:
+            return shlex.split(s)
+        except ValueError:
+            return s.split()
+    pre, post, server, pane = words(before), words(after), [], None
+    for i, w in enumerate(pre):
+        if w in ("-L", "-S") and i + 1 < len(pre):
+            server += [w, pre[i + 1]]
+    for i, w in enumerate(post):
+        if w == "-t" and i + 1 < len(post):
+            pane = post[i + 1]
+        elif w.startswith("-t") and len(w) > 2:
+            pane = w[2:]
+    return server, pane
+
+
+def prompts_by_pid(proc="/proc"):
+    """{pid: what it waits on} of every live Claude session showing a dialog."""
+    out = {}
+    for d in os.listdir(proc) if os.path.isdir(proc) else []:
+        if d.isdigit() and crow_term.is_claude(int(d), proc):
+            what = crow_lib.prompt_state(int(d), crow_lib.session_meta(int(d), proc) or {})
+            if what:
+                out[int(d)] = what
+    return out
+
+
+def tmux_keys(cmd):
+    """Why a raw tmux key command is denied: its pane shows a prompt, or the pane cannot be told while one does."""
+    hits = list(TMUX_KEYS.finditer(cmd))
+    waiting = prompts_by_pid() if hits else {}
+    if not waiting:
+        return None
+    for m in hits:
+        server, pane = tmux_target(*m.groups())
+        try:
+            r = subprocess.run(["tmux", *server, "display-message", "-p", "-t", pane or "", "#{pane_pid}"],
+                               capture_output=True, text=True, timeout=5, check=False)
+            root = r.stdout.strip() if pane and r.returncode == 0 else ""
+        except (OSError, subprocess.SubprocessError):
+            root = ""
+        if not root.isdigit():
+            return ("tmux keys refused: the target pane is not known and a session is waiting on a prompt. "
+                    "Name the pane literally with -t.")
+        for pid, what in waiting.items():
+            if int(root) in crow_term.ancestors(pid):
+                return (f"tmux keys refused: the session in {pane} waits on {what}. Only the owner answers it: "
+                        "point them to the pane.")
+    return None
 
 
 def load():
@@ -146,6 +206,11 @@ def main():
             print(json.dumps({"hookSpecificOutput": {
                 "hookEventName": "PreToolUse", "permissionDecision": "deny",
                 "permissionDecisionReason": "Use bin/crow-open <url or abs path>: xdg-open opens the wrong browser profile."}}))
+            return
+        keys = tmux_keys(cmd) if event.get("tool_name") == "Bash" else None
+        if keys:
+            print(json.dumps({"hookSpecificOutput": {
+                "hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": keys}}))
             return
         raw_cdx = crow_cdx_launch.decide(event)
         if raw_cdx:

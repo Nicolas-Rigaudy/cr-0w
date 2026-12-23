@@ -12,6 +12,7 @@ import pytest
 from conftest import BIN, run
 
 sys.path.insert(0, str(BIN))
+import crow_lib
 import crow_term as ct
 
 LS = [{"tabs": [{"windows": [
@@ -507,3 +508,59 @@ def test_status_reports_the_channel(tmp_path, monkeypatch):
     assert code == 1 and "cdx set main --remote-control on" in msg
     monkeypatch.setattr(cf.crow_lib, "proc_env", lambda pid, proc="/proc": {})
     assert cf.status(42)[0] == 1
+
+
+# item_489 AC5: an agent's keys never reach a session showing a prompt; the owner's still do.
+def waiting_session(tmp_path, monkeypatch, status="waiting"):
+    monkeypatch.setattr(crow_lib, "session_meta", lambda pid, proc="/proc": {
+        "status": status, "waitingFor": "permission prompt", "sessionId": "s"})
+    monkeypatch.setenv("CROW_HOME", str(tmp_path))
+    for k in ("CLAUDECODE", "CDX_AGENT_PID"):
+        monkeypatch.delenv(k, raising=False)
+
+
+def load_bin(name):
+    from importlib.machinery import SourceFileLoader
+    from importlib.util import module_from_spec, spec_from_loader
+    loader = SourceFileLoader(name.replace("-", "_") + "_489", str(BIN / name))
+    mod = module_from_spec(spec_from_loader(loader.name, loader))
+    loader.exec_module(mod)
+    return mod
+
+
+def test_agent_keys_are_refused_on_a_prompt(tmp_path, monkeypatch, capsys):
+    focus, screen, sent = load_bin("crow-focus"), load_bin("crow-screen"), []
+    waiting_session(tmp_path, monkeypatch)
+    monkeypatch.setattr(ct, "send_escape", lambda pid, backend=None: sent.append(pid) or True)
+    monkeypatch.setattr(ct, "tmux_locate", lambda pid: "%1")
+    monkeypatch.setattr(screen.subprocess, "run", lambda c, **_: sent.append(c))
+    keys = ["keys", "--pid", "42", "--keys", '[{"key": "Escape"}]']
+    monkeypatch.setenv("CLAUDECODE", "1")
+    assert focus.interrupt(42, "tmux", False)[0] == 1
+    assert screen.main(keys) == 1 and "only the owner answers it" in capsys.readouterr().out
+    assert sent == []
+    monkeypatch.delenv("CLAUDECODE")  # core and the owner's terminal
+    assert focus.interrupt(42, "tmux", False)[0] == 0 and screen.main(keys) == 0
+    assert sent == [42, ["tmux", "send-keys", "-t", "%1", "Escape"]]
+    waiting_session(tmp_path, monkeypatch, status="busy")
+    monkeypatch.setenv("CLAUDECODE", "1")
+    assert focus.interrupt(42, "tmux", False)[0] == 0
+
+
+def test_the_hub_guard_denies_raw_tmux_keys_to_a_prompt(monkeypatch):
+    guard = load_bin("crow-hub-guard")
+    panes = {"work": "100", "%7": "200"}
+
+    def tmux(cmd, **_):
+        pid = panes.get(cmd[cmd.index("-t") + 1])
+        return subprocess.CompletedProcess(cmd, 0 if pid else 1, f"{pid}\n" if pid else "", "")
+    monkeypatch.setattr(guard.subprocess, "run", tmux)
+    monkeypatch.setattr(guard, "prompts_by_pid", lambda: {101: "a Bash permission"})
+    monkeypatch.setattr(guard.crow_term, "ancestors", lambda pid: [pid, 100, 1])
+    assert "a Bash permission" in guard.tmux_keys("tmux send-keys -t work Escape")
+    assert "a Bash permission" in guard.tmux_keys("sleep 1; tmux -L main send-keys -l -t work hi")
+    assert guard.tmux_keys("tmux send-keys -t %7 Escape") is None
+    assert "not known" in guard.tmux_keys('tmux send-keys -t "$p" Escape')
+    assert guard.tmux_keys("tmux ls") is None
+    monkeypatch.setattr(guard, "prompts_by_pid", dict)
+    assert guard.tmux_keys("tmux send-keys -t work Escape") is None

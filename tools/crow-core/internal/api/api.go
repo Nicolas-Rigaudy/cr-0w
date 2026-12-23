@@ -69,6 +69,9 @@ type Options struct {
 	// SessionFile is the account and conversation id Claude itself records for a live pid: a chat
 	// opens on it whatever the state of the dispatch view. Nil reads the view only.
 	SessionFile func(pid string) (account, conversation string, ok bool)
+	// Alive says whether a pid still runs: the work feed files a session whose process is gone as
+	// done without waiting for the next scan (item_489). Nil trusts the scan.
+	Alive func(pid int) bool
 	// OwnerTouch hears every non-GET /api call from Nest (the TCP listener): the owner is active (item_412).
 	OwnerTouch func(time.Time)
 	// SupervisorFailure is why the supervisor session is down, empty when it runs

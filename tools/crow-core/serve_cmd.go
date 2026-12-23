@@ -117,6 +117,7 @@ func serve(env mission.Env, cfg config.Config, stdout io.Writer) error {
 		StateDir:   stateDir,
 		Rituals:    config.NotePath(cfg, "rituals"),
 		Logf:       log.Printf,
+		Alive:      api.PidAlive,
 		SessionFile: func(pid string) (string, string, bool) {
 			return sessionFile(cdxProfiles(os.Getenv), "/proc", pid)
 		},

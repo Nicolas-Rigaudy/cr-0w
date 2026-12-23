@@ -33,8 +33,9 @@ func newClosedSessions(stateDir string) *closedSessions {
 
 // track compares the live sessions of items with the last read, records the ones that left
 // as closed, and returns items with the closed sessions still within work.DoneFor added.
-// scanned is false when the dispatch scan is missing: nothing is closed on a gap.
-func (c *closedSessions) track(items []contract.WorkItem, now time.Time, scanned bool) []contract.WorkItem {
+// scanned is false when the dispatch scan is missing: nothing is closed on a gap, except the
+// sessions in dead, whose process is known to be gone.
+func (c *closedSessions) track(items []contract.WorkItem, now time.Time, scanned bool, dead map[string]bool) []contract.WorkItem {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.load()
@@ -45,10 +46,11 @@ func (c *closedSessions) track(items []contract.WorkItem, now time.Time, scanned
 		}
 	}
 	changed := false
-	if scanned {
+	if scanned || len(dead) > 0 {
 		stamp := now.UTC().Format(time.RFC3339)
 		for id, it := range c.seen {
-			if _, live := cur[id]; !live {
+			if _, live := cur[id]; !live && (scanned || dead[id]) {
+				delete(c.seen, id)
 				it.State, it.Why, it.Since, it.WaitS = "done", "closed", stamp, nil
 				it.Live = false
 				c.gone = append(slices.DeleteFunc(c.gone, func(g contract.WorkItem) bool { return g.ID == id }), it)
@@ -59,7 +61,9 @@ func (c *closedSessions) track(items []contract.WorkItem, now time.Time, scanned
 		n := len(c.gone)
 		c.gone = slices.DeleteFunc(c.gone, func(g contract.WorkItem) bool { _, live := cur[g.ID]; return live })
 		changed = changed || len(c.gone) != n
-		c.seen = cur
+		if scanned {
+			c.seen = cur
+		}
 	}
 	n := len(c.gone)
 	c.gone = slices.DeleteFunc(c.gone, func(g contract.WorkItem) bool {

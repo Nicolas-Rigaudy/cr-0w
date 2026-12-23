@@ -25,6 +25,7 @@ print backend) or when the session waits on a permission or question dialog (the
 --file PATH (repeatable) attaches a file; it needs the channel and `cdx config send-uploads DIR`.
 --status says whether the session can receive through the channel (exit 0) or only by keystrokes (1).
 --interrupt presses Escape in the window holding PID (pauses the agent's turn; the session stays open).
+Called by an agent, it is refused while the session shows a permission or question dialog (Escape would deny it).
 --stop sends SIGTERM to PID, only when PID runs the claude CLI; the session can be resumed later.
 --attach opens a kitty window attached to the tmux session holding PID (a headless Nest session);
 closing the window leaves the session running. A PID already in a kitty window is focused instead.
@@ -42,6 +43,8 @@ import crow_term  # noqa: E402
 
 def interrupt(pid, backend, dry):
     """(exit code, message): 0 done, 1 refused."""
+    if why := crow_lib.keys_refusal(pid):
+        return 1, f"not paused: {why}"
     if dry:
         return 0, f"press Escape in the {backend} window holding pid {pid}"
     if crow_term.send_escape(pid, backend):

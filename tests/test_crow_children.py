@@ -77,7 +77,7 @@ def test_a_session_follows_its_cdx_launch_record(tmp_path):
     assert got["last_event"].startswith("waiting: permission")
     (proc / "777").rmdir()
     got = cc.refresh(st, proc=str(proc), env=env)["children"][kid["id"]]
-    assert (got["state"], got["live"]) == ("ended", False)
+    assert (got["state"], got["live"]) == ("done", False)
 
 
 def test_finished_children_leave_after_a_week(tmp_path, cdx):
@@ -226,7 +226,7 @@ def test_a_session_started_from_core_takes_child_send_then_ends(tmp_path, monkey
     assert calls == [(["cdx", "send", "acct", "--pid", "777", "--from", "butler", "-", "--json"], "status?")]
     (proc / "777").rmdir()
     got = cc.refresh(st, proc=str(proc), env=env)["children"][kid["id"]]
-    assert (got["state"], got["live"]) == ("ended", False)
+    assert (got["state"], got["live"]) == ("done", False)
 
 
 def test_cli_send_refuses_an_unknown_child(hub):
@@ -431,3 +431,59 @@ def test_a_backed_off_state_that_holds_is_still_announced(session):
     session.age("waiting:permission_prompt", minutes=11)
     session.cdx("waiting", "permission_prompt")
     assert len(session.events()) == 2
+
+
+# item_489: relaunch chain, live copies of one subject.
+def fake_session(proc, home, pid, launch, account, sid, **env):
+    (proc / str(pid)).mkdir(parents=True)
+    (proc / str(launch)).mkdir(exist_ok=True)
+    kv = {"HOME": str(home), "CDX_SESSION_NAME": account, "CDX_AGENT_PID": str(launch), **env}
+    (proc / str(pid) / "environ").write_bytes("".join(f"{k}={v}\0" for k, v in kv.items()).encode())
+    (proc / str(pid) / "cmdline").write_bytes(b"claude\0")
+    (home / ".claude/sessions").mkdir(parents=True, exist_ok=True)
+    (home / ".claude/sessions" / f"{pid}.json").write_text(json.dumps({"sessionId": sid}))
+
+
+def test_the_refusal_names_the_end_of_the_relaunch_chain(tmp_path):
+    st, proc = tmp_path / "state", tmp_path / "proc"
+    cc.take_over("a", "main", "spare", 5, "b", state=st)
+    assert "newest copy is b on spare" in cc.relaunch_refusal("a", "main", st, str(proc))
+    assert cc.relaunch_refusal("b", "spare", st, str(proc)) is None
+    cc.take_over("b", "spare", "main", 6, "c", state=st)
+    assert "newest copy is c on main" in cc.relaunch_refusal("a", "main", st, str(proc))
+    assert cc.relaunch_refusal("c", "main", st, str(proc)) is None
+
+
+def test_a_relaunch_is_refused_while_another_pane_holds_the_subject(tmp_path):
+    st, proc, home = tmp_path / "state", tmp_path / "proc", tmp_path / "home"
+    kid = cc.add("session", "demo", "fix it", account="spare", state=st, cwd=str(tmp_path), conversation_id="b", launch_pid=71)
+    fake_session(proc, home, 70, 71, "spare", "b", CROW_CHILD_ID=kid["id"])
+    assert cc.relaunch_refusal("b", "spare", st, str(proc)) is None
+    # a background run it dispatched inherits the child id and is no second pane
+    fake_session(proc, home, 90, 91, "spare", "r", CROW_CHILD_ID=kid["id"])
+    (proc / "90" / "cmdline").write_bytes(b"claude\0-p\0go\0")
+    assert cc.relaunch_refusal("b", "spare", st, str(proc)) is None
+    # the original woke up at its reset
+    fake_session(proc, home, 80, 81, "main", "a", CROW_CHILD_ID=kid["id"])
+    assert "launch pid 81" in cc.relaunch_refusal("b", "spare", st, str(proc))
+
+
+def test_a_relaunch_is_refused_for_the_same_task_in_the_same_tree(tmp_path):
+    st, proc = tmp_path / "state", tmp_path / "proc"
+    (proc / "61").mkdir(parents=True)
+    cc.add("session", "demo", "fix it", account="main", state=st, cwd=str(tmp_path), conversation_id="a", child_id="h-1")
+    cc.add("session", "demo", "fix it", account="spare", state=st, cwd=str(tmp_path), conversation_id="b", child_id="h-2", launch_pid=61)
+    why = cc.relaunch_refusal("a", "main", st, str(proc))
+    assert "h-2" in why and "conversation b on spare" in why
+    (proc / "61").rmdir()
+    assert cc.relaunch_refusal("a", "main", st, str(proc)) is None
+
+
+def test_a_child_never_goes_back_to_a_retired_launch(tmp_path):
+    st, proc, home = tmp_path / "state", tmp_path / "proc", tmp_path / "home"
+    kid = cc.add("session", "demo", "fix it", account="main", state=st, launch_pid=81)
+    cc.take_over("a", "main", "spare", 71, "b", kid["id"], state=st)
+    with cc._locked(st) as doc:  # a limit resume forgets the launch
+        doc["children"][kid["id"]].pop("launch_pid")
+    fake_session(proc, home, 80, 81, "main", "a", CROW_CHILD_ID=kid["id"])
+    assert "launch_pid" not in cc.refresh(st, proc=str(proc))["children"][kid["id"]]

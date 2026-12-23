@@ -9,6 +9,7 @@ Finds the tmux pane running PID or an ancestor, else its kitty window. Each call
 line. Exit 0 done, 1 refused (no pane or window holds PID, bad keys or size), 2 error (tmux or
 kitty failed). Keys are tmux key names from crow_term.KEYS or literal text; nothing else is sent.
 A kitty window keeps its own size: resize answers ok and changes nothing.
+keys called by an agent are refused (exit 1) while the session shows a permission or question dialog.
 """
 import json
 import os
@@ -16,6 +17,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import crow_lib  # noqa: E402
 import crow_term  # noqa: E402
 
 
@@ -34,6 +36,8 @@ def main(argv):
         pid = int(opts.get("pid", ""))
     except ValueError:
         return out(False, 2, message="--pid is required")
+    if verb == "keys" and (why := crow_lib.keys_refusal(pid)):
+        return out(False, 1, message=why)
     pane = crow_term.tmux_locate(pid)
     win = None if pane else crow_term.kitty_locate(pid)
     if not pane and not win:

@@ -36,7 +36,7 @@ message. They can continue on another allowed account through a cdx handoff.
   (`use` accounts first, then `ask-first`). `never` accounts are not shown and are always refused.
 
 ## Relaunch
-0. List live panes for the project first (`crow children`, `tmux ls`). If an older or newer copy of the same subject is live, do not relaunch: keep the newest copy and close the others. After a relaunch, Escape the source pane's "continuing automatically" banner and close it, so it cannot wake at the reset with stale context.
+0. List live panes for the project first (`crow children`, `tmux ls`). If an older or newer copy of the same subject is live, do not relaunch: keep the newest copy and close the others. The relaunch then retires its source by itself (see below).
 1. `crow runs relaunch <id> <account> --dry-run`: runs only the read-only cdx checks
    (`can-resume`, `status`) and prints the exact handoff. Nothing is prepared or launched.
 2. `crow runs relaunch <id> <account>`: asks first. A `use` account takes `y` (or `--yes`); an `ask-first`
@@ -51,6 +51,18 @@ message. They can continue on another allowed account through a cdx handoff.
    workspace. `--here` runs it in the current terminal instead.
    Never call `cdx handoff` without `--source-conversation`: cdx then offers its own candidates, which
    once included an automatic retro instead of the real session.
+
+## After a relaunch: one live copy
+- Once the new session is up, `crow-relaunch` sends Escape to the source pane when it shows the "continuing
+  automatically" banner, then ends that session. A handoff that never comes up leaves the source as it was.
+  `--dry-run` prints the plan on its `retire` line. A source that does not close is reported in the hub feed: close it by hand.
+- The child registry (`<state>/children.json`) records the source under `superseded` with its newest copy, and the child
+  keeps its `h-` id on the new account.
+- `crow runs relaunch` refuses a superseded conversation, and one whose child or task and workspace is live in another
+  pane. The refusal names the copy to use. `crow rescue` lists those as `left alone`.
+- An agent's keys (`crow-focus` interrupt, `crow-screen keys`, raw `tmux send-keys` from the hub) are refused on a pane
+  that shows a question or a permission ask: the owner answers it. The owner's own keys from Nest or a terminal pass.
+  Raw `kitten @ send-key` is not covered.
 
 ## Gotchas
 - A session that changed directory (worktrees, subfolders) can be handed off since cdx 0.22: the relaunch

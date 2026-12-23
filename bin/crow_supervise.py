@@ -704,7 +704,7 @@ def done(child_id, state=None, home=None, run=subprocess.run, threads=None, proc
         if e:
             pid = e.get("launch_pid")
             if not pid and e.get("kind") == "session":
-                pid = cc.find_launch(child_id, proc)  # as _refresh_session finds a launch not seen yet
+                pid = cc.find_launch(child_id, proc, e.get("retired_pids") or ())  # as _refresh_session finds a launch not seen yet
                 if pid:
                     e["launch_pid"] = pid
             if e.get("kind") == "session" and pid and os.path.isdir(os.path.join(proc, str(pid))):

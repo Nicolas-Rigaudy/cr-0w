@@ -16,21 +16,29 @@ full id of any top-level transcript. The relaunch refuses when:
   - none of the workspaces the transcript worked in still exists;
   - `cdx can-resume <source> --conversation <id>` does not find it (conversation_not_found),
     `cdx can-resume <target>` says no, or `cdx status` shows the target blocked.
+  - the conversation was already relaunched (the refusal names the newest copy), or another live pane
+    holds the same child or the same task and workspace (item_489).
 Then it asks: a `use` account takes y (or --yes); an `ask-first` account needs a typed "yes"
 on a terminal every time, --yes does not count. --picked is that yes from an interactive picker
 (crow-deck's Relaunch table): the owner chose this account for this session, so it counts for
 both policies. --dry-run runs only the read-only checks
 (can-resume, status) and prints the handoff it would run; nothing is launched or prepared.
 
+Once the new session is up, the source is retired (item_489): the registry records the new
+conversation on it (crow_children `superseded`), the child keeps its id on the new launch, Escape
+cancels "continue automatically" when the source pane shows the limit banner, and the source
+session gets SIGTERM. A handoff that never comes up leaves the source as it was.
+
 The handoff is `cdx handoff <source> <target> --source-conversation <id>`, run from the
 session's workspace in a new terminal window (crow_term backend: kitty, tmux, or the command
 printed to run by hand; detached, real HOME, no inherited Claude/cdx variables); --here runs it
 in the current terminal instead. Accounts with memory mode session get local/memory linked for the run.
 """
-import json, os, re, subprocess, sys
+import json, os, re, signal, subprocess, sys, threading, time
 from datetime import datetime, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import crow_children as cc  # noqa: E402
 import crow_lib  # noqa: E402
 import crow_term  # noqa: E402
 
@@ -215,6 +223,9 @@ def relaunch(argv):
         die(f"the transcript sits in '{source}', an account crow never uses")
     if source == target:
         die(f"the session already belongs to '{target}'; pick another account")
+    refusal = cc.relaunch_refusal(cid, source)
+    if refusal:
+        die(refusal)
     ws = workspace(path, cid)
 
     src = cdx_json("can-resume", source, "--conversation", cid)
@@ -233,6 +244,9 @@ def relaunch(argv):
     print(f"session   {cid}\n  from    {source}  ({path})\n  to      {target}  (policy {tpol})\n"
           f"  in      {ws}\n  run     {' '.join(cmd)}")
     if "--dry-run" in flags:
+        pid, _ = cc.live_session(cid, source)
+        if pid:
+            print(f"  retire  {plan_text(pid)}, once the new session is up")
         print("dry run: checks passed, nothing launched")
         return 0
     if not confirm(tpol, "--yes" in flags, "--picked" in flags):
@@ -240,16 +254,117 @@ def relaunch(argv):
 
     record(cid, source, target, ws)
     if "--here" in flags:
-        return run_handoff(cmd, ws, target, accts[target].get("memory") == "session")
+        return run_handoff(cmd, ws, target, accts[target].get("memory") == "session", cid, source)
     return open_window(cid, source, target, ws)
 
 
-def run_handoff(cmd, ws, target, session_memory):
+# ---------- retire the source (item_489) ----------
+
+# Claude Code's limit banner and menu: "Continuing automatically at ...", "Wait here, then continue automatically".
+BANNER = re.compile(r"continu(?:e|ing) automatically|continuing shortly", re.I)
+BANNER_LINES = 20  # only the bottom of the screen: the conversation above may quote the banner
+UP_WAIT = float(os.environ.get("CROW_RELAUNCH_UP_WAIT", "300"))  # seconds the new session gets to come up
+NAME_WAIT = float(os.environ.get("CROW_RELAUNCH_NAME_WAIT", "30"))  # a Codex session never names its conversation
+POLL = float(os.environ.get("CROW_RELAUNCH_POLL", "2"))
+END_WAIT = 10
+
+
+def shows_banner(pid):
+    """True when the window holding pid shows the automatic-continue banner at its bottom."""
+    try:
+        pane = crow_term.tmux_locate(pid)
+        win = None if pane else crow_term.kitty_locate(pid)
+        scr = crow_term.screen_of(pane) if pane else crow_term.kitty_screen_of(*win) if win else None
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return False
+    lines = [re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", ln).strip() for ln in (scr or {}).get("lines", [])]
+    return bool(BANNER.search("\n".join([ln for ln in lines if ln][-BANNER_LINES:])))
+
+
+def retire_plan(pid):
+    """The steps that retire the source session pid. Escape never goes to an open prompt: it would answer it."""
+    escape = not crow_lib.prompt_state(pid) and shows_banner(pid)
+    return [*(["escape"] if escape else []), "terminate"]
+
+
+def plan_text(pid):
+    says = {"escape": "Escape its automatic continue", "terminate": f"end source session pid {pid}"}
+    return ", ".join(says[s] for s in retire_plan(pid))
+
+
+def proc_start(pid):
+    """Start time of a running pid (a reused pid has another one), None when gone or a zombie."""
+    try:
+        with open(f"/proc/{pid}/stat") as fh:
+            f = fh.read().rsplit(")", 1)[1].split()
+        return None if f[0] == "Z" else f[19]
+    except (OSError, IndexError):
+        return None
+
+
+def retire(pid):
+    """Cancel the source's automatic continue and end it. True once the process is gone."""
+    started = proc_start(pid)
+    for step in retire_plan(pid):
+        if step == "escape":
+            crow_term.send_escape(pid)
+            time.sleep(0.5)
+        elif started and proc_start(pid) == started and crow_term.is_claude(pid):
+            try:
+                os.kill(pid, signal.SIGTERM)
+            except ProcessLookupError:
+                return True
+            except OSError:
+                return False
+    end = time.monotonic() + END_WAIT
+    while started and proc_start(pid) == started:
+        if time.monotonic() >= end:
+            return False
+        time.sleep(0.2)
+    return True
+
+
+def replace_source(cid, source, target, ws, child, stop):
+    """Wait for the new session, then record it and retire the source. Runs beside the handoff."""
+    key, end, unnamed_at = cc.source_key(cid, source), time.monotonic() + UP_WAIT, None
+    while not stop.is_set() and time.monotonic() < end:
+        up = cc.find_launches(key, var=cc.RELAUNCH_VAR)
+        if up:
+            new = (crow_lib.launch_session(up[0])[1] or {}).get("sessionId")
+            unnamed_at = unnamed_at or time.monotonic() + NAME_WAIT
+            if new or time.monotonic() >= unnamed_at:
+                pid, launch = cc.live_session(cid, source)
+                cc.take_over(cid, source, target, up[0], new, child, ws, launch)
+                if pid and not retire(pid):
+                    warn_owner(cid, f"the relaunched session on {source} (pid {pid}) did not close: close it by hand, "
+                                f"{target} has the newest copy")
+                return
+        stop.wait(POLL)
+
+
+def warn_owner(cid, text):
+    """One line for the hub feed (child-events.jsonl): this pane shows the session, not our output."""
+    cc.emit_event({"id": f"relaunch-{cid[:8]}", "state": "failed", "task": "retire the relaunched session"}, what=text)
+
+
+def run_handoff(cmd, ws, target, session_memory, cid, source):
+    _, launch = cc.live_session(cid, source)
+    kid = cc.child_of(cid, source, launch)
+    # The caller's own child id and launch pid are not the new session's.
+    env = {k: v for k, v in os.environ.items() if k not in ("CROW_CHILD_ID", "CDX_AGENT_PID")}
+    env.update({"CROW_ACCOUNT": target, cc.RELAUNCH_VAR: cc.source_key(cid, source)})
+    if kid:
+        env["CROW_CHILD_ID"] = kid["id"]
     if session_memory:
         helper("crow-memory", "link", target)
+    stop = threading.Event()
+    watch = threading.Thread(target=replace_source, args=(cid, source, target, ws, kid and kid["id"], stop), daemon=True)
+    watch.start()
     try:
-        return subprocess.run(cmd, cwd=ws, env={**os.environ, "CROW_ACCOUNT": target}).returncode
+        return subprocess.run(cmd, cwd=ws, env=env).returncode
     finally:
+        stop.set()
+        watch.join(END_WAIT + 5)
         if session_memory:
             helper("crow-memory", "unlink", target)
             helper("crow-memory", "commit")
@@ -273,7 +388,7 @@ def run_in_window(argv):
         die("_run is internal: <id> <source> <target> <workspace>")
     cid, source, target, ws = argv
     rc = run_handoff(["cdx", "handoff", source, target, "--source-conversation", cid], ws, target,
-                     accounts().get(target, {}).get("memory") == "session")
+                     accounts().get(target, {}).get("memory") == "session", cid, source)
     if rc:
         input(f"handoff exited {rc}; press Enter to close ")
     return rc
@@ -395,7 +510,13 @@ def rescue(argv):
         die("usage: crow-relaunch rescue <account> [--to <target>] [--dry-run]")
     source = args[0]
     accts = accounts()
-    items = stranded(source, datetime.now().astimezone())
+    items = []
+    for o in stranded(source, datetime.now().astimezone()):
+        refusal = cc.relaunch_refusal(o["id"], source)
+        if refusal:
+            print(f"  {o['id'][:8]}  left alone: {refusal}")
+        else:
+            items.append(o)
     scope = scope_of(items)
     st = account_status(source, scope) if scope else account_status(source)  # ranks in accounts.yaml route the pick by the sessions' scope
     target = to or st["auto_target"] or st["recommended"]
@@ -415,7 +536,7 @@ def rescue(argv):
     for o in items:
         print(f"  {o['id'][:8]}  {o['why']:<28} {o['cwd']}\n            {o['prompt']}")
     if any(o.get("pid") for o in items):
-        print("Open sessions keep running on the old account: close their windows after the new ones open.")
+        print("Open sessions on the old account are closed once their new copy is up.")
     if "--dry-run" in flags:
         print("dry run: nothing launched")
         return 0

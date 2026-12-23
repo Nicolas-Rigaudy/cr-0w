@@ -8,7 +8,7 @@ the account, its state and last event. Butler, a supervisor and Nest read the sa
 States come from what cdx already records:
 - run: `cdx runs --json` (running, then done / failed / stopped once ended);
 - session: the cdx agent record of its launch (item_335), found through the
-  CROW_CHILD_ID the hand-off sets in the session's environment; `ended` once the
+  CROW_CHILD_ID the hand-off sets in the session's environment; `done` once the
   launch process is gone.
 Finished children stay listed for KEEP_DAYS, then leave the file.
 
@@ -16,6 +16,10 @@ Launch admission (item_413): no session opens in a tree a live child holds, or o
 its 5h window. Runs have their own limits (crow_limits.py, item_526). A refused launch goes to the queue (crow_queue.py); the crow-core
 tick drains it (`crow-children drain`). Every instruction to a child updates its last_event
 (`crow-children event`).
+
+Relaunch (item_489): the file also holds `superseded`, one record per conversation moved to another
+account, keyed `<conversation>@<source account>` with `superseded_by` (the new conversation). A child
+keeps its id across a relaunch: take_over() points its entry at the new launch.
 """
 import contextlib
 import fcntl
@@ -36,6 +40,7 @@ import crow_term
 
 SCHEMA = 1
 KEEP_DAYS = 7
+SUPERSEDED_DAYS = 30
 KINDS = ("session", "run")
 RUN_ENDS = ("done", "failed", "stopped")
 
@@ -171,24 +176,35 @@ def _environ(pid, proc):
     return dict(kv.split("=", 1) for kv in raw.decode(errors="replace").split("\0") if "=" in kv)
 
 
-def find_launch(child_id, proc="/proc"):
-    """The cdx launch pid (CDX_AGENT_PID) of the live session carrying CROW_CHILD_ID=child_id, or None."""
+def find_launches(child_id, proc="/proc", var="CROW_CHILD_ID"):
+    """The live cdx launch pids (CDX_AGENT_PID) whose sessions carry var=child_id, in /proc order."""
     try:
         pids = [d for d in os.listdir(proc) if d.isdigit()]
     except OSError:
-        return None
-    needle = f"CROW_CHILD_ID={child_id}\0".encode()
+        return []
+    out = []
+    needle = f"\0{var}={child_id}\0".encode()
     for d in pids:
         try:
             with open(os.path.join(proc, d, "environ"), "rb") as fh:
-                raw = fh.read() + b"\0"
+                raw = b"\0" + fh.read() + b"\0"
         except OSError:
             continue
         if needle in raw:
             env = _environ(d, proc) or {}
-            if env.get("CDX_AGENT_PID", "").isdigit():
-                return int(env["CDX_AGENT_PID"])
-    return None
+            pid = env.get("CDX_AGENT_PID", "")
+            if pid.isdigit() and int(pid) not in out and _alive(pid, proc):
+                out.append(int(pid))
+    return out
+
+
+def find_launch(child_id, proc="/proc", skip=()):
+    """The first live launch pid carrying CROW_CHILD_ID=child_id, or None. skip: launches a relaunch replaced."""
+    return next((p for p in find_launches(child_id, proc) if p not in skip), None)
+
+
+def _alive(pid, proc="/proc"):
+    return bool(pid) and os.path.isdir(os.path.join(proc, str(pid)))
 
 
 SESSION_STATES = {"working": "working", "waiting": "waiting", "done": "idle", "failed": "failed", "limit": "limit"}
@@ -196,7 +212,7 @@ SESSION_STATES = {"working": "working", "waiting": "waiting", "done": "idle", "f
 
 def _refresh_session(entry, proc, env):
     if not entry.get("launch_pid"):
-        pid = find_launch(entry["id"], proc)
+        pid = find_launch(entry["id"], proc, entry.get("retired_pids") or ())
         if not pid:
             created = _parse(entry.get("created_at"))
             # a hand-off whose session never showed up in a day has ended
@@ -212,7 +228,7 @@ def _refresh_session(entry, proc, env):
             entry.pop("launch_pid", None)
             entry.update(last_event=f"limit: ended, resumes after the reset ({now_iso()})", updated_at=now_iso())
             return False
-        return _set(entry, "ended", f"ended {now_iso()}", live=False)
+        return _set(entry, "done", f"session closed {now_iso()}", live=False)
     if not entry.get("conversation_id"):
         _, meta = crow_lib.launch_session(pid, proc)
         if meta and meta.get("sessionId"):
@@ -358,8 +374,116 @@ def refresh(state=None, proc="/proc", env=None):
                 notify(c, _refresh_session(c, proc, env), state, proc, tmux=tmux)
         for cid in [k for k, c in kids.items() if not c.get("live") and (_parse(c.get("updated_at")) or cutoff) < cutoff]:
             del kids[cid]
+        old = datetime.now(UTC) - timedelta(days=SUPERSEDED_DAYS)
+        for k in [k for k, r in (doc.get("superseded") or {}).items() if (_parse(r.get("at")) or old) <= old]:
+            del doc["superseded"][k]
         out = json.loads(json.dumps(doc))
     return out
+
+
+# -- relaunch (item_489) ---------------------------------------------------------------------------
+
+RELAUNCH_VAR = "CROW_RELAUNCH_OF"  # set in a relaunched pane: the source conversation, as <id>@<account>
+
+
+def source_key(cid, account):
+    return f"{cid}@{account}"
+
+
+def live_session(cid, account, proc="/proc"):
+    """(claude pid, launch pid or None) of the live session holding conversation cid on account, or (None, None)."""
+    try:
+        pids = [int(d) for d in os.listdir(proc) if d.isdigit()]
+    except OSError:
+        return None, None
+    for pid in pids:
+        env = _environ(pid, proc)
+        if not env or env.get("CDX_SESSION_NAME") != account:
+            continue
+        meta = crow_lib.session_meta(pid, proc)
+        if meta and meta.get("sessionId") == cid:
+            launch = env.get("CDX_AGENT_PID", "")
+            return pid, int(launch) if launch.isdigit() else None
+    return None, None
+
+
+def _headless(launch_pid, proc="/proc"):
+    """True when the launch is a background run: it inherits the child id of the session that dispatched it."""
+    pid, _ = crow_lib.launch_session(launch_pid, proc)
+    try:
+        with open(os.path.join(proc, str(pid), "cmdline"), "rb") as fh:
+            argv = fh.read().split(b"\0")
+    except OSError:
+        return False
+    return b"-p" in argv or b"--print" in argv
+
+
+def child_of(cid, account, launch_pid=None, state=None):
+    """The session child holding conversation cid on account (or running in launch_pid), else None."""
+    for c in read(state)["children"].values():
+        if c.get("kind") == "session" and c.get("account") == account and (
+                c.get("conversation_id") == cid or (launch_pid and c.get("launch_pid") == launch_pid)):
+            return c
+    return None
+
+
+def newest_copy(cid, account, state=None):
+    """The last record of the relaunch chain from conversation cid on account, or None when it was never moved."""
+    recs, rec, seen = read(state).get("superseded") or {}, None, set()
+    key = source_key(cid, account)
+    while key in recs and key not in seen:
+        seen.add(key)
+        rec = recs[key]
+        key = source_key(rec.get("superseded_by"), rec.get("target"))
+    return rec
+
+
+def relaunch_refusal(cid, account, state=None, proc="/proc"):
+    """Why conversation cid on account must not be relaunched, naming the copy to use, or None."""
+    rec = newest_copy(cid, account, state)
+    if rec:
+        return (f"conversation {cid} on {account} was already relaunched: the newest copy is "
+                f"{rec.get('superseded_by') or 'unnamed'} on {rec.get('target')} (launch pid {rec.get('launch_pid')})")
+    up = find_launches(source_key(cid, account), proc, RELAUNCH_VAR)
+    if up:
+        return f"a relaunch of {cid} is already open (launch pid {up[0]})"
+    _, own = live_session(cid, account, proc)
+    kid = child_of(cid, account, own, state)
+    if not kid:
+        return None
+    own = own or (kid.get("launch_pid") if kid.get("conversation_id") == cid else None)
+    other = next((p for p in find_launches(kid["id"], proc) if p != own and not _headless(p, proc)), None)
+    if other:
+        return f"another live pane holds child {kid['id']} (launch pid {other}): keep the newest copy and close the other"
+    for c in read(state)["children"].values():
+        if (c["id"] != kid["id"] and c.get("kind") == "session" and c.get("live") and _alive(c.get("launch_pid"), proc)
+                and c.get("task") and c.get("task") == kid.get("task") and c.get("cwd") and kid.get("cwd")
+                and os.path.realpath(c["cwd"]) == os.path.realpath(kid["cwd"])):
+            return (f"child {c['id']} already works on the same task in {c['cwd']} "
+                    f"(conversation {c.get('conversation_id') or 'unnamed'} on {c.get('account')})")
+    return None
+
+
+def take_over(cid, source, target, launch_pid, new_cid=None, child_id=None, cwd=None, source_pid=None, state=None):
+    """Record that new_cid on target replaced cid on source. The child keeps its id and follows the new launch.
+    source_pid: the launch pid of the source, never picked up again for this child."""
+    ts = now_iso()
+    with _locked(state) as doc:
+        doc.setdefault("superseded", {})[source_key(cid, source)] = {
+            "conversation_id": cid, "source": source, "superseded_by": new_cid, "target": target,
+            "launch_pid": launch_pid, "at": ts, **({"child": child_id} if child_id else {})}
+        e = doc["children"].get(child_id) if child_id else None
+        if e:
+            old = {p for p in (e.get("launch_pid"), source_pid) if p and p != launch_pid}
+            e["retired_pids"] = sorted(old | set(e.get("retired_pids") or []))
+            for k in ("conversation_id", "reset_at", "block", "notice", "filed"):
+                e.pop(k, None)
+            e.update(account=target, launch_pid=launch_pid, state="working", live=True, updated_at=ts,
+                     last_event=f"relaunched from {source} to {target} ({ts})")
+            if new_cid:
+                e["conversation_id"] = new_cid
+            if cwd:
+                e["cwd"] = cwd
 
 
 def listing(doc, live_only=True):

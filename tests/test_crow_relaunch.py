@@ -1,11 +1,21 @@
 """crow-relaunch against a fake cdx on PATH: no real handoff is ever started."""
+import importlib.util
 import json
 import os
 import pty
+import shutil
+import signal
+import subprocess
+import sys
+from datetime import UTC, datetime
+from importlib.machinery import SourceFileLoader
 
 import pytest
-from conftest import BIN, run
+from conftest import BIN, PYTHON, run
 from test_crow_sessions import LIMIT, reply, transcript, user
+
+sys.path.insert(0, str(BIN))
+import crow_children as cc
 
 FAKE_CDX = """#!/usr/bin/env python3
 import json, os, sys
@@ -253,3 +263,127 @@ def test_hands_off_a_codex_conversation(hub, cdx, tmp_path):
     assert r.returncode == 0, r.stderr
     (h,) = handoffs(cdx)
     assert h["argv"] == ["handoff", "main", "spare", "--source-conversation", cid] and h["cwd"] == str(ws.resolve())
+
+
+# ---------- item_489: a relaunch retires its source ----------
+
+HANDOFF_UP = """#!/usr/bin/env python3
+import json, os, subprocess, sys, time
+if sys.argv[1] != "handoff":
+    os.execv(os.environ["PLAIN_CDX"], sys.argv)
+home = os.environ["NEW_HOME"]
+os.makedirs(home + "/.claude/sessions", exist_ok=True)
+env = {**os.environ, "HOME": home, "CDX_SESSION_NAME": sys.argv[3], "CDX_AGENT_PID": str(os.getpid())}
+p = subprocess.Popen(["claude", "60"], executable=os.environ["SLEEP"], env=env)
+with open(f"{home}/.claude/sessions/{p.pid}.json", "w") as fh:
+    json.dump({"sessionId": "new-456", "status": "busy"}, fh)
+end = time.time() + 15
+while time.time() < end and os.path.exists(os.environ["HOLD"]):
+    time.sleep(0.05)
+p.kill()
+"""
+
+
+@pytest.fixture
+def source_pane(tmp_path):
+    """A live process that looks like the limit-cut source session of abc-123 on main."""
+    home = tmp_path / "srchome"
+    (home / ".claude/sessions").mkdir(parents=True)
+    launcher = subprocess.Popen(["sleep", "60"])
+    p = subprocess.Popen(["claude", "60"], executable=shutil.which("sleep"),
+                         env={"HOME": str(home), "CDX_SESSION_NAME": "main", "CDX_AGENT_PID": str(launcher.pid)})
+    (home / ".claude/sessions" / f"{p.pid}.json").write_text(json.dumps({"sessionId": "abc-123", "status": "idle"}))
+    yield p, launcher.pid
+    for x in (p, launcher):
+        x.kill()
+        x.wait()
+
+
+def test_a_relaunch_ends_the_source_and_the_child_keeps_its_id(hub, cdx, session, source_pane, tmp_path):
+    src, launch = source_pane
+    st = hub[0] / "local" / "state"
+    kid = cc.add("session", "demo", "ship it", account="main", state=st, cwd=session)
+    with cc._locked(st) as doc:
+        doc["children"][kid["id"]].update(conversation_id="abc-123", launch_pid=launch, state="limit", reset_at=1)
+    up = tmp_path / "upbin"
+    up.mkdir()
+    (up / "cdx").write_text(HANDOFF_UP)
+    (up / "cdx").chmod(0o755)
+    hold = tmp_path / "hold"
+    hold.touch()
+    env = {**os.environ, **cdx[0], "PATH": f"{up}:{cdx[0]['PATH']}", "PLAIN_CDX": str(tmp_path / "fakebin" / "cdx"),
+           "NEW_HOME": str(tmp_path / "newhome"), "SLEEP": shutil.which("sleep"), "HOLD": str(hold),
+           "CROW_RELAUNCH_POLL": "0.1", "CROW_HOME": str(hub[0]), "CDX_PROFILES": str(hub[1]), "CROW_CHILD_ID": "h-caller"}
+    p = subprocess.Popen([PYTHON, str(BIN / "crow-relaunch"), "_run", "abc-123", "main", "spare", session], env=env)
+    try:
+        assert src.wait(timeout=12) == -signal.SIGTERM
+        # AC3: one live row, same id, on the new account and conversation.
+        live = cc.listing(cc.refresh(st))
+        assert [(c["id"], c["account"], c["conversation_id"], c["live"]) for c in live] == [(kid["id"], "spare", "new-456", True)]
+        assert "reset_at" not in live[0] and launch in live[0]["retired_pids"]
+        # the new session carries the child's own id, never the caller's
+        assert cc.find_launches(kid["id"]) == [live[0]["launch_pid"]]
+        assert live[0]["launch_pid"] not in cc.find_launches("h-caller")
+        # AC2: the source is refused with the newest copy's id, before any cdx call.
+        n = len(cdx[1]())
+        r = relaunch(hub, cdx, "abc", "spare", "--yes")
+        assert r.returncode == 1 and "already relaunched" in r.stderr and "new-456 on spare" in r.stderr
+        assert [c for c in cdx[1]()[n:] if c["argv"][0] in ("can-resume", "handoff")] == []
+    finally:
+        hold.unlink()
+        assert p.wait(timeout=20) == 0
+    # AC6: the new session is gone too: done, not live.
+    got = cc.refresh(st)["children"][kid["id"]]
+    assert (got["state"], got["live"]) == ("done", False)
+
+
+def test_a_handoff_that_never_comes_up_leaves_the_source(hub, cdx, session, source_pane):
+    r = relaunch(hub, cdx, "_run", "abc-123", "main", "spare", session, extra={"CROW_RELAUNCH_POLL": "0.1"})
+    assert r.returncode == 0 and source_pane[0].poll() is None
+    assert "superseded" not in cc.read(hub[0] / "local" / "state")
+
+
+def load_relaunch():
+    loader = SourceFileLoader("crow_relaunch_bin", str(BIN / "crow-relaunch"))
+    mod = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+    loader.exec_module(mod)
+    return mod
+
+
+# AC1: Escape cancels the automatic continue when the banner shows, and never lands in an open prompt.
+@pytest.mark.parametrize("screen, prompt, plan", [
+    (["old text", "Usage limit reached", "\x1b[2mContinuing automatically\x1b[0m at 14:41"], None, ["escape", "terminate"]),
+    (["> "], None, ["terminate"]),
+    (["continuing automatically", *["later line"] * 30], None, ["terminate"]),
+    (["Continuing automatically at 14:41"], "a question", ["terminate"]),
+])
+def test_retire_plan(monkeypatch, screen, prompt, plan):
+    m = load_relaunch()
+    monkeypatch.setattr(m.crow_term, "tmux_locate", lambda pid: "%1")
+    monkeypatch.setattr(m.crow_term, "screen_of", lambda pane: {"lines": screen})
+    monkeypatch.setattr(m.crow_lib, "prompt_state", lambda pid: prompt)
+    assert m.retire_plan(42) == plan
+
+
+def test_retire_presses_escape_then_ends_the_session(monkeypatch, source_pane):
+    m, sent = load_relaunch(), []
+    monkeypatch.setattr(m, "shows_banner", lambda pid: True)
+    monkeypatch.setattr(m.crow_term, "send_escape", lambda pid: sent.append((pid, source_pane[0].poll())))
+    assert m.retire(source_pane[0].pid)
+    assert sent == [(source_pane[0].pid, None)] and source_pane[0].wait(timeout=5) == -signal.SIGTERM
+
+
+def test_dry_run_names_the_source_it_would_end(hub, cdx, session, source_pane):
+    r = relaunch(hub, cdx, "abc", "spare", "--dry-run")
+    assert r.returncode == 0 and f"end source session pid {source_pane[0].pid}" in r.stdout, r.stderr
+    assert source_pane[0].poll() is None
+
+
+def test_rescue_leaves_a_superseded_conversation_alone(hub, cdx, tmp_path):
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    transcript(hub, "main", "abc-123", [user("ship it"), {**LIMIT, "timestamp": now}], cwd=str(ws))
+    cc.take_over("abc-123", "main", "spare", 1, "new-456", state=hub[0] / "local" / "state")
+    r = relaunch(hub, cdx, "rescue", "main", "--dry-run")
+    assert "left alone" in r.stdout and "new-456 on spare" in r.stdout and "nothing to rescue" in r.stdout, r.stdout + r.stderr

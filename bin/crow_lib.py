@@ -1575,6 +1575,30 @@ def session_meta(pid, proc="/proc"):
         return None
 
 
+def by_agent(env=None):
+    """True when an agent session runs this script (its shell tool), not the owner's terminal or core."""
+    env = os.environ if env is None else env
+    return bool(env.get("CLAUDECODE") or env.get("CDX_AGENT_PID"))
+
+
+def prompt_state(pid, meta=None, home=None):
+    """What pid's open dialog waits on ("a question", "a Bash permission", ...), else None (item_489)."""
+    meta = session_meta(pid) if meta is None else meta
+    p = pending_prompt(pid, meta, home)
+    if p:
+        return "a question" if p.get("questions") or p.get("tool") == "AskUserQuestion" else f"a {p.get('tool')} permission"
+    waits = str((meta or {}).get("waitingFor") or "")
+    if (meta or {}).get("status") == "waiting" and ("permission" in waits or "input" in waits):
+        return waits  # no recorded prompt (hook not installed): Claude's own status file still tells
+    return None
+
+
+def keys_refusal(pid, env=None, meta=None, home=None):
+    """Why an agent must not press keys in pid's window (item_489), or None. The owner's own keys always pass."""
+    what = prompt_state(pid, meta, home) if by_agent(env) else None
+    return f"the session waits on {what}: only the owner answers it, no key was sent" if what else None
+
+
 def pending_prompt(pid, meta, home=None):
     """The permission prompt pid waits on now (written by `crow-prompt hook`), else None.
 
