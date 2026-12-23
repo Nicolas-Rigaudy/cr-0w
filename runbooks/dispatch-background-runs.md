@@ -132,6 +132,9 @@ When relaunching an interrupted run, add `--resumes <run_id>` so the old run is 
 | day share of the week | 60% over the active days left | auto runs, a warning on a manual Now |
 
 - Without `--account`, a run held by a limit moves to the next account that has room. When none has, it queues.
+- A `fallback: auto` account takes unnamed runs only once every other `use` account is out on quota (90% of the 5h window). Full slots alone queue the run.
+- `max_runs: 0`: on an ask-first account, 0 unless named, then the default. On a `use` account, no background run.
+- A queued launch stays queued when `cdx runs` fails or the dispatch lock is held. A restarted run (`retry`, limit requeue) keeps the budget of its ledger row.
 - `--when now` (manual) starts past the soft limits: warning on stderr, `override` in the ledger row. `--by auto` always waits.
 - `--dry-run` prints the verdict and its reasons on stderr.
 - A mission checks the slots and the refusals only; the tick holds it on `too_many_runs`. `--over-cap` skips the soft limits, after trying the accounts with room; the tick sends it for every mission the owner starts now.

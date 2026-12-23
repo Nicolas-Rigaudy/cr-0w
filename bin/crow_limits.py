@@ -68,11 +68,11 @@ def settings(raw=None):
 
 
 def slots(acct, cfg=DEFAULTS, named=False):
-    """Run slots of an account: its max_runs, else 2, and 0 on an ask-first account nobody named."""
+    """Run slots of an account: its max_runs, else 2. An ask-first account has 0 unless the launch names it: `max_runs: 0`
+    there says the same as leaving it out, and a launch that names it gets the shared default. On a `use` account 0 is 0."""
     if acct.get("policy") == "never" or (acct.get("policy") == "ask-first" and not named):
         return 0
     n = acct.get("max_runs")
-    # `max_runs: 0` on an ask-first account means "only when named", not "never".
     if n is None or (n == 0 and acct.get("policy") == "ask-first"):
         return cfg["max_runs"]
     return n

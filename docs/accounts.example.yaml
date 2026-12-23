@@ -9,6 +9,10 @@
 # min_room: the same floor for every scope (top level = default for all accounts; per account overrides).
 # max_runs: background runs at once on the account (default 2). An ask-first account has no slot unless a launch
 #           names it (--account), and never more than its policy allows: `fallback: auto` gives runs no way around it.
+#           `max_runs: 0` there writes that rule down: 0 unless named, then `limits.max_runs`. On a `use` account 0
+#           means no background run, named or not. To close an account to everyone, use `policy: never`.
+# fallback: auto on a `use` account: it takes an unnamed run only once every other `use` account is out on quota
+#           (blocked, under its floor or past 90% of its 5h window). Full run slots alone make the run wait.
 # max_live: live sessions before a warning (default 2). The session still opens.
 # weekend: weight of a Saturday or Sunday for auto work, 0 to 1 (a weekday is 1). Without it: `limits.weekend` by
 #          scope, then learned from use after two weeks.
@@ -23,6 +27,6 @@ limits: {max_runs: 2, max_live: 2, max_pct: 75, owner_reserve_pct: 25, auto_shar
 accounts:
   - {name: main, policy: use,       memory: permanent, scopes: {work: 1, hub: 1, personal: 2}, scope_min_room: {personal: 40}}
   - {name: home, policy: use,       memory: permanent, scopes: {personal: 1, hub: 1, work: 2}}
-  - {name: shared,   policy: ask-first, memory: session, scopes: {work: 3}}
+  - {name: shared,   policy: ask-first, memory: session, max_runs: 0, scopes: {work: 3}}
   - {name: teammate-a, policy: never, tier: team}
   - {name: teammate-b, policy: never, tier: team}

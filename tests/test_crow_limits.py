@@ -2,11 +2,12 @@
 import json
 import sys
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 
 import pytest
+import yaml
+from conftest import BIN
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "bin"))
+sys.path.insert(0, str(BIN))
 import crow_limits as L
 
 POINTS = {"h5": 0.25, "wk": 2.5}
@@ -78,6 +79,17 @@ def test_an_ask_first_account_runs_only_when_named():
     assert L.slots(shared, named=True) == 2
     assert codes(L.check(shared, by="auto")) == ["ask_first"]
     assert L.check(shared, named=True) == []
+
+
+def test_zero_run_slots_mean_what_the_example_says():
+    """`max_runs: 0`: 0 unless named on the ask-first account of the example, no run at all on a `use` one."""
+    example = yaml.safe_load((BIN.parent / "docs/accounts.example.yaml").read_text())
+    (shared,) = [a for a in example["accounts"] if a["policy"] == "ask-first"]
+    assert shared["max_runs"] == 0
+    cfg = L.settings(example["limits"])
+    assert (L.slots(shared, cfg), L.slots(shared, cfg, named=True)) == (0, cfg["max_runs"])
+    assert L.slots(acct(max_runs=0), cfg, named=True) == 0
+    assert codes(L.check(acct(max_runs=0), named=True)) == ["slots"]
 
 
 def test_pool_counts_every_account_but_ask_first():
