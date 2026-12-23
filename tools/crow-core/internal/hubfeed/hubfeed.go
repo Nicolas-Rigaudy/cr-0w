@@ -643,7 +643,30 @@ func fromRun(ev runEvent) (Event, bool) {
 	}
 	who := strings.TrimPrefix(proj+": "+name, ": ")
 	e := Event{Project: proj, At: ev.TS}
+	class, cause, follow := str(ev.Data, "class"), str(ev.Data, "cause"), ev.Data["follow_up"] == true
+	if class != "" && class != "limit" && ev.Type != "run.signal" { // a failure with its class and path (item_531)
+		e.Kind, e.Key = RunFinished, "run:"+rid+":"+strings.TrimPrefix(ev.Type, "run.")
+		e.Text = fmt.Sprintf("%s failed: %s, %s (run %s, report: crow runs report %s).", who, class, cause, short, short)
+		switch str(ev.Data, "route") {
+		case "code", "inbox": // code reran it or asked the owner: only a cause that came back needs an agent
+			if !follow {
+				return Event{}, false
+			}
+			e.Text += " Code took its path; nothing to repair."
+		default:
+			e.Text += fmt.Sprintf(" Repair it once: crow-supervise repair-run --id %s --text \"<fix or answer>\"."+
+				" A question outside your rules goes to the owner instead (crow ask post --child %s).", short, rid)
+		}
+		if follow {
+			e.Text += " Same cause twice within a week: write one follow-up Logics item for it."
+		}
+		e.Text += " " + Triage
+		return e, true
+	}
 	switch ev.Type {
+	case "run.limit_held":
+		e.Kind, e.Key = Limit, "limit-held:"+rid
+		e.Text = fmt.Sprintf("%s hit a usage limit and was %s (run %s). %s", who, str(ev.Data, "reason"), short, Triage)
 	case "run.done", "run.failed", "run.budget", "run.stopped":
 		st := strings.TrimPrefix(ev.Type, "run.")
 		e.Kind, e.Key = RunFinished, "run:"+rid+":"+st

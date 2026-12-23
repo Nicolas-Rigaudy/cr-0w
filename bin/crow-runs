@@ -503,13 +503,26 @@ def commit_record(ref, top, path):
         print(f"crow: warning: run record of {ref} not committed: {(r.stderr or r.stdout).strip()[:160]}", file=sys.stderr)
 
 
-def record_run(rec, state, ship=None):
+def failure_of(rec, state, commits=()):
+    """Class a failed run and take its path (item_531): {class, cause, route, follow_up} for its event, or {}.
+    commits: the run's own, from run_shipping(), never those of other sessions on main.
+    A warning at most, so a failure here never loses the run's own event."""
+    try:
+        import crow_supervise
+        mine = [x for x in crow_supervise._jsonl(SIGNALS) if x.get("run_id") == rec["run_id"]]
+        return crow_supervise.failure(rec, state, signals=mine, commits=len(commits)) or {}
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError) as e:
+        print(f"crow: warning: failure of {rec.get('run_id', '?')[:8]} not classed: {e}", file=sys.stderr)
+        return {}
+
+
+def record_run(rec, state, ship=None, failure=None):
     """Record a run in its linked Logics doc. A warning at most: it never fails a dispatch or a notify.
     Work repos keep Logics local and git-ignored, so worktrees lack it: record in the main checkout.
     The final record of a personal run is committed on the run's branch (item_509).
     The event is logged for every run, linked or not: the hub feed (crow-core hub-feed) reads it.
-    ship (unshipped()) adds where the commits stand, for the notice."""
-    data = {"label": rec.get("label"), "state": state}
+    ship (unshipped()) adds where the commits stand, for the notice; failure (failure_of()) its class and path."""
+    data = {"label": rec.get("label"), "state": state, **(failure or {})}
     if ship and (ship.get("unpushed") or ship.get("unlanded")):
         data.update({k: ship.get(k) for k in ("branch", "main", "unpushed", "unlanded")})
         data["scope"] = project_scope(rec.get("project"))
@@ -577,12 +590,14 @@ def notify(run_ids, poll=20, max_hours=12):
                 if rec:
                     record_diff_stat(rec)
                     record_end_sha(rec)
-                ship = None
+                commits, ship = [], None
                 if st == "done" and rec.get("cwd"):
-                    ship = run_shipping(rec, done[rid])[1]
-                record_run(rec, st, ship)
+                    commits, ship = run_shipping(rec, done[rid])
+                record_run(rec, st, ship, failure_of(rec, st, commits) if rec else None)
                 receipt_run(rid, rec, done[rid], st)
                 msg = requeue(rec, deadline) if st == "limit" and rec else shipping_note(ship, project_scope(rec.get("project")))
+                if msg.startswith("not requeued"):
+                    log_event(rec, "run.limit_held", {"label": rec.get("label"), "reason": msg})
                 subprocess.run(["notify-send", "-a", "crow", "-u", "normal" if st == "done" else "critical",
                                 f"Run {st}: {rec.get('project', '')}", " ".join(x for x in (rec.get("label", rid[:8]), msg) if x)])
                 pending.discard(rid)
@@ -2090,12 +2105,18 @@ def keep_prompt(run_id, a):
     return str(f)
 
 
-def retry_args(rec, account=None, cwd=None, isolate=None):
+def retry_args(rec, account=None, cwd=None, isolate=None, note=None):
     """`crow-runs dispatch` arguments that start rec's run again on its prompt, or (None, why).
-    account replaces the run's own account; cwd its working tree; isolate=False drops --isolate."""
+    account replaces the run's own account; cwd its working tree; isolate=False drops --isolate.
+    note: a file whose text goes ahead of the prompt (the supervisor's repair, item_531)."""
     src = next((f for f in (rec.get("prompt_copy"), rec.get("prompt_file")) if f and Path(f).is_file()), None)
     if not src:
         return None, "no prompt file left to restart from"
+    if note:
+        f = STATE / "dispatch" / f"repair-{rec['run_id'][:8]}.md"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(Path(note).read_text() + Path(src).read_text())
+        src = str(f)
     args = ["dispatch", rec["project"], rec["label"], "--prompt-file", src, "--resumes", rec["run_id"],
             *kind_args(rec), "--context", rec.get("context") or "day"]
     for flag, key in (("--account", "account"), ("--model", "model"), ("--power", "power"), ("--logics", "logics_ref"),
@@ -2147,9 +2168,9 @@ def continue_run(run_id, as_json):
     start_again(run_id, as_json, "continue", "continued", args_of)
 
 
-def retry(run_id, as_json, account=None, cwd=None, isolate=None):
+def retry(run_id, as_json, account=None, cwd=None, isolate=None, note=None):
     """Start a finished run again on the same prompt, project, account and worktree (--resumes hides the old one)."""
-    start_again(run_id, as_json, "retry", "retried", lambda rec: retry_args(rec, account, cwd, isolate))
+    start_again(run_id, as_json, "retry", "retried", lambda rec: retry_args(rec, account, cwd, isolate, note))
 
 
 def start_again(run_id, as_json, verb, past, args_of):
@@ -2737,6 +2758,7 @@ def main():
     rp.add_argument("run_id")
     rp.add_argument("--account", help="start it on this account instead of the run's own")
     rp.add_argument("--cwd", help="start it in this working tree instead of the run's own")
+    rp.add_argument("--note-file", help="put this file's text ahead of the prompt (crow-supervise repair-run)")
     rp.add_argument("--no-isolate", action="store_true", help="start it without the OS sandbox (the sandbox failed to start)")
     rp.add_argument("--json", action="store_true", help="print {schema, ok, action, target, message, code}; exit 0 started, 1 refused")
     cp = sub.add_parser("continue", help="continue a run its budget cut: same conversation, twice the budget")
@@ -2772,7 +2794,7 @@ def main():
     elif a.cmd == "stop":
         stop(a.run_id, a.json)
     elif a.cmd == "retry":
-        retry(a.run_id, a.json, a.account, a.cwd, False if a.no_isolate else None)
+        retry(a.run_id, a.json, a.account, a.cwd, False if a.no_isolate else None, a.note_file)
     elif a.cmd == "continue":
         continue_run(a.run_id, a.json)
     elif a.cmd == "dismiss":

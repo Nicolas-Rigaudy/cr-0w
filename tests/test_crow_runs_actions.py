@@ -457,3 +457,26 @@ def test_dismiss_refuses_a_running_run(cr, monkeypatch, tmp_path):
     monkeypatch.setattr(cr, "running_runs", lambda: [{"run_id": "4881e267aa"}])
     code, _, msg = cr.dismiss_run("4881")
     assert code == 1 and "still running" in msg
+
+
+# A run that ends blocked writes its class and path on its event (item_531); a repair's note leads the prompt.
+def test_an_ended_run_logs_its_failure_class(cr, monkeypatch):
+    cr.STATE.mkdir(parents=True, exist_ok=True)
+    cr.LEDGER.write_text('{"run_id": "r1", "project": "p", "label": "l"}\n')
+    cr.SIGNALS.write_text(json.dumps({"run_id": "r1", "index": 1, "level": "blocked", "text": "commit refused"}) + "\n")
+    monkeypatch.setattr(cr, "finished", lambda since, ttl=8: {"r1": {"run_id": "r1", "exit_code": 0}})
+    monkeypatch.setattr(cr, "running_runs", list)
+    monkeypatch.setattr(cr, "signals_sweep", lambda rows: None)
+    monkeypatch.setattr(cr.subprocess, "run", lambda *a, **k: None)
+    cr.notify(["r1"], poll=0)
+    data = json.loads(cr.EVENTS.read_text().splitlines()[-1])["data"]
+    assert (data["class"], data["cause"], data["route"]) == ("blocked", "commit refused", "supervisor")
+
+
+def test_retry_args_put_the_repair_note_ahead_of_the_prompt(cr, tmp_path):
+    prompt, note = tmp_path / "p.md", tmp_path / "n.md"
+    prompt.write_text("the task")
+    note.write_text("REPAIR NOTE\n")
+    args, _ = cr.retry_args({"run_id": "r1", "project": "p", "label": "l", "prompt_file": str(prompt)}, note=str(note))
+    f = args[args.index("--prompt-file") + 1]
+    assert pathlib.Path(f).read_text() == "REPAIR NOTE\nthe task" and prompt.read_text() == "the task"

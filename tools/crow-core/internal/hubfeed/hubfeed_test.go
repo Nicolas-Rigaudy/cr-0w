@@ -382,3 +382,35 @@ func TestSweepFindingOneLabelledMessage(t *testing.T) {
 		t.Fatalf("message: %+v", m)
 	}
 }
+
+// A classed failure wakes the supervisor only when it is the one to act, or when the cause came back (item_531).
+func TestClassedFailureWakesTheOneWhoActs(t *testing.T) {
+	for _, c := range []struct {
+		class, route string
+		follow, sent bool
+		has, not     string
+	}{
+		{"red", "supervisor", false, true, "crow-supervise repair-run --id run-1234", "follow-up"},
+		{"blocked", "supervisor", true, true, "write one follow-up Logics item", "nothing to repair"},
+		{"hub", "code", false, false, "", ""},
+		{"red", "inbox", false, false, "", ""},
+		{"hub", "code", true, true, "nothing to repair", "repair-run"},
+	} {
+		e, ok := fromRun(runEvent{Type: "run.stuck", Data: map[string]any{"run_id": "run-1234", "project": "app", "label": "x",
+			"class": c.class, "cause": "test a fails", "route": c.route, "follow_up": c.follow}})
+		if ok != c.sent {
+			t.Errorf("%+v: sent %v", c, ok)
+			continue
+		}
+		if ok && (e.Kind != RunFinished || !strings.Contains(e.Text, c.has) || strings.Contains(e.Text, c.not)) {
+			t.Errorf("%+v: got %+v", c, e)
+		}
+	}
+	e, ok := fromRun(runEvent{Type: "run.limit_held", Data: map[string]any{"run_id": "r1", "reason": "not requeued: no account free"}})
+	if !ok || e.Kind != Limit || !strings.Contains(e.Text, "not requeued") {
+		t.Errorf("held limit: %+v %v", e, ok)
+	}
+	if e, ok := fromRun(runEvent{Type: "run.limit", Data: map[string]any{"run_id": "r1", "class": "limit", "route": "code"}}); !ok || e.Key != "limit:r1" {
+		t.Errorf("limit: %+v %v", e, ok)
+	}
+}

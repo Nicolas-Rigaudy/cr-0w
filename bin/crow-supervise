@@ -11,6 +11,8 @@
   crow-supervise tick                          resume children whose usage window reset (crow-core tick)
   crow-supervise fix-run --id RUN              fix a failed run's hub-side cause (missing worktree, sandbox
                                                start failure, busy checkout) and start it again once
+  crow-supervise repair-run --id RUN [--text T] the one repair of a red, blocked or question run: again on its
+                                               branch, the cause and T (your fix or answer) in its prompt
   crow-supervise fixes [--id CHILD]            the fix log (child, cause, action), newest last
 
 Exit codes: 0 ok, 1 error, 2 refused (owner-only action), 3 reopened (dirty tree),
@@ -28,7 +30,7 @@ import crow_supervise as cs  # noqa: E402
 def main(argv):
     ap = argparse.ArgumentParser(prog="crow-supervise", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=("repair", "answer", "ask", "done", "tick", "fixes", "fix-run"))
+    ap.add_argument("cmd", choices=("repair", "answer", "ask", "done", "tick", "fixes", "fix-run", "repair-run"))
     ap.add_argument("--id")
     ap.add_argument("--text", default="")
     ap.add_argument("--cause", default="")
@@ -51,6 +53,8 @@ def main(argv):
         rc, out = cs.repair(a.id)
     elif a.cmd == "fix-run":
         rc, out = cs.fix_run(a.id)
+    elif a.cmd == "repair-run":
+        rc, out = cs.repair_run(a.id, a.text)
     elif a.cmd == "answer":
         if not a.text:
             ap.error("answer needs --text")

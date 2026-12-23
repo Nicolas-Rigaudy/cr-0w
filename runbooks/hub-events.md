@@ -69,7 +69,7 @@ an agent message.
 
 | Label | Act | Ask the owner | File |
 |---|---|---|---|
-| `crow-core:run-finished` | `crow runs report <id>`. done: with landing on for the project (`crow land list`, off by default) and a label `autopilot-*`, core's land stage reviews and lands the branch or drafts its MR (runbooks/land-stage.md). Otherwise report the finished branch to its driver or the owner. Never merge it yourself. Re-dispatch the next item if a slot is free. failed/blocked: `crow-supervise fix-run --id <id>` first (hub-side causes), else read the report and re-dispatch once with the fix in the prompt | work branch ready to push or MR (show the draft) | nothing to do: note it in the daily log |
+| `crow-core:run-finished` | `crow runs report <id>`. done: with landing on for the project (`crow land list`, off by default) and a label `autopilot-*`, core's land stage reviews and lands the branch or drafts its MR (runbooks/land-stage.md). Otherwise report the finished branch to its driver or the owner. Never merge it yourself. Re-dispatch the next item if a slot is free. failed: the event names the class and the cause (see Failure classes). Read the report, then `crow-supervise repair-run --id <id> --text "<fix or answer>"`, once | work branch ready to push or MR (show the draft) | nothing to do: note it in the daily log |
 | `crow-core:signal` | `crow runs signals`. answer a question the hub can decide from owner-prefs or the item (re-dispatch with the answer if the run's default was wrong); repo back-and-forth: `crow handoff` a supervised session (hub-routing.md) | an owner-only decision: AskUserQuestion, or `crow ask` for artifact-sized picks | info signal: file it |
 | `crow-core:stall` | the run was stopped. read its log, re-dispatch once on the same branch | a second stall on the same item | |
 | `crow-core:limit` | crow-runs requeues it per its limit policy. check `crow runs` once | every allowed account is out (warn-quota rule) | |
@@ -112,10 +112,13 @@ Every verb prints JSON, and every fix is logged in `local/state/supervisor/fixes
   (generated files) never count as dirty.
 - Every supervisor message goes out once per child state: the same text to a child whose state has
   not changed is skipped. cdx shows the `supervisor` label, so the text carries no tag.
+- `repair-run --id <run> --text T`: the one repair of a red, blocked or question run. It starts the run
+  again on its own branch with the cause and T ahead of its prompt. Exit 75: the chain already had its
+  repair, and the owner has the ask. Runs labelled `land-*` belong to the land stage and are refused.
 - `fix-run --id <run>`: a failed or blocked run with a hub-side cause is fixed and started again
   once on the same prompt (`crow-runs retry`): missing worktree or busy checkout gets its own
   worktree under `<repo>.wt/`; a sandbox that fails to start (bwrap) reruns without `--isolate`.
-  The same cause again in the run's chain posts one owner line (Butler shows it) and exits 75.
+  Any second failure in the run's chain posts one Inbox ask with both causes and exits 75.
   Exit 1 with `cause: null`: no hub-side cause, read the report.
 - `tick`: runs from crow-core each settle. Once the reset time passes, a child cut by a usage limit
   resumes in its own cwd and conversation (`cdx --resume`). A child that is still running is told to
@@ -139,3 +142,19 @@ authorization, so after one even a personal push asks.
 
 Do not answer an event message in prose to the sender: crow-core does not read replies.
 Anything left undone goes in Open Threads (only when it is not in a Logics item).
+
+## Failure classes
+`crow-runs` classes each run when it ends (`crow_supervise.failure`, item_531) and logs it in
+`supervisor/failures.jsonl` of the state folder.
+
+| Class | Recognised by | Path |
+| --- | --- | --- |
+| hub | sandbox start failure, busy checkout, missing worktree | code reruns it once (`fix-run`), no event |
+| limit | usage limit | `crow-runs` requeues it; when it cannot, one `crow-core:limit` event with the reason |
+| red | tests or checks fail | event to the supervisor: `repair-run` once |
+| blocked | a `blocked` signal and no commit, budget cut, watchdog stop, unknown cause | same |
+| question | a failed run whose last signal is a question | same: T is the answer when the rules cover it, else `crow ask post --child <run>` |
+
+- A second failure in the chain, whatever its cause, is an Inbox ask with both causes. No event.
+- The same cause in two chains of one project within 7 days: the event asks for one follow-up Logics item.
+- A repair approves no push, merge, mail or post.

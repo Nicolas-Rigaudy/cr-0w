@@ -8,6 +8,9 @@ The supervisor agent (crow-core, item_412) calls `crow-supervise <verb>` instead
   the owner's answer goes back to that child (crow ask --child --session);
 - done: checks a child's done report against its end state and files it in Open Threads;
   a dirty main reopens the child instead;
+- failure: classes a run that failed and takes its path (item_531): code reruns a hub-side cause, the
+  supervisor repairs a red, blocked or question run once, a second failure goes to the Inbox;
+- repair-run: that one repair, the run again on its branch with the cause in its prompt;
 - tick: resumes children cut by a usage limit once their window reset (crow-core runs it each tick).
 
 Repair cap: a second fix of the same cause on the same child, or one older than an hour with the
@@ -66,19 +69,7 @@ def fixes_path(state=None):
 
 
 def fixes(state=None, child=None):
-    out = []
-    try:
-        lines = fixes_path(state).read_text().splitlines()
-    except OSError:
-        return out
-    for ln in lines:
-        try:
-            f = json.loads(ln)
-        except ValueError:
-            continue
-        if isinstance(f, dict) and (child is None or f.get("child") == child):
-            out.append(f)
-    return out
+    return [f for f in _jsonl(fixes_path(state)) if child is None or f.get("child") == child]
 
 
 def log_fix(entry, cause, action, state=None):
@@ -265,7 +256,7 @@ def ask(child_id, title, question, options=(), recommend=0, state=None, run=subp
 RUN_CAUSES = (
     ("sandbox start failure", re.compile(r"bwrap|uid map|CAP_SETFCAP|sandbox (failed|could not|did not) start", re.IGNORECASE)),
     ("busy checkout", re.compile(r"cwd_busy|already working in", re.IGNORECASE)),
-    ("missing worktree", re.compile(r"git worktree add|needs --cwd|not a worktree marker|worktree .*(missing|does not exist)", re.IGNORECASE)),
+    ("missing worktree", re.compile(r"git worktree add|needs --cwd|dispatched without --cwd|not a worktree marker|worktree .*(missing|does not exist)", re.IGNORECASE)),
 )
 
 
@@ -326,6 +317,181 @@ def make_worktree(rec, home=None):
     return str(path)
 
 
+# Classes of a failed run (item_531). limit: crow-runs requeues it; hub: code reruns it once (fix_run);
+# red, blocked, question: the supervisor repairs it once (repair_run).
+HUB, LIMIT, RED, BLOCKED, QUESTION = "hub", "limit", "red", "blocked", "question"
+BY_CODE, BY_SUPERVISOR, BY_OWNER = "code", "supervisor", "inbox"
+LAND_LABEL = "land-"  # runs of the land stage: it repairs and drafts them itself (item_529)
+REPEAT_DAYS = 7
+RED_TEST = re.compile(r"^(?:FAILED|ERROR) (\S+::\S+)|--- FAIL: (\S+)", re.MULTILINE)
+RED_WORDS = re.compile(r"\b(tests?|checks?|lint|build)\b[^.\n]{0,40}\b(red|fail(s|ed|ing|ures?)?)\b", re.IGNORECASE)
+
+
+def classify(rec, state, text="", signals=(), commits=0):
+    """(class, cause) of an ended run, or None when it did not fail. Only a run that failed or raised
+    `blocked` is searched for a hub-side cause: a budget cut on a long report must not rerun it."""
+    raised = [x for x in signals if x.get("level") in (BLOCKED, QUESTION)]
+    last = raised[-1] if raised else None
+    if state == "limit":
+        return LIMIT, "usage limit"
+    if state == "budget":
+        return BLOCKED, "budget cut"
+    if state == "stuck":
+        return BLOCKED, "stopped by the watchdog: no activity"
+    if state == "done" and not (last and last["level"] == BLOCKED and not commits):
+        return None
+    if state not in ("done", "failed"):
+        return None  # stopped by hand
+    said = last.get("text", "") if last else ""
+    if hub := run_cause(rec, f"{said}\n{text}" if state == "failed" else said):
+        return HUB, hub
+    if last:
+        return last["level"], first_sentence(said) or "no reason given"
+    if m := RED_TEST.search(text or ""):
+        return RED, f"test {m.group(1) or m.group(2)} fails"
+    if RED_WORDS.search(text or ""):
+        return RED, "tests or checks are red"
+    return BLOCKED, "failed with no known cause"
+
+
+def cause_key(cause):
+    """The words of a cause without ids and numbers, so two runs with the same cause compare equal."""
+    return " ".join(re.sub(r"\b[0-9a-f]*\d[0-9a-f]*\b", "", (cause or "").lower()).split())
+
+
+def failures(state=None):
+    return _jsonl(sup_dir(state) / "failures.jsonl")
+
+
+def log_failure(rec, cls, cause, chain, state=None, now=None):
+    """Append one failure. follow_up is set the first time a cause comes back in another chain within a week."""
+    now = now or datetime.now(UTC)
+    key, project = cause_key(cause), rec.get("project") or ""
+    same = [f for f in failures(state)
+            if f.get("key") == key and f.get("project") == project and f.get("run") not in chain
+            and (at := cc._parse(f.get("at"))) and (now - at).total_seconds() < REPEAT_DAYS * 86400]
+    f = {"at": now.isoformat(timespec="seconds"), "run": rec["run_id"], "project": project,
+         "label": rec.get("label") or "", "class": cls, "cause": cause, "key": key,
+         "follow_up": bool(same) and cls != LIMIT and not any(x.get("follow_up") for x in same)}
+    p = sup_dir(state) / "failures.jsonl"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    with open(p, "a") as fh:
+        fh.write(json.dumps(f) + "\n")
+    return f
+
+
+def _jsonl(path):
+    out = []
+    for ln in (path.read_text().splitlines() if path.is_file() else []):
+        try:
+            f = json.loads(ln)
+        except ValueError:
+            continue
+        if isinstance(f, dict):
+            out.append(f)
+    return out
+
+
+def second_failure(rec, cause, chain, state=None, run=subprocess.run):
+    """The Inbox ask of a chain that failed again after its one repair, or None when it had no repair.
+    It names both causes and is posted once per chain."""
+    done = [f for f in fixes(state) if f.get("child") in chain]
+    if not done:
+        return None
+    rid, first = rec["run_id"], done[0]
+    out = {"run": rid, "cause": cause, "capped": f"failed again after the repair of '{first['cause']}'",
+           "next": "the owner decides: the ask is in the Inbox"}
+    if any(f.get("action", "").startswith("asked the owner") for f in done):
+        return CAPPED_EXIT, out
+    name = rec.get("label") or rid[:8]
+    crow = [os.environ.get("CROW_BIN", str(Path(crow_lib.ENGINE) / "bin" / "crow")), "ask", "post",
+            "--title", f"Run {rid[:8]} failed twice",
+            "--summary", (f"{name} failed, was repaired once and failed again. "
+                          f"First cause (run {first['child'][:8]}): {first['cause']}. "
+                          f"Second cause (run {rid[:8]}): {cause}. "
+                          f"Reports: crow runs report {first['child'][:8]}, crow runs report {rid[:8]}."),
+            "--question", f"Relaunch {name}? Tell Butler 'relaunch run {rid[:8]}' to try again, or leave it.",
+            "--child", rid, "--project", rec.get("project") or ""]
+    r = run(crow, capture_output=True, text=True, timeout=30, check=False)
+    if r.returncode != 0:
+        return 1, {**out, "error": (r.stderr or r.stdout).strip()}
+    log_fix({"id": rid, "project": rec.get("project")}, cause,
+            "asked the owner (ask " + (r.stdout.strip().split() or ["?"])[0] + ")", state)
+    return CAPPED_EXIT, out
+
+
+def failure(rec, run_state, state=None, home=None, run=subprocess.run, report=None, signals=(), commits=0):
+    """Class an ended run and take its path (item_531). None when it did not fail or the land stage owns it,
+    else {class, cause, route, follow_up}; route says who acts next: code, supervisor or inbox."""
+    if (rec.get("label") or "").startswith(LAND_LABEL):
+        return None
+    if report is None:
+        report = run_report(rec["run_id"], run) if run_state == "failed" else ""
+    found = classify(rec, run_state, report, signals, commits)
+    if not found:
+        return None
+    cls, cause = found
+    chain = set(run_chain(rec, runs_ledger(home))) | {rec["run_id"]}
+    out = {"class": cls, "cause": cause, "route": BY_SUPERVISOR,
+           "follow_up": log_failure(rec, cls, cause, chain, state)["follow_up"]}
+    if cls == LIMIT:
+        return {**out, "route": BY_CODE}
+    if twice := second_failure(rec, cause, chain, state, run):
+        # An ask that could not be posted leaves the run with the supervisor.
+        return {**out, "route": BY_OWNER} if twice[0] == CAPPED_EXIT else {**out, "error": twice[1].get("error")}
+    if cls == HUB and not rec.get("mission_kind"):  # core settles a mission's own runs
+        rc, res = fix_run(rec["run_id"], state, home, run, cause=cause)
+        return {**out, "route": BY_CODE} if rc == 0 else {**out, "error": res.get("error")}
+    return out
+
+
+REPAIR_NOTE = """REPAIR NOTE: an earlier run of this task failed. This is its only repair round.
+Cause ({cls}): {cause}
+{text}
+Check the git status and the last commits first, and keep what is good. Fix the cause in the code, never by
+weakening a check, then finish the task below. This note approves no push, merge, mail or post.
+
+"""
+
+
+def repair_run(run_id, text="", state=None, home=None, run=subprocess.run):
+    """The supervisor's one repair of a red, blocked or question run: the run again in its own tree, with the
+    cause and the supervisor's text ahead of its prompt. A chain already repaired goes to the Inbox."""
+    runs = runs_ledger(home)
+    recs = [r for k, r in runs.items() if run_id and k.startswith(run_id)]
+    if len(recs) != 1:
+        return 1, {"run": run_id, "error": f"{len(recs)} runs match {run_id!r}"}
+    rec = recs[0]
+    rid = rec["run_id"]
+    if (rec.get("label") or "").startswith(LAND_LABEL):
+        return REFUSED_EXIT, {"run": rid, "error": "the land stage repairs its own runs (runbooks/land-stage.md)"}
+    last = next((f for f in reversed(failures(state)) if f.get("run") == rid), {})
+    cls, cause = last.get("class") or BLOCKED, last.get("cause") or first_sentence(text)
+    if not cause:
+        return 1, {"run": rid, "error": "no failure on record: give the cause with --text"}
+    if twice := second_failure(rec, cause, set(run_chain(rec, runs)), state, run):
+        return twice
+    note = sup_dir(state) / "repairs" / f"{rid}.md"
+    note.parent.mkdir(parents=True, exist_ok=True)
+    note.write_text(REPAIR_NOTE.format(cls=cls, cause=cause, text=text.strip()))
+    return _retry(rec, cause, ["--note-file", str(note)], "repaired once with the cause in the prompt", state, run)
+
+
+def _retry(rec, cause, flags, action, state, run):
+    """`crow-runs retry` of rec, logged as the one fix of its chain."""
+    rid = rec["run_id"]
+    r = run([runs_bin(), "retry", rid, "--json", *flags], capture_output=True, text=True, timeout=120, check=False)
+    try:
+        res = json.loads((r.stdout or "").strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        res = {"ok": r.returncode == 0, "message": (r.stderr or r.stdout).strip()[:200]}
+    if not res.get("ok"):
+        return 1, {"run": rid, "cause": cause, "error": res.get("message") or "retry refused"}
+    fix = log_fix({"id": rid, "project": rec.get("project") or ""}, cause, action, state)
+    cc.note_event(rid, f"supervisor fixed {cause}: {action}", state)
+    return 0, {"run": rid, "cause": cause, "fixed": fix, "retry": res.get("message") or ""}
+
+
 def runs_bin():
     return os.environ.get("CROW_RUNS_BIN", str(Path(crow_lib.ENGINE) / "bin" / "crow-runs"))
 
@@ -335,60 +501,28 @@ def run_report(run_id, run=subprocess.run):
     return f"{r.stdout}\n{r.stderr}"
 
 
-def fix_run(run_id, state=None, home=None, run=subprocess.run, report=None):
+def fix_run(run_id, state=None, home=None, run=subprocess.run, report=None, cause=None):
     """Fix a failed or blocked run's hub-side cause and start it again once on the same prompt.
-    The same cause failing again in the run's chain goes to the owner as one Butler line."""
+    Any second failure in the run's chain goes to the owner as one Inbox ask."""
     runs = runs_ledger(home)
     recs = [r for k, r in runs.items() if run_id and k.startswith(run_id)]
     if len(recs) != 1:
         return 1, {"run": run_id, "error": f"{len(recs)} runs match {run_id!r}"}
     rec = recs[0]
     rid = rec["run_id"]
-    text = report if report is not None else run_report(rid, run)
-    cause = run_cause(rec, text)
-    entry = {"id": rid, "project": rec.get("project") or ""}
+    cause = cause or run_cause(rec, report if report is not None else run_report(rid, run))
     if not cause:
         return 1, {"run": rid, "cause": None,
                    "next": "no hub-side cause found: read the report, answer or ask the owner"}
-    chain = set(run_chain(rec, runs))
-    done = [f for f in fixes(state) if f.get("child") in chain and f.get("cause") == cause]
-    if done:
-        out = {"run": rid, "cause": cause, "capped": f"'{cause}' came back after a fix",
-               "next": "the owner decides: one line went to Butler"}
-        if any(f.get("action", "").startswith("asked the owner") for f in done):
-            return CAPPED_EXIT, out
-        crow = [os.environ.get("CROW_BIN", str(Path(crow_lib.ENGINE) / "bin" / "crow")), "ask", "post",
-                "--title", f"Run {rid[:8]} blocked twice",
-                "--summary", f"The supervisor fixed '{cause}' once and the run hit it again.",
-                "--question", (f"{rec.get('label') or rid[:8]} failed twice on {cause}; the fix did not hold. "
-                               f"Tell Butler 'relaunch run {rid[:8]}' to try again, or leave it."),
-                "--child", rid, "--project", rec.get("project") or ""]
-        r = run(crow, capture_output=True, text=True, timeout=30, check=False)
-        if r.returncode != 0:
-            return 1, {**out, "error": (r.stderr or r.stdout).strip()}
-        log_fix(entry, cause, "asked the owner (ask " + (r.stdout.strip().split() or ["?"])[0] + ")", state)
-        return CAPPED_EXIT, out
-    cmd = [runs_bin(), "retry", rid, "--json"]
+    if twice := second_failure(rec, cause, set(run_chain(rec, runs)), state, run):
+        return twice
     if cause == "sandbox start failure":
-        cmd.append("--no-isolate")
-        action = "re-dispatched without --isolate"
-    else:
-        try:
-            wt = make_worktree(rec, home)
-        except RuntimeError as e:
-            return 1, {"run": rid, "cause": cause, "error": str(e)}
-        cmd += ["--cwd", wt]
-        action = f"re-dispatched in worktree {wt}"
-    r = run(cmd, capture_output=True, text=True, timeout=120, check=False)
+        return _retry(rec, cause, ["--no-isolate"], "re-dispatched without --isolate", state, run)
     try:
-        res = json.loads((r.stdout or "").strip().splitlines()[-1])
-    except (ValueError, IndexError):
-        res = {"ok": r.returncode == 0, "message": (r.stderr or r.stdout).strip()[:200]}
-    if not res.get("ok"):
-        return 1, {"run": rid, "cause": cause, "error": res.get("message") or "retry refused"}
-    fix = log_fix(entry, cause, action, state)
-    cc.note_event(rid, f"supervisor fixed {cause}: {action}", state)
-    return 0, {"run": rid, "cause": cause, "fixed": fix, "retry": res.get("message") or ""}
+        wt = make_worktree(rec, home)
+    except RuntimeError as e:
+        return 1, {"run": rid, "cause": cause, "error": str(e)}
+    return _retry(rec, cause, ["--cwd", wt], f"re-dispatched in worktree {wt}", state, run)
 
 
 # -- done ------------------------------------------------------------------------------------------

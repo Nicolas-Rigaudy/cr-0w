@@ -4,13 +4,14 @@ import os
 import subprocess
 import sys
 import time
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from conftest import BIN
+from conftest import BIN, FIXTURES
 
 sys.path.insert(0, str(BIN))
-from datetime import UTC
+from datetime import UTC, timedelta
 
 import crow_children as cc
 import crow_supervise as cs
@@ -390,3 +391,81 @@ def test_done_on_open_mr_files_under_crow_not_landed(world):
 
 def test_first_sentence_shortens_long_task():
     assert cs.first_sentence("Audit deps. Then do many other long things\nover lines") == "Audit deps."
+
+
+# -- failure classes (item_531) --------------------------------------------------------------------
+
+FAILED = {f["expect"][0] + ":" + f["state"]: f for f in
+          map(json.loads, (FIXTURES / "run-failures.jsonl").read_text().splitlines())}
+
+
+def fail(world, rid, f, r, **rec):
+    ledger(world, {"run_id": rid, "cwd": str(world.main), **rec})
+    row = {"run_id": rid, "project": "demo", "label": "Build item_001", "cwd": str(world.main), "logics_ref": "item_001", **rec}
+    return cs.failure(row, f["state"], state=world.st, home=world.home, run=r, report=f["report"],
+                      signals=f["signals"], commits=f["commits"])
+
+
+# AC1: each recorded failure gets its class and takes its path.
+@pytest.mark.parametrize("name", FAILED)
+def test_each_recorded_failure_takes_its_path(world, name):
+    f, r = FAILED[name], RetryRunner()
+    out = fail(world, "run-aaaa1111", f, r)
+    assert [out["class"], out["cause"]] == f["expect"]
+    assert out["route"] == {"hub": "code", "limit": "code"}.get(out["class"], "supervisor")
+    assert len(r.retries()) == (out["class"] == "hub")  # a limit is requeued by crow-runs itself
+    assert not any("post" in c for c, _ in r.calls) and out["follow_up"] is False
+
+
+def test_a_run_that_did_not_fail_or_belongs_to_the_land_stage_has_no_class(world):
+    blocked = FAILED["blocked:done"]
+    ok = {**blocked, "commits": 2}  # it raised blocked, then went on and committed
+    assert fail(world, "run-1", ok, RetryRunner()) is None
+    assert fail(world, "run-2", {**ok, "signals": []}, RetryRunner()) is None
+    assert fail(world, "run-3", {**ok, "state": "stopped"}, RetryRunner()) is None
+    assert fail(world, "run-4", blocked, RetryRunner(), label="land-review-item-1-abc") is None
+    assert cs.failures(world.st) == []
+
+
+# AC3: the supervisor repairs once; the next failure of the chain posts one ask with both causes.
+def test_a_second_failure_reaches_the_inbox_with_both_causes(world):
+    r = RetryRunner()
+    assert fail(world, "run-aaaa1111", FAILED["red:failed"], r)["route"] == "supervisor"
+    rc, out = cs.repair_run("run-aaaa1111", "The sum is off by one.", state=world.st, home=world.home, run=r)
+    assert rc == 0, out
+    (cmd,) = r.retries()
+    note = Path(cmd[cmd.index("--note-file") + 1]).read_text()
+    assert "test tests/test_module_inventory.py::test_every_piece_has_a_brick fails" in note and "off by one" in note
+    r2 = RetryRunner()
+    out = fail(world, "run-bbbb2222", FAILED["blocked:done"], r2, resumes="run-aaaa1111")
+    assert out["route"] == "inbox" and r2.retries() == []
+    (post,) = [c for c, _ in r2.calls if "post" in c]
+    summary = post[post.index("--summary") + 1]
+    assert "test tests/test_module_inventory.py::test_every_piece_has_a_brick fails" in summary and "git commit refused" in summary
+    assert len(post[post.index("--title") + 1]) <= 80
+    r3 = RetryRunner()
+    assert cs.repair_run("run-bbbb2222", "again", state=world.st, home=world.home, run=r3)[0] == cs.CAPPED_EXIT
+    assert r3.calls == []
+
+
+def test_a_hub_rerun_that_fails_for_another_cause_is_the_second_failure(world):
+    assert fail(world, "run-aaaa1111", FAILED["hub:done"], RetryRunner())["route"] == "code"
+    r = RetryRunner()
+    assert fail(world, "run-bbbb2222", FAILED["red:failed"], r, resumes="run-aaaa1111")["route"] == "inbox"
+
+
+def test_the_same_cause_in_two_runs_within_a_week_asks_for_a_follow_up_once(world):
+    def go(rid):
+        return fail(world, rid, FAILED["blocked:done"], RetryRunner())["follow_up"]
+    assert [go("run-1"), go("run-2"), go("run-3")] == [False, True, False]
+    old = cs.failures(world.st)[0]
+    late = cc._parse(old["at"]) + timedelta(days=30)
+    assert cs.log_failure({"run_id": "run-9", "project": "demo"}, "blocked", old["cause"], {"run-9"}, world.st, late)["follow_up"] is False
+
+
+def test_a_repair_needs_a_cause_and_leaves_land_runs_alone(world):
+    ledger(world, {"run_id": "run-1"}, {"run_id": "run-2", "label": "land-repair-x"})
+    r = RetryRunner()
+    assert cs.repair_run("run-1", state=world.st, home=world.home, run=r)[0] == 1
+    assert cs.repair_run("run-2", "x", state=world.st, home=world.home, run=r)[0] == cs.REFUSED_EXIT
+    assert r.calls == []
