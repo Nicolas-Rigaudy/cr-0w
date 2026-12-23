@@ -2120,17 +2120,21 @@ def land_mode(p):
 
 
 # Words that keep a run's work on its branch. "Never push or merge" alone binds the run, not the landing after it.
-_ON_BRANCH = r"[^.;]{0,60}\bon\s+(?:its|the|this|your|that|a|an)\s+(?:own\s+)?(?:\S+\s+)?branch\b"
-STAY = re.compile(r"\b(?:stays?|remains?|keep|leave)\b" + _ON_BRANCH +
+_KEEP_ON = r"\b(?:stays?|remains?|keep|leave)\b[^.;]{0,60}\bon\s+"
+STAY = re.compile(_KEEP_ON + r"(?:(?:its|the|this|your|that|a|an)\s+)?(?:own\s+)?(?:\S+\s+)?branch\b"
                   r"|\b(?:do\s+not|don't|never|must\s+not|not\s+to)\s+(?:\w+(?:,\s*(?:or\s+|and\s+)?|\s+or\s+|\s+and\s+)){0,5}land\b"
                   r"|\bask\b[^.;]{0,40}\bbefore\s+(?:landing|merging)\b|\bland:\s*ask\b", re.IGNORECASE)
 
 
-def says_stay(text):
+def says_stay(text, branch=""):
     """The words of a run's prompt or item that keep its work on its branch, "" when there are none.
+    branch is the run's own: "keep it on <branch>" counts without the word branch.
     The footer crow adds to every prompt and the run rows of a Logics doc are left out."""
     text = text.split(RUN_FOOTER.split("{cap}")[0].split(":")[0], 1)[0].split("\n# Executions", 1)[0]
-    m = STAY.search(" ".join(text.replace("`", "").replace("*", "").split()))
+    text = " ".join(text.replace("`", "").replace("*", "").split())
+    m = STAY.search(text)
+    if not m and branch:
+        m = re.search(_KEEP_ON + rf"[\"']?{re.escape(branch)}(?![\w/-]|\.\w)", text, re.IGNORECASE)
     return m.group(0) if m else ""
 
 

@@ -498,6 +498,16 @@ def item_text(ref, proj, cwd):
     return None
 
 
+def kept_by_owner(project, branch, recs):
+    """Whether the owner dismissed a run that worked on this branch, however long ago. A run started on main
+    has its branch in `work`."""
+    for rid in dismissed_ids():
+        x = recs.get(rid) or {}
+        if x.get("project") == project and branch in (x.get("branch"), (x.get("work") or {}).get("branch")):
+            return True
+    return False
+
+
 def land_auto(rec, ship, recs):
     """{ok, why}: whether a run that ended done may land by itself (item_552), and why it asks when not. None when
     main lacks nothing of it. The core adds what it knows: the switch, the activation time, the kept branches."""
@@ -520,6 +530,8 @@ def land_auto(rec, ship, recs):
         return ask("the run worked outside the project's worktrees")
     if rec.get("mission"):
         return ask("its mission decides about the branch")
+    if kept_by_owner(rec.get("project"), ship["branch"], recs):
+        return ask("the owner kept its branch")
     try:
         prompts = run_prompts(rec, recs)
         item = item_text(rec["logics_ref"], proj, cwd) if rec.get("logics_ref") else ""
@@ -530,7 +542,7 @@ def land_auto(rec, ship, recs):
     if item is None:
         return ask(f"its item {rec['logics_ref']} is not found")
     for what, text in [("prompt", t) for t in prompts] + [("item", item)]:
-        words = crow_lib.says_stay(text)
+        words = crow_lib.says_stay(text, ship["branch"])
         if words:
             return ask(f"its {what} says: {words[:120]}")
     return {"ok": True, "why": ""}

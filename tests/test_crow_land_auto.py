@@ -28,6 +28,7 @@ def run(tmp_path, monkeypatch):
     monkeypatch.setattr(cr, "REG", {"projects": [proj]})
     monkeypatch.setattr(cr, "HOME", tmp_path)
     monkeypatch.setattr(cr, "AUTO_LAND", tmp_path / "auto-land.json")
+    monkeypatch.setattr(cr, "DISMISSED", tmp_path / "runs-dismissed.json")
     rec = {"run_id": "r1", "project": "demo", "label": "x", "cwd": str(wt), "prompt_copy": str(prompt)}
     ship = {"branch": "item-1", "main": "main", "unpushed": 2, "unlanded": 2}
     return rec, ship, proj, prompt
@@ -76,12 +77,34 @@ def test_a_mission_run_and_a_lost_prompt_ask(run):
 @pytest.mark.parametrize(("text", "stays"), [
     ("The work stays on its branch.", True), ("Keep the commits\non this `branch` until I read them.", True),
     ("Leave it on the feature branch.", True), ("Do not land.", True), ("Do not push, merge, land, or restart.", True),
+    ("The ANSI theme work stays on branch night/ansi-theme (pushed, NOT merged) until the owner picks.", True),
+    ("Stay on branch mission/x.", True), ("Keep it on mission/x.", True), ("Keep it on `mission/x` until I read it.", True),
+    ("Keep it on mission/x-2.", False), ("Stay on this account. Work on mission/x.", False),
     ("Ask me before landing it.", True), ("land: ask", True),
     ("Never push, merge or dispatch.", False), ("Commit on your branch.", False), ("A commit there breaks a landing.", False),
     ("Keep the diff small. Work on your branch.", False), ("Land the plane.", False),
     ("Build it." + lib.RUN_FOOTER.format(cap=60) + "Work stays on its branch.", False)])
 def test_words_that_keep_a_branch(text, stays):
-    assert bool(lib.says_stay(text)) is stays
+    assert bool(lib.says_stay(text, "mission/x")) is stays
+
+
+def test_the_prompt_may_name_the_run_s_own_branch(run):
+    rec, ship, _, prompt = run
+    prompt.write_text("Build it. Keep it on item-1.")
+    assert "prompt says" in verdict(rec, ship)["why"]
+
+
+@pytest.mark.parametrize(("old", "ok"), [
+    ({"branch": "item-1"}, False), ({"branch": "main", "work": {"branch": "item-1", "cwd": "/x"}}, False),
+    ({"branch": "item-2"}, True), ({"branch": "main", "work": None}, True), ({"branch": "item-1", "project": "other"}, True)])
+def test_a_branch_kept_long_ago_asks(run, old, ok):
+    """The dismissal is older than the finished rows and auto-land.json never heard of it."""
+    rec, ship, *_ = run
+    before = {"run_id": "r0", "project": "demo", "started_at": "2026-01-01T10:00:00+00:00", **old}
+    assert verdict(rec, ship, before)["ok"]
+    cr.DISMISSED.write_text(json.dumps(["gone", "r0"]))
+    v = verdict(rec, ship, before)
+    assert v["ok"] is ok and (ok or "kept" in v["why"])
 
 
 def test_the_words_of_a_resumed_run_and_of_the_item_count(run, tmp_path):

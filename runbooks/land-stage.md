@@ -22,12 +22,12 @@ A finished run of a personal project lands with no tap (`land: auto`, the defaul
 - The project has a `check`, no `land: ask`, and is not held by `crow core land off`.
 - The run ended done, after the project was first seen with `land: auto`. Older branches keep asking.
 - It is the last run of its branch, in a worktree of its own with nothing uncommitted or untracked.
-- Its prompt and its item do not say to stay on the branch ("stay on its branch", "do not land", "ask before landing", `land: ask`). "Never push, never merge" does not count: every run is told that. A prompt or item that cannot be read asks.
+- Its prompt and its item do not say to stay on the branch ("stay on its branch", "keep it on <its branch>", "do not land", "ask before landing", `land: ask`). "Never push, never merge" does not count: every run is told that. A prompt or item that cannot be read asks.
 - It is not a mission of a plan: those keep their own path.
 - Local main has no unpushed commits.
 
 `crow-runs` judges the run (`land_auto` in its rows, with the reason), core judges the project and the worktree (`internal/land/auto.go`).
-- Waiting: the run is in Queued in Desk. "Keep on branch" stops it, also during the checks, and the branch is never landed by itself later.
+- Waiting: the run is in Queued in Desk. "Keep on branch" stops it, also during the checks, and the branch is never landed by itself later. `crow-runs` checks every dismissed run of the ledger, so a branch kept before activation or while the project was held asks too.
 - Stopped: a blocking review, a conflict, a red check or a dirty worktree shows the usual ask with the step and the cause. It is not tried again.
 - Landed: a done row and a journal line name the project, the branch, the commits and the check.
 - Work projects never land, whatever `land` says.
