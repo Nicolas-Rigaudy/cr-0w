@@ -411,8 +411,8 @@ PROVIDERS = ("claude", "codex")
 CLAUDE_MODEL = re.compile(r"^(claude|opus|sonnet|haiku|fable)", re.IGNORECASE)
 CODEX_MODEL = re.compile(r"^(gpt|o\d|codex)", re.IGNORECASE)
 # Read first by a provider that does not load CLAUDE.md or @imports itself.
-READ_FIRST = ("CLAUDE.md", "AGENTS.md", "LOGICS.md", "local/owner-prefs.md", "local/context.md",
-              "local/memory/MEMORY.md")
+READ_FIRST = ("share/agent-rules.md", "CLAUDE.md", "AGENTS.md", "LOGICS.md", "local/owner-prefs.md",
+              "local/context.md", "local/memory/MEMORY.md")
 
 
 def provider_of(account, status=None):
