@@ -65,5 +65,5 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-23T14:28:27.083869+00:00 | cdx | 6f481952f3b94b6a9848d19ff57ef662 | slot-sharing | running |  |  |
+| 2026-12-23T14:47:58.883439+00:00 | cdx | 6f481952f3b94b6a9848d19ff57ef662 | slot-sharing | succeeded |  |  |
 
