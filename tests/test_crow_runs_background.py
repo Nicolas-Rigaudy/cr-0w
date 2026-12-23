@@ -222,20 +222,14 @@ def test_cdx_tasks_asks_once_per_transcript_version(tmp_path, monkeypatch):
     assert cr.cdx_tasks("test", "s1", path) is None
 
 
-@pytest.mark.parametrize(("argv", "cdx", "tasks", "want"), [
-    ([], "done", [listed()], ("working", OWN_AGENT)),
-    (["-p"], "done", [listed()], ("working", OWN_AGENT)),
-    ([], "done", [listed("monitor")], ("idle", None)),  # listed, not waited on
-    ([], "done", [listed("workflow")], ("working", "waiting on its own workflow")),
-])
-def test_state_reads_the_cdx_list(monkeypatch, tmp_path, profiles, argv, cdx, tasks, want):  # noqa: F811
+def session_row(monkeypatch, tmp_path, profiles, tasks, lines=(SAYS,), argv=(), cdx="done"):  # noqa: F811
     record(profiles, "main", 500, cdx)
     proc = fake_proc(tmp_path, 900, 500)
     proc["argv"] = [*proc["argv"], *argv]
     proc["started"] = cr.datetime.fromisoformat(T0).timestamp()
     path = cr.transcript_path(proc["home"], proc["cwd"], "s900")
     path.parent.mkdir(parents=True)
-    path.write_text(SAYS + "\n")
+    path.write_text("\n".join(lines) + "\n")
     os.utime(path, (1, 1))
     monkeypatch.setattr(cr, "cdx_tasks", lambda account, conv, path=None: tasks)
     monkeypatch.setattr(cr, "running_runs", list)
@@ -244,6 +238,80 @@ def test_state_reads_the_cdx_list(monkeypatch, tmp_path, profiles, argv, cdx, ta
     monkeypatch.setattr(cr.crow_term, "tmux_sessions_by_pid", dict)
     monkeypatch.setattr(cr.crow_term, "tmux_session_for", lambda pid, panes: None)
     monkeypatch.setattr(cr.crow_lib, "pending_prompt", lambda pid, meta: None)
-    a = cr.collect()["agents"][0]
+    return cr.collect()["agents"][0]
+
+
+@pytest.mark.parametrize(("argv", "cdx", "tasks", "want"), [
+    ([], "done", [listed()], ("working", OWN_AGENT)),
+    (["-p"], "done", [listed()], ("working", OWN_AGENT)),
+    ([], "done", [listed("monitor")], ("idle", None)),  # listed, not waited on
+    ([], "done", [listed("workflow")], ("working", "waiting on its own workflow")),
+])
+def test_state_reads_the_cdx_list(monkeypatch, tmp_path, profiles, argv, cdx, tasks, want):  # noqa: F811
+    a = session_row(monkeypatch, tmp_path, profiles, tasks, argv=argv, cdx=cdx)
     assert (a["state"], a["state_reason"]) == want
     assert a["background_tasks"][0]["started_at"] == T1
+
+
+# ---- a launch that started nothing: cdx lists it as running from the call alone ----
+def call(name="Bash", **kw):
+    return json.dumps({"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "id": "c1", "name": name, "input": {"run_in_background": True, "command": "npm test", **kw}}]}})
+
+
+def answer(text, res=None, error=False):
+    block = {"type": "tool_result", "tool_use_id": "c1", "content": text, **({"is_error": True} if error else {})}
+    e = {"type": "user", "timestamp": T1, "message": {"role": "user", "content": [block]}}
+    return json.dumps({**e, "toolUseResult": res} if res is not None else e)
+
+
+DENIED = answer("Permission to use Bash has been denied.", "Error: Permission to use Bash has been denied.", error=True)
+STARTED = "Command running in background with ID: b1. Output"
+LAUNCHES = [  # cdx kind, transcript, still running
+    ("shell", [call(), DENIED], False),
+    ("subagent", [call("Agent"), DENIED], False),
+    ("monitor", [call("Monitor"), DENIED], False),
+    ("workflow", [call("Workflow"), answer("<tool_use_error>bad script</tool_use_error>", error=True)], False),
+    ("shell", [DENIED], False),  # the call itself is before the scanned part
+    ("shell", [call(), answer("ok", {"stdout": "ok", "stderr": ""})], False),  # ran in the foreground
+    ("shell", [call(), answer("ok")], False),
+    ("subagent", [call("Agent"), answer("The report", {"status": "completed", "agentId": "a1"})], False),
+    ("shell", [call()], True),  # no result yet
+    ("shell", [call(), answer(STARTED, {"stdout": "", "backgroundTaskId": "b1"})], True),
+    ("shell", [call(), answer(STARTED)], True),
+    ("subagent", [call("Agent"), answer(LAUNCHED.format("a1"), {"isAsync": True, "status": "async_launched", "agentId": "a1"})], True),
+    ("monitor", [call("Monitor"), answer("Monitor started (task m1)", {"taskId": "m1", "persistent": False})], True),
+    ("monitor", [call("Monitor"), answer("Monitor started (task m1)")], True),
+    ("workflow", [call("Workflow"), answer("Workflow launched", {"status": "async_launched", "taskId": "w1"})], True),
+]
+
+
+@pytest.mark.parametrize(("kind", "lines", "runs"), LAUNCHES)
+def test_a_launch_that_started_nothing_does_not_run(kind, lines, runs):
+    own, ended = cr.task_scan(lines)
+    assert len(cr.running_tasks([listed(kind)], own, ended)) == runs
+
+
+@pytest.mark.parametrize(("kind", "lines", "runs"), LAUNCHES)
+def test_a_run_stalls_on_a_launch_that_started_nothing(tmp_path, monkeypatch, kind, lines, runs):
+    monkeypatch.setattr(cr, "cdx_tasks", lambda account, conv, path=None: [listed(kind)])
+    row = run_row(tmp_path, monkeypatch, [*lines, SAYS])
+    assert cr.stall_of(row) == ((False, None) if runs else (True, "no_activity"))
+    row.pop("stalled")
+    assert cr.stall_of(row) == ((False, None) if runs else (True, "transcript_idle"))
+
+
+@pytest.mark.parametrize("runs", [False, True])
+def test_a_refusal_before_the_tail_still_counts(tmp_path, monkeypatch, runs):
+    monkeypatch.setattr(cr, "TAIL_BYTES", 2000)
+    monkeypatch.setattr(cr, "cdx_tasks", lambda account, conv, path=None: [listed("shell")])
+    first = answer(STARTED, {"stdout": "", "backgroundTaskId": "b1"}) if runs else DENIED
+    row = run_row(tmp_path, monkeypatch, [call(), first, *[SAYS] * 40])
+    assert cr.stall_of(row)[0] is not runs
+    assert len(cr.read_transcript(tmp_path / "run.jsonl", listed=[listed("shell")])["background_tasks"]) == runs
+
+
+@pytest.mark.parametrize(("kind", "name"), [("shell", "Bash"), ("subagent", "Agent"), ("workflow", "Workflow")])
+def test_a_session_with_a_refused_launch_waits_on_the_owner(monkeypatch, tmp_path, profiles, kind, name):  # noqa: F811
+    a = session_row(monkeypatch, tmp_path, profiles, [listed(kind)], [call(name), DENIED, SAYS])
+    assert (a["state"], a["state_reason"], a["background_tasks"]) == ("idle", None, [])

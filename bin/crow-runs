@@ -49,6 +49,7 @@ STATE = crow_lib.machine_dir(HOME)
 LEDGER = STATE / "runs.jsonl"
 WORKING_S = 20      # transcript touched this recently = working
 TAIL_BYTES = 2_000_000  # tool results are big; enough tail for ~30 recent actions
+CDX_SCAN_BYTES = 8 * 1024 * 1024  # how far back cdx looks for background tasks
 CACHE_SCAN_TURNS = 20  # main-chain assistant turns read back for a cache write before the TTL stays unknown
 FINISHED_SHOWN = 5
 POLL_WORKERS = 4  # child processes one `json` read runs at once
@@ -289,7 +290,7 @@ def waits_on_task(row):
     if listed is CALL_FAILED:
         return True
     since = datetime.fromisoformat(row["started_at"]).timestamp() if row.get("started_at") else None
-    own, ended = task_scan(tail_lines(t), since) if t else ([], set())
+    own, ended = scan_transcript(t, tail_lines(t), listed, since) if t else ([], set())
     return bool(running_tasks(listed, own, ended, since))
 
 
@@ -1505,9 +1506,20 @@ def background_start(text, res):
     return (m[1] or m[2], "command") if m else None
 
 
+def ran_in_foreground(name, text, res):
+    """True when the result of a Bash or agent call is its finished output, whatever run_in_background asked.
+    Monitor and Workflow have no foreground form."""
+    if name not in ("Bash", "Agent", "Task"):
+        return False
+    if isinstance(res, dict):
+        return "stdout" in res and not res.get("backgroundTaskId") if name == "Bash" else res.get("status") == "completed"
+    return res is None and not (BG_START.search(text) or AGENT_START.search(text))
+
+
 def task_scan(lines, since=None):
     """(open, ended) of the background tasks in a transcript. open: {kind ("agent", "command"), label, started_at,
-    tool_use_id} of each one with no end notification yet. ended: tool_use_ids of the others.
+    tool_use_id} of each one with no end notification yet. ended: tool_use_ids of the others, and of the calls that
+    started nothing: refused, failed at launch or run in the foreground. cdx lists those as running.
     since: the process start (epoch); a task launched before it died with the earlier process."""
     tasks, seen, ended, calls = {}, set(), set(), {}
 
@@ -1533,7 +1545,7 @@ def task_scan(lines, since=None):
             continue
         c = (e.get("message") or {}).get("content")
         if e.get("type") == "assistant" and isinstance(c, list):
-            calls.update((x.get("id"), x.get("input")) for x in c if isinstance(x, dict) and x.get("type") == "tool_use")
+            calls.update((x.get("id"), x) for x in c if isinstance(x, dict) and x.get("type") == "tool_use")
         if e.get("type") != "user":
             continue
         if not isinstance(c, list):
@@ -1551,8 +1563,12 @@ def task_scan(lines, since=None):
                     close(stopped[1])
                     continue
                 start = background_start(text, e.get("toolUseResult"))
+                use = calls.get(x.get("tool_use_id")) or {}
+                if not start and x.get("tool_use_id") and (
+                        x.get("is_error") or ran_in_foreground(use.get("name"), text, e.get("toolUseResult"))):
+                    ended.add(x["tool_use_id"])
                 if start and not (since and started_before(e.get("timestamp"), since)):
-                    call = calls.get(x.get("tool_use_id"))
+                    call = use.get("input")
                     call = call if isinstance(call, dict) else {}
                     label = call.get("description") or call.get("summary") or call.get("command") or call.get("prompt") or ""
                     tasks[start[0]] = {"kind": start[1], "label": " ".join(str(label).split())[:120],
@@ -1627,6 +1643,16 @@ def running_tasks(listed, own, ended, since=None):
     return [{k: t.get(k) or None for k in ("kind", "label", "started_at")} for t in rows]
 
 
+def scan_transcript(path, lines, listed, since=None):
+    """task_scan of the tail (lines). A task cdx lists as running that the tail does not settle is looked up as far
+    back as cdx reads: only the transcript tells that its launch was refused."""
+    own, ended = task_scan(lines, since)
+    ids = {t.get("tool_use_id") for t in listed or [] if t.get("state") == "running"} - ended - {None}
+    if ids and path.stat().st_size > TAIL_BYTES:
+        ended |= task_scan([ln for ln in tail_lines(path, CDX_SCAN_BYTES) if any(i in ln for i in ids)])[1]
+    return own, ended
+
+
 def started_before(ts, epoch):
     try:
         return datetime.fromisoformat(ts).timestamp() < epoch
@@ -1691,13 +1717,14 @@ def cache_view(context_tokens, idle_s, one_hour, model, price=input_price):
     return {"hot": cold_in > 0 if ttl else None, "ttl_s": ttl, "cold_in_s": cold_in, "context_tokens": context_tokens, "resume_usd": cost}
 
 
-def tail_lines(path):
-    """Lines of the transcript's last TAIL_BYTES, without the cut first one."""
+def tail_lines(path, limit=None):
+    """Lines of the transcript's last limit bytes (TAIL_BYTES by default), without the cut first one."""
+    limit = limit or TAIL_BYTES
     size = path.stat().st_size
     with path.open("rb") as f:
-        f.seek(max(0, size - TAIL_BYTES))
+        f.seek(max(0, size - limit))
         lines = f.read().decode(errors="replace").splitlines()
-    return lines[1:] if size > TAIL_BYTES else lines
+    return lines[1:] if size > limit else lines
 
 
 def read_transcript(path, since=None, listed=None):
@@ -1709,7 +1736,7 @@ def read_transcript(path, since=None, listed=None):
     if not path.exists():
         return info
     lines = tail_lines(path)
-    info["background_tasks"] = running_tasks(listed, *task_scan(lines, since), since)
+    info["background_tasks"] = running_tasks(listed, *scan_transcript(path, lines, listed, since), since)
     info["bg_wait"] = own_wait([t["kind"] for t in info["background_tasks"]])
     info["bg_open"] = sum(t["kind"] != "monitor" for t in info["background_tasks"])
     turns = 0  # main-chain assistant turns read, caps the search for a cache write
