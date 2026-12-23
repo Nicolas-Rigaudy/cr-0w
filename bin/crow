@@ -31,7 +31,7 @@
 #   crow route [--project P] [--logics REF] [--runbook R] "<ask>"   where an ask runs: inline, supervised session,
 #                        background run or mission, as the one line the hub states (read only; runbooks/hub-routing.md)
 #   crow land <branch> [--project P] | status   send a branch made by hand through the land stage: review, one repair,
-#                        then main (personal) or an MR draft in the Inbox (work)
+#                        then main (personal) or an MR draft in the Inbox (work); land drop <branch> takes it out
 #   crow dispatch <project> <label> --prompt-file F [--kind build|review] [--profile mech] [--model M]   start a tracked background run (mech = Sonnet)
 #   crow runs relaunch <id> <account> [--dry-run] [--here]   continue a cut-off session on another allowed account; relaunch status
 #   crow runs stop <run_id>   stop a running background run (SIGTERM to cdx and its agent)

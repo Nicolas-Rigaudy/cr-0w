@@ -38,7 +38,9 @@ The terminal hub is a plain chat (item_417). It gets events only as the vision f
   the vision target gets it only while the supervisor is down, at any hour. With crow-core down it is
   sent directly, labelled `[<project>]`.
   MR opened: run the review gate or tell the owner. Blocked: answer with `crow talk tell <project>`
-  or ask the owner. Done: core lands personal branches (land stage, runbooks/land-stage.md).
+  or ask the owner. Done: core lands the branch of an `autopilot-*` run when landing is on
+  for the project (`crow land list`, off by default; runbooks/land-stage.md). Report any other finished branch to
+  its driver or the owner. Never merge it yourself.
 - Work hours apply to the vision fallback only (default Mon-Fri 09:00-19:00,
   `CROW_HUB_HOURS="mon-fri 08:30-18:00"`). Outside them events still go while the owner wrote in the hub within the last 30 min (`bin/crow-hub-active`
   prints that time). Otherwise, and when no session resolves, they wait in `local/state/hub-feed.json`.
@@ -67,7 +69,7 @@ an agent message.
 
 | Label | Act | Ask the owner | File |
 |---|---|---|---|
-| `crow-core:run-finished` | `crow runs report <id>`. done: core's land stage reviews and lands the branch or drafts its MR (runbooks/land-stage.md). Never merge it yourself. Re-dispatch the next item if a slot is free. failed/blocked: `crow-supervise fix-run --id <id>` first (hub-side causes), else read the report and re-dispatch once with the fix in the prompt | work branch ready to push or MR (show the draft) | nothing to do: note it in the daily log |
+| `crow-core:run-finished` | `crow runs report <id>`. done: with landing on for the project (`crow land list`, off by default) and a label `autopilot-*`, core's land stage reviews and lands the branch or drafts its MR (runbooks/land-stage.md). Otherwise report the finished branch to its driver or the owner. Never merge it yourself. Re-dispatch the next item if a slot is free. failed/blocked: `crow-supervise fix-run --id <id>` first (hub-side causes), else read the report and re-dispatch once with the fix in the prompt | work branch ready to push or MR (show the draft) | nothing to do: note it in the daily log |
 | `crow-core:signal` | `crow runs signals`. answer a question the hub can decide from owner-prefs or the item (re-dispatch with the answer if the run's default was wrong); repo back-and-forth: `crow handoff` a supervised session (hub-routing.md) | an owner-only decision: AskUserQuestion, or `crow ask` for artifact-sized picks | info signal: file it |
 | `crow-core:stall` | the run was stopped. read its log, re-dispatch once on the same branch | a second stall on the same item | |
 | `crow-core:limit` | crow-runs requeues it per its limit policy. check `crow runs` once | every allowed account is out (warn-quota rule) | |
