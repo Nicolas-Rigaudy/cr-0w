@@ -253,8 +253,8 @@ func LaunchExpect(now time.Time, l Launch, plan Plan) Expect {
 			return e
 		}
 		e.Note = "waiting for quota on " + l.Account + ": starts when its 5h use drops"
-	case strings.Contains(l.Why, "live children"):
-		e.Note = "waiting for a free place on " + l.Account + ": starts when a session or run there closes"
+	case strings.Contains(l.Why, "run slots busy"):
+		e.Note = "waiting for a run slot on " + l.Account + ": starts when a run there ends"
 	case strings.Contains(l.Why, "already works in"):
 		e.Note = "waiting for its folder: starts when the session or run working there closes"
 	default:

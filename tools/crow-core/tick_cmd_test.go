@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"crow-core/internal/mission"
 )
@@ -82,14 +83,25 @@ func TestCrowRunsState(t *testing.T) {
 	}
 }
 
-func TestMaxRuns(t *testing.T) {
-	env := map[string]string{}
-	get := func(k string) string { return env[k] }
-	if maxRuns(get) != 2 {
-		t.Error("default cap")
+func TestRunSlots(t *testing.T) {
+	engine := t.TempDir()
+	now := time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC)
+	slots := runSlots(engine, func() time.Time { return now })
+	if n := slots(); n != 2 {
+		t.Errorf("without crow-accounts: %d, want 2", n)
 	}
-	env["CROW_MAX_RUNS"] = "1"
-	if maxRuns(get) != 1 {
-		t.Error("env cap")
+	if err := os.MkdirAll(filepath.Join(engine, "bin"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	script := "#!/bin/sh\n[ \"$1\" = slots ] && echo '{\"max\": 5, \"accounts\": {}}'\n"
+	if err := os.WriteFile(filepath.Join(engine, "bin", "crow-accounts"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if n := slots(); n != 2 {
+		t.Errorf("inside the minute: %d, want the kept 2", n)
+	}
+	now = now.Add(time.Minute)
+	if n := slots(); n != 5 {
+		t.Errorf("after a minute: %d, want 5", n)
 	}
 }

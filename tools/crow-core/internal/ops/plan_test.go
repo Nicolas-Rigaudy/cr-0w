@@ -107,8 +107,8 @@ func TestLaunchExpect(t *testing.T) {
 	if e.Account != "main" || !e.Start.Equal(planAt(5, 40)) || e.Note != "05:40 reset" {
 		t.Fatalf("5h = %+v", e)
 	}
-	e = LaunchExpect(planNow, Launch{Account: "main", Why: "main already runs 2 live children (max 2)"}, plan)
-	if !e.Start.IsZero() || e.Note != "waiting for a free place on main: starts when a session or run there closes" {
+	e = LaunchExpect(planNow, Launch{Account: "main", Why: "main has 2 of 2 run slots busy"}, plan)
+	if !e.Start.IsZero() || e.Note != "waiting for a run slot on main: starts when a run there ends" {
 		t.Fatalf("live = %+v", e)
 	}
 }

@@ -66,7 +66,7 @@ const usage = `usage: crow-core <command>
                     put a branch made by hand in the stage, whatever the project's flag
   land status       the branches in the stage
   tick [--json]     finish the mission runs that ended, then start queued missions through
-                    crow-runs (oldest first, CROW_MAX_RUNS at once, default 2)
+                    crow-runs (oldest first, while the accounts have run slots)
   hub-feed [--dry-run] [--json]
                     one pass of the hub event feed: new run, signal, stall, limit and review
                     events go to the cdx vision session as crow-core:<event> messages (serve

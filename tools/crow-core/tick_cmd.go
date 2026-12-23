@@ -2,15 +2,17 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
+	"time"
 
 	"crow-core/internal/mission"
 )
@@ -114,12 +116,39 @@ func lastLine(b []byte) []byte {
 	return b
 }
 
-// maxRuns is the admission cap: CROW_MAX_RUNS, default 2 (the owner's background run cap).
-func maxRuns(getenv func(string) string) int {
-	if n, err := strconv.Atoi(getenv("CROW_MAX_RUNS")); err == nil && n >= 0 {
-		return n
+// Run slots (item_526): crow-runs checks the slots of the account a run lands on, the tick only
+// needs their sum. slotsKeep is how long a reading serves, defaultSlots what an engine without one gets.
+const (
+	slotsKeep    = time.Minute
+	slotsTimeout = 20 * time.Second
+	defaultSlots = 2
+)
+
+// runSlots reads the run slots of every account together (`crow-accounts slots`), at most once per
+// slotsKeep. A failed read keeps the last figure.
+func runSlots(engine string, now func() time.Time) func() int {
+	var (
+		mu   sync.Mutex
+		at   time.Time
+		last = defaultSlots
+	)
+	return func() int {
+		mu.Lock()
+		defer mu.Unlock()
+		if t := now(); at.IsZero() || t.Sub(at) >= slotsKeep {
+			at = t
+			ctx, cancel := context.WithTimeout(context.Background(), slotsTimeout)
+			defer cancel()
+			out, err := exec.CommandContext(ctx, filepath.Join(engine, "bin", "crow-accounts"), "slots").Output()
+			var got struct {
+				Max *int `json:"max"`
+			}
+			if err == nil && json.Unmarshal(lastLine(out), &got) == nil && got.Max != nil {
+				last = *got.Max
+			}
+		}
+		return last
 	}
-	return 2
 }
 
 // tickCmd runs `tick [--json]`: one pass, no model call.
@@ -137,7 +166,7 @@ func tickCmd(env mission.Env, engine string, args []string, stdout io.Writer) er
 		return fmt.Errorf("tick: %w", err)
 	}
 	defer unlock()
-	rep, err := env.Tick(crowRuns{bin: filepath.Join(engine, "bin", "crow-runs")}, maxRuns(os.Getenv))
+	rep, err := env.Tick(crowRuns{bin: filepath.Join(engine, "bin", "crow-runs")}, runSlots(engine, time.Now)())
 	if err != nil {
 		return err
 	}

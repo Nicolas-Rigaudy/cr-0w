@@ -106,7 +106,7 @@ func serve(env mission.Env, cfg config.Config, stdout io.Writer) error {
 		Nest:       cfg.Serve.Nest,
 		Sources:    append(sources(cfg), brickSources(cfg)...),
 		Costs:      scriptFetch(cfg.Engine, costAudit),
-		MaxRuns:    func() int { return maxRuns(os.Getenv) },
+		MaxRuns:    runSlots(cfg.Engine, time.Now),
 		Push:       ps,
 		Modules:    mods,
 		Home:       cfg.Home,
@@ -250,7 +250,7 @@ func startTicker(ctx context.Context, srv *api.Server, env mission.Env, home, en
 	t := &ticker{
 		env:     env,
 		runner:  crowRuns{bin: filepath.Join(engine, "bin", "crow-runs")},
-		maxRuns: func() int { return maxRuns(os.Getenv) },
+		maxRuns: runSlots(engine, time.Now),
 		locked:  srv.Locked,
 		after:   func(mission.TickReport) { go srv.Refresh("dispatch") },
 		observe: srv.ObserveOps,
