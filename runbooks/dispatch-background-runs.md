@@ -3,7 +3,7 @@
 Use when the user wants work done in project repos without opening a session there.
 
 ## Before dispatching
-1. Check slots: `crow runs`. The default limit is 2 parallel runs (`CROW_MAX_RUNS`).
+1. Check slots: `crow runs`, `crow-accounts slots` per account. Default: 2 runs per account (Account limits below).
 2. For each repo: `git config user.email` must match the scope identity in the registry,
    and `git status --short` must be checked. Uncommitted owner files get named in the prompt
    as "do not stage, commit, revert or stash".
@@ -119,8 +119,28 @@ When relaunching an interrupted run, add `--resumes <run_id>` so the old run is 
 - Claude runs also carry `--extra-args "--strict-mcp-config --settings <state>/run-sandbox/<kind>.json"` (see Run sandbox): a repo's own `.mcp.json` servers do not load.
 - Prompts pass data through files (`--prompt-file`, JSON on disk), never inline in Bash.
 
+## Account limits (item_526)
+`bin/crow_limits.py` holds every limit; values in `local/accounts.yaml` (`docs/accounts.example.yaml` lists the keys).
+
+| Limit | Default | Binds |
+|---|---|---|
+| policy `never`, work on an account with no work rank, ask-first not named | | everyone, refused, `--force` too |
+| run slots (`max_runs`) | 2, ask-first 0 unless named | soft |
+| 5h window use (`max_pct`) | 75% | soft |
+| room after the expected cost of this run and the ones going (`min_room`) | 10% | soft |
+| owner reserve on an account with a live session | 25% of the 5h window | auto runs |
+| day share of the week | 60% over the active days left | auto runs, a warning on a manual Now |
+
+- Without `--account`, a run held by a limit moves to the next account that has room. When none has, it queues.
+- `--when now` (manual) starts past the soft limits: warning on stderr, `override` in the ledger row. `--by auto` always waits.
+- `--dry-run` prints the verdict and its reasons on stderr.
+- A mission checks the slots and the refusals only; the tick holds it on `too_many_runs`. `--over-cap` skips the slots.
+- Budget of a build run with `--logics`: $4 Low, $8 Medium, $15 High, under the kind's own budget. `--budget` or `CROW_BUILD_BUDGET` wins.
+- Expected cost: $1.70, $2.50, $4.50 by Complexity, turned into quota points with `<state>/quota-points.json` (`crow-item-cost`).
+- The weekend weight of an account is learned from `limit-samples.jsonl` 14 days after the first ledger row with `by`.
+
 ## Cap and labels (cdx 0.22)
-- `crow dispatch` passes `--max-parallel 2` (`CROW_MAX_RUNS`) and `--label <project>/<label>` to `cdx run`; cdx refuses a third run with `too_many_runs`, race-free. `--force` passes 0 (no cap). The same-folder check stays in crow.
+- `crow dispatch` passes `--label <project>/<label>` to `cdx run`. The run slots are crow's own, per account; one launch at a time holds `<state>/dispatch.lock` from its check to its cdx row. The same-folder check stays in crow.
 - cdx 0.23: `running_runs()` is `cdx runs --running --json` (uncapped, no 7-day window) and `crow-runs report` takes `final_message` from `cdx run-report`. `/proc` scanning stays for sessions started outside cdx. Not adopted yet: `cdx sessions --all` for profile and transcript dirs (crow-sessions, crow-relaunch, crow-usage read the profile layout directly; tests use temp profiles).
 
 ## Permission mode per account

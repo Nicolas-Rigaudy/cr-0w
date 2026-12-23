@@ -34,7 +34,10 @@
                                    "" for none) the account a dispatch lands on now, or the account that frees first
                                    and when, plus each allowed account's 5h and weekly reset (cached cdx status)
   crow-accounts json               every account with its policy, memory mode and tier (mine | team),
-                                   plus fallback/max_5h_pct/max_week_pct/free_5h_min when fallback is auto
+                                   plus fallback/max_5h_pct/max_week_pct/free_5h_min when fallback is auto,
+                                   its slots (max_runs, max_live) and weekend weight, and the shared `limits`
+  crow-accounts slots              run slots as json: {"max": every account together, "accounts": {name: slots}};
+                                   an ask-first account counts 0 (item_526). The core tick reads it
 
 The policy comes from cdx (`cdx set <name> --policy use|ask-first|never`) and falls back to the
 policy in local/accounts.yaml for an account cdx has none for.

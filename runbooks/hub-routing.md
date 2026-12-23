@@ -45,7 +45,7 @@ Mech work: named mechanical edits (rename, wiring, a flag, cleanup, recordings) 
 - `crow dispatch` refuses a prompt that asks for a push, merge, mail, Teams post or int/prod action
   (`crow_route.outward_asks`, error code `outward_action`). Sentences that forbid or gate the action
   ("no push", "push needs the owner's OK") are rules and pass. `--force` overrides.
-- The cap: `crow runs` shows the slots; dispatch passes `--max-parallel 2` to cdx. A third ready item waits.
+- The cap: `crow runs` shows the slots, 2 per account by default. An item that finds every account full waits in the queue.
 - An item with commits on an unmerged branch: the route line names the branch and the run continues there
   (`--cwd` its worktree); dispatch refuses a run from main.
 

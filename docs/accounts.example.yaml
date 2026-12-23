@@ -7,9 +7,19 @@
 #         Without any `scopes` key the pick follows the cdx order (usability, priority, room).
 # scope_min_room: per scope, skip the account when its smaller window has less than N% left.
 # min_room: the same floor for every scope (top level = default for all accounts; per account overrides).
+# max_runs: background runs at once on the account (default 2). An ask-first account has no slot unless a launch
+#           names it (--account), and never more than its policy allows: `fallback: auto` gives runs no way around it.
+# max_live: live sessions before a warning (default 2). The session still opens.
+# weekend: weight of a Saturday or Sunday for auto work, 0 to 1 (a weekday is 1). Without it: `limits.weekend` by
+#          scope, then learned from use after two weeks.
+# limits: values shared by every account (crow_limits.py). Shown below with their defaults.
+#   owner_reserve_pct: part of the 5h window auto runs leave free on an account with a live session.
+#   auto_share_pct: part of the week auto runs may use, spread over the active days left before the reset.
+#   max_pct: 5h window use past which nothing starts. min_room above is the floor a run's expected cost must respect.
 # tier: mine (default) = full rows on the deck Pulse; team = one compact line (teammates' accounts).
 min_room: 10
 default: main
+limits: {max_runs: 2, max_live: 2, max_pct: 75, owner_reserve_pct: 25, auto_share_pct: 60, weekend: {work: 0, personal: 0.3}}
 accounts:
   - {name: main, policy: use,       memory: permanent, scopes: {work: 1, hub: 1, personal: 2}, scope_min_room: {personal: 40}}
   - {name: home, policy: use,       memory: permanent, scopes: {personal: 1, hub: 1, work: 2}}

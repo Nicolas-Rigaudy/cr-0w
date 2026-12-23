@@ -66,13 +66,14 @@ The terminal hub is a plain chat (item_417). It gets events only as the vision f
 
 - Every instruction to a child updates its registry entry:
   `crow-children event --id <id> --text "<instruction>"` sets `last_event` (`crow children` lists them).
-- Before any child starts (`crow dispatch`, `crow handoff`), admission checks its account. At most
-  two live children per account, and none past 75% of the account's 5h window.
+- Before a run starts, `crow dispatch` checks the limits of its account (dispatch-background-runs.md, Account limits).
+- Before a session opens, `crow handoff` checks its tree and the 75% cap of the 5h window. A third live session on the
+  account opens with a warning.
 - A refused launch joins the queue (`crow queue`, `local/state/queue/queue.json`) as a `launch` entry and the command exits 0 with the
   reason. `crow children queue` lists the launches. Each tick runs `crow-children drain`, `now` first, then manual, then auto: a launch
   that is still refused stays queued, a start leaves the queue, and a failed start becomes a failed child
   with the queue id, the rc and the stderr tail. That child sends `crow-core:child` and shows in Nest.
-- `crow dispatch --force` and mission runs skip admission (the mission tick has its own cap).
+- `crow dispatch --force` skips the soft limits. Mission runs only check the run slots and the refusals.
 
 ## Triage
 
