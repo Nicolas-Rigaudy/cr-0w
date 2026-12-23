@@ -4,7 +4,7 @@
 > Status: In progress
 > Understanding: 95%
 > Confidence: 90%
-> Progress: 90%
+> Progress: 95%
 > Complexity: High
 > Theme: nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -62,7 +62,7 @@ Seen on 2026-12-22 and 2026-12-23:
 - Rationale: Land is a daily action of the owner.
 
 # Notes
-- Branch: `mission/fix-land-button`, not landed.
+- Branch: `mission/fix-land-button`, not landed. Checked by tests and on past runs read only. No live tap yet.
 - Builds on the owner's Land tap (`item_499`), the run record rule (`item_509`), the repair run (`item_529`), the restart hold (`item_542`), the landing errors and step (`item_543`). `item_549` is the Desk detail of an away session and does not overlap.
 - After landing: rebuild and restart crow-core, rebuild Nest.
 
