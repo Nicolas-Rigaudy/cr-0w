@@ -12,6 +12,7 @@ want to trigger it by name.
 ## Index
 - `logics-task-closeout.md`: close a Logics orchestration task (scoped AC proof, validation, repair side effects).
 - [install-and-update](install-and-update.md): engine vs data dir, install, `crow update`, restore on a new machine
+- [land-stage](land-stage.md): from a finished run to main: review, one repair, landing or MR draft, `crow land`, `land_hook`
 - [hub-events](hub-events.md): `crow-core:<event>` messages in the hub session (run finished, signal, stall, limit, review, batch): who sends them, how to triage each, quiet hours and rate
 - [which-kind-when](which-kind-when.md): session, background run or mission, the three tests in order; shown in Nest and followed by Butler
 - [agent-roles](agent-roles.md): one card per role (chief of staff, planner, builder, reviewer, designer, verifier, supervisor): may do, must ask, receives work from, reports to, default model; Codex sessions

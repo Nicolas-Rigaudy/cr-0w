@@ -3,6 +3,7 @@ package land
 import (
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -330,5 +331,41 @@ func TestHookRunsAfterTheLandingAndNeverUndoesIt(t *testing.T) {
 	rep := s.tick(st)
 	if rep.Outcomes[0].State != "landed" || !strings.Contains(strings.Join(rep.Notes, "\n"), "failed: make install") || f.originMain() != f.head("run-1") {
 		t.Fatalf("%+v", rep)
+	}
+}
+
+func TestHalfDoneRepairNeverLands(t *testing.T) { // AC3
+	f := newFake(t, true)
+	st := f.on("proj")
+	commit(t, f.wt, "a.txt", "run side\n")
+	commit(t, f.repo, "a.txt", "main side\n")
+	main, origin := f.head("main"), f.originMain()
+	s := newScript(f, "", func() { _, _ = Git(f.wt, "rebase", "main") }, f.run()) // left in the conflict
+	rep := s.tick(st)
+	s.ran("review,build")
+	if len(rep.Outcomes) != 1 || rep.Outcomes[0].State != "needs" || f.head("main") != main || f.originMain() != origin {
+		t.Fatalf("%+v", rep)
+	}
+	s.empty(st)
+}
+
+// crow-runs dispatch refuses a prompt that asks for a push or a merge: the stage's own must pass.
+func TestPromptsPassTheDispatchGate(t *testing.T) {
+	bin, err := filepath.Abs("../../../../bin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := Item{Project: "p", Branch: "run-1", Main: "main", Ref: "item_1", Step: StepRebase, Cause: "conflict in a.txt"}
+	for _, scope := range []string{"personal", "work"} {
+		for name, prompt := range map[string]string{
+			"review": reviewPrompt("/h", w, Project{Name: "p", Scope: scope}, "main"), "repair": repairPrompt("/h", w)} {
+			cmd := exec.Command("python3", "-c", "import sys; sys.path.insert(0, sys.argv[1]); import crow_route; "+
+				"print(crow_route.outward_asks(sys.stdin.read(), personal=sys.argv[2] == 'personal'))", bin, scope)
+			cmd.Stdin = strings.NewReader(prompt)
+			out, err := cmd.CombinedOutput()
+			if err != nil || strings.TrimSpace(string(out)) != "[]" {
+				t.Errorf("%s %s refused: %s %v", scope, name, out, err)
+			}
+		}
 	}
 }

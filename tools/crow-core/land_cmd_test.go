@@ -128,3 +128,36 @@ func TestLandingCheckLeavesNoFile(t *testing.T) {
 		t.Fatalf("%q %v", out, err)
 	}
 }
+
+func TestLandBranchByHand(t *testing.T) {
+	home, repo := t.TempDir(), t.TempDir()
+	git := func(args ...string) {
+		t.Helper()
+		if _, err := land.Git(repo, append([]string{"-c", "user.name=t", "-c", "user.email=t@t"}, args...)...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	git("init", "-q", "-b", "main")
+	git("commit", "-q", "--allow-empty", "-m", "one")
+	git("checkout", "-q", "-b", "fix")
+	git("commit", "-q", "--allow-empty", "-m", "two")
+	projects := func() ([]land.Project, error) {
+		return []land.Project{{Name: "job", Path: repo, Scope: "work"}}, nil
+	}
+	var out bytes.Buffer
+	for _, bad := range [][]string{{"fix", "--project", "nope"}, {"nope", "--project", "job"}, {"fix", "--project"}, {"fix"}} {
+		if err := landCmd(home, projects, bad, &out); err == nil {
+			t.Errorf("%v accepted", bad)
+		}
+	}
+	if err := landCmd(home, projects, []string{"fix", "--project", "job"}, &out); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "nothing is pushed") {
+		t.Errorf("%q", out.String())
+	}
+	out.Reset()
+	if err := landCmd(home, projects, []string{"status"}, &out); err != nil || !strings.Contains(out.String(), "job  fix  review") {
+		t.Errorf("%q %v", out.String(), err)
+	}
+}

@@ -57,9 +57,14 @@ const usage = `usage: crow-core <command>
                     read only: the item autopilot would start next for P and why each other Ready
                     item is held (dependency not on main, Gate: owner, unlanded branch, order)
   land [list|on P|off P]
-                    per-project landing (off by default): serve rebases a finished autopilot
-                    run of a personal project on main, checks it, pushes it and fast-forwards
-                    main; a stop leaves main untouched and files a needs row with the step
+                    the land stage per project (off by default). serve takes each finished
+                    autopilot run through a review run, at most one repair run, a rebase and the
+                    checks. A personal project then lands on main and its land hook runs. A work
+                    project stops at an MR draft in the Inbox, pushed on the owner's answer in
+                    Nest. A stop leaves main untouched and files a needs row with the step
+  land <branch> [--project P]
+                    put a branch made by hand in the stage, whatever the project's flag
+  land status       the branches in the stage
   tick [--json]     finish the mission runs that ended, then start queued missions through
                     crow-runs (oldest first, CROW_MAX_RUNS at once, default 2)
   hub-feed [--dry-run] [--json]
