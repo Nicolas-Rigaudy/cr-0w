@@ -61,6 +61,7 @@ scripts:
   - crow-risky-probe
   - crow-run-guard
   - crow-runs
+  - crow_run_branch.py
   - crow-start-item
   - crow_schema_lite.py
   - crow-screen
