@@ -4,14 +4,14 @@ import importlib.util
 import json
 import sys
 import types
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 import yaml
 from conftest import BIN
 
 sys.path.insert(0, str(BIN))
-import crow_lib  # noqa: E402
+import crow_lib
 
 BOTH = {"work": 1, "personal": 1}
 MAIN = {"name": "main", "policy": "use", "min_room": 10, "scopes": BOTH}
@@ -37,7 +37,7 @@ def hub(tmp_path, monkeypatch):
         (repo / f"logics/backlog/item_00{n}_demo.md").write_text(f"## item_00{n}_demo - Demo\n> Complexity: {size}\n")
     h = types.SimpleNamespace(cr=cr, accts=[MAIN, SPARE], used={}, week={}, running=[], live=set(), scope="personal",
                               state=tmp_path / "state", calls=[])
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     def account_state(current=None, cached=False, scope=None):
         rows = {a["name"]: {"session_name": a["name"], "enabled": True, "auth_status": "authenticated",
@@ -182,7 +182,7 @@ def test_crow_accounts_slots_and_json(tmp_path, monkeypatch):
     import subprocess
 
     def ask(cmd):
-        r = subprocess.run([sys.executable, str(BIN / "crow-accounts"), cmd], capture_output=True, text=True, env=env)
+        r = subprocess.run([sys.executable, str(BIN / "crow-accounts"), cmd], check=True, capture_output=True, text=True, env=env)
         return json.loads(r.stdout)
     assert ask("slots") == {"max": 3, "accounts": {"main": 2, "spare": 1, "shared": 0}}
     got = ask("json")

@@ -1,17 +1,17 @@
 """Limits of an account (item_526): each one refuses a start and names its reason."""
 import json
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "bin"))
-import crow_limits as L  # noqa: E402
+import crow_limits as L
 
 POINTS = {"h5": 0.25, "wk": 2.5}
-TUE = datetime(2026, 12, 15, 9, 0, tzinfo=timezone.utc)
-RESET = datetime(2026, 12, 21, 9, 0, tzinfo=timezone.utc)  # the Monday after
+TUE = datetime(2026, 12, 15, 9, 0, tzinfo=UTC)
+RESET = datetime(2026, 12, 21, 9, 0, tzinfo=UTC)  # the Monday after
 
 
 def acct(name="main", **kw):
@@ -142,7 +142,7 @@ def test_weekend_weight_by_scope_then_learned_then_own():
 
 
 def test_weekend_weight_is_learned_after_two_weeks_without_auto_use():
-    start = datetime(2026, 11, 30, 12, tzinfo=timezone.utc)  # a Monday
+    start = datetime(2026, 11, 30, 12, tzinfo=UTC)  # a Monday
     samples, left = [], 1000.0
     for d in range(21):
         day = start + timedelta(days=d)
