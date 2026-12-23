@@ -1,4 +1,5 @@
 """The limits of an account on the launch path of crow-runs dispatch (item_526)."""
+import contextlib
 import importlib.machinery
 import importlib.util
 import json
@@ -37,6 +38,7 @@ def hub(tmp_path, monkeypatch):
         (repo / f"logics/backlog/item_00{n}_demo.md").write_text(f"## item_00{n}_demo - Demo\n> Complexity: {size}\n")
     h = types.SimpleNamespace(cr=cr, accts=[MAIN, SPARE], used={}, week={}, running=[], live=set(), scope="personal",
                               state=tmp_path / "state", calls=[])
+    h.real_running = cr.running_runs
     now = datetime.now(UTC)
 
     def account_state(current=None, cached=False, scope=None):
@@ -170,6 +172,37 @@ def test_the_budget_of_a_build_follows_its_complexity(hub, capsys, ref, cap, siz
 def test_two_launches_never_share_the_last_slot(hub):
     with hub.cr.launch_lock(), pytest.raises(SystemExit, match="dispatch lock"), hub.cr.launch_lock(wait_s=0.3):
         pass
+
+
+@pytest.mark.parametrize("broken", ["cdx runs", "lock"])
+def test_a_queued_launch_survives_a_failure_that_may_pass(hub, capsys, monkeypatch, broken):
+    """`cdx runs` fails or another launch holds the lock: the drain keeps the entry, with the new reason."""
+    cc = hub.cr.crow_children
+    hub.go(capsys=capsys)  # the registry of the fixture
+    entry = cc.enqueue("run", "demo", "main", ["crow-runs"], "full", state=hub.state)
+    if broken == "cdx runs":
+        monkeypatch.setattr(hub.cr, "running_runs", hub.real_running)  # the fake cdx answers nothing
+        held, why = contextlib.nullcontext(), "`cdx runs --running --json` failed"
+    else:
+        lock = hub.cr.launch_lock
+        monkeypatch.setattr(hub.cr, "launch_lock", lambda: lock(wait_s=0.3))
+        held, why = lock(), "dispatch lock"
+
+    def rerun(argv, env=None, **_):
+        with monkeypatch.context() as m:
+            m.setenv("CROW_LAUNCH_QUEUED", env["CROW_LAUNCH_QUEUED"])
+            m.setattr(sys, "argv", ["crow-runs", "dispatch", "demo", "build it", "--prompt", "go", "--json"])
+            with pytest.raises(SystemExit) as e:
+                hub.cr.main()
+        code = e.value.code
+        return types.SimpleNamespace(returncode=code if isinstance(code, int) else 1, stdout="", stderr=capsys.readouterr().err)
+    with held:
+        assert cc.drain(hub.state, run=rerun) == [{"id": entry["id"], "rc": cc.QUEUED_EXIT}]
+    (left,) = cc.queued(hub.state)
+    assert left["id"] == entry["id"] and why in left["why"]
+    monkeypatch.delenv("CROW_LAUNCH_QUEUED", raising=False)
+    with pytest.raises(SystemExit, match="failed; cannot count"):  # outside the queue: a plain failure
+        hub.real_running()
 
 
 def test_crow_accounts_slots_and_json(tmp_path, monkeypatch):

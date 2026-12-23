@@ -125,11 +125,19 @@ def finished(since, ttl=8):
     return {k: r for k, r in finished_rows(since, ttl).items() if r.get("ended_at")}
 
 
+def not_now(why):
+    """Exit on a failure that may pass. A drain re-run stays in the launch queue: any other code would drop it."""
+    if os.environ.get("CROW_LAUNCH_QUEUED"):
+        print(f"crow: still queued: {why}", file=sys.stderr)
+        sys.exit(crow_children.QUEUED_EXIT)
+    sys.exit(f"crow: {why}")
+
+
 def running_runs():
     """Background runs cdx still counts as running, any provider (`cdx runs --running`, cdx 0.23)."""
     out = sh("cdx", "runs", "--running", "--json")
     if not out:
-        sys.exit("crow: `cdx runs --running --json` failed; cannot count running runs")
+        not_now("`cdx runs --running --json` failed; cannot count running runs")
     return json.loads(out).get("runs", [])
 
 
@@ -2192,7 +2200,7 @@ def launch_lock(wait_s=120):
             except OSError:
                 time.sleep(0.2)
         else:
-            sys.exit("crow: another launch has held the dispatch lock for two minutes; try again")
+            not_now("another launch has held the dispatch lock for two minutes; try again")
         yield
 
 
@@ -2531,8 +2539,7 @@ def admit_or_queue(a, acct, argv=None):
     if a.no_queue:  # the caller tracks its own run (crow-review-run): a refusal, not a queued launch
         sys.exit(f"crow: launch refused: {why}")
     if os.environ.get("CROW_LAUNCH_QUEUED"):  # a drain re-run still refused: it stays queued
-        print(f"crow: still queued: {why}", file=sys.stderr)
-        sys.exit(crow_children.QUEUED_EXIT)
+        not_now(why)
     cmd = [sys.executable, os.path.realpath(__file__), *queued_argv(a, sys.argv[1:] if argv is None else argv)]
     e = crow_children.enqueue("run", a.project, acct, cmd, why, state=STATE, by=by, when=when)
     if a.json:
