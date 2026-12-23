@@ -93,6 +93,7 @@ type Item struct {
 	Cause    string  `json:"cause,omitempty"` // its detail, given to the repair run
 	Review   Verdict `json:"review"`
 	Ask      string  `json:"ask,omitempty"`
+	Tap      string  `json:"tap,omitempty"` // when the owner tapped Land (taps.go)
 	Tip      string  `json:"tip,omitempty"` // the commit the MR draft is about
 }
 
@@ -196,6 +197,12 @@ func (s Store) save(w Item) error {
 	return s.updateStage(func(all []Item) ([]Item, error) {
 		for i := range all {
 			if all[i].ID == w.ID {
+				if t := all[i].Tap; t != "" && w.Tap == "" { // the owner tapped Land meanwhile
+					if all[i].State == stTapped {
+						return nil, errGone
+					}
+					w.Tap = t
+				}
 				all[i] = w
 				return all, nil
 			}
@@ -218,14 +225,6 @@ func (s Store) Drop(project, branch string) (Item, error) {
 		}
 		return slices.Delete(all, i, i+1), nil
 	})
-}
-
-// Repairing reports whether a repair run works on the branch now.
-func (s Store) Repairing(project, branch string) (bool, error) {
-	works, err := s.Works()
-	return slices.ContainsFunc(works, func(w Item) bool {
-		return w.Project == project && w.Branch == branch && w.State == stRepairing
-	}), err
 }
 
 func (s Store) drop(id string) error {
@@ -356,7 +355,7 @@ func (s *stage) now() string { return s.d.Now().UTC().Format(time.RFC3339) }
 // takes reports whether the finished run r enters the stage.
 func (s *stage) takes(r Run, works []Item) bool {
 	scope := s.projects[r.Project].Scope
-	if scope != "personal" && scope != "work" || !strings.HasPrefix(r.Label, Label) || r.Status != "done" || r.Dismissed {
+	if scope != "personal" && scope != "work" || !strings.HasPrefix(r.Label, Label) || r.Status != "done" || r.Dismissed || r.Unclear != "" {
 		return false
 	}
 	if r.Unlanded == 0 && (r.Unpushed == 0 || scope == "work") {
@@ -372,6 +371,15 @@ func (s *stage) takes(r Run, works []Item) bool {
 
 // advance moves w until it waits for a run, a slot, a landing or the owner, or leaves the stage.
 func (s *stage) advance(w Item) error {
+	works, err := s.st.Works() // again: a tap or a drop may have come since the tick started
+	if err != nil {
+		return err
+	}
+	i := slices.IndexFunc(works, func(x Item) bool { return x.ID == w.ID })
+	if i < 0 {
+		return errGone
+	}
+	w = works[i]
 	p, known := s.projects[w.Project]
 	if !known {
 		return errors.New("its project is not in the registry")
@@ -395,7 +403,7 @@ func (s *stage) advance(w Item) error {
 // may reports whether w can start a run or a landing now. It reads the files again: `crow land off`
 // and `crow land drop` come from another process, also in the middle of a tick.
 func (s *stage) may(w Item) (bool, error) {
-	if !w.Manual() {
+	if !w.Manual() && w.Tap == "" {
 		on, err := s.st.On()
 		return slices.Contains(on, w.Project), err
 	}
@@ -458,8 +466,16 @@ func (s *stage) step(w *Item, p Project) (next bool, err error) {
 		if w.Cleared, err = Git(w.Cwd, "rev-parse", "HEAD"); err != nil {
 			return false, s.end(*w, "needs", StepWorktree, "run worktree is gone")
 		}
+		if w.Tap != "" {
+			return false, s.move(w, stTapped)
+		}
 		return true, s.move(w, stLand)
+	case stTapped: // Server.DrainTaps lands it
+		return false, nil
 	case stLand:
+		if w.Tap != "" {
+			return false, s.move(w, stTapped)
+		}
 		if ok, err := s.may(*w); err != nil || !ok {
 			return false, err
 		}
@@ -480,6 +496,9 @@ func (s *stage) move(w *Item, state string) error {
 
 // end takes w out of the stage with its outcome.
 func (s *stage) end(w Item, state, step, why string) error {
+	if err := s.st.save(w); err != nil { // tapped or dropped meanwhile
+		return err
+	}
 	return s.record(w, Outcome{State: state, Step: step, Reason: why})
 }
 
@@ -585,6 +604,9 @@ func (s *stage) onMain(w Item) bool {
 // land rebases and checks w, then lands it (personal) or drafts its MR (work). A conflict or a red
 // check goes to the repair run when w had none yet.
 func (s *stage) land(w *Item, p Project) (bool, error) {
+	if _, waits, err := s.st.NextTap(w.Project); err != nil || waits { // the owner's taps go first
+		return false, err
+	}
 	if !TryStart(w.Project, w.ID) { // another branch of the project lands now, or a restart waits
 		if Held() {
 			s.rep.Held = append(s.rep.Held, fmt.Sprintf("run %s (%s)", w.ID, w.Project))
@@ -592,7 +614,10 @@ func (s *stage) land(w *Item, p Project) (bool, error) {
 		return false, nil
 	}
 	next, landed, err := func() (bool, *Outcome, error) {
-		defer Finish(w.Project) // recorded first: a waiting core restart goes on once no landing runs
+		defer Finish(w.Project)               // recorded first: a waiting core restart goes on once no landing runs
+		if err := s.st.save(*w); err != nil { // tapped or dropped before the claim
+			return false, nil, err
+		}
 		var o Outcome
 		if p.Scope == "personal" {
 			o = Land(w.run(), p, s.d)
@@ -607,8 +632,7 @@ func (s *stage) land(w *Item, p Project) (bool, error) {
 			}
 			o = Outcome{State: "needs", Step: step, Reason: why, Steps: steps}
 		}
-		repairable := o.Step == StepRebase || o.Step == StepCheck && len(p.Check) > 0
-		if o.State != "landed" && repairable && !w.Repaired && w.Branch != w.Main {
+		if w.repairable(o, p) {
 			w.Step, w.Cause = o.Step, o.Reason
 			return true, nil, s.move(w, stRepair)
 		}

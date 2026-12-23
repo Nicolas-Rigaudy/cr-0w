@@ -57,6 +57,7 @@ Execution order. Fix 3 has no item: try the live fixes once (`item_508`, `item_5
 - `item_544_butler_rules_for_numbered_asks_open_questions_and_claims`: fix 7. Butler working rules.
 - `item_545_the_desk_closes_a_row_once_its_commits_are_on_main`: fix 8. Desk closes landed rows.
 - `item_546_cancel_on_an_inbox_question_asks_for_confirmation`: fix 11. Confirm before Cancel.
+- `item_550_the_land_button_in_nest_must_work`: a tap on Land always lands, waits its turn or says what to do.
 
 Already filed under other requests:
 - Fix 9: `item_507`, a session waiting on its own agent shows as working.

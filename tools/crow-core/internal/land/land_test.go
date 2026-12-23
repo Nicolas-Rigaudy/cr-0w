@@ -235,9 +235,14 @@ func TestStopsLeaveMainUntouched(t *testing.T) { // AC2
 	})
 	t.Run("dirty main checkout", func(t *testing.T) {
 		f := newFake(t, true)
+		commit(t, f.wt, "a.txt", "run side\n")
 		write(t, filepath.Join(f.repo, "a.txt"), "edited\n")
 		main, origin := f.head("main"), f.originMain()
-		f.untouched(Land(f.run(), personal(f), f.deps()), StepMainDirty, main, origin)
+		o := Land(f.run(), personal(f), f.deps())
+		f.untouched(o, StepMainDirty, main, origin)
+		if !strings.Contains(o.Reason, "a.txt") || !strings.Contains(o.Reason, "Commit or undo them there, then land again") {
+			t.Fatalf("reason %q", o.Reason)
+		}
 	})
 	t.Run("non fast-forward mains", func(t *testing.T) {
 		f := newFake(t, true)

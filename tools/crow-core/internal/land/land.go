@@ -43,6 +43,9 @@ const (
 	StepDraft     = "draft"  // a work branch: its MR draft or its push
 )
 
+// maxRounds caps the rebase and checks of one landing when main moves meanwhile.
+const maxRounds = 4
+
 // Label is the dispatch label prefix of autopilot runs (autopilot.Tick).
 const Label = "autopilot-"
 
@@ -221,6 +224,7 @@ type Run struct {
 	Branch, Main                       string // from its shipping block
 	Unpushed, Unlanded                 int
 	Dismissed                          bool
+	Unclear                            string // why the branch of its commits is not known, empty when it is
 }
 
 // Project is a registry entry. Check holds the repo's own check commands (check in projects.yaml),
@@ -259,8 +263,8 @@ var running = struct {
 // Progress is one landing in flight: its run, the step it is at (a Step constant, empty before
 // the first) and when it started.
 type Progress struct {
-	RunID, Step string
-	Since       time.Time
+	RunID, Project, Step string
+	Since                time.Time
 }
 
 // Hold stops new landings from starting (a core restart waits) or lifts the hold.
@@ -295,7 +299,7 @@ func TryStart(project, runID string) bool {
 	if _, busy := running.byProject[project]; busy || running.hold {
 		return false
 	}
-	running.byProject[project] = Progress{RunID: runID, Since: time.Now()}
+	running.byProject[project] = Progress{RunID: runID, Project: project, Since: time.Now()}
 	return true
 }
 
@@ -332,9 +336,8 @@ var (
 	ErrUnknown = errors.New("no finished run with that id")
 	ErrScope   = errors.New("only a personal project is landed")
 	ErrNothing = errors.New("nothing to land")
-	ErrBusy    = errors.New("a landing already runs for this project")
-	ErrRepair  = errors.New("a repair run works on this branch, land it once the repair ended")
-	ErrHeld    = errors.New("a core restart waits, land it again after the restart")
+	ErrHeld    = errors.New("a core restart waits")
+	ErrUnclear = errors.New("the branch of its commits is not known")
 	ErrLoading = errors.New("the projects are still loading, try again in a few seconds")
 )
 
@@ -368,6 +371,9 @@ func Find(d Deps, runID string) (Run, Project, error) {
 	}
 	if p.Scope != "personal" {
 		return r, p, ErrScope
+	}
+	if r.Unclear != "" {
+		return r, p, fmt.Errorf("%w: %s", ErrUnclear, r.Unclear)
 	}
 	if r.Unlanded == 0 && r.Unpushed == 0 {
 		return r, p, ErrNothing
@@ -481,6 +487,9 @@ func (l *lander) land(repo, main string) (commit string, pushed bool, step, why 
 	if err != nil || branch == "HEAD" {
 		return "", false, StepWorktree, "run worktree is not on a branch"
 	}
+	if l.run.Branch != "" && branch != l.run.Branch {
+		return "", false, StepWorktree, "the run's folder is on " + branch + " now, its commits are on " + l.run.Branch
+	}
 	if why := l.settle(cwd, branch, main); why != "" {
 		return "", false, StepWorktree, why
 	}
@@ -489,8 +498,13 @@ func (l *lander) land(repo, main string) (commit string, pushed bool, step, why 
 		return "", false, StepMainDirty, err.Error()
 	}
 	if holder != "" && holder != cwd && !l.stay {
-		if dirty, err := l.git(holder, "status", "--porcelain", "--untracked-files=no"); err != nil || dirty != "" {
-			return "", false, StepMainDirty, "the " + main + " checkout " + holder + " has uncommitted changes"
+		// Said before the checks run; asked again before the push.
+		own, err := l.git(cwd, "merge-base", main, "HEAD")
+		if err != nil {
+			return "", false, StepRebase, err.Error()
+		}
+		if why := l.blocked(holder, main, own, branch); why != "" {
+			return "", false, StepMainDirty, why
 		}
 	}
 	remote := l.remote(cwd)
@@ -504,7 +518,8 @@ func (l *lander) land(repo, main string) (commit string, pushed bool, step, why 
 			}
 		}
 	}
-	for attempt := 0; ; attempt++ {
+	for round := 1; ; round++ {
+		again := round < maxRounds && branch != main
 		base := main
 		if remote != "" {
 			l.at(StepFetch)
@@ -544,7 +559,11 @@ func (l *lander) land(repo, main string) (commit string, pushed bool, step, why 
 			}
 		}
 		if !l.ancestor(cwd, main, tip) || !l.ancestor(cwd, base, tip) {
-			return "", false, StepMerge, main + " cannot fast-forward to " + short(tip)
+			if again {
+				l.log(main + " moved")
+				continue
+			}
+			return "", false, StepMerge, fmt.Sprintf("%s got new commits during each of %d tries", main, round)
 		}
 		if l.stay {
 			return tip, false, "", ""
@@ -559,11 +578,27 @@ func (l *lander) land(repo, main string) (commit string, pushed bool, step, why 
 					return "", false, StepPrepush, firstLine(out, err.Error())
 				}
 			}
+			if !l.ancestor(cwd, main, tip) && again {
+				l.log(main + " moved")
+				continue
+			}
+		}
+		if holder != "" && holder != cwd {
+			if why := l.blocked(holder, main, main, tip); why != "" {
+				return "", false, StepMainDirty, why
+			}
+		}
+		if remote != "" {
+			old, _ := l.git(cwd, "rev-parse", remote+"/"+main)
 			l.at(StepPush)
 			l.log("push " + remote + " " + short(tip) + ":" + main)
 			if _, err := l.git(cwd, "push", "--no-verify", remote, tip+":refs/heads/"+main); err != nil {
-				if attempt == 0 && branch != main {
-					continue // origin moved since the fetch: fetch, rebase and check once more
+				l.git(cwd, "fetch", remote, main)
+				now, _ := l.git(cwd, "rev-parse", remote+"/"+main)
+				raced := now != old || strings.Contains(err.Error(), "fetch first") || strings.Contains(err.Error(), "non-fast-forward")
+				if raced && again {
+					l.log(remote + " " + main + " moved")
+					continue // fetch, rebase and check once more
 				}
 				return "", false, StepPush, err.Error()
 			}
@@ -571,6 +606,13 @@ func (l *lander) land(repo, main string) (commit string, pushed bool, step, why 
 		}
 		l.at(StepMerge)
 		if err := l.advance(repo, holder, cwd, main, tip); err != nil {
+			if pushed {
+				return "", pushed, StepMerge, "the work is on the remote " + main + ", the local " + main + " did not follow: " + err.Error()
+			}
+			if again && !l.ancestor(cwd, main, tip) {
+				l.log(main + " moved")
+				continue
+			}
 			return "", pushed, StepMerge, err.Error()
 		}
 		return tip, pushed, "", ""
@@ -615,11 +657,7 @@ func (l *lander) settle(cwd, branch, main string) string {
 	}
 	if len(blocking) > 0 {
 		sort.Strings(blocking)
-		more := ""
-		if n := len(blocking) - 5; n > 0 {
-			blocking, more = blocking[:5], fmt.Sprintf(" and %d more", n)
-		}
-		return dirtyWhy + ": " + strings.Join(blocking, ", ") + more
+		return dirtyWhy + ": " + nameFiles(blocking)
 	}
 	if record == "" {
 		return dirtyWhy
@@ -752,7 +790,8 @@ func (l *lander) advance(repo, holder, cwd, main, tip string) error {
 		return nil // the run committed on main itself
 	case holder != "":
 		l.log("merge --ff-only in " + holder)
-		_, err := l.git(holder, "merge", "--ff-only", tip)
+		// Uncommitted files stay where they are: no autostash, and an ignored file is never overwritten.
+		_, err := l.git(holder, "-c", "merge.autoStash=false", "merge", "--ff-only", "--no-overwrite-ignore", tip)
 		return err
 	}
 	old, err := l.git(repo, "rev-parse", "refs/heads/"+main)
@@ -777,6 +816,8 @@ func FinishedRows(dispatch map[string]any) []Run {
 		r.Dismissed, _ = f["dismissed"].(bool)
 		if s, _ := f["shipping"].(map[string]any); s != nil {
 			r.Branch, r.Main = str(s, "branch"), str(s, "main")
+			r.Cwd = cmp.Or(str(s, "cwd"), r.Cwd) // the worktree of its commits, when it started elsewhere
+			r.Unclear = str(s, "unclear")
 			u, _ := s["unpushed"].(float64)
 			l, _ := s["unlanded"].(float64)
 			r.Unpushed, r.Unlanded = int(u), int(l)

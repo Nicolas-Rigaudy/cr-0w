@@ -60,6 +60,12 @@ describe('runActsOf', () => {
     expect(on.keep).toHaveBeenCalledOnce()
     expect(on.session).toHaveBeenCalledWith(expect.stringContaining('stopped at check: red'))
   })
+  it('offers no Land while the tap waits, nor when the branch is not known (item_550)', async () => {
+    const w = await run()
+    const labels = (state: 'queued' | 'unclear') => runActsOf({ ...w, land: { ...w.land!, state, reason: 'behind the inbox fix' } }, on).map((a) => a.label)
+    expect(labels('queued')).toEqual(['Keep on branch', 'Open'])
+    expect(labels('unclear')).toEqual(['Dismiss', 'Open'])
+  })
   it('takes no second tap while it lands or while a call runs', async () => {
     const w = await run()
     const off = (x: WorkItem, busy: boolean) => runActsOf(x, { ...on, busy }).filter((a) => a.run).every((a) => a.off)

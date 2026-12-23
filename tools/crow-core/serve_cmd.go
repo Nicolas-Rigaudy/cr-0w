@@ -243,6 +243,7 @@ func startTicker(ctx context.Context, srv *api.Server, env mission.Env, home, en
 	ld.Stage = stageDeps(home, engine, env, srv.DispatchSlots)
 	lands := newLandRun(home, finishedItems(autopilot.NewStore(home), ld), log.Printf)
 	srv.SetLand(land.NewStore(home), ld) // Land on main from Desk (item_499)
+	lands.taps = srv.DrainTaps
 	planned := newQueueRun(home, engine, log.Printf)
 	asks := newAskCompactRun(compact, srv.CompactAsks, log.Printf)
 	t := &ticker{

@@ -72,8 +72,9 @@ export interface WorkLand {
   count: number
   // Every commit the landing puts on the remote main, later commits of the branch and unpushed ones of main included.
   commits?: string[]
-  // Unset: ready to land. landing: the core is landing it now. stopped: it stopped at step.
-  state?: 'landing' | 'stopped'
+  // Unset: ready to land. landing: the core is landing it now. queued: the owner tapped Land, it lands by itself after
+  // what reason names. stopped: it stopped at step. unclear: the branch of its commits is not known (item_550).
+  state?: 'landing' | 'queued' | 'stopped' | 'unclear'
   // The step a running landing is at too, with when it started (item_543).
   step?: string
   since?: string

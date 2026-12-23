@@ -127,8 +127,8 @@ func TestLandRunLandsOnMain(t *testing.T) {
 	if it := f.item(t, "c0de0001"); it.Land == nil || it.Land.State != "landing" || it.Land.Step != land.StepCheck || it.Land.Since == "" || !strings.HasPrefix(it.Why, "Landing 1 commit from item-7") {
 		t.Errorf("during: %+v", it)
 	}
-	if w := do(t, f.s, post("/api/dispatch/c0de0001/land", "")); w.Code != 409 {
-		t.Errorf("second landing: status %d, want 409", w.Code)
+	if w := do(t, f.s, post("/api/dispatch/c0de0001/land", "")); w.Code != 202 || !strings.Contains(w.Body.String(), "is landing") {
+		t.Errorf("second tap: status %d, want 202: %s", w.Code, w.Body)
 	}
 	close(f.release)
 	f.s.lands.runs.Wait()
@@ -211,7 +211,7 @@ func TestLandRunStopped(t *testing.T) {
 	}
 	f.s.Refresh("dispatch")
 	it := f.item(t, "c0de0001")
-	if it.State != "needs" || it.Land == nil || it.Land.State != "stopped" || it.Land.Step != "check" || !strings.HasPrefix(it.Why, "Landing stopped at check") {
+	if it.State != "needs" || it.Land == nil || it.Land.State != "stopped" || it.Land.Step != "check" || !strings.HasPrefix(it.Why, "Landing stopped at the checks") {
 		t.Errorf("row = %+v land %+v", it, it.Land)
 	}
 }
@@ -222,42 +222,111 @@ type checkErr struct{}
 
 func (*checkErr) Error() string { return "exit status 1" }
 
-// A core restart that waits for a landing starts no other one (item_542).
-func TestLandRunRefusedWhileARestartWaits(t *testing.T) {
+// A tap while a core restart waits is kept, and lands once the hold is gone (item_542, item_550).
+func TestLandRunWaitsForTheRestart(t *testing.T) {
 	f := landServer(t, false)
+	before := gitT(t, f.bare, "rev-parse", "main")
 	land.Hold(true)
 	defer land.Hold(false)
 	w := do(t, f.s, post("/api/dispatch/c0de0001/land", ""))
-	if w.Code != 409 || !strings.Contains(w.Body.String(), "a core restart waits") {
+	if w.Code != 202 || !strings.Contains(w.Body.String(), "waits for the core restart. It lands by itself") {
 		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	if it := f.item(t, "c0de0001"); it.State != "needs" || it.Land == nil || it.Land.State != "queued" || it.Land.Reason != "for the core restart" || it.Land.Since == "" {
+		t.Errorf("row %+v land %+v", it, it.Land)
+	}
+	f.s.DrainTaps()
+	f.s.lands.runs.Wait()
+	if gitT(t, f.bare, "rev-parse", "main") != before {
+		t.Fatal("landed while the restart waits")
+	}
+	land.Hold(false)
+	// The new core knows the tap from the stage file alone.
+	f.s.SetLand(land.NewStore(f.home), f.s.lands.d)
+	f.s.DrainTaps()
+	f.s.lands.runs.Wait()
+	if gitT(t, f.bare, "rev-parse", "main") != gitT(t, f.wt, "rev-parse", "HEAD") {
+		t.Error("the tap was lost")
 	}
 }
 
-// The owner's tap never lands the half-finished commits of a repair (item_529).
-func TestLandRunRefusedDuringARepair(t *testing.T) {
+// Taps during a landing wait behind it by name, then land by themselves in tap order (item_550).
+func TestLandRunQueuesBehindTheLandingUnderWay(t *testing.T) {
+	f := landServer(t, true)
+	e := f.s.ext["dispatch"]
+	v, err := e.src.Fetch()
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := v.(map[string]any)
+	first := m["finished"].([]any)[0].(map[string]any)
+	first["label"] = "first-fix"
+	for _, id := range []string{"c0de0009", "c0de0008"} { // tapped in this order
+		wt := f.wt + id
+		gitT(t, f.repo, "worktree", "add", "-q", "-b", "b-"+id, wt, "main")
+		gitT(t, wt, "commit", "-q", "--allow-empty", "-m", id)
+		m["finished"] = append(m["finished"].([]any), map[string]any{"run_id": id, "project": "demo", "account": "main", "status": "done",
+			"label": "fix-" + id[7:], "ended_at": "2026-11-10T08:00:00Z", "cwd": wt,
+			"shipping": map[string]any{"branch": "b-" + id, "main": "main", "remote": "origin", "unpushed": 1.0, "unlanded": 1.0}})
+	}
+	e.src.Fetch = func() (any, error) { return m, nil }
+	f.s.Refresh("dispatch")
+	tap := func(id string) string {
+		w := do(t, f.s, post("/api/dispatch/"+id+"/land", ""))
+		if w.Code != 202 {
+			t.Fatalf("%s: %d %s", id, w.Code, w.Body)
+		}
+		return w.Body.String()
+	}
+	tap("c0de0001")
+	<-f.checkStarted
+	name := f.item(t, "c0de0001").Title
+	if body := tap("c0de0009"); !strings.Contains(body, "waits behind "+name) {
+		t.Errorf("second tap: %s", body)
+	}
+	tap("c0de0008")
+	if it := f.item(t, "c0de0009"); it.Land.State != "queued" || it.Land.Reason != "behind "+name {
+		t.Errorf("second row: %+v", it.Land)
+	}
+	if it := f.item(t, "c0de0008"); it.Land.Reason != "behind "+f.item(t, "c0de0009").Title || strings.Contains(it.Why, "c0de") {
+		t.Errorf("third row: %q %+v", it.Why, it.Land)
+	}
+	close(f.release)
+	f.s.lands.runs.Wait()
+	log := gitT(t, f.bare, "log", "--format=%s", "main")
+	if log != "c0de0008\nc0de0009\nrun work\nbase" {
+		t.Errorf("order on main:\n%s", log)
+	}
+}
+
+// The owner's tap never lands the half-finished commits of a repair: it waits for it (item_529).
+func TestLandRunWaitsForARepair(t *testing.T) {
 	f := landServer(t, false)
 	st := land.NewStore(f.home)
+	if err := os.MkdirAll(filepath.Dir(st.Stage), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	stage := func(state string) {
 		t.Helper()
-		if err := os.MkdirAll(filepath.Dir(st.Stage), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(st.Stage, []byte(`{"work":[{"id":"c0de0001","project":"demo","branch":"item-7","state":"`+state+`"}]}`), 0o644); err != nil {
+		if err := os.WriteFile(st.Stage, []byte(`{"work":[{"id":"c0de0001","project":"demo","branch":"item-7","cwd":"`+f.wt+`","main":"main","state":"`+state+`"}]}`), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
 	before := gitT(t, f.bare, "rev-parse", "main")
 	stage("repairing")
-	if w := do(t, f.s, post("/api/dispatch/c0de0001/land", "")); w.Code != 409 || !strings.Contains(w.Body.String(), "repair run works on this branch") {
+	if w := do(t, f.s, post("/api/dispatch/c0de0001/land", "")); w.Code != 202 || !strings.Contains(w.Body.String(), "for the repair of its branch") {
 		t.Errorf("during a repair: %d %s", w.Code, w.Body)
 	}
 	f.s.lands.runs.Wait()
 	if gitT(t, f.bare, "rev-parse", "main") != before {
 		t.Error("main moved")
 	}
-	stage("reviewing") // the refusal released the project
+	stage("reviewing") // a tap needs no review
 	if w := do(t, f.s, post("/api/dispatch/c0de0001/land", "")); w.Code != 202 {
 		t.Errorf("during a review: %d %s", w.Code, w.Body)
 	}
 	f.s.lands.runs.Wait()
+	if gitT(t, f.bare, "rev-parse", "main") == before {
+		t.Error("not landed")
+	}
 }

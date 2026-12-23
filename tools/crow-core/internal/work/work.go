@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"crow-core/contract"
+	landpkg "crow-core/internal/land"
 )
 
 // Input is everything the feed is built from. A nil section contributes nothing.
@@ -791,9 +792,14 @@ func (b *builder) unshipped(it *contract.WorkItem, f map[string]any) {
 		return
 	}
 	it.State, it.WaitS = "needs", secs(int64(b.age(it.Since)/time.Second))
-	cwd := str(f, "cwd")
+	cwd := first(str(s, "cwd"), str(f, "cwd")) // the worktree of its commits, when it started elsewhere (item_550)
 	if scope == "personal" {
 		n := max(unlanded, unpushed)
+		if why := str(s, "unclear"); why != "" {
+			it.Land = &contract.WorkLand{Branch: branch, Main: main, Cwd: cwd, Count: n, State: "unclear", Reason: why}
+			it.Why = "Cannot land from here: " + why
+			return
+		}
 		l := &contract.WorkLand{Branch: branch, Main: main, Cwd: cwd, Count: n, Commits: lines(s, "to_land")}
 		if len(l.Commits) == 0 {
 			l.Commits = lines(s, "to_push")
@@ -877,7 +883,7 @@ func landWhy(land map[string]any) string {
 	if str(land, "state") != "needs" {
 		return ""
 	}
-	why := "Landing stopped at " + first(str(land, "step"), "a step")
+	why := "Landing stopped at " + landpkg.StepWords(str(land, "step"))
 	if r := str(land, "reason"); r != "" {
 		why += ": " + r
 	}

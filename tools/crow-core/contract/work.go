@@ -80,10 +80,10 @@ type WorkLand struct {
 	Cwd     string   `json:"cwd,omitempty"`     // the run worktree
 	Count   int      `json:"count"`             // the run's own commits off main
 	Commits []string `json:"commits,omitempty"` // every commit that reaches main, later branch commits and unpushed local main commits included ("<sha> <subject>")
-	State   string   `json:"state,omitempty"`   // empty: ready; landing: a landing runs; stopped: the last landing stopped
+	State   string   `json:"state,omitempty"`   // empty: ready; landing: a landing runs; queued: tapped, it lands by itself; stopped: the last landing stopped; unclear: the branch of its commits is not known
 	Step    string   `json:"step,omitempty"`    // where a stopped landing stopped, or the step a running one is at
-	Since   string   `json:"since,omitempty"`   // when the running landing started, RFC 3339
-	Reason  string   `json:"reason,omitempty"`  // why it stopped
+	Since   string   `json:"since,omitempty"`   // when the running landing started or the waiting tap came, RFC 3339
+	Reason  string   `json:"reason,omitempty"`  // why it stopped, what a queued one waits for, or why it is unclear
 }
 
 // WorkOpenMR is a pushed work branch that waits on its MR (item_499).

@@ -4,6 +4,7 @@ package api
 // project registry. The tick itself lives in crow-core serve (land_cmd.go).
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"log"
@@ -61,9 +62,10 @@ type landTap struct {
 // SetLand wires the owner's land tap (item_499). Set it before serving.
 func (s *Server) SetLand(st land.Store, d land.Deps) { s.lands = &landTap{st: st, d: d} }
 
-// landRun lands a finished personal run on main (item_499). It refuses an unknown run, a
-// work project, a run with nothing to land and a second landing of the same project, then
-// answers 202 at once: the check can run for minutes, the work feed shows it as landing.
+// landRun takes the owner's tap on a finished personal run (item_499). It refuses an unknown run, a
+// work project, a run with nothing to land and one whose branch is not known. Any other tap is kept in
+// the land stage and answered 202 at once: it lands now, or by itself after the landing under way, a
+// repair or a core restart (item_550). The work feed shows which.
 func (s *Server) landRun(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &struct{}{}, true) {
 		return
@@ -74,69 +76,205 @@ func (s *Server) landRun(w http.ResponseWriter, r *http.Request) {
 	}
 	run := r.PathValue("run")
 	lt := s.lands
-	rn, p, err := land.Find(lt.d, run)
+	rn, _, err := land.Find(lt.d, run)
 	code := http.StatusInternalServerError
 	switch {
 	case errors.Is(err, land.ErrUnknown):
 		code = http.StatusNotFound
 	case errors.Is(err, land.ErrScope):
 		code = http.StatusForbidden
-	case errors.Is(err, land.ErrNothing):
+	case errors.Is(err, land.ErrNothing), errors.Is(err, land.ErrUnclear):
 		code = http.StatusConflict
 	case errors.Is(err, land.ErrLoading):
 		code = http.StatusServiceUnavailable
 	}
 	if err != nil {
-		fail(w, code, fmt.Sprintf("run %s: %v", run, err))
+		fail(w, code, "Not landed: "+err.Error())
 		return
 	}
-	if !land.TryStart(rn.Project, rn.RunID) {
-		why := land.ErrBusy
-		if land.Held() {
-			why = land.ErrHeld
-		}
-		fail(w, http.StatusConflict, fmt.Sprintf("run %s: %v", run, why))
+	fresh, err := lt.st.Tap(rn, s.o.Now())
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "Not landed, the tap was not saved: "+err.Error())
 		return
 	}
-	// Read under the claim: the stage takes the same one to start a repair.
-	if busy, err := lt.st.Repairing(rn.Project, rn.Branch); err != nil || busy {
-		land.Finish(rn.Project)
-		if err != nil {
-			fail(w, http.StatusInternalServerError, "landing not started, the land stage is unreadable: "+err.Error())
-			return
-		}
-		fail(w, http.StatusConflict, fmt.Sprintf("run %s: %v", run, land.ErrRepair))
-		return
-	}
+	names := s.rowNames()
 	ev := LiveAction{Action: "run_land", Target: run, Project: rn.Project, OK: true,
 		TS: s.o.Now().UTC().Format(time.RFC3339), Actor: "owner", Surface: Surface,
-		Message: fmt.Sprintf("landing %s on %s", rn.Branch, rn.Main)}
-	if lerr := s.logAction(ev); lerr != nil {
-		land.Finish(rn.Project)
-		fail(w, http.StatusInternalServerError, "landing not started, not logged: "+lerr.Error())
+		Message: s.tapSays(run, nameOf(names, run), names)}
+	if fresh {
+		if lerr := s.logAction(ev); lerr != nil {
+			fail(w, http.StatusInternalServerError, "Not landed, the tap was not logged: "+errors.Join(lerr, lt.st.Untap(run)).Error())
+			return
+		}
+		s.DrainTaps()
+	}
+	go s.Refresh("dispatch") // the row turns to landing or queued
+	writeJSON(w, http.StatusAccepted, ev)
+}
+
+// tapSays words what a tap does now.
+func (s *Server) tapSays(run, name string, names map[string]string) string {
+	taps, _ := s.lands.st.Taps()
+	now := land.Landing()
+	if why := tapWaits(taps, now, names)[run]; why != "" {
+		return name + " waits " + why + ". It lands by itself"
+	}
+	return name + " is landing"
+}
+
+// tapWaits words what each tap waits for, by run id: a repair, a core restart, or the landing before it
+// in its project. A tap that can start now is not in it.
+func tapWaits(taps []land.Item, now map[string]land.Progress, names map[string]string) map[string]string {
+	ahead := map[string]string{} // project: the run that lands before the next tap
+	for run, p := range now {
+		ahead[p.Project] = run
+	}
+	held := land.Held()
+	out := map[string]string{}
+	for _, w := range taps {
+		if _, on := now[w.ID]; on {
+			continue
+		}
+		before, busy := ahead[w.Project]
+		switch {
+		case w.InRepair():
+			out[w.ID] = "for the repair of its branch"
+			continue // the next tap does not wait for it
+		case busy:
+			out[w.ID] = "behind " + nameOf(names, before)
+		case held:
+			out[w.ID] = "for the core restart"
+		}
+		ahead[w.Project] = w.ID
+	}
+	return out
+}
+
+// rowNames are the names the owner reads on the run rows, by run id.
+func (s *Server) rowNames() map[string]string {
+	sec, err := s.work()
+	if err != nil {
+		return nil
+	}
+	items, _ := sec.Data.([]contract.WorkItem)
+	return namesOf(items)
+}
+
+func namesOf(items []contract.WorkItem) map[string]string {
+	out := map[string]string{}
+	for _, it := range items {
+		if it.Kind == contract.WorkRun {
+			out[it.Source.Ref] = it.Title
+		}
+		for _, a := range it.Attempts {
+			out[a.Run] = it.Title
+		}
+	}
+	return out
+}
+
+func nameOf(names map[string]string, run string) string {
+	return cmp.Or(names[run], "another branch")
+}
+
+// DrainTaps starts the first waiting tap of every project that is free. It runs on a tap, after each
+// landing and once per core tick: that one picks up the taps a restart left.
+func (s *Server) DrainTaps() {
+	if s.lands == nil {
+		return
+	}
+	taps, err := s.lands.st.Taps()
+	if err != nil {
+		log.Printf("land taps: %v", err)
+		return
+	}
+	seen := map[string]bool{}
+	for _, w := range taps {
+		if !seen[w.Project] {
+			seen[w.Project] = true
+			s.landNext(w.Project)
+		}
+	}
+}
+
+// landNext lands the next tap of the project in the background, then the one after it.
+func (s *Server) landNext(project string) {
+	lt := s.lands
+	w, ok, err := lt.st.ClaimTap(project)
+	if err != nil {
+		log.Printf("land taps of %s: %v", project, err)
+	}
+	if !ok {
 		return
 	}
 	lt.runs.Add(1)
 	go func() {
 		defer lt.runs.Done()
-		o := land.Land(rn, p, lt.d)
-		rerr := lt.st.Record(o)
-		done := LiveAction{Action: "run_land", Target: run, Project: rn.Project, OK: o.State == "landed" && rerr == nil,
-			TS: s.o.Now().UTC().Format(time.RFC3339), Actor: "owner", Surface: Surface, Message: o.Line()}
-		if rerr != nil {
-			done.Code, done.Message = 2, "landing ran but was not recorded: "+rerr.Error()
-		} else if o.State != "landed" {
-			done.Code = 2
+		name := nameOf(s.rowNames(), w.ID)
+		go s.Refresh("dispatch")
+		o, p, repair, err := lt.st.LandTap(w, lt.d)
+		ended := o.State != "" && !repair
+		if o.State != "" {
+			done := LiveAction{Action: "run_land", Target: w.ID, Project: project, OK: o.State == "landed" && err == nil,
+				TS: s.o.Now().UTC().Format(time.RFC3339), Actor: "owner", Surface: Surface, Message: o.Say(name)}
+			if repair {
+				done.Message += ". A repair run fixes it, then it lands by itself"
+			}
+			if err != nil {
+				done.Message += ". Not recorded: " + err.Error()
+			}
+			if !done.OK {
+				done.Code = 2
+			}
+			_ = s.logAction(done)
+		} else if err != nil {
+			log.Printf("land tap of %s: %v", name, err) // it stays in the stage for the next core tick
 		}
-		_ = s.logAction(done)
-		land.Finish(rn.Project) // recorded and logged first: a waiting core restart goes on from here
+		land.Finish(project) // recorded and logged first: a waiting core restart goes on from here
 		s.Refresh("dispatch")
-		if note := land.RunHook(p, o, lt.d); note != "" {
-			log.Print(note)
+		if ended {
+			if note := land.RunHook(p, o, lt.d); note != "" {
+				log.Print(note)
+			}
+		}
+		if err == nil {
+			s.landNext(project)
 		}
 	}()
-	go s.Refresh("dispatch") // the row turns to landing
-	writeJSON(w, http.StatusAccepted, ev)
+}
+
+// markTapped shows on each run row, or mission attempt, that its tap waits and for what.
+func markTapped(items []contract.WorkItem, taps []land.Item, now map[string]land.Progress) {
+	waits := tapWaits(taps, now, namesOf(items))
+	since := map[string]string{}
+	for _, w := range taps {
+		since[w.ID] = w.Tap
+	}
+	mark := func(l *contract.WorkLand, run string) string {
+		l.State, l.Step, l.Reason, l.Since = "queued", "", cmp.Or(waits[run], "for its turn"), since[run]
+		return "Land tapped, it waits " + l.Reason + ". It lands by itself"
+	}
+	queued := func(l *contract.WorkLand, run string) bool {
+		_, on := now[run]
+		return l != nil && since[run] != "" && !on
+	}
+	for i := range items {
+		it := &items[i]
+		if queued(it.Land, it.Source.Ref) {
+			it.Why = mark(it.Land, it.Source.Ref)
+		}
+		for j := range it.Attempts {
+			a := &it.Attempts[j]
+			if !queued(a.Land, a.Run) {
+				continue
+			}
+			old := a.Why
+			a.Why = mark(a.Land, a.Run)
+			if it.Why == work.RunWhy(old) {
+				it.Why = work.RunWhy(a.Why)
+			}
+		}
+	}
 }
 
 // markLanding shows a landing in progress, its step and its start, on its run row, or on its mission's attempt and

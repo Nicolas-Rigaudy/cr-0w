@@ -9,7 +9,13 @@ What core does between a finished autopilot run and main (item_529). Code: `tool
 3. Personal project: rebase, `check` commands, push of main, fast-forward, then `land_hook`.
 4. Work project: rebase on the remote main, `check` commands, MR draft in the Inbox. Nothing is pushed until the owner picks "Push the branch" in Nest. Core then pushes the drafted commit. "Open MR" in Desk opens the draft MR.
 
-A stop leaves main untouched and files a needs row with the step and the cause. One branch per project lands at a time. The Land button in Desk still lands at once, without a review. It answers 409 while a repair run works on that branch.
+A stop leaves main untouched and files a needs row with the step and the cause. One branch per project lands at a time.
+
+The Land button in Nest needs no review. Its tap is an entry of the same stage file (`tap` in `land-stage.json`):
+- It lands at once when the project is free. Else it waits for the landing under way, the repair of its branch or a core restart, then lands by itself in tap order. The row says which. "Keep on branch" takes the tap back.
+- Main moved during the checks: rebase and check again, 4 tries at most.
+- Uncommitted files in the main checkout block only the landing that changes the same files. The row names them. A `land_hook` builds in that checkout, with the uncommitted files in it.
+- A run started in the main checkout lands from the worktree where it committed (`bin/crow_run_branch.py` reads its transcript once). When that cannot be told, the row says why and has no Land.
 
 ## Commands
 - `crow core land on <project>` / `off <project>` / `list`: the flag per project, off by default.

@@ -4,7 +4,7 @@ import { changed, cue, react } from '../hero/roam'
 import { deliveryOf, pendingOf, type Delivery, type Pending } from '../data/delivery'
 import { useConversation } from '../data/useConversation'
 import { DeliveryLine, useDeliveryClock } from '../ui/Delivery'
-import { fixPrompt, landingOf, landText, landWhen, mrPrompt } from '../data/landing'
+import { canLand, fixPrompt, landingOf, landText, landWhen, mrPrompt } from '../data/landing'
 import { accountsOf, agentNeeds, agentSaid, dispatchOf, projectsOf, resumableOf, type Agent, type AskAnswer, type LiveReply, type Resumable } from '../data/live'
 import { useSource, type Snapshot } from '../data/useData'
 import { ago, time, title } from '../format'
@@ -406,7 +406,7 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
   const missionOf = (w: WorkItem) => snap.missions.find((m) => m.id === (w.kind === 'mission' ? w.source.ref : w.mission))
   // The main action of a unit (item_246): Retry a failed run, Continue work its budget cut, open an MR or a main pipeline (item_456), allow or answer a session.
   const rowAct = (w: WorkItem): RowAct | undefined => {
-    if (w.kind === 'run' && w.state === 'needs' && w.land) return { label: w.land.state === 'stopped' ? 'Retry landing' : 'Land on main', run: () => land(w) }
+    if (w.kind === 'run' && w.state === 'needs' && w.land) return !canLand(w.land) && w.land.state !== 'landing' ? undefined : { label: w.land.state === 'stopped' ? 'Retry landing' : 'Land on main', run: () => land(w) }
     if (w.kind === 'run' && w.state === 'needs' && w.push?.allowed) return { label: 'Push', run: () => push(w) }
     if (w.kind === 'run' && w.state === 'needs' && w.open_mr) return { label: 'Open MR', run: () => session(w, 'mr', 'Open MR for', mrPrompt(w)) }
     if (w.kind === 'run' && w.state === 'failed' && finished.some((x) => x.run_id === w.source.ref)) return { label: 'Retry', run: () => retry(w) }
@@ -456,7 +456,9 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
     if (w.kind === 'run' && w.state === 'needs' && w.land?.state === 'stopped') {
       out.push({ label: 'Fix in a session', run: () => session(w, 'fix', 'Fix the landing of', fixPrompt(w)), busy: busyOf(`fix:${w.source.ref}`, 'Opening…') })
     }
-    if (w.kind === 'run' && w.state === 'needs' && w.land && w.land.state !== 'landing') {
+    if (w.kind === 'run' && w.state === 'needs' && w.land?.state === 'unclear') {
+      out.push({ label: 'Dismiss', run: () => dismiss(w), busy: busyOf(`dismiss:${w.source.ref}`, 'Dismissing…') })
+    } else if (w.kind === 'run' && w.state === 'needs' && w.land && w.land.state !== 'landing') { // also takes a waiting tap back
       out.push({ label: 'Keep on branch', run: () => keepBranch(w), busy: busyOf(`dismiss:${w.source.ref}`, 'Keeping…') })
     }
     if (a) {

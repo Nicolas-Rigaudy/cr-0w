@@ -409,6 +409,7 @@ func finishedItems(st autopilot.Store, d land.Deps) land.Deps {
 // landRun runs the land tick once per core tick, after autopilot. A pass still going skips the next.
 type landRun struct {
 	run  func() (land.Report, error)
+	taps func() // the owner's taps that wait, nil in tests
 	busy atomic.Bool
 	logf func(string, ...any)
 }
@@ -419,6 +420,9 @@ func newLandRun(home string, deps land.Deps, logf func(string, ...any)) *landRun
 }
 
 func (l *landRun) kick() {
+	if l.taps != nil { // first, and also while a pass still runs
+		l.taps()
+	}
 	if !l.busy.CompareAndSwap(false, true) {
 		return
 	}

@@ -65,7 +65,7 @@ func TestUnshippedRuns(t *testing.T) {
 		"run:r6":  {"needs", "Ready to land: 3 commits on item-220"},
 		"run:r7":  {"done", "run done"},
 		"run:r8":  {"done", "run done, landed on main as 01234567"},
-		"run:r9":  {"needs", "Landing stopped at rebase: conflict in a.txt"},
+		"run:r9":  {"needs", "Landing stopped at the rebase on main: conflict in a.txt"},
 		"run:r10": {"needs", "2 commits pushed on feat-y, no MR yet"},
 		"run:r11": {"done", "run done, MR open for feat-z"},
 	}

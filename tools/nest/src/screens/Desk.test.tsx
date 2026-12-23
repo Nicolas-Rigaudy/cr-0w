@@ -339,6 +339,22 @@ describe('One ask per finished run (item_391, item_499)', () => {
     await expect(src.actions.landRun('nope')).rejects.toMatchObject({ status: 404 })
   })
 
+  it.each([
+    ['queued', 'Land tapped, it waits behind Inbox fix. It lands by itself', 'Keep on branch'],
+    ['unclear', 'Cannot land from here: its commits are on several branches: one, two', 'Dismiss'],
+  ] as const)('a %s landing says why and offers no Land (item_550)', async (state, why, act) => {
+    const src = fixtureSource()
+    const s = await snapshot(src)
+    const w = runOf(s, 'b0a7c0d1')
+    Object.assign(w, { why, land: { ...w.land!, state, reason: 'r' } })
+    const h = page(src, s, 'b0a7c0d1')
+    expect(h).toContain(why)
+    expect(buttons(h)).toContain(act)
+    expect(buttons(h)).not.toContain('Land on main')
+    expect(buttons(h)).not.toContain('Retry landing')
+    expect(buttons(h)).not.toContain('Landing…')
+  })
+
   it('a stopped landing names step and reason, offers Retry landing, Fix in a session, Keep on branch (AC3)', async () => {
     const src = fixtureSource()
     const s = await snapshot(src)
@@ -346,7 +362,7 @@ describe('One ask per finished run (item_391, item_499)', () => {
     expect(h).toContain('Landing stopped at check: go test ./internal/agenda failed')
     expect(buttons(h)).toEqual(expect.arrayContaining(['Retry landing', 'Fix in a session', 'Keep on branch']))
     const w = runOf(s, 'b0a7c0d2')
-    expect(landText(w).target).toContainEqual(['stopped at', 'check: go test ./internal/agenda failed'])
+    expect(landText(w).target).toContainEqual(['stopped', 'go test ./internal/agenda failed'])
     expect(fixPrompt(w)).toContain('/src/nest.wt/item-458-agenda')
     expect(fixPrompt(w)).toContain('stopped at check: go test ./internal/agenda failed')
     await src.actions.dismissRun('b0a7c0d2')

@@ -388,7 +388,9 @@ function useInbox(raw: Snapshot, refresh: () => Promise<void>) {
 type I = ReturnType<typeof useInbox>
 
 const runId = (w: WorkItem) => `run:${w.source.ref}`
-const runRoute = (w: WorkItem) => w.land ? `Lands ${w.land.branch} on ${w.land.main}. A sheet lists the commits first.` : 'Opens a repo session that prepares the MR.'
+const runRoute = (w: WorkItem) => w.land?.state === 'queued' ? 'It lands by itself. Keep on branch takes the tap back.'
+  : w.land?.state === 'unclear' ? 'Nothing lands from here. Open the run to see where it worked.'
+  : w.land ? `Lands ${w.land.branch} on ${w.land.main}. A sheet lists the commits first.` : 'Opens a repo session that prepares the MR.'
 interface RunDo { busy: boolean; land: () => void; keep: () => void; session: (prompt: string) => void }
 // The actions of a finished run, main one first, Open last.
 export function runActsOf(w: WorkItem, on: RunDo): Act[] {
@@ -396,8 +398,9 @@ export function runActsOf(w: WorkItem, on: RunDo): Act[] {
   const open: Act = { key: 'open', label: 'Open', href: workHref(w) }
   if (!w.land) return [{ key: 'mr', label: on.busy ? 'Opening…' : 'Open MR', tone: 'p', run: () => on.session(mrPrompt(w)), off }, open]
   const stopped = w.land.state === 'stopped'
+  if (w.land.state === 'unclear') return [{ key: 'keep', label: 'Dismiss', run: on.keep, off }, open]
   return [
-    { key: 'land', label: w.land.state === 'landing' ? 'Landing…' : on.busy ? 'Working…' : stopped ? 'Retry landing' : 'Land on main', tone: 'p', run: on.land, off },
+    ...(w.land.state === 'queued' ? [] : [{ key: 'land', label: w.land.state === 'landing' ? 'Landing…' : on.busy ? 'Working…' : stopped ? 'Retry landing' : 'Land on main', tone: 'p', run: on.land, off } as Act]),
     ...(stopped ? [{ key: 'fix', label: 'Fix in a session', run: () => on.session(fixPrompt(w)), off }] : []),
     { key: 'keep', label: 'Keep on branch', run: on.keep, off },
     open,

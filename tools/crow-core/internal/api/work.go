@@ -65,7 +65,15 @@ func (s *Server) work() (Section, error) {
 	in.RoundsCap = s.roundsCap
 	items := s.closed.track(work.Build(in), in.Now, in.Dispatch != nil && !slices.ContainsFunc(stale, func(e string) bool { return strings.HasPrefix(e, "dispatch:") }))
 	work.Settle(items)
-	markLanding(items, land.Landing())
+	now := land.Landing()
+	markLanding(items, now)
+	if s.lands != nil {
+		taps, err := s.lands.st.Taps()
+		if err != nil {
+			stale = append(stale, "land stage: "+err.Error())
+		}
+		markTapped(items, taps, now)
+	}
 	s.withSubs(items, in.Missions)
 	sec := Section{Section: WorkSection, Data: items, UpdatedAt: updated, Version: hash(items)}
 	if len(stale) > 0 {

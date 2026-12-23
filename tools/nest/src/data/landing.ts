@@ -12,12 +12,15 @@ export function landText(w: WorkItem): Pick<Confirm, 'lead' | 'quote' | 'target'
   return {
     lead: `Land ${l.branch} of ${w.project} on ${l.main}, local and remote.`, quote: commits.length ? commits.join('\n') : undefined,
     target: [['project', w.project], ['branch', l.branch], ['onto', l.main], ['commits', String(n)],
-      ...(l.state === 'stopped' ? [['stopped at', `${l.step}: ${l.reason}`] as [string, string]] : [])],
+      ...(l.state === 'stopped' ? [['stopped', l.reason || l.step || ''] as [string, string]] : [])],
     note: other === 1 ? `1 of these is another commit of the branch or of local ${l.main}. It goes too.`
       : other > 1 ? `${other} of these are other commits of the branch or of local ${l.main}. They go too.`
       : 'Rebase, check, then push. A failed step leaves main untouched.',
   }
 }
+
+// Land can be tapped: not while it lands or waits, nor when its branch is not known (item_550).
+export const canLand = (l?: WorkLand) => !!l && (!l.state || l.state === 'stopped')
 
 // The landing in flight of a unit: its own, or the one of a mission's run (item_543).
 export const landingOf = (w: WorkItem) => [w, ...(w.attempts ?? [])].find((x) => x.land?.state === 'landing')?.land
