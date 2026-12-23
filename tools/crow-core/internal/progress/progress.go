@@ -244,7 +244,8 @@ func (st *state) commitFinding(a map[string]any, id string, now time.Time) (Find
 }
 
 // receiptFindings are the runs that ended without a receipt: the process that watches a run died, so
-// its failure was not classed and its limit was not requeued.
+// its failure was not classed and its limit was not requeued. The core settles its own mission runs
+// (core_settled): they have no watcher and get no receipt.
 func (w Watch) receiptFindings(rows map[string]any, now time.Time) ([]Finding, error) {
 	b, err := os.ReadFile(filepath.Join(w.StateDir, "receipts.jsonl"))
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -254,7 +255,7 @@ func (w Watch) receiptFindings(rows map[string]any, now time.Time) ([]Finding, e
 	for _, r := range list(rows, "finished") {
 		id := str(r, "run_id")
 		at, err := time.Parse(time.RFC3339, str(r, "ended_at"))
-		if err != nil || id == "" || str(r, "label") == "" || str(r, "account") == "" || str(r, "superseded_by") != "" {
+		if err != nil || id == "" || str(r, "label") == "" || str(r, "account") == "" || str(r, "superseded_by") != "" || r["core_settled"] == true {
 			continue
 		}
 		if ago := now.Sub(at); ago < ReceiptAfter || ago > receiptWindow || bytes.Contains(b, []byte(id)) {

@@ -66,6 +66,15 @@ def test_finished_rows_carry_kind_and_account(cr, monkeypatch):
     assert data["mission_runs"] == []
 
 
+def test_finished_rows_say_which_runs_core_settles(cr, monkeypatch):
+    monkeypatch.setattr(cr, "agent_procs", lambda proc="/proc": [])
+    monkeypatch.setattr(cr, "running_runs", list)
+    monkeypatch.setattr(cr, "ledger", lambda: [_rec("own", 3, mission="m"), _rec("linked", 3, linked_mission="m"), _rec("plain", 3)])
+    monkeypatch.setattr(cr, "finished_rows", lambda since, ttl=8: {r: _row(r, 3, 0.7) for r in ("own", "linked", "plain")})
+    rows = {r["run_id"]: (r["mission"], r["core_settled"]) for r in cr.collect("24h")["finished"]}
+    assert rows == {"own": ("m", True), "linked": ("m", False), "plain": (None, False)}
+
+
 @pytest.mark.parametrize(("tmux", "attached"), [("work", True), ("away", False), (None, True)])
 def test_session_is_attached_when_a_terminal_shows_it(cr, monkeypatch, tmp_path, tmux, attached):
     proc = {"provider": "claude", "argv": ["claude", "--session-id", "0b5e3c1a-0000-4000-8000-000000000001"], "cwd": str(tmp_path),

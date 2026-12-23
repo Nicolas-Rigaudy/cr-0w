@@ -275,9 +275,15 @@ func TestReceiptsAndNotices(t *testing.T) {
 	ended := func(id string, ago time.Duration) any {
 		return map[string]any{"run_id": id, "label": "l", "account": "main", "project": "app", "status": "failed", "ended_at": now.Add(-ago).Format(time.RFC3339)}
 	}
-	rows := map[string]any{"finished": []any{ended("with", time.Hour), ended("without", time.Hour), ended("fresh", time.Minute), ended("old", 30*time.Hour)}}
+	inMission := func(id string, core bool) any { // core: the tick's own run; else a linked run, which has a watcher
+		r := ended(id, time.Hour).(map[string]any)
+		r["mission"], r["core_settled"] = "m1", core
+		return r
+	}
+	rows := map[string]any{"finished": []any{ended("with", time.Hour), ended("without", time.Hour), ended("fresh", time.Minute), ended("old", 30*time.Hour),
+		inMission("core", true), inMission("linked", false)}}
 	got, err := f.Pass(rows)
-	if err != nil || len(got) != 2 || got[0].Key != "no-receipt:without" || !strings.HasPrefix(got[1].Key, "notices:busy:") {
+	if err != nil || len(got) != 3 || got[0].Key != "no-receipt:without" || got[1].Key != "no-receipt:linked" || !strings.HasPrefix(got[2].Key, "notices:busy:") {
 		t.Errorf("got %+v (%v)", got, err)
 	}
 	if again, _ := f.Pass(rows); len(again) != 0 {

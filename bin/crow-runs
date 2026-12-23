@@ -1976,7 +1976,7 @@ def collect(since="today", include_unledgered=False):
             "cost_usd": run_cost(r), "budget_usd": rec.get("budget_usd"), "denials": crow_lib.run_denials(r),
             "resumed_from": [k for k, v in superseded.items() if v == rec["run_id"]],
             "commits": commits, "shipping": shipping,
-            "logics_ref": rec.get("logics_ref"), "mission": run_mission(rec), "branch": rec.get("branch") or None, "cwd": rec.get("cwd") or None,
+            "logics_ref": rec.get("logics_ref"), "mission": run_mission(rec), "core_settled": bool(rec.get("mission")), "branch": rec.get("branch") or None, "cwd": rec.get("cwd") or None,
             "worktree_removed": not os.path.isdir(rec.get("cwd") or ""),
             "superseded_by": by, "dismissed": rec["run_id"] in dismissed, "land": landed.get(rec["run_id"]),
             "on_main": landed_on_main(rec),

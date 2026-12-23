@@ -35,7 +35,8 @@ The terminal hub is a plain chat (item_417). It gets events only as the vision f
     owner typed, scrolled or focused in that session's terminal in the last 10 minutes; an attached
     session nobody touches still gets it. The phone gets one notice for a permission prompt and its ask.
   - Stalled (cdx's stall field, or a run silent for 20 minutes), a build run 90 minutes without a
-    commit, a run that ended without a receipt, more than 3 notices from one session in an hour
+    commit, a run that ended without a receipt (core's own mission runs get none and are
+    skipped), more than 3 notices from one session in an hour
     (a finished turn is none): one
     `crow-core:sweep` event each. A stall also notifies the desktop and Butler.
 - The supervisor sweep (`crow-sweep run`, item_385) runs every 30 minutes in work hours as the
