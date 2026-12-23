@@ -358,3 +358,64 @@ def test_end_commit_is_recorded_once(repo, tmp_path, monkeypatch):
     commit(wt, "later")
     cr.record_end_sha({**rec, "end_sha": end})
     assert cr.ledger() == [{"run_id": "r1", "end_sha": end}]
+
+
+def rebased_over_context(repo, resolve=None):
+    """A branch commit rebased on a main that changed the line next to it: same change, another patch id.
+    resolve: the file as the rebased commit leaves it, when the copy differs."""
+    lines = [f"line {i}" for i in range(12)]
+    (repo / "f").write_text("\n".join(lines) + "\n")
+    git(repo, "add", ".")
+    git(repo, "commit", "-qm", "file")
+    git(repo, "push", "-q", "origin", "main")
+    wt = repo.parent / "wt"
+    git(repo, "worktree", "add", "-q", "-b", "item-7", str(wt))
+    start = git(wt, "rev-parse", "HEAD")
+    (wt / "f").write_text("\n".join([*lines[:5], "mine", *lines[6:]]) + "\n")
+    git(wt, "commit", "-qam", "the change")
+    end = git(wt, "rev-parse", "HEAD")
+    now = [*lines[:3], "theirs", *lines[4:]]
+    (repo / "f").write_text("\n".join(now) + "\n")
+    git(repo, "commit", "-qam", "main moves")
+    (repo / "f").write_text(resolve or "\n".join([*now[:5], "mine", *now[6:]]) + "\n")
+    git(repo, "add", ".")
+    git(repo, "commit", "-q", "-C", end)
+    git(repo, "push", "-q", "origin", "main")
+    return wt, {"run_id": "r1", "project": "demo", "cwd": str(wt), "branch": "item-7", "start_sha": start, "end_sha": end}
+
+
+def test_a_commit_rebased_over_changed_context_is_on_main(repo):
+    wt, rec = rebased_over_context(repo)
+    assert git(repo, "cherry", "main", "item-7").startswith("+")  # git alone calls it missing
+    copy = git(repo, "rev-parse", "main")
+    assert cr.landed_on_main(rec) == {"main": "main", "commit": copy}
+    s = cr.unshipped(str(wt), rec["start_sha"], cr.commits_since(str(wt), rec["start_sha"]))
+    assert s["unlanded"] == 0 and s["unpushed"] == 0
+
+
+def test_a_rebased_commit_with_one_other_line_still_asks(repo):
+    wt, rec = rebased_over_context(repo, resolve="something else\nmine\n")
+    assert cr.landed_on_main(rec) is None
+    s = cr.unshipped(str(wt), rec["start_sha"], cr.commits_since(str(wt), rec["start_sha"]))
+    assert s["unlanded"] == 1
+
+
+def test_the_same_change_under_another_author_date_is_not_proof(repo):
+    wt, rec = rebased_over_context(repo)
+    git(repo, "commit", "-q", "--amend", "--no-edit", "--date", "2020-01-01T00:00:00Z")
+    git(repo, "push", "-q", "--force", "origin", "main")
+    assert cr.landed_on_main(rec) is None
+
+
+def test_a_later_commit_on_the_branch_holds_the_row(repo):
+    wt, rec = rebased_over_context(repo)
+    commit(wt, "later")
+    assert cr.landed_on_main(rec) is None
+
+
+def test_a_binary_change_is_never_proven(repo):
+    (repo / "b").write_bytes(b"\0\1\2")
+    git(repo, "add", ".")
+    git(repo, "commit", "-qm", "binary")
+    assert cr.crow_run_branch.changed_lines(str(repo), "HEAD") == ""
+    assert cr.crow_run_branch.changed_lines(str(repo), "no-such-commit") == ""

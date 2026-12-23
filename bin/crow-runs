@@ -204,6 +204,7 @@ STUCK = STATE / "runs-stuck.json"
 STOPPED = STATE / "runs-stopped.json"
 DISMISSED = STATE / "runs-dismissed.json"
 LANDINGS = STATE / "autopilot" / "landings.jsonl"  # crow-core land tick (item_275)
+AUTO_LAND = STATE / "autopilot" / "auto-land.json"  # crow-core: since when a project lands by itself, the kept branches
 STUCK_MIN = int(os.environ.get("CROW_STUCK_MIN", "20"))  # no transcript write for this long = stuck
 
 
@@ -227,7 +228,7 @@ def landings():
         except ValueError:
             continue
         if isinstance(o, dict) and o.get("run_id"):
-            out[o["run_id"]] = {k: o.get(k) for k in ("state", "step", "reason", "commit", "pushed", "main", "ts")}
+            out[o["run_id"]] = {k: o.get(k) for k in ("state", "step", "reason", "commit", "pushed", "main", "ts", "branch", "auto", "commits", "check")}
     return out
 
 
@@ -469,7 +470,88 @@ def project_scope(project):
     return next((p.get("scope") or "" for p in REG.get("projects", []) if p.get("name") == project), "")
 
 
-def shipping_note(ship, scope=""):
+def run_prompts(rec, recs):
+    """The prompts of a run and of the runs it continues, None when one cannot be read."""
+    out, seen = [], set()
+    while rec and rec["run_id"] not in seen:
+        seen.add(rec["run_id"])
+        src = next((f for f in (rec.get("prompt_copy"), rec.get("prompt_file")) if f and Path(f).is_file()), None)
+        if not src:
+            return None
+        out.append(Path(src).read_text(errors="replace"))
+        before = rec.get("resumes") or rec.get("continues")
+        rec = recs.get(before)
+        if before and not rec:
+            return None
+    return out
+
+
+def item_text(ref, proj, cwd):
+    """The Logics doc a run is linked to, as the run's worktree holds it, else its project or the one that
+    plans it. None when it is not found."""
+    stem = Path(ref).stem
+    plan = next((p.get("path") for p in REG.get("projects", []) if p.get("name") == proj.get("planning")), None)
+    for top in filter(None, (cwd, proj.get("path"), plan)):
+        for d in sorted((Path(top) / "logics").rglob("*.md")):
+            if d.stem == stem or d.stem.startswith(stem + "_"):
+                return d.read_text(errors="replace")
+    return None
+
+
+def land_auto(rec, ship, recs):
+    """{ok, why}: whether a run that ended done may land by itself (item_552), and why it asks when not. None when
+    main lacks nothing of it. The core adds what it knows: the switch, the activation time, the kept branches."""
+    if not ship or not ship.get("unlanded"):
+        return None
+    proj = next((p for p in REG.get("projects", []) if p.get("name") == rec.get("project")), {})
+    ask = lambda why: {"ok": False, "why": why}
+    if proj.get("scope") != "personal":
+        return ask("only a personal project is landed")
+    if crow_lib.land_mode(proj) != "auto":
+        return ask("land: ask in the registry")
+    if not proj.get("check"):
+        return ask("the project has no check")
+    if ship.get("unclear"):
+        return ask(ship["unclear"])
+    if ship.get("branch") in (None, "", "HEAD", ship.get("main")):
+        return ask("the commits are on no branch of their own")
+    cwd = os.path.realpath(ship.get("cwd") or rec.get("cwd") or "")
+    if not cwd.startswith(os.path.realpath(proj.get("path") or "/none") + ".wt/"):
+        return ask("the run worked outside the project's worktrees")
+    if rec.get("mission"):
+        return ask("its mission decides about the branch")
+    try:
+        prompts = run_prompts(rec, recs)
+        item = item_text(rec["logics_ref"], proj, cwd) if rec.get("logics_ref") else ""
+    except OSError as e:
+        return ask(f"its instructions cannot be read: {e}")
+    if prompts is None:
+        return ask("its prompt is gone")
+    if item is None:
+        return ask(f"its item {rec['logics_ref']} is not found")
+    for what, text in [("prompt", t) for t in prompts] + [("item", item)]:
+        words = crow_lib.says_stay(text)
+        if words:
+            return ask(f"its {what} says: {words[:120]}")
+    return {"ok": True, "why": ""}
+
+
+def lands_itself(rec, ship, recs, ended):
+    """Whether the core will land this run: land_auto(), and what the core keeps in its files (auto.go)."""
+    if not (land_auto(rec, ship, recs) or {}).get("ok"):
+        return False
+    try:
+        flags = json.loads((HOME / "local" / "land.json").read_text()) if (HOME / "local" / "land.json").exists() else {}
+        auto = json.loads(AUTO_LAND.read_text())
+        since = (auto.get("since") or {}).get(rec["project"])
+        return ((flags.get("projects") or {}).get(rec["project"]) is not False
+                and ship["branch"] not in ((auto.get("kept") or {}).get(rec["project"]) or {})
+                and datetime.fromisoformat(ended) > datetime.fromisoformat(since))
+    except (OSError, ValueError, TypeError, AttributeError):
+        return False
+
+
+def shipping_note(ship, scope="", auto=False):
     """The words a finished run's notice adds for commits off its remote or off main (item_391), else "".
     They name the button Desk shows (item_499): a personal run lands, a work run is pushed, then gets an MR."""
     if not ship or not (ship.get("unpushed") or ship.get("unlanded")):
@@ -477,6 +559,8 @@ def shipping_note(ship, scope=""):
     n = lambda k: f"{ship[k]} commit{'s' if ship[k] != 1 else ''}"
     if scope == "personal" and ship.get("unclear"):
         return f"cannot land from Desk: {ship['unclear']}"
+    if scope == "personal" and auto:
+        return f"{n('unlanded')} on {ship['branch']} will land after a review and the check: Keep on branch in Desk stops it"
     if scope == "personal":
         k = "unpushed" if (ship.get("unpushed") or 0) > (ship.get("unlanded") or 0) else "unlanded"
         return f"ready to land: {n(k)} on {ship['branch']}: Land on main or Keep on branch in Desk"
@@ -543,16 +627,18 @@ def failure_of(rec, state, row=None, commits=()):
         return {}
 
 
-def record_run(rec, state, ship=None, failure=None):
+def record_run(rec, state, ship=None, failure=None, auto=False):
     """Record a run in its linked Logics doc. A warning at most: it never fails a dispatch or a notify.
     Work repos keep Logics local and git-ignored, so worktrees lack it: record in the main checkout.
     The final record of a personal run is committed on the run's branch (item_509).
     The event is logged for every run, linked or not: the hub feed (crow-core hub-feed) reads it.
-    ship (unshipped()) adds where the commits stand, for the notice; failure (failure_of()) its class and path."""
+    ship (unshipped()) adds where the commits stand, for the notice, auto that they land by themselves; failure (failure_of()) its class and path."""
     data = {"label": rec.get("label"), "state": state, **(failure or {})}
     if ship and (ship.get("unpushed") or ship.get("unlanded")):
         data.update({k: ship.get(k) for k in ("branch", "main", "unpushed", "unlanded")})
         data["scope"] = project_scope(rec.get("project"))
+        if auto:
+            data["land"] = "auto"
     log_event(rec, "run." + state, data)
     ref = rec.get("logics_ref")
     if not ref:
@@ -620,9 +706,10 @@ def notify(run_ids, poll=20, max_hours=12):
                 commits, ship = [], None
                 if st == "done" and rec.get("cwd"):
                     commits, ship = run_shipping(rec, done[rid])
-                record_run(rec, st, ship, failure_of(rec, st, done[rid], commits) if rec else None)
+                auto = bool(ship) and lands_itself(rec, ship, recs, done[rid].get("ended_at"))
+                record_run(rec, st, ship, failure_of(rec, st, done[rid], commits) if rec else None, auto)
                 receipt_run(rid, rec, done[rid], st)
-                msg = requeue(rec, deadline) if st == "limit" and rec else shipping_note(ship, project_scope(rec.get("project")))
+                msg = requeue(rec, deadline) if st == "limit" and rec else shipping_note(ship, project_scope(rec.get("project")), auto)
                 if msg.startswith("not requeued"):
                     log_event(rec, "run.limit_held", {"label": rec.get("label"), "reason": msg})
                 subprocess.run(["notify-send", "-a", "crow", "-u", "normal" if st == "done" else "critical",
@@ -1632,19 +1719,25 @@ def run_commits(cwd, sha, until, branch):
 
 
 def cherry_count(cwd, upstream, tip, start):
-    """Commits in start..tip with no equivalent on upstream (`git cherry`, so a rebase that landed counts as landed)."""
+    """Commits in start..tip with no equivalent on upstream, so a rebase that landed counts as landed."""
+    return len(cherry_left(cwd, upstream, tip, start))
+
+
+def cherry_left(cwd, upstream, tip, start):
+    """The commits `git cherry` finds no equal patch for on upstream, nor crow_run_branch.same_on an equal change."""
     out = sh("git", "cherry", upstream, tip, *([start] if start else []), cwd=cwd)
-    return sum(1 for line in out.splitlines() if line.startswith("+"))
+    plus = [line.split()[1] for line in out.splitlines() if line.startswith("+")]
+    same = crow_run_branch.same_on(cwd, upstream, tip, plus)
+    return {sha for sha in plus if sha not in same}
 
 
 def off_remotes(cwd, tip, start, refs):
-    """Commits in start..tip on no remote ref, then not matched by patch on any of refs (`git cherry`)."""
+    """Commits in start..tip on no remote ref, then not matched by change on any of refs."""
     ids = sh("git", "rev-list", tip, *([f"^{start}"] if start else []), "--not", "--remotes", cwd=cwd).split()
     for ref in refs:
         if not ids:
             break
-        plus = {line.split()[1] for line in sh("git", "cherry", ref, tip, *([start] if start else []), cwd=cwd).splitlines()
-                if line.startswith("+")}
+        plus = cherry_left(cwd, ref, tip, start)
         ids = [i for i in ids if i in plus]
     return ids
 
@@ -1783,7 +1876,11 @@ def landed_on_main(rec):
     if not own:
         return None
     for tip in [end] + [r for r in heads if r == f"refs/heads/{branch}"]:
-        if work("--cherry-pick", "--right-only", f"{main}...{tip}") != []:
+        left = work("--cherry-pick", "--right-only", f"{main}...{tip}")
+        if left is None:
+            return None
+        left = [sha for _, sha in left]
+        if left and len(crow_run_branch.same_on(cwd, main, tip, left)) < len(left):
             return None
     last = own[0][1]
     # The landing commit: the run's last commit itself, the merge that brought it, or its copy on main.
@@ -1792,7 +1889,8 @@ def landed_on_main(rec):
         merged = after and sh("git", "rev-parse", f"{after[-1]}^1", cwd=cwd) != last
         commit = after[-1] if merged else last
     else:
-        commit = next((sha for m, sha in work("--cherry-mark", "--left-only", f"{main}...{last}") or [] if m == "="), "")
+        commit = next((sha for m, sha in work("--cherry-mark", "--left-only", f"{main}...{last}") or [] if m == "="), "") \
+            or crow_run_branch.same_on(cwd, main, last, [last]).get(last, "")
     return {"main": main.rsplit("/", 1)[1], "commit": commit}
 
 
@@ -2064,6 +2162,7 @@ def collect(since="today", include_unledgered=False):
             continue
         shown.append((rec, r, by))
     facts = git_facts([(rec, r) for rec, r, _ in shown])
+    by_id = {rec["run_id"]: rec for rec in recs}
     for rec, r, by in shown:
         git = facts[rec["run_id"]]
         if r:
@@ -2081,6 +2180,7 @@ def collect(since="today", include_unledgered=False):
             "worktree_removed": not os.path.isdir(rec.get("cwd") or ""),
             "superseded_by": by, "dismissed": rec["run_id"] in dismissed, "land": landed.get(rec["run_id"]),
             "on_main": git["on_main"],
+            "land_auto": land_auto(rec, git["shipping"], by_id) if st == "done" and not by and rec["run_id"] not in dismissed else None,
             "run_kind": rec.get("kind"), "run_profile": rec.get("profile"), "account": rec.get("account"), "started_at": rec.get("started_at"), "cold": run_cold(rec),
         })
     if include_unledgered:

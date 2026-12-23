@@ -2111,6 +2111,29 @@ def link_profile_skills(claude_dir, home=None, engine=None):
 LOGICS_REF = re.compile(r"(?<![A-Za-z0-9])(req|item|task|prod|adr|road)[_-](\d+)(?![0-9])")
 
 
+def land_mode(p):
+    """How finished runs of a registry project reach main: "auto" or "ask" for a personal one, "" for any other
+    (never landed). `land` in projects.yaml says it. Absent is auto, a value that is neither is ask."""
+    if p.get("scope") != "personal":
+        return ""
+    return "auto" if p.get("land", "auto") == "auto" else "ask"
+
+
+# Words that keep a run's work on its branch. "Never push or merge" alone binds the run, not the landing after it.
+_ON_BRANCH = r"[^.;]{0,60}\bon\s+(?:its|the|this|your|that|a|an)\s+(?:own\s+)?(?:\S+\s+)?branch\b"
+STAY = re.compile(r"\b(?:stays?|remains?|keep|leave)\b" + _ON_BRANCH +
+                  r"|\b(?:do\s+not|don't|never|must\s+not|not\s+to)\s+(?:\w+(?:,\s*(?:or\s+|and\s+)?|\s+or\s+|\s+and\s+)){0,5}land\b"
+                  r"|\bask\b[^.;]{0,40}\bbefore\s+(?:landing|merging)\b|\bland:\s*ask\b", re.I)
+
+
+def says_stay(text):
+    """The words of a run's prompt or item that keep its work on its branch, "" when there are none.
+    The footer crow adds to every prompt and the run rows of a Logics doc are left out."""
+    text = text.split(RUN_FOOTER.split("{cap}")[0].split(":")[0], 1)[0].split("\n# Executions", 1)[0]
+    m = STAY.search(" ".join(text.replace("`", "").replace("*", "").split()))
+    return m.group(0) if m else ""
+
+
 RUN_RECORD = re.compile(r"chg\[MD\]: \S+ run record")  # subject of a commit that holds only a run's Executions row
 
 

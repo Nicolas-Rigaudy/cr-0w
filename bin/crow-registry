@@ -2,7 +2,7 @@
 """crow-registry: the project registry (local/projects.yaml) plus cheap git state, as JSON for the deck.
 
   crow-registry json   {identities, state_dir, projects: [{name, short, scope, nest_scope, layout, kind, planet, forge, remote, path, release,
-                        status, check: [command], land_hook: [command], logics, road, git: {email, dirty, ahead, stale_trees}, work: {YYYY-MM-DD: commits},
+                        status, check: [command], land_hook: [command], land, logics, road, git: {email, dirty, ahead, stale_trees}, work: {YYYY-MM-DD: commits},
                         in_flight: [...]}], in_flight_note}
 
 scope (work or personal) picks the identity and the accounts. nest_scope (work, personal or both) files the project
@@ -11,6 +11,8 @@ status: external hides a project (someone else's repo, e.g. a fork) from this li
 check (one shell command or a list, run from the repo root) is what landing runs before main moves; without it a run
 of the project is not landed. It is served as a list, [] when absent.
 land_hook (same shape) runs in the main checkout after a landing moved main, e.g. a rebuild. Its failure is logged, main stays.
+land (auto or ask) says how a finished run of a personal project reaches main: auto lands it by itself after a review and
+the check, ask waits for the owner's tap. Absent is auto, an unknown value is ask. It is "" for a work project: never landed.
 layout (repo or folder, adr_002) is the projects.yaml key, else repo when the path holds .git, else folder. A folder
 project has no git state; its work counts files changed per day (mtime, the subdir only when set).
 kind (work, tool, world or notes) and planet (bands, terrain, rock or ice, an override) pick the Nest planet type;
@@ -188,7 +190,7 @@ def load():
             "scope": p.get("scope", ""), "nest_scope": nest_scope(p), "layout": "folder" if folder else "repo",
             "kind": pick(p, "kind", KINDS), "planet": pick(p, "planet", PLANETS), "forge": p.get("forge", "none"), "remote": p.get("remote", ""),
             "path": p.get("path", ""), "release": p.get("release") or {}, "status": p.get("status", ""),
-            "check": commands(p, "check"), "land_hook": commands(p, "land_hook"),
+            "check": commands(p, "check"), "land_hook": commands(p, "land_hook"), "land": crow_lib.land_mode(p),
             "logics": bool(p.get("logics")),
             "system": p.get("system") or p["name"], "nest": p.get("nest", True) is not False,
             "road": road_info(p.get("path", ""), (p.get("release") or {}).get("roadmap")), "git": git_state("" if folder else p.get("path", "")),

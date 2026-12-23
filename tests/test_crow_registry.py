@@ -79,6 +79,16 @@ def test_registry_json_serves_check_as_a_list(hub, tmp_path):
     assert [p["land_hook"] for p in json.loads(out.stdout)["projects"]] == [["make build"], [], []]
 
 
+def test_registry_json_serves_how_a_project_lands(hub, tmp_path):
+    home, _ = hub
+    rows = ["scope: personal", "scope: personal, land: ask", "scope: personal, land: nope", "scope: work, land: auto"]
+    (home / "local" / "projects.yaml").write_text(
+        "projects:\n" + "".join(f"  - {{name: p{i}, {r}, path: {tmp_path}/p{i}}}\n" for i, r in enumerate(rows)))
+    out = run(hub, "crow-registry", "json")
+    assert out.returncode == 0, out.stderr
+    assert [p["land"] for p in json.loads(out.stdout)["projects"]] == ["auto", "ask", "ask", ""]
+
+
 def test_work_days_counts_the_identity_commits_per_day(tmp_path):
     mod = load_registry()
     repo = tmp_path / "w"

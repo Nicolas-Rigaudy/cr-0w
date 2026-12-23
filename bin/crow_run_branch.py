@@ -56,6 +56,44 @@ def commit_dirs(paths):
     return list(dict.fromkeys(out))
 
 
+def changed_lines(cwd, sha):
+    """What a commit changes: per file its removed and added lines in order, without context or line numbers.
+    "" when it cannot be compared: a binary file, an empty commit, git failed."""
+    try:
+        r = subprocess.run(["git", "diff-tree", "-r", "-p", "-U0", "--no-commit-id", "--no-renames", "--no-color", "--no-ext-diff",
+                            "--no-textconv", "--binary", "--src-prefix=a/", "--dst-prefix=b/", sha], cwd=cwd, capture_output=True, check=False)
+    except OSError:
+        return ""
+    if r.returncode:
+        return ""
+    out = []
+    for line in r.stdout.split(b"\n"):
+        if line.startswith((b"GIT binary patch", b"Binary files ")):
+            return ""
+        if not line.startswith(b"index "):
+            out.append(b"@@" if line.startswith(b"@@ ") else line)
+    return b"\n".join(out).strip().decode("utf-8", "surrogateescape")
+
+
+def same_on(cwd, upstream, tip, shas):
+    """{sha: its copy on upstream} for the commits of tip that upstream holds under another patch id: a rebase
+    over changed context. A copy has the same author, author date and subject, and changes the same lines."""
+    if not shas:
+        return {}
+    fmt = "--format=%H%x00%ae%x00%at%x00%s"
+    key = lambda text: [line.split("\0", 1) for line in text.splitlines() if "\0" in line]
+    there = {}
+    for sha, k in key(git(cwd, "log", "--no-merges", fmt, f"{tip}..{upstream}")):
+        there.setdefault(k, []).append(sha)
+    out = {}
+    for sha, k in key(git(cwd, "log", "--no-walk", "--no-merges", fmt, *shas)):
+        own = changed_lines(cwd, sha) if k in there else ""
+        copy = next((c for c in there.get(k, []) if own and changed_lines(cwd, c) == own), None)
+        if copy:
+            out[sha] = copy
+    return out
+
+
 def commits_between(cwd, main, start, end):
     """The commits of cwd's branch off main written between start and end (epochs), newest first. A rebase
     keeps the author date."""
