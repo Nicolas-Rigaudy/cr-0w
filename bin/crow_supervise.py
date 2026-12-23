@@ -421,7 +421,8 @@ def _jsonl(path):
 
 def second_failure(rec, cause, chain, state=None, run=subprocess.run):
     """The Inbox ask of a chain that failed again after its one repair, or None when it had no repair.
-    It names both causes and is posted once per chain."""
+    It names both causes and is posted once per chain. A fix logged on this very run is its own restart,
+    still going: exit 0 and nothing is posted."""
     done = [f for f in fixes(state) if f.get("child") in chain]
     if not done:
         return None
@@ -430,6 +431,8 @@ def second_failure(rec, cause, chain, state=None, run=subprocess.run):
            "next": "the owner decides: the ask is in the Inbox"}
     if any(f.get("action", "").startswith("asked the owner") for f in done):
         return CAPPED_EXIT, out
+    if own := next((f for f in done if f.get("child") == rid), None):
+        return 0, {"run": rid, "cause": cause, "next": f"already restarted: {own['action']}"}
     name = rec.get("label") or rid[:8]
     crow = [os.environ.get("CROW_BIN", str(Path(crow_lib.ENGINE) / "bin" / "crow")), "ask", "post",
             "--title", f"Run {rid[:8]} failed twice",
@@ -466,7 +469,8 @@ def failure(rec, run_state, state=None, home=None, run=subprocess.run, report=No
         return {**out, "route": BY_CODE}
     if twice := second_failure(rec, cause, chain, state, run):
         # An ask that could not be posted leaves the run with the supervisor.
-        return {**out, "route": BY_OWNER} if twice[0] == CAPPED_EXIT else {**out, "error": twice[1].get("error")}
+        route = {CAPPED_EXIT: BY_OWNER, 0: BY_CODE}.get(twice[0])
+        return {**out, "route": route} if route else {**out, "error": twice[1].get("error")}
     # Core settles a mission's own runs. Code never drops isolation and starts nothing in a work repo.
     if cls == HUB and cause != SANDBOX and not rec.get("mission_kind") and is_personal(rec, home):
         rc, res = fix_run(rec["run_id"], state, home, run, cause=cause)

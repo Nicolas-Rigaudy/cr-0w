@@ -478,6 +478,17 @@ def test_a_hub_rerun_that_fails_for_another_cause_is_the_second_failure(own):
     assert fail(own, "run-bbbb2222", FAILED["red:failed"], r, resumes="run-aaaa1111")["route"] == "inbox"
 
 
+# A fix logged on the run itself is its restart, not an earlier repair.
+def test_a_second_look_at_a_restarted_run_posts_nothing(own):
+    rec, r = lost_tree(own), RetryRunner()
+    assert fail(own, "run-1", DEAD, r, launch=NO_DIR, **rec)["route"] == "code"
+    rc, out = cs.fix_run("run-1", state=own.st, home=own.home, run=r, report="git worktree add")
+    assert rc == 0 and "already restarted" in out["next"]
+    assert "already restarted" in cs.repair_run("run-1", "x", state=own.st, home=own.home, run=r)[1]["next"]
+    assert fail(own, "run-1", DEAD, r, launch=NO_DIR, **rec)["route"] == "code"
+    assert len(r.retries()) == 1 and not any("post" in c for c, _ in r.calls)
+
+
 # Review of item_531: only a launch error may rerun a run, never words of its report.
 @pytest.mark.parametrize("report", ["git worktree add was fine. FAILED tests/a.py::t",
                                     "the bwrap wrapper works. FAILED tests/a.py::t"])
