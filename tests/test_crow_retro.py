@@ -186,3 +186,43 @@ def test_batch_budget_scales_and_caps(tmp_path, monkeypatch):
     assert mod.batch_budget(2) == 2.5 and mod.batch_budget(20) == 8.0
     monkeypatch.setenv("CROW_RETRO_BUDGET", "1.5")
     assert mod.batch_budget(5) == 1.5
+
+
+def _batch(tmp_path, monkeypatch, results, accounts=("main", "second")):
+    """One cmd_run with run_batch's own account handling; results: cdx result per account."""
+    home = tmp_path / "retros"
+    home.mkdir()
+    mod = load(home)
+    mod.LOCK, mod.LOG, mod.BATCH_STATE = str(home / ".lock"), str(home / "log"), str(home / "batch.json")
+    now = dt.datetime(2026, 11, 10, 19, 0).timestamp()
+    files = _profile(tmp_path, ["corrected"], now - 3600)
+    monkeypatch.setattr(mod.crow_lib, "claude_transcripts", lambda profiles=None: iter(files))
+    monkeypatch.delenv("CROW_ACCOUNT", raising=False)
+    monkeypatch.setattr(mod.crow_oneshot, "pick_account", lambda skip=(): next(
+        ((a, None) for a in accounts if a not in skip), (None, "no allowed account is free")))
+    mod.digest, mod.online = (lambda row: "d.md"), (lambda: True)
+    ran = []
+    mod.launch = lambda acct, *a: ran.append(acct) or results[acct]
+    mod.save_batch_state({"last_end": now - 86400})
+    rc = mod.cmd_run(types.SimpleNamespace(since=None, force=False, dry_run=False), now=now)
+    alerts = json.loads((tmp_path / "alerts" / "retro.json").read_text())["alerts"]
+    return rc, ran, alerts
+
+
+MASKED = {"ok": False, "attempts": [{"usage": {"total_tokens": 0}}],
+          "error": {"code": "budget_unverifiable", "message": "Measured usage cannot be priced"}}
+
+
+def test_batch_moves_to_the_next_account_on_a_masked_limit(tmp_path, monkeypatch):
+    assert _batch(tmp_path, monkeypatch, {"main": MASKED, "second": {"ok": True}}) == (0, ["main", "second"], [])
+
+
+def test_batch_exits_75_and_alerts_when_every_account_is_out(tmp_path, monkeypatch):
+    rc, ran, alerts = _batch(tmp_path, monkeypatch, {"main": MASKED, "second": MASKED})
+    assert rc == 75 and ran == ["main", "second"]
+    assert alerts[0]["ref"] == "failed-2026-11-10" and "main" in alerts[0]["title"] and "out of quota" in alerts[0]["title"]
+
+
+def test_batch_alerts_on_any_other_failure(tmp_path, monkeypatch):
+    rc, ran, alerts = _batch(tmp_path, monkeypatch, {"main": {"ok": False, "error": "boom"}})
+    assert rc == 1 and ran == ["main"] and "retro failed (main): boom" == alerts[0]["title"]

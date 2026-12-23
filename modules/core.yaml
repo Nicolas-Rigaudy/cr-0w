@@ -45,6 +45,7 @@ scripts:
   - crow-queue
   - crow_limits.py
   - crow_queue.py
+  - crow_oneshot.py
   - crow_receipts.py
   - crow-project
   - crow-prompt

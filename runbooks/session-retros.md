@@ -7,6 +7,7 @@ One batch a day, over the sessions a no-model pre-filter keeps.
 1. **Timer**: `crow-retro.timer` (systemd user unit) ticks `bin/crow-retro run` hourly Mon–Fri 08–23h, `Persistent=true` (a tick missed while suspended fires on wake). The script runs one batch per Mon–Fri 19:00 slot and no-ops on the other ticks, so a slot missed with the lid closed runs at the next tick, that evening or the next weekday morning. No weekend ticks: Monday covers the weekend.
    - Offline (no TCP to the API): the tick logs and changes nothing; the next tick retries.
    - A failed model run counts against the slot; after 3 the slot waits for the next one (`fail` in `batch.json`).
+   - Account pick, usage-limit move, exit 75 and Nest alert (`local/state/alerts/retro.json`) work as in tool-update-watch.md. An exit 75 counts as a failed run; the next hourly tick tries again.
 2. **Window**: from the end of the last successful batch (`local/state/retros/batch.json`, `last_end`; default 24 h ago) to 20 minutes ago, so live sessions settle first. A failed batch keeps the window for the next run.
 3. **Pre-filter** (no model, deterministic): every Claude transcript in every cdx profile, modified in the window. Skipped with a reason:
    - headless runs (`entrypoint` `sdk-cli`: dispatch, retro, probes)
@@ -18,7 +19,7 @@ One batch a day, over the sessions a no-model pre-filter keeps.
 
    Signals: correction words in a typed prompt after the first (the first is often a pasted hand-off), interrupts, rejected tool calls, the same tool error twice. Score = 2·corrections + 2·rejections + interrupts + repeated errors.
 4. **Digest**: `bin/crow-digest <transcript.jsonl>` per kept session (~25 KB each).
-5. **Analysis**: one `cdx run <account> --kind retro --failover --power low` (Sonnet) on `/retro batch=<manifest>`. The manifest is `local/state/retros/batches/YYYY-MM-DD.md`. Budget `min(1 + 0.75·n, 8)` USD, override with `CROW_RETRO_BUDGET`.
+5. **Analysis**: one `cdx run <picked account> --kind retro --failover --power low` (Sonnet) on `/retro batch=<manifest>`. The manifest is `local/state/retros/batches/YYYY-MM-DD.md`. Budget `min(1 + 0.75·n, 8)` USD, override with `CROW_RETRO_BUDGET`.
 6. **Report**: `Retros/YYYY-MM-DD-batch.md` in the vault crow folder, one section per session, then a "Skipped (pre-filter)" table appended by the script. The brief's 🔁 section lists it.
 
 ## Operate

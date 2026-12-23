@@ -15,7 +15,7 @@ crow schedule add <name> (--at HH:MM [--days Mon..Fri] | --every 10m | --calenda
 ## What a run does (`crow-routine exec <name> -- cmd`)
 1. Takes the lock `local/state/locks/<lock>.lock` (flock, holder pid inside). Held: skipped receipt "locked by <pid>", exit 75 (a success for the unit).
 2. Runs the command, passes its output through, keeps the last line as the summary. A last line starting `skipped:` gives a skipped receipt.
-3. On failure with retries left: a transient `systemd-run --on-active` unit (WSL: a one-shot task) runs the next attempt; the receipt carries `retry_at`. Retries are separate runs with their own receipts.
+3. On failure (any non-zero exit of the command, 75 included) with retries left: a transient `systemd-run --on-active` unit (WSL: a one-shot task) runs the next attempt; the receipt carries `retry_at`. Retries are separate runs with their own receipts.
 4. After the last retry: a final fail receipt "failed after N attempts: ...", a critical desktop notification, and `check` lists the job as failed.
 
 `crow lock <name> -- <cmd>` gives the same lock to any command.

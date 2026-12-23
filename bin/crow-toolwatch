@@ -10,6 +10,8 @@
 Config: local/tools.yaml (one entry per tool: version command, changelog source, uses pattern, last_read).
 Sources: `github_releases: owner/repo` (published, non-prerelease releases) or
 `github_file: owner/repo:path` (a markdown changelog with one `## <version>` heading per release), both via `gh api`.
+The run takes an account with quota left (`crow-accounts pick`, scope hub; CROW_ACCOUNT forces one) and moves once
+to the next one on a usage limit. Exit 75: no account has quota left. A failed run writes a Nest alert.
 The run never edits code or installs anything; upgrades belong to the owner's dotfiles repo.
 """
 import argparse
@@ -23,6 +25,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import crow_lib  # noqa: E402
+import crow_oneshot  # noqa: E402
 
 CROW_HOME = crow_lib.data_home()
 BIN = os.path.dirname(os.path.realpath(__file__))
@@ -284,41 +287,37 @@ def write_note(day, rows, body):
     return path
 
 
-def account():
-    return (os.environ.get("CROW_ACCOUNT") or os.environ.get("CROW_SESSION_ACCOUNT")
-            or subprocess.check_output([sys.executable, os.path.join(BIN, "crow-accounts"), "default"], text=True).strip())
-
-
-def analyse(prompt_file):
-    """One small-model run on the prompt file; returns (ok, text or error)."""
-    acct = account()
+def launch(acct, prompt_file):
+    """One small-model cdx run on one account; returns the cdx result."""
     provider = subprocess.check_output([sys.executable, os.path.join(BIN, "crow-accounts"), "provider", acct], text=True).strip()
     model = os.environ.get("CROW_TOOLWATCH_MODEL", "sonnet") if provider == "claude" else os.environ.get("CROW_TOOLWATCH_CODEX_MODEL")
     bad = crow_lib.check_model(provider, model)
     if bad:
-        return False, bad
+        return {"ok": False, "error": bad}
     budget = float(os.environ.get("CROW_TOOLWATCH_BUDGET", "1.5"))
     flags, env = crow_lib.run_flags("oneshot", provider, model, power="low", budget=budget,
                                     state=crow_lib.machine_dir(CROW_HOME))
     permission = subprocess.check_output([sys.executable, os.path.join(BIN, "crow-accounts"), "permission", acct], text=True).strip()
     prompt = f"Read {prompt_file} and follow it. Answer with the note body only."
-    out = subprocess.run(["cdx", "run", acct, "--cwd", CROW_HOME, *flags, "--label", "toolwatch",
-                          "--permission", permission, "--prompt", prompt, "--json"],
-                         capture_output=True, text=True, env={**crow_lib.run_env(env, "oneshot"), "CROW_TOOLWATCH": "1"})
-    try:
-        res = json.loads(out.stdout)
-    except json.JSONDecodeError:
-        return False, (out.stderr or out.stdout)[-400:]
+    return crow_oneshot.cdx_json(subprocess.run(
+        ["cdx", "run", acct, "--cwd", CROW_HOME, *flags, "--label", "toolwatch",
+         "--permission", permission, "--prompt", prompt, "--json"],
+        check=False, capture_output=True, text=True, env={**crow_lib.run_env(env, "oneshot"), "CROW_TOOLWATCH": "1"}))
+
+
+def analyse(prompt_file):
+    """The run on an account with quota left; returns (ok, text or error, cdx result)."""
+    res = crow_oneshot.run(lambda acct: launch(acct, prompt_file))
     if not res.get("ok"):
-        return False, str(res.get("error") or res.get("message"))[:400]
+        return False, crow_oneshot.error_text(res)[:400], res
     path = res.get("stdout_path") or (res.get("artifacts") or {}).get("stdout_path")
     try:
         with open(path, encoding="utf-8") as fh:
             objs = crow_lib._json_objects(fh.read())
     except (OSError, TypeError):
-        return False, f"run {res.get('run_id')}: no stdout log"
+        return False, f"run {res.get('run_id')}: no stdout log", res
     text = next((o.get("result") for o in reversed(objs) if o.get("type") == "result" and o.get("result")), None)
-    return (True, text) if text else (False, f"run {res.get('run_id')}: no result text")
+    return (True, text, res) if text else (False, f"run {res.get('run_id')}: no result text", res)
 
 
 def cmd_check(args, tools=None, fetch=gh_api):
@@ -335,7 +334,8 @@ def cmd_check(args, tools=None, fetch=gh_api):
 
 
 def cmd_run(args, tools=None, fetch=gh_api, model=None, today=None, config=None):
-    """check, then one run when something is unread. model(prompt_file) -> (ok, text); injectable for tests."""
+    """check, then one run when something is unread. model(prompt_file) -> (ok, text[, cdx result]);
+    injectable for tests. Exits 75 when no account has quota left."""
     os.makedirs(STATE, exist_ok=True)
     lock = open(LOCK, "w")  # noqa: SIM115 (held for the whole run)
     try:
@@ -362,11 +362,15 @@ def cmd_run(args, tools=None, fetch=gh_api, model=None, today=None, config=None)
     print(f"{len(fresh)} tool(s) with unread releases, prompt {prompt_file} ({len(prompt)} chars)")
     if args.dry_run:
         return 0
-    ok, text = (model or analyse)(prompt_file)
+    state = os.path.dirname(STATE)
+    ok, text, *rest = (model or analyse)(prompt_file)
     if not ok:
+        res = rest[0] if rest else {}
+        crow_oneshot.write_alert(state, "toolwatch", day, res.get("account"), text)
         log(f"run: FAILED: {text}")
         print(f"crow-toolwatch: run failed, last_read kept: {text}")
-        return 1
+        return crow_oneshot.OUT_OF_QUOTA if res.get("quota") else 1
+    crow_oneshot.write_alert(state, "toolwatch")
     path = write_note(day, rows, text)
     for r in fresh:
         bump_last_read(r["tool"], r["unread"][0]["version"], config)
@@ -409,7 +413,8 @@ def cmd_install_timer():
     """Install the timer through crow-routine add: lock, one receipt per run, next due time."""
     here = os.path.realpath(__file__)
     return subprocess.run([os.path.join(os.path.dirname(here), "crow-routine"), "add", "toolwatch",
-                           "--at", "09:30", "--days", "Mon", "--jitter", "10m", "--desc", "weekly tool update watch", "--", here, "run"]).returncode
+                           "--at", "09:30", "--days", "Mon", "--jitter", "10m", "--retry", "2h,6h,24h",
+                           "--desc", "weekly tool update watch", "--", here, "run"]).returncode
 
 
 def main():

@@ -13,6 +13,9 @@ Their release notes are read once per release, weekly, and turned into proposals
    - Nothing unread: logs "nothing new", exits 0, no model.
 3. **Uses**: crow lines matching the tool's `uses` regex in `bin/`, `runbooks/`, `skills/`, `.claude/skills/`, `tools/crow-core/`, `integrations/`, `local/runbooks/`, grouped by subcommand and flags; plus open Logics items naming the tool.
 4. **Analysis**: one `cdx run --kind oneshot --power low` (Sonnet, budget `CROW_TOOLWATCH_BUDGET`, default 1.5 USD) on `local/state/toolwatch/prompt-YYYY-MM-DD.md`. The answer is the note body.
+   - Account: `crow-accounts pick --scope hub` (floors and ranks apply; `CROW_ACCOUNT` forces one). A run refused by the usage limit moves once to the next account. cdx reports that refusal as `budget_unverifiable` with zero tokens; `bin/crow_oneshot.py` reads the real cause from the stdout log.
+   - No account left: exit 75, and the routine retries after 2h, 6h and 24h.
+   - A failed run writes `local/state/alerts/toolwatch.json` (account and cause). crow-core pushes it once per day; the next successful run clears it.
 5. **Note**: `Tool updates/Tool updates YYYY-MM-DD.md` in the vault crow folder: per tool, the changes that touch crow, proposals as `- [ ]` lines, what was ignored, then a deterministic "Installed vs latest" list.
 6. **Bump**: `last_read` moves to the newest read version only after the note is written. A failed run keeps it, so the next run reads the same entries.
 

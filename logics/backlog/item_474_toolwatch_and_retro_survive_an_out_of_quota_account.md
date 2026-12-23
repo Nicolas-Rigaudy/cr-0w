@@ -1,10 +1,10 @@
 ## item_474_toolwatch_and_retro_survive_an_out_of_quota_account - Toolwatch and retro routines survive an out-of-quota account
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 85%
 > Complexity: Low
 > Theme: tooling
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -68,6 +68,15 @@
 - Source: vault CR-0W/Tool updates/2026-12-18 cdx ("To fix first"); toolwatch log 2026-12-14; cdx 0.31.5, Claude Code 2.1.352.
 - Related: item_182 (retro mission kind) lists the same error. Its cause is recorded there.
 - The same pattern hit a dispatch on 2026-12-09.
+- 2026-12-23, branch `item-474-routine-quota` (not on main yet):
+  - `bin/crow_oneshot.py` holds the account pick, the usage-limit check, the single move to the next account and the alert. `crow-toolwatch` and `crow-retro` (batch and by-hand) use it. `CROW_ACCOUNT` forces an account and never moves. `CROW_SESSION_ACCOUNT` no longer counts: it is inherited and not checked for quota.
+  - AC1: `tests/test_crow_routine_out_of_quota.py` runs the real script and the real pick against a fake cdx. Default at 0% week: runs on the second account. Masked 429: moves once. All out: exit 75.
+  - AC2: three batch tests in `tests/test_crow_retro.py` with the same masked result.
+  - AC3: alert file tests cover the account and the cause, and the clear on success. crow-core already pushes these files (item_386, unchanged). No live failure was provoked: it would have notified the owner's phone. The live check stays open.
+  - AC4: met before this branch by the run of 2026-12-22 15:07. Note `Tool updates 2026-12-22` covers cdx 0.29.6..0.31.5; `last_read` is cdx 0.31.5, claude 2.1.355, rtk 1.4.0, logics-manager 2.24.9. Not run again.
+  - AC5: open. The registry marks cdx-manager as an external project since 2026-12-08: needs go to upstream issues after the owner OKs the text. Nothing was written in its repo. Draft ready: vault CR-0W/Drafts/cdx-budget-masks-usage-limit-issue.md.
+  - After landing: run `bin/crow-toolwatch install-timer` once from the main checkout. The installed routine has no retry; the new one retries after 2h, 6h and 24h.
+  - Tests: full Python suite 2160 passed, 3 skipped. No Go or Nest file changed.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
