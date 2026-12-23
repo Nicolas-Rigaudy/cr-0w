@@ -49,6 +49,15 @@ describe('mission actions', () => {
     expect(sent[0].url).toBe('/api/inbox/20261109-x%20y/v3/pick%3F/hide')
   })
 
+  it('sends the question on screen with an AFK answer and hide (item_549)', async () => {
+    const { get, sent } = core()
+    const act = apiActions('/api', get)
+    await act.decisionAnswer('afk:2026-12-23:cr-0w:1', '2', 'go', 'Old?')
+    await act.inboxHide('afk:2026-12-23:cr-0w:1', 'Old?')
+    await act.inboxHide('m1/v1')
+    expect(sent.map((s) => s.body)).toEqual([{ option: '2', note: 'go', question: 'Old?' }, { question: 'Old?' }, undefined])
+  })
+
   it('throws a 409 with the core message on a stale version', async () => {
     const { get } = core(409, { error: 'version 1 is older than 2' })
     const err = await apiActions('/api', get).missionAnswer('m1', 'm1/v1', 'answer', '', 1).catch((e: unknown) => e)

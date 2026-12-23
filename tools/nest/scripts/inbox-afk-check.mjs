@@ -1,5 +1,6 @@
 // Headless check of an AFK decision in the Inbox (item_549): the detail shows the question, its
 // context, the options and the recommendation, never the answers log; the fuller document opens.
+// Then a decision is added above it: before the click, and while the row is open.
 // The api adapter runs on the recorded core replies, with one AFK row added.
 // Usage: SHOTS_PORT=4397 OUT=dir [THEME=gundam:dark] [NEST_DIR=other checkout] node scripts/inbox-afk-check.mjs
 import { spawn } from 'node:child_process'
@@ -26,17 +27,26 @@ const view = {
     { id: '3', label: 'Change it', note: 'Say in the note what to keep.' }] },
 }
 const reply = (route, body, type = 'application/json') => route.fulfill({ status: 200, contentType: type, body })
-const api = (route) => {
+// The list core holds: the question under ID, and what an answer recorded.
+const other = (q) => ({ decision: { ...view.decision, q, context: '', doc: undefined }, question: { ...view.question, text: q, choices: [{ id: '1', label: `Yes to ${q}` }, { id: '2', label: `No to ${q}` }] } })
+const apiOf = (core) => (route) => {
   const u = new URL(route.request().url())
   const p = decodeURIComponent(u.pathname)
-  if (p === `/api/decisions/${ID}`) return reply(route, JSON.stringify(view))
+  const now = core.q === Q ? view : other(core.q)
+  if (p === `/api/decisions/${ID}/answer`) {
+    const b = JSON.parse(route.request().postData())
+    if (b.question !== undefined && b.question !== core.q) return route.fulfill({ status: 409, contentType: 'application/json', body: '{"error":"This row now holds another question. Nothing was recorded."}' })
+    core.recorded.push(core.q)
+    return reply(route, '{}')
+  }
+  if (p === `/api/decisions/${ID}`) return reply(route, JSON.stringify(now))
   if (p === `/api/doc/${ID}`) return u.searchParams.get('path') === DOC
     ? reply(route, '# Proposed list\n\n- skill one\n- skill two', 'text/markdown')
     : reply(route, '## Answers from Nest\n- 2026-12-22T18:52:45+01:00 [afk:2026-12-23:cr-0w:1] picked "Yes": Old?', 'text/markdown')
   const f = new URL(`${p.slice('/api/'.length).replaceAll('/', '-')}.json`, API)
   if (!p.startsWith('/api/state') || !existsSync(f)) return route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"none"}' })
   const d = JSON.parse(readFileSync(f, 'utf8'))
-  if (p === '/api/state/inbox') d.data = [row]
+  if (p === '/api/state/inbox') d.data = [{ ...row, ask: core.q }]
   return reply(route, JSON.stringify(d))
 }
 
@@ -51,8 +61,9 @@ try {
   await Promise.all([['laptop', 1440, 900], ['phone', 368, 812]].map(async ([tag, width, height]) => {
     const page = await browser.newPage({ viewport: { width, height } })
     const errors = []
+    const core = { q: Q, recorded: [] }
     page.on('pageerror', (e) => errors.push(e.message))
-    await page.route((u) => u.pathname.startsWith('/api/'), api)
+    await page.route((u) => u.pathname.startsWith('/api/'), apiOf(core))
     await page.addInitScript(([t, m]) => { localStorage.setItem('nest.theme', t); if (m) localStorage.setItem('nest.mode', m) }, [THEME, MODE])
     await page.goto(`${base}/inbox?item=${encodeURIComponent(ID)}`, { waitUntil: 'load' })
     const pane = page.locator('.read').first()
@@ -73,6 +84,19 @@ try {
     if (await open.count()) await open.click()
     check(`${tag}: the document opens`, await pane.getByText('skill two').waitFor({ timeout: 5000 }).then(() => true, () => false))
     if (OUT) { await pane.getByText('skill two').scrollIntoViewIfNeeded().catch(() => {}); await page.screenshot({ path: `${OUT}/inbox-afk-${tag}-doc.png` }) }
+    // The list moves with the row open and no click.
+    core.q = 'Third one?'
+    check(`${tag}: an open row follows the list`, await pane.getByText('Yes to Third one?').waitFor({ timeout: 40000 }).then(() => true, () => false))
+    check(`${tag}: the reader says the list moved`, await pane.getByText('Read it before you answer').isVisible())
+    check(`${tag}: the document of the old question closes`, await pane.getByText('skill two').count() === 0)
+    if (OUT) await page.screenshot({ path: `${OUT}/inbox-afk-${tag}-followed.png` })
+    // The list moves again, then the owner clicks on what is still on screen.
+    core.q = 'New one?'
+    await pane.getByRole('button', { name: /^(Answer|Pick|Send)/ }).first().click()
+    const told = await pane.getByText(/Nothing was recorded/).first().waitFor({ timeout: 5000 }).then(() => true, () => false)
+    check(`${tag}: a click after the list moved is refused in words`, told && !core.recorded.length, core.recorded.join())
+    check(`${tag}: the new question is read`, await pane.getByText('Yes to New one?').waitFor({ timeout: 5000 }).then(() => true, () => false))
+    if (OUT) await page.screenshot({ path: `${OUT}/inbox-afk-${tag}-moved.png` })
     check(`${tag}: no page error`, !errors.length, errors.join('; '))
     await page.close()
   }))

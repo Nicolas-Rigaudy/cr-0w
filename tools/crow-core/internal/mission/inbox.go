@@ -246,7 +246,7 @@ func (env Env) InboxReply(ref string, r Reply) (InboxAnswer, error) {
 		return res, err
 	}
 	if it.Source == "afk" {
-		a, err := env.AnswerAfk(it.ID, strings.Join(r.Words, " "), "", r.Surface)
+		a, err := env.AnswerAfk(it.ID, "", strings.Join(r.Words, " "), "", r.Surface)
 		res.File, res.State, res.Validations, res.Dropped = a.File, a.Decision.State, []string{}, []string{}
 		if err == nil {
 			res.Points = 1

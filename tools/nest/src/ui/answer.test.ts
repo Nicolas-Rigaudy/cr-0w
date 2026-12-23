@@ -1,6 +1,13 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import { ApiError } from '../data/api'
+import type { Snapshot } from '../data/feed'
+import { fixtureSource } from '../data/fixtures'
 import type { InboxItem } from '../data/types'
-import { answerable, current, pickLead } from './answer'
+import { actionStore } from '../data/useAction'
+import { DataContext } from '../data/useData'
+import { answerable, answerId, current, draftKey, pickLead, shownNext, useAnswer } from './answer'
 
 const row = (id: string, version: number, state: InboxItem['state'] = 'open', type: InboxItem['type'] = 'choice'): InboxItem => ({
   id, mission: 'm1', kind: 'build', project: 'p', type, source: 'questions', version, file: '', ask: id,
@@ -56,5 +63,54 @@ describe('AFK decision rows (item_353)', () => {
   it('answers an AFK decision with the option number alone', () => {
     expect(answerable(afk, undefined)).toBe(true)
     expect(pickLead(afk, 'afk:2026-12-02:cr-0w:1', '2', 'B')).toBe('2')
+  })
+})
+
+describe('an AFK decision whose place in the list is taken by another one (item_549)', () => {
+  const at = (n: number, ask: string): InboxItem => ({ ...row(`afk:2026-12-23:cr-0w:${n}`, 0), mission: '', kind: 'afk', source: 'afk', ask })
+
+  it('refuses the click made on the old question, records nothing and reads the question again', async () => {
+    // A fake core that checks the text like core does, and records by place without it.
+    let list = ['Old?']
+    const recorded: string[] = []
+    const src = fixtureSource()
+    const actions = { ...src.actions, decisionAnswer: async (id: string, _option: string, _note: string, question?: string) => {
+      const now = list[Number(id.slice(id.lastIndexOf(':') + 1)) - 1]
+      if (question !== undefined && question !== now) throw new ApiError(409, 'Nothing was recorded.')
+      recorded.push(now)
+    } }
+    const store = actionStore<Snapshot>(() => {})
+    let stale = 0
+    let a: ReturnType<typeof useAnswer> | undefined
+    const open = (r: InboxItem) => {
+      const Probe = () => { a = useAnswer(r, [r], [], async () => {}, { ...store, view: {} as Snapshot }, r.ask, () => { stale++ }); return null }
+      renderToStaticMarkup(createElement(DataContext.Provider, { value: { ...src, actions } }, createElement(Probe)))
+    }
+    open(at(1, 'Old?'))
+    list = ['New?', 'Old?']
+    expect(await a!.send('pick', '1')).toBe(false)
+    expect(recorded).toEqual([])
+    expect(stale).toBe(1)
+    expect(store.error(answerId('afk:2026-12-23:cr-0w:1'))).toBe('Nothing was recorded.')
+    open(at(2, 'Old?'))
+    expect(await a!.send('pick', '1')).toBe(true)
+    expect(recorded).toEqual(['Old?'])
+  })
+
+  it('says so when the open row takes another question, not when the owner opens another row', () => {
+    const old = shownNext({ swapped: false }, at(1, 'Old?'))
+    expect(old.swapped).toBe(false)
+    expect(shownNext(old, at(1, 'Old?'))).toBe(old)
+    const next = shownNext(old, at(1, 'New?'))
+    expect(next.swapped).toBe(true)
+    expect(shownNext(next, at(1, 'New?'))).toBe(next)
+    expect(shownNext(next, at(2, 'Old?')).swapped).toBe(false)
+    expect(shownNext(shownNext(old, row('m1/v1', 1)), undefined).swapped).toBe(false)
+  })
+
+  it('keeps the typed note with its question', () => {
+    expect(draftKey(at(2, 'Old?'))).toBe(draftKey(at(1, 'Old?')))
+    expect(draftKey(at(1, 'New?'))).not.toBe(draftKey(at(1, 'Old?')))
+    expect(draftKey(row('m1/v1', 1))).toBe('answer.m1/v1')
   })
 })

@@ -284,14 +284,15 @@ export interface Actions {
   missionMove(mission: string, to: number | 'up' | 'down'): Promise<unknown>
   missionNext(mission: string): Promise<unknown>
   missionStart(mission: string): Promise<unknown>
-  inboxHide(item: string): Promise<unknown>
+  // question: the text shown for an AFK decision; core answers 409 when the row holds another one.
+  inboxHide(item: string, question?: string): Promise<unknown>
   // A crow ask (item_348, core internal/api/actions.go): the option numbers or the
   // owner's words; core sends them to the asking session.
   // Cards (item_349) carry the picks with their notes, Other and a general note.
   askAnswer(ask: string, answer: string | AskCards): Promise<unknown>
   // Answers an AFK decision row (item_353): option is the number (1 = first). Core appends
-  // the pick and the note to local/state/afk/decisions-<date>.md.
-  decisionAnswer(decision: string, option: string, note: string): Promise<unknown>
+  // the pick and the note to local/state/afk/decisions-<date>.md. question: as for inboxHide.
+  decisionAnswer(decision: string, option: string, note: string, question?: string): Promise<unknown>
   // Ops queue (item_190, core internal/api/queue.go): routines through crow-routine,
   // AFK job files under local/state/afk (id "job-x.md" or "queued/job-x.md").
   // account runs the routine once on that account (run only).

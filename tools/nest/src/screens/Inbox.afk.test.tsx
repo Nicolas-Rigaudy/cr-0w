@@ -5,7 +5,7 @@ import { feed, type Snapshot } from '../data/feed'
 import { fixtureSource } from '../data/fixtures'
 import type { InboxItem } from '../data/types'
 import { DataContext } from '../data/useData'
-import { Inbox, seedQuestions } from './Inbox'
+import { Inbox, questionsKey, seedQuestions } from './Inbox'
 
 // An AFK decision reads from its own data (item_549): the row's file is the log its answer
 // goes to ("## Answers from Nest"), never the document of the detail.
@@ -28,7 +28,7 @@ const render = async (t: string, w: number, opts: { artifacts?: string[]; recomm
   vi.stubGlobal('location', { search: `?item=${encodeURIComponent(ID)}`, pathname: '/inbox' })
   const v = opts.recommend ? { decision: { ...view.decision, recommend: opts.recommend }, question: { ...view.question, recommended: undefined } } : view
   const q = await apiSource('/api', async () => new Response(JSON.stringify(v))).decisionQuestion!(ID)
-  seedQuestions(ID, opts.loaded === false ? [] : [q!])
+  seedQuestions(questionsKey(row([])), opts.loaded === false ? [] : [q!])
   const s = { ...fixtureSource(), inbox: async () => [row(opts.artifacts ?? [])] }
   const box: { s?: Snapshot } = {}
   await feed(s, (x) => { box.s = x })()

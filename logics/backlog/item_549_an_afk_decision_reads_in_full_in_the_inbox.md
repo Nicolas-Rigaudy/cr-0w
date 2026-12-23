@@ -3,8 +3,8 @@
 > Schema version: 1.0
 > Status: In progress
 > Understanding: 95%
-> Confidence: 90%
-> Progress: 90%
+> Confidence: 92%
+> Progress: 95%
 > Complexity: Low
 > Theme: nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -34,12 +34,15 @@
 - AC4: A question already answered under another number, same project and same wording, does not come back as new.
 - AC5: `skills/afk/SKILL.md` tells the driver to write each decision so it can be answered from the Inbox alone, and `runbooks/core-service.md` matches the new behaviour.
 
+- AC6: An answer or a hide lands on the question the owner saw. When the list moved, core refuses it with 409, records nothing, and Nest reads the question again and says so.
+
 # AC Traceability
 - AC1 -> this item. Proof: `tools/nest/src/screens/Inbox.afk.test.tsx`; `tools/nest/scripts/inbox-afk-check.mjs` (laptop and phone).
 - AC2 -> this item. Proof: `TestAfkDoc`; the document step of `inbox-afk-check.mjs`; the older `afk_test.go` summaries carry no `doc`.
 - AC3 -> this item. Proof: `TestAfkAnswerWritesTheLine`, unchanged.
 - AC4 -> this item. Proof: `TestAfkAnswerFollowsTheQuestion`.
 - AC5 -> this item. Proof: the two files.
+- AC6 -> this item. Proof: `TestAfkShiftBeforeTheClick`; `answer.test.ts` (the place taken by another decision); the list-moved steps of `inbox-afk-check.mjs`.
 
 # Decision framing
 - Product framing: Not needed
@@ -57,7 +60,14 @@
 
 # Notes
 - Branch: `item-549-afk-detail`, not on main yet.
-- Landing needs a core rebuild and restart, and a Nest build.
+- Landing needs a core rebuild and restart, then a Nest build, in that order: the older core refuses the new `question` field.
+- Run 2026-12-23, review fixes on the same branch:
+  - Nest sends the question on screen with an answer and with Hide. Core compares it with the question the id holds now. Callers that send none (`crow inbox`, an open tab on the old build) work as before, without the check.
+  - An open row reads its question again when the list moves, drops the option picked on the old question and shows a notice. The typed note stays with its question.
+  - A question that holds `Note:` itself is written quoted, so it no longer closes a shorter question, nor the reverse.
+  - A document link named `.md` that leads to another kind of file is refused.
+  - The afk skill says that repeating a question on the same date needs a new wording, and that new questions go last.
+  - The new tests fail on the commit before (e843a7b8) and pass here.
 
 # Dependencies
 - (none)

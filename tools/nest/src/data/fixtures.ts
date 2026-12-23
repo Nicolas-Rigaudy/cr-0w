@@ -804,18 +804,20 @@ function missionActions(rec: { missions: Mission[]; inbox: InboxItem[]; answers:
       return { id: ask, state: 'answered', answer: { text, surface: 'nest' } }
     },
     // An AFK decision row (item_353): "afk:<date>:<project>:<n>", answered with the option number.
-    async decisionAnswer(decision: string, option: string, note: string) {
+    async decisionAnswer(decision: string, option: string, note: string, question?: string) {
       const r = rec.inbox.find((x) => x.id === decision)
       if (!r) throw new ApiError(404, `no afk decision "${decision}"`)
       if (r.state !== 'open') throw new ApiError(409, `${decision} is ${r.state}`)
+      if (question && question !== r.ask) throw new ApiError(409, 'This row now holds another question.')
       if (!/^[1-9]\d*$/.test(option)) throw new ApiError(400, `${decision}: option "${option}"`)
       row({ ...r, state: 'answered', answered: ts })
       return { decision: { id: decision, state: 'answered' }, note }
     },
-    async inboxHide(item: string) {
+    async inboxHide(item: string, question?: string) {
       const r = rec.inbox.find((x) => x.id === item)
       if (!r) throw new ApiError(404, `no inbox item "${item}"`)
       if (r.state !== 'open') throw new ApiError(409, `${item} is ${r.state}`)
+      if (question && question !== r.ask) throw new ApiError(409, 'This row now holds another question.')
       row({ ...r, state: 'dropped' })
       return rec.inbox.find((x) => x.id === item)
     },

@@ -194,17 +194,17 @@ func TestAfkAnswerFollowsTheQuestion(t *testing.T) {
 		return strings.Join(out, " ")
 	}
 	write("Which words?", "Ship?")
-	if _, err := env.AnswerAfk("afk:2026-12-23:cr-0w:1", "1", "a note", "nest"); err != nil {
+	if _, err := env.AnswerAfk("afk:2026-12-23:cr-0w:1", "", "1", "a note", "nest"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := env.HideAfk("afk:2026-12-23:cr-0w:2", "nest"); err != nil {
+	if _, err := env.HideAfk("afk:2026-12-23:cr-0w:2", "", "nest"); err != nil {
 		t.Fatal(err)
 	}
 	write("How many runs?", "Which words?", "Ship?")
 	if got := states(); got != "open/ answered/Yes hidden/ open/" {
 		t.Fatalf("after the shift: %s", got)
 	}
-	if _, err := env.AnswerAfk("afk:2026-12-23:cr-0w:1", "2", "", "nest"); err != nil {
+	if _, err := env.AnswerAfk("afk:2026-12-23:cr-0w:1", "", "2", "", "nest"); err != nil {
 		t.Fatal(err)
 	}
 	if got := states(); got != "answered/No answered/Yes hidden/ open/" {
@@ -235,6 +235,15 @@ func TestAfkDoc(t *testing.T) {
 	if err := os.Symlink(filepath.Join(filepath.Dir(dir), "secret.md"), filepath.Join(dir, "link.md")); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(dir, "run.sh"), []byte("echo no"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(dir, "run.sh"), filepath.Join(dir, "script.md")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(dir, "505", "list.md"), filepath.Join(dir, "short.md")); err != nil {
+		t.Fatal(err)
+	}
 	for _, c := range []struct {
 		doc, listed string
 		code        int
@@ -243,6 +252,8 @@ func TestAfkDoc(t *testing.T) {
 		{"local/state/afk/505/list.md", "505/list.md", 200},
 		{"505/gone.md", "505/gone.md", 404},
 		{"link.md", "link.md", 403},
+		{"script.md", "script.md", 403},
+		{"short.md", "short.md", 200},
 		{"../secret.md", "", 403},
 		{"505/../../secret.md", "", 403},
 		{"/etc/hosts.md", "", 403},
@@ -266,6 +277,91 @@ func TestAfkDoc(t *testing.T) {
 		}
 		if w := do(t, s, call{method: http.MethodGet, path: "/api/doc/" + ds[0].ID + "?path=" + p}); w.Code != c.code {
 			t.Fatalf("%q: %d %s, want %d", c.doc, w.Code, w.Body, c.code)
+		}
+	}
+}
+
+// afkAsk writes the latest summary with one decision per question.
+func afkAsk(t *testing.T, dir string, qs ...string) {
+	t.Helper()
+	ds := []map[string]any{}
+	for _, q := range qs {
+		ds = append(ds, map[string]any{"q": q, "options": []map[string]string{{"label": "Yes"}, {"label": "No"}}})
+	}
+	b, err := json.Marshal(map[string]any{"projects": []any{map[string]any{"name": "cr-0w", "decisions": ds}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "summary-2026-12-23.json"), b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestAfkShiftBeforeTheClick (item_549): the owner reads a question, a decision is added above
+// it, then the owner answers or hides. The question now under that number is left alone.
+func TestAfkShiftBeforeTheClick(t *testing.T) {
+	s, dir := afkServer(t)
+	md := filepath.Join(dir, "decisions-2026-12-23.md")
+	long := strings.Repeat("Long words. ", 40)
+	const first, second = "afk:2026-12-23:cr-0w:1", "afk:2026-12-23:cr-0w:2"
+	send := func(path string, body map[string]string) (int, string) {
+		t.Helper()
+		b, _ := json.Marshal(body)
+		w := do(t, s, post(path, string(b)))
+		return w.Code, w.Body.String()
+	}
+	afkAsk(t, dir, "Old?", long+"One?")
+	afkAsk(t, dir, "New?", "Old?", long+"One?")
+	for _, c := range []struct {
+		path string
+		body map[string]string
+	}{
+		{"/api/decisions/" + first + "/answer", map[string]string{"option": "1", "question": "Old?"}},
+		{"/api/inbox/" + first + "/hide", map[string]string{"question": "Old?"}},
+		{"/api/decisions/" + second + "/answer", map[string]string{"option": "1", "question": long + "One?"}},
+	} {
+		if code, body := send(c.path, c.body); code != 409 || !strings.Contains(body, "Nothing was recorded") {
+			t.Fatalf("%s after the shift: %d %s", c.path, code, body)
+		}
+	}
+	if b, err := os.ReadFile(md); err == nil {
+		t.Fatalf("something was recorded:\n%s", b)
+	}
+	// Under its new number the question takes the answer, spacing aside.
+	if code, body := send("/api/decisions/"+second+"/answer", map[string]string{"option": "2", "question": " Old?\n"}); code != 200 {
+		t.Fatalf("answer under the new number: %d %s", code, body)
+	}
+	// Hide takes the clipped text of the row.
+	third, err := s.o.Env.FindAfk("afk:2026-12-23:cr-0w:3")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code, body := send("/api/inbox/"+third.ID+"/hide", map[string]string{"question": third.Row().Ask}); code != 200 {
+		t.Fatalf("hide with the row text: %d %s", code, body)
+	}
+	if ids := afkOpen(s); len(ids) != 1 || ids[0] != first {
+		t.Fatalf("open %v", ids)
+	}
+}
+
+// TestAfkNoteInTheQuestion (item_549): a question that holds "Note:" and a shorter one with a
+// note keep their own answers.
+func TestAfkNoteInTheQuestion(t *testing.T) {
+	const short, long = "afk:2026-12-23:cr-0w:1", "afk:2026-12-23:cr-0w:2"
+	for _, c := range []struct{ name, answer, note, want string }{
+		{"the longer question", long, "", "open answered"},
+		{"the longer question with a note", long, "go", "open answered"},
+		{"the shorter question, its note equal to the rest", short, "extra", "answered open"},
+	} {
+		dir := t.TempDir()
+		env := mission.Env{AfkDir: dir, Now: time.Now}
+		afkAsk(t, dir, "Same?", "Same? Note: extra")
+		if _, err := env.AnswerAfk(c.answer, "", "1", c.note, "nest"); err != nil {
+			t.Fatal(err)
+		}
+		ds, err := env.AfkDecisions()
+		if err != nil || ds[0].State+" "+ds[1].State != c.want {
+			t.Fatalf("%s: %s %s, want %s (%v)", c.name, ds[0].State, ds[1].State, c.want, err)
 		}
 	}
 }

@@ -120,7 +120,7 @@ func (env Env) Hide(ref, surface string) (contract.InboxItem, error) {
 		return a.Row(), err
 	}
 	if it.Source == "afk" {
-		a, err := env.HideAfk(it.ID, surface)
+		a, err := env.HideAfk(it.ID, "", surface)
 		return a.Decision.Row(), err
 	}
 	if it.Source == "followup" {

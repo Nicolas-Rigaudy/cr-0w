@@ -160,10 +160,12 @@ func (s *Server) afkShow(w http.ResponseWriter, r *http.Request) {
 }
 
 // AfkReply is the body of POST /api/decisions/{id}/answer: the option number (1 = first)
-// and an optional note.
+// and an optional note. Question is the text the owner saw: 409 when the id holds another one
+// by now (item_549). Without it the id alone decides.
 type AfkReply struct {
-	Option string `json:"option"`
-	Note   string `json:"note,omitempty"`
+	Option   string `json:"option"`
+	Note     string `json:"note,omitempty"`
+	Question string `json:"question,omitempty"`
 }
 
 // afkAnswer records the owner's pick in decisions-<date>.md, the file the afk skill reads,
@@ -175,7 +177,7 @@ func (s *Server) afkAnswer(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	s.act(w, http.StatusOK, func(env mission.Env) (any, error) {
-		a, err := env.AnswerAfk(id, b.Option, b.Note, Surface)
+		a, err := env.AnswerAfk(id, b.Question, b.Option, b.Note, Surface)
 		if err != nil {
 			return nil, err
 		}
@@ -389,7 +391,8 @@ func (s *Server) continueMission(w http.ResponseWriter, r *http.Request) {
 }
 
 // hide serves POST /api/inbox/<row id>/hide. Row ids hold slashes, so the route takes
-// the rest of the path and checks the last part.
+// the rest of the path and checks the last part. The optional question is the text the owner
+// saw on an AFK decision, checked like AfkReply.
 func (s *Server) hide(w http.ResponseWriter, r *http.Request) {
 	rest := r.PathValue("id")
 	const tail = "/hide"
@@ -398,7 +401,10 @@ func (s *Server) hide(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := rest[:len(rest)-len(tail)]
-	if !decode(w, r, &struct{}{}, true) {
+	var b struct {
+		Question string `json:"question"`
+	}
+	if !decode(w, r, &b, true) {
 		return
 	}
 	s.act(w, http.StatusOK, func(env mission.Env) (any, error) {
@@ -411,6 +417,10 @@ func (s *Server) hide(w http.ResponseWriter, r *http.Request) {
 		}
 		if it.Item.ID != id {
 			return nil, fmt.Errorf("no inbox item %q: %w", id, mission.ErrNotFound)
+		}
+		if it.Item.Source == "afk" {
+			a, err := env.HideAfk(id, b.Question, Surface)
+			return a.Decision.Row(), err
 		}
 		return env.Hide(id, Surface)
 	})

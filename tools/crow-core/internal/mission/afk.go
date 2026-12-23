@@ -228,7 +228,7 @@ type afkLine struct{ id, ts, state, pick, text string }
 // number. A line without a question counts for its own id.
 func afkLineOf(lines []afkLine, d AfkDecision) (afkLine, bool) {
 	project := d.ID[:strings.LastIndex(d.ID, ":")+1]
-	q := oneLine(d.Question)
+	q := afkText(d.Question)
 	for _, l := range slices.Backward(lines) {
 		if l.text == "" && l.id == d.ID {
 			return l, true
@@ -238,6 +238,16 @@ func afkLineOf(lines []afkLine, d AfkDecision) (afkLine, bool) {
 		}
 	}
 	return afkLine{}, false
+}
+
+// afkText is a question as an answer line holds it. One that holds "Note:" itself is quoted,
+// so it never reads as a shorter question with a note.
+func afkText(q string) string {
+	q = oneLine(q)
+	if strings.Contains(q+" ", " Note: ") {
+		return strconv.Quote(q)
+	}
+	return q
 }
 
 // afkDone reads the answer lines of decisions-<date>.md, oldest first.
@@ -348,29 +358,34 @@ func (env Env) afkRows(all bool) ([]contract.InboxItem, error) {
 }
 
 // AnswerAfk records the pick of option (its number, 1 = first) and an optional note in
-// decisions-<date>.md. A closed or unknown decision is refused.
-func (env Env) AnswerAfk(id, option, note, surface string) (AfkAnswer, error) {
+// decisions-<date>.md. A closed or unknown decision is refused, and so is an id that no longer
+// holds question, the text the owner saw ("" skips that check).
+func (env Env) AnswerAfk(id, question, option, note, surface string) (AfkAnswer, error) {
 	if err := checkSurface(surface); err != nil {
 		return AfkAnswer{}, err
 	}
 	d, err := env.openAfk(id)
 	if err != nil {
 		return AfkAnswer{Decision: d}, err
+	}
+	if question != "" && oneLine(question) != oneLine(d.Question) {
+		return AfkAnswer{Decision: d}, errAfkMoved
 	}
 	n, err := strconv.Atoi(strings.TrimSpace(option))
 	if err != nil || n < 1 || n > len(d.Options) {
 		return AfkAnswer{Decision: d}, failf(ErrInvalid, "%s: option %q, want 1..%d", d.ID, option, len(d.Options))
 	}
 	label := d.Options[n-1].Label
-	line := fmt.Sprintf("- %s [%s] picked %s: %s", env.Now().Format(time.RFC3339), d.ID, strconv.Quote(label), oneLine(d.Question))
+	line := fmt.Sprintf("- %s [%s] picked %s: %s", env.Now().Format(time.RFC3339), d.ID, strconv.Quote(label), afkText(d.Question))
 	if note = oneLine(note); note != "" {
 		line += " Note: " + note
 	}
 	return env.afkWrite(d, line)
 }
 
-// HideAfk closes the decision without a pick.
-func (env Env) HideAfk(id, surface string) (AfkAnswer, error) {
+// HideAfk closes the decision without a pick. question is checked as in AnswerAfk; the
+// clipped text of the row counts too, a row can be hidden before its detail loads.
+func (env Env) HideAfk(id, question, surface string) (AfkAnswer, error) {
 	if err := checkSurface(surface); err != nil {
 		return AfkAnswer{}, err
 	}
@@ -378,9 +393,15 @@ func (env Env) HideAfk(id, surface string) (AfkAnswer, error) {
 	if err != nil {
 		return AfkAnswer{Decision: d}, err
 	}
-	line := fmt.Sprintf("- %s [%s] hidden: %s", env.Now().Format(time.RFC3339), d.ID, oneLine(d.Question))
+	if question != "" && oneLine(question) != oneLine(d.Question) && question != d.Row().Ask {
+		return AfkAnswer{Decision: d}, errAfkMoved
+	}
+	line := fmt.Sprintf("- %s [%s] hidden: %s", env.Now().Format(time.RFC3339), d.ID, afkText(d.Question))
 	return env.afkWrite(d, line)
 }
+
+// errAfkMoved: the id holds another question than the one the owner saw (item_549).
+var errAfkMoved = failf(ErrConflict, "The list of decisions changed and this row now holds another question. Nothing was recorded.")
 
 func (env Env) openAfk(id string) (AfkDecision, error) {
 	d, err := env.FindAfk(id)

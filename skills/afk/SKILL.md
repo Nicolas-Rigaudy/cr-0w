@@ -44,6 +44,8 @@ Show the owner the queue as a short table (job, account, expected result, stops 
 
 Write each decision in the summary (`decisions[]`) to be answered from the Nest Inbox alone, without opening a report:
 - `q`: the full question. Each question of a project has its own wording. Keep the wording once written: core finds an answer by project and wording, and a reworded question comes back as open.
+  - To ask the same question again on the same date, write a new wording (say what changed). The same wording stays closed by its first answer.
+  - Add a new question at the end of the project's list. One added above moves the numbers under the owner's click, and the Inbox refuses that answer.
 - `context`: what happens today, why it matters and the measured facts, in Markdown. Lists and tables render. The Inbox does not show `rows`.
 - `options`: a `label` and a `note` each. The note says what changes if the owner picks it, and what it costs.
 - `recommend`: the label of the recommended option, word for word.

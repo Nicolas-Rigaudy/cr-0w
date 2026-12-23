@@ -53,7 +53,11 @@ func (env Env) Doc(ref, p string) (string, error) {
 	if !filepath.IsAbs(full) || strings.Contains(filepath.ToSlash(p), "../") {
 		return "", failf(ErrForbidden, "%s leads outside the row", p)
 	}
-	return within(root, full)
+	f, err := within(root, full)
+	if err == nil && it.Source == "afk" && afkDoc(filepath.Base(f)) == "" {
+		return "", failf(ErrForbidden, "%s is not a Markdown or PDF file", p) // a link named .md can lead to any file
+	}
+	return f, err
 }
 
 // within resolves links in full and checks it is a regular file under root.

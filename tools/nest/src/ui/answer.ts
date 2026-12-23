@@ -45,11 +45,24 @@ export function askBody(lead: string | undefined, text: string): string | AskCar
 // The pending id of an answer: its row leaves the list while it is pending (item_377).
 export const answerId = (id: string) => `item:${id}`
 
+// An AFK row id ends in the place of the decision in the list, and a decision added above
+// moves it (item_549). The draft stays with its question, not with the place.
+export const draftKey = (r: InboxItem | undefined) =>
+  `answer.${r && isAfk(r) ? `${r.id.slice(0, r.id.lastIndexOf(':'))}:${r.ask}` : r?.id ?? ''}`
+// What the row on screen asks: the same id with another text is another question.
+export interface Shown { id?: string; ask?: string; swapped: boolean }
+export function shownNext(was: Shown, r: InboxItem | undefined): Shown {
+  const ask = r && isAfk(r) ? r.ask : undefined
+  if (was.id === r?.id && was.ask === ask) return was
+  return { id: r?.id, ask, swapped: !!r && isAfk(r) && was.id === r.id }
+}
+
 // With `fast` the row leaves at the click and the call runs behind; a refusal brings it back
-// with the message and the draft kept.
-export function useAnswer(asked: InboxItem | undefined, inbox: InboxItem[], missions: Mission[], refresh: () => Promise<void>, fast?: UseAction<Snapshot>) {
+// with the message and the draft kept. `shown` is the AFK question on screen, sent with the
+// answer; `stale` runs on a 409, to read the question again.
+export function useAnswer(asked: InboxItem | undefined, inbox: InboxItem[], missions: Mission[], refresh: () => Promise<void>, fast?: UseAction<Snapshot>, shown?: string, stale?: () => void) {
   const act = useSource().actions
-  const [text, setText] = useDraft(`answer.${asked?.id ?? ''}`)
+  const [text, setText] = useDraft(draftKey(asked))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [moved, setMoved] = useState(false)
@@ -72,7 +85,7 @@ export function useAnswer(asked: InboxItem | undefined, inbox: InboxItem[], miss
     const call = async () => {
       if (isAfk(item)) {
         if (!lead) throw new Error('Pick an option first.')
-        return act.decisionAnswer(item.id, lead, text.trim())
+        return act.decisionAnswer(item.id, lead, text.trim(), shown ?? item.ask)
       }
       if (isAsk(item)) return act.askAnswer(item.id.slice(ASK.length), full ?? askBody(lead, text))
       return act.missionAnswer(m!.id, item.id, verb, body, m!.version, words)
@@ -84,12 +97,12 @@ export function useAnswer(asked: InboxItem | undefined, inbox: InboxItem[], miss
         try {
           return await call()
         } catch (e) {
-          if (e instanceof ApiError && e.status === 409) setMoved(true)
+          if (e instanceof ApiError && e.status === 409) { setMoved(true); stale?.() }
           throw e
         }
       }, {
         until: (s) => !s.inbox.some((r) => r.id === item.id && r.state === 'open'),
-        done: () => writeDraft(`answer.${item.id}`, ''),
+        done: () => writeDraft(draftKey(item), ''),
       })
     }
     setBusy(true)

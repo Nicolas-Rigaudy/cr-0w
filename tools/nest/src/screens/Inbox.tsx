@@ -18,7 +18,7 @@ import { Link, navigate } from '../router'
 import { Markdown } from './Reports'
 import { blocksOf, composeAnswer, docVerbs, HEAD, isHeading, ordered, quoteOf, type DocAction, type DocComment } from '../data/docComments'
 import { useDocComments, type DocComments } from '../ui/useDocComments'
-import { answerable, answerId, isAfk, isAsk, pickLead, REJECT, useAnswer, verbLabel } from '../ui/answer'
+import { answerable, answerId, isAfk, isAsk, pickLead, REJECT, shownNext, useAnswer, verbLabel, type Shown } from '../ui/answer'
 import { useAction } from '../data/useAction'
 import { cancelQuestion } from '../ui/missionSheets'
 import { cardsOf, ready, reviewRows, summaryOf, toggle, toggleOther, useCards, type CardState } from '../ui/askCards'
@@ -115,13 +115,15 @@ const answerOff = (i: { shots: boolean; a: { text: string } }, v: InboxVerb) => 
 // Questions already read, by row key: a revisit shows them at once, and a test can seed them.
 // Loaded tells an ask with no option (screenshots, item_463) from one still loading.
 const QS_SEEN = new Map<string, GateQuestion[]>()
+// An AFK row that takes another question under the same id reads again (item_549).
+export const questionsKey = (r: InboxItem) => isAfk(r) ? `${r.id} ${r.ask}` : isAsk(r) ? r.id : `${r.mission}/v${r.version}`
 export const seedQuestions = (key: string, list: GateQuestion[]) => { QS_SEEN.set(key, list) }
-function useQuestions(r: InboxItem | undefined): { list: GateQuestion[]; loaded: boolean } {
+function useQuestions(r: InboxItem | undefined, again: number): { list: GateQuestion[]; loaded: boolean } {
   const src = useSource()
-  const [qs, setQs] = useState<{ key: string; list: GateQuestion[]; ok: boolean }>({ key: '', list: [], ok: false })
-  const key = !r ? '' : isAsk(r) || isAfk(r) ? r.id : `${r.mission}/v${r.version}`
+  const [qs, setQs] = useState<{ key: string; list: GateQuestion[]; ok: boolean; again: number }>({ key: '', list: [], ok: false, again })
+  const key = r ? questionsKey(r) : ''
   useEffect(() => {
-    if (!r || key === qs.key) return
+    if (!r || (key === qs.key && again === qs.again)) return
     // A crow ask carries its one question; a mission row reads its version's questions.
     const load = isAfk(r) ? src.decisionQuestion?.(r.id).then((q) => (q ? [q] : []))
       : isAsk(r)
@@ -129,9 +131,9 @@ function useQuestions(r: InboxItem | undefined): { list: GateQuestion[]; loaded:
       : src.questions?.(r.mission, r.version)
     if (!load) return
     let live = true
-    load.then((list) => { QS_SEEN.set(key, list); if (live) setQs({ key, list, ok: true }) }, () => { if (live) setQs({ key, list: [], ok: false }) })
+    load.then((list) => { QS_SEEN.set(key, list); if (live) setQs({ key, list, ok: true, again }) }, () => { if (live) setQs({ key, list: [], ok: false, again }) })
     return () => { live = false }
-  }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key, again]) // eslint-disable-line react-hooks/exhaustive-deps
   if (qs.key === key) return { list: qs.list, loaded: qs.ok }
   const seen = QS_SEEN.get(key)
   return seen ? { list: seen, loaded: true } : { list: [], loaded: false }
@@ -225,7 +227,6 @@ function useInbox(raw: Snapshot, refresh: () => Promise<void>) {
   order.current = orderOf(order.current, rows, sel)
   const picked = (past ? decided.find((r) => r.key === sel) : undefined)
     ?? (rows.some((r) => r.key === sel) && !shown.some((r) => r.key === sel) ? shown[0] : shownRow(shown, order.current, sel))
-  const setChoice = (id: string) => setChoiceRaw({ key: picked?.key, id })
   const seen = useRef({ rows, key: picked?.key, first: picked?.key })
   seen.current.rows = rows
   seen.current.key = picked?.key
@@ -239,7 +240,13 @@ function useInbox(raw: Snapshot, refresh: () => Promise<void>) {
     return () => window.removeEventListener('click', click, true)
   }, [])
   const q = picked?.kind === 'ask' ? picked.item : undefined
-  const { list: qs, loaded } = useQuestions(q)
+  // A refused AFK answer or hide reads the question again, and the reader says when the list
+  // moved another question under the open row (item_549).
+  const [again, setAgain] = useState(0)
+  const [shownAs, setShownAs] = useState<Shown>({ swapped: false })
+  const nowAs = shownNext(shownAs, q)
+  if (nowAs !== shownAs) setShownAs(nowAs)
+  const { list: qs, loaded } = useQuestions(q, again)
   // A design review offers its option letters (item_211); other rows their version questions.
   // A mission question with choice previews (item_487) answers on the boards of a crow ask.
   const asked = q?.source === 'questions' ? optionsOf(qs, q).q : undefined
@@ -254,7 +261,12 @@ function useInbox(raw: Snapshot, refresh: () => Promise<void>) {
     : q && !planMode ? optionsOf(qs, q) : { choices: [] }
   // A crow ask with images shows them on the same stage (item_350), answered with its cards.
   const design = prev?.design ?? plain ?? (q && isAsk(q) && isAskBoards(q, opts.choices.length, loaded) ? askDesignOf(q, opts.choices, opts.q?.recommended) : undefined)
-  const a = useAnswer(q, inbox, missions, refresh, ua)
+  const afkText = q && isAfk(q) ? opts.q?.text ?? q.ask : undefined
+  const reread = () => setAgain((n) => n + 1)
+  const a = useAnswer(q, inbox, missions, refresh, ua, afkText, reread)
+  // A choice belongs to the question it was made on.
+  const choiceKey = afkText === undefined ? picked?.key : `${picked?.key} ${afkText}`
+  const setChoice = (id: string) => setChoiceRaw({ key: choiceKey, id })
   // A board ask (item_392): select a card, comment per board, Approve. Once sent
   // the row leaves and the reader moves to the next one; Done today keeps the decision.
   const boards = !!q && !!design && !plain
@@ -272,7 +284,7 @@ function useInbox(raw: Snapshot, refresh: () => Promise<void>) {
     }
     void ua.run(answerId(q!.id), async () => {}, { until: closed(q!.id) })
   })
-  const chosen = opts.choices.find((c) => choice?.key === picked?.key && c.id === choice?.id) ?? opts.choices.find((c) => c.id === (opts.q?.recommended ?? design?.recommend)) ?? opts.choices[0]
+  const chosen = opts.choices.find((c) => choice?.key === choiceKey && c.id === choice?.id) ?? opts.choices.find((c) => c.id === (opts.q?.recommended ?? design?.recommend)) ?? opts.choices[0]
   // A crow ask with options answers with cards (item_349, option A): nothing preselected,
   // a note per pick, Other, a general note, then a review sheet.
   const cardMode = !!q && isAsk(q) && !design && opts.choices.length > 0
@@ -332,7 +344,12 @@ function useInbox(raw: Snapshot, refresh: () => Promise<void>) {
     title: 'Hide this item?', lead: 'It leaves the inbox without a reply.',
     target: [['item', short(r.id)], ['project', r.project]],
     note: 'Same as crow inbox hide. Logged with surface nest.', ok: 'Hide',
-    run: async () => { void ua.run(answerId(r.id), () => act.inboxHide(r.id), { until: closed(r.id) }) },
+    run: async () => {
+      void ua.run(answerId(r.id), () => act.inboxHide(r.id, afkText).catch((e: unknown) => {
+        if (afkText && e instanceof ApiError && e.status === 409) reread()
+        throw e
+      }), { until: closed(r.id) })
+    },
   })
   // Same sheet the Desk had for flagged mail: it changes the Outlook flag only.
   const flag = (m: Mail, verb: 'done' | 'snooze') => setSheet({
@@ -383,7 +400,7 @@ function useInbox(raw: Snapshot, refresh: () => Promise<void>) {
     if (await a.send(v, undefined, undefined, plan.words)) plan.reset()
   }
   const planOff = (v: InboxVerb) => VALIDATING.includes(v) && plan.open.length > 0
-  return { planMode, plan, planSend, planOff, said, prompt, runActs, runError, filter, setFilter, rows, shown, waiting, done, decided, boards, pick, count, held, wait, hold: setHeld, stepWait, settle, waitError, now: snap.now, sel: wait ? undefined : picked?.key, setSel, picked, q, a, design, opts, chosen, setChoice, cardMode, cards, answer, review, shots, docMode, docRoute, cm, docSend, open, setOpen, step, missions, line, hide, flag, mail, sheet, setSheet, agents }
+  return { swapped: nowAs.swapped, planMode, plan, planSend, planOff, said, prompt, runActs, runError, filter, setFilter, rows, shown, waiting, done, decided, boards, pick, count, held, wait, hold: setHeld, stepWait, settle, waitError, now: snap.now, sel: wait ? undefined : picked?.key, setSel, picked, q, a, design, opts, chosen, setChoice, cardMode, cards, answer, review, shots, docMode, docRoute, cm, docSend, open, setOpen, step, missions, line, hide, flag, mail, sheet, setSheet, agents }
 }
 type I = ReturnType<typeof useInbox>
 
@@ -761,6 +778,7 @@ function Reader({ i, back }: { i: I; back?: () => void }) {
       <div className="foot">
         {i.a.error && <div className="err" role="alert">{i.a.error}</div>}
         {i.said && <div className="err" role="alert">{i.said}</div>}
+        {i.swapped && !i.a.error && <div className="stale" role="alert"><b>THE LIST CHANGED</b><span className="sm">This row now holds another question. Read it before you answer.</span></div>}
         {i.a.newer && <div className="stale" role="alert"><b>THE MISSION MOVED ON · NOW V{i.a.mission?.version}</b><span className="sm">Your text is kept.</span></div>}
         <Answer i={i} />
         <Route i={i} />
@@ -837,7 +855,7 @@ function Body({ i }: { i: I }) {
           </div>
         </>
       )}
-      {isAfk(r) && <AfkMore key={`d:${r.id}`} r={r} q={q} />}
+      {isAfk(r) && <AfkMore key={`d:${questionsKey(r)}`} r={r} q={q} />}
     </>
   )
 }
@@ -1423,6 +1441,7 @@ function GReader({ i, back }: { i: I; back?: () => void }) {
       <div className={`foot${viewerOf(i) && main.length ? ' av-bar' : ''}`}>
         {i.a.error && <div className="err" role="alert">{i.a.error}</div>}
         {i.said && <div className="err" role="alert">{i.said}</div>}
+        {i.swapped && !i.a.error && <div className="stale" role="alert"><b>THE LIST CHANGED</b><span className="sm">This row now holds another question. Read it before you answer.</span></div>}
         {i.a.newer && <div className="stale" role="alert"><b>THE MISSION MOVED ON, NOW V{i.a.mission?.version}</b><span className="sm">Your text is kept.</span></div>}
         {p.kind === 'mail' && <ReplyBox m={i.mail} />}
         {viewerOf(i) && main.length > 0 ? <div className="av-send">
