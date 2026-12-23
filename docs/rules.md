@@ -10,6 +10,7 @@ what it may do alone and what needs your OK. Hooks enforce it.
 | Where a project shows in the Nest scope filter: `nest_scope` (work, personal or both; default `scope`). `scope` still picks identity and accounts | `local/projects.yaml` |
 | A project without git: `layout: folder` (default `repo` when the path has `.git`, else `folder`). A folder project has no forge, no hooks and no worktrees; its activity is the files changed, minus hidden entries and `ignore:` (names or relative paths) | `local/projects.yaml` |
 | What a run must pass before core lands it on main: `check`, one shell command or a list, run from the root of the run's worktree. Every command runs and each failed check is named. A project without `check` is not landed | `local/projects.yaml` |
+| How a finished run of a personal project reaches main: `land`, `auto` (default) or `ask`. `auto` lands it by itself after a review and the `check`; `ask` waits for your tap. Work projects are never landed. Example: [`projects.example.yaml`](projects.example.yaml), rules: [`land-stage.md`](../runbooks/land-stage.md) | `local/projects.yaml` |
 | Which bricks run (forge, git, nest, ...): turn one off and its scripts, skills, hooks and tabs go quiet | `crow.yaml` (start from [`crow.example.yaml`](crow.example.yaml), see `crow modules`) |
 | Words and patterns that must never reach a commit or a push | `local/commit-msg-deny.txt`, `local/prepush-deny.txt` |
 | What the hub may do alone: commit, push, merge, send mail, run infra, start runs | the autonomy table in [`CLAUDE.md`](../CLAUDE.md) |
@@ -21,7 +22,7 @@ what it may do alone and what needs your OK. Hooks enforce it.
 The repo ships with the author's rules. They are a starting point.
 
 - Work repos: commits on branches only, never on main. A push only after an explicit OK each time. No merges.
-- Personal repos: commit, push and merge freely.
+- Personal repos: commit, push and merge freely. Finished runs land by themselves unless the project has `land: ask` or no `check`.
 - Mail and chat: draft first, send only after an OK.
 - Infra: free to use on a claimed dev environment, approval every time on int and prod.
 - Background runs: at most two at once, on allowed accounts only.

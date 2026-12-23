@@ -93,8 +93,9 @@ type Item struct {
 	Cause    string  `json:"cause,omitempty"` // its detail, given to the repair run
 	Review   Verdict `json:"review"`
 	Ask      string  `json:"ask,omitempty"`
-	Tap      string  `json:"tap,omitempty"` // when the owner tapped Land (taps.go)
-	Tip      string  `json:"tip,omitempty"` // the commit the MR draft is about
+	Tap      string  `json:"tap,omitempty"`  // when the owner tapped Land (taps.go)
+	Tip      string  `json:"tip,omitempty"`  // the commit the MR draft is about
+	Auto     bool    `json:"auto,omitempty"` // it lands by itself: no flag, no repair (auto.go)
 }
 
 // Manual reports whether the branch was given to `crow land`: the project's flag does not hold it.
@@ -201,7 +202,7 @@ func (s Store) save(w Item) error {
 					if all[i].State == stTapped {
 						return nil, errGone
 					}
-					w.Tap = t
+					w.Tap, w.Auto = t, false
 				}
 				all[i] = w
 				return all, nil
@@ -302,24 +303,35 @@ type stage struct {
 }
 
 // Tick takes in every finished autopilot run of a project with landing on (status done, commits off
-// main or off origin, never dismissed, never tried before) and moves each branch of the stage as
+// main or off origin, never dismissed, never tried before) and every run that lands by itself (auto.go), and moves each branch of the stage as
 // far as it goes now. A failed step of one branch is a note and never stops the others.
 func Tick(st Store, d Deps) (Report, error) {
 	var rep Report
 	if d.Now == nil {
 		d.Now = time.Now
 	}
+	flags, err := st.Switches()
+	if err != nil {
+		return rep, err
+	}
 	on, err := st.On()
 	if err != nil {
 		return rep, err
 	}
 	works, err := st.Works()
-	if err != nil || len(on)+len(works) == 0 {
+	if err != nil {
 		return rep, err
 	}
 	projects, err := d.Projects()
+	if errors.Is(err, ErrLoading) && len(on)+len(works) == 0 {
+		return rep, nil // a core that just started
+	}
 	if err != nil {
 		return rep, fmt.Errorf("projects: %w", err)
+	}
+	if len(on)+len(works) == 0 && !slices.ContainsFunc(projects, func(p Project) bool { return p.auto(flags) }) {
+		_, err := st.syncAuto(projects, nil, flags, d.Now())
+		return rep, err
 	}
 	s := &stage{st: st, d: d, projects: map[string]Project{}, rep: &rep}
 	for _, p := range projects {
@@ -331,12 +343,19 @@ func Tick(st Store, d Deps) (Report, error) {
 	if s.outcomes, err = st.Outcomes(); err != nil {
 		return rep, err
 	}
+	auto, err := st.syncAuto(projects, s.runs, flags, d.Now())
+	if err != nil {
+		return rep, err
+	}
+	v := autoView{flags, auto, s.runs, s.outcomes}
 	for _, r := range s.runs {
-		if !slices.Contains(on, r.Project) || !s.takes(r, works) {
+		p := s.projects[r.Project]
+		legacy := p.flagged(flags) && s.takes(r, works)
+		if !legacy && (v.holds(r, p) != "" || inStage(works, r)) {
 			continue
 		}
 		w := Item{ID: r.RunID, Project: r.Project, Branch: r.Branch, Main: cmp.Or(r.Main, "main"), Cwd: r.Cwd, Ref: r.Ref,
-			State: stReview, Since: s.now()}
+			State: stReview, Since: s.now(), Auto: !legacy}
 		if err := st.enter(w); err != nil {
 			return rep, err
 		}
@@ -364,7 +383,11 @@ func (s *stage) takes(r Run, works []Item) bool {
 	if _, tried := s.outcomes[r.RunID]; tried {
 		return false
 	}
-	return !slices.ContainsFunc(works, func(w Item) bool {
+	return !inStage(works, r)
+}
+
+func inStage(works []Item, r Run) bool {
+	return slices.ContainsFunc(works, func(w Item) bool {
 		return w.ID == r.RunID || w.Project == r.Project && w.Branch == r.Branch
 	})
 }
@@ -392,6 +415,16 @@ func (s *stage) advance(w Item) error {
 			return s.st.drop(w.ID)
 		}
 	}
+	if w.Auto {
+		why, err := s.autoHeld(w)
+		if err != nil {
+			return err
+		}
+		if why != "" {
+			s.rep.Notes = append(s.rep.Notes, fmt.Sprintf("land %s: %s left the stage: %s", w.Project, w.Branch, why))
+			return s.st.drop(w.ID)
+		}
+	}
 	for {
 		next, err := s.step(&w, p)
 		if err != nil || !next {
@@ -403,9 +436,13 @@ func (s *stage) advance(w Item) error {
 // may reports whether w can start a run or a landing now. It reads the files again: `crow land off`
 // and `crow land drop` come from another process, also in the middle of a tick.
 func (s *stage) may(w Item) (bool, error) {
+	if w.Auto {
+		why, err := s.autoHeld(w)
+		return why == "" && err == nil, err
+	}
 	if !w.Manual() && w.Tap == "" {
-		on, err := s.st.On()
-		return slices.Contains(on, w.Project), err
+		flags, err := s.st.Switches()
+		return s.projects[w.Project].flagged(flags), err
 	}
 	works, err := s.st.Works()
 	return slices.ContainsFunc(works, func(x Item) bool { return x.ID == w.ID }), err
@@ -417,6 +454,11 @@ func (s *stage) step(w *Item, p Project) (next bool, err error) {
 	case stReview:
 		if s.onMain(*w) {
 			return false, s.st.drop(w.ID)
+		}
+		if w.Auto {
+			if step, why := s.autoStop(*w); why != "" {
+				return false, s.end(*w, "needs", step, why)
+			}
 		}
 		if w.Reviews >= maxReviews {
 			return false, s.end(*w, "needs", StepReview, fmt.Sprintf("the branch changed again after %d reviews", w.Reviews))
@@ -439,6 +481,9 @@ func (s *stage) step(w *Item, p Project) (next bool, err error) {
 			return false, s.end(*w, "needs", StepReview, "review run "+short(r.RunID)+" gave no usable verdict: "+err.Error())
 		}
 		w.Review, w.Cleared = v, w.Head
+		if v.blocks() && w.Auto {
+			return false, s.end(*w, "needs", StepReview, findingLines(v.Findings, v.Summary))
+		}
 		if v.blocks() {
 			if w.Repaired { // reviewed again after its one repair
 				return false, s.end(*w, "needs", StepReview, "blocked again after the repair. "+findingLines(v.Findings, v.Summary))
@@ -504,7 +549,7 @@ func (s *stage) end(w Item, state, step, why string) error {
 
 // record logs the outcome of w, then drops w: a core stopped in between finds the outcome.
 func (s *stage) record(w Item, o Outcome) error {
-	o.TS, o.RunID, o.Project, o.Branch, o.Main = s.now(), w.ID, w.Project, w.Branch, w.Main
+	o.TS, o.RunID, o.Project, o.Branch, o.Main, o.Auto = s.now(), w.ID, w.Project, w.Branch, w.Main, w.Auto
 	if err := s.st.Record(o); err != nil {
 		return err
 	}
@@ -619,7 +664,18 @@ func (s *stage) land(w *Item, p Project) (bool, error) {
 			return false, nil, err
 		}
 		var o Outcome
-		if p.Scope == "personal" {
+		if w.Auto {
+			if step, why := s.autoStop(*w); why != "" {
+				return false, nil, s.end(*w, "needs", step, why)
+			}
+			d := s.d
+			d.Veto = s.veto(*w)
+			if o = Land(w.run(), p, d); o.Step == StepScope {
+				if why, err := s.autoHeld(*w); err == nil && why != "" { // kept or switched off meanwhile: no stop to show
+					return false, nil, s.st.drop(w.ID)
+				}
+			}
+		} else if p.Scope == "personal" {
 			o = Land(w.run(), p, s.d)
 		} else {
 			tip, step, why, steps := prepare(w.run(), p, s.d)

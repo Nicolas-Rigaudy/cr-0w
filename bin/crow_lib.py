@@ -2123,7 +2123,7 @@ def land_mode(p):
 _ON_BRANCH = r"[^.;]{0,60}\bon\s+(?:its|the|this|your|that|a|an)\s+(?:own\s+)?(?:\S+\s+)?branch\b"
 STAY = re.compile(r"\b(?:stays?|remains?|keep|leave)\b" + _ON_BRANCH +
                   r"|\b(?:do\s+not|don't|never|must\s+not|not\s+to)\s+(?:\w+(?:,\s*(?:or\s+|and\s+)?|\s+or\s+|\s+and\s+)){0,5}land\b"
-                  r"|\bask\b[^.;]{0,40}\bbefore\s+(?:landing|merging)\b|\bland:\s*ask\b", re.I)
+                  r"|\bask\b[^.;]{0,40}\bbefore\s+(?:landing|merging)\b|\bland:\s*ask\b", re.IGNORECASE)
 
 
 def says_stay(text):

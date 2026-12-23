@@ -50,7 +50,7 @@ func LandProjects(m map[string]any) []land.Project {
 	reg := work.Registry(m)
 	out := make([]land.Project, 0, len(reg))
 	for _, p := range reg {
-		out = append(out, land.Project{Name: p.Name, Path: p.Path, Scope: p.Scope, Check: p.Check, Hook: p.Hook})
+		out = append(out, land.Project{Name: p.Name, Path: p.Path, Scope: p.Scope, Land: p.Land, Check: p.Check, Hook: p.Hook})
 	}
 	return out
 }

@@ -16,6 +16,7 @@ func TestRunFinishedNamesUnshippedCommits(t *testing.T) {
 		{map[string]any{"unpushed": 0.0, "unlanded": 1.0, "branch": "item-220", "main": "main"}, "cr-0w: fix finished done, 1 commit pushed on item-220, no MR yet: Open MR in Desk (run r1)."},
 		{map[string]any{"scope": "personal", "unpushed": 0.0, "unlanded": 3.0, "branch": "item-220"}, "cr-0w: fix finished done, ready to land: 3 commits on item-220: Land on main or Keep on branch in Desk (run r1)."},
 		{map[string]any{"scope": "personal", "unpushed": 2.0, "unlanded": 0.0, "branch": "main"}, "cr-0w: fix finished done, ready to land: 2 commits on main: Land on main or Keep on branch in Desk (run r1)."},
+		{map[string]any{"scope": "personal", "unpushed": 0.0, "unlanded": 3.0, "branch": "item-220", "land": "auto"}, "cr-0w: fix finished done, 3 commits on item-220 will land after a review and the check: Keep on branch in Desk stops it (run r1)."},
 		{map[string]any{"scope": "work", "unpushed": 1.0, "unlanded": 1.0, "branch": "feat-x"}, "cr-0w: fix finished done, 1 commit not pushed: Push or Keep local in Desk (run r1)."},
 		{map[string]any{}, "cr-0w: fix finished done (run r1)."},
 	}

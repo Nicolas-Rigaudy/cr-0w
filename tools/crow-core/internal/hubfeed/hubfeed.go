@@ -618,6 +618,9 @@ func shipping(d map[string]any) string {
 	branch := str(d, "branch")
 	// The notice names the button Desk shows for the run (item_499): a personal run lands, a
 	// work run is pushed, then gets an MR.
+	if str(d, "land") == "auto" {
+		return ", " + count("unlanded") + " on " + branch + " will land after a review and the check: Keep on branch in Desk stops it"
+	}
 	if str(d, "scope") == "personal" {
 		k := "unlanded"
 		if unpushed > unlanded {

@@ -36,6 +36,8 @@ type Input struct {
 	Signals map[string][]contract.RunSignal
 	// RoundsCap is the most versions a mission kind allows, 0 when unknown (item_494).
 	RoundsCap func(kind string) int
+	// AutoLand are the finished runs that land without a tap, by run id, with what comes first (item_552).
+	AutoLand map[string]string
 }
 
 // DoneFor keeps a done or cancelled mission in the feed this long after its last change.
@@ -47,6 +49,7 @@ const IdleDone = 4 * time.Hour
 // Project is one registry row. Check holds the repo's own check commands, Hook what runs after a landing.
 type Project struct {
 	Name, Short, Path, Scope string
+	Land                     string // auto or ask, empty when never landed
 	Check, Hook              []string
 }
 
@@ -63,7 +66,7 @@ func Registry(m map[string]any) []Project {
 			}
 			return out
 		}
-		out = append(out, Project{Name: str(p, "name"), Short: str(p, "short"), Path: str(p, "path"), Scope: str(p, "scope"), Check: cmds("check"), Hook: cmds("land_hook")})
+		out = append(out, Project{Name: str(p, "name"), Short: str(p, "short"), Path: str(p, "path"), Scope: str(p, "scope"), Land: str(p, "land"), Check: cmds("check"), Hook: cmds("land_hook")})
 	}
 	return out
 }
@@ -306,7 +309,7 @@ func Build(in Input) []contract.WorkItem {
 			it.Why = "run stuck: " + stallText(r)
 		}
 		if why := onMainWhy(f); why != "" {
-			it.State, it.Why = "done", "run "+st+", "+why
+			it.State, it.Why = "done", first(autoLanded(f), "run "+st+", "+why)
 		} else if by := carriedBy(rows(in.Dispatch, "finished"), f); it.State == "done" && by != "" {
 			it.Why = "run " + st + ", superseded by " + by[:min(8, len(by))]
 		} else if it.State == "done" {
@@ -776,7 +779,7 @@ func (b *builder) unshipped(it *contract.WorkItem, f map[string]any) {
 	land, _ := f["land"].(map[string]any) // the latest landing outcome of this run (item_275)
 	// A landed run is done: its branch was rebased, so counts read off the old tip do not ask again.
 	if str(land, "state") == "landed" {
-		it.Why = "run done, landed on " + first(str(land, "main"), main) + " as " + shortSHA(str(land, "commit"))
+		it.Why = first(autoLanded(f), "run done, landed on "+first(str(land, "main"), main)+" as "+shortSHA(str(land, "commit")))
 		return
 	}
 	if unpushed == 0 && unlanded == 0 {
@@ -809,6 +812,11 @@ func (b *builder) unshipped(it *contract.WorkItem, f map[string]any) {
 			l.State, l.Step, l.Reason = "stopped", first(str(land, "step"), "a step"), str(land, "reason")
 			it.Why = why
 		}
+		if words, auto := b.in.AutoLand[it.Source.Ref]; auto { // no ask: the land stage has it or takes it next (item_552)
+			l.State, l.Auto, l.Step, l.Reason = "queued", true, "", words
+			it.State, it.WaitS = "queued", nil
+			it.Why = fmt.Sprintf("%s on %s will land by %s %s", commitsText(n), branch, itself(n), words)
+		}
 		it.Land = l
 		return
 	}
@@ -825,6 +833,24 @@ func (b *builder) unshipped(it *contract.WorkItem, f map[string]any) {
 	push := &contract.WorkPush{Remote: str(s, "remote"), Branch: branch, Unpushed: unpushed, Allowed: true, Scope: scope, Commits: lines(s, "to_push")}
 	it.Why = fmt.Sprintf("%s not pushed (%s)", commitsText(unpushed), branch)
 	it.Push = push
+}
+
+func itself(n int) string {
+	if n == 1 {
+		return "itself"
+	}
+	return "themselves"
+}
+
+// autoLanded words a landing that went without a tap (item_552), else empty: nobody saw it happen.
+func autoLanded(f map[string]any) string {
+	land, _ := f["land"].(map[string]any)
+	if auto, _ := land["auto"].(bool); !auto || str(land, "state") != "landed" {
+		return ""
+	}
+	n := int(num(land, "commits"))
+	return fmt.Sprintf("run done, %s from %s landed by %s on %s as %s, check green (%s)", commitsText(n), str(land, "branch"),
+		itself(n), first(str(land, "main"), "main"), shortSHA(str(land, "commit")), str(land, "check"))
 }
 
 // onMainWhy words a run whose whole branch is on main, however it landed (crow-runs on_main,

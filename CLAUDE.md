@@ -23,7 +23,7 @@ prod launch > reviews (unblock devs) > sprint tickets > roadmap/management > R&D
 |---|---|---|
 | Branch / commit | ✅ never to main | ✅ incl. main |
 | Push | 📝 explicit OK each time (the OK covers the end state the user named) | ✅ incl. main |
-| Merge | 🚫 never | ✅ |
+| Merge | 🚫 never | ✅; core lands finished runs by itself, `land: ask` projects wait for a tap (runbooks/land-stage.md) |
 | Open MR/PR, write descriptions, review, verify review fixes | ✅ | ✅ |
 | Create Jira tickets | ✅ dedupe first; sprint-relevant only, otherwise suggest | n/a |
 | Edit Confluence | ✅ never overwrite others' content | n/a |

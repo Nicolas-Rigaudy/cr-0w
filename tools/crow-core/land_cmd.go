@@ -28,7 +28,8 @@ import (
 
 const landUsage = "usage: crow land [status | <branch> [--project P] | drop <branch> [--project P] | list | on <project> | off <project>]"
 
-// landCmd lists or switches the per-project land flags (item_275, off is the default), shows the
+// landCmd lists or switches the per-project land flags (item_275), which also hold the projects that land
+// by themselves (`land: auto` in the registry, item_552), shows the
 // land stage, or puts a branch in it by hand (item_529). projects reads the registry.
 func landCmd(home string, projects func() ([]land.Project, error), args []string, stdout io.Writer) error {
 	st := land.NewStore(home)
@@ -46,7 +47,9 @@ func landCmd(home string, projects func() ([]land.Project, error), args []string
 		}
 		for _, w := range works {
 			held := ""
-			if !w.Manual() && !slices.Contains(on, w.Project) {
+			if w.Auto {
+				held = "  (by itself)"
+			} else if !w.Manual() && !slices.Contains(on, w.Project) {
 				held = "  (held: landing is off)"
 			}
 			fmt.Fprintf(stdout, "%s  %s  %s since %s%s\n", w.Project, w.Branch, w.State, w.Since, held)
@@ -109,12 +112,24 @@ func landCmd(home string, projects func() ([]land.Project, error), args []string
 		if err != nil {
 			return err
 		}
-		if len(on) == 0 {
-			fmt.Fprintln(stdout, "landing is off for every project")
-			return nil
+		all, perr := projects()
+		autos, held, err := st.Autos(all)
+		if err != nil {
+			return err
 		}
-		fmt.Fprintln(stdout, "landing on: "+strings.Join(on, ", "))
-		return nil
+		if len(on)+len(autos) == 0 {
+			fmt.Fprintln(stdout, "landing is off for every project")
+		}
+		if len(on) > 0 {
+			fmt.Fprintln(stdout, "landing on: "+strings.Join(on, ", "))
+		}
+		if len(autos) > 0 {
+			fmt.Fprintln(stdout, "finished runs land by themselves: "+strings.Join(autos, ", "))
+		}
+		if len(held) > 0 {
+			fmt.Fprintln(stdout, "held by crow land off: "+strings.Join(held, ", "))
+		}
+		return perr
 	}
 	if len(args) != 2 || (args[0] != "on" && args[0] != "off") {
 		return errors.New(landUsage)
@@ -123,6 +138,10 @@ func landCmd(home string, projects func() ([]land.Project, error), args []string
 		return err
 	}
 	fmt.Fprintf(stdout, "landing %s for %s\n", args[0], args[1])
+	all, _ := projects() // the switch is set: a registry that cannot be read only costs the note
+	if args[0] == "on" && slices.ContainsFunc(all, func(p land.Project) bool { return p.Name == args[1] && p.Land == "ask" }) {
+		fmt.Fprintf(stdout, "%s has land: ask in the registry: it still asks before every landing\n", args[1])
+	}
 	return nil
 }
 

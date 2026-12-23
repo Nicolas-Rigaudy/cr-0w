@@ -46,7 +46,7 @@ func (s Store) Tap(r Run, now time.Time) (fresh bool, err error) {
 		if _, on := Landing()[w.ID]; on || w.Tap != "" && w.ID == r.RunID {
 			return nil, errKnown
 		}
-		w.ID, w.Tap = r.RunID, cmp.Or(w.Tap, at) // the row of this run shows it from now on
+		w.ID, w.Tap, w.Auto = r.RunID, cmp.Or(w.Tap, at), false // the row of this run shows it from now on
 		if w.State != stRepairing {
 			w.State, w.Since = stTapped, now.UTC().Format(time.RFC3339)
 		}
@@ -150,7 +150,7 @@ func (s Store) LandTap(w Item, d Deps) (o Outcome, p Project, repair bool, err e
 
 // repairable reports whether the stopped landing o goes to the one repair run of w.
 func (w Item) repairable(o Outcome, p Project) bool {
-	return o.State != "landed" && (o.Step == StepRebase || o.Step == StepCheck && len(p.Check) > 0) && !w.Repaired && w.Branch != w.Main
+	return o.State != "landed" && (o.Step == StepRebase || o.Step == StepCheck && len(p.Check) > 0) && !w.Repaired && !w.Auto && w.Branch != w.Main
 }
 
 // StepWords names a step for the owner.

@@ -1,6 +1,7 @@
 // Package land puts the commits of finished autopilot runs on main for personal projects
 // (item_275). It runs in the core process with git only: no Claude, no prompt. Landing has
 // its own per-project flag (local/land.json), off by default, apart from the autopilot flag.
+// Runs of a personal project with `land: auto` need no flag (auto.go, item_552); off holds them.
 // Steps: rebase the run branch on main (origin/main when the repo has a remote), the project's
 // own check commands (none declared: not landed), a fast-forward check, the pre-push check,
 // push tip:main, then fast-forward the local main. Any failure stops before main moves and records a needs outcome with its step.
@@ -21,6 +22,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -54,6 +56,7 @@ type Store struct {
 	Flags string // local/land.json
 	Log   string // local/state/autopilot/landings.jsonl
 	Stage string // local/state/autopilot/land-stage.json, the branches on their way (stage.go)
+	Auto  string // local/state/autopilot/auto-land.json, activation times and kept branches (auto.go)
 }
 
 // NewStore places both files under a CROW_HOME.
@@ -62,6 +65,7 @@ func NewStore(home string) Store {
 		Flags: filepath.Join(home, "local", "land.json"),
 		Log:   filepath.Join(home, "local", "state", "autopilot", "landings.jsonl"),
 		Stage: filepath.Join(home, "local", "state", "autopilot", "land-stage.json"),
+		Auto:  filepath.Join(home, "local", "state", "autopilot", "auto-land.json"),
 	}
 }
 
@@ -107,7 +111,7 @@ func (s Store) On() ([]string, error) {
 	return out, nil
 }
 
-// Set switches landing on or off for one project. Off removes the key.
+// Set switches landing on or off for one project. Off is kept: it also holds a `land: auto` project.
 func (s Store) Set(project string, on bool) error {
 	project = strings.TrimSpace(project)
 	if project == "" {
@@ -119,11 +123,7 @@ func (s Store) Set(project string, on bool) error {
 	if err != nil {
 		return err
 	}
-	if on {
-		f.Projects[project] = true
-	} else {
-		delete(f.Projects, project)
-	}
+	f.Projects[project] = on
 	b, err := json.MarshalIndent(f, "", "  ")
 	if err != nil {
 		return err
@@ -151,6 +151,9 @@ type Outcome struct {
 	Reason  string   `json:"reason,omitempty"`
 	Commit  string   `json:"commit,omitempty"`
 	Pushed  bool     `json:"pushed,omitempty"`
+	Auto    bool     `json:"auto,omitempty"`    // it went by itself, no tap (auto.go)
+	Commits int      `json:"commits,omitempty"` // commits a landing put on main
+	Check   string   `json:"check,omitempty"`   // the check commands that passed on them
 	Steps   []string `json:"steps,omitempty"`
 }
 
@@ -162,6 +165,10 @@ func (o Outcome) Line() string {
 	}
 	switch o.State {
 	case "landed":
+		if o.Auto {
+			return fmt.Sprintf("land %s: %s landed by itself on %s as %s: %d commits of %s, check green (%s)",
+				o.Project, what, o.Main, short(o.Commit), o.Commits, o.Branch, o.Check)
+		}
 		return fmt.Sprintf("land %s: %s landed on %s as %s", o.Project, what, o.Main, short(o.Commit))
 	case "drafted", "pushed":
 		return fmt.Sprintf("land %s: %s %s: %s", o.Project, what, o.State, o.Reason)
@@ -225,12 +232,16 @@ type Run struct {
 	Unpushed, Unlanded                 int
 	Dismissed                          bool
 	Unclear                            string // why the branch of its commits is not known, empty when it is
+	Ended                              string // RFC 3339
+	Auto                               bool   // crow-runs clears it to land by itself (land_auto)
+	AutoWhy                            string // why not
 }
 
 // Project is a registry entry. Check holds the repo's own check commands (check in projects.yaml),
 // Hook the commands run in its main checkout once a branch landed (land_hook).
 type Project struct {
 	Name, Path, Scope string
+	Land              string // auto or ask (land in projects.yaml), empty for a work project
 	Check, Hook       []string
 }
 
@@ -244,6 +255,7 @@ type Deps struct {
 	Git      func(cwd string, args ...string) (string, error) // nil: run git
 	Now      func() time.Time
 	Stage    StageDeps
+	Veto     func() (step, why string) // asked right before main moves, a cause stops the landing; nil: none
 }
 
 // Report is what one land tick did.
@@ -387,6 +399,7 @@ type lander struct {
 	check []string // the project's check commands
 	stay  bool     // a work branch: rebase and check, main and the remote stay as they are
 	steps []string
+	count int // commits the tip adds to main
 }
 
 func (l *lander) git(cwd string, args ...string) (string, error) {
@@ -453,6 +466,7 @@ func Land(r Run, p Project, d Deps) Outcome {
 		return o
 	}
 	o.State, o.Commit, o.Pushed = "landed", commit, pushed
+	o.Commits, o.Check = l.count, strings.Join(p.Check, ", ")
 	return o
 }
 
@@ -587,6 +601,14 @@ func (l *lander) land(repo, main string) (commit string, pushed bool, step, why 
 			if why := l.blocked(holder, main, main, tip); why != "" {
 				return "", false, StepMainDirty, why
 			}
+		}
+		if l.d.Veto != nil {
+			if step, why := l.d.Veto(); why != "" {
+				return "", false, step, why
+			}
+		}
+		if n, err := l.git(cwd, "rev-list", "--count", base+".."+tip); err == nil {
+			l.count, _ = strconv.Atoi(n)
 		}
 		if remote != "" {
 			old, _ := l.git(cwd, "rev-parse", remote+"/"+main)
@@ -812,7 +834,11 @@ func FinishedRows(dispatch map[string]any) []Run {
 		if f == nil {
 			continue
 		}
-		r := Run{RunID: str(f, "run_id"), Project: str(f, "project"), Label: str(f, "label"), Status: str(f, "status"), Cwd: str(f, "cwd"), Ref: str(f, "logics_ref")}
+		r := Run{RunID: str(f, "run_id"), Project: str(f, "project"), Label: str(f, "label"), Status: str(f, "status"), Cwd: str(f, "cwd"), Ref: str(f, "logics_ref"), Ended: str(f, "ended_at")}
+		if a, _ := f["land_auto"].(map[string]any); a != nil {
+			r.Auto, _ = a["ok"].(bool)
+			r.AutoWhy = str(a, "why")
+		}
 		r.Dismissed, _ = f["dismissed"].(bool)
 		if s, _ := f["shipping"].(map[string]any); s != nil {
 			r.Branch, r.Main = str(s, "branch"), str(s, "main")

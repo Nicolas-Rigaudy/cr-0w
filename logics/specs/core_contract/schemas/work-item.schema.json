@@ -65,10 +65,11 @@
         "cwd": {"type": "string", "description": "The run worktree."},
         "count": {"type": "integer", "minimum": 0, "description": "The run's own commits off main."},
         "commits": {"type": "array", "items": {"type": "string"}, "description": "Every commit that reaches main, unpushed local main commits included: \"<sha> <subject>\"."},
-        "state": {"enum": ["landing", "queued", "stopped", "unclear"], "description": "Absent: ready. landing: a landing runs. queued: the owner tapped Land, it lands by itself after what reason names. stopped: the last landing stopped at step. unclear: the branch of the run's commits is not known, nothing can be landed (item_550)."},
+        "state": {"enum": ["landing", "queued", "stopped", "unclear"], "description": "Absent: ready. landing: a landing runs. queued: tapped or auto, it lands by itself after what reason names. stopped: the last landing stopped at step. unclear: the branch of the run's commits is not known, nothing can be landed (item_550)."},
         "step": {"type": "string", "description": "Where a stopped landing stopped, or the step a running one is at (item_543)."},
         "since": {"type": "string", "description": "When the running landing started or the waiting tap came, RFC 3339 (item_543)."},
-        "reason": {"type": "string", "description": "Why it stopped, what a queued landing waits for, or why it is unclear."}
+        "reason": {"type": "string", "description": "Why it stopped, what a queued landing waits for, or why it is unclear."},
+        "auto": {"type": "boolean", "description": "Nobody tapped: the run lands by itself (registry land: auto), Keep on branch stops it (item_552)."}
       }
     },
     "open_mr": {

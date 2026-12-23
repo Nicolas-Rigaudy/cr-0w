@@ -1,0 +1,31 @@
+# Copy to local/projects.yaml: the project registry. docs/rules.md lists every key and where it applies.
+identities:
+  work: you@company.example
+  personal: you@example.com
+
+vault:
+  path: /path/to/vault
+  crow_dir: Crow
+
+projects:
+  - name: my-tool
+    scope: personal                # personal or work
+    path: /path/to/my-tool
+    forge: github
+    check: make test               # one command or a list; without it a finished run asks before it lands
+    land: auto                     # the default of a personal project: a finished run lands by itself
+    # land_hook: make install      # runs in the main checkout after a landing
+    status: active
+
+  - name: my-machine-setup
+    scope: personal
+    path: /path/to/my-machine-setup
+    forge: github
+    land: ask                      # it changes a live machine: every finished run waits for your tap
+    status: active
+
+  - name: company-app
+    scope: work                    # never landed or merged, whatever `land` says
+    path: /path/to/company-app
+    forge: gitlab
+    status: active

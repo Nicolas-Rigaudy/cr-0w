@@ -356,6 +356,17 @@ describe('One ask per finished run (item_391, item_499)', () => {
     expect(buttons(h)).not.toContain('Landing…')
   })
 
+  it('a run that lands by itself waits in Queued, with its transcript and Keep on branch (item_552)', async () => {
+    const src = fixtureSource()
+    const s = await snapshot(src)
+    const w = runOf(s, 'b0a7c0d1')
+    Object.assign(w, { state: 'queued', why: '2 commits on b will land by themselves', land: { ...w.land!, state: 'queued', auto: true } })
+    const h = page(src, s, 'b0a7c0d1')
+    expect(h).toContain('will land by themselves')
+    expect(buttons(h)).toContain('Keep on branch')
+    expect(buttons(h)).not.toContain('Land on main')
+  })
+
   it('a stopped landing names step and reason, offers Retry landing, Fix in a session, Keep on branch (AC3)', async () => {
     const src = fixtureSource()
     const s = await snapshot(src)

@@ -405,7 +405,7 @@ function useInbox(raw: Snapshot, refresh: () => Promise<void>) {
 type I = ReturnType<typeof useInbox>
 
 const runId = (w: WorkItem) => `run:${w.source.ref}`
-const runRoute = (w: WorkItem) => w.land?.state === 'queued' ? 'It lands by itself. Keep on branch takes the tap back.'
+const runRoute = (w: WorkItem) => w.land?.state === 'queued' ? `It lands by itself. Keep on branch ${w.land.auto ? 'stops it' : 'takes the tap back'}.`
   : w.land?.state === 'unclear' ? 'Nothing lands from here. Open the run to see where it worked.'
   : w.land ? `Lands ${w.land.branch} on ${w.land.main}. A sheet lists the commits first.` : 'Opens a repo session that prepares the MR.'
 interface RunDo { busy: boolean; land: () => void; keep: () => void; session: (prompt: string) => void }

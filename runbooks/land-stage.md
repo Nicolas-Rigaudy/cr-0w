@@ -17,18 +17,36 @@ The Land button in Nest needs no review. Its tap is an entry of the same stage f
 - Uncommitted files in the main checkout block only the landing that changes the same files. The row names them. A `land_hook` builds in that checkout, with the uncommitted files in it.
 - A run started in the main checkout lands from the worktree where it committed (`bin/crow_run_branch.py` reads its transcript once). When that cannot be told, the row says why and has no Land.
 
+## Runs that land by themselves
+A finished run of a personal project lands with no tap (`land: auto`, the default). It takes the same steps, with one review and no repair run. All of these must hold, else Desk asks:
+- The project has a `check`, no `land: ask`, and is not held by `crow core land off`.
+- The run ended done, after the project was first seen with `land: auto`. Older branches keep asking.
+- It is the last run of its branch, in a worktree of its own with nothing uncommitted or untracked.
+- Its prompt and its item do not say to stay on the branch ("stay on its branch", "do not land", "ask before landing", `land: ask`). "Never push, never merge" does not count: every run is told that. A prompt or item that cannot be read asks.
+- It is not a mission of a plan: those keep their own path.
+- Local main has no unpushed commits.
+
+`crow-runs` judges the run (`land_auto` in its rows, with the reason), core judges the project and the worktree (`internal/land/auto.go`).
+- Waiting: the run is in Queued in Desk. "Keep on branch" stops it, also during the checks, and the branch is never landed by itself later.
+- Stopped: a blocking review, a conflict, a red check or a dirty worktree shows the usual ask with the step and the cause. It is not tried again.
+- Landed: a done row and a journal line name the project, the branch, the commits and the check.
+- Work projects never land, whatever `land` says.
+
 ## Commands
-- `crow core land on <project>` / `off <project>` / `list`: the flag per project, off by default.
+- `crow core land on <project>` / `off <project>` / `list`: the flag per project, off by default. It lets `autopilot-*` runs land with a review and a repair. `list` also names the projects whose runs land by themselves.
   Off also holds the finished runs already in the stage: no review, repair or landing starts. A run or a landing already going finishes. On resumes them.
+  Off holds a `land: auto` project too. After on, only runs that finish from then on land by themselves.
 - `crow land <branch> [--project P]`: put a branch made by hand in the stage, whatever the flag. It needs a worktree under `<repo>.wt/` and defaults to the project of the current folder.
 - `crow land drop <branch> [--project P]`: take a branch made by hand out of the stage. Its review or repair run is not stopped (`crow runs stop`). A finished run leaves by its dismissal in Desk.
 - `crow land status`: the branches in the stage and their state, with `held` when landing is off for the project.
 
 ## Registry keys (`local/projects.yaml`)
 - `check`: a command or a list. Work projects may have none: the draft then says that no test ran.
+- `land`: `auto` or `ask`, for personal projects. Absent is `auto`, an unknown value is `ask`.
 - `land_hook`: a command or a list, run in the main checkout after a landing (rebuild, restart). A failed hook is a journal line, main stays landed. A hook that restarts core uses `bin/crow core restart`, never `systemctl restart`.
 
 ## State
+- `local/state/autopilot/auto-land.json`: since when each project lands by itself, and the branches kept.
 - `local/state/autopilot/land-stage.json`: the branches in the stage. Finished ones leave an outcome in the land log.
 - A review or repair cut by a usage limit waits for its resume, 24 hours at most.
 - No free run slot, no account with quota, a busy worktree or a waiting core restart: tried again at the next tick. A refused start leaves a `waits at` line in the core journal.

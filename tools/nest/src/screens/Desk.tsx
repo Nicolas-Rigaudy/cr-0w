@@ -458,7 +458,7 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
     }
     if (w.kind === 'run' && w.state === 'needs' && w.land?.state === 'unclear') {
       out.push({ label: 'Dismiss', run: () => dismiss(w), busy: busyOf(`dismiss:${w.source.ref}`, 'Dismissing…') })
-    } else if (w.kind === 'run' && w.state === 'needs' && w.land && w.land.state !== 'landing') { // also takes a waiting tap back
+    } else if (w.kind === 'run' && (w.state === 'needs' || w.land?.auto) && w.land && w.land.state !== 'landing') { // also takes a waiting tap back, stops an automatic landing
       out.push({ label: 'Keep on branch', run: () => keepBranch(w), busy: busyOf(`dismiss:${w.source.ref}`, 'Keeping…') })
     }
     if (a) {
@@ -1068,7 +1068,7 @@ function Body({ d, w, a }: { d: D; w: WorkItem; a?: Agent }) {
       ? <AgentChat key={a.pid} snap={d.snap} refresh={d.refresh} target={{ pid: a.pid }} log={<Timeline d={d} a={a} term />} />
       : w.kind === 'mission'
         ? <AgentChat key={w.source.ref} snap={d.snap} refresh={d.refresh} target={{ mission: w.source.ref }} log={d.missionOf(w) ? <MissionRuns m={d.missionOf(w)!} /> : <div className="empty dim">No run yet.</div>} />
-        : w.kind === 'run' && w.state !== 'queued'
+        : w.kind === 'run' && (w.state !== 'queued' || w.land)
           // An ended run keeps its transcript, read once (item_318); the live one above polls.
           ? <AgentChat key={w.source.ref} snap={d.snap} refresh={d.refresh} target={{ run: w.source.ref }} log={<div className="empty dim">{NO_TRANSCRIPT.run}</div>} />
           : <div className="empty dim">{NO_TRANSCRIPT[w.kind]}</div>

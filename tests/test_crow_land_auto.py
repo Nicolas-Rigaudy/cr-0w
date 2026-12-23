@@ -85,7 +85,7 @@ def test_words_that_keep_a_branch(text, stays):
 
 
 def test_the_words_of_a_resumed_run_and_of_the_item_count(run, tmp_path):
-    rec, ship, _, prompt = run
+    rec, ship, _, _ = run
     first = tmp_path / "first.md"
     first.write_text("Stay on this branch.")
     before = {"run_id": "r0", "prompt_copy": str(first)}

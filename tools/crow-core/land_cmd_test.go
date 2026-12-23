@@ -34,6 +34,34 @@ func TestLandCmdOffByDefault(t *testing.T) {
 	}
 }
 
+// item_552: the list names the projects that land by themselves and those the switch holds.
+func TestLandCmdNamesAutoProjects(t *testing.T) {
+	home := t.TempDir()
+	projects := func() ([]land.Project, error) {
+		check := []string{"make check"}
+		return []land.Project{{Name: "a", Scope: "personal", Land: "auto", Check: check},
+			{Name: "b", Scope: "personal", Land: "ask", Check: check}, {Name: "c", Scope: "personal", Land: "auto"},
+			{Name: "w", Scope: "work", Land: "auto", Check: check}}, nil
+	}
+	run := func(args ...string) string {
+		var out bytes.Buffer
+		if err := landCmd(home, projects, args, &out); err != nil {
+			t.Fatal(err)
+		}
+		return out.String()
+	}
+	if got := run("list"); got != "finished runs land by themselves: a\n" {
+		t.Fatalf("list %q", got)
+	}
+	if got := run("on", "b"); !strings.Contains(got, "b has land: ask") {
+		t.Fatalf("on %q", got)
+	}
+	run("off", "a")
+	if got := run("list"); !strings.Contains(got, "held by crow land off: a") || strings.Contains(got, "by themselves: a") {
+		t.Fatalf("list %q", got)
+	}
+}
+
 func TestRunChecksNamesEveryFailedCheck(t *testing.T) {
 	dir := t.TempDir()
 	crow := `printf 'pass  leak        ok\nfail  pytest      2 failed\nmore\nfail  ruff        E501\ncrow-check: RED\n'; exit 1`

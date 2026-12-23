@@ -401,7 +401,7 @@ def test_a_rebased_commit_with_one_other_line_still_asks(repo):
 
 
 def test_the_same_change_under_another_author_date_is_not_proof(repo):
-    wt, rec = rebased_over_context(repo)
+    _, rec = rebased_over_context(repo)
     git(repo, "commit", "-q", "--amend", "--no-edit", "--date", "2020-01-01T00:00:00Z")
     git(repo, "push", "-q", "--force", "origin", "main")
     assert cr.landed_on_main(rec) is None

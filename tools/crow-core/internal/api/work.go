@@ -63,6 +63,13 @@ func (s *Server) work() (Section, error) {
 	}
 	in.Asking, in.Parent, in.Signals = s.openAsks(), procParent, s.runSignals()
 	in.RoundsCap = s.roundsCap
+	if s.lands != nil && in.Projects != nil && in.Dispatch != nil {
+		auto, err := s.lands.st.AutoRuns(LandProjects(in.Projects), land.FinishedRows(in.Dispatch))
+		if err != nil {
+			stale = append(stale, "automatic landings: "+err.Error())
+		}
+		in.AutoLand = auto
+	}
 	items := s.closed.track(work.Build(in), in.Now, in.Dispatch != nil && !slices.ContainsFunc(stale, func(e string) bool { return strings.HasPrefix(e, "dispatch:") }))
 	work.Settle(items)
 	now := land.Landing()

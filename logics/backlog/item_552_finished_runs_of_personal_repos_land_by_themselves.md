@@ -4,7 +4,7 @@
 > Status: In progress
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 5%
+> Progress: 90%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -45,12 +45,14 @@
 - 2026-12-23: an automatic landing gets no repair run. A blocking finding, a conflict or a red check goes to the owner at once. Autopilot runs of a project switched on with `crow land on` keep their one repair.
 - 2026-12-23: a prompt that says "do not land" asks, even when it meant the run itself. "Never push or merge" does not count: 45 of the last 51 build prompts say it, and it binds the run, not the land stage.
 - 2026-12-23: a landing would also push commits of local main that are not on the remote. The automatic one stops there and asks.
-- Branch: `mission/auto-land-personal`. Not on main yet.
+- 2026-12-23: a project counts as auto from the first core tick that sees it. `crow land off` then on starts that time again.
+- 2026-12-23: a run whose prompt or linked item cannot be read asks.
+- Branch: `mission/auto-land-personal`. Not on main yet. Built and tested there; left to do: land it, rebuild core and Nest, restart core.
 
 # AC Traceability
 - AC1, AC4, AC7 -> `tests/test_crow_land_auto.py`, `tests/test_crow_registry.py`.
 - AC1 to AC6, AC8 -> `tools/crow-core/internal/land/auto_test.go`.
-- AC5 -> `tools/crow-core/internal/work`, `tools/crow-core/internal/api`.
+- AC5 -> `tools/crow-core/internal/work/autoland_test.go`, `tools/crow-core/internal/api/autoland_test.go`, `tools/nest/src/screens/Desk.test.tsx`.
 
 # Decision framing
 - Product framing: Not needed
