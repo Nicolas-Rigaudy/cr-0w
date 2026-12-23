@@ -8,6 +8,7 @@
 > Complexity: Low
 > Theme: tooling
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-23 22:04:30
 
 # AI Context
 - Summary: crow finds a session's background work with a transcript regex. cdx now lists background tasks and subagents in its JSON.
