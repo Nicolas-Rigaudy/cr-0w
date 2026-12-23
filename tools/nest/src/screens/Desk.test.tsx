@@ -4,11 +4,12 @@ import { feed, type Snapshot } from '../data/feed'
 import { fixtureSource } from '../data/fixtures'
 import { DataContext } from '../data/useData'
 import { fixPrompt, landingOf, landText, landWhen, mrPrompt } from '../data/landing'
-import { Desk, lastRunOf, openLabel, pushText, runsNote } from './Desk'
+import { BackgroundTasks, Desk, lastRunOf, openLabel, pushText, runsNote } from './Desk'
 import { clock } from '../data/ops'
 import { workHref } from './Inbox'
 import { workOf } from '../data/work'
 import type { WorkItem } from '../data/work'
+import type { Agent } from '../data/live'
 import type { Mission } from '../data/types'
 import { itemRefs, panesOf } from '../data/deskPanes'
 import { replyable } from '../data/state'
@@ -695,5 +696,16 @@ describe('The run list is slow (item_551)', () => {
   it('says nothing when the runs are current or their brick is off', () => {
     expect(runsNote({ data: {}, stale: false, updated_at: '2026-12-23T10:33:00+01:00' })).toBeNull()
     expect(runsNote({ data: null, stale: true, off: true, updated_at: null })).toBeNull()
+  })
+})
+
+describe('Background tasks of a session (item_475)', () => {
+  it('lists kind, label and running time, and nothing without a task', async () => {
+    const s = await snapshot(fixtureSource())
+    const agents = (s.sections.dispatch?.data as { agents: Agent[] }).agents
+    const html = (pid: number) => renderToStaticMarkup(<BackgroundTasks a={agents.find((a) => a.pid === pid)!} now={s.now} />)
+    expect(html(4242)).toMatch(/agent<\/span><span class="f1">Review the live actions diff<\/span><span class="num">8m/)
+    expect(html(4242)).toMatch(/command<\/span><span class="f1">Run the Go tests<\/span><span class="num">3m/)
+    expect(html(5151)).toBe('')
   })
 })

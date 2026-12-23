@@ -277,19 +277,34 @@ STALL_TEXT = {"no_activity": f"no activity for {STUCK_MIN} min", "transcript_idl
               "duration_exceeded": "running past 3x the usual time for its kind"}
 
 
+def waits_on_task(row):
+    """True when cdx lists background tasks for this run and one still runs. A cdx without the field says False."""
+    conv = row.get("conversation_id") or row.get("provider_session_id")
+    t = run_transcript(row) if row.get("provider", "claude") == "claude" else None
+    listed = row["background_tasks"] if "background_tasks" in row else cdx_tasks(row.get("session"), conv, t)
+    if listed is None:
+        return False
+    since = datetime.fromisoformat(row["started_at"]).timestamp() if row.get("started_at") else None
+    own, ended = task_scan(tail_lines(t), since) if t else ([], set())
+    return bool(running_tasks(listed, own, ended, since))
+
+
 def stall_of(row, now=None):
     """(stalled, reason) of a running run. cdx's flag decides (item_336); the transcript check stays as a guard:
     a Claude run with --output-format json writes stdout only at the end, so cdx's `no_activity` counts only
-    when the transcript is idle too. `duration_exceeded` is slow, not stalled: it shows and never kills.
+    when the transcript is idle too. A run with a background task still running is never stalled (item_475).
+    `duration_exceeded` is slow, not stalled: it shows and never kills.
     A cdx without the flag (no `stalled` key) falls back to the transcript alone."""
     if row.get("status", "running") != "running":
         return False, None
     if "stalled" not in row:
-        return (True, "transcript_idle") if transcript_idle(row, now) >= STUCK_MIN * 60 else (False, None)
+        idle = transcript_idle(row, now) >= STUCK_MIN * 60
+        return (True, "transcript_idle") if idle and not waits_on_task(row) else (False, None)
     reason = row.get("stall_reason") if row.get("stalled") else None
     if reason == "no_activity":
         claude = row.get("provider", "claude") == "claude"
-        return (True, reason) if not claude or transcript_idle(row, now) >= STUCK_MIN * 60 else (False, None)
+        idle = not claude or transcript_idle(row, now) >= STUCK_MIN * 60
+        return (True, reason) if idle and not waits_on_task(row) else (False, None)
     return False, reason
 
 
@@ -1486,17 +1501,23 @@ def background_start(text, res):
     return (m[1] or m[2], "command") if m else None
 
 
-def open_tasks(lines, since=None):
-    """Kinds ("agent", "command") of the background tasks the session started with no end notification yet.
+def task_scan(lines, since=None):
+    """(open, ended) of the background tasks in a transcript. open: {kind ("agent", "command"), label, started_at,
+    tool_use_id} of each one with no end notification yet. ended: tool_use_ids of the others.
     since: the process start (epoch); a task launched before it died with the earlier process."""
-    tasks, seen = {}, set()
+    tasks, seen, ended, calls = {}, set(), set(), {}
+
+    def close(tid):
+        t = tasks.pop(tid, None)
+        if t and t["tool_use_id"]:
+            ended.add(t["tool_use_id"])
 
     def end(text):
         # One end is written up to three times (queued, removed, delivered). A repeat must not close an agent resumed since.
         for note in BG_END.findall(text):
             if note not in seen:
                 seen.add(note)
-                tasks.pop(note[0], None)
+                close(note[0])
 
     for line in lines:
         try:
@@ -1506,9 +1527,11 @@ def open_tasks(lines, since=None):
         if e.get("type") == "queue-operation":  # the notification is queued as soon as the task ends
             end(str(e.get("content") or ""))
             continue
+        c = (e.get("message") or {}).get("content")
+        if e.get("type") == "assistant" and isinstance(c, list):
+            calls.update((x.get("id"), x.get("input")) for x in c if isinstance(x, dict) and x.get("type") == "tool_use")
         if e.get("type") != "user":
             continue
-        c = (e.get("message") or {}).get("content")
         if not isinstance(c, list):
             end(str(c or ""))
             continue
@@ -1521,12 +1544,79 @@ def open_tasks(lines, since=None):
                 text = result_text(x)
                 stopped = BG_STOPPED.match(text)
                 if stopped:
-                    tasks.pop(stopped[1], None)
+                    close(stopped[1])
                     continue
                 start = background_start(text, e.get("toolUseResult"))
                 if start and not (since and started_before(e.get("timestamp"), since)):
-                    tasks[start[0]] = start[1]
-    return list(tasks.values())
+                    call = calls.get(x.get("tool_use_id"))
+                    call = call if isinstance(call, dict) else {}
+                    label = call.get("description") or call.get("summary") or call.get("command") or call.get("prompt") or ""
+                    tasks[start[0]] = {"kind": start[1], "label": " ".join(str(label).split())[:120],
+                                       "started_at": e.get("timestamp"), "tool_use_id": x.get("tool_use_id")}
+    return list(tasks.values()), ended
+
+
+def open_tasks(lines, since=None):
+    """Kinds ("agent", "command") of the background tasks the session started with no end notification yet."""
+    return [t["kind"] for t in task_scan(lines, since)[0]]
+
+
+CDX_KIND = {"shell": "command", "subagent": "agent"}
+BG_CACHE = STATE / "bg-tasks"  # one file per conversation
+
+
+def cdx_tasks(account, conv, path=None):
+    """Background tasks of one conversation as cdx lists them, ended ones included; None for a cdx without
+    the field or a failed call. Kept per transcript version: a call costs about half a second."""
+    if not account or not conv:
+        return None
+    try:
+        st = path.stat() if path else None
+    except OSError:
+        st = None
+    version = [st.st_size, st.st_mtime_ns] if st else None
+    if version:
+        try:
+            hit = json.loads((BG_CACHE / f"{conv}.json").read_text())
+            if hit["version"] == version:
+                return hit["tasks"]
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+    try:
+        tasks = json.loads(sh("cdx", "conversation", account, "--conversation", conv, "--tail", "1", "--limit", "1", "--json") or "{}").get("background_tasks")
+    except ValueError:
+        return None
+    if not isinstance(tasks, list):
+        return None
+    if version:
+        save_tasks(conv, version, tasks)
+    return tasks
+
+
+def save_tasks(conv, version, tasks):
+    """Keep cdx's list for this transcript version, and drop the files of conversations quiet for two days."""
+    try:
+        BG_CACHE.mkdir(parents=True, exist_ok=True)
+        tmp = BG_CACHE / f"{conv}.{os.getpid()}.tmp"
+        tmp.write_text(json.dumps({"version": version, "tasks": tasks}))
+        os.replace(tmp, BG_CACHE / f"{conv}.json")
+        for f in BG_CACHE.iterdir():
+            if time.time() - f.stat().st_mtime > 2 * 86400:
+                f.unlink()
+    except OSError:
+        pass
+
+
+def running_tasks(listed, own, ended, since=None):
+    """Running background tasks as {kind, label, started_at}. listed: cdx's list, None without the field: then the
+    transcript scan (own) alone. With it, own adds what cdx does not list: a command moved to the background on its
+    timeout, a resumed agent. A task the transcript saw end, or launched before the process started, does not run."""
+    known = {t.get("tool_use_id") for t in listed or []}
+    rows = [{**t, "kind": CDX_KIND.get(t.get("kind"), t.get("kind")), "label": t.get("description")} for t in listed or []
+            if t.get("state") == "running" and t.get("tool_use_id") not in ended
+            and not (since and started_before(t.get("started_at"), since))]
+    rows += [t for t in own if listed is None or t["tool_use_id"] not in known]
+    return [{k: t.get(k) or None for k in ("kind", "label", "started_at")} for t in rows]
 
 
 def started_before(ts, epoch):
@@ -1542,7 +1632,7 @@ def open_background(lines, since=None):
 
 def own_wait(kinds):
     """What a session at rest waits on while its own background tasks run."""
-    for kind in ("agent", "command"):
+    for kind in ("agent", "workflow", "command"):  # a monitor watches, the session does not wait on it
         n = kinds.count(kind)
         if n:
             return f"waiting on its own {kind}" if n == 1 else f"waiting on {n} of its own {kind}s"
@@ -1593,20 +1683,27 @@ def cache_view(context_tokens, idle_s, one_hour, model, price=input_price):
     return {"hot": cold_in > 0 if ttl else None, "ttl_s": ttl, "cold_in_s": cold_in, "context_tokens": context_tokens, "resume_usd": cost}
 
 
-def read_transcript(path, since=None):
+def tail_lines(path):
+    """Lines of the transcript's last TAIL_BYTES, without the cut first one."""
+    size = path.stat().st_size
+    with path.open("rb") as f:
+        f.seek(max(0, size - TAIL_BYTES))
+        lines = f.read().decode(errors="replace").splitlines()
+    return lines[1:] if size > TAIL_BYTES else lines
+
+
+def read_transcript(path, since=None, listed=None):
     """Last action, whether it ended on plain text (= waiting on the user), context size.
-    since: start of the process that owns the session, for its open background tasks."""
+    since: start of the process that owns the session, for its open background tasks. listed: cdx's list of them."""
     info = {"last_action": None, "last_tool": None, "ends_on_text": False, "context_tokens": None, "subagents_active": 0,
             "recent": [], "last_prompt": None, "branch": None}
     results = {}  # tool_use_id -> tool_result, met before their call when reading backwards
     if not path.exists():
         return info
-    size = path.stat().st_size
-    with path.open("rb") as f:
-        f.seek(max(0, size - TAIL_BYTES))
-        lines = f.read().decode(errors="replace").splitlines()[1:] if size > TAIL_BYTES else f.read().decode(errors="replace").splitlines()
-    tasks = open_tasks(lines, since)
-    info["bg_open"], info["bg_wait"] = len(tasks), own_wait(tasks)
+    lines = tail_lines(path)
+    info["background_tasks"] = running_tasks(listed, *task_scan(lines, since), since)
+    info["bg_wait"] = own_wait([t["kind"] for t in info["background_tasks"]])
+    info["bg_open"] = sum(t["kind"] != "monitor" for t in info["background_tasks"])
     turns = 0  # main-chain assistant turns read, caps the search for a cache write
     for line in reversed(lines):
         try:
@@ -2031,6 +2128,33 @@ def owner_input_s(pid, tmux, typed, now):
     return max(0, int(now - at)) if at else None
 
 
+def session_of(p):
+    """(meta, session id, account, transcript path) of an agent process."""
+    # Claude keeps <home>/.claude/sessions/<pid>.json current (session id changes on /clear).
+    meta = {}
+    try:
+        meta = json.loads((Path(p["home"]) / ".claude/sessions" / f"{p['pid']}.json").read_text())
+    except (OSError, ValueError):
+        pass
+    sid = meta.get("sessionId") or arg(p["argv"], "--session-id") or arg(p["argv"], "--resume")
+    account = p["account"] or (re.search(r"/profiles/([^/]+)/", p["home"]) or [None, "default"])[1]
+    return meta, sid, account, transcript_path(p["home"], p["cwd"], sid) if sid and p["provider"] == "claude" else None
+
+
+def listed_tasks(procs):
+    """{pid: cdx's background tasks} of the live Claude conversations, asked side by side."""
+    asks = {}
+    for p in procs:
+        if p["provider"] == "claude" and not is_hosted_chat(p["argv"]) and not is_cli_call(p["argv"]):
+            _, sid, account, path = session_of(p)
+            if path and path.exists():
+                asks[p["pid"]] = (account, sid, path)
+    if not asks:
+        return {}
+    with ThreadPoolExecutor(max_workers=min(8, len(asks))) as pool:
+        return dict(zip(asks, pool.map(lambda x: cdx_tasks(*x), asks.values())))
+
+
 def collect(since="today", include_unledgered=False):
     now = time.time()
     # "today" is a rolling 24h window: runs of the evening stay listed after midnight (item_459).
@@ -2047,6 +2171,7 @@ def collect(since="today", include_unledgered=False):
 
     procs = agent_procs()
     agent_pids = {p["pid"] for p in procs}
+    listed = listed_tasks(procs)
     for p in procs:
         # The butler chat lives in its own Nest chat: never a run or a session in the work feed.
         if is_hosted_chat(p["argv"]):
@@ -2055,13 +2180,7 @@ def collect(since="today", include_unledgered=False):
         # cdx helpers (`claude agents --json --all`, `claude --help`, `claude stop`) are not sessions.
         if p["provider"] == "claude" and is_cli_call(p["argv"]):
             continue
-        # Claude keeps <home>/.claude/sessions/<pid>.json current (session id changes on /clear).
-        meta = {}
-        try:
-            meta = json.loads((Path(p["home"]) / ".claude/sessions" / f"{p['pid']}.json").read_text())
-        except (OSError, ValueError):
-            pass
-        sid = meta.get("sessionId") or arg(p["argv"], "--session-id") or arg(p["argv"], "--resume")
+        meta, sid, account, tpath = session_of(p)
         kind = "run" if is_headless(p["argv"]) else "session"
         tmux = crow_term.tmux_session_for(p["pid"], panes) if kind == "session" else None
         # No session id yet: a short-lived helper, or a headless Nest session stuck on a
@@ -2073,15 +2192,13 @@ def collect(since="today", include_unledgered=False):
         if setup and (not (tmux or "").startswith(crow_term.HEADLESS_PREFIX) or now - p["started"] < 10
                       or agent_pids.intersection(crow_term.ancestors(p["pid"])[1:])):
             continue
-        account = p["account"] or (re.search(r"/profiles/([^/]+)/", p["home"]) or [None, "default"])[1]
-        tpath = transcript_path(p["home"], p["cwd"], sid) if sid and p["provider"] == "claude" else None
         if (kind == "session" and not setup and p["provider"] == "claude"
                 and is_young_helper(p["started"], now, tpath, (titles.get(sid) or {}).get("title"))):
             continue
         mtime = p["started"]
         if tpath and tpath.exists():  # a session held on a prompt is held whatever its subagents do
             mtime = last_write(tpath) if kind == "run" else tpath.stat().st_mtime
-        t = read_transcript(tpath, p["started"]) if tpath else {}
+        t = read_transcript(tpath, p["started"], listed.get(p["pid"])) if tpath else {}
         idle = now - mtime
         prompt = crow_lib.pending_prompt(p["pid"], meta)
         # cdx hooks record working / waiting / done / failed / limit per launch (`cdx agents`);
@@ -2109,6 +2226,8 @@ def collect(since="today", include_unledgered=False):
         # The turn ended while an agent or command it launched still runs: the session works, it does not wait (item_507).
         if kind == "session" and state == "idle" and t.get("bg_open"):
             state, reason = "working", t.get("bg_wait")
+        if kind == "run" and state == "done" and t.get("bg_open"):  # its turn ended, its own tasks did not (item_475)
+            state, reason = "working", t.get("bg_wait")
         # A headless run never asks the owner: cdx's idle Notification hook (fired during a long tool call) is not a wait.
         if kind == "run" and state == "waiting":
             state = "working"
@@ -2117,6 +2236,7 @@ def collect(since="today", include_unledgered=False):
             "cwd": p["cwd"], "session_id": sid, "state": state,
             "started_at": datetime.fromtimestamp(p["started"], timezone.utc).isoformat(timespec="seconds"),
             "last_activity_s": int(idle), **{k: t.get(k) for k in ("last_action", "last_tool", "context_tokens", "subagents_active", "recent", "last_prompt")},
+            "background_tasks": t.get("background_tasks") or [],
             "run_id": None, "label": None, "title": (titles.get(sid) or {}).get("title"), "commits": [],
             "prompt": {k: prompt.get(k) for k in crow_lib.PROMPT_FIELDS} if prompt else None,
             "mission": transcript_mission(tpath) if tpath and kind == "session" else None,

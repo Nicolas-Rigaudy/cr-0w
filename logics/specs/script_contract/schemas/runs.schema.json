@@ -71,6 +71,18 @@
      "prompt"
     ],
     "properties": {
+     "background_tasks": {
+      "type": "array",
+      "description": "Background tasks still running (item_475), from cdx's conversation JSON and the transcript. kind: agent, command, monitor or workflow.",
+      "items": {
+       "type": "object",
+       "required": [
+        "kind",
+        "label",
+        "started_at"
+       ]
+      }
+     },
      "last_tool": {
       "type": [
        "object",

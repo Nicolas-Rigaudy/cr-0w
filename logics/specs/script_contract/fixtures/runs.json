@@ -50,6 +50,13 @@
    },
    "context_tokens": 1,
    "subagents_active": "subagents_active",
+   "background_tasks": [
+    {
+     "kind": "agent",
+     "label": "label",
+     "started_at": "2026-01-01T09:00:00+00:00"
+    }
+   ],
    "recent": [
     {
      "ts": "2026-01-01T09:00:00+00:00",

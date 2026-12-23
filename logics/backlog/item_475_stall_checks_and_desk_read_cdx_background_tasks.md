@@ -1,10 +1,10 @@
 ## item_475_stall_checks_and_desk_read_cdx_background_tasks - Stall checks and the Desk read cdx background_tasks
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 90%
 > Complexity: Low
 > Theme: tooling
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -59,6 +59,13 @@
 # Notes
 - Source: vault CR-0W/Tool updates/2026-12-07 (cdx 0.29.4, 0.29.5) and 2026-12-18 cdx (0.29.6, 0.30.0), adoption row 3.
 - The supervisor and Butler can read the same field instead of a transcript. This saves tokens on stall triage.
+- Built 2026-12-23 on branch `desk-background-tasks`, not merged. Close it once the branch is on main.
+- Source is `cdx conversation` per session, cached per transcript version. `cdx agents` keeps one row per account and misses the others.
+- The transcript scan stays beside the cdx list: cdx does not list a command moved to the background on its timeout, nor a resumed agent.
+- A running monitor holds off the watchdog and shows in the Desk. It does not make a session at its prompt read working.
+- A hung background task now holds a run until its `--timeout`.
+- The list is in the Overview tab of the Desk detail. A session opens on Transcript.
+- AC1, AC2 proof: `tests/test_crow_runs_background.py`. AC3 proof: `tools/nest/scripts/desk-tasks-shots.mjs` (gundam dark, laptop and phone).
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |

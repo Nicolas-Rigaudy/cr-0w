@@ -5,6 +5,8 @@ import type { AskCards, InboxVerb, Mission, SectionBody } from './types'
 // the script sections Nest reads (logics/specs/script_contract); actions are the
 // core POST routes of tools/crow-core/internal/api/live.go.
 
+export interface BackgroundTask { kind: string; label?: string | null; started_at?: string | null }
+
 // One agent of `crow-runs json`: an interactive session or a background run.
 export interface Agent {
   kind: 'session' | 'run'
@@ -32,6 +34,8 @@ export interface Agent {
   last_activity_s?: number | null
   projects?: Array<{ name: string; share_pct?: number }> | null
   recent?: Array<{ action: string; ts: string }> | null
+  // Background tasks still running (item_475): agent, command, monitor or workflow.
+  background_tasks?: BackgroundTask[] | null
   prompt?: Prompt | null
   // tmux session holding a headless Nest session (item_188); attach opens a terminal on it.
   tmux?: string | null

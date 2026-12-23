@@ -2,7 +2,8 @@
   "dispatch": {
     "slots": { "busy": 1, "max": 2 },
     "agents": [
-      { "kind": "session", "pid": 4242, "account": "main", "project": "cr-0w", "cwd": "/src/cr-0w", "session_id": "s-hub", "run_id": null, "label": null, "title": "cr-0w: live actions", "state": "working", "started_at": "2026-11-09T15:58:00+01:00", "last_action": "Bash: Run the Go tests", "last_prompt": "go on with the Nest part" },
+      { "kind": "session", "pid": 4242, "account": "main", "project": "cr-0w", "cwd": "/src/cr-0w", "session_id": "s-hub", "run_id": null, "label": null, "title": "cr-0w: live actions", "state": "working", "started_at": "2026-11-09T15:58:00+01:00", "last_action": "Bash: Run the Go tests", "last_prompt": "go on with the Nest part",
+        "background_tasks": [{ "kind": "agent", "label": "Review the live actions diff", "started_at": "2026-11-09T16:02:00+01:00" }, { "kind": "command", "label": "Run the Go tests", "started_at": "2026-11-09T16:07:00+01:00" }] },
       { "kind": "session", "pid": 5151, "account": "work", "project": "nest", "cwd": "/src/nest", "session_id": "s-nest", "run_id": null, "label": null, "title": "nest: home screen", "state": "waiting", "started_at": "2026-11-09T15:30:00+01:00", "last_action": "Bash: Run the screenshot script", "last_prompt": "build the home screen",
         "prompt": { "id": "p-shots", "tool": "Bash", "detail": "npm run build && node scripts/shots.mjs /tmp/nest-shots", "description": "Build and take headless screenshots", "work_approval": null, "options": [{ "key": "allow", "label": "Allow once" }, { "key": "deny", "label": "Deny" }] } },
       { "kind": "session", "pid": 5252, "account": "work", "project": "lambda", "cwd": "/src/lambda.wt/fix-timeout", "session_id": "s-lambda", "run_id": null, "label": null, "title": "lambda: fix timeout", "state": "waiting", "started_at": "2026-11-09T15:44:00+01:00", "last_action": "Bash: Push the branch", "last_prompt": "push and open the MR",

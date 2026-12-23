@@ -636,6 +636,9 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
 .desk .tl { display: flex; gap: 10px; font-size: 12px; align-items: baseline; }
 .desk .tl b { font-weight: 500; color: var(--sub); width: 40px; flex: none; }
 .desk .tl .tool { width: 56px; flex: none; }
+.desk .bgt { display: flex; flex-direction: column; gap: 4px; }
+.desk .bgt .tl .tool { width: 68px; }
+.desk .bgt .tl .f1 { min-width: 0; overflow-wrap: anywhere; }
 .desk .lt { font: 600 14px var(--font-head); }
 .desk .msgs { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
 .desk .msg { max-width: 86%; padding: 8px 12px; border-radius: 10px; font-size: 13px; border: 1px solid; white-space: pre-wrap; overflow-wrap: anywhere; }

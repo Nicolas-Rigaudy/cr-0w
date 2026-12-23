@@ -1,6 +1,6 @@
 {
   "contract_version": 1,
-  "version": "1c46cc0b56670dc4",
+  "version": "cc6b4f897ed092c2",
   "sections": {
     "accounts": {
       "section": "accounts",
@@ -88,12 +88,19 @@
     },
     "dispatch": {
       "section": "dispatch",
-      "version": "6925341f702a0859",
+      "version": "5499b6ba62226236",
       "updated_at": "2026-11-10T09:00:00Z",
       "data": {
         "agents": [
           {
             "account": "account",
+            "background_tasks": [
+              {
+                "kind": "agent",
+                "label": "label",
+                "started_at": "2026-01-01T09:00:00+00:00"
+              }
+            ],
             "commits": [],
             "context_tokens": 1,
             "cwd": "cwd",

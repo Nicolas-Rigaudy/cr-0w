@@ -109,6 +109,7 @@ def test_session_state_with_open_tasks(monkeypatch, tmp_path, profiles, cdx, rea
     path.parent.mkdir(parents=True)
     path.write_text("\n".join([*lines, SAYS]) + "\n")
     os.utime(path, (1, 1))  # quiet for long: only the open task says it works
+    monkeypatch.setattr(cr, "cdx_tasks", lambda account, conv, path=None: None)  # a cdx without the field
     monkeypatch.setattr(cr, "running_runs", list)
     monkeypatch.setattr(cr, "finished", lambda since, ttl=8: {})  # no real cdx query per case
     monkeypatch.setattr(cr, "agent_procs", lambda: [proc])
@@ -117,3 +118,98 @@ def test_session_state_with_open_tasks(monkeypatch, tmp_path, profiles, cdx, rea
     monkeypatch.setattr(cr.crow_lib, "pending_prompt", lambda pid, meta: prompt)
     a = cr.collect()["agents"][0]
     assert (a["state"], a["state_reason"]) == want
+
+
+# ---- cdx lists the background tasks (item_475) ----
+T0, T1 = "2026-12-22T14:00:00+00:00", "2026-12-22T14:18:33+00:00"
+
+
+def listed(kind="subagent", state="running", call="c1", at=T1, label="Audit the specs"):
+    return {"kind": kind, "description": label, "started_at": at, "state": state, "tool_use_id": call}
+
+
+def run_row(tmp_path, monkeypatch, lines=(SAYS,), **kw):
+    path = tmp_path / "run.jsonl"
+    path.write_text("\n".join(lines) + "\n")
+    os.utime(path, (1, 1))
+    monkeypatch.setattr(cr, "run_transcript", lambda row: path)
+    return {"run_id": "r1", "status": "running", "provider": "claude", "session": "test", "conversation_id": "s1",
+            "started_at": T0, "stalled": True, "stall_reason": "no_activity", **kw}
+
+
+@pytest.mark.parametrize(("tasks", "lines", "stalled"), [
+    ([listed()], [SAYS], False),
+    ([listed("monitor")], [SAYS], False),
+    ([listed(state="completed")], [SAYS], True),
+    ([], [SAYS], True),
+    ([listed(at="2026-12-22T13:00:00+00:00")], [SAYS], True),  # died with an earlier process
+    ([], [COMMAND], False),  # moved to the background on its timeout: cdx does not list it
+    (None, [agent()], True),  # an older cdx: as before
+])
+def test_a_run_with_a_running_task_is_not_killed(tmp_path, monkeypatch, tasks, lines, stalled):
+    monkeypatch.setattr(cr, "cdx_tasks", lambda account, conv, path=None: tasks)
+    monkeypatch.setattr(cr, "STUCK", tmp_path / "stuck.json")
+    killed = []
+    monkeypatch.setattr(cr, "kill_run", killed.append)
+    row = run_row(tmp_path, monkeypatch, lines)
+    assert cr.watchdog(row) == ("no_activity" if stalled else None)
+    assert len(killed) == stalled
+    row.pop("stalled")
+    assert cr.stall_of(row)[0] is stalled
+
+
+def test_the_row_field_wins_over_a_query(tmp_path, monkeypatch):
+    monkeypatch.setattr(cr, "cdx_tasks", lambda *a: pytest.fail("asked cdx"))
+    assert cr.stall_of(run_row(tmp_path, monkeypatch, background_tasks=[listed()])) == (False, None)
+
+
+def test_running_tasks_merges_cdx_and_the_transcript():
+    own, ended = cr.task_scan([agent(), COMMAND, queued("b1", "x")])
+    assert [t["kind"] for t in own] == ["agent"] and ended == {"t"}
+    row = {"kind": "agent", "label": "Audit the specs", "started_at": T1}
+    assert cr.running_tasks([listed()], [], set()) == [row]
+    assert cr.running_tasks([listed(call="t")], [], ended) == []  # the transcript saw it end first
+    assert cr.running_tasks([listed(call="t")], own, set()) == [row]  # once, not twice
+    assert cr.running_tasks(None, own, set())[0]["kind"] == "agent"
+
+
+def test_cdx_tasks_asks_once_per_transcript_version(tmp_path, monkeypatch):
+    calls, path = [], tmp_path / "s.jsonl"
+    path.write_text("a")
+    monkeypatch.setattr(cr, "BG_CACHE", tmp_path / "bg")
+    monkeypatch.setattr(cr, "sh", lambda *a, **k: calls.append(a) or json.dumps({"ok": True, "background_tasks": [listed()]}))
+    assert cr.cdx_tasks("test", "s1", path) == cr.cdx_tasks("test", "s1", path) == [listed()]
+    assert len(calls) == 1
+    path.write_text("ab")
+    cr.cdx_tasks("test", "s1", path)
+    assert len(calls) == 2
+    monkeypatch.setattr(cr, "sh", lambda *a, **k: '{"ok": true}')
+    path.write_text("abc")
+    assert cr.cdx_tasks("test", "s1", path) is None
+
+
+@pytest.mark.parametrize(("argv", "cdx", "tasks", "want"), [
+    ([], "done", [listed()], ("working", OWN_AGENT)),
+    (["-p"], "done", [listed()], ("working", OWN_AGENT)),
+    ([], "done", [listed("monitor")], ("idle", None)),  # listed, not waited on
+    ([], "done", [listed("workflow")], ("working", "waiting on its own workflow")),
+])
+def test_state_reads_the_cdx_list(monkeypatch, tmp_path, profiles, argv, cdx, tasks, want):  # noqa: F811
+    record(profiles, "main", 500, cdx)
+    proc = fake_proc(tmp_path, 900, 500)
+    proc["argv"] = [*proc["argv"], *argv]
+    proc["started"] = cr.datetime.fromisoformat(T0).timestamp()
+    path = cr.transcript_path(proc["home"], proc["cwd"], "s900")
+    path.parent.mkdir(parents=True)
+    path.write_text(SAYS + "\n")
+    os.utime(path, (1, 1))
+    monkeypatch.setattr(cr, "cdx_tasks", lambda account, conv, path=None: tasks)
+    monkeypatch.setattr(cr, "running_runs", list)
+    monkeypatch.setattr(cr, "finished", lambda since, ttl=8: {})
+    monkeypatch.setattr(cr, "agent_procs", lambda: [proc])
+    monkeypatch.setattr(cr.crow_term, "tmux_sessions_by_pid", dict)
+    monkeypatch.setattr(cr.crow_term, "tmux_session_for", lambda pid, panes: None)
+    monkeypatch.setattr(cr.crow_lib, "pending_prompt", lambda pid, meta: None)
+    a = cr.collect()["agents"][0]
+    assert (a["state"], a["state_reason"]) == want
+    assert a["background_tasks"][0]["started_at"] == T1

@@ -7,7 +7,7 @@ import { DeliveryLine, useDeliveryClock } from '../ui/Delivery'
 import { canLand, fixPrompt, landingOf, landText, landWhen, mrPrompt } from '../data/landing'
 import { accountsOf, agentNeeds, agentSaid, dispatchOf, projectsOf, resumableOf, type Agent, type AskAnswer, type LiveReply, type Resumable } from '../data/live'
 import { useSource, type Snapshot } from '../data/useData'
-import { ago, time, title } from '../format'
+import { ago, duration, time, title } from '../format'
 import type { GateQuestion, InboxVerb, Mission, SectionBody } from '../data/types'
 import { clock, spendText, type OpsLane, type OpsQueued, type RunReport } from '../data/ops'
 import { budgetPaused, CANCELLABLE, LABEL, missionOfRun, replyable, replyVersion } from '../data/state'
@@ -1025,6 +1025,21 @@ function MissionReply({ d, m }: { d: D; m: Mission }) {
   )
 }
 
+// What the session or run left running in the background (item_475): kind, label, running time.
+export function BackgroundTasks({ a, now }: { a: Agent; now: Date }) {
+  const tasks = a.background_tasks ?? []
+  if (!tasks.length) return null
+  return (
+    <div className="bgt" role="group" aria-label="Background tasks">
+      <div className="lbl"><span>Background tasks</span><span className="num">{tasks.length}</span></div>
+      {tasks.map((t, i) => (
+        <div key={i} className="tl"><span className="tool c-b">{t.kind}</span><span className="f1">{t.label || 'No description'}</span>
+          <span className="num">{t.started_at ? duration(t.started_at, now) : '—'}</span></div>
+      ))}
+    </div>
+  )
+}
+
 function Overview({ d, w, a }: { d: D; w: WorkItem; a?: Agent }) {
   return (
     <>
@@ -1032,6 +1047,7 @@ function Overview({ d, w, a }: { d: D; w: WorkItem; a?: Agent }) {
       {w.state === 'failed' && <div className="why c-f">{w.why ? `Failed: ${w.why}.` : 'Failed. The cause is not recorded.'}</div>}
       {w.state !== 'failed' && w.why && <div className="why">{w.why}</div>}
       {w.over_budget && <div className="why c-n">{w.over_budget}</div>}
+      {a && <BackgroundTasks a={a} now={d.snap.now} />}
       {a?.prompt && <Ask d={d} a={a} />}
       {w.kind === 'mission' && d.missionOf(w) && <MissionAsk d={d} m={d.missionOf(w)!} />}
       {w.kind === 'mission' && d.missionOf(w) && <MissionReply d={d} m={d.missionOf(w)!} />}

@@ -43,6 +43,7 @@ Run from `tools/nest` with `PLAYWRIGHT_BROWSERS_PATH` set as above.
 - `[OUT=<vault Research dir>] node scripts/inbox-cancel-check.mjs`: Cancel on an Inbox question (fixture pid 6161) at 1440x900 and 368x812: Back keeps it open, the confirm cancels it.
 - `OUT=<vault Research dir> [THEME=gundam:light] node scripts/ask-boards-check.mjs`: design boards on the fixture ask `ask/20261204-home-hero` (4 boards, 2000x1250) at 1440x900 and 368x812: thumbs and flip, Zoom 1:1 and drag pan, pick and notes through Review answer and Send. An answered row moves to Done today on the laptop: check the open rows, not every row title.
 - `OUT=<vault Research dir> [THEME=gundam:light] node scripts/chat-images-check.mjs`: images in a session chat (fixture pid 4242, Transcript tab): two thumbnails fit the column (220px cap, 160px on the phone), a tap opens the viewer, a click goes 1:1 (1600px fixture), Esc closes. Use a working session for chat shots: on a waiting one the question dock covers the chat.
+- `node scripts/desk-tasks-shots.mjs <out_dir>`: background tasks in the Desk detail (fixture pid 4242, Overview tab) at 1440x900 and 390x844, gundam dark.
 
 Overlay rules (`src/hero/declutter.ts`, tests beside it):
 - Every text box over the canvas carries `data-prio` (lower places first). `data-fixed` only blocks, `data-hide` may hide, `data-own` ignores its own planet disc, `data-up` lets the card flip above or dock at the bottom.
