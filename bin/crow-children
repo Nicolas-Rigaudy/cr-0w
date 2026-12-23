@@ -29,6 +29,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import crow_children as cc  # noqa: E402
+import crow_lib  # noqa: E402
 
 
 def show(kids):
@@ -101,6 +102,8 @@ def main(argv):
         if why:
             print(why)
             return cc.QUEUED_EXIT
+        if a.account and (note := cc.crowded(a.account, crow_lib.session_counts()[a.account], cc.max_live(a.account))):
+            print(f"crow: {note}", file=sys.stderr)  # a warning: the session opens (item_526)
         return 0
     if a.cmd == "enqueue":
         if not (a.kind and a.project and a.why and rest):

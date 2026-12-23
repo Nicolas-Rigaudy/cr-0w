@@ -18,6 +18,7 @@ USE = {"name": "main", "policy": "use"}
 SHARED = {"name": "shared", "policy": "ask-first", "fallback": "auto", "max_5h_pct": 50, "max_week_pct": 50,
           "free_5h_min": 45}
 PLAIN = {"name": "mate", "policy": "ask-first"}
+SPARE = {"name": "spare", "policy": "use"}
 
 
 def row(name, used5=10, usedw=10, reset_in_min=200):
@@ -119,12 +120,16 @@ def cr(tmp_path, monkeypatch):
         "projects:\n  - {name: p, path: %s}\n" % (tmp_path / "repo"))
     monkeypatch.setenv("CROW_HOME", str(tmp_path))
     monkeypatch.setenv("CROW_ACCOUNT", "main")
-    return load("crow_runs", BIN / "crow-runs")
+    mod = load("crow_runs", BIN / "crow-runs")
+    monkeypatch.setattr(mod, "running_runs", list)
+    monkeypatch.setattr(crow_lib, "live_sessions", set)
+    return mod
 
 
 class A:
-    account = None
-    continue_run = None
+    project, kind, label = "p", "build", "x"
+    account = continue_run = budget = logics = cwd = mission = prompt = prompt_file = None
+    force = json = False
 
 
 def test_dispatch_stays_on_default_when_free(cr, monkeypatch):
@@ -132,9 +137,22 @@ def test_dispatch_stays_on_default_when_free(cr, monkeypatch):
     assert cr.pick_account(A()) == "main"
 
 
-def test_dispatch_moves_to_auto_fallback(cr, monkeypatch):
-    monkeypatch.setattr(crow_lib, "account_state", lambda cur: pick([row("main", 100), row("shared", 20)]))
-    assert cr.pick_account(A()) == "shared"
+def test_dispatch_moves_to_the_next_use_account(cr, monkeypatch):
+    monkeypatch.setattr(crow_lib, "account_state",
+                        lambda cur: pick([row("main", 100), row("shared", 20), row("spare", 60)], (USE, SHARED, SPARE)))
+    assert cr.pick_account(A()) == "spare"
+
+
+def test_an_ask_first_account_never_runs_a_dispatch_that_does_not_name_it(cr, monkeypatch):
+    """item_526 AC3: `fallback: auto` included."""
+    monkeypatch.setattr(crow_lib, "account_state", lambda cur, **k: pick([row("main", 100), row("shared", 20)]))
+    with pytest.raises(SystemExit) as e:
+        cr.pick_account(A())
+    assert "--account shared" in str(e.value)
+    a = A()
+    a.account = "shared"
+    assert cr.pick_account(a) == "shared"
+    assert cr.limits_of(a).verdict("shared")[0] == "start"
 
 
 def test_dispatch_refuses_ask_first_without_ok(cr, monkeypatch):
@@ -153,7 +171,7 @@ def test_continue_run_stays_on_parent_account(cr, monkeypatch):
     assert cr.pick_account(a) == "shared"
 
 
-def requeue_env(cr, monkeypatch, tmp_path, rows, ledger_extra=()):
+def requeue_env(cr, monkeypatch, tmp_path, rows, ledger_extra=(), accts=(USE, SHARED, PLAIN)):
     prompt = tmp_path / "task.md"
     prompt.write_text("do the thing")
     rec = {"run_id": "r1", "project": "p", "label": "x", "cwd": str(tmp_path / "repo"), "account": "main",
@@ -161,7 +179,7 @@ def requeue_env(cr, monkeypatch, tmp_path, rows, ledger_extra=()):
     monkeypatch.setattr(cr, "ledger", lambda: [rec, *ledger_extra])
     monkeypatch.setattr(cr, "STATE", tmp_path / "state")
     monkeypatch.setattr(cr, "EVENTS", tmp_path / "state" / "runs-events.jsonl")
-    monkeypatch.setattr(crow_lib, "account_state", lambda cur: pick(rows))
+    monkeypatch.setattr(crow_lib, "account_state", lambda cur: pick(rows, accts))
     calls, sleeps = [], []
 
     class R:
@@ -173,11 +191,13 @@ def requeue_env(cr, monkeypatch, tmp_path, rows, ledger_extra=()):
     return rec, calls, sleeps
 
 
-def test_requeue_moves_to_auto_fallback_with_resume_note(cr, monkeypatch, tmp_path):
-    rec, calls, sleeps = requeue_env(cr, monkeypatch, tmp_path, [row("main", 100), row("shared", 20)])
-    assert cr.requeue(rec, deadline=1e12) == "resumed on shared"
+def test_requeue_moves_to_a_use_account_with_resume_note(cr, monkeypatch, tmp_path):
+    rec, calls, sleeps = requeue_env(cr, monkeypatch, tmp_path, [row("main", 100), row("shared", 20), row("spare", 30)],
+                                     accts=(USE, SHARED, SPARE))
+    assert cr.requeue(rec, deadline=1e12) == "resumed on spare"
     cmd = calls[0]
-    assert cmd[cmd.index("--account") + 1] == "shared" and cmd[cmd.index("--resumes") + 1] == "r1"
+    assert cmd[cmd.index("--by") + 1] == "manual"
+    assert cmd[cmd.index("--account") + 1] == "spare" and cmd[cmd.index("--resumes") + 1] == "r1"
     assert "RESUME NOTE" in Path(cmd[cmd.index("--prompt-file") + 1]).read_text()
     assert sleeps == []
 
@@ -267,9 +287,10 @@ def test_afk_run_waits_on_same_account_despite_free_target(cr, monkeypatch, tmp_
 
 
 def test_day_run_with_far_reset_moves_cold(cr, monkeypatch, tmp_path):
-    rec, _calls, sleeps = requeue_env(cr, monkeypatch, tmp_path, [row("main", 100, reset_in_min=180), row("shared", 20)])
+    rec, _calls, sleeps = requeue_env(cr, monkeypatch, tmp_path, [row("main", 100, reset_in_min=180), row("spare", 20)],
+                                      accts=(USE, SHARED, SPARE))
     rec["context"] = "day"
-    assert cr.requeue(rec, deadline=1e12) == "resumed on shared"
+    assert cr.requeue(rec, deadline=1e12) == "resumed on spare"
     assert sleeps == []
     ev = events(cr)[-1]["data"]
     assert ev["choice"] == "move" and ev["reset_in_min"] == 180

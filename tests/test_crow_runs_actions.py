@@ -218,7 +218,7 @@ def test_dispatch_under_a_service_runs_in_its_own_scope(cr, monkeypatch, tmp_pat
                            logics=None, resumes=None, cwd=None, account=None, isolate=False, continue_run=None,
                            write_dir=None, mission=None, end_state=None, timeout_min=None, json=True)
     cr.dispatch(a)
-    cdx = next(c for c in calls if "cdx" in c)
+    cdx = next(c for c in calls if "cdx" in c and "run" in c)
     assert cdx[:5] == ["systemd-run", "--user", "--scope", "--quiet", "--collect"]
     assert spawned and spawned[0][0] == "systemd-run" and "notify" in spawned[0]
 

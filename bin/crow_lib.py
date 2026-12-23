@@ -9,6 +9,7 @@ import re
 import shlex
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 
 
@@ -715,6 +716,9 @@ def limit_policy(context, left_min, has_target):
     return "wait", f"day run: reset in {left} but no account is free, waits"
 
 
+LIMIT_KEYS = ("scopes", "min_room", "max_runs", "max_live", "weekend")  # what crow_limits.check reads of an account
+
+
 def pick_accounts(accts, rows, current, now, scope=None, limit=QUOTA_FRESHNESS_SECONDS):
     """Every allowed account with its state and the targets crow may pick.
 
@@ -752,6 +756,7 @@ def pick_accounts(accts, rows, current, now, scope=None, limit=QUOTA_FRESHNESS_S
             skip = f"{left}% left, under the {floor}% minimum"
         out.append({"name": a["name"], "policy": a["policy"], "fallback": a.get("fallback"),
                     "priority": a.get("priority") or 0, "rank": rank, "scope_skip": skip,
+                    **{k: a.get(k) for k in LIMIT_KEYS},
                     "freshness": fresh_state, "freshness_reason": fresh_why, "quota_skip": quota_skip,
                     "refreshed": bool((raw or {}).get("crow_refreshed")),
                     "current": a["name"] == current,
@@ -766,15 +771,38 @@ def pick_accounts(accts, rows, current, now, scope=None, limit=QUOTA_FRESHNESS_S
     uses_spent = all(a["blocked"] or (a["used_5h_pct"] or 0) >= AUTO_FALLBACK_PCT for a in uses)
     for a in out:
         a["auto_ok"] = a["policy"] == "use" or (a["fallback"] == "auto" and a["policy"] == "ask-first" and uses_spent)
-    usable = [a for a in out if not a["blocked"] and not a["current"] and not a["scope_skip"] and not a["quota_skip"]]
-    usable.sort(key=lambda a: (a["policy"] != "use", a["rank"], not a["auto_ok"], -a["priority"],
-                               -min(a["remaining_5h_pct"] or 0, a["remaining_week_pct"] or 0)))
     cur = next((a for a in out if a["current"]), None)
     nearly_out = bool(cur and (cur["used_5h_pct"] or 0) >= NEARLY_OUT_PCT)
     return {"current": current, "current_blocked": (cur["blocked"] if cur else hard_block(rows.get(current)))
             or (f"5h {cur['used_5h_pct']}% used" if nearly_out else None),
-            "accounts": out, "auto_target": next((a["name"] for a in usable if a["auto_ok"]), None),
+            "accounts": out, **pick_targets(out)}
+
+
+def pick_targets(accounts):
+    """{auto_target, recommended} of pick_accounts rows."""
+    usable = [a for a in accounts
+              if not a["blocked"] and not a["current"] and not a["scope_skip"] and not a["quota_skip"]]
+    usable.sort(key=lambda a: (a["policy"] != "use", a["rank"], not a["auto_ok"], -a["priority"],
+                               -min(a["remaining_5h_pct"] or 0, a["remaining_week_pct"] or 0)))
+    return {"auto_target": next((a["name"] for a in usable if a["auto_ok"]), None),
             "recommended": usable[0]["name"] if usable else None}
+
+
+def held_state(st, name, why):
+    """st with one account held back for a reason, so the next pick lands elsewhere (item_526)."""
+    rows = [{**a, "blocked": a["blocked"] or why} if a["name"] == name else a for a in st["accounts"]]
+    cur = why if name == st["current"] else None
+    return {**st, "accounts": rows, "current_blocked": st["current_blocked"] or cur, **pick_targets(rows)}
+
+
+def background_state(st):
+    """st for a run nobody named an account for: an ask-first account is no target, `fallback: auto` or not (item_526)."""
+    asked = {a["name"] for a in st["accounts"] if a.get("policy") == "ask-first"}
+    if not asked or not st.get("auto_target"):
+        return st
+    rows = [{**a, "auto_ok": False} if a["name"] in asked else a for a in st["accounts"]]
+    target = st["auto_target"] if st["auto_target"] not in asked else pick_targets(rows)["auto_target"]
+    return {**st, "accounts": rows, "auto_target": target}
 
 
 ACCOUNT_POLICIES = ("use", "ask-first", "never")
@@ -815,7 +843,8 @@ def account_state(current=None, cached=False, scope=None):
     rows, limit = status_rows("cached" if cached else None)
     if not cached:
         rows, limit = refresh_stale(rows, [a["name"] for a in accts["accounts"] if a["policy"] != "never"], limit)
-    return pick_accounts(accts["accounts"], rows, current, datetime.now().astimezone(), scope, limit)
+    return {**pick_accounts(accts["accounts"], rows, current, datetime.now().astimezone(), scope, limit),
+            "limits": accts.get("limits")}
 
 
 def room(a):
@@ -951,11 +980,16 @@ def pick_quota_note(a):
 
 def live_sessions():
     """Names of cdx accounts with a live interactive session (`cdx sessions --json`)."""
+    return set(session_counts())
+
+
+def session_counts():
+    """{account: live interactive sessions} (`cdx sessions --json`)."""
     try:
         out = subprocess.run(["cdx", "sessions", "--json"], check=False, capture_output=True, text=True, timeout=30).stdout
-        return {s["session"] for s in json.loads(out).get("sessions") or [] if s.get("active") and s.get("session")}
+        return Counter(s["session"] for s in json.loads(out).get("sessions") or [] if s.get("active") and s.get("session"))
     except (OSError, ValueError, subprocess.TimeoutExpired):
-        return set()
+        return Counter()
 
 
 # ---------- headless run flags (req_017 levers 3, 4, 7, 16) ----------

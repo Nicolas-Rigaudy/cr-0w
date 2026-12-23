@@ -23,8 +23,8 @@ Every dispatch is recorded in <state>/runs.jsonl (run id, project, label, start
 commit). Running background runs come from `cdx runs --json`. Live agents come from the
 claude and codex processes: their cwd, cdx account and (Claude) session transcript.
 """
-import argparse, json, os, re, shutil, signal, subprocess, sys, time
-from datetime import datetime, timezone
+import argparse, contextlib, fcntl, functools, json, os, re, shutil, signal, subprocess, sys, time
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import yaml
@@ -32,6 +32,7 @@ import yaml
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import crow_children  # noqa: E402
 import crow_lib  # noqa: E402
+import crow_limits  # noqa: E402
 import crow_receipts  # noqa: E402
 import crow_route  # noqa: E402
 import crow_run_branch  # noqa: E402
@@ -44,7 +45,6 @@ _REG_FILE = HOME / "local/projects.yaml"
 REG = (yaml.safe_load(open(_REG_FILE)) if _REG_FILE.is_file() else None) or {"projects": []}
 STATE = crow_lib.machine_dir(HOME)
 LEDGER = STATE / "runs.jsonl"
-MAX_PARALLEL = int(os.environ.get("CROW_MAX_RUNS", "2"))
 WORKING_S = 20      # transcript touched this recently = working
 TAIL_BYTES = 2_000_000  # tool results are big; enough tail for ~30 recent actions
 CACHE_SCAN_TURNS = 20  # main-chain assistant turns read back for a cache write before the TTL stays unknown
@@ -795,7 +795,7 @@ def limit_inputs(st, acct):
     left = crow_lib.minutes_to(row.get("reset_5h_at_iso"), datetime.now().astimezone()) if st["current_blocked"] else 0
     if "weekly" in (st["current_blocked"] or ""):
         left = None  # the week resets too far away to wait for in a run
-    target = st["auto_target"] if st["current_blocked"] else None
+    target = crow_lib.background_state(st)["auto_target"] if st["current_blocked"] else None
     return row, left, target
 
 
@@ -846,7 +846,7 @@ def requeue(rec, deadline):
     st = crow_lib.account_state(acct)
     base = [sys.executable, os.path.realpath(__file__), "dispatch", rec["project"], rec["label"],
             "--resumes", rec["run_id"], *(["--logics", rec["logics_ref"]] if rec.get("logics_ref") else []),
-            *(["--scope", rec["scope"]] if rec.get("scope") else [])]
+            *(["--scope", rec["scope"]] if rec.get("scope") else []), "--by", rec.get("by") or "manual"]
     if rec.get("cwd") and rec["cwd"] != project(rec["project"])["path"]:
         base += ["--cwd", rec["cwd"]]
     row, left, target = limit_inputs(st, acct)
@@ -2006,12 +2006,195 @@ def collect(since="today", include_unledgered=False):
         a["multi_project"] = bool(split)
         a["projects"] = split["projects"] if split else []
     return {"usage_by_project": pu["today"], "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-            "slots": {"busy": busy, "max": MAX_PARALLEL}, "agents": agents, "finished": past,
+            "slots": {"busy": busy, "max": run_pool()}, "agents": agents, "finished": past,
             "mission_runs": mission_runs(recs, done, {*cdx_rows, *claimed}, now),
             "butler": {"live": bool(butler), "pids": butler}}
 
 
 # ---------- commands ----------
+
+def run_pool(ttl=60):
+    """Run slots of every account together (`crow-accounts slots`), kept a minute for the feed; 2 when unknown."""
+    keep = STATE / "run-slots.json"
+    try:
+        if time.time() - keep.stat().st_mtime < ttl:
+            return int(json.loads(keep.read_text())["max"])
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    out = sh(sys.executable, os.path.join(os.path.dirname(os.path.realpath(__file__)), "crow-accounts"), "slots")
+    try:
+        most = int(json.loads(out)["max"])
+        STATE.mkdir(parents=True, exist_ok=True)
+        tmp = keep.with_suffix(f".{os.getpid()}.tmp")
+        tmp.write_text(out)
+        tmp.replace(keep)
+    except (OSError, ValueError, KeyError, TypeError):
+        return 2
+    return most
+
+
+class LaunchLimits:
+    """The readings crow_limits.check needs for one dispatch, each read once (item_526)."""
+
+    def __init__(self, a):
+        self.a = a
+        self.by, self.when = getattr(a, "by", None) or "manual", getattr(a, "when", None) or "next"
+        self.named = bool(getattr(a, "account", None) or getattr(a, "continue_run", None))
+        self.now = datetime.now().astimezone()
+
+    @functools.cached_property
+    def state(self):
+        """pick_accounts state; pick_account sets it, a named account reads the cache."""
+        try:
+            return crow_lib.account_state(ACCOUNT, cached=True)
+        except (Exception, SystemExit):  # no usable account data: the run slots are still counted
+            return {"accounts": []}
+
+    @functools.cached_property
+    def cfg(self):
+        return crow_limits.settings(self.state.get("limits"))
+
+    @functools.cached_property
+    def scope(self):
+        return launch_scope(self.a)[0]
+
+    @functools.cached_property
+    def recs(self):
+        return {r["run_id"]: r for r in ledger()}
+
+    @functools.cached_property
+    def running(self):
+        """{account: [expected dollars of each run going on it]}"""
+        out = {}
+        for r in running_runs():
+            rec = self.recs.get(r.get("run_id")) or {}
+            if acct := r.get("session") or rec.get("account"):
+                out.setdefault(acct, []).append(rec.get("expected_usd") or crow_limits.EXPECTED["medium"])
+        return out
+
+    @functools.cached_property
+    def live(self):
+        return crow_lib.live_sessions()
+
+    @functools.cached_property
+    def size(self):
+        """Complexity of the item a build run works on, None for any other run."""
+        a = self.a
+        if crow_lib.canonical_kind(a.kind, getattr(a, "profile", None))[0] != "build" or not a.logics:
+            return None
+        return next((s for where in (a.cwd, project(a.project)["path"]) if where
+                     and (s := crow_limits.complexity(where, a.logics))), None)
+
+    @functools.cached_property
+    def expected(self):
+        """Dollars this run should cost: the median of its size, never over its budget."""
+        a = self.a
+        top = a.budget or crow_lib.kind_settings(*crow_lib.canonical_kind(a.kind, getattr(a, "profile", None)))["budget_usd"]
+        return min(crow_limits.EXPECTED[self.size or "medium"], float(top))
+
+    @functools.cached_property
+    def spend(self):
+        """(rows of crow_limits.auto_spend, whether they reach back far enough to learn the weekend weight)"""
+        rows = []
+        for r in self.recs.values():
+            try:
+                t = datetime.fromisoformat(r["started_at"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            rows.append({"id": r["run_id"], "account": r.get("account"), "by": r.get("by"), "started": t,
+                         "usd": r.get("expected_usd")})
+        first = min((r["started"] for r in rows if r["by"]), default=self.now)
+        learn = self.now - first >= timedelta(days=crow_limits.LEARN_DAYS)
+        done = finished_rows(MISSION_WINDOW if learn else "7d")
+        for r in rows:
+            cost = run_cost(done.get(r["id"]))
+            if cost is not None and done[r["id"]].get("ended_at"):
+                r["usd"] = cost
+        return rows, learn
+
+    @functools.cached_property
+    def samples(self):
+        out = []
+        with contextlib.suppress(OSError):
+            for line in (STATE / "limit-samples.jsonl").read_text().splitlines():
+                with contextlib.suppress(ValueError):
+                    out.append(json.loads(line))
+        return [s for s in out if isinstance(s, dict)]
+
+    def share(self, row, points):
+        """(weekly points auto work may use today on the account, points it used), None without a weekly reading."""
+        left = row.get("remaining_week_pct")
+        try:
+            reset = datetime.fromisoformat(row.get("reset_week_at_iso") or "")
+        except ValueError:
+            return None
+        if left is None or reset.tzinfo is None or reset <= self.now:
+            return None
+        rows, learn = self.spend
+        learned = crow_limits.learned_weekend(self.samples, rows, row["name"], points, self.now) if learn else None
+        today, before = crow_limits.auto_spend(rows, row["name"], points, reset, self.now)
+        floor = row.get("min_room")
+        may = crow_limits.day_share(left, today, before, reset, self.now, crow_limits.weekend_weight(row, self.cfg, learned),
+                                    self.cfg, self.cfg["min_room"] if floor is None else floor)
+        return may, today
+
+    def used(self, name):
+        """5h use of an account the state does not list, None when cdx does not say."""
+        try:
+            return crow_children.used_5h(name)
+        except Exception:
+            return None
+
+    def check(self, name):
+        """crow_limits.check for this run on the account."""
+        row = next((x for x in self.state["accounts"] if x["name"] == name), None)
+        row = row or {"name": name, "policy": "use", "used_5h_pct": self.used(name)}
+        points = crow_limits.usd_per_point(name, STATE)
+        auto = self.by == "auto"
+        return crow_limits.check(
+            row, scope=self.scope, named=self.named, by=self.by, running=self.running.get(name, []),
+            live=auto and name in self.live, expected=self.expected, points=points,
+            share=self.share(row, points) if auto or self.when == "now" else None, cfg=self.cfg)
+
+    def verdict(self, name):
+        """(refuse, wait, warn or start; the findings behind it) for this run on the account. A mission keeps
+        only the slot limit, the core holds it back on too_many_runs; --force and --over-cap skip the soft ones."""
+        found = self.check(name)
+        if self.a.force or getattr(self.a, "over_cap", False):
+            found = [f for f in found if f["hard"]]
+        elif self.a.mission:
+            found = [f for f in found if f["hard"] or f["code"] == "slots"]
+        return crow_limits.verdict(found, self.by, self.when)
+
+    def fitting(self):
+        """Accounts this run could start on now."""
+        names = [x["name"] for x in self.state["accounts"] if x["policy"] == "use" and not x.get("blocked")]
+        return [n for n in names if self.verdict(n)[0] == "start"]
+
+
+def limits_of(a):
+    """The LaunchLimits of a dispatch, made once."""
+    if not getattr(a, "limits", None):
+        a.limits = LaunchLimits(a)
+    return a.limits
+
+
+@contextlib.contextmanager
+def launch_lock(wait_s=120):
+    """One launch at a time from its limits check to its cdx row, or two would take the same last slot."""
+    STATE.mkdir(parents=True, exist_ok=True)
+    with (STATE / "dispatch.lock").open("w") as fh:
+        end = time.time() + wait_s
+        while time.time() < end:
+            try:
+                fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError:
+                time.sleep(0.2)
+        else:
+            sys.exit("crow: another launch has held the dispatch lock for two minutes; try again")
+        yield
+
 
 def pick_account(a):
     """--account wins (the caller has the owner's OK). --continue-run stays on the parent run's account
@@ -2026,7 +2209,8 @@ def pick_account(a):
         st = crow_lib.account_state(ACCOUNT, **({"scope": scope} if scope else {}))
     except Exception:  # no usable account data: dispatch as before, cdx still refuses a blocked account
         return ACCOUNT
-    p = crow_lib.dispatch_pick(st, ACCOUNT, scope)
+    st = crow_lib.background_state(st)
+    p = roomy_pick(a, st, scope)
     if p["how"] == "scope":
         note = f"; {p['quota_note']}" if p.get("quota_note") else ""
         if p["account"] != ACCOUNT or note:
@@ -2043,6 +2227,23 @@ def pick_account(a):
         print(f"crow: {p['why']}; dispatching on {p['account']}", file=sys.stderr)
         return p["account"]
     dispatch_fail(a, "no_allowed_account", f"{p['why']} ({crow_lib.scope_label(scope, src)})" if scope else p["why"])
+
+
+def roomy_pick(a, st, scope):
+    """dispatch_pick, moved off every account whose limits hold this run back; the first pick when they all do,
+    so the run waits there with its reason."""
+    limits = limits_of(a)
+    limits.state = st
+    first = p = crow_lib.dispatch_pick(st, ACCOUNT, scope)
+    tried = set()
+    while p["account"] and p["account"] not in tried:
+        does, found = limits.verdict(p["account"])
+        if does == "start":
+            return p
+        tried.add(p["account"])
+        st = crow_lib.held_state(st, p["account"], crow_limits.reasons(found))
+        p = crow_lib.dispatch_pick(st, ACCOUNT, scope)
+    return first
 
 
 def launch_scope(a):
@@ -2306,14 +2507,27 @@ def mission_worktree(repo, name, a):
 
 
 def admit_or_queue(a, acct, argv=None):
-    """Launch admission (item_413): at most crow_children.MAX_LIVE live children per account and none past
-    MAX_PCT of its 5h window. A refused launch joins the launch queue the crow-core tick drains."""
-    by, when = getattr(a, "by", "manual"), getattr(a, "when", "next")
-    why = crow_children.admit(acct, state=STATE)
+    """Launch admission (item_413, item_526): the limits of the account (crow_limits). A hard one refuses. A soft
+    one sends the launch to the queue the crow-core tick drains, and only warns a manual Now launch.
+    Returns the codes such a launch overrode."""
+    limits = limits_of(a)
+    by, when = limits.by, limits.when
+    does, found = limits.verdict(acct)
+    why = crow_limits.reasons(found)
+    if does == "refuse":
+        fits = [n for n in limits.fitting() if n != acct]
+        dispatch_fail(a, "account_limit", why + (f"; accounts that fit: {', '.join(fits)}" if fits else ""))
+    if does == "warn":
+        print(f"crow: started now past a limit: {why}", file=sys.stderr)
+        return [f["code"] for f in found]
+    if why and a.mission:
+        dispatch_fail(a, "too_many_runs", why)
+    if a.force or a.mission:
+        return []
     if not why and by == "auto":
         why = crow_children.manual_waiting(acct, state=STATE)
     if not why:
-        return
+        return []
     if a.no_queue:  # the caller tracks its own run (crow-review-run): a refusal, not a queued launch
         sys.exit(f"crow: launch refused: {why}")
     if os.environ.get("CROW_LAUNCH_QUEUED"):  # a drain re-run still refused: it stays queued
@@ -2366,6 +2580,14 @@ def item_label(label, logics, root):
 
 
 def dispatch(a):
+    """Start a run, one launch at a time."""
+    if a.dry_run:
+        return start_run(a)
+    with launch_lock():
+        return start_run(a)
+
+
+def start_run(a):
     use_kind(a)
     if warn := bare_label_warning(a):
         print(warn, file=sys.stderr)
@@ -2385,8 +2607,15 @@ def dispatch(a):
     req = subprocess.run([sys.executable, str(HOME / "bin/crow-accounts"), "require", acct], capture_output=True, text=True)
     if req.returncode:  # outside the dispatch policy (never, unknown): nothing starts, the reason goes back
         dispatch_fail(a, "no_allowed_account", (req.stderr.strip() or f"account {acct} is not allowed").removeprefix("crow: "))
-    if not (a.force or a.mission or a.dry_run):  # mission runs keep the crow-core tick's own cap
-        admit_or_queue(a, acct)
+    limits, past_limits = limits_of(a), []
+    if a.dry_run:
+        does, found = limits.verdict(acct)
+        print(f"limits on {acct}: {does}" + (f" ({crow_limits.reasons(found)})" if found else ""), file=sys.stderr)
+    else:
+        past_limits = admit_or_queue(a, acct)
+    kind = crow_lib.canonical_kind(a.kind, a.profile)
+    if a.budget is None and not a.continue_run and not crow_lib.kind_env(os.environ, *kind, "BUDGET"):
+        a.budget = crow_limits.budget(limits.size, crow_lib.kind_settings(*kind)["budget_usd"])
     cwd = p["path"]
     if getattr(a, "worktree", None) and not a.cwd and crow_lib.project_layout(p) != "folder":
         a.cwd = mission_worktree(p["path"], a.worktree, a)  # a mission's own worktree, as its brief states
@@ -2501,7 +2730,6 @@ def dispatch(a):
     cmd = ["cdx", "run", acct, "--cwd", cwd, *src, *(["--continue-run", a.continue_run] if a.continue_run else []), *flags,
            "--permission", a.permission or crow_lib.permission(provider), "--detach", "--json",
            "--label", f"{p['name']}/{a.label}",
-           *([] if a.force or getattr(a, "over_cap", False) else ["--max-parallel", str(MAX_PARALLEL)]),
            *(["--isolate-workspace"] if a.isolate else [])]
     if a.dry_run:
         print(" ".join(f"{k}={v}" for k, v in env.items()), " ".join(cmd))
@@ -2518,7 +2746,7 @@ def dispatch(a):
         res = {"ok": False}
     if not res.get("ok"):
         if "too_many_runs" in out:
-            dispatch_fail(a, "too_many_runs", f"{MAX_PARALLEL} runs already running; --force to override")
+            dispatch_fail(a, "too_many_runs", "cdx refuses one more run (its own cap); see `crow runs`")
         err = res.get("error")
         code = err.get("code", "") if isinstance(err, dict) else ""
         dispatch_fail(a, code or "dispatch_failed", f"dispatch failed: {code + ': ' if code else ''}"
@@ -2529,8 +2757,12 @@ def dispatch(a):
         "start_sha": sh("git", "rev-parse", "HEAD", cwd=cwd),
         "branch": sh("git", "branch", "--show-current", cwd=cwd),
         "account": acct, "prompt_file": a.prompt_file, "power": a.power, "model": a.model, "permission": a.permission or "",
-        "kind": a.kind, "context": a.context,
+        "kind": a.kind, "context": a.context, "by": limits.by, "expected_usd": limits.expected,
     }
+    if limits.size:
+        rec["complexity"] = limits.size
+    if past_limits:  # soft limits a manual Now launch went past
+        rec["override"] = past_limits
     if a.profile:
         rec["profile"] = a.profile
     if spec:
@@ -2750,9 +2982,9 @@ def main():
     d.add_argument("--force", action="store_true")
     d.add_argument("--by", choices=("manual", "auto"), default="manual",
                    help="who asked: auto (core's own picks) waits behind the manual launches")
-    d.add_argument("--when", choices=("now", "next"), default="next", help="now: head of the queue when it must wait")
+    d.add_argument("--when", choices=("now", "next"), default="next", help="now: a manual launch starts past the soft limits with a warning")
     d.add_argument("--no-queue", action="store_true", help="refuse instead of queueing when launch admission says no")
-    d.add_argument("--over-cap", action="store_true", help="start past the run cap (--max-parallel); the cwd guard still applies")
+    d.add_argument("--over-cap", action="store_true", help="start past the run slots; the cwd guard still applies")
     d.add_argument("--logics", metavar="REF", help="Logics doc (item_074, req_019...) to record the run in; work repos record in their local logics/")
     d.add_argument("--resumes", metavar="RUN_ID", help="this run continues an interrupted one (hides it from the listing)")
     d.add_argument("--cwd", help="run in this worktree of the project (<path>.wt/...) instead of the main checkout")

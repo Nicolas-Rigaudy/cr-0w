@@ -12,8 +12,8 @@ States come from what cdx already records:
   launch process is gone.
 Finished children stay listed for KEEP_DAYS, then leave the file.
 
-Launch admission (item_413): no child starts on an account with MAX_LIVE live children or past
-MAX_PCT of its 5h window. A refused launch goes to the queue (crow_queue.py); the crow-core
+Launch admission (item_413): no session opens in a tree a live child holds, or on an account past MAX_PCT of
+its 5h window. Runs have their own limits (crow_limits.py, item_526). A refused launch goes to the queue (crow_queue.py); the crow-core
 tick drains it (`crow-children drain`). Every instruction to a child updates its last_event
 (`crow-children event`).
 """
@@ -30,6 +30,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import crow_lib
+import crow_limits
 import crow_queue
 import crow_term
 
@@ -412,13 +413,8 @@ def send_to(child_id, text, label, state=None, run=subprocess.run):
 
 
 # Launch admission (item_413): before a child starts on an account.
-MAX_LIVE = 2   # live children per account
-MAX_PCT = 75   # 5h window use past which no child starts
+MAX_PCT = crow_limits.DEFAULTS["max_pct"]  # 5h window use past which no session opens
 QUEUED_EXIT = 75  # a queued launch refused again exits with this code (EX_TEMPFAIL)
-
-
-def live_on(account, state=None):
-    return sum(1 for c in read(state)["children"].values() if c.get("live") and c.get("account") == account)
 
 
 def used_5h(account):
@@ -438,17 +434,32 @@ def tree_owner(cwd, state=None):
     return None
 
 
-def admit(account, used_pct=None, state=None, max_live=MAX_LIVE, max_pct=MAX_PCT, cwd=None):
-    """Why a new child on account must wait, or None when it may start. used_pct=None reads cdx status.
+def crowded(account, count, most=None):
+    """The warning a session gets on an account that already runs `most` live ones, else None (item_526)."""
+    most = crow_limits.DEFAULTS["max_live"] if most is None else most
+    return f"{account} already runs {count} live sessions (max {most}): opening one more" if count >= most else None
+
+
+def max_live(account):
+    """Live sessions an account takes before the warning: its max_live, else the limits: one of accounts.yaml."""
+    tool = os.path.join(os.path.dirname(os.path.realpath(__file__)), "crow-accounts")
+    try:
+        cfg = json.loads(subprocess.run([sys.executable, tool, "json"], check=False, capture_output=True, text=True,
+                                        timeout=30).stdout)
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return None
+    own = next((a.get("max_live") for a in cfg.get("accounts") or [] if a["name"] == account), None)
+    return crow_limits.settings(cfg.get("limits"))["max_live"] if own is None else own
+
+
+def admit(account, used_pct=None, state=None, max_pct=MAX_PCT, cwd=None):
+    """Why a new session on account must wait, or None when it may start. used_pct=None reads cdx status.
     cwd: one live child per working tree (item_414); a second one gets its own worktree or waits."""
     owner = tree_owner(cwd, state)
     if owner:
         return f"child {owner['id']} already works in {cwd}: use a worktree or wait"
     if not account:
         return None
-    live = live_on(account, state)
-    if live >= max_live:
-        return f"{account} already runs {live} live children (max {max_live})"
     pct = used_5h(account) if used_pct is None else used_pct
     if pct is not None and pct > max_pct:
         return f"{account} is at {pct:g}% of its 5h window (max {max_pct}%)"

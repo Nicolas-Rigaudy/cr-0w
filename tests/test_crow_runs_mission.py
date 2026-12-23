@@ -273,15 +273,15 @@ def test_session_branch_comes_from_its_transcript(tmp_path):
     assert cr.read_transcript(tmp_path / "missing.jsonl")["branch"] is None
 
 
-def test_over_cap_drops_max_parallel_and_keeps_the_cwd_guard(fake, capsys, monkeypatch):
+def test_over_cap_skips_the_slots_and_keeps_the_cwd_guard(fake, capsys, monkeypatch):
     """item_272: a mission the owner starts now runs past the cap, never over a busy tree."""
-    cr.dispatch(args())
-    cdx = next(c for c in fake.calls if c["cmd"][:2] == ["cdx", "run"])["cmd"]
-    assert "--max-parallel" in cdx
-    fake.calls.clear()
+    monkeypatch.setattr(cr, "running_runs", lambda: [{"run_id": f"r{i}", "session": "acct"} for i in range(2)])
+    with pytest.raises(SystemExit):
+        cr.dispatch(args())
+    err = json.loads(capsys.readouterr().out)["error"]
+    assert err == {"code": "too_many_runs", "message": "acct has 2 of 2 run slots busy"}
     cr.dispatch(args(over_cap=True))
-    cdx = next(c for c in fake.calls if c["cmd"][:2] == ["cdx", "run"])["cmd"]
-    assert "--max-parallel" not in cdx
+    assert any(c["cmd"][:2] == ["cdx", "run"] for c in fake.calls)
     monkeypatch.setattr(cr, "running_runs", lambda: [{"cwd": str(fake.tmp)}])
     with pytest.raises(SystemExit):
         cr.dispatch(args(over_cap=True, kind="task", permission=None))
@@ -302,12 +302,11 @@ def test_dispatch_registers_a_child_with_parent_task_and_end_state(fake, capsys,
     assert kid["logics"] == "item_9" and kid["account"] == "acct"
 
 
-# item_413 AC4: an account with two live children, or past 75% of its 5h window, queues the launch.
+# item_413 AC4: an account with its run slots busy, or past 75% of its 5h window, queues the launch.
 @pytest.mark.parametrize("live, pct", [(2, 10.0), (0, 80.0)])
 def test_a_full_account_queues_the_dispatch(fake, capsys, monkeypatch, live, pct):
     st = fake.tmp / "state"
-    for i in range(live):
-        cr.crow_children.add("run", "demo", "t", account="acct", child_id=f"live-{i}", state=st)
+    monkeypatch.setattr(cr, "running_runs", lambda: [{"run_id": f"live-{i}", "session": "acct"} for i in range(live)])
     monkeypatch.setattr(cr.crow_children, "used_5h", lambda acct: pct)
     brief = fake.tmp / "brief.md"
     brief.write_text("# Task\n")

@@ -112,14 +112,12 @@ def test_an_instruction_updates_last_event(tmp_path):
 
 
 # item_413 AC4: two live children or past 75% of the 5h window refuses the launch.
-def test_admission_refuses_past_two_live_or_75_pct(tmp_path):
+def test_admission_refuses_past_75_pct_and_only_warns_on_live_sessions(tmp_path):
     st = tmp_path / "state"
     assert cc.admit("main", used_pct=10, state=st) is None
-    cc.add("run", "demo", "t", account="main", child_id="a", state=st)
-    cc.add("run", "demo", "t", account="other", child_id="b", state=st)
-    assert cc.admit("main", used_pct=10, state=st) is None
-    cc.add("session", "demo", "t", account="main", child_id="c", state=st)
-    assert "2 live children" in cc.admit("main", used_pct=10, state=st)
+    assert cc.crowded("main", 1) is None
+    assert "main already runs 2 live sessions (max 2)" in cc.crowded("main", 2)
+    assert cc.crowded("main", 2, 3) is None
     assert cc.admit("other", used_pct=75, state=st) is None
     assert "76% of its 5h window" in cc.admit("other", used_pct=76, state=st)
 
@@ -239,10 +237,9 @@ def test_cli_send_refuses_an_unknown_child(hub):
 
 def test_cli_admit_enqueue_queue_and_event(hub):
     st = hub[0] / "local" / "state"
-    for i in range(2):
-        cc.add("run", "demo", "t", account="main", child_id=f"r{i}", state=st)
-    r = run(hub, "crow-children", "admit", "--account", "main", "--used-pct", "10")
-    assert r.returncode == cc.QUEUED_EXIT and "live children" in r.stdout
+    cc.add("run", "demo", "t", account="main", child_id="r0", state=st)
+    r = run(hub, "crow-children", "admit", "--account", "main", "--used-pct", "80")
+    assert r.returncode == cc.QUEUED_EXIT and "5h window" in r.stdout
     assert run(hub, "crow-children", "admit", "--account", "spare", "--used-pct", "10").returncode == 0
     r = run(hub, "crow-children", "enqueue", "--kind", "run", "--project", "demo", "--account", "main",
             "--why", "full", "--", "true")

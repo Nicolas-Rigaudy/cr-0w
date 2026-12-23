@@ -96,7 +96,7 @@ def complexity(repo, ref):
             head = f.read_text(encoding="utf-8")[:3000]
         except (OSError, UnicodeDecodeError):
             continue
-        c = re.search(r"^> Complexity:\s*(\w+)", head, re.M)
+        c = re.search(r"^> Complexity:\s*(\w+)", head, re.MULTILINE)
         size = c and SIZES.get(c.group(1).lower(), c.group(1).lower())
         if size in CAPS:
             return size

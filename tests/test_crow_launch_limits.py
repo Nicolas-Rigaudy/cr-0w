@@ -1,0 +1,189 @@
+"""The limits of an account on the launch path of crow-runs dispatch (item_526)."""
+import importlib.machinery
+import importlib.util
+import json
+import sys
+import types
+from datetime import datetime, timedelta, timezone
+
+import pytest
+import yaml
+from conftest import BIN
+
+sys.path.insert(0, str(BIN))
+import crow_lib  # noqa: E402
+
+BOTH = {"work": 1, "personal": 1}
+MAIN = {"name": "main", "policy": "use", "min_room": 10, "scopes": BOTH}
+SPARE = {"name": "spare", "policy": "use", "min_room": 10, "scopes": {"work": 2, "personal": 2}}
+HOME = {"name": "home", "policy": "use", "min_room": 10, "scopes": {"personal": 2}}
+SHARED = {"name": "shared", "policy": "ask-first", "fallback": "auto", "min_room": 10, "scopes": {"work": 3, "personal": 3}}
+
+
+@pytest.fixture
+def hub(tmp_path, monkeypatch):
+    """crow-runs on fake accounts: `go(...)` dispatches through the real argument parser and returns
+    (exit code or None, stdout JSON, stderr, cdx run commands)."""
+    monkeypatch.setenv("CROW_ACCOUNT", "main")
+    for k in ("CROW_LAUNCH_QUEUED", "CROW_BUILD_BUDGET", "CROW_TASK_BUDGET"):
+        monkeypatch.delenv(k, raising=False)
+    loader = importlib.machinery.SourceFileLoader("crow_runs_limits", str(BIN / "crow-runs"))
+    spec = importlib.util.spec_from_loader("crow_runs_limits", loader)
+    cr = importlib.util.module_from_spec(spec)
+    loader.exec_module(cr)
+    repo = tmp_path / "repo"
+    (repo / "logics/backlog").mkdir(parents=True)
+    for n, size in ((1, "Low"), (2, "Medium"), (3, "High")):
+        (repo / f"logics/backlog/item_00{n}_demo.md").write_text(f"## item_00{n}_demo - Demo\n> Complexity: {size}\n")
+    h = types.SimpleNamespace(cr=cr, accts=[MAIN, SPARE], used={}, week={}, running=[], live=set(), scope="personal",
+                              state=tmp_path / "state", calls=[])
+    now = datetime.now(timezone.utc)
+
+    def account_state(current=None, cached=False, scope=None):
+        rows = {a["name"]: {"session_name": a["name"], "enabled": True, "auth_status": "authenticated",
+                            "remaining_5h_pct": 100 - h.used.get(a["name"], 0),
+                            "remaining_week_pct": h.week.get(a["name"], 90), "reset_5h_at": "later",
+                            "reset_5h_at_iso": (now + timedelta(hours=3)).isoformat(), "reset_week_at": "later",
+                            "reset_week_at_iso": (now + timedelta(days=5)).isoformat()} for a in h.accts}
+        return {**crow_lib.pick_accounts(h.accts, rows, current, now, scope), "limits": None}
+
+    def cdx(cmd, **k):
+        if list(cmd[:2]) == ["cdx", "run"]:
+            h.calls.append(list(cmd))
+            return types.SimpleNamespace(returncode=0, stdout=f'{{"ok": true, "run_id": "run-{len(h.calls)}"}}', stderr="")
+        return types.SimpleNamespace(returncode=0, stdout="", stderr="")
+    monkeypatch.setattr(cr.subprocess, "run", cdx)
+    monkeypatch.setattr(cr.subprocess, "Popen", lambda *a, **k: None)
+    for name, value in {"STATE": h.state, "LEDGER": h.state / "runs.jsonl", "PROMPTS": tmp_path / "prompts",
+                        "running_runs": lambda: h.running, "finished_rows": lambda since, ttl=8: {}}.items():
+        monkeypatch.setattr(cr, name, value)
+    monkeypatch.setattr(crow_lib, "account_state", account_state)
+    monkeypatch.setattr(crow_lib, "live_sessions", lambda: h.live)
+    monkeypatch.setattr(crow_lib, "provider_of", lambda acct, status=None: "claude")
+
+    def go(*extra, capsys):
+        cr.REG = {"projects": [{"name": "demo", "path": str(repo), "scope": h.scope}]}
+        h.calls.clear()
+        monkeypatch.setattr(sys, "argv", ["crow-runs", "dispatch", "demo", "build it", "--prompt", "go", "--json", *extra])
+        code = None
+        try:
+            cr.main()
+        except SystemExit as e:
+            code = e.code
+        out = capsys.readouterr()
+        return code, json.loads(out.out.strip().splitlines()[-1]), out.err, list(h.calls)
+    h.go = go
+    h.busy = lambda acct, n=2: [{"run_id": f"{acct}-{i}", "session": acct} for i in range(n)]
+    h.last = lambda: json.loads((h.state / "runs.jsonl").read_text().splitlines()[-1])
+    return h
+
+
+def test_a_full_account_sends_the_run_to_the_next_one(hub, capsys):
+    hub.running = hub.busy("main")
+    code, out, _, calls = hub.go(capsys=capsys)
+    assert code is None and out["account"] == "spare" and calls[0][2] == "spare"
+
+
+def test_every_account_full_queues_with_the_reason(hub, capsys):
+    hub.running = hub.busy("main") + hub.busy("spare")
+    code, out, _, calls = hub.go(capsys=capsys)
+    assert code == 0 and out["queued"] and out["why"] == "main has 2 of 2 run slots busy" and not calls
+
+
+def test_the_expected_cost_holds_a_run_back(hub, capsys):
+    hub.accts, hub.used = [MAIN], {"main": 74}
+    code, out, _, calls = hub.go("--logics", "item_003_demo", capsys=capsys)
+    assert out["queued"] and "(min 10%)" in out["why"] and not calls  # a High item needs 18 points of the 26 left
+    assert code == 0
+
+
+def test_a_manual_now_launch_goes_past_a_soft_limit_and_is_logged(hub, capsys):
+    """AC2, soft: a warning, the run starts, the ledger keeps what it went past."""
+    hub.accts, hub.running = [MAIN], hub.busy("main")
+    code, out, err, calls = hub.go("--when", "now", capsys=capsys)
+    assert code is None and out["account"] == "main" and len(calls) == 1
+    assert "started now past a limit: main has 2 of 2 run slots busy" in err
+    assert hub.last()["override"] == ["slots"] and hub.last()["by"] == "manual"
+
+
+def test_a_manual_now_launch_is_refused_by_a_hard_limit(hub, capsys):
+    """AC2, hard: work on an account not cleared for it, with the accounts that fit."""
+    hub.scope, hub.accts = "work", [MAIN, HOME]
+    for extra in ((), ("--force",)):
+        code, out, _, calls = hub.go("--when", "now", "--account", "home", *extra, capsys=capsys)
+        assert code == 1 and out["error"]["code"] == "account_limit" and not calls
+        assert "home is not cleared for work" in out["error"]["message"]
+        assert "accounts that fit: main" in out["error"]["message"]
+
+
+def test_auto_waits_even_with_now(hub, capsys):
+    hub.accts, hub.running = [MAIN], hub.busy("main")
+    code, out, _, calls = hub.go("--when", "now", "--by", "auto", capsys=capsys)
+    assert code == 0 and out["queued"] and not calls
+
+
+def test_an_ask_first_account_runs_only_what_names_it(hub, capsys):
+    """AC3: with every other account full, blocked or at its limit, `fallback: auto` or not."""
+    hub.accts, hub.running = [MAIN, SHARED], hub.busy("main")
+    for extra in ((), ("--by", "auto"), ("--when", "now")):
+        _, out, _, calls = hub.go(*extra, capsys=capsys)
+        assert out.get("account") != "shared" and all(c[2] != "shared" for c in calls)
+    hub.running, hub.used = [], {"main": 100}
+    code, out, _, calls = hub.go(capsys=capsys)
+    assert code == 1 and out["error"]["code"] == "no_allowed_account" and not calls
+    code, out, _, calls = hub.go("--account", "shared", capsys=capsys)
+    assert code is None and calls[0][2] == "shared"
+
+
+def test_the_owner_reserve_moves_auto_runs_off_the_live_account(hub, capsys):
+    hub.used, hub.live = {"main": 70}, {"main"}
+    assert hub.go("--by", "auto", capsys=capsys)[1]["account"] == "spare"
+    hub.accts = [MAIN]
+    code, out, _, calls = hub.go("--by", "auto", capsys=capsys)
+    assert code == 0 and "reserved for the owner's live session" in out["why"] and not calls
+    assert hub.go(capsys=capsys)[1]["account"] == "main"  # a manual run may use the reserve
+
+
+def test_the_day_share_holds_auto_runs_only(hub, capsys):
+    hub.accts = [{**MAIN, "weekend": 1}]
+    hub.state.mkdir()
+    (hub.state / "runs.jsonl").write_text(json.dumps(
+        {"run_id": "old", "account": "main", "by": "auto", "expected_usd": 48,
+         "started_at": datetime.now().astimezone().isoformat()}) + "\n")  # 20 weekly points today
+    code, out, _, calls = hub.go("--by", "auto", capsys=capsys)
+    assert code == 0 and "weekly points auto work gets today" in out["why"] and not calls
+    code, _, err, calls = hub.go("--when", "now", capsys=capsys)
+    assert code is None and calls and "weekly points" in err
+
+
+@pytest.mark.parametrize("ref, cap, size, cost", [("item_001_demo", "4", "low", 1.7), ("item_002_demo", "8", "medium", 2.5),
+                                                  ("item_003_demo", "15", "high", 4.5)])
+def test_the_budget_of_a_build_follows_its_complexity(hub, capsys, ref, cap, size, cost):
+    _, _, _, calls = hub.go("--logics", ref, capsys=capsys)
+    assert calls[0][calls[0].index("--budget") + 1] == cap
+    assert (hub.last()["complexity"], hub.last()["expected_usd"]) == (size, cost)
+    hub.running = []
+    _, _, _, calls = hub.go("--logics", ref, "--budget", "3", "--force", capsys=capsys)
+    assert calls[0][calls[0].index("--budget") + 1] == "3"
+
+
+def test_two_launches_never_share_the_last_slot(hub):
+    with hub.cr.launch_lock(), pytest.raises(SystemExit, match="dispatch lock"), hub.cr.launch_lock(wait_s=0.3):
+        pass
+
+
+def test_crow_accounts_slots_and_json(tmp_path, monkeypatch):
+    (tmp_path / "local").mkdir()
+    (tmp_path / "local/accounts.yaml").write_text(yaml.safe_dump({
+        "default": "main", "limits": {"auto_share_pct": 50}, "accounts": [
+            {**MAIN, "max_live": 3}, {**SPARE, "max_runs": 1}, SHARED, {"name": "x", "policy": "never"}]}))
+    import os
+    env = {**os.environ, "CROW_HOME": str(tmp_path), "PATH": "/usr/bin:/bin"}
+    import subprocess
+
+    def ask(cmd):
+        r = subprocess.run([sys.executable, str(BIN / "crow-accounts"), cmd], capture_output=True, text=True, env=env)
+        return json.loads(r.stdout)
+    assert ask("slots") == {"max": 3, "accounts": {"main": 2, "spare": 1, "shared": 0}}
+    got = ask("json")
+    assert got["limits"]["auto_share_pct"] == 50 and got["accounts"][0]["max_live"] == 3
