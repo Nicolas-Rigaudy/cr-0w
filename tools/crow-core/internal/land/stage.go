@@ -38,6 +38,21 @@ const manualID = "branch:"
 // lostAfter is how long a review or repair run may stay without a finished row.
 const lostAfter = 24 * time.Hour
 
+// maxReviews caps the reviews of one entry: a branch that keeps moving under them needs the owner.
+const maxReviews = 3
+
+// maxRefused caps the starts in a row that failed for a cause nobody named.
+const maxRefused = 5
+
+// What a Dispatch error says about the next try. Any other error is tried maxRefused times.
+var (
+	ErrWait    = errors.New("no room now")        // room or quota: tried again at every tick
+	ErrRefused = errors.New("the run is refused") // the same start is always refused
+)
+
+// errGone is a save of an item that left the stage meanwhile (`crow land drop`).
+var errGone = errors.New("no longer in the land stage")
+
 // Finding is one point of a review.
 type Finding struct {
 	Severity string `json:"severity"` // blocking, suggestion, nit or question
@@ -67,9 +82,12 @@ type Item struct {
 	Cwd      string  `json:"cwd"`
 	Ref      string  `json:"ref,omitempty"`
 	State    string  `json:"state"`
-	Since    string  `json:"since"`           // when it entered the state
-	Label    string  `json:"label,omitempty"` // dispatch label of the run it waits for
-	Head     string  `json:"head,omitempty"`  // branch tip when that run started
+	Since    string  `json:"since"`             // when it entered the state
+	Label    string  `json:"label,omitempty"`   // dispatch label of the run it waits for
+	Head     string  `json:"head,omitempty"`    // branch tip when that run started
+	Reviews  int     `json:"reviews,omitempty"` // review runs started
+	Cleared  string  `json:"cleared,omitempty"` // branch tip that the review or the repair ended on
+	Refused  int     `json:"refused,omitempty"` // failed starts in a row, waits left out
 	Repaired bool    `json:"repaired,omitempty"`
 	Step     string  `json:"step,omitempty"`  // what the repair is for
 	Cause    string  `json:"cause,omitempty"` // its detail, given to the repair run
@@ -77,6 +95,9 @@ type Item struct {
 	Ask      string  `json:"ask,omitempty"`
 	Tip      string  `json:"tip,omitempty"` // the commit the MR draft is about
 }
+
+// Manual reports whether the branch was given to `crow land`: the project's flag does not hold it.
+func (w Item) Manual() bool { return strings.HasPrefix(w.ID, manualID) }
 
 func (w Item) run() Run {
 	return Run{RunID: w.ID, Project: w.Project, Status: "done", Cwd: w.Cwd, Ref: w.Ref, Branch: w.Branch, Main: w.Main}
@@ -165,6 +186,12 @@ func (s Store) Works() ([]Item, error) {
 	return f.Items, nil
 }
 
+// enter adds w to the stage.
+func (s Store) enter(w Item) error {
+	return s.updateStage(func(all []Item) ([]Item, error) { return append(all, w), nil })
+}
+
+// save updates w, errGone when it left the stage.
 func (s Store) save(w Item) error {
 	return s.updateStage(func(all []Item) ([]Item, error) {
 		for i := range all {
@@ -173,8 +200,32 @@ func (s Store) save(w Item) error {
 				return all, nil
 			}
 		}
-		return append(all, w), nil
+		return nil, errGone
 	})
+}
+
+// Drop takes a branch given to `crow land` out of the stage. A finished run enters by the flag, so it
+// leaves by the flag or a dismissal.
+func (s Store) Drop(project, branch string) (Item, error) {
+	var gone Item
+	return gone, s.updateStage(func(all []Item) ([]Item, error) {
+		i := slices.IndexFunc(all, func(w Item) bool { return w.Project == project && w.Branch == branch })
+		if i < 0 {
+			return nil, fmt.Errorf("%s of %s is not in the land stage", branch, project)
+		}
+		if gone = all[i]; !gone.Manual() {
+			return nil, fmt.Errorf("%s came from run %s: dismiss the run, or hold the project with crow land off %s", branch, short(gone.ID), project)
+		}
+		return slices.Delete(all, i, i+1), nil
+	})
+}
+
+// Repairing reports whether a repair run works on the branch now.
+func (s Store) Repairing(project, branch string) (bool, error) {
+	works, err := s.Works()
+	return slices.ContainsFunc(works, func(w Item) bool {
+		return w.Project == project && w.Branch == branch && w.State == stRepairing
+	}), err
 }
 
 func (s Store) drop(id string) error {
@@ -207,6 +258,9 @@ func (s Store) Add(p Project, branch string, now time.Time) (Item, error) {
 	if cwd == "" {
 		return Item{}, fmt.Errorf("%s has no worktree: git worktree add %s.wt/%s %s", branch, p.Path, slug(branch), branch)
 	}
+	if !inWorktrees(p.Path, cwd) {
+		return Item{}, fmt.Errorf("%s is checked out in %s: runs only start in a worktree under %s.wt/", branch, cwd, p.Path)
+	}
 	w := Item{ID: manualID + p.Name + ":" + branch, Project: p.Name, Branch: branch, Main: main, Cwd: cwd,
 		State: stReview, Since: now.UTC().Format(time.RFC3339)}
 	return w, s.updateStage(func(all []Item) ([]Item, error) {
@@ -217,6 +271,20 @@ func (s Store) Add(p Project, branch string, now time.Time) (Item, error) {
 		}
 		return append(all, w), nil
 	})
+}
+
+// inWorktrees reports whether cwd is a folder crow-runs takes as --cwd: under <repo>.wt/.
+func inWorktrees(repo, cwd string) bool {
+	root, err := filepath.EvalSymlinks(repo)
+	if err != nil {
+		return false
+	}
+	dir, err := filepath.EvalSymlinks(cwd)
+	if err != nil || !strings.HasPrefix(dir, root+".wt/") {
+		return false
+	}
+	st, err := os.Stat(dir)
+	return err == nil && st.IsDir()
 }
 
 var notSlug = regexp.MustCompile(`[^a-z0-9]+`)
@@ -270,13 +338,13 @@ func Tick(st Store, d Deps) (Report, error) {
 		}
 		w := Item{ID: r.RunID, Project: r.Project, Branch: r.Branch, Main: cmp.Or(r.Main, "main"), Cwd: r.Cwd, Ref: r.Ref,
 			State: stReview, Since: s.now()}
-		if err := st.save(w); err != nil {
+		if err := st.enter(w); err != nil {
 			return rep, err
 		}
 		works = append(works, w)
 	}
 	for _, w := range works {
-		if err := s.advance(w); err != nil {
+		if err := s.advance(w); err != nil && !errors.Is(err, errGone) {
 			rep.Notes = append(rep.Notes, fmt.Sprintf("land %s: %s waits at %s: %v", w.Project, w.Branch, w.State, err))
 		}
 	}
@@ -308,7 +376,7 @@ func (s *stage) advance(w Item) error {
 	if !known {
 		return errors.New("its project is not in the registry")
 	}
-	if !strings.HasPrefix(w.ID, manualID) {
+	if !w.Manual() {
 		// The owner landed it with the button, or dismissed the run.
 		gone := s.outcomes[w.ID].State == "landed" ||
 			slices.ContainsFunc(s.runs, func(r Run) bool { return r.RunID == w.ID && r.Dismissed })
@@ -324,6 +392,17 @@ func (s *stage) advance(w Item) error {
 	}
 }
 
+// may reports whether w can start a run or a landing now. It reads the files again: `crow land off`
+// and `crow land drop` come from another process, also in the middle of a tick.
+func (s *stage) may(w Item) (bool, error) {
+	if !w.Manual() {
+		on, err := s.st.On()
+		return slices.Contains(on, w.Project), err
+	}
+	works, err := s.st.Works()
+	return slices.ContainsFunc(works, func(x Item) bool { return x.ID == w.ID }), err
+}
+
 // step does the work of one state. next: w moved on, go on with its new state.
 func (s *stage) step(w *Item, p Project) (next bool, err error) {
 	switch w.State {
@@ -331,13 +410,16 @@ func (s *stage) step(w *Item, p Project) (next bool, err error) {
 		if s.onMain(*w) {
 			return false, s.st.drop(w.ID)
 		}
+		if w.Reviews >= maxReviews {
+			return false, s.end(*w, "needs", StepReview, fmt.Sprintf("the branch changed again after %d reviews", w.Reviews))
+		}
 		return s.start(w, stReviewing, "review", "review", reviewPrompt(s.d.Stage.Home, *w, p, s.against(*w)))
 	case stReviewing:
 		r, ok, err := s.finished(*w, StepReview)
 		if err != nil || !ok {
 			return false, err
 		}
-		if s.changed(*w) { // commits came in under the review: read them too
+		if s.changed(*w, w.Head) { // commits came in under the review: read them too
 			return true, s.move(w, stReview)
 		}
 		text, err := s.d.Stage.Final(r.RunID)
@@ -348,13 +430,21 @@ func (s *stage) step(w *Item, p Project) (next bool, err error) {
 		if err != nil {
 			return false, s.end(*w, "needs", StepReview, "review run "+short(r.RunID)+" gave no usable verdict: "+err.Error())
 		}
-		w.Review = v
+		w.Review, w.Cleared = v, w.Head
 		if v.blocks() {
+			if w.Repaired { // reviewed again after its one repair
+				return false, s.end(*w, "needs", StepReview, "blocked again after the repair. "+findingLines(v.Findings, v.Summary))
+			}
 			w.Step, w.Cause = StepReview, findingLines(v.Findings, v.Summary)
 			return true, s.move(w, stRepair)
 		}
 		return true, s.move(w, stLand)
 	case stRepair:
+		// The claim keeps the owner's Land tap out until the state says repairing.
+		if !TryStart(w.Project, w.ID) {
+			return false, nil
+		}
+		defer Finish(w.Project)
 		w.Repaired = true // before the start: a second repair never runs
 		return s.start(w, stRepairing, "repair", "build", repairPrompt(s.d.Stage.Home, *w))
 	case stRepairing:
@@ -362,11 +452,20 @@ func (s *stage) step(w *Item, p Project) (next bool, err error) {
 		if err != nil || !ok {
 			return false, err
 		}
-		if !s.changed(*w) {
+		if !s.changed(*w, w.Head) {
 			return false, s.end(*w, "needs", w.Step, "the repair run changed nothing. "+w.Cause)
+		}
+		if w.Cleared, err = Git(w.Cwd, "rev-parse", "HEAD"); err != nil {
+			return false, s.end(*w, "needs", StepWorktree, "run worktree is gone")
 		}
 		return true, s.move(w, stLand)
 	case stLand:
+		if ok, err := s.may(*w); err != nil || !ok {
+			return false, err
+		}
+		if s.changed(*w, w.Cleared) { // commits came in while it waited to land
+			return true, s.move(w, stReview)
+		}
 		return s.land(w, p)
 	case stDrafted:
 		return false, s.answered(*w, p)
@@ -400,6 +499,9 @@ func (s *stage) record(w Item, o Outcome) error {
 // start starts a run for w and moves it to state. The state is saved first: a start that is not on
 // the record would be done twice.
 func (s *stage) start(w *Item, state, what, kind, prompt string) (bool, error) {
+	if ok, err := s.may(*w); err != nil || !ok {
+		return false, err
+	}
 	busy, max, err := s.d.Stage.Slots()
 	if err != nil || busy >= max {
 		return false, err
@@ -413,13 +515,23 @@ func (s *stage) start(w *Item, state, what, kind, prompt string) (bool, error) {
 	// launch queue or a resume, which both change the run id.
 	w.Label = fmt.Sprintf("land-%s-%s-%s", what, slug(w.Branch), strconv.FormatInt(s.d.Now().UnixMilli(), 36))
 	w.Head = head
+	if state == stReviewing {
+		w.Reviews++
+	}
 	if err := s.move(w, state); err != nil {
 		return false, err
 	}
 	if err := s.d.Stage.Dispatch(w.Project, w.Label, kind, prompt, w.Cwd); err != nil {
 		*w = before
-		return false, errors.Join(err, s.st.save(before))
+		if !errors.Is(err, ErrWait) && !errors.Is(err, ErrHeld) {
+			w.Refused++
+		}
+		if errors.Is(err, ErrRefused) || w.Refused >= maxRefused {
+			return false, s.end(*w, "needs", what, "the "+what+" run did not start: "+err.Error())
+		}
+		return false, errors.Join(err, s.st.save(*w))
 	}
+	w.Refused = 0 // saved with the next move
 	s.rep.Notes = append(s.rep.Notes, fmt.Sprintf("land %s: %s of %s started", w.Project, what, w.Branch))
 	if s.runs, err = s.d.Finished(); err != nil {
 		return false, err
@@ -449,10 +561,10 @@ func (s *stage) finished(w Item, step string) (Run, bool, error) {
 	return Run{}, false, nil
 }
 
-// changed reports whether the branch holds other files than when the last run started. Logics docs
-// do not count: a run record is committed after the run (item_509).
-func (s *stage) changed(w Item) bool {
-	_, err := Git(w.Cwd, "diff", "--quiet", w.Head, "HEAD", "--", ".", ":(exclude,top)logics")
+// changed reports whether the branch holds other files than at the commit tip. Logics docs do not
+// count: a run record is committed after the run (item_509).
+func (s *stage) changed(w Item, tip string) bool {
+	_, err := Git(w.Cwd, "diff", "--quiet", tip, "HEAD", "--", ".", ":(exclude,top)logics")
 	return err != nil
 }
 

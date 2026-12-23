@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -9,6 +10,7 @@ import (
 	"testing"
 
 	"crow-core/internal/land"
+	"crow-core/internal/mission"
 )
 
 func noProjects() ([]land.Project, error) { return nil, nil }
@@ -130,7 +132,10 @@ func TestLandingCheckLeavesNoFile(t *testing.T) {
 }
 
 func TestLandBranchByHand(t *testing.T) {
-	home, repo := t.TempDir(), t.TempDir()
+	home, repo := t.TempDir(), filepath.Join(t.TempDir(), "job")
+	if err := os.Mkdir(repo, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	git := func(args ...string) {
 		t.Helper()
 		if _, err := land.Git(repo, append([]string{"-c", "user.name=t", "-c", "user.email=t@t"}, args...)...); err != nil {
@@ -141,6 +146,8 @@ func TestLandBranchByHand(t *testing.T) {
 	git("commit", "-q", "--allow-empty", "-m", "one")
 	git("checkout", "-q", "-b", "fix")
 	git("commit", "-q", "--allow-empty", "-m", "two")
+	git("checkout", "-q", "main")
+	git("worktree", "add", "-q", repo+".wt/fix", "fix")
 	projects := func() ([]land.Project, error) {
 		return []land.Project{{Name: "job", Path: repo, Scope: "work"}}, nil
 	}
@@ -159,5 +166,69 @@ func TestLandBranchByHand(t *testing.T) {
 	out.Reset()
 	if err := landCmd(home, projects, []string{"status"}, &out); err != nil || !strings.Contains(out.String(), "job  fix  review") {
 		t.Errorf("%q %v", out.String(), err)
+	}
+}
+
+func TestLandDropAndHeldStatus(t *testing.T) {
+	home := t.TempDir()
+	file := land.NewStore(home).Stage
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte(`{"work":[{"id":"branch:job:fix","project":"job","branch":"fix","state":"review"},
+		{"id":"r1","project":"job","branch":"auto","state":"land"}]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	projects := func() ([]land.Project, error) { return []land.Project{{Name: "job", Path: home, Scope: "work"}}, nil }
+	var out bytes.Buffer
+	if err := landCmd(home, projects, []string{"status"}, &out); err != nil || strings.Count(out.String(), "held: landing is off") != 1 {
+		t.Errorf("%q %v", out.String(), err)
+	}
+	for _, bad := range [][]string{{"drop"}, {"drop", "auto", "--project", "job"}, {"drop", "nope", "--project", "job"}, {"drop", "a", "b"}} {
+		if err := landCmd(home, projects, bad, &out); err == nil {
+			t.Errorf("%v accepted", bad)
+		}
+	}
+	if err := landCmd(home, projects, []string{"drop", "fix", "--project", "job"}, &out); err != nil {
+		t.Fatal(err)
+	}
+	if works, err := land.NewStore(home).Works(); err != nil || len(works) != 1 || works[0].Branch != "auto" {
+		t.Errorf("%+v %v", works, err)
+	}
+}
+
+// fakeEngine is an engine checkout whose script prints and exits as body says.
+func fakeEngine(t *testing.T, script, body string) string {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "bin"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "bin", script), []byte("#!/bin/sh\n"+body+"\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+func TestStageDispatchTellsAWaitFromARefusal(t *testing.T) {
+	for code, want := range map[string]error{"outward_action": land.ErrRefused, "bad_cwd": land.ErrRefused,
+		"too_many_runs": land.ErrWait, "cwd_busy": land.ErrWait, "no_allowed_account": land.ErrWait, "dispatch_failed": nil} {
+		engine := fakeEngine(t, "crow-runs", `echo '{"ok": false, "error": {"code": "`+code+`", "message": "why not"}}'; exit 1`)
+		err := stageDeps("", engine, mission.Env{}, nil).Dispatch("p", "l", "review", "x", "/w")
+		if err == nil || !strings.Contains(err.Error(), "why not") || errors.Is(err, land.ErrRefused) != (want == land.ErrRefused) || errors.Is(err, land.ErrWait) != (want == land.ErrWait) {
+			t.Errorf("%s: %v", code, err)
+		}
+	}
+}
+
+func TestStageErrorsCarryStderr(t *testing.T) {
+	const body = `echo "the cause" >&2; exit 3`
+	_, reg := registryProjects(fakeEngine(t, "crow-registry", body))()
+	d := stageDeps("", fakeEngine(t, "crow-runs", body), mission.Env{}, nil)
+	_, final := d.Final("r1")
+	for name, err := range map[string]error{"registry": reg, "final": final, "dispatch": d.Dispatch("p", "l", "review", "x", "/w")} {
+		if err == nil || !strings.Contains(err.Error(), "the cause") || !strings.Contains(err.Error(), "exit status 3") {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
 }

@@ -26,7 +26,7 @@ import (
 	"crow-core/internal/work"
 )
 
-const landUsage = "usage: crow land [status | <branch> [--project P] | list | on <project> | off <project>]"
+const landUsage = "usage: crow land [status | <branch> [--project P] | drop <branch> [--project P] | list | on <project> | off <project>]"
 
 // landCmd lists or switches the per-project land flags (item_275, off is the default), shows the
 // land stage, or puts a branch in it by hand (item_529). projects reads the registry.
@@ -40,12 +40,24 @@ func landCmd(home string, projects func() ([]land.Project, error), args []string
 		if len(works) == 0 {
 			fmt.Fprintln(stdout, "the land stage is empty")
 		}
+		on, err := st.On()
+		if err != nil {
+			return err
+		}
 		for _, w := range works {
-			fmt.Fprintf(stdout, "%s  %s  %s since %s\n", w.Project, w.Branch, w.State, w.Since)
+			held := ""
+			if !w.Manual() && !slices.Contains(on, w.Project) {
+				held = "  (held: landing is off)"
+			}
+			fmt.Fprintf(stdout, "%s  %s  %s since %s%s\n", w.Project, w.Branch, w.State, w.Since, held)
 		}
 		return nil
 	}
-	if n := len(args); (n == 1 || n == 3 && args[1] == "--project") && !strings.HasPrefix(args[0], "-") && args[0] != "list" && args[0] != "on" && args[0] != "off" {
+	drop := len(args) > 1 && args[0] == "drop"
+	if drop {
+		args = args[1:]
+	}
+	if n := len(args); (n == 1 || n == 3 && args[1] == "--project") && !strings.HasPrefix(args[0], "-") && (drop || !slices.Contains([]string{"list", "on", "off", "drop"}, args[0])) {
 		all, err := projects()
 		if err != nil {
 			return err
@@ -70,6 +82,14 @@ func landCmd(home string, projects func() ([]land.Project, error), args []string
 		if i < 0 {
 			return fmt.Errorf("no project %q in the registry", name)
 		}
+		if drop {
+			w, err := st.Drop(name, args[0])
+			if err != nil {
+				return err
+			}
+			fmt.Fprintf(stdout, "%s of %s left the land stage at %s. A run or a landing already going is not stopped (crow runs)\n", w.Branch, name, w.State)
+			return nil
+		}
 		w, err := st.Add(all[i], args[0], time.Now())
 		if err != nil {
 			return err
@@ -80,6 +100,9 @@ func landCmd(home string, projects func() ([]land.Project, error), args []string
 		}
 		fmt.Fprintf(stdout, "%s of %s is in the land stage. The next core tick starts its review, %s. Follow it: crow land status\n", w.Branch, name, end)
 		return nil
+	}
+	if drop {
+		return errors.New(landUsage)
 	}
 	if len(args) == 0 || args[0] == "list" {
 		on, err := st.On()
@@ -108,7 +131,7 @@ func registryProjects(engine string) func() ([]land.Project, error) {
 	return func() ([]land.Project, error) {
 		out, err := exec.Command(filepath.Join(engine, "bin", "crow-registry"), "json").Output()
 		if err != nil {
-			return nil, fmt.Errorf("crow-registry: %w", err)
+			return nil, fmt.Errorf("crow-registry: %w", withStderr(err))
 		}
 		var m map[string]any
 		if err := json.Unmarshal(out, &m); err != nil {
@@ -116,6 +139,33 @@ func registryProjects(engine string) func() ([]land.Project, error) {
 		}
 		return api.LandProjects(m), nil
 	}
+}
+
+// withStderr adds what the command of a failed Output() printed on stderr.
+func withStderr(err error) error {
+	var ee *exec.ExitError
+	if errors.As(err, &ee) {
+		if text := strings.TrimSpace(string(ee.Stderr)); text != "" {
+			return fmt.Errorf("%w: %s", err, text)
+		}
+	}
+	return err
+}
+
+// stageRefusal says whether a start crow-runs refused can pass later. A code in neither list stays
+// as it is: the stage tries it a few times.
+func stageRefusal(err error) error {
+	var de *mission.DispatchError
+	if !errors.As(err, &de) {
+		return err
+	}
+	switch de.Code {
+	case "too_many_runs", "cwd_busy", "no_allowed_account", "session_busy":
+		return fmt.Errorf("%w: %s", land.ErrWait, de.Message)
+	case "outward_action", "bad_cwd", "invalid_cwd", "folder_project", "unlanded_work", "bad_kind":
+		return fmt.Errorf("%w: %s", land.ErrRefused, de.Message)
+	}
+	return err
 }
 
 // stageDeps wires the review and repair runs, the Inbox draft and the land hook (item_529).
@@ -128,11 +178,11 @@ func stageDeps(home, engine string, asks mission.Env, slots func() (int, int, er
 			}
 			defer launching.end("land stage")
 			_, err := crowRunsDispatch(engine, project, label, prompt, "--kind", kind, "--cwd", cwd, "--by", queue.Auto)
-			return err
+			return stageRefusal(err)
 		},
 		Final: func(run string) (string, error) {
 			out, err := exec.Command(filepath.Join(engine, "bin", "crow-runs"), "final", run).Output()
-			return string(out), err
+			return string(out), withStderr(err)
 		},
 		Post: func(q land.Draft) (string, error) {
 			ask := autopilot.AskDoc{Project: q.Project, Title: q.Title, Summary: q.Summary, Question: q.Question,

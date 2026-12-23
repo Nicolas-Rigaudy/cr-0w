@@ -98,6 +98,16 @@ func (s *Server) landRun(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusConflict, fmt.Sprintf("run %s: %v", run, why))
 		return
 	}
+	// Read under the claim: the stage takes the same one to start a repair.
+	if busy, err := lt.st.Repairing(rn.Project, rn.Branch); err != nil || busy {
+		land.Finish(rn.Project)
+		if err != nil {
+			fail(w, http.StatusInternalServerError, "landing not started, the land stage is unreadable: "+err.Error())
+			return
+		}
+		fail(w, http.StatusConflict, fmt.Sprintf("run %s: %v", run, land.ErrRepair))
+		return
+	}
 	ev := LiveAction{Action: "run_land", Target: run, Project: rn.Project, OK: true,
 		TS: s.o.Now().UTC().Format(time.RFC3339), Actor: "owner", Surface: Surface,
 		Message: fmt.Sprintf("landing %s on %s", rn.Branch, rn.Main)}

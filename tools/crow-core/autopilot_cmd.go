@@ -229,18 +229,19 @@ func crowRunsDispatch(engine, project, label, prompt string, extra ...string) (a
 		Queued  bool   `json:"queued"`
 		QueueID string `json:"queue_id"`
 		Error   struct {
+			Code    string `json:"code"`
 			Message string `json:"message"`
 		} `json:"error"`
 	}
 	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
 	if jerr := json.Unmarshal([]byte(lines[len(lines)-1]), &r); jerr != nil {
 		if err != nil {
-			return autopilot.Result{}, err
+			return autopilot.Result{}, withStderr(err)
 		}
 		return autopilot.Result{}, jerr
 	}
 	if !r.OK {
-		return autopilot.Result{}, fmt.Errorf("dispatch refused: %s", r.Error.Message)
+		return autopilot.Result{}, fmt.Errorf("dispatch refused: %w", &mission.DispatchError{Code: r.Error.Code, Message: r.Error.Message})
 	}
 	return autopilot.Result{RunID: r.RunID, Account: r.Account, QueueID: r.QueueID}, nil
 }

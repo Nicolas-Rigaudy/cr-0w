@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -230,4 +231,33 @@ func TestLandRunRefusedWhileARestartWaits(t *testing.T) {
 	if w.Code != 409 || !strings.Contains(w.Body.String(), "a core restart waits") {
 		t.Fatalf("%d %s", w.Code, w.Body)
 	}
+}
+
+// The owner's tap never lands the half-finished commits of a repair (item_529).
+func TestLandRunRefusedDuringARepair(t *testing.T) {
+	f := landServer(t, false)
+	st := land.NewStore(f.home)
+	stage := func(state string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(st.Stage), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(st.Stage, []byte(`{"work":[{"id":"c0de0001","project":"demo","branch":"item-7","state":"`+state+`"}]}`), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	before := gitT(t, f.bare, "rev-parse", "main")
+	stage("repairing")
+	if w := do(t, f.s, post("/api/dispatch/c0de0001/land", "")); w.Code != 409 || !strings.Contains(w.Body.String(), "repair run works on this branch") {
+		t.Errorf("during a repair: %d %s", w.Code, w.Body)
+	}
+	f.s.lands.runs.Wait()
+	if gitT(t, f.bare, "rev-parse", "main") != before {
+		t.Error("main moved")
+	}
+	stage("reviewing") // the refusal released the project
+	if w := do(t, f.s, post("/api/dispatch/c0de0001/land", "")); w.Code != 202 {
+		t.Errorf("during a review: %d %s", w.Code, w.Body)
+	}
+	f.s.lands.runs.Wait()
 }

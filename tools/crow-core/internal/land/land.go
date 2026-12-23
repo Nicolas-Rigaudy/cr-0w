@@ -333,6 +333,7 @@ var (
 	ErrScope   = errors.New("only a personal project is landed")
 	ErrNothing = errors.New("nothing to land")
 	ErrBusy    = errors.New("a landing already runs for this project")
+	ErrRepair  = errors.New("a repair run works on this branch, land it once the repair ended")
 	ErrHeld    = errors.New("a core restart waits, land it again after the restart")
 	ErrLoading = errors.New("the projects are still loading, try again in a few seconds")
 )
