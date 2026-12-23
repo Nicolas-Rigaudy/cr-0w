@@ -52,6 +52,9 @@ func landCmd(home string, projects func() ([]land.Project, error), args []string
 			} else if !w.Manual() && !slices.Contains(on, w.Project) {
 				held = "  (held: landing is off)"
 			}
+			if wait := w.WaitWords(); wait != "" {
+				held += "  waits " + wait
+			}
 			fmt.Fprintf(stdout, "%s  %s  %s since %s%s\n", w.Project, w.Branch, w.State, w.Since, held)
 		}
 		return nil

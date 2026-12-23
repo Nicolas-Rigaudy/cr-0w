@@ -36,7 +36,7 @@ def test_record_runs_command_in_repo_and_logs_event(monkeypatch, tmp_path):
     monkeypatch.setattr(cr, "REG", {"projects": [{"name": "hub", "scope": "personal"}]})
     monkeypatch.setattr(cr.shutil, "which", lambda n: "/bin/lm")
     seen = {}
-    monkeypatch.setattr(cr.subprocess, "run", lambda cmd, **kw: seen.update(cmd=cmd, cwd=kw["cwd"]) or type("R", (), {"returncode": 0})())
+    monkeypatch.setattr(cr.subprocess, "run", lambda cmd, **kw: seen.update(cmd=cmd, cwd=kw["cwd"]) or type("R", (), {"returncode": 0, "stdout": ""})())
     cr.record_run(REC, "running")
     assert seen["cwd"] == "/x" and seen["cmd"][3] == "item_074"
     ev = json.loads((tmp_path / "ev.jsonl").read_text())

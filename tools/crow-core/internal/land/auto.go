@@ -205,9 +205,21 @@ func (s Store) AutoRuns(projects []Project, runs []Run) (map[string]string, erro
 				words = "after its review, under way, and the check"
 			case stLand:
 				words = "after the check, its review is clean"
+				if wait := works[j].WaitWords(); wait != "" {
+					words = "after a wait " + wait
+				}
 			}
 		}
 		out[r.RunID] = words
+	}
+	for _, w := range works { // autopilot runs of a flagged project ask, but for this wait
+		wait := w.WaitWords()
+		if wait == "" || w.Auto || w.Tap != "" || w.State != stLand {
+			continue
+		}
+		if slices.ContainsFunc(projects, func(p Project) bool { return p.Name == w.Project && p.flagged(flags) }) {
+			out[w.ID] = "after a wait " + wait
+		}
 	}
 	return out, nil
 }

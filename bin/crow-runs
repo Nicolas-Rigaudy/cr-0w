@@ -625,6 +625,15 @@ def record_doc(rec, ref, cwd):
     return top, path
 
 
+def in_main_checkout(cwd):
+    """Whether a run record written in cwd would make the checkout landings merge into dirty: the repo's own
+    folder, or a worktree on main. A repo that ignores its logics/ stays clean."""
+    dirs = sh("git", "rev-parse", "--path-format=absolute", "--show-toplevel", "--git-dir", "--git-common-dir", cwd=cwd).splitlines()
+    if len(dirs) != 3 or sh("git", "check-ignore", "logics", cwd=dirs[0]):
+        return False
+    return dirs[1] == dirs[2] or sh("git", "rev-parse", "--abbrev-ref", "HEAD", cwd=dirs[0]) in ("main", "master")
+
+
 def commit_record(ref, top, path):
     """Commit the run record alone on the run's branch: a dirty worktree is never landed. A failure is a warning."""
     if not sh("git", "status", "--porcelain", "--", path, cwd=top):
@@ -663,7 +672,8 @@ def failure_of(rec, state, row=None, commits=()):
 def record_run(rec, state, ship=None, failure=None, auto=False):
     """Record a run in its linked Logics doc. A warning at most: it never fails a dispatch or a notify.
     Work repos keep Logics local and git-ignored, so worktrees lack it: record in the main checkout.
-    The final record of a personal run is committed on the run's branch (item_509).
+    The final record of a personal run is committed on the run's branch (item_509). A run started in the main
+    checkout is recorded in the worktree it committed in, else in the ledger alone: main stays clean (item_554).
     The event is logged for every run, linked or not: the hub feed (crow-core hub-feed) reads it.
     ship (unshipped()) adds where the commits stand, for the notice, auto that they land by themselves; failure (failure_of()) its class and path."""
     data = {"label": rec.get("label"), "state": state, **(failure or {})}
@@ -684,6 +694,11 @@ def record_run(rec, state, ship=None, failure=None, auto=False):
             if not (Path(cwd) / "logics").is_dir():
                 print(f"crow: warning: {ref} not updated, no local logics/ in '{rec.get('project')}'", file=sys.stderr)
                 return
+        elif in_main_checkout(cwd):
+            cwd = (ship or {}).get("cwd") if state != "running" else None
+            if not cwd or in_main_checkout(cwd):
+                return
+            rec = {**rec, "checkout": None}  # that worktree is the run's own
         if not shutil.which("logics-manager"):
             print("crow: warning: logics-manager not found, run not recorded in the Logics doc", file=sys.stderr)
             return

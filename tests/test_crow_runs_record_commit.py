@@ -97,25 +97,45 @@ def test_doc_changed_before_the_record_is_not_committed(wt):
     assert "| r1 | succeeded |" in (wt / DOC).read_text()
 
 
-def test_never_commits_in_a_main_checkout_or_a_shared_one(wt):
+def test_run_in_the_main_checkout_leaves_it_clean(wt):  # item_554 AC6
     repo = wt.parent.parent / "proj"
     head = git(repo, "rev-parse", "HEAD")
-    cr.record_run(rec(repo), "done")
-    assert git(repo, "rev-parse", "HEAD") == head and git(repo, "status", "--porcelain")
-    git(repo, "checkout", "-q", "--", ".")
-    git(repo, "checkout", "-q", "-b", "elsewhere")
-    cr.record_run(rec(repo), "done")
-    assert git(repo, "rev-parse", "HEAD") == head
+    for branch in ("main", "elsewhere"):
+        git(repo, "checkout", "-q", "-B", branch)
+        for state in ("running", "done"):
+            cr.record_run(rec(repo), state)
+            assert git(repo, "status", "--porcelain") == "" and git(repo, "rev-parse", "HEAD") == head
+    assert len((cr.STATE / "ev.jsonl").read_text().splitlines()) == 4
+
+
+def test_run_in_the_main_checkout_is_recorded_where_it_committed(wt):  # item_554
+    repo = wt.parent.parent / "proj"
+    cr.record_run(rec(repo, checkout="shared"), "done", {"branch": "run-1", "main": "main", "cwd": str(wt)})
+    assert git(repo, "status", "--porcelain") == "" == git(wt, "status", "--porcelain")
+    assert subjects(wt) == ["chg[MD]: item_007 run record"]
+
+
+def test_repo_that_ignores_logics_is_recorded_in_its_main_checkout(wt):  # item_554
+    repo = wt.parent.parent / "proj"
+    git(repo, "rm", "-rq", "--cached", "logics")
+    (repo / ".gitignore").write_text("logics/\n")
+    git(repo, "add", ".gitignore")
+    git(repo, "commit", "-qm", "ignore logics")
+    cr.record_run(rec(repo), "running")
+    assert "| r1 | running |" in (repo / DOC).read_text() and git(repo, "status", "--porcelain") == ""
+
+
+def test_never_commits_in_a_shared_worktree(wt):
     cr.record_run(rec(wt, checkout="shared"), "done")
     assert not subjects(wt)
 
 
-def test_never_commits_on_main_in_a_worktree(wt):
+def test_run_in_a_worktree_on_main_leaves_it_clean(wt):
     git(wt.parent.parent / "proj", "checkout", "-q", "-b", "elsewhere")
     git(wt, "checkout", "-q", "main")
     head = git(wt, "rev-parse", "HEAD")
     cr.record_run(rec(wt), "done")
-    assert git(wt, "rev-parse", "HEAD") == head
+    assert git(wt, "rev-parse", "HEAD") == head and git(wt, "status", "--porcelain") == ""
 
 
 def test_work_repo_records_in_its_main_checkout_without_a_commit(wt, monkeypatch):  # AC4

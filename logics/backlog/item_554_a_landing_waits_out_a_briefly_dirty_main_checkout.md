@@ -1,10 +1,10 @@
 ## item_554_a_landing_waits_out_a_briefly_dirty_main_checkout - A landing waits out a briefly dirty main checkout
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 90%
 > Confidence: 80%
-> Progress: 0%
+> Progress: 90%
 > Complexity: Low
 > Theme: agents
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -55,6 +55,12 @@
 
 # Notes
 - Written from the owner's request of 2026-12-23.
+- Built on branch `item-554-dirty-wait` (2026-12-23). It closes once its commits are on main.
+- Window: 15 minutes from the first stop, `dirty_wait_minutes` in `local/land.json`. The end time is saved with the branch, so a restart or a changed setting does not move it.
+- Land taps wait the same way. A waiting tap lets the other branches of its project pass.
+- Run records: a run started in the main checkout writes no row there. Its final row is committed in the worktree where it committed. When it has none, the row is in the run ledger only. A commit on main during a landing could make main diverge from the remote, which is why main gets no commit.
+- Commits on main that hold only Executions rows no longer count as unpushed work.
+- Not covered: a dirty file that ends as an ordinary unpushed commit on main still asks for unpushed work (rule of item_552).
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |

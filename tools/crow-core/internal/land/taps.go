@@ -47,6 +47,7 @@ func (s Store) Tap(r Run, now time.Time) (fresh bool, err error) {
 			return nil, errKnown
 		}
 		w.ID, w.Tap, w.Auto = r.RunID, cmp.Or(w.Tap, at), false // the row of this run shows it from now on
+		w.WaitUntil, w.WaitFor = "", ""                         // the tap tries at once
 		if w.State != stRepairing {
 			w.State, w.Since = stTapped, now.UTC().Format(time.RFC3339)
 		}
@@ -80,10 +81,14 @@ func (s Store) Taps() ([]Item, error) {
 	return out, err
 }
 
-// NextTap is the first tap of the project that can land.
+// NextTap is the first tap of the project that can land. One that waits for a dirty main checkout lets
+// the others pass.
 func (s Store) NextTap(project string) (Item, bool, error) {
 	taps, err := s.Taps()
-	i := slices.IndexFunc(taps, func(w Item) bool { return w.Project == project && w.State == stTapped })
+	i := slices.IndexFunc(taps, func(w Item) bool { return w.Project == project && w.State == stTapped && w.WaitUntil == "" })
+	if i < 0 {
+		i = slices.IndexFunc(taps, func(w Item) bool { return w.Project == project && w.State == stTapped })
+	}
 	if err != nil || i < 0 {
 		return Item{}, false, err
 	}
@@ -115,7 +120,8 @@ func (s Store) ClaimTap(project string) (w Item, ok bool, err error) {
 
 // LandTap lands a claimed tap and records its end. A conflict or a red check goes to the repair run when
 // landing is on for the project and the branch had none: repair is true, and the tap lands after it.
-// An empty Outcome means the owner dismissed the run. An error leaves the tap waiting.
+// An empty Outcome means the owner dismissed the run. An error leaves the tap waiting, ErrDirty for a
+// main checkout that may be clean at the next tick.
 func (s Store) LandTap(w Item, d Deps) (o Outcome, p Project, repair bool, err error) {
 	runs, err := d.Finished()
 	if err != nil {
@@ -137,8 +143,14 @@ func (s Store) LandTap(w Item, d Deps) (o Outcome, p Project, repair bool, err e
 	} else {
 		o = Land(w.run(), p, d)
 	}
+	if waits, err := s.waitDirty(&w, o, now(d)); err != nil {
+		return Outcome{}, p, false, err
+	} else if waits {
+		return Outcome{}, p, false, ErrDirty
+	}
 	on, err := s.On()
 	if err == nil && slices.Contains(on, w.Project) && w.repairable(o, p) {
+		w.WaitUntil, w.WaitFor = "", ""
 		w.Step, w.Cause, w.State, w.Since = o.Step, o.Reason, stRepair, time.Now().UTC().Format(time.RFC3339)
 		return o, p, true, s.save(w)
 	}
@@ -242,6 +254,7 @@ func (l *lander) blocked(holder, main, from, to string) string {
 	if len(files) == 0 {
 		return ""
 	}
+	l.files = nameFiles(files)
 	return "this work also changes files that are not committed in the " + main + " checkout: " + nameFiles(files) + ". Commit or undo them there, then land again"
 }
 

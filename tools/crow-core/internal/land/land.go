@@ -72,7 +72,8 @@ func NewStore(home string) Store {
 var fileMu sync.Mutex
 
 type flagFile struct {
-	Projects map[string]bool `json:"projects"`
+	Projects  map[string]bool `json:"projects"`
+	DirtyWait *int            `json:"dirty_wait_minutes,omitempty"` // see DirtyWait
 }
 
 func (s Store) read() (flagFile, error) {
@@ -91,6 +92,18 @@ func (s Store) read() (flagFile, error) {
 		f.Projects = map[string]bool{}
 	}
 	return f, nil
+}
+
+// DirtyWait is how long a landing waits for a dirty main checkout before it asks:
+// dirty_wait_minutes in the flags file, 15 when absent. 0 asks at once.
+func (s Store) DirtyWait() (time.Duration, error) {
+	fileMu.Lock()
+	defer fileMu.Unlock()
+	f, err := s.read()
+	if err != nil || f.DirtyWait == nil {
+		return 15 * time.Minute, err
+	}
+	return time.Duration(max(*f.DirtyWait, 0)) * time.Minute, nil
 }
 
 // On lists the projects landing is on for, sorted.
@@ -155,6 +168,9 @@ type Outcome struct {
 	Commits int      `json:"commits,omitempty"` // commits a landing put on main
 	Check   string   `json:"check,omitempty"`   // the check commands that passed on them
 	Steps   []string `json:"steps,omitempty"`
+
+	tip   string // the branch after its rebase, empty when the landing stopped before it
+	files string // the uncommitted files that stopped it at StepMainDirty
 }
 
 // Line is the one-line log text of an outcome.
@@ -399,7 +415,9 @@ type lander struct {
 	check []string // the project's check commands
 	stay  bool     // a work branch: rebase and check, main and the remote stay as they are
 	steps []string
-	count int // commits the tip adds to main
+	count int    // commits the tip adds to main
+	tip   string // the branch after its last rebase here
+	files string // the files that block the main checkout
 }
 
 func (l *lander) git(cwd string, args ...string) (string, error) {
@@ -460,7 +478,7 @@ func Land(r Run, p Project, d Deps) Outcome {
 		return needs(o, l, StepScope, "scope "+p.Scope+": never landed")
 	}
 	commit, pushed, step, why := l.land(p.Path, o.Main)
-	o.Steps = l.steps
+	o.Steps, o.tip, o.files = l.steps, l.tip, l.files
 	if step != "" {
 		o.State, o.Step, o.Reason = "needs", step, why
 		return o
@@ -565,6 +583,7 @@ func (l *lander) land(repo, main string) (commit string, pushed bool, step, why 
 		if err != nil {
 			return "", false, StepRebase, err.Error()
 		}
+		l.tip = tip
 		l.at(StepCheck)
 		l.log("check " + short(tip))
 		if len(l.check) > 0 {

@@ -96,6 +96,9 @@ type Item struct {
 	Tap      string  `json:"tap,omitempty"`  // when the owner tapped Land (taps.go)
 	Tip      string  `json:"tip,omitempty"`  // the commit the MR draft is about
 	Auto     bool    `json:"auto,omitempty"` // it lands by itself: no flag, no repair (auto.go)
+
+	WaitUntil string `json:"wait_until,omitempty"` // when it stops waiting for a clean main checkout (wait.go)
+	WaitFor   string `json:"wait_for,omitempty"`   // the files it waits for
 }
 
 // Manual reports whether the branch was given to `crow land`: the project's flag does not hold it.
@@ -536,6 +539,7 @@ func (s *stage) step(w *Item, p Project) (next bool, err error) {
 
 func (s *stage) move(w *Item, state string) error {
 	w.State, w.Since = state, s.now()
+	w.WaitUntil, w.WaitFor = "", ""
 	return s.st.save(*w)
 }
 
@@ -649,7 +653,7 @@ func (s *stage) onMain(w Item) bool {
 // land rebases and checks w, then lands it (personal) or drafts its MR (work). A conflict or a red
 // check goes to the repair run when w had none yet.
 func (s *stage) land(w *Item, p Project) (bool, error) {
-	if _, waits, err := s.st.NextTap(w.Project); err != nil || waits { // the owner's taps go first
+	if tap, waits, err := s.st.NextTap(w.Project); err != nil || waits && tap.WaitUntil == "" { // the owner's taps go first
 		return false, err
 	}
 	if !TryStart(w.Project, w.ID) { // another branch of the project lands now, or a restart waits
@@ -687,6 +691,13 @@ func (s *stage) land(w *Item, p Project) (bool, error) {
 				return false, nil, nil
 			}
 			o = Outcome{State: "needs", Step: step, Reason: why, Steps: steps}
+		}
+		first := w.WaitUntil == ""
+		if waits, err := s.st.waitDirty(w, o, s.d.Now()); err != nil || waits {
+			if waits && first && err == nil {
+				s.rep.Notes = append(s.rep.Notes, fmt.Sprintf("land %s: %s waits %s", w.Project, w.Branch, w.WaitWords()))
+			}
+			return false, nil, err
 		}
 		if w.repairable(o, p) {
 			w.Step, w.Cause = o.Step, o.Reason

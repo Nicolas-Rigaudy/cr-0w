@@ -139,10 +139,14 @@ func tapWaits(taps []land.Item, now map[string]land.Progress, names map[string]s
 			continue
 		}
 		before, busy := ahead[w.Project]
+		wait := w.WaitWords()
 		switch {
 		case w.InRepair():
 			out[w.ID] = "for the repair of its branch"
 			continue // the next tap does not wait for it
+		case wait != "":
+			out[w.ID] = wait
+			continue // same
 		case busy:
 			out[w.ID] = "behind " + nameOf(names, before)
 		case held:
@@ -230,7 +234,7 @@ func (s *Server) landNext(project string) {
 				done.Code = 2
 			}
 			_ = s.logAction(done)
-		} else if err != nil {
+		} else if err != nil && !errors.Is(err, land.ErrDirty) { // the row says that wait
 			log.Printf("land tap of %s: %v", name, err) // it stays in the stage for the next core tick
 		}
 		land.Finish(project) // recorded and logged first: a waiting core restart goes on from here

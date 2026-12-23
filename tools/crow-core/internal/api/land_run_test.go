@@ -330,3 +330,30 @@ func TestLandRunWaitsForARepair(t *testing.T) {
 		t.Error("not landed")
 	}
 }
+
+// item_554: a tap stopped by an uncommitted file in the main checkout says what it waits for, then lands.
+func TestLandRunWaitsForACleanMain(t *testing.T) {
+	f := landServer(t, false)
+	if err := os.WriteFile(filepath.Join(f.wt, "a.txt"), []byte("a\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gitT(t, f.wt, "add", "a.txt")
+	gitT(t, f.wt, "commit", "-q", "-m", "a")
+	mine := filepath.Join(f.repo, "a.txt")
+	if err := os.WriteFile(mine, []byte("mine\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if w := do(t, f.s, post("/api/dispatch/c0de0001/land", "")); w.Code != 202 {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	f.s.lands.runs.Wait()
+	if it := f.item(t, "c0de0001"); it.Land == nil || it.Land.State != "queued" || !strings.HasPrefix(it.Land.Reason, "for a clean main checkout (not committed there: a.txt) until ") {
+		t.Fatalf("row %+v land %+v", it, it.Land)
+	}
+	os.Remove(mine)
+	f.s.DrainTaps()
+	f.s.lands.runs.Wait()
+	if gitT(t, f.bare, "rev-parse", "main") != gitT(t, f.wt, "rev-parse", "HEAD") {
+		t.Error("not landed once clean")
+	}
+}
