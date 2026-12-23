@@ -2261,8 +2261,8 @@ def dispatch(a):
     p = project(a.project)
     a.label = item_label(a.label, a.logics, p["path"])
     if crow_lib.project_layout(p) == "folder" and (a.cwd or a.isolate):
-        sys.exit(f"crow: {p['name']} is a folder project (no git): it runs in {p['path']} itself, "
-                 "without --cwd or --isolate")
+        dispatch_fail(a, "folder_project", f"{p['name']} is a folder project (no git): it runs in {p['path']} itself, "
+                      "without --cwd or --isolate")
     rows = crow_lib.cdx_rows() if a.isolate else []
     acct = pick_account(a)
     if a.isolate and not a.account and not a.continue_run:
@@ -2278,7 +2278,7 @@ def dispatch(a):
     if a.cwd:  # a worktree of the project (<path>.wt/...), never another folder
         cwd = os.path.realpath(a.cwd)
         if not cwd.startswith(os.path.realpath(p["path"]) + ".wt/") or not os.path.isdir(cwd):
-            sys.exit(f"crow: --cwd must be an existing worktree under {p['path']}.wt/")
+            dispatch_fail(a, "bad_cwd", f"--cwd must be an existing worktree under {p['path']}.wt/")
     if a.isolate:
         why = isolation_refusal(a, acct, cwd, rows)
         if why:

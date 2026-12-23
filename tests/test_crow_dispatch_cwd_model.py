@@ -53,6 +53,13 @@ def test_cwd_outside_the_worktrees_is_refused(cr, tmp_path, monkeypatch, where):
     assert "worktree under" in str(e.value)
 
 
+def test_cwd_refusal_has_a_code_with_json(cr, tmp_path, monkeypatch, capsys):  # the land stage ends on it (item_529)
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0))
+    with pytest.raises(SystemExit):
+        cr.dispatch(_args(cwd=str(tmp_path / "elsewhere"), json=True))
+    assert json.loads(capsys.readouterr().out)["error"]["code"] == "bad_cwd"
+
+
 def test_model_shows_in_the_run_record(cr, tmp_path, monkeypatch):
     def fake_run(cmd, *a, **k):
         out = json.dumps({"ok": True, "run_id": "r" * 32}) if cmd[:2] == ["cdx", "run"] else ""
