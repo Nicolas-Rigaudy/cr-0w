@@ -11,11 +11,12 @@ BIN = pathlib.Path(__file__).resolve().parents[1] / "bin"
 
 
 @pytest.fixture
-def cr():
+def cr(tmp_path):
     loader = importlib.machinery.SourceFileLoader("crow_runs_mission_runs", str(BIN / "crow-runs"))
     spec = importlib.util.spec_from_loader(loader.name, loader)
     mod = importlib.util.module_from_spec(spec)
     loader.exec_module(mod)
+    mod.GIT_FACTS = tmp_path / "facts.json"
     return mod
 
 

@@ -45,6 +45,13 @@ def _no_service_env(monkeypatch):
     monkeypatch.delenv("INVOCATION_ID", raising=False)
 
 
+@pytest.fixture(autouse=True)
+def _own_git_facts(request, monkeypatch, tmp_path_factory):
+    """A test that reads the run list keeps its git answers out of the live state folder (item_551)."""
+    if hasattr(getattr(request.module, "cr", None), "GIT_FACTS"):
+        monkeypatch.setattr(request.module.cr, "GIT_FACTS", tmp_path_factory.mktemp("facts") / "facts.json")
+
+
 @pytest.fixture
 def vault(tmp_path):
     v = tmp_path / "vault"

@@ -23,7 +23,8 @@ Every dispatch is recorded in <state>/runs.jsonl (run id, project, label, start
 commit). Running background runs come from `cdx runs --json`. Live agents come from the
 claude and codex processes: their cwd, cdx account and (Claude) session transcript.
 """
-import argparse, contextlib, fcntl, functools, json, os, re, shutil, signal, subprocess, sys, time
+import argparse, contextlib, fcntl, functools, hashlib, json, os, re, shutil, signal, subprocess, sys, time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -49,6 +50,8 @@ WORKING_S = 20      # transcript touched this recently = working
 TAIL_BYTES = 2_000_000  # tool results are big; enough tail for ~30 recent actions
 CACHE_SCAN_TURNS = 20  # main-chain assistant turns read back for a cache write before the TTL stays unknown
 FINISHED_SHOWN = 5
+POLL_WORKERS = 4  # child processes one `json` read runs at once
+SAVE_EVERY_S = 1  # a long read saves its git answers this often
 RECENT_N = 30
 
 
@@ -677,16 +680,17 @@ def close_ended_signals(running_ids, now=None):
     return new
 
 
-def signals_sweep(rows=None, now=None, full=True):
+def signals_sweep(rows=None, now=None, full=True, wait=True, ended=None):
     """Store the new signals of crow's running runs (and those ended in the last 30 min) once each in
     run-signals.jsonl (item_336). Each new one gets a run.signal event; blocked and question get a desktop alert.
     A lock keeps two pollers (notify loops, crow-core's tick) from storing a signal twice. Returns the new records.
-    With full (rows is the whole running list) the signals of runs that ended are closed afterwards."""
-    import fcntl
+    With full (rows is the whole running list) the signals of runs that ended are closed afterwards.
+    wait=False returns at once when another poller holds the lock: that one stores the signals.
+    ended: the run ids that ended in the last 30 min, when the caller already knows them."""
     recs = {r["run_id"]: r for r in ledger()}
     rows = running_runs() if rows is None else rows
     ids = [r["run_id"] for r in rows if r.get("run_id") in recs]
-    ids += [k for k in finished("30m") if k in recs and k not in ids]
+    ids += [k for k in (finished("30m") if ended is None else ended) if k in recs and k not in ids]
     if not ids:
         if full:
             close_ended_signals([r.get("run_id") for r in rows], now)
@@ -694,14 +698,19 @@ def signals_sweep(rows=None, now=None, full=True):
     STATE.mkdir(parents=True, exist_ok=True)
     new = []
     with open(STATE / "run-signals.lock", "w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
+        except BlockingIOError:
+            return []
         try:
             cursor = json.loads(SIGNALS_CURSOR.read_text())
         except (OSError, ValueError):
             cursor = {}
-        for rid in ids:
+        with ThreadPoolExecutor(POLL_WORKERS) as pool:
+            found = list(pool.map(lambda rid: run_signals(rid, cursor.get(rid, 0)), ids))
+        for rid, signals in zip(ids, found):
             rec = recs[rid]
-            for x in run_signals(rid, cursor.get(rid, 0)):
+            for x in signals:
                 idx = int(x.get("index") or 0)
                 if idx <= cursor.get(rid, 0):
                     continue
@@ -1786,6 +1795,94 @@ def landed_on_main(rec):
     return {"main": main.rsplit("/", 1)[1], "commit": commit}
 
 
+GIT_FACTS = STATE / "run-git-facts.json"
+FACTS_CODE = [os.stat(p).st_mtime_ns for p in (os.path.realpath(__file__), crow_run_branch.__file__)]  # new code asks git again
+
+
+def repo_refs(cwd, cache):
+    """What the git facts of a run read in its repo, as one text: HEAD, main and the remote refs, plus every
+    branch by name. One git call per worktree. None when git does not answer: nothing is cached then."""
+    if cwd not in cache:
+        out = sh("git", "for-each-ref", "--format=%(refname) %(objectname) %(upstream) %(HEAD)", "refs/heads", "refs/remotes", cwd=cwd)
+        shared, branches = [], {}
+        for line in out.splitlines():
+            ref, current = line.split(" ")[0], line.endswith("*")
+            if ref.startswith("refs/heads/"):
+                branches[ref[len("refs/heads/"):]] = line.rstrip("* ")
+            if current or not ref.startswith("refs/heads/") or ref in ("refs/heads/main", "refs/heads/master"):
+                shared.append(line)
+        detached = "" if any(x.endswith("*") for x in shared) else sh("git", "rev-parse", "HEAD", cwd=cwd)
+        cache[cwd] = ("\n".join([*shared, detached]), branches) if out else None
+    return cache[cwd]
+
+
+def git_facts_key(rec, r, refs):
+    """Changes when anything the git facts of the run depend on changes: the refs of its repo and, for a run
+    that committed in another worktree (run_work), those of that worktree."""
+    cwd = rec.get("cwd") or ""
+    here = os.path.isdir(cwd)
+    if not here:
+        cwd = next((p.get("path") or "" for p in REG.get("projects", []) if p.get("name") == rec.get("project")), "")
+    work = run_work(rec, r) or {}
+    parts = [FACTS_CODE, here, cwd, r.get("ended_at") if r else None, work,
+             *(rec.get(k) for k in ("started_at", "start_sha", "end_sha", "branch"))]
+    for path, branch in ((cwd, rec.get("branch")), (cwd, work.get("branch")), (work.get("cwd") or "", work.get("branch"))):
+        known = repo_refs(path, refs) if os.path.isdir(path) else ("", {})
+        if known is None:
+            return None
+        parts += [known[0], known[1].get(branch)]
+    return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
+
+
+def ask_git_facts(rec, r):
+    """The git facts of one finished run, asked now."""
+    commits, shipping = run_shipping(rec, r)
+    return {"commits": commits, "shipping": shipping, "on_main": landed_on_main(rec)}
+
+
+def git_facts(rows):
+    """{run id: ask_git_facts()} of (ledger record, cdx row or None) pairs. A run whose repo did not move since
+    the last read comes from GIT_FACTS; the others ask git, a few at a time. Each answer is saved as it arrives:
+    a read cut by its caller's time-out leaves less to do for the next one."""
+    try:
+        saved = json.loads(GIT_FACTS.read_text())
+    except (OSError, ValueError):
+        saved = {}
+    saved = saved if isinstance(saved, dict) else {}
+    refs, out, todo = {}, {}, []
+    with ThreadPoolExecutor(POLL_WORKERS) as pool:
+        works = list(pool.map(lambda row: run_work(*row) or {}, rows))
+        dirs = {rec.get("cwd") or "" for rec, _ in rows} | {w.get("cwd") or "" for w in works}
+        list(pool.map(lambda cwd: repo_refs(cwd, refs), filter(os.path.isdir, dirs)))
+        for rec, r in rows:
+            key, hit = git_facts_key(rec, r, refs), saved.get(rec["run_id"])
+            if key and isinstance(hit, dict) and hit.get("key") == key:
+                out[rec["run_id"]] = hit
+            else:
+                todo.append((rec, r, key))
+        last = time.time()
+        for (rec, _, key), facts in zip(todo, pool.map(lambda job: ask_git_facts(*job[:2]), todo)):
+            out[rec["run_id"]] = {"key": key, **facts}
+            if time.time() - last > SAVE_EVERY_S:
+                save_git_facts({**saved, **out})
+                last = time.time()
+    if todo:
+        save_git_facts({**saved, **out})
+    return out
+
+
+def save_git_facts(facts):
+    """Atomic write of the newest answers: two reads at once each leave a whole file."""
+    keep = [(k, v) for k, v in facts.items() if v.get("key")][-500:]
+    tmp = GIT_FACTS.with_suffix(f".{os.getpid()}.tmp")
+    try:
+        GIT_FACTS.parent.mkdir(parents=True, exist_ok=True)
+        tmp.write_text(json.dumps(dict(keep)))
+        tmp.replace(GIT_FACTS)
+    except OSError as e:
+        print(f"crow: warning: git facts of the runs not saved: {e}", file=sys.stderr)
+
+
 def session_titles():
     """Titles crow-usage generated (Haiku) or mapped from dispatch labels, by session id."""
     try:
@@ -1956,7 +2053,7 @@ def collect(since="today", include_unledgered=False):
 
     dismissed = dismissed_ids()
     landed = landings()
-    past = []
+    past, shown = [], []
     for rec in reversed(recs):
         by = done_successor(rec["run_id"])
         if rec["run_id"] in claimed or (rec["run_id"] in superseded and not by and not include_unledgered):
@@ -1964,22 +2061,25 @@ def collect(since="today", include_unledgered=False):
         r = done.get(rec["run_id"])
         if cutoff and in_window(r, rec) < cutoff:
             continue
+        shown.append((rec, r, by))
+    facts = git_facts([(rec, r) for rec, r, _ in shown])
+    for rec, r, by in shown:
+        git = facts[rec["run_id"]]
         if r:
             st = run_state(r)
         else:
             st = "lost"
-        commits, shipping = run_shipping(rec, r)
         past.append({
             "run_id": rec["run_id"], "project": rec["project"], "label": rec["label"], "status": st,
             "duration_s": int(r["duration_seconds"]) if r and r.get("duration_seconds") else None,
             "ended_at": r.get("ended_at") if r else None,
             "cost_usd": run_cost(r), "budget_usd": rec.get("budget_usd"), "denials": crow_lib.run_denials(r),
             "resumed_from": [k for k, v in superseded.items() if v == rec["run_id"]],
-            "commits": commits, "shipping": shipping,
+            "commits": git["commits"], "shipping": git["shipping"],
             "logics_ref": rec.get("logics_ref"), "mission": run_mission(rec), "core_settled": bool(rec.get("mission")), "branch": rec.get("branch") or None, "cwd": rec.get("cwd") or None,
             "worktree_removed": not os.path.isdir(rec.get("cwd") or ""),
             "superseded_by": by, "dismissed": rec["run_id"] in dismissed, "land": landed.get(rec["run_id"]),
-            "on_main": landed_on_main(rec),
+            "on_main": git["on_main"],
             "run_kind": rec.get("kind"), "run_profile": rec.get("profile"), "account": rec.get("account"), "started_at": rec.get("started_at"), "cold": run_cold(rec),
         })
     if include_unledgered:
@@ -1995,7 +2095,8 @@ def collect(since="today", include_unledgered=False):
 
     running = running_runs()
     busy = len(running)
-    signals_sweep(running)
+    recent = [k for k, r in done.items() if in_window(r, {}) >= now - 1800]
+    signals_sweep(running, wait=False, ended=recent)
     cdx_rows = {r.get("run_id"): r for r in running}
     sigs = {}
     for x in read_signals():
