@@ -1,10 +1,10 @@
 ## item_545_the_desk_closes_a_row_once_its_commits_are_on_main - The Desk closes a row once its commits are on main
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 90%
 > Confidence: 80%
-> Progress: 90%
+> Progress: 100%
 > Complexity: Medium
 > Theme: butler
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -30,8 +30,8 @@
 - AC2: A branch with one commit missing from main stays.
 
 # AC Traceability
-- AC1 -> this item. Proof: `test_on_main_after_a_fast_forward_by_hand`, `test_on_main_after_a_merge_commit_names_the_merge`, `test_on_main_by_equal_patch_with_worktree_and_branch_gone` (tests/test_crow_runs_unshipped.py), `TestRunOnMainCloses` (internal/work).
-- AC2 -> this item. Proof: `test_one_commit_missing_from_main_is_not_on_main`, `TestRunOnMainCloses`.
+- AC1 -> this item. Proof: `test_on_main_after_a_fast_forward_by_hand`, `test_on_main_after_a_merge_commit_names_the_merge`, `test_on_main_by_equal_patch_with_worktree_and_branch_gone` (tests/test_crow_runs_unshipped.py), `TestRunOnMainCloses` (internal/work). Live 2026-12-23: run 2cf64f48 (archeotech-shell), landed by hand at 08:47, reads "landed on main as b4d4732a" and its row is closed.
+- AC2 -> this item. Proof: `test_one_commit_missing_from_main_is_not_on_main`, `TestRunOnMainCloses`. Live 2026-12-23: the row of run d5c82d61 stayed open while its branch was off main, and closed once it landed as d3f92815.
 
 # Decision framing
 - Product framing: Not needed
@@ -62,4 +62,3 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-22T22:33:18.952752+00:00 | cdx | 3191508261d8445e926964fdc0e34ae0 | night-545 | succeeded |  |  |
-
