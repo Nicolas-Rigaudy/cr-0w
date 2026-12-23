@@ -1,0 +1,60 @@
+## item_554_a_landing_waits_out_a_briefly_dirty_main_checkout - A landing waits out a briefly dirty main checkout
+> From version: 1.0.0
+> Schema version: 1.0
+> Status: Ready
+> Understanding: 90%
+> Confidence: 80%
+> Progress: 0%
+> Complexity: Low
+> Theme: agents
+> Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+
+# AI Context
+- Summary: A landing stopped by uncommitted files in the main checkout tries again by itself for a short time before it asks the owner.
+- Keywords: land, main-dirty, run record, retry, land stage
+- Use when: changing what a landing does when the main checkout holds uncommitted files.
+- Skip when: conflicts, red checks and blocking reviews: they still ask at once.
+
+# Problem
+- 2026-12-23 22:05:33: the landing of item_475 stopped at main-dirty because its item file held an uncommitted run record. The record was committed at 22:05:43. The landing never tried again and asked the owner.
+
+# Scope
+- In:
+  - The main-dirty stop stays in the stage and is tried again at the next core ticks, for a bounded time.
+  - The row says that it waits, for which files, and until when.
+  - When the time is over it asks, with the files named, as today.
+  - Check whether the run record core or a run writes in the main checkout can avoid that file altogether, and do so if the change is small.
+- Out:
+  - Committing, stashing or undoing files in the main checkout.
+  - Retries for any other step.
+
+# Acceptance criteria
+- AC1: A landing that meets a dirty file which is clean again within the window lands with no tap and no second review.
+- AC2: Files still dirty after the window give the present ask, once.
+- AC3: Uncommitted files in the main checkout are never changed by the landing.
+- AC4: A conflict, a red check or a blocking review asks at once.
+- AC5: Keep on branch during the wait stops it. A core restart does not lose it.
+
+# Decisions
+- The window is a setting with a default of 15 minutes. Adjust it if the code suggests a better value, and say why.
+
+# Decision framing
+- Product framing: Not needed
+- Architecture framing: Not needed
+
+# Links
+- Product brief(s): (none yet)
+- Architecture decision(s): (none yet)
+- Related: item_529, item_550, item_552
+- Primary task(s): (none yet)
+
+# Priority
+- Priority: High
+- Rationale: the owner was asked for a problem that solved itself in ten seconds.
+
+# Notes
+- Written from the owner's request of 2026-12-23.
+
+# Executions
+| When | Runner | Run id | Title | State | PR | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
