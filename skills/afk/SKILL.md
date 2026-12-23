@@ -42,6 +42,13 @@ Show the owner the queue as a short table (job, account, expected result, stops 
 - append the start line to `log.md`;
 - orchestrate per `runbooks/afk-runs.md`, rebuilding the morning page after every finished run.
 
+Write each decision in the summary (`decisions[]`) to be answered from the Nest Inbox alone, without opening a report:
+- `q`: the full question. Each question of a project has its own wording. Keep the wording once written: core finds an answer by project and wording, and a reworded question comes back as open.
+- `context`: what happens today, why it matters and the measured facts, in Markdown. Lists and tables render. The Inbox does not show `rows`.
+- `options`: a `label` and a `note` each. The note says what changes if the owner picks it, and what it costs.
+- `recommend`: the label of the recommended option, word for word.
+- `doc` (optional): a fuller `.md` or `.pdf` file under `local/state/afk`, as `"doc": "505/proposed-list.md"`. It opens from the detail. The context still carries what the choice needs.
+
 Whenever you ask the owner to run steps (install, merge, relogin), put the exact copy-pasteable commands in that same message. Never point at "the line above" or a report.
 
 In every job prompt, a paused visual or UX choice must ship with its options rendered to PNG (same framing, one per option, under the run's shots dir) before the run ends. "Paused, not rendered" is a miss (themes run 2026-11-04 left 5 choices unrendered). Cost is not a reason to skip: a cheap render of 2 options beats a text-only question.

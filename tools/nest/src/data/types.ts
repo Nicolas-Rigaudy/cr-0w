@@ -89,7 +89,9 @@ export interface GateChoice { id: string; label: string; note?: string; preview?
 // multi and other come from a crow ask (item_349): pick several, answer with own words.
 export interface GateQuestion { id: string; text: string; blocking: boolean; choices?: GateChoice[]; default?: string; recommended?: string; multi?: boolean; other?: boolean; answer?: GateAnswer; state?: 'open' | 'answered' | 'dropped'
   // A crow ask's full title and context summary (item_469): the row text is clipped.
-  title?: string; summary?: string }
+  title?: string; summary?: string
+  // The recommendation text of an AFK decision (item_549).
+  recommend?: string }
 // The answer a crow ask got (core mission.AskAnswer, item_381): picks are choice ids.
 export interface GateAnswer { picks: string[]; notes?: string[]; other?: string; note?: string; at?: string; surface?: string; delivery?: string }
 // A card answer to a crow ask (core mission.AskCards): option numbers with notes.

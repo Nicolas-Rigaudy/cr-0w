@@ -280,7 +280,7 @@ function useInbox(raw: Snapshot, refresh: () => Promise<void>) {
   const answer = cardsOf(cards.v, opts.choices)
   // A doc on a row without options reads with paragraph and page comments (item_351, option A):
   // Approve, Ask for changes or Reject send them numbered, each with its quote.
-  const docs = q && !design && !cardMode && !planMode && opts.choices.length === 0 ? docsOf(q) : []
+  const docs = q && !isAfk(q) && !design && !cardMode && !planMode && opts.choices.length === 0 ? docsOf(q) : []
   // Screenshots on a question (item_463) are answered in words, not approved like a report.
   const shots = !!q && isAsk(q) && isAskFigures(q, opts.choices.length, loaded)
   const docMode = docs.length > 0 && !shots && answerable(a.item, a.mission)
@@ -652,7 +652,7 @@ function DocAnswer({ i }: { i: I }) {
 // A plan or doc ask with no options reads in the ask viewer shell (item_395, 393-A approval ask):
 // Report and Files tabs, the doc as the page, the note and the verbs on one bar. A mission question
 // the row cannot pick (no pick verb) stays out.
-const viewerOf = (i: I) => !!i.picked && i.picked.kind === 'ask' && !i.design && !i.cardMode && !i.planMode
+const viewerOf = (i: I) => !!i.picked && i.picked.kind === 'ask' && !isAfk(i.picked.item) && !i.design && !i.cardMode && !i.planMode
   && !(i.opts.choices.length && pickVerb(i.picked.item.verbs)) && docsOf(i.picked.item).length > 0
   // Screenshots on a question (item_463) are figures answered in words, not a report to approve.
   && !i.shots
@@ -769,8 +769,8 @@ function Reader({ i, back }: { i: I; back?: () => void }) {
   )
 }
 
-// The reader heading: a crow ask's full title, never the clipped row text (item_469).
-const headOf = (p: NonNullable<I['picked']>, l: Line, q?: GateQuestion) => (p.kind === 'ask' && isAsk(p.item) && q?.title) || l.title
+// The reader heading: the full title of a crow ask or AFK decision, never the clipped row text (item_469).
+const headOf = (p: NonNullable<I['picked']>, l: Line, q?: GateQuestion) => (p.kind === 'ask' && (isAsk(p.item) || isAfk(p.item)) && q?.title) || l.title
 
 // A crow ask's context, then its question (item_469): every ask reads the same way.
 export function AskContext({ q }: { q: GateQuestion }) {
@@ -779,6 +779,26 @@ export function AskContext({ q }: { q: GateQuestion }) {
     <div className="body">{q.summary}</div>
     <h3 className="sh">Question</h3>
     <div className="body">{q.text}</div>
+  </>
+}
+
+// An AFK decision (item_549): the heading asks the full question, then its context as Markdown.
+function AfkContext({ q }: { q?: GateQuestion }) {
+  return q?.summary ? <><h3 className="sh">Context</h3><div className="docv"><Markdown text={q.summary} /></div></> : null
+}
+
+// After the options: the recommendation when no option carries its tag, then the fuller
+// document, closed until asked for.
+function AfkMore({ r, q }: { r: InboxItem; q?: GateQuestion }) {
+  const [open, setOpen] = useState(false)
+  const d = docsOf(r)[0]
+  return <>
+    {q?.recommend && !q.recommended && <><h3 className="sh">Recommendation</h3><div className="body">{q.recommend}</div></>}
+    {d && <>
+      <h3 className="sh">Document</h3>
+      <div className="btnrow"><button type="button" className="btn" aria-expanded={open} onClick={() => setOpen((x) => !x)}>{open ? 'Close' : 'Open'} {d.name}</button></div>
+      {open && <DocView r={r} />}
+    </>}
   </>
 }
 
@@ -795,12 +815,12 @@ function Body({ i }: { i: I }) {
   if (i.design) return <><Stage key={r.id} r={r} d={i.design} on={i.chosen?.id ?? i.design.letters[0]} go={i.setChoice} /><div className="body">{r.ask}</div></>
   return (
     <>
-      {q?.summary ? <AskContext q={q} /> : <>
+      {isAfk(r) ? <AfkContext q={q} /> : q?.summary ? <AskContext q={q} /> : <>
         <h3 className="sh">Context</h3>
         <div className="body">{q && q.text !== r.ask ? `${r.ask}\n\n${q.text}` : r.ask}</div>
       </>}
       {i.planMode && <PlanQuestions i={i} />}
-      <DocView key={r.id} r={r} cm={i.docMode ? i.cm : undefined} />
+      {!isAfk(r) && <DocView key={r.id} r={r} cm={i.docMode ? i.cm : undefined} />}
       {i.shots && <Figures key={`f:${r.id}`} r={r} />}
       {i.cardMode && <Cards i={i} />}
       {!i.cardMode && choices.length > 0 && (
@@ -817,6 +837,7 @@ function Body({ i }: { i: I }) {
           </div>
         </>
       )}
+      {isAfk(r) && <AfkMore key={`d:${r.id}`} r={r} q={q} />}
     </>
   )
 }

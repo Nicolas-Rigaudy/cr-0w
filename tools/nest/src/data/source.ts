@@ -19,7 +19,7 @@ export interface DataSource {
   questions?(mission: string, version: number): Promise<GateQuestion[]>
   // The options of a crow ask row (item_348): choice ids are the option numbers.
   askQuestion?(ask: string): Promise<GateQuestion | undefined>
-  // The options of an AFK decision row (item_353), by row id; text is the decision context.
+  // The options of an AFK decision row (item_353), by row id; summary is the decision context.
   decisionQuestion?(decision: string): Promise<GateQuestion | undefined>
   // The URL of one mission artifact, an image to compare in a design review (item_211).
   artifact?(mission: string, path: string): string

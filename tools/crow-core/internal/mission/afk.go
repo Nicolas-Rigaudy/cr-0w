@@ -3,11 +3,12 @@ package mission
 // AFK decisions as inbox rows (item_353).
 //
 // An AFK run leaves the decisions it paused on in local/state/afk/summary-<date>.json
-// (projects[].decisions[{q, context, recommend, options[{label, note, images}]}]), the shape
-// bin/crow-afk-page shows. Each decision of the latest summary is an inbox row of type choice
+// (projects[].decisions[{q, context, recommend, doc, options[{label, note, images}]}]), the
+// shape bin/crow-afk-page shows. Each decision of the latest summary is an inbox row of type choice
 // (id afk:<date>:<project>:<n>). Answering or hiding one appends a line to
 // decisions-<date>.md, the file the afk skill reads; that line keeps the row closed after a
-// restart.
+// restart. The line is matched by project and question, not by <n>: <n> is the place in the
+// list and moves when the driver adds a decision above (item_549).
 
 import (
 	"encoding/json"
@@ -47,6 +48,7 @@ type AfkDecision struct {
 	Question  string      `json:"q"`
 	Context   string      `json:"context,omitempty"`
 	Recommend string      `json:"recommend,omitempty"`
+	Doc       string      `json:"doc,omitempty"` // fuller Markdown or PDF document, relative to the AFK dir (item_549)
 	Options   []AfkOption `json:"options"`
 	State     string      `json:"state"` // open, answered or hidden
 	Created   string      `json:"created"`
@@ -71,13 +73,14 @@ type afkProject struct {
 		Q         string      `json:"q"`
 		Context   string      `json:"context"`
 		Recommend string      `json:"recommend"`
+		Doc       string      `json:"doc"`
 		Options   []AfkOption `json:"options"`
 	} `json:"decisions"`
 }
 
 var (
 	afkSummaryRe = regexp.MustCompile(`^summary-(\d{4}-\d{2}-\d{2})\.json$`)
-	afkLineRe    = regexp.MustCompile(`^- (\S+) \[(afk:[^\]\s]+)\] (picked|hidden)(?: "((?:[^"\\]|\\.)*)")?`)
+	afkLineRe    = regexp.MustCompile(`^- (\S+) \[(afk:[^\]\s]+)\] (picked|hidden)(?: "((?:[^"\\]|\\.)*)")?(?:: (.*))?`)
 	afkSlugRe    = regexp.MustCompile(`[^a-z0-9.-]+`)
 )
 
@@ -154,12 +157,12 @@ func (env Env) AfkDecisions() ([]AfkDecision, error) {
 				continue
 			}
 			ad := AfkDecision{ID: AfkPrefix + date + ":" + afkSlug(pr.Name) + ":" + strconv.Itoa(i+1), Date: date,
-				Project: pr.Name, Question: d.Q, Context: d.Context, Recommend: d.Recommend,
+				Project: pr.Name, Question: d.Q, Context: d.Context, Recommend: d.Recommend, Doc: afkDoc(d.Doc),
 				Options: d.Options, State: "open", Created: created}
 			if ad.Options == nil {
 				ad.Options = []AfkOption{}
 			}
-			if l, ok := done[ad.ID]; ok {
+			if l, ok := afkLineOf(done, ad); ok {
 				ts := l.ts
 				ad.State, ad.Answered, ad.Pick = l.state, &ts, l.pick
 			}
@@ -205,18 +208,48 @@ func afkSlug(name string) string {
 	return s
 }
 
-type afkLine struct{ ts, state, pick string }
+// afkDoc is the doc of a decision as a path in the AFK dir, or "" when it is not a Markdown
+// or PDF file there. The repo path (local/state/afk/...) is accepted too.
+func afkDoc(p string) string {
+	p = filepath.Clean(strings.TrimPrefix(strings.TrimSpace(p), "local/state/afk/"))
+	switch strings.ToLower(filepath.Ext(p)) {
+	case ".md", ".markdown", ".pdf":
+		if filepath.IsLocal(p) {
+			return p
+		}
+	}
+	return ""
+}
 
-// afkDone reads the answer lines of decisions-<date>.md by row id.
-func (env Env) afkDone(date string) (map[string]afkLine, error) {
+// afkLine is one answer line; text is what follows the pick: the question, then its note.
+type afkLine struct{ id, ts, state, pick, text string }
+
+// afkLineOf is the last line that closes d: same project and same wording, whatever its
+// number. A line without a question counts for its own id.
+func afkLineOf(lines []afkLine, d AfkDecision) (afkLine, bool) {
+	project := d.ID[:strings.LastIndex(d.ID, ":")+1]
+	q := oneLine(d.Question)
+	for _, l := range slices.Backward(lines) {
+		if l.text == "" && l.id == d.ID {
+			return l, true
+		}
+		if l.id[:strings.LastIndex(l.id, ":")+1] == project && (l.text == q || strings.HasPrefix(l.text, q+" Note: ")) {
+			return l, true
+		}
+	}
+	return afkLine{}, false
+}
+
+// afkDone reads the answer lines of decisions-<date>.md, oldest first.
+func (env Env) afkDone(date string) ([]afkLine, error) {
 	b, err := os.ReadFile(env.afkDecisionsFile(date))
 	if errors.Is(err, os.ErrNotExist) {
-		return map[string]afkLine{}, nil
+		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	out := map[string]afkLine{}
+	var out []afkLine
 	for _, l := range strings.Split(string(b), "\n") {
 		m := afkLineRe.FindStringSubmatch(strings.TrimSpace(l))
 		if m == nil {
@@ -227,7 +260,7 @@ func (env Env) afkDone(date string) (map[string]afkLine, error) {
 			st = "hidden"
 		}
 		pick, _ := strconv.Unquote(`"` + m[4] + `"`)
-		out[m[2]] = afkLine{ts: m[1], state: st, pick: pick}
+		out = append(out, afkLine{id: m[2], ts: m[1], state: st, pick: pick, text: m[5]})
 	}
 	return out, nil
 }
@@ -240,6 +273,9 @@ func (d AfkDecision) Row() contract.InboxItem {
 		Created: d.Created, Answered: d.Answered}
 	if r := []rune(it.Ask); len(r) > askMax {
 		it.Ask = string(r[:askMax-1]) + "…"
+	}
+	if d.Doc != "" {
+		it.Artifacts = append(it.Artifacts, d.Doc)
 	}
 	return it
 }

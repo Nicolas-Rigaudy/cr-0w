@@ -277,9 +277,8 @@ export function apiSource(base = '/api', get: Fetch = (i, init) => fetch(i, init
     async decisionQuestion(d) {
       const res = await get(`${base}/decisions/${encodeURIComponent(d)}`, { cache: 'no-store' })
       if (!res.ok) return undefined
-      // The reader shows the row's question, then the text: the context of the decision.
-      const v = (await res.json()) as { question?: GateQuestion; decision?: { context?: string } }
-      return v.question && { ...v.question, text: v.decision?.context || v.question.text }
+      const v = (await res.json()) as { question?: GateQuestion; decision?: { context?: string; recommend?: string } }
+      return v.question && { ...v.question, title: v.question.text, summary: v.decision?.context, recommend: v.decision?.recommend }
     },
     artifact: (id, path) => `${base}/missions/${encodeURIComponent(id)}/artifacts/${path.split('/').map(encodeURIComponent).join('/')}`,
     docUrl: (item, path) => docUrl(base, item, path),

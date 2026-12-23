@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"crow-core/internal/mission"
 )
@@ -160,5 +161,111 @@ func TestAfkProjectsAsObject(t *testing.T) {
 	ds, err := env.AfkDecisions()
 	if err != nil || len(ds) != 1 || ds[0].ID != "afk:2026-11-26:nest-ui:1" || ds[0].Project != "Nest UI" {
 		t.Fatalf("%+v %v", ds, err)
+	}
+}
+
+// TestAfkAnswerFollowsTheQuestion (item_549 AC4): a decision added above shifts the numbers.
+// The answered question stays closed under its new number, the new one is open, and answering
+// it under the reused number closes only it.
+func TestAfkAnswerFollowsTheQuestion(t *testing.T) {
+	dir := t.TempDir()
+	env := mission.Env{AfkDir: dir, Now: time.Now}
+	write := func(qs ...string) {
+		t.Helper()
+		var ds []string
+		for _, q := range qs {
+			ds = append(ds, `{"q":"`+q+`","options":[{"label":"Yes"},{"label":"No"}]}`)
+		}
+		body := `{"projects":[{"name":"cr-0w","decisions":[` + strings.Join(ds, ",") + `]},{"name":"other","decisions":[{"q":"Which words?","options":[{"label":"x"}]}]}]}`
+		if err := os.WriteFile(filepath.Join(dir, "summary-2026-12-23.json"), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	states := func() string {
+		t.Helper()
+		ds, err := env.AfkDecisions()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, d := range ds {
+			out = append(out, d.State+"/"+d.Pick)
+		}
+		return strings.Join(out, " ")
+	}
+	write("Which words?", "Ship?")
+	if _, err := env.AnswerAfk("afk:2026-12-23:cr-0w:1", "1", "a note", "nest"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := env.HideAfk("afk:2026-12-23:cr-0w:2", "nest"); err != nil {
+		t.Fatal(err)
+	}
+	write("How many runs?", "Which words?", "Ship?")
+	if got := states(); got != "open/ answered/Yes hidden/ open/" {
+		t.Fatalf("after the shift: %s", got)
+	}
+	if _, err := env.AnswerAfk("afk:2026-12-23:cr-0w:1", "2", "", "nest"); err != nil {
+		t.Fatal(err)
+	}
+	if got := states(); got != "answered/No answered/Yes hidden/ open/" {
+		t.Fatalf("after the second answer: %s", got)
+	}
+	// A line without its question closes its own id only.
+	if err := os.WriteFile(filepath.Join(dir, "decisions-2026-12-23.md"), []byte("- 2026-12-22T18:00:00+01:00 [afk:2026-12-23:cr-0w:3] hidden\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := states(); got != "open/ open/ hidden/ open/" {
+		t.Fatalf("bare line: %s", got)
+	}
+}
+
+// TestAfkDoc (item_549 AC2): doc names a Markdown or PDF file of the AFK dir, served by
+// /api/doc; a path outside it is never listed nor served.
+func TestAfkDoc(t *testing.T) {
+	s, dir := afkServer(t)
+	if err := os.MkdirAll(filepath.Join(dir, "505"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "505", "list.md"), []byte("# The list"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(filepath.Dir(dir), "secret.md"), []byte("no"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(filepath.Dir(dir), "secret.md"), filepath.Join(dir, "link.md")); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		doc, listed string
+		code        int
+	}{
+		{"505/list.md", "505/list.md", 200},
+		{"local/state/afk/505/list.md", "505/list.md", 200},
+		{"505/gone.md", "505/gone.md", 404},
+		{"link.md", "link.md", 403},
+		{"../secret.md", "", 403},
+		{"505/../../secret.md", "", 403},
+		{"/etc/hosts.md", "", 403},
+		{"505/run.sh", "", 403},
+		{"", "", 0},
+	} {
+		body := `{"projects":[{"name":"p","decisions":[{"q":"Q?","doc":"` + c.doc + `","options":[{"label":"x"}]}]}]}`
+		if err := os.WriteFile(filepath.Join(dir, "summary-2026-12-03.json"), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		ds, err := s.o.Env.AfkDecisions()
+		if err != nil || len(ds) != 1 || ds[0].Doc != c.listed || strings.Join(ds[0].Row().Artifacts, ",") != c.listed {
+			t.Fatalf("%q: %+v %v", c.doc, ds, err)
+		}
+		if c.code == 0 {
+			continue
+		}
+		p := c.listed
+		if p == "" {
+			p = c.doc
+		}
+		if w := do(t, s, call{method: http.MethodGet, path: "/api/doc/" + ds[0].ID + "?path=" + p}); w.Code != c.code {
+			t.Fatalf("%q: %d %s, want %d", c.doc, w.Code, w.Body, c.code)
+		}
 	}
 }
