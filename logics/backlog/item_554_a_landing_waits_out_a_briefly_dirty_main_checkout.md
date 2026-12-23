@@ -23,9 +23,9 @@
   - The main-dirty stop stays in the stage and is tried again at the next core ticks, for a bounded time.
   - The row says that it waits, for which files, and until when.
   - When the time is over it asks, with the files named, as today.
-  - Check whether the run record core or a run writes in the main checkout can avoid that file altogether, and do so if the change is small.
+  - The run record that the dispatcher writes in an item file never leaves the main checkout dirty: it is committed by its writer at once, or kept out of that file.
 - Out:
-  - Committing, stashing or undoing files in the main checkout.
+  - A landing that commits, stashes or undoes files in the main checkout.
   - Retries for any other step.
 
 # Acceptance criteria
@@ -34,6 +34,7 @@
 - AC3: Uncommitted files in the main checkout are never changed by the landing.
 - AC4: A conflict, a red check or a blocking review asks at once.
 - AC5: The keep button of Desk (item_499) stops the wait. A core restart does not lose it.
+- AC6: After a run of an item starts and ends, `git status` of the main checkout shows no change made by its run record, and a commit made for it does not stop the next landing as unpushed work.
 
 # Decisions
 - The window is a setting with a default of 15 minutes. Adjust it if the code suggests a better value, and say why.
