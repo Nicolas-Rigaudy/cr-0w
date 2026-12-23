@@ -873,7 +873,7 @@ def requeue(rec, deadline):
         f = STATE / "dispatch" / f"resume-{rec['run_id'][:8]}.md"
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(RESUME_NOTE + Path(rec["prompt_file"]).read_text())
-        return base + ["--prompt-file", str(f), "--account", account,
+        return base + ["--prompt-file", str(f), "--account", account, *budget_args(rec),
                        *(["--power", rec["power"]] if rec.get("power") else []),
                        *(["--model", rec["model"]] if rec.get("model") else []),
                        *(["--permission", "review"] if rec.get("permission") == "review" else [])]
@@ -2341,6 +2341,11 @@ def keep_prompt(run_id, a):
     return str(f)
 
 
+def budget_args(rec):
+    """`--budget` of a ledger row: a run started again keeps the cap it had, its own or the one of its kind."""
+    return ["--budget", f"{rec['budget_usd']:g}"] if rec.get("budget_usd") else []
+
+
 def retry_args(rec, account=None, cwd=None, isolate=None, note=None):
     """`crow-runs dispatch` arguments that start rec's run again on its prompt, or (None, why).
     account replaces the run's own account; cwd its working tree; isolate=False drops --isolate.
@@ -2354,7 +2359,7 @@ def retry_args(rec, account=None, cwd=None, isolate=None, note=None):
         f.write_text(Path(note).read_text() + Path(src).read_text())
         src = str(f)
     args = ["dispatch", rec["project"], rec["label"], "--prompt-file", src, "--resumes", rec["run_id"],
-            *kind_args(rec), "--context", rec.get("context") or "day"]
+            *kind_args(rec), *budget_args(rec), "--context", rec.get("context") or "day"]
     for flag, key in (("--account", "account"), ("--model", "model"), ("--power", "power"), ("--logics", "logics_ref"),
                       ("--scope", "scope")):
         if (v := account if key == "account" and account else rec.get(key)):

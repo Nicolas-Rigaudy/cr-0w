@@ -202,6 +202,13 @@ def test_requeue_moves_to_a_use_account_with_resume_note(cr, monkeypatch, tmp_pa
     assert sleeps == []
 
 
+def test_a_requeued_fresh_run_keeps_its_budget(cr, monkeypatch, tmp_path):
+    rec, calls, _ = requeue_env(cr, monkeypatch, tmp_path, [row("main", 100), row("spare", 30)], accts=(USE, SPARE))
+    rec["budget_usd"] = 22.5
+    assert cr.requeue(rec, deadline=1e12) == "resumed on spare"
+    assert calls[0][calls[0].index("--budget") + 1] == "22.5"
+
+
 def test_requeue_waits_for_reset_then_continues_claude(cr, monkeypatch, tmp_path):
     rec, calls, _sleeps = requeue_env(cr, monkeypatch, tmp_path, [row("main", 100, reset_in_min=30), row("shared", 80)])
     monkeypatch.setattr(crow_lib, "provider_of", lambda acct: "claude")

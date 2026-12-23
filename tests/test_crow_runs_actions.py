@@ -339,6 +339,15 @@ def test_retry_args_rebuild_the_run(cr, tmp_path):
         assert args[i:i + 2] == pair
 
 
+def test_retry_args_keep_the_budget(cr, tmp_path):
+    p = tmp_path / "kept.md"
+    p.write_text("x")
+    rec = {"run_id": "abcd1234ef", "project": "hub", "label": "fix", "prompt_copy": str(p), "budget_usd": 22.5}
+    args, _ = cr.retry_args(rec)
+    assert args[args.index("--budget") + 1] == "22.5"
+    assert "--budget" not in cr.retry_args({**rec, "budget_usd": None})[0]
+
+
 def test_retry_args_take_a_picked_account(cr, tmp_path):
     p = tmp_path / "kept.md"
     p.write_text("x")
