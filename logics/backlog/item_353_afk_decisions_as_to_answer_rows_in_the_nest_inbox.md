@@ -55,6 +55,7 @@
 
 # Notes
 - Split from item_223 on 2026-12-03 (AC2). The return page layout of crow-afk-page stays the source of the decision shape.
+- Defect found 2026-12-23 (run now-inbox-question-detail, 56758a37): a decision id is its position in the summary list. A question inserted first took an already answered id, never showed as open, and shifted every later one. Order restored by hand. Lasting fix: a fixed id per question, or an answer tied to its wording.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
