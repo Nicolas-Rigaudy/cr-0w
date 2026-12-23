@@ -6,6 +6,7 @@ import pathlib
 
 import pytest
 from conftest import BIN
+from test_crow_runs_unshipped import commit, git, repo  # noqa: F401 (repo is a fixture)
 
 
 @pytest.fixture
@@ -517,6 +518,37 @@ def test_an_ended_run_logs_its_failure_class(cr, monkeypatch):
     cr.notify(["r1"], poll=0)
     data = json.loads(cr.EVENTS.read_text().splitlines()[-1])["data"]
     assert (data["class"], data["cause"], data["route"]) == ("blocked", "commit refused", "supervisor")
+
+
+@pytest.mark.parametrize("own", [False, True])
+def test_commits_of_other_sessions_on_main_do_not_hide_a_blocked_run(cr, monkeypatch, repo, tmp_path, own):  # noqa: F811
+    import subprocess
+    from datetime import UTC, datetime, timedelta
+    now, real, talk = datetime.now(UTC), subprocess.run, tmp_path / "sid1.jsonl"
+    rec = {"run_id": "r1", "project": "p", "label": "l", "cwd": str(repo), "branch": "main",
+           "start_sha": git(repo, "rev-parse", "HEAD"), "started_at": (now - timedelta(hours=1)).isoformat()}
+    commit(repo, "other-session")
+    command = "git log -3"
+    if own:
+        wt = tmp_path / "repo.wt-item-1"
+        git(repo, "worktree", "add", "-q", "-b", "item-1", str(wt))
+        commit(wt, "work")
+        command = f"cd {wt} && git commit -qm work"
+    talk.write_text(json.dumps({"cwd": str(repo), "message": {"content": [
+        {"type": "tool_use", "name": "Bash", "input": {"command": command}}]}}) + "\n")
+    cr.STATE.mkdir(parents=True, exist_ok=True)
+    cr.LEDGER.write_text(json.dumps(rec) + "\n")
+    cr.SIGNALS.write_text(json.dumps({"run_id": "r1", "index": 1, "level": "blocked", "text": "commit refused"}) + "\n")
+    row = {"run_id": "r1", "exit_code": 0, "conversation_id": "sid1", "ended_at": (now + timedelta(hours=1)).isoformat()}
+    monkeypatch.setattr(cr, "finished", lambda since, ttl=8: {"r1": row})
+    monkeypatch.setattr(cr, "running_runs", list)
+    monkeypatch.setattr(cr, "signals_sweep", lambda rows: None)
+    monkeypatch.setattr(cr.crow_lib, "find_transcripts", lambda sid, **k: [("a", str(talk))])
+    monkeypatch.setattr(cr.subprocess, "run", lambda cmd, *a, **k: None if cmd[0] == "notify-send" else real(cmd, *a, **k))
+    cr.notify(["r1"], poll=0)
+    data = json.loads(cr.EVENTS.read_text().splitlines()[-1])["data"]
+    assert data.get("class") == (None if own else "blocked")
+    assert data.get("branch") == ("item-1" if own else None)
 
 
 def test_a_launch_error_is_only_that_of_an_agent_that_never_started(cr, monkeypatch, tmp_path):
