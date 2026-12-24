@@ -163,6 +163,11 @@ func (s *Server) live(name string) (map[string]any, error) {
 		return nil, fmt.Errorf("%s: no such section: %w", name, errStale)
 	}
 	s.Refresh(name)
+	return s.body(e)
+}
+
+// body is the section's last good object, errStale when the last run failed.
+func (s *Server) body(e *ext) (map[string]any, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if !e.have || e.err != "" {
@@ -170,7 +175,7 @@ func (s *Server) live(name string) (map[string]any, error) {
 	}
 	m, _ := e.data.(map[string]any)
 	if m == nil {
-		return nil, fmt.Errorf("%s: not an object: %w", name, errStale)
+		return nil, fmt.Errorf("%s: not an object: %w", e.src.Name, errStale)
 	}
 	return m, nil
 }

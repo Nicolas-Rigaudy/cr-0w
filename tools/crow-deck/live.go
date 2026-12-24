@@ -21,9 +21,10 @@ type actionMsg struct{ text string }
 
 const tickEvery = 2 * time.Second
 
-// Refresh cadence in ticks: runs and sessions every tick, usage and accounts every 15
+// Refresh cadence in ticks: runs and sessions every 5 (10s), usage and accounts every 15
 // (30s), the registry and the forges every 30 (60s).
 const (
+	runsTicks     = 5 // crow-runs json costs ~5 CPU s (item_375)
 	usageTicks    = 15
 	registryTicks = 30
 )
@@ -61,7 +62,10 @@ func allSources() []string {
 
 // refreshCmds picks the sources due at this tick.
 func refreshCmds(tick int) []tea.Cmd {
-	cmds := []tea.Cmd{fetchCmd(srcRuns), fetchCmd(srcSessions)}
+	var cmds []tea.Cmd
+	if tick%runsTicks == 0 {
+		cmds = append(cmds, fetchCmd(srcRuns), fetchCmd(srcSessions))
+	}
 	if tick%usageTicks == 0 {
 		cmds = append(cmds, fetchCmd(srcUsage), fetchCmd(srcAccounts), fetchCmd(srcRelay))
 	}

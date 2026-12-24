@@ -96,7 +96,11 @@ func serve(env mission.Env, cfg config.Config, stdout io.Writer) error {
 			log.Printf("owner seen: %v", err)
 		}
 	}
-	srv := api.New(api.Options{
+	var srv *api.Server
+	if env.Followups != nil {
+		env.Followups, env.SettleFollowup = followups(cfg.Engine, func() bool { return srv != nil && !srv.Active() })
+	}
+	srv = api.New(api.Options{
 		Restart:    rs,
 		OwnerTouch: ownerTouch,
 		Butler:     bm,
@@ -107,6 +111,7 @@ func serve(env mission.Env, cfg config.Config, stdout io.Writer) error {
 		Sources:    append(sources(cfg), brickSources(cfg)...),
 		Costs:      scriptFetch(cfg.Engine, costAudit),
 		MaxRuns:    runSlots(cfg.Engine, time.Now),
+		OnBattery:  onBattery("/sys/class/power_supply", time.Now),
 		Push:       ps,
 		Modules:    mods,
 		Home:       cfg.Home,
@@ -245,15 +250,17 @@ func startTicker(ctx context.Context, srv *api.Server, env mission.Env, cfg conf
 	drain := newLaunchDrain(engine)
 	resume := newLimitResume(engine)
 	pilot := newAutopilotRun(home, engine, env, srv.DispatchSlots, log.Printf)
-	ld := landDeps(engine, srv.FinishedRuns, srv.RegistryProjects)
+	ld := landDeps(engine, srv.RecentRuns, srv.RegistryProjects)
 	ld.Stage = stageDeps(home, engine, env, srv.DispatchSlots)
 	lands := newLandRun(home, finishedItems(autopilot.NewStore(home), ld), log.Printf)
-	srv.SetLand(land.NewStore(home), ld) // Land on main from Desk (item_499)
+	tap := ld
+	tap.Finished = srv.FinishedRuns       // the owner's tap checks its run live
+	srv.SetLand(land.NewStore(home), tap) // Land on main from Desk (item_499)
 	lands.taps = srv.DrainTaps
 	planned := newQueueRun(home, engine, log.Printf)
 	asks := newAskCompactRun(cfg.AskCompact, srv.CompactAsks, log.Printf)
-	runAsks := &runAskRun{locked: srv.Locked, launch: launchAskRun(engine), record: recordAskAnswer(srv.RegistryProjects, srv.FinishedRuns),
-		runs: srv.FinishedRuns, logf: log.Printf}
+	runAsks := &runAskRun{locked: srv.Locked, launch: launchAskRun(engine), record: recordAskAnswer(srv.RegistryProjects, srv.RecentRuns),
+		runs: srv.RecentRuns, logf: log.Printf}
 	qlog := newQueueLogRun(cfg, srv.DispatchRows, autopilotDeps(home, engine, env, srv.DispatchSlots), note, log.Printf)
 	flow := &startFlow{steps: []func() <-chan struct{}{ // in this order, so a manual entry takes a free place before an auto one (item_525)
 		planned.kick, // due queue entries start (item_454)
@@ -262,7 +269,9 @@ func startTicker(ctx context.Context, srv *api.Server, env mission.Env, cfg conf
 		qlog.kick,    // each decision gets its log row, and a due report goes out (item_532)
 	}}
 	events := newKickWatch(home, env, srv.RegistryProjects, srv.AccountResets, onKick(flow.kick, lands.kick, func() { resume.kick() }, log.Printf))
+	gate := newTickGate(home, env, srv, cfg.AskCompact)
 	t := &ticker{
+		quiet:   gate.quiet,
 		env:     env,
 		runner:  crowRuns{bin: filepath.Join(engine, "bin", "crow-runs")},
 		maxRuns: runSlots(engine, time.Now),
@@ -277,10 +286,10 @@ func startTicker(ctx context.Context, srv *api.Server, env mission.Env, cfg conf
 			flow.kick()
 			runAsks.kick() // the question of an ended run becomes an ask, its answer a record or one fresh run (item_553)
 			asks.kick()    // long waits on an ask compact before the cache cools (item_470)
-			loops.kick()   // a session that summarises in a loop raises one notice (item_506)
 			watch.kick()   // a held session, a stalled run, a build without commits (item_531)
 		},
-		logf: log.Printf,
+		always: func() { loops.kick() }, // a session that summarises in a loop raises one notice (item_506)
+		logf:   log.Printf,
 	}
 	srv.SetKick(func() { go t.kick(ctx) })
 	log.Printf("tick every %s, first in %s", every, min(firstTickDelay, every))
@@ -371,12 +380,18 @@ func sources(cfg config.Config) []api.Source {
 	var out []api.Source
 	watch := scriptWatch(cfg.Home, os.Getenv)
 	for _, sc := range scripts {
-		out = append(out, api.Source{Name: sc.name, TTL: cfg.Serve.TTL[sc.name], Fetch: scriptFetch(cfg.Engine, sc), Watch: watch[sc.name]})
+		out = append(out, api.Source{Name: sc.name, TTL: cfg.Serve.TTL[sc.name], Fetch: scriptFetch(cfg.Engine, sc), Watch: watch[sc.name], Gap: watchGap[sc.name]})
 	}
 	return append(out,
 		api.Source{Name: "jobs", TTL: cfg.Serve.TTL["jobs"], Fetch: jobsFetch},
 		api.Source{Name: api.ReportsSection, TTL: cfg.Serve.TTL[api.ReportsSection], Fetch: reportsFetch(cfg)},
 	)
+}
+
+// watchGap spaces the runs that a busy watched file starts (item_375).
+var watchGap = map[string]time.Duration{
+	"dispatch": 10 * time.Second, "sessions": 10 * time.Second, "children": 10 * time.Second,
+	"projects": 10 * time.Second, api.PromptsSection: 5 * time.Second,
 }
 
 // scriptWatch lists the files whose change refreshes a script section at once while Nest
@@ -389,11 +404,14 @@ func scriptWatch(home string, getenv func(string) string) map[string][]string {
 	prompts := []string{filepath.Join(home, "local", "state", "prompts"), filepath.Join(getenv("HOME"), ".claude", "sessions")}
 	profiles, _ := filepath.Glob(filepath.Join(profs, "*", "claude-home", ".claude", "sessions"))
 	prompts = append(prompts, profiles...)
+	st := filepath.Join(home, "local", "state")
 	return map[string][]string{
 		api.PromptsSection: prompts,
-		"dispatch":         {ledger, agents},
-		"sessions":         {agents},
-		"children":         {ledger, agents},
+		"projects":         {filepath.Join(home, "local", "projects.yaml")},
+		"dispatch": {ledger, agents, land.NewStore(home).Log,
+			filepath.Join(st, "runs-stopped.json"), filepath.Join(st, "runs-dismissed.json")},
+		"sessions": {agents},
+		"children": {ledger, agents},
 	}
 }
 

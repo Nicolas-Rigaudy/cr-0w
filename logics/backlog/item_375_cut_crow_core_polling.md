@@ -1,14 +1,14 @@
 ## item_375_cut_crow_core_polling - Cut crow-core background polling
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 95%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
-> Indicators reviewed: 2026-12-18 10:20:00
+> Indicators reviewed: 2026-12-24 13:10:00
 
 # AI Context
 - Summary: crow-core refreshes ten deck sections by running bin/ scripts on short TTLs; each run starts a Python interpreter and costs 35-140% of a core for a moment, around the clock.
@@ -57,7 +57,35 @@
 # Notes
 - Owner picked fix G of the laptop perf report on 2026-12-04.
 - 2026-12-18 (req_089, Tool updates reports): cdx 0.31.0 adds `cdx serve` plus `cdx call` (about 2 ms per call instead of 82 ms per CLI start) and cached incremental conversation reads. crow-core and crow-runs polling can use them instead of a CLI start per tick.
+- 2026-12-24: built on branch `mission/item-375-autopilot`, not merged. The item closes once the branch is on main.
+
+## Before and after (2026-12-24)
+Method: `TestScriptStarts` runs core's real loops on a scratch home. Stub scripts take the wall time measured on the real ones. CPU is starts times the measured cost of each script. 75 s per case, cold start included.
+
+| Case | Before: starts/h | After: starts/h | Before: CPU s/h | After: CPU s/h |
+| --- | --- | --- | --- | --- |
+| Nest open, a run under way | 3,744 | 1,680 (-55%) | 3,941 | 2,786 (-29%) |
+| Idle, startup pass included | 696 | 360 | 1,603 | 727 |
+| Idle, the 5 min 5 s after the startup pass | not measured | 0 | not measured | 0 |
+
+- The idle "before" case had a running mission in its test data, the "after" case has none. The zero in the last row is the proof for AC1.
+- Live core before the change, no client seen, background runs active (480 s sample): 570 starts/h, 1,320 CPU s/h. The live core still runs the old code. Measure it again after landing with `tools/crow-core/scripts/script-starts.py <core pid> 480`.
+- Deck open was not measured. By its schedule it started `crow-runs json` and `crow-sessions list` every 2 s; it now starts them every 10 s.
+
+## What changed
+- A tick starts no script when no client read core in the last 2 min, no work is in progress and no watched state file moved (`tick_gate.go`).
+- The callers of one tick share one dispatch read. The phone pass reads prompts when their files move, and dispatch only when its files move, for a session it does not know or while a codex session is live.
+- TTLs: runs and sessions 20 s, sooner when a watched file moves. With the script time the data is about 24 s old at most by calculation. The other values are in `runbooks/core-service.md`. Periods of 60 s and more double on battery.
+
+## Limits and skipped parts
+- AC1 holds when nothing is going on. A session or run at work, a queued entry or a landing under way keeps the 2 min tick, so autopilot works while the owner is away.
+- A full pass still runs every 30 min as a safety net for a missed change. It starts scripts once.
+- With no client open, a new follow-up row can reach the phone up to 30 min late. It was 1 min.
+- `cdx runs --json` callers: `bin/crow-runs` (finished rows, 8 s cache, and `--running`), `bin/crow_children.py`, `crow-gather`, `crow-item-cost`, `crow-review-run`, `crow-afk-page`, `crow-night-page`. Core reaches it through `crow-runs json` and `crow-children json`.
+- Skipped: moving those callers to `cdx serve` and `cdx call`. It changes the scripts and needs a running cdx service.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-24T11:35:23.541867+00:00 | cdx | 832f9688a9284fb58739a0af3e8adcd0 | autopilot-item_375_cut_crow_core_polling | running |  |  |
+

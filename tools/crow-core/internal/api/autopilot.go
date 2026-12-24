@@ -54,7 +54,7 @@ func (s *Server) routeAutopilot(mux *http.ServeMux) {
 
 // DispatchSlots is the background slots in use and the cap, from the dispatch section.
 func (s *Server) DispatchSlots() (busy, max int, err error) {
-	m, err := s.live("dispatch")
+	m, err := s.recent("dispatch")
 	if err != nil {
 		return 0, 0, err
 	}

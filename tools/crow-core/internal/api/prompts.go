@@ -14,7 +14,11 @@ func (s *Server) withPrompts(sec Section) Section {
 	if e == nil {
 		return sec
 	}
-	ps := s.readExt(e)
+	return overlay(sec, s.readExt(e))
+}
+
+// overlay puts the prompts of ps on the dispatch rows of sec.
+func overlay(sec, ps Section) Section {
 	if ps.Stale {
 		return sec
 	}

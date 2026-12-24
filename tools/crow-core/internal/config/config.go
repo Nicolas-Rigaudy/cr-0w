@@ -81,24 +81,25 @@ var Efforts = []string{"low", "medium", "high", "xhigh", "max"}
 // DefaultAskCompact is 45 minutes and 60k tokens: inside a 1h cache, past a quick answer.
 var DefaultAskCompact = AskCompact{After: 45 * time.Minute, MinTokens: 60_000}
 
-// DefaultTTL is the starting refresh period of each external section, tuned against the
-// measured script time (crow-mrs json takes ~10 s, crow-usage ~3 s, the rest under 1 s).
+// DefaultTTL is the refresh period of each external section while a client reads it, tuned
+// against the measured script cost (item_375). Runs and sessions stay under 30 s old; a watched
+// file refreshes them sooner. Periods of a minute and more double on battery.
 var DefaultTTL = map[string]time.Duration{
-	"sessions":  5 * time.Second,
-	"dispatch":  10 * time.Second,
-	"prompts":   2 * time.Second, // crow-prompt json takes ~30 ms (item_332)
-	"accounts":  30 * time.Second,
-	"plan":      60 * time.Second,
+	"sessions":  20 * time.Second,
+	"dispatch":  20 * time.Second, // crow-runs json costs ~5 CPU s
+	"prompts":   20 * time.Second, // its files are watched (item_332)
+	"accounts":  120 * time.Second,
+	"plan":      300 * time.Second,
 	"jobs":      30 * time.Second,
-	"usage":     60 * time.Second,
-	"today":     60 * time.Second,
+	"usage":     300 * time.Second,
+	"today":     120 * time.Second,
 	"mrs":       120 * time.Second,
 	"checks":    300 * time.Second,
 	"projects":  300 * time.Second,
 	"portfolio": 300 * time.Second,
 	"ready":     300 * time.Second,
 	"reports":   60 * time.Second,
-	"children":  30 * time.Second,
+	"children":  60 * time.Second,
 }
 
 // DefaultListen is the loopback address of the service.

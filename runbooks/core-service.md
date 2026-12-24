@@ -116,11 +116,15 @@
 - Store sections: `inbox`, `missions`, `runs`.
 - Script sections, the deck's own `bin/` JSON: `sessions` (crow-sessions), `dispatch` (crow-runs), `usage` (crow-usage), `today` (crow-today), `mrs` (crow-mrs), `checks` (crow-checks), `projects` (crow-registry), `accounts` (crow-accounts), plus `jobs` (systemd timers).
 - A script section answers its last good body at once. Refresh runs in the background, one run per section, when the body is older than its TTL and someone read it in the last 2 min.
+- Watched files (`scriptWatch` in `serve_cmd.go`) refresh a section sooner while Nest is open, at most once per `watchGap` (dispatch, sessions and children 10s, prompts 5s).
+- Nothing going on, no script (`tick_gate.go`): with no client in the last 2 min, no work in progress and no moved state file, a tick only feeds the hub and checks for summary loops. A full pass still runs every 30 min. Inbox answers, landings, account resets and Logics changes start their pass at once.
+- The callers of one tick share a dispatch read up to 25s old while the ledger stands still. A tap on Land reads it live.
+- Count script starts: `scripts/script-starts.py <core pid> <seconds>` on the live core, `scripts/script-cost.py` for the cost of each script, `go test -run TestScriptStarts -v -starts 75s .` for idle and Nest open against stub scripts (all in `tools/crow-core`).
 - A failed run keeps the data, adds `stale: true` and `error`, and keeps the old `updated_at`. Before the first good run the body is `data: []` with `stale`.
 
 ## Config (`serve:` in the crow config)
 - `listen` (default `127.0.0.1:8787`), `socket`, `nest` (relative to the crow home), `owner_login`.
-- `ttl`: refresh period per script section, e.g. `ttl: {mrs: 300s}`. Defaults: sessions 5s, dispatch 10s, accounts/jobs 30s, usage/today 60s, mrs 120s, checks/projects 300s.
+- `ttl`: refresh period per script section, e.g. `ttl: {mrs: 300s}`. Defaults: sessions/dispatch/prompts 20s, jobs 30s, children/reports 60s, accounts/today/mrs 120s, plan/usage/checks/projects/portfolio/ready 300s. On battery, periods of 60s and more double.
 
 ## Nest against the live core
 - `cd tools/nest && VITE_NEST_SOURCE=api npm run dev`: the dev server proxies `/api` to the unix socket. Plain `npm run dev` and tests use fixtures; production builds always read the API.

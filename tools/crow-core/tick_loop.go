@@ -73,13 +73,30 @@ type ticker struct {
 	after   func(mission.TickReport)            // a pass that started or finished runs
 	observe func() error                        // after every pass: the ops state log; nil skips it
 	feed    func() error                        // after every pass: the hub event feed; nil skips it
+	quiet   func() bool                         // nothing to do: the pass starts no script; nil never skips
+	always  func()                              // after every pass, quiet ones too; nil skips it
 	settle  func()                              // after every pass: sections that follow run states (children); nil skips it
 	logf    func(string, ...any)
 }
 
 // pass runs one tick, then records the live lane states and feeds the hub session, also when
-// the tick was skipped.
+// the tick was skipped. A quiet pass feeds only.
 func (t *ticker) pass() {
+	if t.quiet == nil || !t.quiet() {
+		t.work()
+	}
+	if t.always != nil {
+		t.always()
+	}
+	if t.feed != nil {
+		if err := t.feed(); err != nil {
+			t.logf("hub feed: %v", err)
+		}
+	}
+}
+
+// work is the part of a pass that starts scripts.
+func (t *ticker) work() {
 	_, _ = t.once()
 	if t.settle != nil {
 		t.settle()
@@ -87,11 +104,6 @@ func (t *ticker) pass() {
 	if t.observe != nil {
 		if err := t.observe(); err != nil {
 			t.logf("ops state log: %v", err)
-		}
-	}
-	if t.feed != nil {
-		if err := t.feed(); err != nil {
-			t.logf("hub feed: %v", err)
 		}
 	}
 }

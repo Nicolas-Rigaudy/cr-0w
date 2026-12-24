@@ -21,6 +21,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"crow-core/contract"
@@ -85,6 +86,8 @@ type Options struct {
 	NestBuild []string
 	// MaxRuns is the tick's mission run cap, for the queue forecast (item_453); nil is 2.
 	MaxRuns func() int
+	// OnBattery says the machine runs on battery: slow sections refresh half as often. nil is no.
+	OnBattery func() bool
 }
 
 // Server answers the routes. It is safe for concurrent use.
@@ -112,6 +115,7 @@ type Server struct {
 	linked missionSessions // last session seen per mission (conversation.go)
 	forge  forgeCache      // forge part of the review screen per MR (review_cache.go)
 	hub    hub             // GET /api/stream clients and their watch loop (stream.go)
+	asked  atomic.Int64    // last client read of a script section, unix ns (item_375)
 	fresh  chan struct{}   // a source fetched a new body: the watch loop pulses at once
 }
 

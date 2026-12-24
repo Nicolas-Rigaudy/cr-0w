@@ -25,6 +25,7 @@ const promptTTL = 15 * time.Second
 // restart sends nothing for what was already waiting.
 type pushWatch struct {
 	seen   map[string]bool
+	looked map[string]bool // prompts of unknown sessions that had their dispatch read
 	seeded bool
 }
 
@@ -259,20 +260,70 @@ func (s *Server) pushEvents() ([]push.Event, bool) {
 				Ref: "mission:" + m.ID + ":" + m.State + ":" + strconv.Itoa(len(m.Runs)), URL: "/desk/m/" + url.PathEscape(m.ID)})
 		}
 	}
-	if e := s.ext["dispatch"]; e != nil {
-		e.mu.Lock()
-		stale := !e.running && s.o.Now().Sub(e.ran) >= promptTTL
-		e.mu.Unlock()
-		if stale {
-			s.Refresh("dispatch")
-		}
-	}
-	for _, a := range rows(s.current("dispatch"), "agents") {
+	for _, a := range s.promptRows() {
 		if ev, ok := promptEvent(a); ok {
 			out = append(out, ev)
 		}
 	}
 	return append(out, again...), err == nil && derr == nil
+}
+
+// promptRows are the live agents with their permission prompts. It starts a script only when a
+// watched file moved: crow-prompt (0.1 s) for a prompt, crow-runs (5 s) for a session it does not
+// know yet. Codex prompts come from crow-runs alone: a live codex session keeps the timed read.
+func (s *Server) promptRows() []map[string]any {
+	d, p := s.ext["dispatch"], s.ext[PromptsSection]
+	if d == nil {
+		return nil
+	}
+	due := func(e *ext, gap time.Duration, timed bool) bool {
+		e.mu.Lock()
+		defer e.mu.Unlock()
+		age := s.o.Now().Sub(e.ran)
+		return !e.running && age >= gap && (timed || !e.have || e.err != "" && age >= time.Minute || len(e.src.Watch) == 0 || e.moved())
+	}
+	agents := func() []map[string]any { return rows(s.current("dispatch"), "agents") }
+	codex := slices.ContainsFunc(agents(), func(a map[string]any) bool { return str(a, "provider") == "codex" })
+	if due(d, promptTTL, codex || p == nil) {
+		s.Refresh("dispatch")
+	}
+	if p == nil {
+		return agents()
+	}
+	if due(p, 0, false) {
+		s.Refresh(PromptsSection)
+	}
+	ps := s.extSection(p, false)
+	if s.unknownPrompt(ps, agents()) {
+		s.Refresh("dispatch")
+	}
+	sec := Section{Data: s.current("dispatch")}
+	m, _ := overlay(sec, ps).Data.(map[string]any)
+	return rows(m, "agents")
+}
+
+// unknownPrompt says ps holds a prompt of a session agents does not list. Each prompt counts once.
+func (s *Server) unknownPrompt(ps Section, agents []map[string]any) bool {
+	m, _ := ps.Data.(map[string]any)
+	prompts, _ := m["prompts"].(map[string]any)
+	found := false
+	for pid, x := range prompts {
+		id := pid + ":" + str(asMap(x), "id")
+		if s.push.looked[id] || slices.ContainsFunc(agents, func(a map[string]any) bool { return str(a, "pid") == pid }) {
+			continue
+		}
+		if s.push.looked == nil {
+			s.push.looked = map[string]bool{}
+		}
+		s.push.looked[id], found = true, true
+	}
+	return found
+}
+
+// asMap is x as an object, nil when it is none.
+func asMap(x any) map[string]any {
+	m, _ := x.(map[string]any)
+	return m
 }
 
 // inboxEvent is the notice of an open inbox row. Signals and FYI reports never notify.

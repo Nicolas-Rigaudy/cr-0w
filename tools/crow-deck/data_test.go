@@ -554,8 +554,11 @@ func TestHomeNoModelGroup(t *testing.T) {
 }
 
 func TestRefreshSchedule(t *testing.T) {
-	if n := len(refreshCmds(1)); n != 2 {
-		t.Errorf("tick 1: %d fetches, want runs and sessions", n)
+	if n := len(refreshCmds(1)); n != 0 {
+		t.Errorf("a tick between two refreshes gives %d commands, want 0", n)
+	}
+	if n := len(refreshCmds(runsTicks)); n != 2 {
+		t.Errorf("runs tick: %d fetches, want runs and sessions", n)
 	}
 	if n := len(refreshCmds(usageTicks)); n != 5 {
 		t.Errorf("usage tick: %d, want 5 (adds usage, accounts and relaunch status)", n)

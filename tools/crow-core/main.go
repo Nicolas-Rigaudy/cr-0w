@@ -150,7 +150,7 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 		SignalsDir: stateDir(cfg.Home),
 		ScratchDir: scratchDir(),
 	}
-	env.Followups, env.SettleFollowup = followups(cfg.Engine)
+	env.Followups, env.SettleFollowup = followups(cfg.Engine, nil)
 	env.NotesDir, _ = config.NotesDir(cfg)
 	switch cmd {
 	case "serve", "install", "status", "restart", "url":

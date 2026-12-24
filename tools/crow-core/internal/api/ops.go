@@ -109,7 +109,7 @@ func (s *Server) ObserveOps() error {
 	if s.opsLog == nil {
 		return nil
 	}
-	s.Refresh("dispatch")
+	_, _ = s.recent("dispatch") // a failed read leaves the last good rows
 	now := s.o.Now()
 	in, _, _, err := s.opsInput(now, []string{now.Format(time.DateOnly)}, false)
 	if err != nil {

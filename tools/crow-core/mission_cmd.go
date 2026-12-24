@@ -36,10 +36,13 @@ func stopRun(engine string) func(string) error {
 // followupTTL is how long the follow-up rows of crow-pending stay cached.
 const followupTTL = time.Minute
 
+// followupIdleTTL is the same with no client open: only the phone notices read them then.
+const followupIdleTTL = 30 * time.Minute
+
 // followups runs `crow-pending inbox` of the engine checkout (item_238), at most once per
 // followupTTL. The second function settles a row by its id (`crow-pending settle` ticks the
 // source line) and drops the cached rows.
-func followups(engine string) (func() ([]byte, error), func(string) error) {
+func followups(engine string, idle func() bool) (func() ([]byte, error), func(string) error) {
 	if engine == "" {
 		return nil, nil
 	}
@@ -53,7 +56,11 @@ func followups(engine string) (func() ([]byte, error), func(string) error) {
 	list := func() ([]byte, error) {
 		mu.Lock()
 		defer mu.Unlock()
-		if !at.IsZero() && time.Since(at) < followupTTL {
+		keep := followupTTL
+		if idle != nil && idle() {
+			keep = followupIdleTTL
+		}
+		if !at.IsZero() && time.Since(at) < keep {
 			return out, last
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)

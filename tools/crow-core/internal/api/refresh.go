@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"time"
 )
@@ -20,6 +21,9 @@ type Source struct {
 	// Watch lists files or directories whose change makes the section due at once while
 	// a stream client listens (item_378).
 	Watch []string
+	// Gap is the shortest time between two runs a moved Watch path starts. A session at work
+	// moves its files all the time (item_375).
+	Gap time.Duration
 }
 
 // ext holds one source's last good body and the state of its refresh.
@@ -39,11 +43,13 @@ type ext struct {
 	err     string // last run's error, empty when it succeeded
 	watched string // signature of the Watch paths at the last stream pass
 	dirty   bool   // a watched path moved: the next kick ignores TTL
+	sig     string // signature of the Watch paths when the last run started
 }
 
 // read marks the section requested, starts a refresh when one is due and returns the
 // last good body at once. It never waits for a script.
 func (s *Server) readExt(e *ext) Section {
+	s.asked.Store(s.o.Now().UnixNano())
 	sec := s.extSection(e, true)
 	if e.src.Name == "dispatch" {
 		return dedupeAgents(s.withPrompts(sec))
@@ -85,7 +91,11 @@ func (s *Server) kick(e *ext, now time.Time) {
 	if e.running || now.Sub(e.asked) >= IdleAfter {
 		return
 	}
-	if !e.dirty && !e.ran.IsZero() && now.Sub(e.ran) < e.src.TTL {
+	wait := s.ttl(e)
+	if e.dirty {
+		wait = min(wait, e.src.Gap)
+	}
+	if !e.ran.IsZero() && now.Sub(e.ran) < wait {
 		return
 	}
 	e.dirty = false
@@ -94,7 +104,67 @@ func (s *Server) kick(e *ext, now time.Time) {
 }
 
 // begin marks a refresh running. The caller holds e.mu.
-func (e *ext) begin() { e.running, e.done = true, make(chan struct{}) }
+func (e *ext) begin() {
+	e.running, e.done = true, make(chan struct{})
+	if len(e.src.Watch) > 0 {
+		e.sig = WatchSig(e.src.Watch)
+	}
+}
+
+// slowTTL is the shortest TTL that stretches on battery. Runs and sessions stay under it.
+const slowTTL = time.Minute
+
+// ttl is the refresh period now: twice as long on battery for the slow sections.
+func (s *Server) ttl(e *ext) time.Duration {
+	if e.src.TTL >= slowTTL && s.o.OnBattery != nil && s.o.OnBattery() {
+		return 2 * e.src.TTL
+	}
+	return e.src.TTL
+}
+
+// moved says a watched path changed since the last run started. The caller holds e.mu.
+func (e *ext) moved() bool { return len(e.src.Watch) > 0 && WatchSig(e.src.Watch) != e.sig }
+
+// RecentAge is how old a section core reads for itself may be. One tick then shares one run.
+const RecentAge = 25 * time.Second
+
+// recent is live for core's own passes: a good body younger than RecentAge serves while its
+// watched files stand still. An owner action checks its target with live.
+func (s *Server) recent(name string) (map[string]any, error) {
+	e := s.ext[name]
+	if e == nil {
+		return s.live(name)
+	}
+	e.mu.Lock()
+	fresh := e.have && e.err == "" && s.o.Now().Sub(e.ran) < RecentAge && !e.moved()
+	e.mu.Unlock()
+	if !fresh {
+		return s.live(name)
+	}
+	return s.body(e)
+}
+
+// Busy says the last dispatch read shows work in progress, or shows nothing usable.
+func (s *Server) Busy() bool {
+	e := s.ext["dispatch"]
+	if e == nil {
+		return true
+	}
+	m, err := s.body(e)
+	if err != nil {
+		return true
+	}
+	return slices.ContainsFunc(rows(m, "agents"), func(a map[string]any) bool {
+		st := str(a, "state")
+		return st != "idle" && st != "done"
+	})
+}
+
+// Active says a client read a section in the last IdleAfter. An open stream reads all the time.
+func (s *Server) Active() bool {
+	at := s.asked.Load()
+	return at != 0 && s.o.Now().Sub(time.Unix(0, at)) < IdleAfter
+}
 
 // run fetches once and stores the result. A failure keeps the last good body; its error goes to the
 // core log when it changes, never to the owner.

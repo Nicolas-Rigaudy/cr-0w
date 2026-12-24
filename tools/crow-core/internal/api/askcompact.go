@@ -15,7 +15,7 @@ var compactSendTimeout = 15 * time.Second
 // AskSessions reads the live sessions of the dispatch section (crow-runs agents[]) keyed by
 // cdx account and launcher pid, the way an ask records its session (item_470).
 func (s *Server) AskSessions() (func(mission.AskSession) (mission.SessionCache, bool), error) {
-	m, err := s.live("dispatch")
+	m, err := s.recent("dispatch")
 	if err != nil {
 		return nil, err
 	}

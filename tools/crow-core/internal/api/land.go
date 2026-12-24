@@ -18,16 +18,24 @@ import (
 )
 
 // FinishedRuns are the finished rows of the dispatch section, with their shipping block.
-func (s *Server) FinishedRuns() ([]land.Run, error) {
-	m, err := s.live("dispatch")
+func (s *Server) FinishedRuns() ([]land.Run, error) { return finishedRows(s.live("dispatch")) }
+
+// RecentRuns is FinishedRuns for the tick: it may be RecentAge old.
+func (s *Server) RecentRuns() ([]land.Run, error) { return finishedRows(s.recent("dispatch")) }
+
+func finishedRows(m map[string]any, err error) ([]land.Run, error) {
 	if err != nil {
 		return nil, err
 	}
 	return land.FinishedRows(m), nil
 }
 
-// DispatchRows is the live dispatch section: every session and run core knows (item_531).
-func (s *Server) DispatchRows() (map[string]any, error) { return s.live("dispatch") }
+// DispatchRows is the dispatch section for the tick: every session and run core knows (item_531).
+func (s *Server) DispatchRows() (map[string]any, error) { return s.recent("dispatch") }
+
+// registryKeep is how long the registry serves core's own reads: they use its paths and scopes only,
+// and the registry file is watched.
+const registryKeep = 30 * time.Minute
 
 // RegistryProjects are the registered projects with their path, scope and check commands.
 // Before the section's first good read it answers land.ErrLoading: an empty registry would
@@ -37,7 +45,17 @@ func (s *Server) RegistryProjects() ([]land.Project, error) {
 	if e == nil {
 		return nil, land.ErrLoading
 	}
-	sec := s.extSection(e, true)
+	e.mu.Lock()
+	keep := registryKeep
+	if !e.have || e.err != "" || e.moved() {
+		keep = e.src.Gap
+	}
+	if !e.running && (e.ran.IsZero() || s.o.Now().Sub(e.ran) >= keep) {
+		e.begin()
+		go s.run(e)
+	}
+	e.mu.Unlock()
+	sec := s.extSection(e, false)
 	m, loaded := sec.Data.(map[string]any)
 	if !loaded {
 		return nil, fmt.Errorf("%w (%s)", land.ErrLoading, sec.Error)
