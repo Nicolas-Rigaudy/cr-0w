@@ -2,8 +2,10 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { fixtureSource } from '../data/fixtures'
 import type { Dispatch } from '../data/live'
-import { moveMission, Queue } from './Ops'
-import { rescueConfirm } from './rescue'
+import { actionStore } from '../data/useAction'
+import type { Confirm } from '../ui/Sheet'
+import { moveMission, Queue, type OpsAct } from './Ops'
+import { cutId, moveId, rescueConfirm, startRescue } from './rescue'
 
 const NOW = new Date('2026-11-09T14:00:00Z')
 // The two held missions (item_439) head the fixture queue; the order checks follow the three others.
@@ -107,5 +109,33 @@ describe('rescue row and sheet (item_366)', () => {
     await c.run('spare')
     await c.run()
     expect(to).toEqual(['spare', 'main'])
+  })
+
+  it('moves while the refresh after the preview is still pending', async () => {
+    const store = actionStore<null>(() => new Promise<void>(() => {}))
+    const act: OpsAct = (id, _at, _busy, _say, call) => { if (!store.pending(id)) void store.run(id, call) }
+    const cut = { account: 'work', n: 1 }
+    const moved: unknown[] = [], said: string[] = []
+    let sheet: Confirm | undefined
+    startRescue(cut, {
+      act, say: (t) => { said.push(t) }, ask: (c) => { sheet = c },
+      preview: async () => ({ source: 'work', target: 'main', left: [], sessions: [{ id: 'a', cwd: '/src/infra', why: '', prompt: '', open: false }] }),
+      move: async (...a) => { moved.push(a); return { ok: true, message: 'moved 1 session' } as never },
+    })
+    await new Promise((r) => setTimeout(r))
+    expect(store.pending(cutId(cut))).toBe(true)
+    await sheet!.run()
+    await new Promise((r) => setTimeout(r))
+    expect(moved).toEqual([['work', 'main', ['a']]])
+    expect(said).toEqual(['moved 1 session'])
+  })
+
+  it('keeps the row busy during the move', () => {
+    const cut = { account: 'work', n: 1 }
+    const html = renderToStaticMarkup(<Queue queue={[]} qsum="" now={NOW} slots={{ busy: 0, max: 2 }} src={fixtureSource()} g
+      act={nop} busyAs={(id) => (id === moveId(cut) ? 'Moving…' : '')} said={null} onCancel={nop} onRoutine={nop} onEdit={nop} onSkip={nop}
+      cuts={[cut]} onRescue={nop} />)
+    expect(html).toMatch(/aria-label="Rescue work" disabled=""/)
+    expect(html).toContain('Moving…')
   })
 })

@@ -134,7 +134,7 @@ export function heroModel(missions: Mission[], inbox: InboxItem[], live: HeroLiv
   // Sessions parked on a usage limit that has not reset yet.
   const parked = new Set<string>()
   for (const r of live.parked) {
-    if (!r.limit || !r.resets_at || Date.parse(r.resets_at) <= now.getTime()) continue
+    if (!r.limit || !r.resets_at || r.resets_at * 1000 <= now.getTime()) continue
     const name = projectOfCwd(r.cwd, live.registry) ?? r.project
     parked.add(name); names.set(name, true)
   }

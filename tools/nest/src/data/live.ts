@@ -153,7 +153,8 @@ export interface Resumable {
   project: string
   branch?: string | null
   limit?: string | null
-  resets_at?: string | null
+  // Epoch seconds.
+  resets_at?: number | null
   last_prompt?: string | null
   // Last transcript event, RFC 3339.
   last_event?: string | null
@@ -373,7 +374,7 @@ export function cutsOf(sessions: SectionBody | undefined, dispatch: SectionBody 
   for (const r of resumableOf(sessions)) {
     const last = Date.parse(r.last_event ?? '')
     if (r.relaunched || !(last >= now.getTime() - RESCUE_H * 3600_000)) continue
-    add(r.account, r.conversation_id, Date.parse(r.resets_at ?? '') || 0)
+    add(r.account, r.conversation_id, (r.resets_at ?? 0) * 1000)
   }
   for (const a of dispatchOf(dispatch).agents)
     if (a.kind === 'session' && a.state === 'limit' && a.session_id) add(a.account, a.session_id, (a.reset_at ?? 0) * 1000)

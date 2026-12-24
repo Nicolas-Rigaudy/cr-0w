@@ -151,7 +151,7 @@ describe('feed refetch', () => {
 
 describe('rescue of the sessions a limit cut (item_366)', () => {
   const NOW = new Date('2026-11-09T14:00:00Z')
-  const row = (id: string, last: string, extra = {}) => ({ conversation_id: id, account: 'work', cwd: '/src/infra', project: 'infra', last_event: last, resets_at: '2026-11-09T16:00:00Z', ...extra })
+  const row = (id: string, last: string, extra = {}) => ({ conversation_id: id, account: 'work', cwd: '/src/infra', project: 'infra', last_event: last, resets_at: Date.parse('2026-11-09T16:00:00Z') / 1000, ...extra })
   const agent = (id: string, extra = {}) => ({ kind: 'session', pid: 1, account: 'work', project: 'infra', cwd: '/src/infra', state: 'limit', session_id: id, reset_at: Date.parse('2026-11-09T17:00:00Z') / 1000, ...extra })
 
   it('counts one session once, and leaves out old, moved and background ones', () => {
@@ -162,7 +162,7 @@ describe('rescue of the sessions a limit cut (item_366)', () => {
   })
 
   it('gives no reset time once it is past', () => {
-    expect(cutsOf({ data: { sessions: [row('a', '2026-11-09T13:00:00Z', { resets_at: '2026-11-09T13:30:00Z' })] } } as never, undefined, NOW)).toEqual([{ account: 'work', n: 1 }])
+    expect(cutsOf({ data: { sessions: [row('a', '2026-11-09T13:00:00Z', { resets_at: Date.parse('2026-11-09T13:30:00Z') / 1000 })] } } as never, undefined, NOW)).toEqual([{ account: 'work', n: 1 }])
   })
 
   it('previews on GET and moves exactly the listed sessions on POST', async () => {
@@ -172,6 +172,16 @@ describe('rescue of the sessions a limit cut (item_366)', () => {
     await a.rescue('work', 'main', ['a', 'b'])
     expect(seen.map((s) => [s.url, s.init.method ?? 'GET'])).toEqual([['/api/rescue/work', 'GET'], ['/api/rescue/work', 'POST']])
     expect(JSON.parse(seen[1].init.body as string)).toEqual({ to: 'main', sessions: ['a', 'b'] })
+  })
+
+  it('reads the reset time of crow-sessions as epoch seconds', () => {
+    const one = row('a', '2026-11-09T13:00:00Z', { resets_at: 1794240000 })
+    expect(cutsOf({ data: { sessions: [one] } } as never, undefined, NOW)).toEqual([{ account: 'work', n: 1, back: '2026-11-09T16:00:00.000Z' }])
+  })
+
+  it('gives the reason of a refused preview', async () => {
+    const { get } = recorder(() => new Response(JSON.stringify({ error: 'no allowed account is usable' }), { status: 502 }))
+    await expect(apiActions('/api', get).rescuePreview('work')).rejects.toMatchObject({ status: 502, message: 'no allowed account is usable' })
   })
 
   it('takes the moved session off the row, and refuses one it did not list', async () => {

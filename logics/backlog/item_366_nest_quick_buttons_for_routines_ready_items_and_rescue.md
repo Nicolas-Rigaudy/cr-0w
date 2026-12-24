@@ -61,6 +61,7 @@
 - Branch: `mission/item-366-autopilot`, not on main yet. The item stays open until it lands.
 - AC4, routines: run, pause and resume were already on main (item_190). The reply of Run now stays in the Ops queue status line.
 - AC4, rescue: `GET` and `POST /api/rescue/<account>` over `crow-relaunch rescue --json`. One row per account in the Ops queue, a sheet that names each session with an account pick, then the result in the status line. Checked on fixture data by `tools/nest/scripts/rescue-shots.mjs` (laptop and phone, gundam and cyber). On live data only the dry run was checked, with nothing to rescue at that time; no real session was moved.
+- Landing review 2026-12-24, three fixes: a refused preview shows its reason, Move has its own pending id, and the reset time is read as epoch seconds (also in the hero scene). Still open: core `work.go` reads `resets_at` as RFC 3339 only and leaves parked sessions out of the work feed on real data (already on main).
 - AC4, Ready items: main has Run now, which opens a session. The background-run start (queued through core) is built on the unmerged branch `mission/item-443-autopilot` and was not rebuilt here. AC4 is complete for this part once that branch is on main.
 - AC7: Nest already showed a paused routine as paused. A retry timer left from a failed run could still fire it after the pause: pause now stops those timers, and a paused routine schedules no retry (`tests/test_crow_routine.py`).
 - The look of the rescue row reuses the queue rows; the owner has not picked it.

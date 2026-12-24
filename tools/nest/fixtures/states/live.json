@@ -31,7 +31,7 @@
   },
   "sessions": {
     "sessions": [
-      { "conversation_id": "c0ffee00-0000-4000-8000-000000000001", "account": "work", "cwd": "/src/infra", "project": "infra", "branch": "main", "last_event": "2026-11-09T14:20:00+01:00", "limit": "five_hour", "resets_at": "2026-11-09T17:00:00+01:00", "last_prompt": "plan the backup job" }
+      { "conversation_id": "c0ffee00-0000-4000-8000-000000000001", "account": "work", "cwd": "/src/infra", "project": "infra", "branch": "main", "last_event": "2026-11-09T14:20:00+01:00", "limit": "five_hour", "resets_at": 1794240000, "last_prompt": "plan the backup job" }
     ]
   },
   "today": {

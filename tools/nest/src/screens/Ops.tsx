@@ -14,7 +14,7 @@ import { Sheet, type Confirm } from '../ui/Sheet'
 import { LAPTOP, useMedia } from '../ui/useMedia'
 import { useTheme } from '../ui/theme'
 import { OpsG } from './OpsGundam'
-import { cutId, CutRows, rescueConfirm } from './rescue'
+import { CutRows, startRescue } from './rescue'
 
 // Ops (item_190): everything the owner or crow worked on, by day or by week, what waits
 // to run, and the totals. Reads GET /api/state/ops; a lane opens its run report.
@@ -162,14 +162,8 @@ export function useOps(snap: Snapshot, refresh?: () => Promise<void>) {
 
   // Rescue (item_366): core names the sessions and the target first, the sheet shows them, then they move.
   const cuts = useMemo(() => cutsOf(snap.sections.sessions, snap.sections.dispatch, now), [snap.sections.sessions, snap.sections.dispatch, now])
-  const rescue = (c: Cut) => act(cutId(c), 'queue', 'Checking…', `Checking the sessions of ${c.account}…`, async () => {
-    const p = await src.actions.rescuePreview(c.account)
-    if (!p.sessions.length) { setSaid({ text: `Nothing to move on ${c.account}.`, at: 'queue' }); return }
-    setSheet(rescueConfirm(p, (to) => act(cutId(c), 'queue', 'Moving…', `Moving ${c.account} to ${to}…`, async () => {
-      const r = await src.actions.rescue(c.account, to, p.sessions.map((s) => s.id))
-      if (r.ok) setSaid({ text: r.message, at: 'queue' })
-      return r
-    })))
+  const rescue = (c: Cut) => startRescue(c, {
+    act, preview: src.actions.rescuePreview, move: src.actions.rescue, say: (text) => setSaid({ text, at: 'queue' }), ask: setSheet,
   })
 
   const [scale, setScale] = useState<Scale>('work')

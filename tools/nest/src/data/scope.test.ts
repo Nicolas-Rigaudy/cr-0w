@@ -51,9 +51,9 @@ function data(): ScopeIn {
       agent({ pid: 4, cwd: '/p/bare' }),
     ],
     parked: [
-      { conversation_id: 'c1', account: 'a', cwd: '/w/lambda', project: 'lambda', limit: 'five_hour', resets_at: '2026-11-13T12:00:00+01:00' },
-      { conversation_id: 'c2', account: 'a', cwd: '/q', project: 'site', limit: 'five_hour', resets_at: '2026-11-13T12:00:00+01:00' },
-      { conversation_id: 'c3', account: 'a', cwd: '/q', project: 'ghost', limit: 'five_hour', resets_at: '2026-11-13T12:00:00+01:00' },
+      { conversation_id: 'c1', account: 'a', cwd: '/w/lambda', project: 'lambda', limit: 'five_hour', resets_at: Date.parse('2026-11-13T12:00:00+01:00') / 1000 },
+      { conversation_id: 'c2', account: 'a', cwd: '/q', project: 'site', limit: 'five_hour', resets_at: Date.parse('2026-11-13T12:00:00+01:00') / 1000 },
+      { conversation_id: 'c3', account: 'a', cwd: '/q', project: 'ghost', limit: 'five_hour', resets_at: Date.parse('2026-11-13T12:00:00+01:00') / 1000 },
     ] as Resumable[],
   }
 }
@@ -125,7 +125,7 @@ describe('nest_scope and both (item_206)', () => {
     inbox: [ask({ id: 'ih', mission: 'gone', project: 'hub' }), ask({ id: 'it', mission: 'gone', project: 'tool' })],
     registry: both,
     agents: [agent({ pid: 1, cwd: '/p/hub.wt/x' }), agent({ pid: 2, cwd: '/w/tool' })],
-    parked: [{ conversation_id: 'c1', account: 'a', cwd: '/q', project: 'hub', limit: 'five_hour', resets_at: '2026-11-13T12:00:00+01:00' }] as Resumable[],
+    parked: [{ conversation_id: 'c1', account: 'a', cwd: '/q', project: 'hub', limit: 'five_hour', resets_at: Date.parse('2026-11-13T12:00:00+01:00') / 1000 }] as Resumable[],
   })
 
   it('shows a both project under all, work and perso', () => {

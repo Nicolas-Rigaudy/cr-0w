@@ -127,7 +127,7 @@ describe('hero planets from projects and live work (item_199)', () => {
   })
 
   it('parks a project whose session waits on a usage limit reset', () => {
-    const parked = [{ conversation_id: 'c', account: 'a', cwd: '/v/notes', project: 'vault', limit: 'five_hour', resets_at: '2026-11-13T12:00:00+01:00' }]
+    const parked = [{ conversation_id: 'c', account: 'a', cwd: '/v/notes', project: 'vault', limit: 'five_hour', resets_at: Date.parse('2026-11-13T12:00:00+01:00') / 1000 }]
     const m = heroModel([], [], { registry: reg, agents: [], parked }, now)
     expect(by(m).vault).toMatchObject({ state: 'sleeping' })
     expect(by(m).vault.quiet).toBeUndefined()

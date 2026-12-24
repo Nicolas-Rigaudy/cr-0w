@@ -128,6 +128,7 @@ export function apiActions(base = '/api', get: Fetch = (i, init) => fetch(i, ini
     resize: (pid, cols, rows) => post<unknown>(`/sessions/${pid}/resize`, { cols, rows }),
     async rescuePreview(account) {
       const res = await get(`${base}/rescue/${id(account)}`, { cache: 'no-store' })
+      if (!res.ok) throw await failure(res)
       return (await res.json()) as RescuePreview
     },
     rescue: (account, to, sessions) => post(`/rescue/${id(account)}`, { to, sessions }),
