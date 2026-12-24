@@ -7,6 +7,7 @@
 > Complexity: High
 > Theme: General
 > Reminder: Update status/understanding/confidence and linked backlog/task references when you edit this doc.
+> Indicators reviewed: 2026-12-24 10:45:23
 
 # AI Context
 - Summary: Make Nest change on screen as soon as the owner acts, push changes from core instead of 5 s full polls, cache forge reads, and fix the vanishing page and duplicate session bugs.
@@ -43,6 +44,7 @@ Owner 2026-12-07: "the whole web app feels slow and sluggish", "pages don't chan
 - Order: item A (actions) and item C (forge cache) first, they need nothing else. Item D (stability) next. Item B (events) last, with item_375.
 
 # Companion docs
+- Related request: `req_095_nest_shows_the_true_state_of_everything`, the state machines plan. It shares one execution order with the action states plan of this request.
 - Product brief(s): (none yet)
 - Architecture decision(s): (none yet)
 

@@ -8,7 +8,7 @@
 > Complexity: Medium
 > Theme: automation
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
-> Indicators reviewed: 2026-12-08 13:06:14
+> Indicators reviewed: 2026-12-24 10:45:20
 
 # AI Context
 - Summary: (unfilled: replace before this doc is used)
@@ -50,6 +50,9 @@
 # Priority
 - Priority: High
 - Rationale: Set by scaffold input or defaulted for grooming.
+
+# Notes
+- `item_566_phone_notifications_settle_with_their_item` closes notices when their item ends. New kinds of notice stay here.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |

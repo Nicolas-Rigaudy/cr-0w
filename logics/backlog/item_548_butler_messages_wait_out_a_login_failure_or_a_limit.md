@@ -8,6 +8,7 @@
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-24 10:45:22
 
 # AI Context
 - Summary: (unfilled: replace before this doc is used)
@@ -48,9 +49,9 @@
 - Rationale: Default until groomed.
 
 # Notes
+- `item_563_messages_and_chats_tell_the_truth` shows a held message as queued with its cause. Holding and sending stay here.
 - Generated locally by logics-manager.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-

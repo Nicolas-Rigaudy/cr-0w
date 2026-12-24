@@ -8,6 +8,7 @@
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
+> Indicators reviewed: 2026-12-24 10:45:20
 
 # AI Context
 - Summary: Chat messages and ask questions reach Nest seconds after the terminal, and an answered ask can show again. Push updates instead of polling, and hide an answered ask at once.
@@ -61,6 +62,7 @@
 - Rationale: The owner answers sessions from Nest every day. AC1 is a small fix and can go first.
 
 # Notes
+- `item_557_an_answered_question_stays_answered` fixes the return of an answered question in core. Check AC1 here again once it is on main.
 - 2026-12-01 AC1 built: one store for the page, so an answer given on Desk also hides it in Chat. A refused answer stays shown.
 - 2026-12-01 measured: the prompt lives in the `dispatch` section (`crow-runs json`, 1.9 to 2.2 s per run, core TTL 20 s in serve_cmd.go, 10 s in DefaultTTL). Core reads are stale-while-revalidate and Nest polls every 5 s, so a new ask can take 10 to 25 s. AC2 (1.5 s) needs a cheap prompt-only source (crow-prompt per live session, or a file watch) pushed over item_146 SSE; faster polling of `crow-runs json` cannot reach it.
 - Chat.tsx is not touched by the parallel MR session (Desk.tsx and deskPanes.ts are).

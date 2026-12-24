@@ -9,7 +9,7 @@
 > Complexity: Medium
 > Theme: nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
-> Indicators reviewed: 2026-12-22 10:10:50
+> Indicators reviewed: 2026-12-24 10:45:21
 
 # AI Context
 - Summary: Some Inbox text fields render very thin (owner screenshot 2026-12-18 11:03, "General note (optional)" field), and the answer pickers and comment boxes use different looks per ask kind. Make every answer field, picker and comment box one set of components with one style.
@@ -39,6 +39,7 @@
 - AC4: before/after screenshots of every ask kind in gundam-dark sit in `CR-0W/Research/inbox-fields/`.
 
 # Notes
+- The drafts of these fields come with `item_562_every_nest_text_box_uses_the_shared_drafts`. If this item lands first, the drafts go into its components. If not, this item takes over the draft keys.
 - Read local/owner-prefs.md and local/prefs/design.md first. Check the theme before any mockup (gundam-dark). Shots go to the vault from the first run.
 - Related: item_469 (Inbox ask presentation standard), item_193 (answer AskUserQuestion with option buttons), item_393 (ask viewer rethink), item_309 (Nest design system).
 - Request: (none, owner order from the butler on 2026-12-18)

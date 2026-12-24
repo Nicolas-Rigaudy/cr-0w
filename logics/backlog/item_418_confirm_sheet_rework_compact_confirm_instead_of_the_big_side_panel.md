@@ -9,7 +9,7 @@
 > Complexity: Medium
 > Theme: nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
-> Indicators reviewed: 2026-12-22 10:10:50
+> Indicators reviewed: 2026-12-24 10:45:21
 
 # AI Context
 - Summary: Replace the shared confirm sheet (src/ui/Sheet.tsx, item_170) with a compact confirm sized to its content, and decide which actions need a confirm at all.
@@ -58,6 +58,7 @@
 - Rationale: Daily friction on every launch and answer.
 
 # Notes
+- `item_565_open_things_follow_their_item` makes an open sheet follow its item. Whichever lands second adapts to the other.
 - Design choices go through mock boards first (Inbox ask), gundam dark.
 
 # Executions
