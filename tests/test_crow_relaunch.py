@@ -274,7 +274,7 @@ if sys.argv[1] != "handoff":
 home = os.environ["NEW_HOME"]
 os.makedirs(home + "/.claude/sessions", exist_ok=True)
 env = {**os.environ, "HOME": home, "CDX_SESSION_NAME": sys.argv[3], "CDX_AGENT_PID": str(os.getpid())}
-p = subprocess.Popen([sys.executable, os.environ["CLAUDE"]], env=env)
+p = subprocess.Popen([sys.executable, os.environ["FAKE_CLAUDE"]], env=env)
 with open(f"{home}/.claude/sessions/{p.pid}.json", "w") as fh:
     json.dump({"sessionId": "new-456", "status": "busy"}, fh)
 end = time.time() + 15
@@ -319,7 +319,7 @@ def test_a_relaunch_ends_the_source_and_the_child_keeps_its_id(hub, cdx, session
     hold = tmp_path / "hold"
     hold.touch()
     env = {**os.environ, **cdx[0], "PATH": f"{up}:{cdx[0]['PATH']}", "PLAIN_CDX": str(tmp_path / "fakebin" / "cdx"),
-           "NEW_HOME": str(tmp_path / "newhome"), "CLAUDE": fake_claude(tmp_path), "HOLD": str(hold),
+           "NEW_HOME": str(tmp_path / "newhome"), "FAKE_CLAUDE": fake_claude(tmp_path), "HOLD": str(hold),
            "CROW_RELAUNCH_POLL": "0.1", "CROW_HOME": str(hub[0]), "CDX_PROFILES": str(hub[1]), "CROW_CHILD_ID": "h-caller",
            "CROW_TERMINAL": "print"}
     p = subprocess.Popen([PYTHON, str(BIN / "crow-relaunch"), "_run", "abc-123", "main", "spare", session], env=env)
@@ -429,7 +429,7 @@ def main(argv, options):
     home = os.path.join(os.environ["NEW_HOME"], cid)
     os.makedirs(home + "/.claude/sessions", exist_ok=True)
     env = {**os.environ, "HOME": home, "CDX_SESSION_NAME": argv[2], "CDX_AGENT_PID": str(os.getpid())}
-    p = subprocess.Popen([sys.executable, os.environ["CLAUDE"]], env=env)
+    p = subprocess.Popen([sys.executable, os.environ["FAKE_CLAUDE"]], env=env)
     with open(f"{home}/.claude/sessions/{p.pid}.json", "w") as fh:
         json.dump({"sessionId": "new-" + cid, "status": "busy"}, fh)
     return p.wait()
@@ -453,7 +453,7 @@ def headless(hub, cdx, tmp_path):
     for cid in (C1, C2):
         transcript(hub, "main", cid, [user("ship it"), {**LIMIT, "timestamp": now}], cwd=str(ws))
     env = {**cdx[0], "PATH": f"{up}:{cdx[0]['PATH']}", "PYTHONPATH": str(up), "PLAIN_CDX": str(tmp_path / "fakebin" / "cdx"),
-           "NEW_HOME": str(tmp_path / "newhome"), "CLAUDE": fake_claude(tmp_path), "TMUX_TMPDIR": str(tmp_path),
+           "NEW_HOME": str(tmp_path / "newhome"), "FAKE_CLAUDE": fake_claude(tmp_path), "TMUX_TMPDIR": str(tmp_path),
            "CROW_TERMINAL": "headless", "CROW_TERM_SETTLE": "0.2", "CROW_RELAUNCH_POLL": "0.1", "CROW_RELAUNCH_START_WAIT": "15"}
 
     def rescue(*args, **extra):
