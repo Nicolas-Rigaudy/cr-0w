@@ -211,6 +211,17 @@ def left(name, branch, home=None):
     return max(0, MAX_REPAIRS - len(repairs(name, branch, home)))
 
 
+def last_row(log_, name, branch):
+    """The row that says where a branch or run chain stands, or {}."""
+    return next((r for r in reversed(log_) if (r.get("project"), r.get("branch")) == (name, branch)
+                 and (r["kind"] in ("wake", "repair", "land", "landed", "park") or not_started(r))), {})
+
+
+def not_started(row):
+    """A repair that was logged and then refused at its start."""
+    return row.get("kind") == "repair-end" and row.get("status") == "not started"
+
+
 def oneline(text, limit=300):
     s = " ".join((text or "").split())
     return s if len(s) <= limit else s[: limit - 1].rstrip() + "…"
@@ -218,15 +229,17 @@ def oneline(text, limit=300):
 
 def failed(name, branch, cause, key, how, home=None, now=None):
     """A branch or run chain that needs more than its normal repair. Returns "wake" when the butler gets it, "park"
-    when its repairs are spent, None when away mode does not cover it. The same key counts once."""
+    when its repairs are spent, None when away mode does not cover it. The same key counts once, except a wake
+    whose last repair never started: it is parked once no repair is left."""
     m = active(home, now)
     if not covers(name, home, now):
         return None
     name = project(name, home)["name"]
-    old = next((r["kind"] for r in rows(home, m["id"]) if r.get("key") == key and r["kind"] in ("wake", "park")), None)
-    if old:
-        return old
+    mine = rows(home, m["id"])
+    old = next((r["kind"] for r in reversed(mine) if r.get("key") == key and r["kind"] in ("wake", "park")), None)
     n = left(name, branch, home)
+    if old and (old == "park" or n or not not_started(last_row(mine, name, branch))):
+        return old
     what = {"project": name, "branch": branch, "cause": oneline(cause), "key": key}
     if not n:
         log("park", home, now, m, **what)
@@ -386,11 +399,8 @@ def _section(title, lines):
 def report(m, home=None):
     """What was done, landed and parked in one period, in a few lines."""
     log_ = rows(home, m.get("id"))
-    last = {}  # where each branch stands
-    for r in log_:
-        if r["kind"] in ("wake", "repair", "land", "landed", "park"):
-            last[(r.get("project"), r.get("branch"))] = r
-    cause = {(r.get("project"), r.get("branch")): r["cause"] for r in log_ if r["kind"] in ("wake", "park")}
+    last = {k: r for k in dict.fromkeys((r.get("project"), r.get("branch")) for r in log_) if (r := last_row(log_, *k))}
+    cause = {k: ("the repair did not start: " if not_started(r) else "") + (r.get("cause") or "") for k, r in last.items()}
 
     def named(k, why=False):
         return f"{k[1]} of {k[0]}" + (f": {oneline(cause.get(k, ''), 160)}" if why else "")
@@ -402,7 +412,7 @@ def report(m, home=None):
     out += _section("Landed", [named(k) for k in of("landed")])
     out += _section("Parked for you", [named(k, True) for k in of("park")])
     out += _section("Repair under way", [named(k) for k in of("repair", "land")])
-    out += _section("Failed, no repair started", [named(k, True) for k in of("wake")])
+    out += _section("Failed, no repair started", [named(k, True) for k in of("wake", "repair-end")])
     out += _section("Done", [oneline(x, 120) for x in done])
     if len(out) == 1:
         out.append("Nothing was done, landed or parked.")

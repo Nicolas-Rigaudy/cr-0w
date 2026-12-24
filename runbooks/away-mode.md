@@ -59,7 +59,8 @@ Write one plain command: a `$`, a backtick, a line break or a redirection makes 
    - a branch: `crow-supervise repair-branch --project <project> --branch <branch> --text '...'`. The run works in
      the branch's own worktree. When it is done, core sends the branch back to the land stage.
 4. Two away repairs per branch at most, over all periods. The next failure parks it. A run also gets its usual
-   Inbox ask.
+   Inbox ask. A repair refused at its start counts too: the butler may try again while one is left. A run whose
+   last repair is refused is parked at once.
 5. The autopilot never starts an item twice, so it moves on to other items by itself.
 
 A repair cut by a usage limit is resumed as usual and does not count as a failure.
@@ -70,7 +71,8 @@ It ends at its end time, at `crow away off` or at the owner's next message to th
 that message core ends the mode before the butler reads it. The report shows right after the message, before the
 reply. A period that ran out of time still gives its report there.
 
-The report lists what landed, what is parked and why, repairs under way, failures with no repair, and the other
+The report lists what landed, what is parked and why, repairs under way, failures with no repair (or one
+that did not start), and the other
 actions. `crow away report` shows the last one again.
 
 ## Log and state

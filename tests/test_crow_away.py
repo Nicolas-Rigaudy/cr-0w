@@ -250,6 +250,15 @@ def test_the_end_reports_what_was_done_landed_and_parked(away):
     assert (kinds[0], kinds[-1]) == ("on", "off")
 
 
+def test_the_report_shows_a_branch_repair_that_did_not_start(away, tmp_path):
+    ca.outcome({**OUT, "state": "needs"}, away)
+    r = Runner(f"worktree {tmp_path}/w\nbranch refs/heads/fix-a\n", rc=1)
+    assert ca.repair_branch("demo", "fix-a", "t", away, r)[0] == 1
+    _, text = ca.end("owner message", away)
+    assert "under way" not in text
+    assert "Failed, no repair started (1):\n- fix-a of demo: the repair did not start: no slot" in text
+
+
 def test_an_expired_period_still_gives_its_report(home):
     ca.turn_on(["demo"], 1, "terminal", home, now=NOW - timedelta(hours=5))
     assert ca.active(home) is None
@@ -391,10 +400,13 @@ def test_a_turn_a_background_command_opened_is_not_the_owners(ids):
 # -- a run's second failure (crow_supervise) -------------------------------------------------------
 
 class Retry(Runner):
+    ok = post_ok = True
+
     def __call__(self, cmd, **kw):
         self.calls.append(cmd)
-        out = json.dumps({"ok": True, "message": "retried"}) if "retry" in cmd else "ask-1\n" if "post" in cmd else "{}"
-        return SimpleNamespace(returncode=0, stdout=out, stderr="")
+        said = {"ok": self.ok, "message": "retried" if self.ok else "checkout busy"}
+        out = json.dumps(said) if "retry" in cmd else "ask-1\n" if "post" in cmd else "{}"
+        return SimpleNamespace(returncode=int("post" in cmd and not self.post_ok), stdout=out, stderr="")
 
     def of(self, word):
         return [c for c in self.calls if word in c]
@@ -427,6 +439,41 @@ def test_a_second_failure_wakes_the_butler_who_repairs_twice_then_it_is_parked(a
     assert [x["cause"] for x in ca.rows(away) if x["kind"] == "park"]
     monkeypatch.setenv("CROW_BUTLER_TURN", "x")
     assert repair("run-4")[0] == cs.CAPPED_EXIT
+
+
+def test_a_refused_run_repair_can_be_tried_again_then_is_parked(away, monkeypatch):
+    r, st = Retry(), away / "local" / "state"
+    red(away, "run-1", r)
+    cs.repair_run("run-1", "a", state=st, home=away, run=r)
+    red(away, "run-2", r, resumes="run-1")
+    monkeypatch.setenv("CROW_BUTLER_TURN", "x")
+    r.ok = False
+    rc, out = cs.repair_run("run-2", "b", state=st, home=away, run=r)
+    assert rc == 1 and "checkout busy" in out["error"] and r.of("post") == []
+    text = ca.report(ca.active(away), away)
+    assert "under way" not in text
+    assert "Failed, no repair started (1):\n- fix-r of demo: the repair did not start: checkout busy" in text
+    r.post_ok = False  # an ask that could not be posted is posted by the next call
+    assert cs.repair_run("run-2", "c", state=st, home=away, run=r)[0] == 1
+    r.post_ok = True
+    assert cs.repair_run("run-2", "d", state=st, home=away, run=r)[0] == cs.CAPPED_EXIT
+    assert len(r.of("retry")) == 3 and len(r.of("post")) == 2
+    assert [x["kind"] for x in ca.rows(away)][-1] == "park"
+    assert "checkout busy" in ca.report(ca.active(away), away).split("Parked for you (1):")[1]
+
+
+def test_a_refused_run_repair_starts_on_the_next_try(away, monkeypatch):
+    r, st = Retry(), away / "local" / "state"
+    red(away, "run-1", r)
+    cs.repair_run("run-1", "a", state=st, home=away, run=r)
+    red(away, "run-2", r, resumes="run-1")
+    monkeypatch.setenv("CROW_BUTLER_TURN", "x")
+    r.ok = False
+    assert cs.repair_run("run-2", "b", state=st, home=away, run=r)[0] == 1
+    r.ok = True
+    rc, out = cs.repair_run("run-2", "c", state=st, home=away, run=r)
+    assert rc == 0 and out["retry"] == "retried"
+    assert "Repair under way (1):\n- fix-r of demo" in ca.report(ca.active(away), away)
 
 
 def test_only_the_butler_with_new_instructions_gets_past_the_cap(away, monkeypatch):

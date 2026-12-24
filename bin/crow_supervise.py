@@ -542,9 +542,16 @@ def repair_run(run_id, text="", state=None, home=None, run=subprocess.run):
     if not extra:
         return _repair(rec, cause, note, "repaired once with the cause in the prompt", state, run)
     # Logged first: a start that gives no answer still counts, so the cap holds.
-    crow_away.log("repair", home, project=crow_away.project(rec["project"], home)["name"], branch=extra, run=rid,
-                  text=crow_away.oneline(text))
-    return _repair(rec, cause, note, "repaired again by the butler in away mode", state, run)
+    name, period = crow_away.project(rec["project"], home)["name"], crow_away.active(home)
+    crow_away.log("repair", home, period=period, project=name, branch=extra, run=rid, text=crow_away.oneline(text))
+    rc, res = _repair(rec, cause, note, "repaired again by the butler in away mode", state, run)
+    if rc == 0 or any(f.get("child") == rid for f in fixes(state)):  # a retry with no answer may have started
+        return rc, res
+    err = crow_away.oneline(res["error"])
+    crow_away.log("repair-end", home, period=period, project=name, branch=extra, run=rid, status="not started", cause=err)
+    if crow_away.left(name, extra, home):
+        return rc, res
+    return second_failure(rec, f"{cause}; its last repair did not start: {err}", runs, state, run, home) or (rc, res)
 
 
 def _repair(rec, cause, note, action, state, run):
@@ -557,15 +564,16 @@ def _repair(rec, cause, note, action, state, run):
 
 def away_repair(rec, runs, text, state=None, home=None):
     """The branch key when the butler may repair this chain once more: away mode covers the project, the run woke
-    the butler, new instructions are given, no repair of this run was started and the cap is not reached. Else ""."""
+    the butler, new instructions are given, no repair of this run was started (a refused start is none) and the cap
+    is not reached. Else ""."""
     name, key = rec.get("project") or "", away_key(rec, runs)
     if not (os.environ.get("CROW_BUTLER_TURN") and text.strip() and crow_away.covers(name, home)):
         return ""
     name, rid = crow_away.project(name, home)["name"], rec["run_id"]
     mine = crow_away.rows(home, crow_away.active(home)["id"])
-    last = next((r for r in reversed(mine) if (r.get("project"), r.get("branch")) == (name, key)
-                 and r["kind"] in ("wake", "park", "repair")), {})
-    woke = last.get("kind") == "wake" and last.get("key") == f"run:{rid}"
+    last = crow_away.last_row(mine, name, key)
+    woke = (last.get("kind") == "wake" and last.get("key") == f"run:{rid}"
+            or crow_away.not_started(last) and last.get("run") == rid)
     return key if woke and crow_away.left(name, key, home) and not any(f.get("child") == rid for f in fixes(state)) else ""
 
 
