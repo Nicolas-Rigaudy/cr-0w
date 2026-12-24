@@ -79,6 +79,7 @@ scripts:
   - crow-threads
   - crow_threads.py
   - crow_term.py
+  - crow_proc.py
   - crow-update
   - crow-usage
   - crow-item-cost

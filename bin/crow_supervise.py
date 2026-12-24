@@ -30,6 +30,7 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import crow_children as cc
 import crow_lib
+import crow_proc
 
 LABEL = "supervisor"
 CAP_FIXES = 2
@@ -717,7 +718,7 @@ def done(child_id, state=None, home=None, run=subprocess.run, threads=None, proc
                 pid = cc.find_launch(child_id, proc, e.get("retired_pids") or ())  # as _refresh_session finds a launch not seen yet
                 if pid:
                     e["launch_pid"] = pid
-            if e.get("kind") == "session" and pid and os.path.isdir(os.path.join(proc, str(pid))):
+            if e.get("kind") == "session" and crow_proc.exists(pid, proc):
                 cc._set(e, "idle", f"filed in Open Threads, idle at its prompt ({now_iso()})")
             else:
                 cc._set(e, "done", f"filed in Open Threads ({now_iso()})", live=False)
@@ -763,7 +764,7 @@ def tick(state=None, home=None, run=subprocess.run, now=None, proc="/proc", open
         if mst and mst["branch"] in MAIN and mst["dirty"]:
             note = " Main has uncommitted changes: move them to a branch before anything else."
         pid = entry.get("launch_pid")
-        if pid and os.path.isdir(os.path.join(proc, str(pid))):
+        if crow_proc.exists(pid, proc):
             ok, _ = send(entry, "Your usage window reset: continue the task." + note, run, state)
             rc = 0 if ok else 1
         elif entry.get("conversation_id") and cwd:
@@ -776,7 +777,7 @@ def tick(state=None, home=None, run=subprocess.run, now=None, proc="/proc", open
                 e = doc["children"].get(entry["id"])
                 if e:
                     e.pop("reset_at", None)
-                    if not (pid and os.path.isdir(os.path.join(proc, str(pid)))):
+                    if not crow_proc.exists(pid, proc):
                         e.pop("launch_pid", None)
                     cc._set(e, "working", f"resumed after the limit reset ({now_iso()})")
     try:

@@ -274,7 +274,7 @@ if sys.argv[1] != "handoff":
 home = os.environ["NEW_HOME"]
 os.makedirs(home + "/.claude/sessions", exist_ok=True)
 env = {**os.environ, "HOME": home, "CDX_SESSION_NAME": sys.argv[3], "CDX_AGENT_PID": str(os.getpid())}
-p = subprocess.Popen(["claude", "60"], executable=os.environ["SLEEP"], env=env)
+p = subprocess.Popen([sys.executable, os.environ["CLAUDE"]], env=env)
 with open(f"{home}/.claude/sessions/{p.pid}.json", "w") as fh:
     json.dump({"sessionId": "new-456", "status": "busy"}, fh)
 end = time.time() + 15
@@ -284,13 +284,20 @@ p.kill()
 """
 
 
+def fake_claude(folder):
+    """A script named claude that sleeps. Not /bin/sleep: macOS can hide the environment of its own binaries."""
+    path = folder / "claude"
+    path.write_text("import time\ntime.sleep(60)\n")
+    return str(path)
+
+
 @pytest.fixture
 def source_pane(tmp_path):
     """A live process that looks like the limit-cut source session of abc-123 on main."""
     home = tmp_path / "srchome"
     (home / ".claude/sessions").mkdir(parents=True)
     launcher = subprocess.Popen(["sleep", "60"])
-    p = subprocess.Popen(["claude", "60"], executable=shutil.which("sleep"),
+    p = subprocess.Popen([PYTHON, fake_claude(tmp_path)],
                          env={"HOME": str(home), "CDX_SESSION_NAME": "main", "CDX_AGENT_PID": str(launcher.pid)})
     (home / ".claude/sessions" / f"{p.pid}.json").write_text(json.dumps({"sessionId": "abc-123", "status": "idle"}))
     yield p, launcher.pid
@@ -312,7 +319,7 @@ def test_a_relaunch_ends_the_source_and_the_child_keeps_its_id(hub, cdx, session
     hold = tmp_path / "hold"
     hold.touch()
     env = {**os.environ, **cdx[0], "PATH": f"{up}:{cdx[0]['PATH']}", "PLAIN_CDX": str(tmp_path / "fakebin" / "cdx"),
-           "NEW_HOME": str(tmp_path / "newhome"), "SLEEP": shutil.which("sleep"), "HOLD": str(hold),
+           "NEW_HOME": str(tmp_path / "newhome"), "CLAUDE": fake_claude(tmp_path), "HOLD": str(hold),
            "CROW_RELAUNCH_POLL": "0.1", "CROW_HOME": str(hub[0]), "CDX_PROFILES": str(hub[1]), "CROW_CHILD_ID": "h-caller",
            "CROW_TERMINAL": "print"}
     p = subprocess.Popen([PYTHON, str(BIN / "crow-relaunch"), "_run", "abc-123", "main", "spare", session], env=env)
@@ -404,7 +411,7 @@ sys.exit(cli.main(sys.argv[1:], {}))
 
 # The target always has a live session: the launch asks, as the real handoff does.
 HEADLESS_CLI = """
-import json, os, subprocess
+import json, os, subprocess, sys
 class CdxError(Exception):
     exit_code = 1
 def wants_json(argv): return False
@@ -422,7 +429,7 @@ def main(argv, options):
     home = os.path.join(os.environ["NEW_HOME"], cid)
     os.makedirs(home + "/.claude/sessions", exist_ok=True)
     env = {**os.environ, "HOME": home, "CDX_SESSION_NAME": argv[2], "CDX_AGENT_PID": str(os.getpid())}
-    p = subprocess.Popen(["claude", "30"], executable=os.environ["SLEEP"], env=env)
+    p = subprocess.Popen([sys.executable, os.environ["CLAUDE"]], env=env)
     with open(f"{home}/.claude/sessions/{p.pid}.json", "w") as fh:
         json.dump({"sessionId": "new-" + cid, "status": "busy"}, fh)
     return p.wait()
@@ -446,7 +453,7 @@ def headless(hub, cdx, tmp_path):
     for cid in (C1, C2):
         transcript(hub, "main", cid, [user("ship it"), {**LIMIT, "timestamp": now}], cwd=str(ws))
     env = {**cdx[0], "PATH": f"{up}:{cdx[0]['PATH']}", "PYTHONPATH": str(up), "PLAIN_CDX": str(tmp_path / "fakebin" / "cdx"),
-           "NEW_HOME": str(tmp_path / "newhome"), "SLEEP": shutil.which("sleep"), "TMUX_TMPDIR": str(tmp_path),
+           "NEW_HOME": str(tmp_path / "newhome"), "CLAUDE": fake_claude(tmp_path), "TMUX_TMPDIR": str(tmp_path),
            "CROW_TERMINAL": "headless", "CROW_TERM_SETTLE": "0.2", "CROW_RELAUNCH_POLL": "0.1", "CROW_RELAUNCH_START_WAIT": "15"}
 
     def rescue(*args, **extra):

@@ -12,6 +12,8 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+import crow_proc
+
 
 def real_home():
     return pwd.getpwuid(os.getuid()).pw_dir
@@ -251,22 +253,12 @@ def cdx_reset_epoch(value, ref=None):
 
 def launch_session(launcher_pid, proc="/proc"):
     """(pid, Claude's session meta) of the live agent launched by cdx pid launcher_pid (CDX_AGENT_PID), or (None, None)."""
-    want = str(launcher_pid)
-    try:
-        pids = [d for d in os.listdir(proc) if d.isdigit()]
-    except OSError:
-        return None, None
-    for d in pids:
-        try:
-            with open(os.path.join(proc, d, "environ"), "rb") as fh:
-                raw = fh.read()
-        except OSError:
+    for pid in crow_proc.pids(proc):
+        if crow_proc.environ(pid, proc).get("CDX_AGENT_PID") != str(launcher_pid):
             continue
-        if b"CDX_AGENT_PID=" + want.encode() + b"\0" not in raw + b"\0":
-            continue
-        meta = session_meta(int(d), proc)
+        meta = session_meta(pid, proc)
         if meta and meta.get("sessionId"):
-            return int(d), meta
+            return pid, meta
     return None, None
 
 
@@ -1556,12 +1548,7 @@ PROMPT_FIELDS = ("id", "tool", "detail", "description", "work_approval", "agent_
 
 def proc_env(pid, proc="/proc"):
     """The environment pid started with ({} when unreadable)."""
-    from pathlib import Path
-    try:
-        return dict(l.split("=", 1) for l in Path(f"{proc}/{pid}/environ").read_bytes().decode(errors="replace")
-                    .split("\0") if "=" in l)
-    except OSError:
-        return {}
+    return crow_proc.environ(pid, proc)
 
 
 def session_meta(pid, proc="/proc"):
@@ -1636,9 +1623,7 @@ def ask_from_transcript(pid, meta, home=None, claude_home=None):
     from pathlib import Path
     try:
         if not claude_home:
-            env = dict(l.split("=", 1) for l in Path(f"/proc/{int(pid)}/environ").read_bytes().decode(
-                errors="replace").split("\0") if "=" in l)
-            claude_home = env.get("HOME", "")
+            claude_home = proc_env(int(pid)).get("HOME", "")
         sid, cwd = meta.get("sessionId") or "", meta.get("cwd") or ""
         path = Path(claude_home) / ".claude/projects" / re.sub(r"[^A-Za-z0-9]", "-", cwd) / f"{sid}.jsonl"
         with open(path, "rb") as f:

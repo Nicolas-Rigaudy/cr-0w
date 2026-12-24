@@ -8,6 +8,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"crow-core/internal/api"
 )
 
 // The session file of a live pid names its account and conversation; a dead pid's file names nothing.
@@ -24,12 +26,19 @@ func TestSessionFile(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if acct, id, ok := sessionFile(profiles, proc, "4242"); !ok || acct != "spare" || id != "c-1" {
+	if acct, id, ok := sessionFile(profiles, proc, "4242", nil); !ok || acct != "spare" || id != "c-1" {
 		t.Errorf("4242: %q %q %v", acct, id, ok)
 	}
 	for _, pid := range []string{"4243", "77", "99", "0", "-1", "+4242", "*", "../4242", ""} {
-		if _, id, ok := sessionFile(profiles, proc, pid); ok {
+		if _, id, ok := sessionFile(profiles, proc, pid, nil); ok {
 			t.Errorf("%q opened %q", pid, id)
+		}
+	}
+	// Without /proc (macOS) alive answers.
+	for _, up := range []bool{true, false} {
+		_, _, ok := sessionFile(profiles, filepath.Join(proc, "none"), "4242", func(int) bool { return up })
+		if ok != up {
+			t.Errorf("no /proc, alive %v: ok %v", up, ok)
 		}
 	}
 }
@@ -60,7 +69,7 @@ func TestScriptFetchTimeoutKillsChildren(t *testing.T) {
 	child, _ := strconv.Atoi(strings.TrimSpace(string(b)))
 	t.Cleanup(func() { _ = syscall.Kill(child, syscall.SIGKILL) })
 	for i := 0; i < 50; i++ {
-		if stat, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(child), "stat")); err != nil || strings.Contains(string(stat), ") Z ") {
+		if !api.PidAlive(child) {
 			return
 		}
 		time.Sleep(50 * time.Millisecond)

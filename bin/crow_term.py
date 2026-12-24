@@ -27,6 +27,8 @@ import subprocess
 import sys
 import time
 
+import crow_proc
+
 BACKENDS = ("kitty", "tmux", "headless", "print")
 
 
@@ -573,13 +575,8 @@ def send_special(pid, key, backend=None):
 
 def is_claude(pid, proc="/proc"):
     """True when pid runs the claude CLI (its command line names it)."""
-    try:
-        with open(f"{proc}/{pid}/cmdline", "rb") as fh:
-            argv = fh.read().split(b"\0")
-    except OSError:
-        return False
-    return any(os.path.basename(a.decode(errors="replace")) == "claude" or a.endswith(b"/claude")
-               or b"claude-code" in a for a in argv[:2])
+    return any(os.path.basename(a.decode(errors="replace")) == "claude" or b"claude-code" in a
+               for a in crow_proc.argv(pid, proc)[:2])
 
 
 def main(argv):

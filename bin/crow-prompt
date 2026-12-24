@@ -46,6 +46,7 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import crow_approval  # noqa: E402
 import crow_lib  # noqa: E402
+import crow_proc  # noqa: E402
 import crow_term  # noqa: E402
 
 OPTIONS = [{"key": "allow", "label": "Allow once"}, {"key": "deny", "label": "Deny"}]
@@ -230,7 +231,7 @@ def live(home=None, dirs=None, proc="/proc"):
             continue
         for n in names:
             stem = n[:-5] if n.endswith(".json") else ""
-            if not stem.isdigit() or stem in out or not os.path.isdir(os.path.join(proc, stem)):
+            if not stem.isdigit() or stem in out or not crow_proc.exists(stem, proc):
                 continue
             try:
                 meta = json.loads(Path(d, n).read_text())

@@ -109,6 +109,7 @@ which is ignored by this repo and meant to be its own private repo.
 | `bin/crow-gather` | one JSON per routine (brief, daily, weekly) so the skills skip file reads |
 | `bin/crow-accounts`, `bin/crow-memory` | account policy, and memory stored once in `local/memory` and linked into allowed profiles |
 | `bin/crow-sessions`, `bin/crow-relaunch` | registry of sessions cut off by a usage limit, and the guarded relaunch |
+| `bin/crow_proc.py` | pid lookups (environment, command line, start time): `/proc`, or ps and sysctl on macOS |
 | `bin/crow_term.py` | terminal backends (kitty, tmux, print) behind `crow term`, `crow focus` and relaunch |
 | `bin/crow-retro`, `bin/crow-digest` | automatic retrospective after every session |
 | `bin/crow-tidy`, `bin/crow-releases`, `bin/crow-doctor` | repo hygiene report with safe cleanup, release-track progress (`crow projects`), read-only checks of identity, accounts and stale worktrees (`crow doctor`) |

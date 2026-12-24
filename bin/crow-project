@@ -26,6 +26,8 @@ sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import crow_approval  # noqa: E402
 import crow_cdx_launch  # noqa: E402
 import crow_lib  # noqa: E402
+import crow_proc  # noqa: E402
+import crow_term  # noqa: E402
 HOME = Path(crow_lib.data_home())
 REG = yaml.safe_load(open(HOME / "local/projects.yaml"))
 STATE = crow_lib.machine_dir(HOME)
@@ -174,14 +176,11 @@ def hub_session():
     if not pid:
         cur = os.getppid()
         for _ in range(16):  # walk up to the cdx launcher of this hub session (cdx send --pid wants it)
-            try:
-                argv0 = Path(f"/proc/{cur}/cmdline").read_bytes().split(b"\0", 1)[0]
-                if b"cdx-manager" in argv0 or argv0.endswith(b"/cdx"):
-                    pid = str(cur)
-                    break
-                cur = int(Path(f"/proc/{cur}/stat").read_text().rsplit(")", 1)[1].split()[1])
-            except (OSError, ValueError, IndexError):
+            argv0 = (crow_proc.argv(cur) or [b""])[0]
+            if b"cdx-manager" in argv0 or argv0.endswith(b"/cdx"):
+                pid = str(cur)
                 break
+            cur = crow_term.parent(cur) or 0
             if cur <= 1:
                 break
     return name, pid

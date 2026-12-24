@@ -9,12 +9,18 @@ import (
 
 // sessionFile finds the live session pid in the cdx profiles: Claude keeps
 // <profile>/claude-home/.claude/sessions/<pid>.json current (the id changes on /clear). The account
-// is the profile's folder name. proc is /proc: a file left by a dead process names no session.
-func sessionFile(profiles, proc, pid string) (account, conversation string, ok bool) {
-	if n, err := strconv.Atoi(pid); err != nil || n <= 0 || strconv.Itoa(n) != pid {
+// is the profile's folder name. A file left by a dead process names no session: proc is /proc, and
+// alive answers on a system without it (macOS).
+func sessionFile(profiles, proc, pid string, alive func(int) bool) (account, conversation string, ok bool) {
+	n, err := strconv.Atoi(pid)
+	if err != nil || n <= 0 || strconv.Itoa(n) != pid {
 		return "", "", false
 	}
-	if _, err := os.Stat(filepath.Join(proc, pid)); err != nil {
+	if _, err := os.Stat(proc); err != nil {
+		if !alive(n) {
+			return "", "", false
+		}
+	} else if _, err := os.Stat(filepath.Join(proc, pid)); err != nil {
 		return "", "", false
 	}
 	files, _ := filepath.Glob(filepath.Join(profiles, "*", "claude-home", ".claude", "sessions", pid+".json"))

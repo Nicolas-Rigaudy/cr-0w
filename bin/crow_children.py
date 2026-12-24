@@ -35,6 +35,7 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import crow_lib
 import crow_limits
+import crow_proc
 import crow_queue
 import crow_term
 
@@ -167,34 +168,16 @@ def _refresh_run(entry, rows, stopped):
     return _set(entry, state, f"{state} at {row['ended_at']}", live=False)
 
 
-def _environ(pid, proc):
-    try:
-        with open(os.path.join(proc, str(pid), "environ"), "rb") as fh:
-            raw = fh.read()
-    except OSError:
-        return None
-    return dict(kv.split("=", 1) for kv in raw.decode(errors="replace").split("\0") if "=" in kv)
-
-
 def find_launches(child_id, proc="/proc", var="CROW_CHILD_ID"):
-    """The live cdx launch pids (CDX_AGENT_PID) whose sessions carry var=child_id, in /proc order."""
-    try:
-        pids = [d for d in os.listdir(proc) if d.isdigit()]
-    except OSError:
-        return []
+    """The live cdx launch pids (CDX_AGENT_PID) whose sessions carry var=child_id, in process order."""
     out = []
-    needle = f"\0{var}={child_id}\0".encode()
-    for d in pids:
-        try:
-            with open(os.path.join(proc, d, "environ"), "rb") as fh:
-                raw = b"\0" + fh.read() + b"\0"
-        except OSError:
+    for p in crow_proc.pids(proc):
+        env = crow_proc.environ(p, proc)
+        if env.get(var) != child_id:
             continue
-        if needle in raw:
-            env = _environ(d, proc) or {}
-            pid = env.get("CDX_AGENT_PID", "")
-            if pid.isdigit() and int(pid) not in out and _alive(pid, proc):
-                out.append(int(pid))
+        pid = env.get("CDX_AGENT_PID", "")
+        if pid.isdigit() and int(pid) not in out and _alive(pid, proc):
+            out.append(int(pid))
     return out
 
 
@@ -204,7 +187,7 @@ def find_launch(child_id, proc="/proc", skip=()):
 
 
 def _alive(pid, proc="/proc"):
-    return bool(pid) and os.path.isdir(os.path.join(proc, str(pid)))
+    return crow_proc.exists(pid, proc)
 
 
 SESSION_STATES = {"working": "working", "waiting": "waiting", "done": "idle", "failed": "failed", "limit": "limit"}
@@ -222,7 +205,7 @@ def _refresh_session(entry, proc, env):
         entry["launch_pid"] = pid
         entry["updated_at"] = now_iso()
     pid = entry["launch_pid"]
-    if not os.path.isdir(os.path.join(proc, str(pid))):
+    if not _alive(pid, proc):
         if entry.get("state") == "limit":
             # cut by a usage limit: stays live until `crow-supervise tick` resumes it after the reset (item_414)
             entry.pop("launch_pid", None)
@@ -392,13 +375,9 @@ def source_key(cid, account):
 
 def live_session(cid, account, proc="/proc"):
     """(claude pid, launch pid or None) of the live session holding conversation cid on account, or (None, None)."""
-    try:
-        pids = [int(d) for d in os.listdir(proc) if d.isdigit()]
-    except OSError:
-        return None, None
-    for pid in pids:
-        env = _environ(pid, proc)
-        if not env or env.get("CDX_SESSION_NAME") != account:
+    for pid in crow_proc.pids(proc):
+        env = crow_proc.environ(pid, proc)
+        if env.get("CDX_SESSION_NAME") != account:
             continue
         meta = crow_lib.session_meta(pid, proc)
         if meta and meta.get("sessionId") == cid:
@@ -410,11 +389,7 @@ def live_session(cid, account, proc="/proc"):
 def _headless(launch_pid, proc="/proc"):
     """True when the launch is a background run: it inherits the child id of the session that dispatched it."""
     pid, _ = crow_lib.launch_session(launch_pid, proc)
-    try:
-        with open(os.path.join(proc, str(pid), "cmdline"), "rb") as fh:
-            argv = fh.read().split(b"\0")
-    except OSError:
-        return False
+    argv = crow_proc.argv(pid, proc) if pid else []
     return b"-p" in argv or b"--print" in argv
 
 

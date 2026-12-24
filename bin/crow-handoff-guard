@@ -14,7 +14,9 @@ import os
 import sys
 import time
 
+import crow_proc
 from crow_lib import real_home
+from crow_term import ancestors
 
 TIMEOUT = float(os.environ.get("CROW_HANDOFF_GUARD_TIMEOUT", 300))
 POLL = 0.2
@@ -24,32 +26,6 @@ def state_dir():
     # CROW_CDX_HOME (tests) survives where CDX_HOME is scrubbed: crow term drops CDX_* from the window env
     home = os.environ.get("CROW_CDX_HOME") or os.environ.get("CDX_HOME") or os.path.join(real_home(), ".cdx")
     return os.path.join(home, "state", "remote")
-
-
-def alive(pid):
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    try:  # a zombie counts as gone
-        with open(f"/proc/{pid}/stat") as f:
-            return f.read().rsplit(")", 1)[1].split()[0] != "Z"
-    except OSError:
-        return True
-
-
-def ancestors(pid):
-    seen = []
-    while pid > 1 and len(seen) < 64:
-        seen.append(pid)
-        try:
-            with open(f"/proc/{pid}/stat") as f:
-                pid = int(f.read().rsplit(")", 1)[1].split()[1])
-        except (OSError, ValueError, IndexError):
-            break
-    return seen
 
 
 def launched(directory, account, pid, since):
@@ -75,7 +51,7 @@ def launched(directory, account, pid, since):
 
 def hold(fd, directory, account, pid, since):
     deadline = time.monotonic() + TIMEOUT
-    while time.monotonic() < deadline and alive(pid) and not launched(directory, account, pid, since):
+    while time.monotonic() < deadline and crow_proc.start(pid) and not launched(directory, account, pid, since):
         time.sleep(POLL)
     os.close(fd)
 

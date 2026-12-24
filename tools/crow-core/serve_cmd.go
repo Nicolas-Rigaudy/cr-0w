@@ -124,7 +124,7 @@ func serve(env mission.Env, cfg config.Config, stdout io.Writer) error {
 		Logf:       log.Printf,
 		Alive:      api.PidAlive,
 		SessionFile: func(pid string) (string, string, bool) {
-			return sessionFile(cdxProfiles(os.Getenv), "/proc", pid)
+			return sessionFile(cdxProfiles(os.Getenv), "/proc", pid, api.PidAlive)
 		},
 		NestBuild: []string{filepath.Join(cfg.Engine, "bin", "crow"), "nest", "build"},
 

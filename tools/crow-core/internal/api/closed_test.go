@@ -3,6 +3,8 @@ package api
 import (
 	"errors"
 	"os"
+	"os/exec"
+	"strings"
 	"testing"
 	"time"
 
@@ -108,4 +110,26 @@ func TestPidAlive(t *testing.T) {
 	if !PidAlive(os.Getpid()) || PidAlive(1<<30) {
 		t.Fatal("PidAlive: own pid must run, an impossible one must not")
 	}
+}
+
+// The ps path is what macOS runs: a zombie and a gone pid are not alive, a parent is found.
+func TestPsStat(t *testing.T) {
+	if st, parent, ok := psStat(os.Getpid()); !ok || st == "" || parent != os.Getppid() {
+		t.Fatalf("own pid: %q %d %v", st, parent, ok)
+	}
+	if _, _, ok := psStat(1 << 30); ok {
+		t.Fatal("an impossible pid is known")
+	}
+	cmd := exec.Command("true")
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = cmd.Wait() }()
+	for range 100 {
+		if st, _, _ := psStat(cmd.Process.Pid); strings.HasPrefix(st, "Z") {
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatal("an unreaped child never reads as a zombie")
 }

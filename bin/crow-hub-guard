@@ -26,6 +26,7 @@ sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import crow_approval  # noqa: E402
 import crow_cdx_launch  # noqa: E402
 import crow_lib  # noqa: E402
+import crow_proc  # noqa: E402
 import crow_term  # noqa: E402
 HOME = Path(crow_lib.data_home())
 
@@ -62,11 +63,11 @@ def tmux_target(before, after):
 def prompts_by_pid(proc="/proc"):
     """{pid: what it waits on} of every live Claude session showing a dialog."""
     out = {}
-    for d in os.listdir(proc) if os.path.isdir(proc) else []:
-        if d.isdigit() and crow_term.is_claude(int(d), proc):
-            what = crow_lib.prompt_state(int(d), crow_lib.session_meta(int(d), proc) or {})
+    for pid in crow_proc.pids(proc):
+        if crow_term.is_claude(pid, proc):
+            what = crow_lib.prompt_state(pid, crow_lib.session_meta(pid, proc) or {})
             if what:
-                out[int(d)] = what
+                out[pid] = what
     return out
 
 

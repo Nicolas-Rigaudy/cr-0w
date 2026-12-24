@@ -2,12 +2,17 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"crow-core/internal/land"
+	"errors"
 	"maps"
 	"os"
+	"os/exec"
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
+	"time"
 
 	"crow-core/contract"
 	"crow-core/internal/work"
@@ -164,30 +169,55 @@ func dropDead(dispatch map[string]any, alive func(int) bool) (map[string]any, ma
 	return out, dead
 }
 
-// PidAlive says whether pid runs; a zombie does not. Without /proc every pid counts as alive.
+// PidAlive says whether pid runs; a zombie does not.
 func PidAlive(pid int) bool {
-	b, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
-	if err != nil {
-		_, noProc := os.Stat("/proc/self")
-		return noProc != nil || !os.IsNotExist(err)
-	}
-	f := strings.Fields(string(b[bytes.LastIndexByte(b, ')')+1:]))
-	return len(f) == 0 || f[0] != "Z"
+	st, _, known := procStat(pid)
+	return known && !strings.HasPrefix(st, "Z")
 }
 
-// procParent reads a process's parent pid from /proc (0 when gone or unreadable).
+// procParent is a process's parent pid (0 when gone or unreadable).
 func procParent(pid int) int {
+	_, parent, _ := procStat(pid)
+	return parent
+}
+
+// procStat reads a process's state and parent pid from /proc, else from ps (macOS has no /proc).
+// known is false when pid is gone.
+func procStat(pid int) (state string, parent int, known bool) {
 	b, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
 	if err != nil {
-		return 0
+		if _, e := os.Stat("/proc/self"); e == nil {
+			return "", 0, !os.IsNotExist(err)
+		}
+		return psStat(pid)
 	}
 	// The command name sits in parentheses and may hold spaces: fields start after the last ')'.
-	f := strings.Fields(string(b[bytes.LastIndexByte(b, ')')+1:]))
-	if len(f) < 2 {
-		return 0
+	return statFields(string(b[bytes.LastIndexByte(b, ')')+1:]))
+}
+
+// psStat is procStat through ps. A ps that cannot run says nothing about pid: it counts as known.
+func psStat(pid int) (state string, parent int, known bool) {
+	if pid <= 0 || errors.Is(syscall.Kill(pid, 0), syscall.ESRCH) {
+		return "", 0, false
 	}
-	n, _ := strconv.Atoi(f[1])
-	return n
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "ps", "-o", "stat=", "-o", "ppid=", "-p", strconv.Itoa(pid)).Output()
+	if err != nil {
+		return "", 0, !errors.Is(syscall.Kill(pid, 0), syscall.ESRCH)
+	}
+	return statFields(string(out))
+}
+
+func statFields(s string) (state string, parent int, known bool) {
+	f := strings.Fields(s)
+	if len(f) > 0 {
+		state = f[0]
+	}
+	if len(f) > 1 {
+		parent, _ = strconv.Atoi(f[1])
+	}
+	return state, parent, true
 }
 
 func (s *Server) storeInbox() []contract.InboxItem {

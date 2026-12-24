@@ -25,6 +25,7 @@ from pathlib import Path
 BIN = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, BIN)
 import crow_lib  # noqa: E402
+import crow_proc  # noqa: E402
 import crow_receipts  # noqa: E402
 
 DEFAULT_HOURS = "mon-fri 09:00-19:00"
@@ -139,8 +140,8 @@ def mr_rows(state):
 
 
 def pid_alive(pid, proc="/proc"):
-    """True while /proc/<pid> exists. A reused pid reads as alive: the sweep then misses a dead run, never invents one."""
-    return bool(pid) and (Path(proc) / str(pid)).exists()
+    """True while pid exists. A reused pid reads as alive: the sweep then misses a dead run, never invents one."""
+    return crow_proc.exists(pid, proc)
 
 
 # ---------- findings ----------
