@@ -41,7 +41,11 @@ def test_environ_and_argv_of_a_live_process():
     """The real system call: sysctl on macOS, /proc on Linux."""
     p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", "mark"], env={"CROW_MARK": "a b=c"})
     try:
-        assert crow_proc.argv(p.pid)[-1] == b"mark"
+        # Popen returns around the exec: for a few ms Linux shows the parent's argv and environ, then empty ones.
+        end = time.monotonic() + 5
+        while (crow_proc.argv(p.pid)[-1:] != [b"mark"] or "CROW_MARK" not in crow_proc.environ(p.pid)) and time.monotonic() < end:
+            time.sleep(0.005)
+        assert crow_proc.argv(p.pid)[-1:] == [b"mark"]
         assert crow_proc.environ(p.pid)["CROW_MARK"] == "a b=c"
     finally:
         p.kill()
