@@ -254,20 +254,31 @@ func (s *stage) autoHeld(w Item) (string, error) {
 
 // itemHeld says why the automatic item w of p may not go on, empty when it may.
 func (v autoView) itemHeld(w Item, p Project) string {
+	held := !p.auto(v.flags) || v.file.Kept[w.Project][w.Branch] != ""
 	i := slices.IndexFunc(v.runs, func(r Run) bool { return r.RunID == w.ID })
-	// A repair that rewrote the commits leaves crow-runs none of the run's own to find. Rebased on a newer
-	// main, the row then names the branch with nothing unlanded: it read main's own commits.
-	lost := i >= 0 && w.Repaired && !v.runs[i].Dismissed && v.runs[i].Unlanded == 0 && v.runs[i].AutoWhy == ""
-	if i < 0 || lost { // out of the window: the switch and the kept branches still count
-		if !p.auto(v.flags) || v.file.Kept[w.Project][w.Branch] != "" {
+	if i < 0 { // out of the window: the switch and the kept branches still count
+		if held {
 			return "it is held"
 		}
-		if lost && laterRun(v.runs, v.runs[i], w.Branch) { // the row may no longer name its branch
+		return ""
+	}
+	r := v.runs[i]
+	// A repair that rewrote the commits leaves crow-runs none of the run's own to find. Rebased on a newer
+	// main, the row then names the branch with nothing unlanded: it read main's own commits.
+	lost := w.Repaired && r.Unlanded == 0 && r.AutoWhy == ""
+	// A repair that rebases detaches HEAD: until it ends, crow-runs does not find the branch in its worktree.
+	rebasing := w.State == stRepairing && (r.Unclear != "" || r.Branch != w.Branch)
+	if !r.Dismissed && (lost || rebasing) {
+		if held {
+			return "it is held"
+		}
+		r.Cwd = w.Cwd // the row may name neither its branch nor its worktree
+		if laterRun(v.runs, r, w.Branch) {
 			return "a later run worked on its branch"
 		}
 		return ""
 	}
-	return v.holds(v.runs[i], p)
+	return v.holds(r, p)
 }
 
 // autoStop names the step and the cause that keep the automatic item w from landing as its folder and

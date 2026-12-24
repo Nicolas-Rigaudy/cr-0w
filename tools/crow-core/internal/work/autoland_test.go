@@ -34,6 +34,16 @@ func TestAutoLandRows(t *testing.T) {
 	if w = buildOne(t, feed(), "run:r1"); w.State != "needs" || w.Land == nil || w.Land.Auto {
 		t.Fatalf("not automatic: %+v", w)
 	}
+	ship := r["shipping"].(map[string]any)
+	ship["unclear"] = "the worktree of item-1 is gone"
+	in.AutoLand["r1"] = "after the repair of its branch, under way, and the check"
+	if w = buildOne(t, in, "run:r1"); w.State != "queued" || w.Land == nil || w.Land.State != "queued" {
+		t.Fatalf("unclear during its repair: %+v land %+v", w, w.Land)
+	}
+	if w = buildOne(t, feed(), "run:r1"); w.State != "needs" || w.Land == nil || w.Land.State != "unclear" {
+		t.Fatalf("unclear: %+v land %+v", w, w.Land)
+	}
+	delete(ship, "unclear")
 	r["land"] = map[string]any{"state": "needs", "step": "check", "reason": "failed: pytest", "auto": true}
 	if w = buildOne(t, feed(), "run:r1"); w.State != "needs" || w.Why != "Landing stopped at the checks: failed: pytest" {
 		t.Fatalf("stopped: %+v", w)

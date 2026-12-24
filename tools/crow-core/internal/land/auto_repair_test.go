@@ -162,6 +162,91 @@ func TestAutoRepairIsHeld(t *testing.T) {
 	}
 }
 
+// While the repair rebases, HEAD is detached and crow-runs does not find the branch in its worktree.
+func TestAutoRepairKeepsItsItemDuringARebase(t *testing.T) {
+	gone := func(r *Run, f *fake) { // a run that started in the main checkout
+		r.Auto, r.Unlanded, r.Cwd = false, 1, f.repo
+		r.Unclear = "the worktree of run-1 is gone. The branch still holds the work"
+		r.AutoWhy = r.Unclear
+	}
+	detached := func(r *Run, _ *fake) { // a run that started in the worktree
+		r.Auto, r.Unlanded, r.Branch, r.AutoWhy = false, 1, "HEAD", "the commits are on no branch of their own"
+	}
+	later := func(f *fake, cwd, branch string) Run {
+		r := f.run()
+		r.RunID, r.Label, r.Ended, r.Cwd, r.Branch, r.Unlanded = "r2", "build-more", "2026-12-22T10:00:00Z", cwd, branch, 0
+		return r
+	}
+	for name, c := range map[string]struct {
+		row  func(*Run, *fake)
+		hold func(*fake, Store, *[]Run) error // nil: the item goes on
+	}{
+		"started in the main checkout": {gone, nil},
+		"started in the worktree":      {detached, nil},
+		"kept on its branch":           {gone, func(_ *fake, _ Store, runs *[]Run) error { (*runs)[0].Dismissed = true; return nil }},
+		"crow land off":                {gone, func(_ *fake, st Store, _ *[]Run) error { return st.Set("proj", false) }},
+		"a later run on the branch": {gone, func(f *fake, _ Store, runs *[]Run) error {
+			*runs = append([]Run{later(f, f.wt, "")}, *runs...)
+			return nil
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f, s, st, runs := autoFake(t, "", nil)
+			commit(t, f.repo, "b.txt", "other\n")
+			git(t, f.repo, "push", "-q", "origin", "main")
+			clear := (*runs)[0]
+			repairs(s, func() {
+				_, _ = Git(f.wt, "rebase", "main") // stops on the conflict
+				c.row(&(*runs)[0], f)
+			})
+			own, going := s.d.Finished, true
+			s.d.Finished = func() ([]Run, error) {
+				got, err := own()
+				got = append([]Run{}, got...)
+				for i := range got {
+					if going && strings.HasPrefix(got[i].Label, "land-repair-") {
+						got[i].Status = "limit"
+					}
+				}
+				return got, err
+			}
+			s.tick(st)
+			s.ran("review,build")
+			main := f.originMain()
+			if c.hold != nil {
+				if err := c.hold(f, st, runs); err != nil {
+					t.Fatal(err)
+				}
+				if rep := s.tick(st); len(rep.Outcomes) != 0 || f.originMain() != main {
+					t.Fatalf("%+v", rep)
+				}
+				s.empty(st)
+				return
+			}
+			*runs = append([]Run{later(f, f.repo, "")}, *runs...) // another run of the main checkout is none of its branch
+			for range 2 {
+				s.tick(st)
+				if w := s.state(st); w.State != stRepairing || !w.Repaired {
+					t.Fatalf("%+v", w)
+				}
+			}
+			projects, _ := s.d.Projects()
+			if m, err := st.AutoRuns(projects, *runs); err != nil || !strings.Contains(m["r1"], "repair of its branch, under way") {
+				t.Fatalf("%v %v", m, err)
+			}
+			write(t, filepath.Join(f.wt, "b.txt"), "both\n")
+			git(t, f.wt, "add", "b.txt")
+			git(t, f.wt, "-c", "core.editor=true", "rebase", "--continue")
+			(*runs)[1], going = clear, false
+			if rep := s.tick(st); len(rep.Outcomes) != 1 || rep.Outcomes[0].State != "landed" || f.originMain() != f.head("run-1") {
+				t.Fatalf("%+v", rep)
+			}
+			s.ran("review,build")
+			s.empty(st)
+		})
+	}
+}
+
 func TestAutoWaitsForThePushOfMain(t *testing.T) {
 	waits := func(t *testing.T, f *fake, s *script, st Store, runs []Run, state string) {
 		t.Helper()

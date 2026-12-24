@@ -818,7 +818,8 @@ func (b *builder) unshipped(it *contract.WorkItem, f map[string]any) {
 	cwd := first(str(s, "cwd"), str(f, "cwd")) // the worktree of its commits, when it started elsewhere (item_550)
 	if scope == "personal" {
 		n := max(unlanded, unpushed)
-		if why := str(s, "unclear"); why != "" {
+		words, auto := b.in.AutoLand[it.Source.Ref]
+		if why := str(s, "unclear"); why != "" && !auto { // unclear while its repair rebases: the land stage has it
 			it.Land = &contract.WorkLand{Branch: branch, Main: main, Cwd: cwd, Count: n, State: "unclear", Reason: why}
 			it.Why = "Cannot land from here: " + why
 			return
@@ -832,7 +833,7 @@ func (b *builder) unshipped(it *contract.WorkItem, f map[string]any) {
 			l.State, l.Step, l.Reason = "stopped", first(str(land, "step"), "a step"), str(land, "reason")
 			it.Why = why
 		}
-		if words, auto := b.in.AutoLand[it.Source.Ref]; auto { // no ask: the land stage has it or takes it next (item_552)
+		if auto { // no ask: the land stage has it or takes it next (item_552)
 			l.State, l.Auto, l.Step, l.Reason = "queued", true, "", words
 			it.State, it.WaitS = "queued", nil
 			it.Why = fmt.Sprintf("%s on %s will land by %s %s", commitsText(n), branch, itself(n), words)
