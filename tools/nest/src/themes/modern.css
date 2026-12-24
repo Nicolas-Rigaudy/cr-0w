@@ -132,3 +132,8 @@
 
 /* Surfaces */
 [data-theme='modern'] .kn, [data-theme='modern'] .bign { font-weight: 400; }
+
+/* Desk kind box (item_446): soft rounded chip, filled, thin edge. */
+[data-theme='modern'] .dk .kc { border-radius: 6px; border-color: color-mix(in srgb, currentColor 40%, transparent); background: color-mix(in srgb, currentColor 16%, transparent); }
+[data-theme='modern'] .dk .klegend .kc { border-radius: 4px; }
+[data-theme='modern'][data-mode='light'] .dk { --k-session: #0b665d; --k-run: #1a4fc0; --k-mission: #7a4e00; --k-pipeline: #a03c08; }

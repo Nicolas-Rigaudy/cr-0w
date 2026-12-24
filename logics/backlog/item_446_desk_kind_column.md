@@ -1,10 +1,10 @@
 ## item_446_desk_kind_column - Desk kind column with an icon and kind word
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 95%
 > Confidence: 90%
-> Progress: 90%
+> Progress: 95%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -54,7 +54,7 @@
 - Dependencies: None.
 - Branch: `afk-kind-column` (not on main yet; close once landed).
 - Built: kind box (`.kc`) before the state tag, coloured kind word (`.kw`) opening the sub line, legend under the first pane head (laptop) or the shown pane (phone). Session lavender, Run blue, Mission yellow; a parked session counts as a session; MR rows show a dot.
-- The kind box column shows in gundam only. Cyber and modern already draw the kind icon in the state cell, so they get the word and legend only.
+- The kind box shows in every theme since 2026-12-24 (owner pick 2026-12-15); it was gundam only before.
 - Tests: `src/screens/Desk.test.tsx` (item_446 case). Shots: `local/state/afk/shots/kind-column/` (gundam dark, laptop and phone). Kind colours above 7:1, legend grey about 5.3:1 on the pane.
 - Pipeline kind (owner ask, 2026-12-15): MR rows (REVW and PIPE) are the fourth kind. Stage-chevron icon in the kind box, orange word "Pipeline" opening the sub line, Pipeline entry in the legend. Colour `--c-o` (gundam dark #e8a06a, about 8:1 on the pane; light #b4520f, about 4.6:1), cyber falls back to `--c-d`. The MR dot is gone. `KIND_LABEL.mr` stays 'MR' for other screens; the Desk label comes from `TAG_LABEL.pipeline`.
 - Pipeline branch: `afk-pipeline` (not on main yet). Shots: `local/state/afk/shots/pipeline/` (gundam dark, laptop and phone, taken after a 6 s wait with `shots.mjs --wait=6000`).
@@ -65,3 +65,16 @@
   - Kind box in every theme. Each theme draws the box and icons in its own style (owner: "make sure the icons are adapted to each theme"). The state cell becomes a plain dot in cyber and modern, as in board `box-B-every-theme-cyber.png`.
   - Pipeline icon: the merge-branch glyph (same shape as the MR kind icon), board `pipe-C-merge.png`.
   - Ready for a run: show `.kc` in every theme, give cyber and modern their own box and icon treatment, swap the pipeline path in `src/ui/WorkList.tsx`, zoom-checked shots in all three themes before closing.
+- 2026-12-24, branch `mission/item-446-autopilot` (not on main yet, close once landed): the owner picks of 2026-12-15 are built.
+  - Kind box on every Desk row in every theme. Cyber: square tinted cell, hard-cornered strokes. Modern: rounded filled chip, thin edge. Gundam: outlined box, unchanged. The state cell is a plain dot in cyber and modern, a text tag in gundam.
+  - Pipeline uses the merge-branch glyph.
+  - Light mode colours: cyber light had no `--c-t` and `--c-o` and took the dark ones (about 1.2:1). Both are now set, and `--k-*` darkens the kind colours in cyber light and modern light.
+  - Evidence: `tools/nest/scripts/desk-kind-check.mjs <out_dir>` passes in 3 themes, dark and light, at 1440x900 and 390x844: box, state cell and word on every row, no overflow, words and legend at 4.5:1 or more, icons at 3:1 or more. Desk scroll audit clean in the 3 dark themes.
+  - Shots, zoom-checked: `local/state/shots/kind-column-themes/`.
+  - Left: land on main. The gundam phone legend wraps to two lines at 390 px, as before.
+
+# Executions
+| When | Runner | Run id | Title | State | PR | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-24T13:50:45.794931+00:00 | cdx | 2d0613c41502454a841a3008698ff3a4 | autopilot-item_446_desk_kind_column | running |  |  |
+

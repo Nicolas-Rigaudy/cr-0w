@@ -19,7 +19,7 @@ export const TAG_ICON: Record<TagKind, ReactNode> = {
   ...KIND_ICON,
   mail: <><rect x="3" y="5" width="16" height="12" rx="2" /><path d="m3 7 8 5.5L19 7" /></>,
   question: <><circle cx="11" cy="11" r="8.5" /><path d="M8.6 8.7a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1.1.9-1.1 1.6v.6M11 15.9v.1" /></>,
-  pipeline: <><path d="M2.5 5h6.5l4 6-4 6H2.5l4-6Z" /><path d="M13 5h2.5l4 6-4 6H13l4-6Z" /></>,
+  pipeline: KIND_ICON.mr,
 }
 export const TAG_LABEL: Record<TagKind, string> = { ...KIND_LABEL, mail: 'Mail', question: 'Question', pipeline: 'Pipeline' }
 

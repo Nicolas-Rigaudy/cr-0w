@@ -108,6 +108,8 @@
   --c-q: #57717d;
   --c-s: #57717d;
   --c-i: var(--c-quiet);
+  --c-t: #0a665a;
+  --c-o: #a03c08;
   --focus: #00788a;
   color-scheme: light;
 }
@@ -293,3 +295,9 @@
 [data-theme='cyber'] .projects .psrow.next, [data-theme='cyber'] .projects .prow { border-radius: 0; }
 [data-theme='cyber'] .projects .pgh::first-letter { text-transform: lowercase; }
 [data-theme='cyber'] .projects :is(.btn, .popen) { text-transform: lowercase; letter-spacing: 0.02em; }
+
+/* Desk kind box (item_446): square HUD cell, tinted, hard-cornered strokes. */
+[data-theme='cyber'] .dk .kc { background: color-mix(in srgb, currentColor 14%, transparent); }
+[data-theme='cyber'] .dk .kc svg { stroke-linejoin: miter; stroke-linecap: square; stroke-width: 1.7; }
+[data-theme='cyber'] .dk .kc svg rect { rx: 0; }
+[data-theme='cyber'][data-mode='light'] .dk { --k-run: #006070; --k-mission: #7a4e00; }

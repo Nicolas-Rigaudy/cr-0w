@@ -1658,12 +1658,12 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
 .dk .kguide summary { cursor: pointer; width: max-content; }
 .dk .kguide ol { margin: 4px 0 0; padding-left: 18px; white-space: normal; }
 .dk .kguide b { color: var(--fg); font-weight: 600; }
-.dk .ki { flex: none; display: inline-flex; }
+/* State cell: a plain dot, or a text tag in themes that show tags. */
+.dk .ki { flex: none; display: block; box-sizing: border-box; width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
 .dk .ki.c-w { color: var(--c-w); } .dk .ki.c-s { color: var(--c-s); } .dk .ki.c-q { color: var(--c-q); } .dk .ki.c-i { color: var(--c-i, var(--sub)); }
-/* Kind column, word and legend (item_446). Themes without text tags keep the kind icon in .ki. */
-.dk .kc { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 20px; height: 20px; border: 1px solid currentColor; }
-.dk .mrow .kc { display: none; }
-.dk .k-session { color: var(--c-t, var(--accent)); } .dk .k-run { color: var(--c-w); } .dk .k-mission { color: var(--c-n); } .dk .k-pipeline { color: var(--c-o, var(--c-d)); }
+/* Kind column, word and legend (item_446). Each theme draws the box its own way; --k-* are the kind colours. */
+.dk .kc { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 22px; height: 22px; border: 1px solid currentColor; }
+.dk .k-session { color: var(--k-session, var(--c-t)); } .dk .k-run { color: var(--k-run, var(--c-w)); } .dk .k-mission { color: var(--k-mission, var(--c-n)); } .dk .k-pipeline { color: var(--k-pipeline, var(--c-o)); }
 .dk .kw { font-weight: 600; margin-right: 6px; }
 .dk .klegend { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 0 10px 6px; font: 11px var(--font-head); color: var(--sub); }
 .dk .klegend > span { display: inline-flex; align-items: center; gap: 6px; }

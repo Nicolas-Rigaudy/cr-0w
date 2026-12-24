@@ -184,6 +184,9 @@ describe('Desk layout C (item_295)', () => {
       expect(h).not.toContain('<i class="dot">')
       expect(h.match(/class="kc k-pipeline"/g)!.length).toBeGreaterThan(1)
       expect(h).toContain('<span class="kw k-pipeline">Pipeline</span>')
+      // The state cell is a plain dot (or a theme's text tag): the kind icon is in the box only.
+      expect(h).toMatch(/<span class="ki [^>]*><\/span>/)
+      expect(h).not.toMatch(/<span class="ki [^>]*><svg/)
     }
     const h = await html(1300, '?pane=moving')
     for (const k of ['session', 'run']) expect(h).toMatch(new RegExp(`<span class="kw k-${k}">${k === 'run' ? 'Run' : 'Session'}</span>`))

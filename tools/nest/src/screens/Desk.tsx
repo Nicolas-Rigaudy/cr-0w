@@ -741,10 +741,10 @@ const paceOf = (a: Agent): Pace => {
   return s <= 30 ? 'active' : s <= 300 ? 'quiet' : 'stalled'
 }
 
-// Kind icon of a unit; data-tag carries its text tag for themes that show tags (gundam).
-function Ki({ w, size, need }: { w: WorkItem; size?: number; need?: string }) {
+// State cell of a unit: a plain dot; data-tag carries its text tag for themes that show tags (gundam).
+function Ki({ w, need }: { w: WorkItem; need?: string }) {
   const t = deskTag(w)
-  const ki = <span className={`ki ${t.tone === 'f' ? stateClass('failed') : stateClass(w.state)}`} data-tag={t.tag} data-tone={t.tone}><KindIcon kind={w.kind} size={size} /></span>
+  const ki = <span className={`ki ${t.tone === 'f' ? stateClass('failed') : stateClass(w.state)}`} data-tag={t.tag} data-tone={t.tone} />
   if (!need) return ki
   // The beacon sits beside the badge, not in it: a theme's clipped badge would cut it.
   return (
@@ -861,7 +861,7 @@ function MrLine({ items }: { items: WorkItem[] }) {
   return (
     <div ref={line} className="mrow mrsum">
       <Kc kind="mr" />
-      <span className={`ki ${stateClass('needs')}`} data-tag="REVW" data-tone="t"><KindIcon kind="mr" /></span>
+      <span className={`ki ${stateClass('needs')}`} data-tag="REVW" data-tone="t" />
       <span className="ti"><b>{s.n} MR{s.n > 1 ? 's' : ''} need you</b>
         <span className="mrrefs">
           {s.groups.map((g) => (

@@ -493,10 +493,9 @@
 
 /* Text tag (C-01): mono 12 bold caps on the state fill. */
 [data-theme='gundam'] .dk .ki[data-tag] {
-  display: block; box-sizing: border-box; width: 52px; padding: 4px 0; text-align: center; clip-path: var(--clip-btn);
+  width: 52px; height: auto; border-radius: 0; padding: 4px 0; text-align: center; clip-path: var(--clip-btn);
   background: var(--c-q); color: var(--tag-ink); font: 700 12px / 1.2 var(--font-num); letter-spacing: 0.02em;
 }
-[data-theme='gundam'] .dk .ki[data-tag] svg { display: none; }
 [data-theme='gundam'] .dk .ki[data-tag]::after { content: attr(data-tag); }
 [data-theme='gundam'] .dk .ki[data-tone='f'] { background: var(--c-f); }
 [data-theme='gundam'] .dk .ki[data-tone='n'] { background: var(--c-n); }
@@ -506,7 +505,6 @@
 [data-theme='gundam'] .dk .ki[data-tone='d'] { background: var(--c-d); }
 
 /* Kind column (item_446): outlined kind icon before the text tag, kind word in the sub line, legend under the first pane head. */
-[data-theme='gundam'] .dk .mrow .kc { display: inline-flex; width: 22px; height: 22px; }
 [data-theme='gundam'] .dk .kw { font: 600 13px var(--font-num); }
 [data-theme='gundam'] .dk .klegend { gap: 4px 16px; padding: 4px 8px 8px; font: 400 12px var(--font-num); color: var(--sub); }
 
