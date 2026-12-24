@@ -466,6 +466,9 @@ func (env Env) launched(label string) string {
 	return ""
 }
 
+// ErrLater is a record that cannot be written now: the next tick tries again, no try is counted.
+var ErrLater = errors.New("the answer is written on its item later")
+
 // RecordAnswers writes each answer of an ended run's ask on its linked item, through record.
 func (env Env) RecordAnswers(record func(a Ask) error) error {
 	asks, err := env.ListAsks()
@@ -478,6 +481,10 @@ func (env Env) RecordAnswers(record func(a Ask) error) error {
 			continue
 		}
 		rerr := record(a)
+		if errors.Is(rerr, ErrLater) {
+			errs = append(errs, fmt.Errorf("ask %s on %s: %w", a.ID, a.From.Item, rerr))
+			continue
+		}
 		if a, err = env.readAsk(a.ID); err != nil { // a start may have settled meanwhile
 			errs = append(errs, err)
 			continue

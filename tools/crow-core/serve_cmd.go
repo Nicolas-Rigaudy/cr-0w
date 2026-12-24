@@ -251,7 +251,7 @@ func startTicker(ctx context.Context, srv *api.Server, env mission.Env, home, en
 	lands.taps = srv.DrainTaps
 	planned := newQueueRun(home, engine, log.Printf)
 	asks := newAskCompactRun(compact, srv.CompactAsks, log.Printf)
-	runAsks := &runAskRun{locked: srv.Locked, launch: launchAskRun(engine), record: recordAskAnswer(srv.RegistryProjects),
+	runAsks := &runAskRun{locked: srv.Locked, launch: launchAskRun(engine), record: recordAskAnswer(srv.RegistryProjects, srv.FinishedRuns),
 		runs: srv.FinishedRuns, logf: log.Printf}
 	flow := &startFlow{steps: []func() <-chan struct{}{ // in this order, so a manual entry takes a free place before an auto one (item_525)
 		planned.kick, // due queue entries start (item_454)

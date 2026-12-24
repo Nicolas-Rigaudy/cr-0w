@@ -24,7 +24,7 @@ A finished run of a personal project lands with no tap (`land: auto`, the defaul
 - It is the last run of its branch, in a worktree of its own with nothing uncommitted or untracked.
 - Its prompt and its item do not say to stay on the branch ("stay on its branch", "keep it on <its branch>", "do not land", "ask before landing", `land: ask`). "Never push, never merge" does not count: every run is told that. A prompt or item that cannot be read asks.
 - It is not a mission of a plan: those keep their own path.
-- Local main has no unpushed commits.
+- Local main has no unpushed commits, run records apart: commits of Executions rows alone go out with the landing.
 
 `crow-runs` judges the run (`land_auto` in its rows, with the reason), core judges the project and the worktree (`internal/land/auto.go`).
 - Waiting: the run is in Queued in Desk. "Keep on branch" stops it, also during the checks, and the branch is never landed by itself later. `crow-runs` checks every dismissed run of the ledger, so a branch kept before activation or while the project was held asks too.

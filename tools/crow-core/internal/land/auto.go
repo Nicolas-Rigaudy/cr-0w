@@ -238,7 +238,8 @@ func (s *stage) autoHeld(w Item) (string, error) {
 }
 
 // autoStop names the step and the cause that keep the automatic item w from landing as its folder and
-// main stand now. A landing would push the unpushed commits of main too: only the owner decides that.
+// main stand now. A landing would push the unpushed commits of main too: only the owner decides that,
+// except for commits of Executions rows alone (Record leaves them there).
 func (s *stage) autoStop(w Item) (step, why string) {
 	l := &lander{d: s.d, run: w.run()}
 	if st, err := os.Stat(w.Cwd); err != nil || !st.IsDir() {
@@ -259,12 +260,13 @@ func (s *stage) autoStop(w Item) (step, why string) {
 		return StepWorktree, "run worktree has untracked files: " + nameFiles(strings.Split(loose, "\x00"))
 	}
 	if remote := l.remote(w.Cwd); remote != "" {
-		n, err := l.git(w.Cwd, "rev-list", "--count", "refs/remotes/"+remote+"/"+w.Main+"..refs/heads/"+w.Main)
+		out, err := l.git(w.Cwd, "rev-list", "refs/remotes/"+remote+"/"+w.Main+"..refs/heads/"+w.Main)
 		if err != nil {
 			return StepDiverged, err.Error()
 		}
-		if n != "0" {
-			return StepDiverged, fmt.Sprintf("%s holds unpushed commits (%s), landing would push them too", w.Main, n)
+		own := slices.DeleteFunc(strings.Fields(out), func(sha string) bool { return l.recordCommit(top, sha) })
+		if len(own) > 0 {
+			return StepDiverged, fmt.Sprintf("%s holds unpushed commits (%d), landing would push them too", w.Main, len(own))
 		}
 	}
 	return "", ""

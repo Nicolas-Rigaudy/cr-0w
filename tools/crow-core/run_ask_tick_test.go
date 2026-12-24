@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -80,6 +81,19 @@ func TestRunAskPass(t *testing.T) {
 	}
 	if _, err := env.AnswerAsk("run:run-1", []string{"2"}, "cli"); err != nil {
 		t.Fatal(err)
+	}
+	record := r.record
+	r.record = func(mission.Ask) error { return mission.ErrLater } // a landing runs: the row, then the fresh run, wait
+	for range 6 {
+		if err := r.pass(); !errors.Is(err, mission.ErrLater) || starts != 0 {
+			t.Fatalf("err %v, %d starts before the record", err, starts)
+		}
+	}
+	r.record = func(a mission.Ask) error {
+		if starts != 0 {
+			t.Error("recorded after the start")
+		}
+		return record(a)
 	}
 	pass()
 	pass()

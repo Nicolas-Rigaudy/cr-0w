@@ -78,7 +78,9 @@ crow ask wait <id> --timeout 1800   # prints the answer JSON once picked
 - By hand: `crow ask post --run <run id> ... --start N`, where option N starts work. A question that already
   has its ask gets that ask back, never a second one. `crow ask cancel run:<run id>` drops it.
 - Every option says "Only records." or "Starts a fresh run." before the pick. An answer in the owner's own words only records.
-- Each answer becomes an Executions row on the linked item (runner `inbox`). A starting answer also launches one fresh
+- Each answer becomes an Executions row on the linked item (runner `inbox`).
+  In a personal project core commits the row alone: on the run's branch while its worktree holds commits off main,
+  else on main. During a landing of the project it waits, and the fresh run with it. A starting answer also launches one fresh
   run, once. Its prompt holds the question, the answer, the item and the files, never the old transcript. It works in
   the old run's worktree when that one still holds commits off main.
 - No room or no account: core tries again for 24 hours. Any other refusal shows on Desk as "Answer not started".

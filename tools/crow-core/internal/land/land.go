@@ -685,7 +685,7 @@ func (l *lander) settle(cwd, branch, main string) string {
 		return dirtyWhy
 	}
 	l.log("commit run record " + record)
-	if _, err := l.git(top, "commit", "-q", "-m", "chg[MD]: "+itemID(l.run.Ref)+" run record", "--only", "--", record); err != nil {
+	if err := l.commitRecord(top, record); err != nil {
 		return "run record in " + record + " not committed: " + err.Error()
 	}
 	return ""
@@ -694,9 +694,7 @@ func (l *lander) settle(cwd, branch, main string) string {
 // onlyRecord reports whether file is the doc of the run's linked item and differs from HEAD,
 // in the index and on disk, by its Executions rows alone.
 func (l *lander) onlyRecord(top, file string) bool {
-	ref := strings.TrimSuffix(filepath.Base(l.run.Ref), ".md")
-	stem, isDoc := strings.CutSuffix(filepath.Base(file), ".md")
-	if l.run.Ref == "" || !isDoc || !strings.HasPrefix(file, "logics/") || (stem != ref && !strings.HasPrefix(stem, ref+"_")) {
+	if !l.isDoc(file) {
 		return false
 	}
 	// A summary line is a mode change, a new file or a deleted one.

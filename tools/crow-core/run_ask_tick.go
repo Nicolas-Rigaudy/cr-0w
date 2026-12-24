@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -39,6 +40,14 @@ func (r *runAskRun) pass() error {
 		}
 		return ferr
 	})
+	// The answer goes on its item before the fresh run starts: that run builds on a commit that has the row.
+	var env mission.Env
+	err = errors.Join(err, r.locked(func(e mission.Env) error { env = e; return nil }))
+	rerr := env.RecordAnswers(r.record)
+	err = errors.Join(err, rerr)
+	if errors.Is(rerr, mission.ErrLater) {
+		return err
+	}
 	if launching.begin("run asks") { // a restart waits for a launch: the next core claims the rest
 		defer launching.end("run asks")
 		err = errors.Join(err, r.locked(func(env mission.Env) (cerr error) {
@@ -51,9 +60,7 @@ func (r *runAskRun) pass() error {
 			err = errors.Join(err, r.locked(func(env mission.Env) error { return env.SettleStart(j.Ask.ID, st, lerr) }))
 		}
 	}
-	var env mission.Env
-	err = errors.Join(err, r.locked(func(e mission.Env) error { env = e; return nil }))
-	return errors.Join(err, env.RecordAnswers(r.record))
+	return err
 }
 
 // worktree is where the ended run left commits off main, empty when none: the fresh run builds on them.
@@ -105,7 +112,7 @@ func launchAskRun(engine string) func(mission.Ask, string, string) (mission.Star
 	}
 }
 
-// askRecordArgs writes the answer as an Executions row: a landing takes a doc with only such rows changed.
+// askRecordArgs writes the answer as an Executions row.
 func askRecordArgs(a mission.Ask) []string {
 	note := "Owner's answer: " + a.Answer.Text
 	if a.Start != nil {
@@ -120,26 +127,38 @@ func cell(s string) string {
 	return strings.ReplaceAll(strings.Join(strings.Fields(s), " "), "|", "/")
 }
 
-// recordAskAnswer runs logics-manager in the project's main checkout.
-func recordAskAnswer(projects func() ([]land.Project, error)) func(mission.Ask) error {
+// recordAskAnswer runs logics-manager where land.Record says and has it commit the row.
+func recordAskAnswer(projects func() ([]land.Project, error), runs func() ([]land.Run, error)) func(mission.Ask) error {
 	return func(a mission.Ask) error {
 		ps, err := projects()
 		if err != nil {
-			return err
+			return fmt.Errorf("%w: %w", mission.ErrLater, err)
 		}
-		for _, p := range ps {
-			if p.Name != a.Project {
-				continue
-			}
+		i := slices.IndexFunc(ps, func(p land.Project) bool { return p.Name == a.Project })
+		if i < 0 {
+			return fmt.Errorf("project %q is not registered", a.Project)
+		}
+		rows, err := runs()
+		if err != nil { // on main, the row would conflict with the run's branch
+			return fmt.Errorf("%w: %w", mission.ErrLater, err)
+		}
+		var run land.Run
+		if j := slices.IndexFunc(rows, func(r land.Run) bool { return r.RunID == a.From.Run }); j >= 0 {
+			run = rows[j]
+		}
+		err = land.Record(ps[i], run, a.From.Item, func(cwd string) error {
 			ctx, cancel := context.WithTimeout(context.Background(), recordTimeout)
 			defer cancel()
 			cmd := exec.CommandContext(ctx, "logics-manager", askRecordArgs(a)...)
-			cmd.Dir = p.Path
+			cmd.Dir = cwd
 			if out, err := cmd.CombinedOutput(); err != nil {
 				return fmt.Errorf("logics-manager: %v: %s", err, strings.TrimSpace(string(out)))
 			}
 			return nil
+		})
+		if errors.Is(err, land.ErrBusy) {
+			return fmt.Errorf("%w: %w", mission.ErrLater, err)
 		}
-		return fmt.Errorf("project %q is not registered", a.Project)
+		return err
 	}
 }
