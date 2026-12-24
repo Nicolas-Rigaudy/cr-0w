@@ -83,5 +83,5 @@ Built on branch `mission/item-496-autopilot`, not merged. Runbook: `runbooks/kin
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-24T12:23:47.559404+00:00 | cdx | 4f18624ae4404ea982b7f89311c56f20 | autopilot-item_496_kind_scorecard_per_project_and_week | running |  |  |
+| 2026-12-24T12:41:19.565883+00:00 | cdx | 4f18624ae4404ea982b7f89311c56f20 | autopilot-item_496_kind_scorecard_per_project_and_week | succeeded |  |  |
 
