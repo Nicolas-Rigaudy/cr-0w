@@ -102,6 +102,7 @@ runbooks:
   - codex-download-relay
   - desktop-apps-hang
   - dispatch-background-runs
+  - away-mode
   - hub-events
   - find-a-skill
   - hub-routing
