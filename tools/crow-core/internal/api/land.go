@@ -47,8 +47,11 @@ func (s *Server) RegistryProjects() ([]land.Project, error) {
 	}
 	e.mu.Lock()
 	keep := registryKeep
-	if !e.have || e.err != "" || e.moved() {
+	switch {
+	case e.moved():
 		keep = e.src.Gap
+	case e.err != "":
+		keep = max(s.ttl(e), failWait)
 	}
 	if !e.running && (e.ran.IsZero() || s.o.Now().Sub(e.ran) >= keep) {
 		e.begin()

@@ -125,18 +125,21 @@ func (s *Server) ttl(e *ext) time.Duration {
 // moved says a watched path changed since the last run started. The caller holds e.mu.
 func (e *ext) moved() bool { return len(e.src.Watch) > 0 && WatchSig(e.src.Watch) != e.sig }
 
+// failWait is the shortest wait before core retries a failed source whose files stand still.
+const failWait = time.Minute
+
 // RecentAge is how old a section core reads for itself may be. One tick then shares one run.
 const RecentAge = 25 * time.Second
 
-// recent is live for core's own passes: a good body younger than RecentAge serves while its
-// watched files stand still. An owner action checks its target with live.
+// recent is live for core's own passes: a run younger than RecentAge serves, good or failed, while
+// its watched files stand still. An owner action checks its target with live.
 func (s *Server) recent(name string) (map[string]any, error) {
 	e := s.ext[name]
 	if e == nil {
 		return s.live(name)
 	}
 	e.mu.Lock()
-	fresh := e.have && e.err == "" && s.o.Now().Sub(e.ran) < RecentAge && !e.moved()
+	fresh := !e.ran.IsZero() && s.o.Now().Sub(e.ran) < RecentAge && !e.moved()
 	e.mu.Unlock()
 	if !fresh {
 		return s.live(name)

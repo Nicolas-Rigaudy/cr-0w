@@ -119,6 +119,7 @@
 - Watched files (`scriptWatch` in `serve_cmd.go`) refresh a section sooner while Nest is open, at most once per `watchGap` (dispatch, sessions and children 10s, prompts 5s).
 - Nothing going on, no script (`tick_gate.go`): with no client in the last 2 min, no work in progress and no moved state file, a tick only feeds the hub and checks for summary loops. A full pass still runs every 30 min. Inbox answers, landings, account resets and Logics changes start their pass at once.
 - The callers of one tick share a dispatch read up to 25s old while the ledger stands still. A tap on Land reads it live.
+- A failed run is retried after a wait, sooner when a watched file moves: the registry after its TTL (at least 1 min), prompts after 1 min. A failed dispatch read is shared for 25s like a good one.
 - Count script starts: `scripts/script-starts.py <core pid> <seconds>` on the live core, `scripts/script-cost.py` for the cost of each script, `go test -run TestScriptStarts -v -starts 75s .` for idle and Nest open against stub scripts (all in `tools/crow-core`).
 - A failed run keeps the data, adds `stale: true` and `error`, and keeps the old `updated_at`. Before the first good run the body is `data: []` with `stale`.
 

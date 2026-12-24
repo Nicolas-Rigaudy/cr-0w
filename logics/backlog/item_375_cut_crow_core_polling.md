@@ -76,6 +76,7 @@ Method: `TestScriptStarts` runs core's real loops on a scratch home. Stub script
 - A tick starts no script when no client read core in the last 2 min, no work is in progress and no watched state file moved (`tick_gate.go`).
 - The callers of one tick share one dispatch read. The phone pass reads prompts when their files move, and dispatch only when its files move, for a session it does not know or while a codex session is live.
 - TTLs: runs and sessions 20 s, sooner when a watched file moves. With the script time the data is about 24 s old at most by calculation. The other values are in `runbooks/core-service.md`. Periods of 60 s and more double on battery.
+- A failing script is not retried in a tight loop: the registry waits its TTL, prompts 1 min, and one tick shares a failed dispatch read. A moved watched file retries sooner (landing review f59d50f2).
 
 ## Limits and skipped parts
 - AC1 holds when nothing is going on. A session or run at work, a queue entry a tick can act on now (a due start, a launch waiting for room) or a landing under way keeps the 2 min tick, so autopilot works while the owner is away.

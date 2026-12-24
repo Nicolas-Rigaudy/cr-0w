@@ -280,7 +280,7 @@ func (s *Server) promptRows() []map[string]any {
 		e.mu.Lock()
 		defer e.mu.Unlock()
 		age := s.o.Now().Sub(e.ran)
-		return !e.running && age >= gap && (timed || !e.have || e.err != "" && age >= time.Minute || len(e.src.Watch) == 0 || e.moved())
+		return !e.running && age >= gap && (timed || e.ran.IsZero() || e.err != "" && age >= failWait || len(e.src.Watch) == 0 || e.moved())
 	}
 	agents := func() []map[string]any { return rows(s.current("dispatch"), "agents") }
 	codex := slices.ContainsFunc(agents(), func(a map[string]any) bool { return str(a, "provider") == "codex" })

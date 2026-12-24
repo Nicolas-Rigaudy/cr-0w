@@ -173,6 +173,95 @@ func TestRegistryIsNotAClientRead(t *testing.T) {
 	}
 }
 
+// A failing registry waits its TTL between runs. The file that repairs it is read after Gap.
+func TestFailingRegistryWaits(t *testing.T) {
+	for _, once := range []bool{false, true} { // it never loaded, it loaded once
+		clk := &fakeClock{t: clock}
+		f := filepath.Join(t.TempDir(), "projects.yaml")
+		bad := !once
+		n := &atomic.Int32{}
+		s := New(Options{Now: clk.Now, Sources: []Source{{Name: "projects", TTL: 5 * time.Minute, Gap: 10 * time.Second, Watch: []string{f}, Fetch: func() (any, error) {
+			n.Add(1)
+			if bad {
+				return nil, errors.New("bad yaml")
+			}
+			return map[string]any{"projects": []any{map[string]any{"name": "demo", "path": "/demo"}}}, nil
+		}}}})
+		look := func() {
+			_, _ = s.RegistryProjects()
+			idle(t, s, "projects")
+		}
+		look()
+		if once {
+			bad = true
+			touch(t, f, "a broken edit")
+			clk.Add(10 * time.Second)
+			look()
+		}
+		first := n.Load()
+		for range 149 { // 4 min 58 s at the kick period
+			clk.Add(2 * time.Second)
+			look()
+		}
+		want(t, n, first, "inside the TTL")
+		clk.Add(2 * time.Second)
+		look()
+		want(t, n, first+1, "once the TTL passed")
+		bad = false
+		touch(t, f, "the file is repaired")
+		clk.Add(8 * time.Second)
+		look()
+		want(t, n, first+1, "a repair inside the gap")
+		clk.Add(2 * time.Second)
+		look()
+		want(t, n, first+2, "a repair after the gap")
+		if _, err := s.RegistryProjects(); err != nil {
+			t.Errorf("after the repair: %v", err)
+		}
+	}
+}
+
+// A failed run is shared by the callers of one tick like a good one.
+func TestRecentSharesAFailure(t *testing.T) {
+	clk := &fakeClock{t: clock}
+	n := &atomic.Int32{}
+	s := New(Options{Now: clk.Now, Sources: []Source{{Name: "dispatch", TTL: time.Second, Fetch: func() (any, error) {
+		n.Add(1)
+		return nil, errors.New("down")
+	}}}})
+	for range 3 {
+		if _, err := s.recent("dispatch"); !errors.Is(err, errStale) {
+			t.Fatalf("a failed read gave %v, want stale", err)
+		}
+	}
+	want(t, n, 1, "one tick")
+	clk.Add(RecentAge)
+	_, _ = s.recent("dispatch")
+	want(t, n, 2, "the next tick")
+}
+
+// A prompts script that never worked is retried once a minute by the phone pass.
+func TestFailingPromptsWait(t *testing.T) {
+	base, _ := pushServer(t)
+	clk := &fakeClock{t: clock}
+	pf := filepath.Join(t.TempDir(), "prompt")
+	d, _ := counted("dispatch", 20*time.Second, 0, []string{pf}, func() any { return map[string]any{} })
+	n := &atomic.Int32{}
+	p := Source{Name: PromptsSection, TTL: 20 * time.Second, Gap: 5 * time.Second, Watch: []string{pf}, Fetch: func() (any, error) {
+		n.Add(1)
+		return nil, errors.New("down")
+	}}
+	s := New(Options{Env: base.o.Env, Push: base.o.Push, Now: clk.Now, Sources: []Source{d, p}})
+	for range 24 { // 2 min, the first pass at once
+		s.pushOnce(context.Background())
+		clk.Add(5 * time.Second)
+	}
+	want(t, n, 2, "2 min of phone passes")
+	touch(t, pf, "p1")
+	s.pushOnce(context.Background())
+	want(t, n, 3, "a moved prompt file")
+}
+
 func TestBusyAndActive(t *testing.T) {
 	clk := &fakeClock{t: clock}
 	state, fail := "working", false
