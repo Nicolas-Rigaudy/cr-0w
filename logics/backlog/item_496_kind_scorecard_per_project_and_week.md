@@ -84,6 +84,7 @@ Built on branch `mission/item-496-autopilot`, not merged. Runbook: `runbooks/kin
   - `crow-gather weekly --since` asks for the kinds of the week it starts in.
 - Skipped: the `weekly` skill is `local/hub-skills/weekly/SKILL.md`, private and outside the worktree. Add `kinds` to its Keys list and a rollup section `## Work by kind` that pastes `kinds.table`, then the `kinds.needs_work` lines.
 - Left: that skill edit, the merge, a core rebuild and restart, then one weekly gather against the live core.
+- 2026-12-24: landed on main (36619040). The `weekly` skill has `kinds` and `## Work by kind`. `crow-gather weekly` returns the table from the live core. Left for AC3: the first rollup draft that shows it.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |

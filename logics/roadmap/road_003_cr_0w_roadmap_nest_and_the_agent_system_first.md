@@ -83,7 +83,7 @@ Owner decisions (2026-12-16): deck items that assume the deck is the hub stay pa
 - Also parked: `task_022_orchestrate_crow_on_the_windows_tower` (with the hosts).
 - Dropped or merged on 2026-12-16 (withdrawn): `item_102`, `item_118`, `item_181`, `item_296`, `req_015`. `item_163_design_skills_audit_of_the_laptop_home` and `item_264_recover_past_owner_waits_from_session_transcripts` stay parked: the review gave no drop reason. `item_205` stays parked with the deck items (owner 2026-12-16).
 - Exit signal: each request is pulled into a numbered milestone before it starts.
-- Progress: 9/81 closed
+- Progress: 9/82 closed
 
 # Risks
 - Built work left on branches: three builds were lost under road_002. Mitigation: landing rule above and `crow doctor` unlanded check.
