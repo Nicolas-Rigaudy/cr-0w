@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { fixtureSource } from '../data/fixtures'
 import type { Dispatch } from '../data/live'
 import { moveMission, Queue } from './Ops'
+import { rescueConfirm } from './rescue'
 
 const NOW = new Date('2026-11-09T14:00:00Z')
 // The two held missions (item_439) head the fixture queue; the order checks follow the three others.
@@ -77,5 +78,34 @@ describe('Ops queue order (item_272)', () => {
     expect(moveMission(queue, HELD[0], 'up')).toBe(queue)
     expect(moveMission(queue, C, 9)).toBe(queue)
     expect(moveMission(queue, A, 'down').map((q) => q.kind)).toEqual(queue.map((q) => q.kind))
+  })
+})
+
+describe('rescue row and sheet (item_366)', () => {
+  const draw = (g: boolean, busy = '') => renderToStaticMarkup(<Queue queue={[]} qsum="" now={NOW} slots={{ busy: 0, max: 2 }} src={fixtureSource()} g={g}
+    act={nop} busyAs={() => busy} said={null} onCancel={nop} onRoutine={nop} onEdit={nop} onSkip={nop}
+    cuts={[{ account: 'work', n: 2 }]} onRescue={nop} />)
+
+  it('shows the account, the count and a button in both views; busy locks it', () => {
+    for (const g of [false, true]) {
+      expect(draw(g)).toContain('work: 2 sessions cut by the limit')
+      expect(draw(g)).toContain('aria-label="Rescue work"')
+      expect(draw(g)).not.toContain('og-go')
+      expect(draw(g, 'Checking…')).toMatch(/aria-label="Rescue work" disabled=""/)
+    }
+  })
+
+  it('names every session, says which open ones get closed, and moves to the pick or the named target', async () => {
+    const to: string[] = []
+    const c = rescueConfirm({ source: 'work', target: 'main', left: [], sessions: [
+      { id: 'a', cwd: '/src/infra', why: '', prompt: 'plan the backup', open: true },
+      { id: 'b', cwd: '/src/infra', why: '', prompt: 'plan the backup', open: false },
+    ] }, (t) => { to.push(t) })
+    expect(c.target.map(([k]) => k)).toEqual(['1', '2'])
+    expect(c.target[0][1]).toBe('infra: plan the backup (still open)')
+    expect(c.note).toContain('1 session still open on work')
+    await c.run('spare')
+    await c.run()
+    expect(to).toEqual(['spare', 'main'])
   })
 })

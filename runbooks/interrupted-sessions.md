@@ -13,6 +13,10 @@ message. They can continue on another allowed account through a cdx handoff.
 - `crow rescue <account> --dry-run` lists every session the account lost in its last 5h window: each one cut off by
   the limit and not relaunched yet, plus interactive sessions still open on it. `crow rescue <account>` relaunches all
   of them on one OK (`--to <target>` to choose).
+- From Nest: the Ops queue shows one row per account with cut sessions. Rescue lists them first (nothing moves yet), then
+  Move sends exactly the listed ones to the account picked in the sheet. The new sessions run headless and show in the Desk.
+- `--only <id>,<id>` moves those sessions only, `--json` prints the result as one JSON line, `--picked` says the owner
+  already chose the target. A session counts as moved only once its new window opened: a failed start stays in the list.
 - The target is the picker's choice (`crow runs relaunch status`): a `use` account first, then an account with
   `fallback: auto` in `local/accounts.yaml` once every `use` account is out. That one needs no OK while under its caps
   (`max_5h_pct`, `max_week_pct`; past the 5h cap it stays usable when its window resets within `free_5h_min`).

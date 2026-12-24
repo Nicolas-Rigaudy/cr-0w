@@ -134,6 +134,8 @@ const (
 func (s *Server) routeLive(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/sessions", s.newSession)
 	mux.HandleFunc("POST /api/sessions/{id}/resume", s.resume)
+	mux.HandleFunc("GET /api/rescue/{account}", s.rescuePreview)
+	mux.HandleFunc("POST /api/rescue/{account}", s.rescue)
 	mux.HandleFunc("POST /api/sessions/{pid}/send", s.send)
 	mux.HandleFunc("POST /api/sessions/{pid}/interrupt", s.agentCtl("interrupt"))
 	mux.HandleFunc("POST /api/sessions/{pid}/stop", s.agentCtl("stop"))

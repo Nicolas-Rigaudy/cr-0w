@@ -64,7 +64,7 @@ function useReport(l: OpsLane | undefined, src: ReturnType<typeof useOps>['src']
 export function OpsG({ snap, refresh }: { snap: Snapshot; refresh?: () => Promise<void> }) {
   const o = useOps(snap, refresh)
   const { src, now, today, project, mode, setMode, day, setDay, by, setBy, view, data, error, open, setOpen, sheet, setSheet,
-    query, lanes, totals, dispatch, s, queue, step, cancel, edit, setEdit, routine, skip, scale, setScale, act, busyAs, said } = o
+    query, lanes, totals, dispatch, s, queue, step, cancel, edit, setEdit, routine, skip, scale, setScale, act, busyAs, said, cuts, rescue } = o
   const laptop = useMedia(LAPTOP)
   const current = mode === 'day' ? day === today : isoWeek(day) === isoWeek(today)
   const [tab, setTab] = useState<Tab | null>(null)
@@ -254,7 +254,7 @@ export function OpsG({ snap, refresh }: { snap: Snapshot; refresh?: () => Promis
 
   const queuePlate = (
     <Queue g queue={queue} qsum="" now={now} slots={dispatch.slots} src={src} act={act} busyAs={busyAs} said={said}
-      onCancel={cancel} onRoutine={routine} onEdit={setEdit} onSkip={skip} />
+      onCancel={cancel} onRoutine={routine} onEdit={setEdit} onSkip={skip} cuts={cuts} onRescue={rescue} />
   )
 
   const head = (

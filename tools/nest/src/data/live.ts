@@ -157,6 +157,8 @@ export interface Resumable {
   last_prompt?: string | null
   // Last transcript event, RFC 3339.
   last_event?: string | null
+  // Already moved to another account (crow-relaunch).
+  relaunched?: unknown
 }
 
 // scope is set on a scoped snapshot (item_206): the mailbox the row came from.
@@ -227,6 +229,13 @@ export type TermKey = { key: string } | { text: string }
 export interface NewSession { project: string; account?: string; prompt?: string }
 // The session a backlog item starts (item_330, crow-start-item prompt): prompt is the exact text sent.
 export interface ItemPrompt { project: string; ref: string; short: string; title: string; status: string; request: string; path: string; prompt: string }
+// GET /api/rescue/{account} (item_366). open: still running, closed once its copy is up.
+export interface RescuePreview {
+  source: string
+  target: string
+  sessions: Array<{ id: string; cwd: string; why: string; prompt: string; open: boolean }>
+  left: Array<{ id: string; why: string }>
+}
 export interface NewRun { project: string; label: string; prompt: string; model?: string; account?: string }
 
 // Each call resolves with the reply or rejects with an ApiError (4xx/5xx).
@@ -253,6 +262,10 @@ export interface Actions {
   keys(pid: number, keys: TermKey[]): Promise<unknown>
   resize(pid: number, cols: number, rows: number): Promise<unknown>
   resume(id: string, account?: string): Promise<LiveReply>
+  /** What a rescue of this account's cut sessions would move, and to which account (item_366). */
+  rescuePreview(account: string): Promise<RescuePreview>
+  /** Move these sessions to `to`; nothing outside the list moves. */
+  rescue(account: string, to: string, sessions: string[]): Promise<LiveReply>
   start(s: NewSession): Promise<LiveReply>
   /** The prompt a start of this backlog item sends (item_330); 409 when there is no such item. */
   itemPrompt(project: string, ref: string): Promise<ItemPrompt>
@@ -343,6 +356,28 @@ export function dispatchOf(b: SectionBody | undefined): Dispatch {
   const d = obj(b)
   const slots = (d.slots as Dispatch['slots'] | undefined) ?? { busy: 0, max: 0 }
   return { slots, agents: list<Agent>(d.agents), finished: list<FinishedRun>(d.finished) }
+}
+
+// Sessions of one account cut by its usage limit (item_366): the last RESCUE_H hours, not
+// relaunched yet, plus the live ones cdx holds on the limit. back is the latest known reset.
+export interface Cut { account: string; n: number; back?: string }
+const RESCUE_H = 5
+export function cutsOf(sessions: SectionBody | undefined, dispatch: SectionBody | undefined, now: Date): Cut[] {
+  const by = new Map<string, { ids: Set<string>; back: number }>()
+  const add = (account: string, sid: string, reset: number) => {
+    const c = by.get(account) ?? { ids: new Set<string>(), back: 0 }
+    c.ids.add(sid)
+    if (reset > now.getTime()) c.back = Math.max(c.back, reset)
+    by.set(account, c)
+  }
+  for (const r of resumableOf(sessions)) {
+    const last = Date.parse(r.last_event ?? '')
+    if (r.relaunched || !(last >= now.getTime() - RESCUE_H * 3600_000)) continue
+    add(r.account, r.conversation_id, Date.parse(r.resets_at ?? '') || 0)
+  }
+  for (const a of dispatchOf(dispatch).agents)
+    if (a.kind === 'session' && a.state === 'limit' && a.session_id) add(a.account, a.session_id, (a.reset_at ?? 0) * 1000)
+  return [...by].map(([account, c]) => ({ account, n: c.ids.size, ...(c.back ? { back: new Date(c.back).toISOString() } : {}) }))
 }
 
 export const resumableOf = (b: SectionBody | undefined) => list<Resumable>(obj(b).sessions)

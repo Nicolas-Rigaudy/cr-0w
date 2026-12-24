@@ -234,3 +234,16 @@ def test_run_receipt_is_written_once_per_run(hub, monkeypatch):
     runs.receipt_run("def456", rec, dict(row, exit_code=1), "failed")
     got = [(r["job"], r["result"], r["kind"], r["run_id"]) for r in _receipts(hub)]
     assert got == [("run:cr-0w/night-1", "ok", "run", "abc123"), ("run:cr-0w/night-1", "fail", "run", "def456")]
+
+
+def test_a_paused_routine_does_not_fire_from_a_retry(hub, tmp_path):
+    env, log, _ = _sched_stubs(tmp_path)
+    _routine(hub, env, "add", "probe", "--every", "10m", "--retry", "30m", "--", "x")
+    assert _routine(hub, env, "pause", "probe")["ok"]
+    calls = log.read_text()
+    assert "disable --now crow-probe.timer" in calls and "stop crow-probe-retry[0-9]*.timer" in calls
+    env, log, _ = _sched_stubs(tmp_path, paused=("probe",))
+    r = run(hub, "crow-routine", "exec", "probe", "--", "sh", "-c", "echo boom; exit 3", env=env)
+    assert r.returncode == 3 and "systemd-run" not in log.read_text()
+    last = _receipts(hub)[-1]
+    assert last["final"] and "retry_at" not in last and last["summary"] == "boom (paused: no retry)"

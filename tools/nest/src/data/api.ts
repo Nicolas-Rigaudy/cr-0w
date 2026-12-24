@@ -3,7 +3,7 @@ import { gateAnswerOf, type CoreAsk } from './askAnswer'
 import { apiButler } from './butler'
 import { apiSupervisor, apiSupervisorStatus } from './frontDesk'
 import { conversationPath, pageQuery, type ConversationPage } from './conversation'
-import type { Actions, CancelReply, ItemPrompt, LiveReply, MailThread, Screen, StartPreview } from './live'
+import type { Actions, CancelReply, ItemPrompt, LiveReply, MailThread, RescuePreview, Screen, StartPreview } from './live'
 import type { Modules } from './modules'
 import type { Review, ReviewAction, ReviewCommit } from './review'
 import type { Changes, Ops, RunReport } from './ops'
@@ -126,6 +126,11 @@ export function apiActions(base = '/api', get: Fetch = (i, init) => fetch(i, ini
     },
     keys: (pid, keys) => post<unknown>(`/sessions/${pid}/keys`, { keys }),
     resize: (pid, cols, rows) => post<unknown>(`/sessions/${pid}/resize`, { cols, rows }),
+    async rescuePreview(account) {
+      const res = await get(`${base}/rescue/${id(account)}`, { cache: 'no-store' })
+      return (await res.json()) as RescuePreview
+    },
+    rescue: (account, to, sessions) => post(`/rescue/${id(account)}`, { to, sessions }),
     resume: (conv, account) => post(`/sessions/${id(conv)}/resume`, account ? { account } : undefined),
     start: (s) => post('/sessions', s),
     itemPrompt: async (project, ref) => {

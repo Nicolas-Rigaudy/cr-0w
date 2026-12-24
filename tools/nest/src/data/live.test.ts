@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { apiActions, ApiError } from './api'
 import { feed } from './feed'
 import { fixtureSource } from './fixtures'
-import { dispatchOf, mailOf } from './live'
+import { cutsOf, dispatchOf, mailOf } from './live'
 
 // Response fixtures written by the core API tests (go test ./internal/api -update).
 const body = (name: string) => {
@@ -146,5 +146,41 @@ describe('feed refetch', () => {
     await first
     expect(seen.at(-1)).toBe(dispatchOf(await src.section('dispatch')).agents.length)
     expect(seen.at(-1)).toBeLessThan(seen[0])
+  })
+})
+
+describe('rescue of the sessions a limit cut (item_366)', () => {
+  const NOW = new Date('2026-11-09T14:00:00Z')
+  const row = (id: string, last: string, extra = {}) => ({ conversation_id: id, account: 'work', cwd: '/src/infra', project: 'infra', last_event: last, resets_at: '2026-11-09T16:00:00Z', ...extra })
+  const agent = (id: string, extra = {}) => ({ kind: 'session', pid: 1, account: 'work', project: 'infra', cwd: '/src/infra', state: 'limit', session_id: id, reset_at: Date.parse('2026-11-09T17:00:00Z') / 1000, ...extra })
+
+  it('counts one session once, and leaves out old, moved and background ones', () => {
+    const sessions = { sessions: [row('a', '2026-11-09T13:00:00Z'), row('old', '2026-11-09T08:00:00Z'), row('moved', '2026-11-09T13:00:00Z', { relaunched: { to: 'main' } }), row('nodate', '')] }
+    const dispatch = { slots: { busy: 0, max: 2 }, agents: [agent('a'), agent('b'), agent('run', { kind: 'run' }), agent('fine', { state: 'working' })] }
+    expect(cutsOf({ data: sessions } as never, { data: dispatch } as never, NOW)).toEqual([{ account: 'work', n: 2, back: '2026-11-09T17:00:00.000Z' }])
+    expect(cutsOf(undefined, undefined, NOW)).toEqual([])
+  })
+
+  it('gives no reset time once it is past', () => {
+    expect(cutsOf({ data: { sessions: [row('a', '2026-11-09T13:00:00Z', { resets_at: '2026-11-09T13:30:00Z' })] } } as never, undefined, NOW)).toEqual([{ account: 'work', n: 1 }])
+  })
+
+  it('previews on GET and moves exactly the listed sessions on POST', async () => {
+    const { get, seen } = recorder()
+    const a = apiActions('/api', get)
+    await a.rescuePreview('work')
+    await a.rescue('work', 'main', ['a', 'b'])
+    expect(seen.map((s) => [s.url, s.init.method ?? 'GET'])).toEqual([['/api/rescue/work', 'GET'], ['/api/rescue/work', 'POST']])
+    expect(JSON.parse(seen[1].init.body as string)).toEqual({ to: 'main', sessions: ['a', 'b'] })
+  })
+
+  it('takes the moved session off the row, and refuses one it did not list', async () => {
+    const src = fixtureSource()
+    const cuts = async () => cutsOf(await src.section('sessions'), await src.section('dispatch'), NOW)
+    expect(await cuts()).toMatchObject([{ account: 'work', n: 1 }])
+    const p = await src.actions.rescuePreview('work')
+    await expect(src.actions.rescue('work', p.target, ['other'])).rejects.toMatchObject({ status: 409 })
+    await src.actions.rescue('work', p.target, p.sessions.map((s) => s.id))
+    expect(await cuts()).toEqual([])
   })
 })

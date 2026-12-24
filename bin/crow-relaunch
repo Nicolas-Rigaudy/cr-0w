@@ -3,7 +3,7 @@
 
   crow-relaunch <conversation-id> <target> [--dry-run] [--yes] [--picked] [--here]
   crow-relaunch status [--json]     allowed accounts, which are blocked, the recommended target
-  crow-relaunch rescue <account> [--to T] [--dry-run]
+  crow-relaunch rescue <account> [--to T] [--only ID,ID] [--dry-run] [--picked] [--json]
                                     every session the account lost in its last 5h window
                                     (cut off by the limit, or still open on it), relaunched on one OK
   crow-relaunch hook                UserPromptSubmit: warn once at 80% and 95% of the current
@@ -34,7 +34,7 @@ session's workspace in a new terminal window (crow_term backend: kitty, tmux, or
 printed to run by hand; detached, real HOME, no inherited Claude/cdx variables); --here runs it
 in the current terminal instead. Accounts with memory mode session get local/memory linked for the run.
 """
-import json, os, re, signal, subprocess, sys, threading, time
+import contextlib, json, os, re, signal, subprocess, sys, threading, time
 from datetime import datetime, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
@@ -252,10 +252,12 @@ def relaunch(argv):
     if not confirm(tpol, "--yes" in flags, "--picked" in flags):
         die("cancelled")
 
-    record(cid, source, target, ws)
     if "--here" in flags:
+        record(cid, source, target, ws)
         return run_handoff(cmd, ws, target, accts[target].get("memory") == "session", cid, source)
-    return open_window(cid, source, target, ws)
+    rc = open_window(cid, source, target, ws)
+    record(cid, source, target, ws)  # after the window: a failed start stays listed
+    return rc
 
 
 # ---------- retire the source (item_489) ----------
@@ -376,7 +378,7 @@ def open_window(cid, source, target, ws):
     cmd = [os.path.join(BIN, "crow-relaunch"), "_run", cid, source, target, ws]
     try:
         out = crow_term.open_window(cmd, f"crow · relaunch {target}", ws, crow_term.clean_env(), backend=backend)
-    except (OSError, subprocess.CalledProcessError) as e:
+    except (OSError, subprocess.CalledProcessError, crow_term.StartFailed) as e:
         die(f"could not open a {backend} window ({e}); rerun with --here")
     print(f"opened a {backend} window on {target}" if out == "opened" else f"run this in a new terminal: {out}")
     return 0
@@ -501,20 +503,36 @@ def stranded(account, now):
 def rescue(argv):
     flags = [a for a in argv if a.startswith("--")]
     args = [a for a in argv if not a.startswith("--")]
-    to = None
-    if "--to" in argv:
-        i = argv.index("--to")
-        to = argv[i + 1] if i + 1 < len(argv) else die("--to needs an account")
-        args.remove(to)
-    if set(flags) - {"--to", "--dry-run"} or len(args) != 1:
-        die("usage: crow-relaunch rescue <account> [--to <target>] [--dry-run]")
-    source = args[0]
+    vals = {}
+    for f in ("--to", "--only"):
+        if f in argv:
+            i = argv.index(f)
+            vals[f] = argv[i + 1] if i + 1 < len(argv) else die(f"{f} needs a value")
+            args.remove(vals[f])
+    to, only = vals.get("--to"), vals.get("--only")
+    if set(flags) - {"--to", "--only", "--dry-run", "--picked", "--json"} or len(args) != 1:
+        die("usage: crow-relaunch rescue <account> [--to <target>] [--only <id>,<id>] [--dry-run] [--picked] [--json]")
+    if "--json" in flags:
+        # The JSON line is the only stdout; the readable text goes to stderr.
+        with contextlib.redirect_stdout(sys.stderr):
+            rc, res = rescue_run(args[0], to, only, "--dry-run" in flags, "--picked" in flags)
+        print(json.dumps(res, ensure_ascii=False))
+        return rc
+    return rescue_run(args[0], to, only, "--dry-run" in flags, "--picked" in flags)[0]
+
+
+def rescue_run(source, to, only, dry, picked):
+    """(exit code, result) of one rescue. `only` keeps the ids the owner saw; `picked` is the owner's yes."""
     accts = accounts()
-    items = []
+    items, left = [], []
+    wanted = set(only.split(",")) if only else None
     for o in stranded(source, datetime.now().astimezone()):
+        if wanted is not None and o["id"] not in wanted:
+            continue
         refusal = cc.relaunch_refusal(o["id"], source)
         if refusal:
             print(f"  {o['id'][:8]}  left alone: {refusal}")
+            left.append({"id": o["id"], "why": refusal})
         else:
             items.append(o)
     scope = scope_of(items)
@@ -528,31 +546,39 @@ def rescue(argv):
     tstate = next((a for a in st["accounts"] if a["name"] == target), {})
     if tstate.get("blocked"):
         die(f"target '{target}' is blocked: {tstate['blocked']}")
+    res = {"ok": True, "source": source, "target": target, "left": left,
+           "sessions": [{"id": o["id"], "cwd": o["cwd"], "why": o["why"], "prompt": o["prompt"], "open": bool(o.get("pid"))}
+                        for o in items]}
     if not items:
-        print(f"nothing to rescue on {source} in the last {WINDOW_H}h")
-        return 0
+        res["message"] = f"nothing to rescue on {source} in the last {WINDOW_H}h"
+        print(res["message"])
+        return 0, res
     auto = target == st["auto_target"] and tpol == "ask-first"
     print(f"{len(items)} session(s) on {source} -> {target} ({tpol}{', auto fallback' if auto else ''}):")
     for o in items:
         print(f"  {o['id'][:8]}  {o['why']:<28} {o['cwd']}\n            {o['prompt']}")
     if any(o.get("pid") for o in items):
         print("Open sessions on the old account are closed once their new copy is up.")
-    if "--dry-run" in flags:
+    if dry:
         print("dry run: nothing launched")
-        return 0
-    if not confirm("use" if auto else tpol, False):
+        return 0, res
+    if not confirm("use" if auto else tpol, False, picked):
         die("cancelled")
-    failed = 0
+    failed = []
     for o in items:
         try:
             cid, path = resolve(o["id"])
             ws = workspace(path, cid)
-            record(cid, source, target, ws)
             open_window(cid, source, target, ws)
+            record(cid, source, target, ws)
         except SystemExit as e:
-            failed += 1
+            failed.append(f"{o['id'][:8]}: {e}")
             print(f"  {o['id'][:8]} skipped: {e}", file=sys.stderr)
-    return 1 if failed else 0
+    moved = len(items) - len(failed)
+    res["message"] = f"moved {moved} of {len(items)} session{'s' * (len(items) != 1)} from {source} to {target}"
+    if failed:
+        res.update(ok=False, code=2, message=res["message"] + "; " + "; ".join(failed))
+    return (1 if failed else 0), res
 
 
 def main(argv):

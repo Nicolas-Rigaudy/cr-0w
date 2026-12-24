@@ -30,6 +30,8 @@ core_routes:
   - POST /api/items/{project}/{ref}/start
   - GET /api/queue/preview
   - POST /api/sessions/{id}/resume
+  - GET /api/rescue/{account}
+  - POST /api/rescue/{account}
   - POST /api/sessions/{pid}/send
   - POST /api/sessions/{pid}/interrupt
   - POST /api/sessions/{pid}/stop

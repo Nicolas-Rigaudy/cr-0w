@@ -265,6 +265,42 @@ def test_rescue_lists_every_stopped_and_open_session(rl, monkeypatch, capsys):
         assert sid not in out
 
 
+def rescue_setup(rl, monkeypatch, cut=("cut1", "cut2")):
+    """`cut` sessions stopped on main; returns (opened, recorded) ids."""
+    last = datetime.now(UTC).isoformat().replace("+00:00", "Z")
+    reg = {"sessions": [{"conversation_id": c, "account": "main", "cwd": "/w", "last_event": last, "relaunched": None,
+                         "first_prompt": c} for c in cut]}
+    opened, recorded = [], []
+    monkeypatch.setattr(rl, "helper", lambda *a: json.dumps(reg if a[0] == "crow-sessions" else {"agents": []}))
+    monkeypatch.setattr(rl, "accounts", lambda: {"main": USE, "shared": SHARED})
+    monkeypatch.setattr(rl, "account_status", lambda *a: pick([row("main", 100), row("shared", 20)]))
+    monkeypatch.setattr(rl, "resolve", lambda i: (i, f"/t/{i}"))
+    monkeypatch.setattr(rl, "workspace", lambda path, cid: "/w")
+    monkeypatch.setattr(rl, "open_window", lambda cid, *a: opened.append(cid))
+    monkeypatch.setattr(rl, "record", lambda cid, *a: recorded.append(cid))
+    return opened, recorded
+
+
+def test_rescue_json_previews_then_moves_only_the_sessions_seen(rl, monkeypatch, capsys):
+    opened, recorded = rescue_setup(rl, monkeypatch)
+    assert rl.rescue(["main", "--dry-run", "--json"]) == 0
+    p = json.loads(capsys.readouterr().out)
+    assert p["target"] == "shared" and [s["id"] for s in p["sessions"]] == ["cut1", "cut2"] and opened == []
+    assert rl.rescue(["main", "--to", "shared", "--only", "cut2", "--picked", "--json"]) == 0
+    r = json.loads(capsys.readouterr().out)
+    assert r["ok"] and r["message"] == "moved 1 of 1 session from main to shared"
+    assert opened == recorded == ["cut2"]
+
+
+def test_rescue_json_names_the_session_that_did_not_start_and_keeps_it_listed(rl, monkeypatch, capsys):
+    opened, recorded = rescue_setup(rl, monkeypatch)
+    monkeypatch.setattr(rl, "open_window", lambda cid, *a: rl.die("exited at once") if cid == "cut1" else opened.append(cid))
+    assert rl.rescue(["main", "--to", "shared", "--picked", "--json"]) == 1
+    r = json.loads(capsys.readouterr().out)
+    assert not r["ok"] and r["code"] == 2 and r["message"].startswith("moved 1 of 2 sessions") and "cut1" in r["message"]
+    assert opened == recorded == ["cut2"]
+
+
 # ---------- usage limit policy by context (item_115) ----------
 
 def events(cr):

@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Reply } from '../ui/Reply'
-import { dispatchOf } from '../data/live'
+import { cutsOf, dispatchOf, type Cut } from '../data/live'
 import { fmt } from '../format'
 import {
   axis, cleanOps, clock, endText, groups, hours, isLive, isoWeek, oneline, parisDay, parisHour, runId, shiftDay, shortPath, spendText, stats, usd,
@@ -14,6 +14,7 @@ import { Sheet, type Confirm } from '../ui/Sheet'
 import { LAPTOP, useMedia } from '../ui/useMedia'
 import { useTheme } from '../ui/theme'
 import { OpsG } from './OpsGundam'
+import { cutId, CutRows, rescueConfirm } from './rescue'
 
 // Ops (item_190): everything the owner or crow worked on, by day or by week, what waits
 // to run, and the totals. Reads GET /api/state/ops; a lane opens its run report.
@@ -138,7 +139,11 @@ export function useOps(snap: Snapshot, refresh?: () => Promise<void>) {
     ...(verb === 'run' ? { pick: {} } : {}),
     run: async (account?: string) => {
       const paused = verb === 'pause'
-      act(qid(q), 'queue', ROUTINE_BUSY[verb], `${ROUTINE_BUSY[verb].slice(0, -1)} ${q.title}…`, () => src.actions.routine(q.id, verb, account),
+      act(qid(q), 'queue', ROUTINE_BUSY[verb], `${ROUTINE_BUSY[verb].slice(0, -1)} ${q.title}…`, async () => {
+        const r = await src.actions.routine(q.id, verb, account)
+        if (r.ok && verb === 'run') setSaid({ text: r.message, at: 'queue' })
+        return r
+      },
         verb === 'run' ? undefined : {
           patch: (v) => v.map((x) => (same(x, q) ? { ...x, paused } : x)),
           until: (v) => v.find((x) => same(x, q))?.paused === paused,
@@ -155,11 +160,23 @@ export function useOps(snap: Snapshot, refresh?: () => Promise<void>) {
     run: async () => act(qid(q), 'queue', 'Dropping…', `Dropping ${q.title}…`, () => src.actions.afkSkip(q.id), gone(q)),
   })
 
+  // Rescue (item_366): core names the sessions and the target first, the sheet shows them, then they move.
+  const cuts = useMemo(() => cutsOf(snap.sections.sessions, snap.sections.dispatch, now), [snap.sections.sessions, snap.sections.dispatch, now])
+  const rescue = (c: Cut) => act(cutId(c), 'queue', 'Checking…', `Checking the sessions of ${c.account}…`, async () => {
+    const p = await src.actions.rescuePreview(c.account)
+    if (!p.sessions.length) { setSaid({ text: `Nothing to move on ${c.account}.`, at: 'queue' }); return }
+    setSheet(rescueConfirm(p, (to) => act(cutId(c), 'queue', 'Moving…', `Moving ${c.account} to ${to}…`, async () => {
+      const r = await src.actions.rescue(c.account, to, p.sessions.map((s) => s.id))
+      if (r.ok) setSaid({ text: r.message, at: 'queue' })
+      return r
+    })))
+  })
+
   const [scale, setScale] = useState<Scale>('work')
   return {
     src, now, today, project, mode, setMode, day, setDay, by, setBy, view, data, error, open, setOpen, sheet, setSheet,
     query, load, reload, lanes, totals, dispatch, s, queue, step, label, cancel, edit, setEdit, routine, skip, scale, setScale,
-    act, busyAs, said,
+    act, busyAs, said, cuts, rescue,
   }
 }
 
@@ -193,7 +210,7 @@ export function Ops(p: { snap: Snapshot; refresh?: () => Promise<void> }) {
 function OpsCyber({ snap, refresh }: { snap: Snapshot; refresh?: () => Promise<void> }) {
   const {
     src, now, today, project, mode, setMode, day, setDay, by, setBy, view, data, error, open, setOpen, sheet, setSheet,
-    query, lanes, totals, dispatch, s, queue, step, label, cancel, edit, setEdit, routine, skip, scale, setScale, act, busyAs, said,
+    query, lanes, totals, dispatch, s, queue, step, label, cancel, edit, setEdit, routine, skip, scale, setScale, act, busyAs, said, cuts, rescue,
   } = useOps(snap, refresh)
   const kinds = (k: OpsQueued['kind']) => queue.filter((q) => q.kind === k).length
   const qsum = ([['mission', 'missions'], ['routine', 'routines'], ['afk', 'afk']] as const)
@@ -237,7 +254,7 @@ function OpsCyber({ snap, refresh }: { snap: Snapshot; refresh?: () => Promise<v
 
   const queuePanel = (
     <Queue queue={queue} qsum={qsum} now={now} slots={dispatch.slots} src={src} act={act} busyAs={busyAs} said={said}
-      onCancel={cancel} onRoutine={routine} onEdit={setEdit} onSkip={skip} />
+      onCancel={cancel} onRoutine={routine} onEdit={setEdit} onSkip={skip} cuts={cuts} onRescue={rescue} />
   )
 
   const totalsHead = (
@@ -354,11 +371,12 @@ const ordinal = (n: number) => ORD[n - 1] ?? `${n}th`
 
 // The queue (item_190, order item_272): missions start by position when a slot frees.
 // Missions reorder with ⠿ drag (long press on touch), ▲ ▼, or RUN ▾ (next in line, start now).
-export function Queue({ queue, qsum, now, slots, src, act: run, busyAs, said, onCancel, onRoutine, onEdit, onSkip, g = false }: {
+export function Queue({ queue, qsum, now, slots, src, act: run, busyAs, said, onCancel, onRoutine, onEdit, onSkip, cuts = [], onRescue, g = false }: {
   queue: OpsQueued[]; qsum: string; now: Date; slots: { busy: number; max: number }; src: Src
   act: OpsAct; busyAs: (id: string) => string; said: OpsSaid | null
   onCancel: (q: OpsQueued) => void; onRoutine: (q: OpsQueued, verb: 'run' | 'pause' | 'resume') => void
   onEdit: (q: OpsQueued) => void; onSkip: (q: OpsQueued) => void
+  cuts?: Cut[]; onRescue?: (c: Cut) => void
   // Gundam (item_304, design-system/ops): Run now and ⋯ per row, a slot gauge, one plate header.
   g?: boolean
 }) {
@@ -573,6 +591,7 @@ export function Queue({ queue, qsum, now, slots, src, act: run, busyAs, said, on
         {missions.length > 0 && <div className="sub ops-qhelp">Missions start by position when a slot frees. Drag ⠿ or use ▲ ▼ to reorder.</div>}
       </>}
       <Said said={said} at="queue" />
+      {onRescue && <CutRows cuts={cuts} busyAs={busyAs} onRescue={onRescue} g={g} />}
       <div className={`ops-ql${drag ? ' dragging' : ''}`} ref={box}>
         {queue.map((q) => (
           <Fragment key={`${q.kind}-${q.id}`}>

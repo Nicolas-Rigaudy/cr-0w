@@ -10,7 +10,7 @@
   crow-routine run <name> [--account A]
                                start the routine's service now (crow-retro.timer, crow-retro or retro);
                                --account runs the service command once with CROW_ACCOUNT=A
-  crow-routine pause <name>    stop and disable the timer: no next start until resumed
+  crow-routine pause <name>    stop and disable the timer and any pending retry: no next start until resumed
   crow-routine resume <name>   enable and start the timer again
   crow-routine exec <name> [--attempt N] -- <cmd...>
                                what the timer runs: take the lock, run the command, write the receipt,
@@ -471,6 +471,9 @@ def cmd_exec(argv):
         sys.exit(0)
     retry = d.get("retry") or []
     summary = last or f"exit {rc}"
+    if retry and timers().get(name) is False:
+        retry = []
+        summary += " (paused: no retry)"
     if attempt <= len(retry):
         ok, why = schedule_retry(d, cmd, attempt + 1, retry[attempt - 1])
         if ok:
@@ -643,6 +646,8 @@ def control(verb, name, account):
         r = schtasks(*args, "/TN", f"crow\\{short(name)}")
         if r.returncode:
             out(False, last_line(r, "schtasks"), "not_found")
+        if verb == "pause":
+            schtasks("/Change", "/DISABLE", "/TN", f"crow\\{short(name)}-retry")  # none pending: fails, fine
         out(True, f"{done} {short(name)}")
     if not user("list-unit-files", f"{base}.timer", "--no-legend").stdout.strip():
         out(False, f"no routine {base}.timer", "not_found")
@@ -650,7 +655,8 @@ def control(verb, name, account):
         run_as(base, account)
     cmds = {
         "run": [["start", "--no-block", f"{base}.service"]],
-        "pause": [["disable", "--now", f"{base}.timer"]],
+        # A retry waits in its own transient timer: it goes too, or the paused routine still fires.
+        "pause": [["disable", "--now", f"{base}.timer"], ["stop", f"{base}-retry[0-9]*.timer"]],
         "resume": [["enable", "--now", f"{base}.timer"]],
     }[verb]
     for c in cmds:

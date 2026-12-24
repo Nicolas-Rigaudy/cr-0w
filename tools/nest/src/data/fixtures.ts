@@ -16,7 +16,7 @@ import { ApiError } from './api'
 import { fixtureBrief } from './brief'
 import { fixtureButler, type ButlerMsg } from './butler'
 import { chatKey, type ChatTarget, type ConversationPage, type Entry, type PageAsk } from './conversation'
-import type { Actions, Dispatch, LiveReply } from './live'
+import { cutsOf, type Actions, type Dispatch, type LiveReply, type RescuePreview, type Resumable } from './live'
 import type { Modules } from './modules'
 import { isLive, shortPath, type Changes, type Ops, type OpsQueued } from './ops'
 import type { NestBuild, NestKnown, NestSave, NestSaved, NestSettings, SettingsApi } from './settings'
@@ -80,6 +80,18 @@ function fixtureActions(data: LiveData, bodies: Map<SectionName, SectionBody>, n
     const a = agent(pid)
     set('dispatch', { ...d, slots: { ...d.slots, busy: d.slots.busy - (a.kind === 'run' ? 1 : 0) }, agents: d.agents.filter((x) => x !== a) })
     return a
+  }
+  // What `crow-relaunch rescue <account> --dry-run --json` answers for the fixture sessions.
+  const rescueOf = (account: string): RescuePreview => {
+    const rows = (data.sessions as { sessions: Resumable[] }).sessions.filter((r) => r.account === account && cutsOf({ data: { sessions: [r] } } as unknown as SectionBody, undefined, now).length)
+    const held = dispatch().agents.filter((x) => x.kind === 'session' && x.state === 'limit' && x.account === account && x.session_id)
+    return {
+      source: account, target: account === 'main' ? 'spare' : 'main', left: [],
+      sessions: [
+        ...held.map((x) => ({ id: x.session_id!, cwd: x.cwd, why: 'on the limit', prompt: x.last_prompt ?? '', open: true })),
+        ...rows.filter((r) => !held.some((x) => x.session_id === r.conversation_id)).map((r) => ({ id: r.conversation_id, cwd: r.cwd, why: 'cut by the limit', prompt: r.last_prompt ?? '', open: false })),
+      ],
+    }
   }
   return {
     async send(pid, text) {
@@ -206,6 +218,19 @@ function fixtureActions(data: LiveData, bodies: Map<SectionName, SectionBody>, n
       const { branch, main } = w.land
       set('work', work.map((x) => (x === w ? { ...x, state: 'done', why: `run done, landed on ${main}`, land: undefined } : x)))
       return reply('run_land', run, { project: w.project, message: `landing ${branch} on ${main}` })
+    },
+    // Rescue (item_366): the same sessions the Ops row counts, moved to the account picked.
+    async rescuePreview(account) {
+      return rescueOf(account)
+    },
+    async rescue(account, to, ids) {
+      const all = rescueOf(account).sessions
+      if (!ids.length || ids.some((x) => !all.some((c) => c.id === x))) throw new ApiError(409, `no such cut session on ${account}`)
+      const body = data.sessions as { sessions: Resumable[] }
+      set('sessions', { ...body, sessions: body.sessions.map((r) => (ids.includes(r.conversation_id) ? { ...r, relaunched: { to } } : r)) })
+      const d = dispatch()
+      set('dispatch', { ...d, agents: d.agents.map((a) => (a.session_id && ids.includes(a.session_id) && a.state === 'limit' ? { ...a, account: to, state: 'working', reset_at: undefined } : a)) })
+      return reply('rescue', account, { account: to, message: `moved ${ids.length} session${ids.length === 1 ? '' : 's'} from ${account} to ${to}` })
     },
     async resume(id, account) {
       const rows = (data.sessions as { sessions: Array<{ conversation_id: string; account: string; project: string }> }).sessions
