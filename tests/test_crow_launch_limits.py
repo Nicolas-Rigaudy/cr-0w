@@ -39,6 +39,7 @@ def hub(tmp_path, monkeypatch):
     h = types.SimpleNamespace(cr=cr, accts=[MAIN, SPARE], used={}, week={}, running=[], live=set(), scope="personal",
                               state=tmp_path / "state", calls=[])
     h.real_running = cr.running_runs
+    h.week_reset = timedelta(days=5)
     now = datetime.now(UTC)
 
     def account_state(current=None, cached=False, scope=None):
@@ -46,7 +47,7 @@ def hub(tmp_path, monkeypatch):
                             "remaining_5h_pct": 100 - h.used.get(a["name"], 0),
                             "remaining_week_pct": h.week.get(a["name"], 90), "reset_5h_at": "later",
                             "reset_5h_at_iso": (now + timedelta(hours=3)).isoformat(), "reset_week_at": "later",
-                            "reset_week_at_iso": (now + timedelta(days=5)).isoformat()} for a in h.accts}
+                            "reset_week_at_iso": (now + h.week_reset).isoformat()} for a in h.accts}
         return {**crow_lib.pick_accounts(h.accts, rows, current, now, scope), "limits": None}
 
     def cdx(cmd, **k):
@@ -341,3 +342,133 @@ def test_a_mech_item_runs_on_sonnet_with_the_budget_of_its_size(hub, capsys):
     calls = hub.go("--by", "auto", "--profile", "mech", "--logics", "item_001_demo", capsys=capsys)[3]
     cmd = calls[0]
     assert "sonnet" in cmd[cmd.index("--model") + 1] and float(cmd[cmd.index("--budget") + 1]) == 4
+
+
+# ---------- reset sweep (item_528) ----------
+
+def ledger_rows(hub, *rows):
+    hub.state.mkdir(exist_ok=True)
+    (hub.state / "runs.jsonl").write_text("".join(json.dumps({"project": "demo", "label": "x", **r}) + "\n" for r in rows))
+
+
+def spent(usd, account="main"):
+    """An auto run of this week that used up the day share."""
+    return {"run_id": "old", "account": account, "by": "auto", "expected_usd": usd,
+            "started_at": datetime.now(UTC).isoformat()}
+
+
+@pytest.mark.parametrize("hours, starts", [(72, False), (23, True)])
+def test_the_sweep_window_lifts_the_day_share_and_adds_a_slot(hub, fits, hours, starts):
+    hub.accts, hub.week, hub.week_reset = [{**MAIN, "weekend": 1}], {"main": 40}, timedelta(hours=hours)
+    ledger_rows(hub, spent(200))  # far past the 60% share
+    out = fits(1)["item_001_demo"]
+    assert out["ok"] is starts and (starts or "weekly points" in out["why"])
+    ledger_rows(hub)
+    hub.running = hub.busy("main")
+    assert fits(1)["item_001_demo"]["ok"] is starts
+    hub.running = hub.busy("main", 3)
+    assert "3 of" in fits(1)["item_001_demo"]["why"]
+
+
+def test_a_sweep_keeps_the_floor_the_scope_and_a_tenth_for_the_owner(hub, fits):
+    hub.accts, hub.week_reset = [MAIN], timedelta(hours=5)
+    hub.live, hub.used = {"main"}, {"main": 74}
+    assert fits(1)["item_001_demo"]["ok"]  # 19% stays free: under 25, over 10
+    hub.week_reset = timedelta(days=5)
+    assert "25% is reserved" in fits(1)["item_001_demo"]["why"]
+    hub.live, hub.used, hub.week_reset = set(), {}, timedelta(hours=5)
+    hub.week = {"main": 10.5}
+    assert "weekly points" in fits(1)["item_001_demo"]["why"]
+    hub.week, hub.scope, hub.accts = {}, "work", [HOME]
+    assert not fits(1)["item_001_demo"]["ok"]
+
+
+def test_a_free_reset_opens_only_its_account_until_it_expires(hub, fits):
+    def main(hours=None):
+        end = {} if hours is None else {"free_reset_until": (datetime.now(UTC) + timedelta(hours=hours)).isoformat()}
+        hub.accts = [{**MAIN, "weekend": 1, **end}]
+        return fits(1)["item_001_demo"]["ok"]
+    ledger_rows(hub, spent(200))
+    hub.week = {"main": 60}
+    assert not main()        # no entry: the day share holds
+    assert main(72)          # days before the weekly reset
+    assert not main(-0.1)    # expired
+    hub.accts = [{**MAIN, "weekend": 1}, {**SPARE, "free_reset_until": (datetime.now(UTC) + timedelta(hours=72)).isoformat()}]
+    assert fits(1)["item_001_demo"]["account"] == "spare"
+
+
+def test_a_sweep_reaches_the_fallback_account(hub, fits):
+    last = {**SPARE, "name": "last", "fallback": "auto"}
+    hub.accts, hub.running = [MAIN, last], hub.busy("main")
+    assert not fits(1)["item_001_demo"]["ok"]
+    hub.accts = [MAIN, {**last, "free_reset_until": (datetime.now(UTC) + timedelta(hours=9)).isoformat()}]
+    assert fits(1)["item_001_demo"]["account"] == "last"
+    hub.accts[1]["max_week_pct"] = 5  # its own cap still holds
+    assert not fits(1)["item_001_demo"]["ok"]
+
+
+def test_an_ask_first_account_takes_only_the_items_that_name_it(hub, fits):
+    hub.accts, hub.running, hub.week_reset = [MAIN, SHARED], hub.busy("main", 3), timedelta(hours=5)
+    named = {"project": "demo", "ref": "item_002_demo", "account": "shared"}
+    out = fits(1, named)
+    assert not out["item_001_demo"]["ok"] and out["item_002_demo"]["account"] == "shared"
+    hub.used = {"shared": 100}
+    assert not fits(named)["item_002_demo"]["ok"]
+
+
+@pytest.fixture
+def sweeps(hub, monkeypatch, capsys):
+    def ask(*extra):
+        hub.cr.REG = {"projects": []}
+        monkeypatch.setattr(sys, "argv", ["crow-runs", "sweeps", *extra])
+        hub.cr.main()
+        return {s["account"]: s for s in json.loads(capsys.readouterr().out)["sweeps"]}
+    return ask
+
+
+def test_sweeps_offers_an_unused_ask_first_account_in_the_last_12_hours(hub, sweeps):
+    hub.accts, hub.week_reset = [MAIN, SHARED], timedelta(days=2)
+    assert sweeps() == {}
+    hub.week_reset = timedelta(hours=13)
+    out = sweeps()
+    assert out["main"]["slots"] == 1 and not out["main"]["ask"]
+    assert out["shared"]["slots"] == 3 and not out["shared"]["ask"]
+    hub.week_reset = timedelta(hours=11)
+    out = sweeps()
+    assert out["shared"]["ask"] and out["shared"]["kind"] == "weekly" and not out["main"]["ask"]
+    hub.live = {"shared"}
+    assert not sweeps()["shared"]["ask"]
+    hub.live, hub.week = set(), {"shared": 10}
+    assert "shared" not in sweeps()
+    assert not (hub.state / "autopilot").exists()
+
+
+def test_the_sweep_log_counts_tokens_and_landed_items(hub, sweeps, monkeypatch):
+    now = datetime.now(UTC)
+    hub.accts, hub.week_reset = [MAIN], timedelta(hours=5)
+    sweeps("--log")
+    keep, log = hub.state / "autopilot/sweeps-open.json", hub.state / "autopilot/sweeps.jsonl"
+    going = json.loads(keep.read_text())
+    assert len(going) == 1 and going[0]["account"] == "main" and not log.exists()
+    sweeps("--log")
+    assert len(json.loads(keep.read_text())) == 1
+    going[0].update({"from": (now - timedelta(hours=9)).isoformat(), "until": (now - timedelta(hours=3)).isoformat()})
+    keep.write_text(json.dumps(going))
+    at = [(now - timedelta(hours=h)).isoformat() for h in (8, 7, 10)]
+    ledger_rows(hub, *({"run_id": f"r{i}", "account": "main", "by": "auto", "started_at": t, "logics_ref": f"item_00{i}"}
+                       for i, t in enumerate(at)))
+    monkeypatch.setattr(hub.cr, "finished_rows", lambda since, ttl=8: {
+        f"r{i}": {"run_id": f"r{i}", "ended_at": at[i], "cost_usd": 1.5, "usage": {"total_tokens": 100}} for i in range(3)})
+    (hub.state / "autopilot/landings.jsonl").write_text("".join(
+        json.dumps({"run_id": r, "state": s}) + "\n" for r, s in (("r0", "landed"), ("r1", "failed"), ("r2", "landed"))))
+    hub.week_reset = timedelta(days=6)
+    hub.running = [{"run_id": "r1", "session": "main"}]
+    sweeps("--log")
+    assert not log.exists()  # one of its runs still goes
+    hub.running = []
+    sweeps("--log")
+    sweeps("--log")
+    lines = [json.loads(x) for x in log.read_text().splitlines()]
+    assert len(lines) == 1 and json.loads(keep.read_text()) == []
+    assert (lines[0]["runs"], lines[0]["tokens"], lines[0]["usd"], lines[0]["landed"]) == (2, 200, 3.0, ["item_000"])
+    assert lines[0]["items_landed"] == 1

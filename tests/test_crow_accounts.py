@@ -44,3 +44,17 @@ def test_missing_file_is_an_error(hub):
 def test_crow_launcher_refuses_a_never_account(hub):
     r = run(hub, "crow", "hub", env={"CROW_ACCOUNT": "mate"})
     assert r.returncode == 1 and "not allowed" in r.stderr
+
+
+def test_free_resets_reach_only_their_account(hub):
+    """item_528: quoted or not, a bad entry is named and changes nothing."""
+    path = hub[0] / "local" / "accounts.yaml"
+    text = path.read_text()
+    before = json.loads(run(hub, "crow-accounts", "json").stdout)
+    assert before["problems"] == [] and not any("free_reset_until" in a for a in before["accounts"])
+    for end in ('"2027-01-04T09:00:00+01:00"', "2027-01-04T09:00:00+01:00"):
+        path.write_text(text + f"\nfree_resets:\n  spare: {end}\n  main: soon\n  ghost: {end}\n")
+        data = json.loads(run(hub, "crow-accounts", "json").stdout)
+        got = {a["name"]: a["free_reset_until"] for a in data["accounts"] if "free_reset_until" in a}
+        assert got == {"spare": "2027-01-04T09:00:00+01:00"}
+        assert len(data["problems"]) == 2 and "main" in data["problems"][0] and "ghost" in data["problems"][1]

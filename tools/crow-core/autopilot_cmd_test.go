@@ -113,6 +113,23 @@ func TestCrowRunsFitAsksForEachItem(t *testing.T) { // item_527
 	}
 }
 
+func TestASweepItemNamesItsAccount(t *testing.T) { // item_528
+	engine, read := fitEngine(t, `{"sweeps":[{"account":"shared","policy":"ask-first","kind":"weekly","until":"2026-12-21T10:00:00+01:00","left":60,"slots":3,"ask":true}]}`)
+	got, err := crowRunsSweeps(engine)()
+	if err != nil || len(got) != 1 || got[0].Account != "shared" || !got[0].Ask || got[0].Until.IsZero() || read("args") != "sweeps --log" {
+		t.Fatal(got, err)
+	}
+	it := autopilot.Item{Project: "a", Ref: "item_1_x", Account: "shared"}
+	if _, err := crowRunsFit(engine)([]autopilot.Item{it}); err != nil || !strings.Contains(read("in"), `"account":"shared"`) {
+		t.Fatal(read("in"), err)
+	}
+	engine, read = fitEngine(t, `{"ok":true,"run_id":"r1"}`)
+	d := autopilotDeps(t.TempDir(), engine, mission.Env{}, nil)
+	if _, err := d.Dispatch(it, "l", "p", "w"); err != nil || !strings.Contains(read("args"), "--account shared") {
+		t.Fatal(read("args"), err)
+	}
+}
+
 func TestAutopilotDispatchFlags(t *testing.T) { // item_527
 	engine, read := fitEngine(t, `{"ok":true,"run_id":"r1"}`)
 	d := autopilotDeps(t.TempDir(), engine, mission.Env{}, nil)

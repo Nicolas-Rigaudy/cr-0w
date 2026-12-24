@@ -147,6 +147,18 @@ When relaunching an interrupted run, add `--resumes <run_id>` so the old run is 
 - Expected cost: $1.70, $2.50, $4.50 by Complexity, turned into quota points with `<state>/quota-points.json` (`crow-item-cost`).
 - The weekend weight of an account is learned from `limit-samples.jsonl` 14 days after the first ledger row with `by`.
 
+### Reset sweep (item_528)
+Quota that is about to expire is spent on the normal queue. `bin/crow-runs sweeps` prints the sweeps going now.
+
+- Weekly: on in the last 24 hours before the weekly reset, while the week left is above `min_room` plus what the owner's own work usually still takes that day.
+- Free reset: on until the time written in `local/accounts.yaml`, while the week left is above `min_room`. Write it when the account has a free reset to use by hand, and delete the line once it is used. crow never uses a reset.
+  ```yaml
+  free_resets: {main: "2027-01-04T09:00:00+01:00"}
+  ```
+- During a sweep: the day share goes down to `min_room`, the owner reserve is 10% (`limits.sweep_reserve_pct`), the account has one more run slot, and a `fallback: auto` account takes auto runs before the others are out.
+- Still in force: scopes, work hours, the 75% limit of the 5h window, `min_room`, and the caps `max_5h_pct` and `max_week_pct` of a `fallback: auto` account.
+- An ask-first account runs nothing without a yes. The autopilot asks once per reset (core-service.md).
+
 ## Cap and labels (cdx 0.22)
 - `crow dispatch` passes `--label <project>/<label>` to `cdx run`. The run slots are crow's own, per account; one launch at a time holds `<state>/dispatch.lock` from its check to its cdx row. The same-folder check stays in crow.
 - cdx 0.23: `running_runs()` is `cdx runs --running --json` (uncapped, no 7-day window) and `crow-runs report` takes `final_message` from `cdx run-report`. `/proc` scanning stays for sessions started outside cdx. Not adopted yet: `cdx sessions --all` for profile and transcript dirs (crow-sessions, crow-relaunch, crow-usage read the profile layout directly; tests use temp profiles).

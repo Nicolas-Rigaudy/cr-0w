@@ -716,7 +716,7 @@ def limit_policy(context, left_min, has_target):
     return "wait", f"day run: reset in {left} but no account is free, waits"
 
 
-LIMIT_KEYS = ("scopes", "min_room", "max_runs", "max_live", "weekend")  # what crow_limits.check reads of an account
+LIMIT_KEYS = ("scopes", "min_room", "max_runs", "max_live", "weekend", "free_reset_until")  # what crow_limits.check reads of an account
 
 
 def pick_accounts(accts, rows, current, now, scope=None, limit=QUOTA_FRESHNESS_SECONDS):
@@ -805,10 +805,10 @@ def background_state(st):
     return {**st, "accounts": rows, "auto_target": target}
 
 
-def without_fallback(st, keep=None):
+def without_fallback(st, keep=()):
     """st with the `fallback: auto` accounts held back, unless every other `use` account is out on quota: blocked,
     under a floor for the scope, without a trusted reading or past AUTO_FALLBACK_PCT. Read it on the state as
-    measured, before held_state: an account whose run slots are full still has quota. keep: an account left alone."""
+    measured, before held_state: an account whose run slots are full still has quota. keep: accounts left alone."""
     if not any(a.get("fallback") == "auto" for a in st["accounts"]):
         return st
     others = [a for a in st["accounts"] if a["policy"] == "use" and a.get("fallback") != "auto"]
@@ -816,7 +816,7 @@ def without_fallback(st, keep=None):
            for a in others):
         return st
     for a in st["accounts"]:
-        if a.get("fallback") == "auto" and a["name"] != keep:
+        if a.get("fallback") == "auto" and a["name"] not in keep:
             st = held_state(st, a["name"], f"fallback account: the others are not past {AUTO_FALLBACK_PCT}%")
     return st
 
@@ -860,7 +860,7 @@ def account_state(current=None, cached=False, scope=None):
     if not cached:
         rows, limit = refresh_stale(rows, [a["name"] for a in accts["accounts"] if a["policy"] != "never"], limit)
     return {**pick_accounts(accts["accounts"], rows, current, datetime.now().astimezone(), scope, limit),
-            "limits": accts.get("limits")}
+            "limits": accts.get("limits"), "problems": accts.get("problems") or []}
 
 
 def room(a):

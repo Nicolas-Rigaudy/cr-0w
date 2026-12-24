@@ -8,6 +8,7 @@
                                                      <project>: a registered name or alias; `hub` is the hub checkout
   crow-runs state <run_id>                           JSON: has the run ended, its end state, the usage-limit policy (crow-core tick)
   crow-runs [list] [--since today|7d|DATE] [--all]   one-shot listing
+  crow-runs sweeps [--log]                           JSON: the reset sweeps going now and bad free_resets entries (item_528)
   crow-runs json                                     same data as JSON (schema in logics/specs/script_contract);
                                                      it reads <state>/runs.jsonl, so a watcher can re-read on change
   crow-runs stop <run_id> [--json]                   stop one running run; --json prints the action result
@@ -2510,6 +2511,22 @@ class LaunchLimits:
                     out.append(json.loads(line))
         return [s for s in out if isinstance(s, dict)]
 
+    @functools.cached_property
+    def sweeping(self):
+        """{account: its reset sweep or None}, filled by sweep()."""
+        return {}
+
+    def sweep(self, row):
+        """crow_limits.sweep of the account now (item_528)."""
+        name = row["name"]
+        if name not in self.sweeping:
+            got = crow_limits.sweep(row, self.now, cfg=self.cfg)
+            if got and got["kind"] == "weekly":  # the owner's own need counts, a free reset gives it back
+                need = crow_limits.owner_need(self.samples, self.spend[0], name, crow_limits.usd_per_point(name, STATE), self.now)
+                got = crow_limits.sweep(row, self.now, need, self.cfg)
+            self.sweeping[name] = got
+        return self.sweeping[name]
+
     def share(self, row, points):
         """(weekly points auto work may use today on the account, points it used), None without a weekly reading."""
         left = row.get("remaining_week_pct")
@@ -2520,11 +2537,14 @@ class LaunchLimits:
         if left is None or reset.tzinfo is None or reset <= self.now:
             return None
         rows, learn = self.spend
+        if self.sweep(row):
+            today = crow_limits.auto_spend(rows, row["name"], points, reset, self.now)[0]
+            return crow_limits.sweep_share(left, today, self.running.get(row["name"], []), points,
+                                           crow_limits.floor_of(row, self.cfg)), today
         learned = crow_limits.learned_weekend(self.samples, rows, row["name"], points, self.now) if learn else None
         today, before = crow_limits.auto_spend(rows, row["name"], points, reset, self.now)
-        floor = row.get("min_room")
         may = crow_limits.day_share(left, today, before, reset, self.now, crow_limits.weekend_weight(row, self.cfg, learned),
-                                    self.cfg, self.cfg["min_room"] if floor is None else floor)
+                                    self.cfg, crow_limits.floor_of(row, self.cfg))
         return may, today
 
     def used(self, name):
@@ -2544,7 +2564,7 @@ class LaunchLimits:
             row, scope=self.scope, named=self.named, by=self.by, running=self.running.get(name, []),
             live=auto and name in self.live, expected=self.expected, points=points,
             share=self.share(row, points) if auto or self.when == "now" else None,
-            size=self.item_size, cfg=self.cfg)
+            size=self.item_size, sweep=bool(self.sweep(row)), cfg=self.cfg)
 
     def verdict(self, name, picking=False):
         """(refuse, wait, warn or start; the findings behind it) for this run on the account. A mission keeps
@@ -2570,7 +2590,7 @@ class Fit:
     """Which Ready items autopilot could start now, and when the others should (item_527). One reading of the
     accounts and the running runs serves every candidate."""
 
-    SHARED = ("recs", "going", "running", "live", "spend", "samples")
+    SHARED = ("recs", "going", "running", "live", "spend", "samples", "sweeping")
 
     def __init__(self):
         self.first = None
@@ -2579,7 +2599,7 @@ class Fit:
     def limits(self, it):
         kind, profile = crow_lib.canonical_kind("mech" if it.get("kind") == "mech" else "build", None)
         a = argparse.Namespace(project=it["project"], label="", logics=it["ref"], kind=kind, profile=profile, by="auto",
-                               when="next", account=None, continue_run=None, cwd=None, budget=None, mission=None, force=False,
+                               when="next", account=it.get("account"), continue_run=None, cwd=None, budget=None, mission=None, force=False,
                                prompt=None, prompt_file=None, scope=None, json=False)
         new = limits_of(a)
         if self.first is None:
@@ -2638,10 +2658,12 @@ class Fit:
             if code == "slots":
                 ends = sorted(self.ends(r) for r in limits.going
                               if (r.get("session") or (limits.recs.get(r.get("run_id")) or {}).get("account")) == name)
-                most = crow_limits.slots(row, limits.cfg)
+                most = crow_limits.slots(row, limits.cfg, limits.named, bool(limits.sweep(row)))
                 at.append(ends[len(ends) - most] if 0 < most <= len(ends) else None)
             elif code in ("window", "room", "reserve", "size"):
                 at.append(iso(row.get("reset_5h_at_iso")))
+            elif code == "day_share" and limits.sweep(row):  # all of the week that may go is gone
+                at.append(iso(row.get("reset_week_at_iso")))
             elif code == "day_share":
                 day = now.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
                 while day.weekday() >= 5 and not crow_limits.weekend_weight(row, limits.cfg):
@@ -2663,7 +2685,10 @@ class Fit:
             self.states[scope] = crow_lib.background_state(
                 crow_lib.account_state(ACCOUNT, cached=True, **({"scope": scope} if scope else {})))
         st = self.states[scope]
-        p = roomy_pick(a, st, scope)
+        if it.get("account"):  # an item of a reset sweep the owner said yes to
+            p = named_pick(st, it["account"])
+        else:
+            p = roomy_pick(a, st, scope)
         limits.state = st
         does, found = limits.verdict(p["account"]) if p["account"] else ("wait", [])
         why = crow_limits.reasons(found) if p["account"] else p["why"]
@@ -2672,7 +2697,7 @@ class Fit:
             if not why:
                 return {**out, "ok": True, "account": p["account"]}
         times = [self.free(limits, x, limits.verdict(x["name"])[1]) for x in st["accounts"]
-                 if x["policy"] == "use" and not x.get("scope_skip")]
+                 if (x["name"] == it["account"] if it.get("account") else x["policy"] == "use") and not x.get("scope_skip")]
         at = min((t for t in times if t), default=None)
         if at and at > limits.now:
             out["at"] = at.isoformat(timespec="minutes")
@@ -2697,6 +2722,101 @@ def fit():
         except SystemExit as e:  # an unknown project, or cdx does not answer
             out.append({"project": it["project"], "ref": it["ref"], "ok": False, "why": str(e.code)})
     print(json.dumps({"schema": crow_lib.SCRIPT_SCHEMA, "fits": out}))
+
+
+def named_pick(st, name):
+    """The pick of a named account: itself, or why it can take nothing now."""
+    row = next((x for x in st["accounts"] if x["name"] == name), None)
+    why = f"{name} is not an account crow may use" if row is None else \
+        row.get("blocked") or row.get("quota_skip") or row.get("scope_skip")
+    return {"account": None if why else name, "why": why}
+
+
+SWEEP_SETTLE = timedelta(hours=2)  # the runs of a sweep end and land in this time
+
+
+def same_sweep(a, b):
+    """One reset: cdx moves its time by a little between readings."""
+    return (a["account"], a["kind"]) == (b["account"], b["kind"]) and \
+        abs(crow_limits.moment(a["until"]) - crow_limits.moment(b["until"])) < timedelta(hours=12)
+
+
+def sweeps(log=False):
+    """`crow-runs sweeps`: the reset sweeps going now (item_528). slots: what each adds to the run pool. ask: the
+    ask-first account may be offered to the owner. --log keeps the sweep log."""
+    limits = LaunchLimits(argparse.Namespace(by="auto"))
+    out = []
+    for x in limits.state["accounts"]:
+        if not (s := limits.sweep(x)):
+            continue
+        asks, name = x["policy"] == "ask-first", x["name"]
+        most = crow_limits.slots(x, limits.cfg, asks, True)
+        idle = name not in limits.live and not limits.running.get(name)
+        out.append({"account": name, "policy": x["policy"], "kind": s["kind"], "left": s["left"],
+                    "until": s["until"].isoformat(timespec="seconds"),
+                    "slots": most if asks else most - crow_limits.slots(x, limits.cfg),
+                    "ask": bool(asks and idle and not (x["blocked"] or x["quota_skip"])
+                                and s["until"] - limits.now <= crow_limits.SWEEP_ASK_TIME)})
+    if log:
+        log_sweeps(limits, out)
+    print(json.dumps({"schema": crow_lib.SCRIPT_SCHEMA, "sweeps": out, "problems": limits.state.get("problems") or []}))
+
+
+def log_sweeps(limits, on):
+    """One line per sweep in autopilot/sweeps.jsonl once it is over and its runs had time to land: tokens used by
+    the auto runs started in it, items landed. The open ones wait in autopilot/sweeps-open.json."""
+    where, now = STATE / "autopilot", limits.now
+    keep = where / "sweeps-open.json"
+    try:
+        going = json.loads(keep.read_text())
+    except (OSError, ValueError):
+        going = []
+    before = json.dumps(going)
+    for s in on:
+        if hit := next((g for g in going if same_sweep(g, s)), None):
+            hit["until"] = s["until"]
+        else:
+            going.append({"account": s["account"], "kind": s["kind"], "from": now.isoformat(timespec="seconds"),
+                          "until": s["until"], "left": s["left"]})
+    entries = {x["name"]: x.get("free_reset_until") for x in limits.state["accounts"]}
+    left, lines = [], []
+    for g in going:
+        if g["kind"] == "free_reset" and entries.get(g["account"], True) is None and crow_limits.moment(g["until"]) > now:
+            g["until"] = now.isoformat(timespec="seconds")  # the owner took the entry out: the reset is used
+        start, end = crow_limits.moment(g["from"]), crow_limits.moment(g["until"])
+        if now < end + SWEEP_SETTLE:
+            left.append(g)
+            continue
+        runs = {r["id"] for r in limits.spend[0]
+                if r["account"] == g["account"] and r["by"] == "auto" and start <= r["started"] < end}
+        if runs & {r.get("run_id") for r in limits.going}:
+            left.append(g)
+            continue
+        done = finished_rows("7d")
+        landed = {(limits.recs[r].get("project"), limits.recs[r].get("logics_ref") or r) for r in runs & landed_runs()}
+        lines.append({**g, "runs": len(runs), "items_landed": len(landed), "landed": sorted(ref for _, ref in landed),
+                      "tokens": sum(((done.get(r) or {}).get("usage") or {}).get("total_tokens") or 0 for r in runs),
+                      "usd": round(sum(run_cost(done.get(r)) or 0 for r in runs), 2)})
+    if lines:
+        where.mkdir(parents=True, exist_ok=True)
+        with (where / "sweeps.jsonl").open("a") as fh:
+            fh.writelines(json.dumps(line) + "\n" for line in lines)
+    if json.dumps(left) != before:
+        where.mkdir(parents=True, exist_ok=True)
+        tmp = keep.with_suffix(".tmp")
+        tmp.write_text(json.dumps(left))
+        tmp.replace(keep)
+
+
+def landed_runs():
+    """Run ids crow-core put on main (autopilot/landings.jsonl)."""
+    out = set()
+    with contextlib.suppress(OSError):
+        for line in (STATE / "autopilot/landings.jsonl").read_text().splitlines():
+            with contextlib.suppress(ValueError, AttributeError):
+                if (row := json.loads(line)).get("state") == "landed":
+                    out.add(row.get("run_id"))
+    return out
 
 
 def limits_of(a):
@@ -2758,11 +2878,13 @@ def pick_account(a):
 
 def roomy_pick(a, st, scope):
     """dispatch_pick, moved off every account whose limits hold this run back; the first pick when they all do,
-    so the run waits there with its reason. Full slots never move it to a `fallback: auto` account."""
+    so the run waits there with its reason. Full slots never move it to a `fallback: auto` account, but for an auto
+    run while that account has a reset sweep."""
     limits = limits_of(a)
     limits.state = st
     first = p = crow_lib.dispatch_pick(st, ACCOUNT, scope)
-    st = crow_lib.without_fallback(st, keep=first["account"])
+    sweeping = [x["name"] for x in st["accounts"] if limits.by == "auto" and limits.sweep(x)]
+    st = crow_lib.without_fallback(st, keep=[first["account"], *sweeping])
     tried = set()
     while p["account"] and p["account"] not in tried:
         does, found = limits.verdict(p["account"], picking=True)
@@ -3569,6 +3691,8 @@ def main():
     sub.add_parser("fit", help="which items on stdin could start now, and when the others should (crow-core autopilot)")
     sub.add_parser("state").add_argument("run_id")
     sub.add_parser("report").add_argument("run_id")
+    sw = sub.add_parser("sweeps", help="reset sweeps going now: the account, its end, the room left (item_528)")
+    sw.add_argument("--log", action="store_true", help="keep the sweep log too (crow-core autopilot)")
     fp = sub.add_parser("final")
     fp.add_argument("target", metavar="stdout_path|run_id")
     fp.add_argument("provider", nargs="?", help="claude | codex (default: the run's provider, else claude)")
@@ -3615,6 +3739,8 @@ def main():
         dispatch(a)
     elif a.cmd == "fit":
         fit()
+    elif a.cmd == "sweeps":
+        sweeps(a.log)
     elif a.cmd == "wait":
         wait(a.run_ids)
     elif a.cmd == "stop":

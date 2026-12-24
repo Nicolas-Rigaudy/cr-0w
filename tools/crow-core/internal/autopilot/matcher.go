@@ -351,6 +351,9 @@ func (t *tick) run() (err error) {
 			}
 		}
 	}
+	if err := t.sweep(on); err != nil {
+		t.skip("reset sweep: %v", err)
+	}
 	err = t.match(on)
 	return errors.Join(err, t.saveWaits(on))
 }
@@ -498,6 +501,9 @@ func (t *tick) start(it Item) (bool, error) {
 		why = fmt.Sprintf("your answer, round %d", round)
 	} else if it.Gate == GateLive {
 		why = "you said yes"
+	}
+	if it.Account != "" {
+		why = "you said yes to the reset sweep of " + it.Account
 	}
 	dec := Decision{Gate: it.Gate, Kind: it.Kind, Source: it.Source,
 		TS: t.d.Now().UTC().Format(time.RFC3339), Project: it.Project, Ref: it.Ref, Title: it.Title,

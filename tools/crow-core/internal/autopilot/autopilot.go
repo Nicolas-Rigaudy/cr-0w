@@ -196,6 +196,7 @@ type Item struct {
 	Source  string   // where the item came from ("github#12"), empty when unset
 	Scope   string   // work or personal, from the registry: decides the default weight and the hours
 	Touches []string // paths the item changes, empty when it does not say
+	Account string   // the only account it may run on; set by a reset sweep the owner said yes to
 }
 
 // Result is what a dispatch answered.
@@ -209,6 +210,7 @@ type Deps struct {
 	Slots    func() (busy, max int, err error)                             // background slots in use and the cap
 	Fit      func([]Item) ([]Fit, error)                                   // crow-runs fit, one answer per item; nil: every item fits
 	Dispatch func(it Item, label, prompt, worktree string) (Result, error) // crow-runs dispatch
+	Sweeps   func() ([]Sweep, error)                                       // crow-runs sweeps; nil: none
 	Home     string                                                        // CROW_HOME, named in the prompt
 	Now      func() time.Time
 	PostAsk  func(AskDoc) (string, error)      // posts an Inbox ask, returns its id; nil: none is posted

@@ -140,9 +140,12 @@ func autopilotDeps(home, engine string, asks mission.Env, slots func() (int, int
 		if it.Kind == "mech" {
 			args = append(args, "--profile", "mech")
 		}
+		if it.Account != "" {
+			args = append(args, "--account", it.Account)
+		}
 		return crowRunsDispatch(engine, it.Project, label, prompt, args...)
 	}
-	d := autopilot.Deps{Ready: ready, Slots: slots, Fit: crowRunsFit(engine), Dispatch: dispatch, Home: home, Now: time.Now,
+	d := autopilot.Deps{Ready: ready, Slots: slots, Fit: crowRunsFit(engine), Sweeps: crowRunsSweeps(engine), Dispatch: dispatch, Home: home, Now: time.Now,
 		PostAsk: postAutopilotAsk(asks), AskState: autopilotAskState(asks)}
 	if asks.NotesDir != "" { // the owner reads the doc in the vault too
 		d.DocDir = filepath.Join(asks.NotesDir, "Drafts")
@@ -237,13 +240,14 @@ func crowRunsFit(engine string) func([]autopilot.Item) ([]autopilot.Fit, error) 
 		Ref     string   `json:"ref"`
 		Kind    string   `json:"kind,omitempty"`
 		Touches []string `json:"touches,omitempty"`
+		Account string   `json:"account,omitempty"`
 	}
 	return func(items []autopilot.Item) ([]autopilot.Fit, error) {
 		var q struct {
 			Items []row `json:"items"`
 		}
 		for _, it := range items {
-			q.Items = append(q.Items, row{it.Project, it.Ref, it.Kind, it.Touches})
+			q.Items = append(q.Items, row{it.Project, it.Ref, it.Kind, it.Touches, it.Account})
 		}
 		in, err := json.Marshal(q)
 		if err != nil {
@@ -302,4 +306,19 @@ func crowRunsDispatch(engine, project, label, prompt string, extra ...string) (a
 		return autopilot.Result{}, fmt.Errorf("dispatch refused: %w", &mission.DispatchError{Code: r.Error.Code, Message: r.Error.Message})
 	}
 	return autopilot.Result{RunID: r.RunID, Account: r.Account, QueueID: r.QueueID}, nil
+}
+
+// crowRunsSweeps reads the reset sweeps going now and keeps their log (item_528).
+func crowRunsSweeps(engine string) func() ([]autopilot.Sweep, error) {
+	return func() ([]autopilot.Sweep, error) {
+		out, err := exec.Command(filepath.Join(engine, "bin", "crow-runs"), "sweeps", "--log").Output()
+		if err != nil {
+			return nil, withStderr(err)
+		}
+		var r struct {
+			Sweeps []autopilot.Sweep `json:"sweeps"`
+		}
+		err = json.Unmarshal(out, &r)
+		return r.Sweeps, err
+	}
 }

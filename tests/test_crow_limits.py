@@ -203,3 +203,62 @@ def test_under_a_fifth_of_the_window_only_low_items_start():  # item_527
     assert "size" in size("medium") and "size" in size("high")
     assert "size" not in size("low") and "size" not in size(None) and "size" not in size("medium", used_5h_pct=20)
     assert "size" not in codes(L.check(acct(used_5h_pct=75), size="high", running=[2.5], points=POINTS))  # a manual launch
+
+
+# ---------- reset sweep (item_528) ----------
+
+def sweeping(now, need=0, left=60, **kw):
+    return L.sweep(acct(remaining_week_pct=left, reset_week_at_iso=RESET.isoformat(), **kw), now, need)
+
+
+def test_the_sweep_starts_and_ends_with_the_window():
+    """AC1"""
+    minute = timedelta(minutes=1)
+    assert sweeping(RESET - L.SWEEP_TIME - minute) is None
+    assert sweeping(RESET - L.SWEEP_TIME) == {"kind": "weekly", "until": RESET, "left": 60}
+    assert sweeping(RESET - minute)
+    assert sweeping(RESET) is None
+    assert sweeping(RESET - minute, left=10) is None          # nothing above min_room
+    assert sweeping(RESET - minute, need=50) is None          # the owner needs it today
+    assert sweeping(RESET - minute, policy="never") is None
+
+
+def test_a_free_reset_sweeps_until_its_time():
+    end = RESET - timedelta(days=2)
+    free = {"free_reset_until": end.isoformat()}
+    assert sweeping(TUE) is None
+    assert sweeping(TUE, need=99, **free)["until"] == end
+    assert sweeping(end, **free) is None
+    assert sweeping(TUE, left=10, **free) is None
+    late = {"free_reset_until": (RESET + timedelta(days=2)).isoformat()}
+    assert [sweeping(t, **late)["kind"] for t in (TUE, RESET - timedelta(hours=1), RESET)] == ["free_reset", "weekly", "free_reset"]
+
+
+def test_the_sweep_share_goes_down_to_the_floor():
+    assert L.sweep_share(40, 5, [2.5], POINTS, 10) == 34  # 40 left + 5 used today - 1 for the run going - 10
+    assert L.sweep_share(8, 0, [], POINTS, 10) == 0
+
+
+def test_a_sweep_adds_a_slot_but_opens_no_closed_account():
+    assert (L.slots(acct()), L.slots(acct(), sweep=True)) == (2, 3)
+    assert L.slots(acct(max_runs=0), sweep=True) == 0
+    shared = acct("shared", policy="ask-first", max_runs=0)
+    assert (L.slots(shared, sweep=True), L.slots(shared, named=True, sweep=True)) == (0, 3)
+    assert "ask_first" in codes(L.check(shared, sweep=True))
+
+
+def test_the_owner_need_is_a_usual_day_less_today():
+    def at(days, wk):
+        return {"t": (TUE - timedelta(days=days)).timestamp(), "a": "main", "wk": wk}
+    samples = [at(1.2, 90), at(1, 80), at(0.1, 78)]  # 10 points on Monday, 2 today
+    assert L.owner_need(samples, [], "main", POINTS, TUE) == 0
+    samples = [at(1.2, 90), at(1, 60), at(0.1, 58)]  # 30 over 5 weekdays, 2 today
+    assert L.owner_need(samples, [], "main", POINTS, TUE) == 4
+
+
+@pytest.mark.parametrize("raw, ok", [
+    ("2026-12-27T09:00:00+01:00", True), (datetime(2026, 12, 27, 9), True), ("2026-12-27 09:00", True),
+    ("2026-12-27", False), (datetime(2026, 12, 27).date(), False), ("soon, I think", False), (None, False), (5, False)])
+def test_a_free_reset_needs_a_date_and_a_time(raw, ok):
+    got = L.moment(raw)
+    assert (got is not None) is ok and (not ok or got.tzinfo)

@@ -35,7 +35,8 @@
                                    and when, plus each allowed account's 5h and weekly reset (cached cdx status)
   crow-accounts json               every account with its policy, memory mode and tier (mine | team),
                                    plus fallback/max_5h_pct/max_week_pct/free_5h_min when fallback is auto,
-                                   its slots (max_runs, max_live) and weekend weight, and the shared `limits`
+                                   its slots (max_runs, max_live) and weekend weight, and the shared `limits`;
+                                   free_reset_until comes from `free_resets`, `problems` names its bad entries (item_528)
   crow-accounts slots              run slots as json: {"max": every account together, "accounts": {name: slots}};
                                    an ask-first account counts 0 (item_526). The core tick reads it
 
@@ -90,8 +91,21 @@ def room(v):
     return v if isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 100 else None
 
 
+def free_resets(cfg):
+    """({account: ISO end}, problems) of `free_resets:`, the free resets the owner can still use by hand."""
+    raw = cfg.get("free_resets") or {}
+    if not isinstance(raw, dict):
+        return {}, ["free_resets: write a map, account: time"]
+    ends = {str(k): crow_limits.moment(v) for k, v in raw.items()}
+    known = {a["name"] for a in cfg.get("accounts") or []}
+    return ({k: t.isoformat() for k, t in ends.items() if t},
+            [f"free_resets: {k}: {raw[k]!r} is no date and time" for k, t in ends.items() if not t]
+            + [f"free_resets: {k} is not an account" for k in ends if k not in known])
+
+
 def accounts(cfg):
     out = []
+    resets = free_resets(cfg)[0]
     cdx = cdx_launch()
     for a in cfg.get("accounts") or []:
         launch = cdx.get(a["name"]) or {}
@@ -104,6 +118,8 @@ def accounts(cfg):
                **{k: a[k] for k in ("max_runs", "max_live") if crow_limits.number(a.get(k)) is not None},
                **({"weekend": a["weekend"]} if crow_limits.number(a.get("weekend"), 0, 1) is not None else {}),
                "memory": a.get("memory", "none"), "tier": a.get("tier") if a.get("tier") == "team" else "mine"}
+        if a["name"] in resets:
+            row["free_reset_until"] = resets[a["name"]]
         if a.get("fallback") == "auto":  # shared account crow may pick alone, within its caps
             row.update(fallback="auto", **{k: a[k] for k in ("max_5h_pct", "max_week_pct", "free_5h_min") if k in a})
         out.append(row)
@@ -401,7 +417,8 @@ def main(argv):
         print(json.dumps(plan(cfg)))
     elif cmd == "json":
         print(json.dumps({"schema": crow_lib.SCRIPT_SCHEMA, "default": cfg.get("default"),
-                          "limits": crow_limits.settings(cfg.get("limits")), "accounts": accounts(cfg)}))
+                          "limits": crow_limits.settings(cfg.get("limits")), "accounts": accounts(cfg),
+                          "problems": free_resets(cfg)[1]}))
     elif cmd == "slots":  # run slots per account (item_526); max is what crow-core and the deck show
         limits = crow_limits.settings(cfg.get("limits"))
         rows = [a for a in accounts(cfg) if a["policy"] != "never"]
