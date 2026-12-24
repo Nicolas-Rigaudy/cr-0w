@@ -1,10 +1,10 @@
 ## item_446_desk_kind_column - Desk kind column with an icon and kind word
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 95%
 > Confidence: 90%
-> Progress: 95%
+> Progress: 100%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -77,4 +77,3 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-24T14:00:10.854402+00:00 | cdx | 2d0613c41502454a841a3008698ff3a4 | autopilot-item_446_desk_kind_column | succeeded |  |  |
-

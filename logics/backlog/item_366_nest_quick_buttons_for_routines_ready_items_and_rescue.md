@@ -1,10 +1,10 @@
 ## item_366_nest_quick_buttons_for_routines_ready_items_and_rescue - Nest quick buttons for routines, Ready items and rescue
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 85%
+> Progress: 100%
 > Complexity: Medium
 > Theme: automation
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
