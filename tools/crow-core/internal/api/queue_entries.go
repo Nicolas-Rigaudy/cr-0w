@@ -16,6 +16,7 @@ func (s *Server) routeEntries(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/queue", s.queueAdd)
 	mux.HandleFunc("DELETE /api/queue", s.queueCancel)
 	mux.HandleFunc("POST /api/queue/retry", s.queueRetry)
+	mux.HandleFunc("POST /api/queue/dismiss", s.queueDismiss)
 }
 
 // QueueList is GET /api/queue: the AFK window and the entries in start order.
@@ -103,6 +104,22 @@ func (s *Server) queueCancel(w http.ResponseWriter, r *http.Request) {
 
 // queueRetry queues a start that failed for good again (item_555); the next tick starts it.
 func (s *Server) queueRetry(w http.ResponseWriter, r *http.Request) {
+	s.queueFailed(w, r, "queue_retry", queue.Store.Retry, func(queue.Entry) string { return "queued again" })
+}
+
+// queueDismiss clears a start that failed for good (item_555): out of the queue, a daily one
+// kept for its next day.
+func (s *Server) queueDismiss(w http.ResponseWriter, r *http.Request) {
+	s.queueFailed(w, r, "queue_dismiss", queue.Store.Dismiss, func(e queue.Entry) string {
+		if e.When == queue.Daily {
+			return "dismissed, next start " + e.NotBefore
+		}
+		return "removed from the queue"
+	})
+}
+
+// queueFailed runs one owner action on a failed entry and logs it.
+func (s *Server) queueFailed(w http.ResponseWriter, r *http.Request, action string, do func(queue.Store, string) (queue.Entry, error), message func(queue.Entry) string) {
 	st, ok := s.queueStore()
 	if !ok {
 		fail(w, http.StatusServiceUnavailable, "no state dir: the queue is off")
@@ -112,7 +129,7 @@ func (s *Server) queueRetry(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := r.URL.Query().Get("id")
-	e, err := st.Retry(id)
+	e, err := do(st, id)
 	switch {
 	case errors.Is(err, queue.ErrNotFound):
 		fail(w, http.StatusNotFound, fmt.Sprintf("no queue entry %q", id))
@@ -124,7 +141,7 @@ func (s *Server) queueRetry(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	s.logQueue(LiveAction{Action: "queue_retry", Target: e.ID, Project: e.Project, Message: "queued again"})
+	s.logQueue(LiveAction{Action: action, Target: e.ID, Project: e.Project, Message: message(e)})
 	writeJSON(w, http.StatusOK, e)
 }
 

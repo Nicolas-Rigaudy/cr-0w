@@ -12,12 +12,16 @@ function core(status = 200, reply: unknown = { ok: true }) {
 }
 
 describe('queue actions', () => {
-  it('retries and drops a failed start on the queue routes (item_555)', async () => {
+  it('retries and dismisses a failed start on the queue routes (item_555)', async () => {
     const { get, sent } = core()
     const act = apiActions('/api', get)
     expect((await act.queueRetry('q-1')).ok).toBe(true)
-    await act.queueDrop('q-1')
-    expect(sent.map((x) => x.url)).toEqual(['/api/queue/retry?id=q-1', '/api/queue?id=q-1'])
+    expect((await act.queueDismiss('q-1')).message).toBe('removed from the queue')
+    expect(sent.map((x) => x.url)).toEqual(['/api/queue/retry?id=q-1', '/api/queue/dismiss?id=q-1'])
+  })
+  it('says a dismissed daily start stays queued', async () => {
+    const act = apiActions('/api', core(200, { id: 'q-1', when: 'daily' }).get)
+    expect((await act.queueDismiss('q-1')).message).toBe('dismissed, starts again on its next day')
   })
 })
 

@@ -275,7 +275,7 @@ func (s Store) List() ([]Entry, error) {
 // ErrFinal wraps a dispatch refusal that no later try can pass: the start is marked failed.
 var ErrFinal = errors.New("cannot start")
 
-// ErrNotFailed is returned by Retry for an entry that still waits for its turn.
+// ErrNotFailed is returned by Retry and Dismiss for an entry that still waits for its turn.
 var ErrNotFailed = errors.New("it did not fail: it is still queued")
 
 // Retry queues a failed entry again, due at once.
@@ -296,8 +296,29 @@ func (s Store) Retry(id string) (Entry, error) {
 	return out, err
 }
 
-// ErrNotFound is returned by Cancel and Retry for an unknown id.
+// ErrNotFound is returned by Cancel, Retry and Dismiss for an unknown id.
 var ErrNotFound = errors.New("no queue entry with that id")
+
+// Dismiss drops a failed entry. A daily one loses only its failure: it stays queued for its next day.
+func (s Store) Dismiss(id string) (Entry, error) {
+	var out Entry
+	err := s.update(func(all []Entry) ([]Entry, error) {
+		i := slices.IndexFunc(all, func(e Entry) bool { return e.ID == id })
+		switch {
+		case i < 0:
+			return nil, ErrNotFound
+		case all[i].Failed == "":
+			return nil, ErrNotFailed
+		}
+		all[i].Failed, all[i].LastError = "", ""
+		out = all[i]
+		if out.When == Daily {
+			return all, nil
+		}
+		return slices.Delete(all, i, i+1), nil
+	})
+	return out, err
+}
 
 // Cancel removes an entry.
 func (s Store) Cancel(id string) (Entry, error) {

@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"crow-core/internal/queue"
 )
@@ -55,6 +56,41 @@ func TestQueueAPI(t *testing.T) {
 		t.Errorf("cancel again %d", w.Code)
 	}
 	if l := logLines(t, log); len(l) != 5 || l[0].Action != "queue_add" || l[4].Action != "queue_cancel" {
+		t.Errorf("log %+v", l)
+	}
+}
+
+// item_555: Dismiss on a failed daily start keeps it in the queue.
+func TestQueueDismissDaily(t *testing.T) {
+	s, _, log := liveServer(t, nil)
+	s.o.StateDir = filepath.Join(t.TempDir(), "local", "state")
+	st := queue.NewStore(s.o.StateDir)
+	now := time.Now()
+	e, err := st.Add(queue.New{Project: "demo", Prompt: "daily checks", When: queue.Daily, At: "09:00"}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := "/api/queue/dismiss?id=" + e.ID
+	if w := do(t, s, post(path, "")); w.Code != 409 {
+		t.Errorf("not failed %d %s", w.Code, w.Body)
+	}
+	refuse := func(queue.Entry, string, string) (string, error) { return "", queue.ErrFinal }
+	if _, err := queue.Tick(st, now.AddDate(0, 0, 1), "/h", refuse); err != nil {
+		t.Fatal(err)
+	}
+	if l := launchQueue(s.o.StateDir); len(l) != 1 || !l[0].Failed {
+		t.Fatalf("before %+v", l)
+	}
+	if w := do(t, s, post(path, "")); w.Code != 200 {
+		t.Fatalf("dismiss %d %s", w.Code, w.Body)
+	}
+	if ls, _ := st.List(); len(ls) != 1 || ls[0].ID != e.ID || ls[0].Failed != "" {
+		t.Errorf("queue %+v", ls)
+	}
+	if l := launchQueue(s.o.StateDir); len(l) != 0 {
+		t.Errorf("still on the Desk %+v", l)
+	}
+	if l := logLines(t, log); len(l) != 1 || l[0].Action != "queue_dismiss" {
 		t.Errorf("log %+v", l)
 	}
 }

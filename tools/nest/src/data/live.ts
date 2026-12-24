@@ -306,9 +306,9 @@ export interface Actions {
   afkRead(id: string): Promise<{ id: string; text: string }>
   afkSave(id: string, text: string): Promise<LiveReply>
   afkSkip(id: string): Promise<LiveReply>
-  // A queued start that failed for good (item_555): queue it again, or take it off the queue.
+  // A queued start that failed for good (item_555): queue it again, or dismiss it (a daily one stays for its next day).
   queueRetry(id: string): Promise<QueueReply>
-  queueDrop(id: string): Promise<QueueReply>
+  queueDismiss(id: string): Promise<QueueReply>
   // A manifest action of a brick section (item_237): item is the row id of a row action.
   module(brick: string, action: string, item?: string): Promise<LiveReply>
   // MR reviews (item_301, core review.go over crow-review-run): writes answer the action log line.

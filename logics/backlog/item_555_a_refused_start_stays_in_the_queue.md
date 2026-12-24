@@ -58,7 +58,7 @@
 - Cause: a queued launch checked its slot, then met the busy checkout as a plain error, and the drain dropped it.
 - AC1, AC4: `cwd_busy` queues the start. A new start never passes one that waits for the same checkout. Such a wait holds no other launch on the account. Tests: `tests/test_crow_refused_start.py`.
 - AC2: the row reads "waits for <run> to leave <folder>" in `crow queue`; the Desk shows it under Blocked.
-- AC3: a final failure keeps its entry with `failed` and its cause. Retry: Desk (Needs you), `crow queue retry`, `POST /api/queue/retry`. An error without a code is still tried again each tick, with its reason on the row.
+- AC3: a final failure keeps its entry with `failed` and its cause. Retry: Desk (Needs you), `crow queue retry`, `POST /api/queue/retry`. An error without a code is still tried again each tick, with its reason on the row. Dismiss on a daily start clears the failure and keeps its next day (`POST /api/queue/dismiss`).
 - AC5: the queue file holds every waiting start, and a core restart already waits for a start under way. A hard kill of core between a launch and its queue write is not covered.
 - `item_532_queue_log_and_one_report` covers none of this: it logs decisions.
 - Own worktree for a queued build: not small, recorded as `item_556_queued_builds_start_in_their_own_worktree`.

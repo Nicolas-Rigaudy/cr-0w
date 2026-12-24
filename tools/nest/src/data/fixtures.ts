@@ -60,7 +60,7 @@ const LIVE: LiveData = {
 // The last answer sent, for headless checks (doc comments, item_351): fixtures only.
 const last = (a: { item: string; verb: string; text: string; words?: string[] }) => { (globalThis as { nestLastAnswer?: unknown }).nestLastAnswer = a }
 type MissionActions = 'missionAnswer' | 'missionNote' | 'missionReply' | 'missionStop' | 'missionContinue' | 'missionCancel' | 'inboxHide' | 'askAnswer' | 'decisionAnswer'
-type QueueActions = 'missionMove' | 'missionNext' | 'missionStart' | 'queueRetry' | 'queueDrop'
+type QueueActions = 'missionMove' | 'missionNext' | 'missionStart' | 'queueRetry' | 'queueDismiss'
 
 function fixtureActions(data: LiveData, bodies: Map<SectionName, SectionBody>, now: Date): Omit<Actions, MissionActions | QueueActions> {
   const set = (name: SectionName, v: unknown) => {
@@ -854,9 +854,9 @@ function queueActions(ops: { queue: OpsQueued[] }, busy: (n: number) => void): P
       ops.queue = ops.queue.map((x) => (x === q ? { ...q, failed: undefined, reason: 'starts on the next tick' } : x))
       return { ok: true, action: 'queue_retry', target: entry, message: 'queued again' }
     },
-    async queueDrop(entry) {
+    async queueDismiss(entry) {
       ops.queue = ops.queue.filter((x) => x.id !== entry)
-      return { ok: true, action: 'queue_cancel', target: entry, message: 'removed from the queue' }
+      return { ok: true, action: 'queue_dismiss', target: entry, message: 'removed from the queue' }
     },
     async missionStart(mission) {
       at(mission)

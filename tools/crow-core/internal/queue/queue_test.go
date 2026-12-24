@@ -313,3 +313,36 @@ func TestDailyFinalRefusalTriesItsNextDay(t *testing.T) {
 		t.Fatalf("next day %v %+v", f.calls, ls)
 	}
 }
+
+// A dismissed daily start is still in the queue, for its next day; any other one leaves it.
+func TestDismissKeepsADailyStart(t *testing.T) {
+	s := store(t)
+	daily, _ := s.Add(New{Project: "a", Ref: "item_1", When: Daily, At: "10:00"}, day(9, 0))
+	once, _ := s.Add(New{Project: "b", Ref: "item_2", When: Next}, day(9, 0))
+	if _, err := s.Dismiss(daily.ID); !errors.Is(err, ErrNotFailed) {
+		t.Errorf("dismiss before a failure: %v", err)
+	}
+	f := &fakeDispatch{err: ErrFinal}
+	Tick(s, day(10, 1), "/h", f.fn)
+	for _, id := range []string{daily.ID, once.ID} {
+		if _, err := s.Dismiss(id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ls, _ := s.List()
+	if len(ls) != 1 || ls[0].ID != daily.ID || ls[0].Failed != "" || ls[0].LastError != "" || ls[0].NotBefore != day(10, 0).AddDate(0, 0, 1).Format(time.RFC3339) {
+		t.Fatalf("after dismiss %+v", ls)
+	}
+	f.err = nil
+	Tick(s, day(10, 2), "/h", f.fn)
+	if len(f.calls) != 2 {
+		t.Errorf("started again the same day: %v", f.calls)
+	}
+	Tick(s, day(10, 1).AddDate(0, 0, 1), "/h", f.fn)
+	if len(f.calls) != 3 {
+		t.Errorf("next day: %v", f.calls)
+	}
+	if _, err := s.Dismiss(once.ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("dismiss a gone entry: %v", err)
+	}
+}

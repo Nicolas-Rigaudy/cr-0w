@@ -349,8 +349,8 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
       run: wrap(`retry:${w.source.ref}`, `Retry ${w.title}`, (account) => act.retryRun(w.source.ref, account)),
     })
   }
-  // A failed run the owner gives up on: out of needs, kept in history.
-  const dismiss = (w: WorkItem) => { void wrap(`dismiss:${w.source.ref}`, `Dismiss ${w.title}`, () => (failedStart(w) ? act.queueDrop(w.source.ref) : act.dismissRun(w.source.ref)), () => setRequeued((n) => n + 1))() }
+  // A failed run the owner gives up on: out of needs, kept in history. A failed daily start stays queued for its next day.
+  const dismiss = (w: WorkItem) => { void wrap(`dismiss:${w.source.ref}`, `Dismiss ${w.title}`, () => (failedStart(w) ? act.queueDismiss(w.source.ref) : act.dismissRun(w.source.ref)), () => setRequeued((n) => n + 1))() }
   // Work its budget cut before it delivered (item_486): a mission of its own, else the run, a linked mission's last one included.
   const cutRun = (w: WorkItem) => (w.kind === 'run' ? w : (work ?? []).find((x) => x.kind === 'run' && x.state === 'paused' && x.mission === w.source.ref))
   const goOn = (w: WorkItem, ref: string, m?: Mission) => setSheet({
