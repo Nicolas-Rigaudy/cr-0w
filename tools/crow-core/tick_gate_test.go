@@ -1,12 +1,16 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
 
 	"crow-core/internal/config"
+	"crow-core/internal/mission"
+	"crow-core/internal/queue"
+	"crow-core/internal/store"
 )
 
 func TestTickGate(t *testing.T) {
@@ -55,6 +59,52 @@ func TestPendingWorkCountsAMission(t *testing.T) {
 	env, _ := liveEnv(t) // it holds a running mission
 	if !pendingWork(t.TempDir(), env, config.DefaultAskCompact, env.Now()) {
 		t.Error("a running mission is pending work")
+	}
+}
+
+// Only a queue row a tick can act on is pending work: the others stay for days (item_375).
+func TestPendingWorkCountsActionableQueueRows(t *testing.T) {
+	db, err := store.Open(filepath.Join(t.TempDir(), "core.db"), t.TempDir(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	now := time.Date(2026, 11, 10, 9, 0, 0, 0, time.UTC)
+	env := mission.Env{Store: db, Now: func() time.Time { return now }}
+	past, later := now.Add(-time.Minute).Format(time.RFC3339), now.Add(time.Hour).Format(time.RFC3339)
+	for _, c := range []struct {
+		what string
+		rows []queue.Entry
+		want bool
+	}{
+		{"an empty queue", nil, false},
+		{"a start due at once", []queue.Entry{{Type: queue.TypeStart, When: queue.Next}}, true},
+		{"a failed start", []queue.Entry{{Type: queue.TypeStart, When: queue.Next, Failed: past}}, false},
+		{"a start for tonight", []queue.Entry{{Type: queue.TypeStart, When: queue.Tonight, NotBefore: later}}, false},
+		{"a daily start not yet due", []queue.Entry{{Type: queue.TypeStart, When: queue.Daily, NotBefore: later}}, false},
+		{"a daily start due", []queue.Entry{{Type: queue.TypeStart, When: queue.Daily, NotBefore: past}}, true},
+		{"a failed daily start not yet due", []queue.Entry{{Type: queue.TypeStart, When: queue.Daily, NotBefore: later, Failed: past}}, false},
+		{"a failed daily start due again", []queue.Entry{{Type: queue.TypeStart, When: queue.Daily, NotBefore: past, Failed: past}}, true},
+		{"a launch waiting for room", []queue.Entry{{Type: queue.TypeLaunch, When: queue.Next}}, true},
+		{"a failed launch", []queue.Entry{{Type: queue.TypeLaunch, When: queue.Next, Failed: past}}, false},
+		{"a job", []queue.Entry{{Type: queue.TypeJob, When: queue.Tonight}}, false},
+		{"a due start behind a failed one", []queue.Entry{{Type: queue.TypeStart, Failed: past}, {Type: queue.TypeStart}}, true},
+	} {
+		home := t.TempDir()
+		file := queue.NewStore(filepath.Join(home, "local", "state")).Path
+		b, err := json.Marshal(map[string]any{"version": 1, "entries": c.rows})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, b, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if got := pendingWork(home, env, config.DefaultAskCompact, now); got != c.want {
+			t.Errorf("%s: pending %v, want %v", c.what, got, c.want)
+		}
 	}
 }
 

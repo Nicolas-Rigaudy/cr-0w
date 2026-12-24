@@ -78,7 +78,9 @@ Method: `TestScriptStarts` runs core's real loops on a scratch home. Stub script
 - TTLs: runs and sessions 20 s, sooner when a watched file moves. With the script time the data is about 24 s old at most by calculation. The other values are in `runbooks/core-service.md`. Periods of 60 s and more double on battery.
 
 ## Limits and skipped parts
-- AC1 holds when nothing is going on. A session or run at work, a queued entry or a landing under way keeps the 2 min tick, so autopilot works while the owner is away.
+- AC1 holds when nothing is going on. A session or run at work, a queue entry a tick can act on now (a due start, a launch waiting for room) or a landing under way keeps the 2 min tick, so autopilot works while the owner is away.
+- A failed queue entry, a start not yet due and an AFK job row do not keep the tick. A start runs within 2 min of its due time.
+- With no client open, the report sent when the queue stops can arrive up to 30 min late.
 - A full pass still runs every 30 min as a safety net for a missed change. It starts scripts once.
 - With no client open, a new follow-up row can reach the phone up to 30 min late. It was 1 min.
 - `cdx runs --json` callers: `bin/crow-runs` (finished rows, 8 s cache, and `--running`), `bin/crow_children.py`, `crow-gather`, `crow-item-cost`, `crow-review-run`, `crow-afk-page`, `crow-night-page`. Core reaches it through `crow-runs json` and `crow-children json`.

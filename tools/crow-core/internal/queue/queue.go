@@ -107,6 +107,18 @@ func (e Entry) due(now time.Time) bool {
 	return err == nil && !t.After(now)
 }
 
+// Actionable says a tick can move the entry at now: a due start that did not fail for good (a daily
+// one tries again on its next day), or a launch that did not fail. No tick moves a job.
+func (e Entry) Actionable(now time.Time) bool {
+	switch e.Type {
+	case TypeStart:
+		return e.due(now) && (e.Failed == "" || e.When == Daily)
+	case TypeLaunch:
+		return e.Failed == ""
+	}
+	return false
+}
+
 // Store is the queue file, the AFK window (local/schedule.json, owner config) and the log
 // of starts handed over.
 type Store struct {
@@ -442,7 +454,7 @@ func Tick(s Store, now time.Time, home string, d Dispatch) (Report, error) {
 		return rep, err
 	}
 	for _, st := range all {
-		if st.Type != TypeStart || !st.due(now) || (st.Failed != "" && st.When != Daily) {
+		if st.Type != TypeStart || !st.Actionable(now) {
 			continue
 		}
 		ctx := "day"
