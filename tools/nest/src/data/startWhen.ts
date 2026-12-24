@@ -10,13 +10,12 @@ const soon = (iso: string, now: Date) => Date.parse(iso) <= now.getTime() + 60_0
 // "18:30", or "Tue 09:00" on another day.
 const clockOf = (iso: string, now: Date) => (sameDay(new Date(iso), now) ? time(iso) : `${weekday(new Date(iso))} ${time(iso)}`)
 
-export function startText(p: StartPreview, now: Date, asap = false): string {
+export function startText(p: StartPreview, now: Date): string {
   // The no-break space keeps the dot with the name when the line wraps.
   const who = p.account ? ` ·\u00a0${p.account}` : ''
   if (!p.expected_start) return `time unknown${who}`
   if (soon(p.expected_start, now)) return `now${who}`
-  const at = clockOf(p.expected_start, now)
-  return asap ? `not before ${at}${who}` : `${at}${who}`
+  return `${clockOf(p.expected_start, now)}${who}`
 }
 
 // The reason core gives, unless it only repeats the time.

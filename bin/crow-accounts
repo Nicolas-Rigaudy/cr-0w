@@ -32,7 +32,8 @@
                                   --skip a,b leaves out accounts that just hit their usage limit
   crow-accounts plan               background dispatch forecast for crow-core (item_453): per registry scope (and
                                    "" for none) the account a dispatch lands on now, or the account that frees first
-                                   and when, plus each allowed account's 5h and weekly reset (cached cdx status)
+                                   and when, plus each allowed account's 5h and weekly reset (cached cdx status), the
+                                   accounts a dispatch can start on and their run limits (item_443)
   crow-accounts json               every account with its policy, memory mode and tier (mine | team),
                                    plus fallback/max_5h_pct/max_week_pct/free_5h_min when fallback is auto,
                                    its slots (max_runs, max_live) and weekend weight, and the shared `limits`;
@@ -45,6 +46,7 @@ policy in local/accounts.yaml for an account cdx has none for.
 An unknown account, or a policy that is not one of use / ask-first / never, counts as never.
 """
 import json, os, subprocess, sys
+from pathlib import Path
 import yaml
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
@@ -198,6 +200,40 @@ def scope_of(args):
     print(f"{scope}\t{src}")
 
 
+def run_targets(st, default, scope):
+    """Accounts a dispatch that names none can start on, best first: the order in which crow-runs roomy_pick
+    leaves an account whose limits hold the run back."""
+    st = crow_lib.background_state(st)
+    p = crow_lib.dispatch_pick(st, default, scope)
+    st, names = crow_lib.without_fallback(st, keep=[p["account"]]), []
+    while p["account"] and p["account"] not in names:
+        names.append(p["account"])
+        st = crow_lib.held_state(st, p["account"], "no room")
+        p = crow_lib.dispatch_pick(st, default, scope)
+    return names
+
+
+def run_limits(cfg, rows):
+    """{account: its limits for a manual run} (item_443): slots, slots_named (a launch that names it), window (why
+    its 5h window holds a run back, None when it does not), runs_fit (medium runs its 5h window can pay at once,
+    the ones going included; None when every slot fits or cdx gives no reading)."""
+    limits, state = crow_limits.settings(cfg.get("limits")), Path(HOME) / "local" / "state"
+    out = {}
+    for a in rows:
+        cost, points = crow_limits.EXPECTED["medium"], crow_limits.usd_per_point(a["name"], state)
+
+        def found(going):
+            return {f["code"]: f["reason"] for f in crow_limits.check(
+                a, named=True, running=[cost] * going, expected=cost, points=points, cfg=limits)}
+        named = crow_limits.slots(a, limits, named=True)
+        fit = None
+        if a.get("used_5h_pct") is not None:
+            fit = next((n for n in range(named) if "room" in found(n)), None)
+        out[a["name"]] = {"slots": crow_limits.slots(a, limits), "slots_named": named,
+                          "window": found(0).get("window"), "runs_fit": fit}
+    return out
+
+
 def plan(cfg, default=None):
     """The dispatch forecast crow-core reads (item_453). Same pick as crow-runs dispatch (crow_lib.dispatch_pick)
     on the cached cdx status: no probe, a stale reading shows as its skip reason."""
@@ -214,12 +250,12 @@ def plan(cfg, default=None):
         waits = [{"name": a["name"], "why": a["blocked"] or a.get("scope_skip") or a.get("quota_skip"),
                   "free_at": crow_lib.free_at(a), "policy": a["policy"], "rank": a.get("rank") or 0}
                  for a in st["accounts"] if a["blocked"] or a.get("scope_skip") or a.get("quota_skip")]
-        out[sc] = {"account": p["account"], "how": p["how"], "why": p["why"],
+        out[sc] = {"account": p["account"], "how": p["how"], "why": p["why"], "targets": run_targets(st, default, sc or None),
                    "waits": [w for w in waits if not (w["why"] or "").startswith("no rank")]}
     st = crow_lib.pick_accounts(accts, rows, None, now, None, limit)
     resets = {a["name"]: {"5h": a.get("reset_5h_at_iso"), "week": a.get("reset_week_at_iso")} for a in st["accounts"]}
     return {"schema": crow_lib.SCRIPT_SCHEMA, "default": default, "generated_at": now.isoformat(timespec="seconds"),
-            "scopes": out, "resets": resets}
+            "scopes": out, "resets": resets, "limits": run_limits(cfg, st["accounts"])}
 
 
 def vision_fallback(accts, holder):

@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"strconv"
 	"strings"
 	"time"
 
@@ -25,10 +24,9 @@ func (s *Server) routeQueue(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/queue/preview", s.queuePreview)
 }
 
-// QueuePreview is GET /api/queue/preview?project=P[&now=1][&time_min=N] (item_453): the
-// account and expected start a mission on P would get, queued last or started past the cap.
-// when=now|next|tonight|daily[&at=HH:MM] answers for that choice of POST /api/queue, and
-// account=A for that account (item_443).
+// QueuePreview is GET /api/queue/preview?project=P[&when=now|next|tonight|daily][&at=HH:MM][&account=A]
+// (item_453, item_443): the account and expected start that choice of POST /api/queue would get.
+// when defaults to next; now starts past the slot and 5h window limits.
 type QueuePreview struct {
 	Project       string `json:"project"`
 	Account       string `json:"account,omitempty"`
@@ -43,36 +41,57 @@ func (s *Server) queuePreview(w http.ResponseWriter, r *http.Request) {
 		liveFail(w, err, http.StatusBadRequest)
 		return
 	}
-	timeMin, err := strconv.Atoi(cmp.Or(q.Get("time_min"), "0"))
-	if err != nil || timeMin < 0 {
-		fail(w, http.StatusBadRequest, "time_min must be a whole number of minutes")
+	st, ok := s.queueStore()
+	if !ok {
+		fail(w, http.StatusServiceUnavailable, "no state dir: the queue is off")
 		return
 	}
-	now := s.o.Now()
-	c := ops.Candidate{Project: project, Account: q.Get("account"), OverCap: q.Get("now") == "1", Head: q.Get("when") == queue.Now}
+	now, pick := s.o.Now(), cmp.Or(q.Get("when"), queue.Next)
+	c := ops.Candidate{Project: project, Account: q.Get("account"), Now: pick == queue.Now}
 	if err := s.account(c.Account); err != nil {
 		liveFail(w, err, http.StatusBadRequest)
 		return
 	}
-	if v := q.Get("when"); v != "" {
-		c.NotBefore, err = queue.NewStore(s.o.StateDir).NotBefore(v, q.Get("at"), now)
-		if err != nil {
-			fail(w, http.StatusBadRequest, err.Error())
-			return
+	var err error
+	if c.NotBefore, err = st.NotBefore(pick, q.Get("at"), now); err != nil {
+		code := http.StatusBadRequest
+		if pick == queue.Tonight { // the window of local/schedule.json does not read
+			code = http.StatusInternalServerError
 		}
+		fail(w, code, err.Error())
+		return
 	}
 	in, _, _, err := s.opsInput(now, nil, true)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	c.TimeMin = timeMin
+	entries, err := st.List()
+	if err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	in.Ahead = aheadOf(entries, now)
 	e := ops.Preview(in, c)
 	out := QueuePreview{Project: project, Account: e.Account, Reason: e.Note}
 	if !e.Start.IsZero() {
 		out.ExpectedStart = e.Start.Format(time.RFC3339)
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// aheadOf is the queued runs that go before a new manual start: the due ones, without the auto
+// ones and the sessions, which take no run slot.
+func aheadOf(entries []queue.Entry, now time.Time) []ops.Launch {
+	var out []ops.Launch
+	for _, e := range entries {
+		if e.By == queue.Auto || e.Kind == "session" || e.Failed != "" || !e.Actionable(now) {
+			continue
+		}
+		out = append(out, ops.Launch{ID: e.ID, Kind: "run", Project: e.Project, Account: e.Account,
+			Task: cmp.Or(e.Title, launchName(e.Argv))})
+	}
+	return out
 }
 
 var reUnit = regexp.MustCompile(`^crow-[a-z0-9-]+\.timer$`)

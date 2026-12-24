@@ -33,6 +33,7 @@ type Input struct {
 	Plan     Plan                 // crow-accounts plan (item_453)
 	MaxRuns  int                  // mission run cap of the tick
 	Launches []Launch             // the queue's launch entries, read by the caller
+	Ahead    []Launch             // the queued runs a new manual start waits behind, for Preview
 }
 
 // Bucket is the width of one crow-usage activity bucket.

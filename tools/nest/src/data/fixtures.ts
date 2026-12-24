@@ -847,14 +847,14 @@ function queueActions(ops: { queue: OpsQueued[] }, busy: (n: number) => void, no
       return place(mission, typeof to === 'number' ? to : Math.max(1, at(mission) + 1 + (to === 'up' ? -1 : 1)))
     },
     async missionNext(mission) { return place(mission, 1) },
-    // Both slots are taken in the fixtures: the first frees at 18:30, the queue ends at 19:15.
+    // Both slots are taken in the fixtures: now goes past the limit, the queue ends at 19:15.
     async queuePreview(project, { when, at, account = 'work' }) {
       const on = (clock: string) => {
         const d = new Date(`2026-11-09T${clock}:00+01:00`)
         while (d.getTime() <= now.getTime()) d.setDate(d.getDate() + 1)
         return d.toISOString()
       }
-      if (when === 'now') return { project, account, expected_start: on('18:30'), reason: 'after item-90-ops (~18:30)' }
+      if (when === 'now') return { project, account, expected_start: now.toISOString(), reason: `past a limit: ${account} has 2 of 2 run slots busy` }
       if (when === 'next') return { project, account, expected_start: on('19:15'), reason: 'after Export reports as CSV (~19:15)' }
       const clock = when === 'daily' ? at || '09:00' : '23:00'
       return { project, account, expected_start: on(clock), reason: clock }

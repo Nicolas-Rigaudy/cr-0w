@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { pickOf } from '../data/accountPick'
-import type { ItemPrompt, QueueEntry, StartPreview, When } from '../data/live'
+import type { Actions, ItemPrompt, QueueEntry, StartPreview, When } from '../data/live'
 import { cleanOps, type Ops } from '../data/ops'
 import { landing, startText, whyText } from '../data/startWhen'
 import { useAppSnapshot, useSource } from '../data/useData'
@@ -12,7 +12,7 @@ import './StartCard.css'
 // core expects, and the mini timeline marks the picked one.
 
 const WHENS: { when: When; label: string; sub: string }[] = [
-  { when: 'now', label: 'Now', sub: 'ahead of the queue' },
+  { when: 'now', label: 'Now', sub: 'starts at once' },
   { when: 'next', label: 'Next free slot', sub: 'after the queued work' },
   { when: 'tonight', label: 'Tonight · AFK', sub: 'when the AFK window opens' },
   { when: 'daily', label: 'Every day', sub: 'repeats at a set time' },
@@ -25,6 +25,10 @@ export interface CardProps {
   // start: the expected start in words, empty when unknown.
   onQueued: (e: QueueEntry, start: string) => void
 }
+
+// Core's answer for a choice, or the text of its refusal.
+const ask = (act: Actions, project: string, when: When, account: string, at?: string): Promise<StartPreview | string> =>
+  act.queuePreview(project, { when, account: account || undefined, at }).catch((e: unknown) => (e instanceof Error ? e.message : String(e)))
 
 export function StartCard({ p, now, onClose, onSession, onQueued }: CardProps & { now: Date }) {
   const src = useSource()
@@ -58,17 +62,23 @@ export function StartCard({ p, now, onClose, onSession, onQueued }: CardProps & 
     src.ops('').then((o) => { if (on) setOps(cleanOps(o)) }, () => {})
     return () => { on = false }
   }, [src])
-  // Another account or time asks core again; an older answer is dropped.
+  // Another account asks core again; an older answer is dropped.
   useEffect(() => {
     let on = true
-    setSeen({})
-    for (const w of WHENS) {
-      if (w.when === 'daily' && !at) continue
-      act.queuePreview(p.project, { when: w.when, account: account || undefined, at: w.when === 'daily' ? at : undefined })
-        .catch((e: unknown) => (e instanceof Error ? e.message : String(e)))
-        .then((r) => { if (on) setSeen((s) => ({ ...s, [w.when]: r })) })
+    setSeen((s) => ({ daily: s.daily }))
+    for (const { when: w } of WHENS) {
+      if (w === 'daily') continue
+      void ask(act, p.project, w, account).then((r) => { if (on) setSeen((s) => ({ ...s, [w]: r })) })
     }
     return () => { on = false }
+  }, [act, p.project, account])
+  // The daily time asks for its own choice only, once the typing stops.
+  useEffect(() => {
+    let on = true
+    setSeen((s) => ({ ...s, daily: undefined }))
+    if (!at) return
+    const t = setTimeout(() => void ask(act, p.project, 'daily', account, at).then((r) => { if (on) setSeen((s) => ({ ...s, daily: r })) }), 250)
+    return () => { on = false; clearTimeout(t) }
   }, [act, p.project, account, at])
 
   const known = seen[when]
@@ -90,7 +100,7 @@ export function StartCard({ p, now, onClose, onSession, onQueued }: CardProps & 
     const v = seen[w]
     if (w === 'daily' && !at) return 'pick a time'
     if (v === undefined) return 'checking…'
-    return typeof v === 'string' ? 'time unknown' : startText(v, now, w === 'now')
+    return typeof v === 'string' ? 'time unknown' : startText(v, now)
   }
   const sub = (w: When, text: string) => { const v = seen[w]; return typeof v === 'string' ? v : whyText(v) || text }
   const ok = how === 'me' ? (resume ? 'Continue session' : 'Start session') : when === 'now' ? 'Start now' : 'Add to queue'
@@ -131,6 +141,7 @@ export function StartCard({ p, now, onClose, onSession, onQueued }: CardProps & 
                 {opts.map((o) => <option key={o.name} value={o.name}>{o.label}</option>)}
               </select>
             </label>
+            {how === 'me' && opts.some((o) => o.name === account && o.live) && <div className="sc-n">{account} has a live session: this opens a second one.</div>}
             {how === 'me'
               ? <details className="sc-p"><summary>Prompt</summary><div className="quote">{p.prompt}</div></details>
               : <div className="sc-n">Builds on a branch. Never pushes.</div>}

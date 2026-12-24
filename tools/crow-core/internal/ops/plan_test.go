@@ -140,7 +140,7 @@ func TestPreviewQueuesNothing(t *testing.T) {
 	if e := Preview(in, Candidate{Project: "cr-0w"}); e.Account != "main" || !e.Start.Equal(planAt(0, 50)) {
 		t.Fatalf("queued last = %+v", e)
 	}
-	if e := Preview(in, Candidate{Project: "cr-0w", OverCap: true}); e.Note != "started now" {
+	if e := Preview(in, Candidate{Project: "cr-0w", Now: true}); !e.Start.Equal(planNow) || e.Note != "past a limit: main has 2 of 2 run slots busy" {
 		t.Fatalf("started now = %+v", e)
 	}
 	if len(in.Missions) != 2 {
@@ -159,16 +159,17 @@ func TestReadPlan(t *testing.T) {
 	}
 }
 
-// The Start card (item_443): now goes ahead of the queue, a later time holds the start, a named
+// The Start card (item_443): now starts at once past the limits, a later time holds the start, a named
 // account brings its own wait.
 func TestPreviewStartCardChoices(t *testing.T) {
 	ms := []contract.Mission{running("x", planNow.Add(-50*time.Minute), 60), running("y", planNow, 90), mission("q", "queued", "1", 30)}
 	in := Input{Now: planNow, MaxRuns: 2, Plan: freePlan, Missions: ms,
 		Projects: map[string]any{"projects": []any{map[string]any{"name": "p", "scope": "personal"}}}}
-	head := Preview(in, Candidate{Project: "p", Head: true})
-	last := Preview(in, Candidate{Project: "p"})
-	if !head.Start.Equal(planNow.Add(10*time.Minute)) || !last.Start.Equal(planNow.Add(40*time.Minute)) {
-		t.Fatalf("head %+v, last %+v", head, last)
+	if e := Preview(in, Candidate{Project: "p", Now: true}); !e.Start.Equal(planNow) || e.Note != "past a limit: main has 2 of 2 run slots busy" {
+		t.Fatalf("now = %+v", e)
+	}
+	if e := Preview(in, Candidate{Project: "p"}); !e.Start.Equal(planNow.Add(40 * time.Minute)) {
+		t.Fatalf("next = %+v", e)
 	}
 	night := planNow.Add(5 * time.Hour)
 	if e := Preview(in, Candidate{Project: "p", NotBefore: night}); !e.Start.Equal(night) || e.Account != "main" {

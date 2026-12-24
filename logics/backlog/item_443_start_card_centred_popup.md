@@ -56,6 +56,7 @@
   - AC1: `tools/nest/src/screens/StartCard.tsx` and `StartCard.css`. The shots script checks it is centred at 1440x900 and fills 390x844.
   - AC2: Now, Next free slot, Tonight and Every day each show the start and account from `GET /api/queue/preview` (new `when`, `at`, `account`). The timeline mark follows the pick. With me starts a session at once.
   - AC3: shots and timeline zooms in the vault, `CR-0W/Research/desk-ops-visibility/start-card/`, made by `tools/nest/scripts/start-card-shots.mjs`. Fixture data, gundam dark. The owner has not reviewed them.
+  - Landing review fixes 2026-12-24, same branch. Now is forecast as a start at once and names the limit it goes past. Next free slot counts every background run on the account, the queued starts ahead and the 5h window limits (`tools/crow-core/internal/ops/preview.go`; accounts and limits come from `crow-accounts plan`). A slot held by a run of unknown end gives no time. Room in the 5h window is estimated with the cost of a medium run. The shots in the vault predate this: the Now line reads differently.
 - Skipped: "Leave to autopilot" from board B, not in the owner's pick of 2026-12-15.
 - Skipped: a start queued for tonight or a daily time is not a row in the Ops queue until a dispatch refuses it (`launchQueue` in `internal/api/ops.go`), and the mini timeline lacks it too. This comes from the scheduled starts work (item_454).
 - The theme's click effect (`.mx-sys`) still plays over the card for a moment, as over every dialog.

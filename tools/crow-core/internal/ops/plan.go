@@ -1,8 +1,6 @@
 package ops
 
 import (
-	"maps"
-	"math"
 	"slices"
 	"strings"
 	"time"
@@ -16,6 +14,14 @@ type Plan struct {
 	Default string
 	Scopes  map[string]PlanScope
 	Resets  map[string]time.Time // 5h reset per account
+	Limits  map[string]RunLimit  // run limits per account
+}
+
+// RunLimit is what holds a manual run back on an account (crow-accounts run_limits).
+type RunLimit struct {
+	Slots, Named int    // run slots; Named for a launch that names the account
+	Window       string // why its 5h window holds a run back, "" when it does not
+	Fit          int    // runs its 5h window can pay at once, -1 for no such limit
 }
 
 // PlanScope is the dispatch pick for one scope ("" for none).
@@ -23,6 +29,7 @@ type PlanScope struct {
 	Account string // empty: a dispatch now is refused
 	Why     string // refusal reason, when Account is empty
 	Waits   []PlanWait
+	Targets []string // accounts a dispatch can start on, best first
 }
 
 // PlanWait is an account that cannot take the work now.
@@ -33,7 +40,7 @@ type PlanWait struct {
 
 // ReadPlan decodes the crow-accounts plan body leniently.
 func ReadPlan(m map[string]any) Plan {
-	p := Plan{Default: str(m, "default"), Scopes: map[string]PlanScope{}, Resets: map[string]time.Time{}}
+	p := Plan{Default: str(m, "default"), Scopes: map[string]PlanScope{}, Resets: map[string]time.Time{}, Limits: map[string]RunLimit{}}
 	scopes, _ := m["scopes"].(map[string]any)
 	for name, v := range scopes {
 		sm, _ := v.(map[string]any)
@@ -41,7 +48,23 @@ func ReadPlan(m map[string]any) Plan {
 		for _, w := range rows(sm, "waits") {
 			ps.Waits = append(ps.Waits, PlanWait{Name: str(w, "name"), Why: str(w, "why"), Policy: str(w, "policy"), FreeAt: when(str(w, "free_at"))})
 		}
+		for _, t := range list(sm, "targets") {
+			if n, ok := t.(string); ok {
+				ps.Targets = append(ps.Targets, n)
+			}
+		}
 		p.Scopes[name] = ps
+	}
+	limits, _ := m["limits"].(map[string]any)
+	for name, v := range limits {
+		lm, _ := v.(map[string]any)
+		slots, _ := num(lm, "slots")
+		named, _ := num(lm, "slots_named")
+		l := RunLimit{Slots: int(slots), Named: int(named), Window: str(lm, "window"), Fit: -1}
+		if fit, ok := num(lm, "runs_fit"); ok {
+			l.Fit = int(fit)
+		}
+		p.Limits[name] = l
 	}
 	resets, _ := m["resets"].(map[string]any)
 	for name, v := range resets {
@@ -305,64 +328,4 @@ func launchTitle(l Launch) string {
 		return l.Kind + " launch"
 	}
 	return "launch"
-}
-
-// Candidate is work not queued yet (item_453, item_443). Head puts it first in the queue,
-// OverCap starts it past the cap, NotBefore holds it until then, Account names its account.
-type Candidate struct {
-	Project   string
-	Account   string
-	TimeMin   int
-	Head      bool
-	OverCap   bool
-	NotBefore time.Time
-}
-
-// Preview is the account and expected start the candidate would get, last in the queue by
-// default. Nothing is queued.
-func Preview(in Input, cand Candidate) Expect {
-	const id = "preview"
-	m := contract.Mission{ID: id, Project: cand.Project, State: "queued", OverCap: cand.OverCap, Goal: "this work",
-		Created: "9999", Budget: contract.Budget{TimeMin: cand.TimeMin}}
-	if cand.Head {
-		first := math.MinInt
-		m.Position = &first
-	}
-	plan, scopeOf := in.Plan, ScopeOf(in.Projects)
-	if cand.Account != "" { // a scope of its own: the other queued work keeps its picks
-		own := plan.only(cand.Account, scopeOf(cand.Project))
-		plan.Scopes = maps.Clone(plan.Scopes)
-		if plan.Scopes == nil {
-			plan.Scopes = map[string]PlanScope{}
-		}
-		plan.Scopes[id] = own
-		m.Project = id
-		scopeOf = func(p string) string {
-			if p == id {
-				return id
-			}
-			return ScopeOf(in.Projects)(p)
-		}
-	}
-	e := Forecast(in.Now, in.MaxRuns, append(slices.Clone(in.Missions), m), plan, scopeOf)[id]
-	// Held until later: the wait of today says nothing past that time, except a known later one.
-	if cand.NotBefore.After(in.Now) && !e.Start.After(cand.NotBefore) {
-		e.Start, e.Note = cand.NotBefore, cand.NotBefore.Local().Format("15:04")
-	}
-	return e
-}
-
-// only is the pick of a scope when the owner names the account.
-func (p Plan) only(account, scope string) PlanScope {
-	ps, ok := p.Scopes[scope]
-	if !ok {
-		ps = p.Scopes[""]
-	}
-	for _, w := range ps.Waits {
-		if w.Name == account {
-			w.Policy = "use" // the owner's pick overrides the policy
-			return PlanScope{Why: account + ": " + w.Why, Waits: []PlanWait{w}}
-		}
-	}
-	return PlanScope{Account: account}
 }

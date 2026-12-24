@@ -45,7 +45,7 @@ async function walk([size, w, h]) {
     const c = card.getByRole('radio', { name: label })
     await c.click()
     const text = await c.locator('.sc-r').innerText()
-    check(`${key} shows its start (${text})`, /\d\d:\d\d/.test(text))
+    check(`${key} shows its start (${text})`, (key === 'now' ? /^now/ : /\d\d:\d\d/).test(text))
     seen[key] = await card.locator('.sc-bar.k-this').evaluate((e) => e.style.left)
     const cut = await card.locator('.sc-c').evaluateAll((es) => es.some((e) => e.scrollWidth > e.clientWidth + 1))
     check(`${key} cuts no text`, !cut)

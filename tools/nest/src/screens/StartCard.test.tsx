@@ -23,7 +23,6 @@ describe('Start card (item_443)', () => {
     const p = { project: 'demo', account: 'work' }
     expect(startText({ ...p, expected_start: at(0) }, now)).toBe('now ·\u00a0work')
     expect(startText({ ...p, expected_start: at(2) }, now)).toMatch(/^\d\d:\d\d ·\u00a0work$/)
-    expect(startText({ ...p, expected_start: at(2) }, now, true)).toMatch(/^not before \d\d:\d\d ·\u00a0work$/)
     expect(startText({ ...p, expected_start: at(30) }, now)).toMatch(/^[A-Z][a-z]{2} \d\d:\d\d ·\u00a0work$/)
     expect(startText({ project: 'demo', reason: 'after x' }, now)).toBe('time unknown')
     expect([whyText({ project: 'd', reason: 'now' }), whyText({ project: 'd', reason: 'after x' })]).toEqual(['', 'after x'])

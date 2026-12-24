@@ -144,3 +144,28 @@ func TestQueuePreviewWhen(t *testing.T) {
 		t.Errorf("queued %v %v", es, err)
 	}
 }
+
+// Only the due manual runs go before a new manual start.
+func TestQueuePreviewAhead(t *testing.T) {
+	now := time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC)
+	got := aheadOf([]queue.Entry{
+		{ID: "due", Type: queue.TypeStart, By: queue.Manual, When: queue.Next, Title: "a"},
+		{ID: "refused", Type: queue.TypeLaunch, By: queue.Manual, Kind: "run"},
+		{ID: "session", Type: queue.TypeLaunch, By: queue.Manual, Kind: "session"},
+		{ID: "auto", Type: queue.TypeStart, By: queue.Auto, When: queue.Next},
+		{ID: "failed", Type: queue.TypeLaunch, By: queue.Manual, Kind: "run", Failed: "x"},
+		{ID: "tonight", Type: queue.TypeStart, By: queue.Manual, When: queue.Tonight, NotBefore: now.Add(time.Hour).Format(time.RFC3339)},
+		{ID: "job", Type: queue.TypeJob, By: queue.Manual},
+	}, now)
+	if len(got) != 2 || got[0].ID != "due" || got[1].ID != "refused" {
+		t.Errorf("ahead = %+v", got)
+	}
+}
+
+func TestQueuePreviewNeedsAStateDir(t *testing.T) {
+	s, _, _ := liveServer(t, nil)
+	s.o.StateDir = ""
+	if w := do(t, s, call{path: "/api/queue/preview?project=demo&when=now"}); w.Code != 503 {
+		t.Errorf("%d %s", w.Code, w.Body)
+	}
+}
