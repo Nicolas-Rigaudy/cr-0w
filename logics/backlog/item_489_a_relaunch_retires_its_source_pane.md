@@ -1,10 +1,10 @@
 ## item_489_a_relaunch_retires_its_source_pane - A relaunch retires its source pane
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 95%
 > Confidence: 90%
-> Progress: 90%
+> Progress: 100%
 > Complexity: Medium
 > Theme: core
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.

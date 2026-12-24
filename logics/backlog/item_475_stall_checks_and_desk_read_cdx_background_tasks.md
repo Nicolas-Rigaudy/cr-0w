@@ -1,10 +1,10 @@
 ## item_475_stall_checks_and_desk_read_cdx_background_tasks - Stall checks and the Desk read cdx background_tasks
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: In progress
+> Status: Done
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 90%
+> Progress: 100%
 > Complexity: Low
 > Theme: tooling
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -73,4 +73,3 @@
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-23T19:10:59.519398+00:00 | cdx | 78614eaf57dd4dbbb8c93f4c3a651974 | now-item-475 | succeeded |  |  |
-
