@@ -139,6 +139,7 @@ func butlerManager(cfg config.Config, actionLog string) (*butler.Manager, error)
 		threads = filepath.Join(notes, "Open Threads.md")
 	}
 	return butler.New(butler.Options{Dir: state, Launch: launch, Pick: butlerPick(cfg.Engine), LoginHint: hint, Gen: butlerGen, Threads: threads,
+		OwnerBack:  ownerBack(cfg.Home, cfg.Engine),
 		OwnerFirst: true, Mode: butler.OwnerMode, Acted: actedLog(actionLog), Delivered: sessionRead(profiles),
 		Timed: butlerTimes(filepath.Join(state, "times.jsonl"), model, cfg.Butler.Effort)}), nil
 }

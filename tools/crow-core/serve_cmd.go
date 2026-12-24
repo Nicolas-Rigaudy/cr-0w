@@ -199,10 +199,14 @@ func serve(env mission.Env, cfg config.Config, stdout io.Writer) error {
 	if bm != nil {
 		note = func(text string) error { return bm.Note(api.ButlerConv, text) }
 	}
+	away := newAwayRun(cfg.Home, cfg.Engine, nil, srv.RecentRuns)
+	if bm != nil {
+		away.say = bm.Say
+	}
 	loops := newLoopWatchRun(cfg.Home, srv.SessionName, loopNotice(note, log.Printf), log.Printf)
 	watch := newProgressRun(cfg.Home, env, srv.DispatchRows, ownerNotice(note, log.Printf), log.Printf)
 	kinds := newKindWatchRun(cfg.Home, env, srv.KindCard, log.Printf)
-	startTicker(bg, srv, env, cfg, feed, note, loops, watch, kinds)
+	startTicker(bg, srv, env, cfg, feed, note, loops, watch, kinds, away)
 	errc := make(chan error, 2)
 	for i, l := range []net.Listener{tcp, sock} {
 		go func(s *http.Server, l net.Listener) { errc <- s.Serve(l) }(servers[i], l)
@@ -234,7 +238,7 @@ func serve(env mission.Env, cfg config.Config, stdout io.Writer) error {
 // startTicker runs the mission tick every CROW_TICK_INTERVAL (default 2 min, 0 off)
 // until ctx ends. A pass that started or finished runs refreshes the dispatch section.
 // Every pass then appends live lane state changes to the ops state log.
-func startTicker(ctx context.Context, srv *api.Server, env mission.Env, cfg config.Config, feed func() error, note func(string) error, loops *loopWatchRun, watch *progressRun, kinds *kindWatchRun) {
+func startTicker(ctx context.Context, srv *api.Server, env mission.Env, cfg config.Config, feed func() error, note func(string) error, loops *loopWatchRun, watch *progressRun, kinds *kindWatchRun, away *awayRun) {
 	home, engine := cfg.Home, cfg.Engine
 	every, err := tickInterval(os.Getenv)
 	if err != nil {
@@ -258,6 +262,7 @@ func startTicker(ctx context.Context, srv *api.Server, env mission.Env, cfg conf
 	tap.Finished = srv.FinishedRuns       // the owner's tap checks its run live
 	srv.SetLand(land.NewStore(home), tap) // Land on main from Desk (item_499)
 	lands.taps = srv.DrainTaps
+	lands.after = away.outcome
 	planned := newQueueRun(home, engine, log.Printf)
 	asks := newAskCompactRun(cfg.AskCompact, srv.CompactAsks, log.Printf)
 	runAsks := &runAskRun{locked: srv.Locked, launch: launchAskRun(engine), record: recordAskAnswer(srv.RegistryProjects, srv.RecentRuns),
@@ -283,6 +288,7 @@ func startTicker(ctx context.Context, srv *api.Server, env mission.Env, cfg conf
 		settle: func() {
 			go srv.Refresh("children") // a finished child shows done within one tick (item_411)
 			resume.kick()              // limit-cut children resume once their window reset (item_414)
+			away.kick()                // failures reach the butler while the owner is away (runbooks/away-mode.md)
 			lands.kick()               // finished autopilot runs go through review to main where landing is on (item_275, item_529)
 			flow.kick()
 			runAsks.kick() // the question of an ended run becomes an ask, its answer a record or one fresh run (item_553)

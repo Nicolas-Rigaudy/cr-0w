@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""crow-away: let the butler keep personal projects moving while the owner is away (runbooks/away-mode.md).
+
+  crow away on --project P [--project Q] --for 8h   the owner only: a terminal, or a message to the butler
+  crow away off                                     end it now and print the report
+  crow away [status]                                on or off, for which projects, until when
+  crow away report                                  the report of the last period
+  crow away log                                     every action of the current or last period, as JSON lines
+  crow away park --project P --branch B --cause C   leave a branch to the owner
+
+Core calls: back (the owner wrote), outcome (JSON on stdin), repaired --label L --status S --run ID.
+It lasts 24 hours at most and ends at the owner's next message to the butler.
+Exit codes: 0 ok, 1 error, 2 refused.
+"""
+import argparse
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import crow_away as ca
+
+CMDS = ("status", "on", "off", "report", "log", "park", "back", "outcome", "repaired")
+
+
+def main(argv):
+    ap = argparse.ArgumentParser(prog="crow away", description=__doc__, allow_abbrev=False,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("cmd", nargs="?", default="status", choices=CMDS)
+    ap.add_argument("--project", action="append", default=[])
+    ap.add_argument("--for", dest="span", default="8h")
+    for f in ("--branch", "--cause", "--label", "--status", "--run"):
+        ap.add_argument(f, default="")
+    a = ap.parse_args(argv)
+    if a.cmd == "on":
+        who, why = ca.owner_here()
+        if not who:
+            print(f"crow away: refused, only the owner turns it on: {why}", file=sys.stderr)
+            return 2
+        m = ca.turn_on(a.project, ca.span(a.span), who)
+        print(f"Away mode is on for {', '.join(m['projects'])} until {ca._clock(m['until'])}. "
+              "It ends at your next message to the butler, or with crow away off.")
+    elif a.cmd in ("off", "back"):
+        m, text = ca.end("owner message" if a.cmd == "back" else "crow away off")
+        if text or a.cmd == "off":
+            print(text or "Away mode is off.")
+    elif a.cmd == "status":
+        m = ca.active()
+        print(f"Away mode is on for {', '.join(m['projects'])} until {ca._clock(m['until'])}." if m else "Away mode is off.")
+    elif a.cmd in ("report", "log"):
+        m = ca._read(ca.folder() / ("mode.json" if ca.active() else "last.json"))
+        if not m:
+            print("No away period on record.")
+        elif a.cmd == "log":
+            for r in ca.rows(period=m["id"]):
+                print(json.dumps(r))
+        else:
+            print(ca.report(m))
+    elif a.cmd == "park":
+        if not (len(a.project) == 1 and a.branch and a.cause):
+            ap.error("park needs --project, --branch and --cause")
+        print(json.dumps(ca.park(a.project[0], a.branch, a.cause)))
+    elif a.cmd == "outcome":
+        print(ca.outcome(json.load(sys.stdin)) or "")
+    elif a.cmd == "repaired":
+        print(ca.repair_ended(a.label, a.status, a.run) or "")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except (ValueError, OSError) as e:
+        print(f"crow away: {e}", file=sys.stderr)
+        sys.exit(1)

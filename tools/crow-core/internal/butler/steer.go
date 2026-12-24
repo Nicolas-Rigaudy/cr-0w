@@ -9,6 +9,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"fmt"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -70,6 +71,9 @@ func (m *Manager) write(c *conv, t turn, lead bool) error {
 			tag += " · " + t.view
 		}
 		text = "[" + tag + "] " + text
+	}
+	if t.back != "" {
+		text += "\n\n[core] away mode ended, the owner already sees this report:\n" + t.back
 	}
 	if t.live != "" {
 		text += "\n\n" + t.live
@@ -348,6 +352,9 @@ func (c *conv) move(now time.Time) {
 	c.note(now, "account changed to "+c.want+": next reply on a fresh session")
 }
 
+// autoTurn marks a turn no message opened: the turn file still names the one before it.
+const autoTurn = "turn-auto"
+
 // writeTurn tells the guard whose turn runs. c.mu is held.
 func (c *conv) writeTurn(t turn) {
 	who := "other"
@@ -357,6 +364,7 @@ func (c *conv) writeTurn(t turn) {
 	case t.owner():
 		who = "owner"
 	}
+	os.Remove(filepath.Join(c.dir, autoTurn)) //nolint:errcheck // none on most turns
 	writeAtomic(filepath.Join(c.dir, "turn"), []byte(who))
 }
 

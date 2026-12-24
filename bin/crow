@@ -21,6 +21,7 @@
 #   crow runs [--all]    background runs: status, task, commits so far
 #   crow children [--all] [--json]   child sessions and runs of every chat: parent, task, end state, state
 #   crow queue [add|drop|migrate]    all work waiting to start: now, next, tonight, daily (item_525)
+#   crow away [on|off|status|report|log]   the butler keeps personal projects moving while you are away: on --project P --for 8h
 #   crow children queue|drain        launches waiting for room on their account (item_413)
 #   crow children event --id ID --text T   record an instruction sent to a child
 #   crow runs sessions [...]   sessions cut off by a usage limit (see crow-sessions)
@@ -359,6 +360,7 @@ for p in yaml.safe_load(open('$REGISTRY'))['projects']:
   lock)     exec "$CROW_ENGINE/bin/crow-routine" lock "$@" ;;
   dispatch) exec "$CROW_ENGINE/bin/crow-runs" dispatch "$@" ;;
   queue)    exec "$CROW_ENGINE/bin/crow-queue" "$@" ;;
+  away)     exec "$CROW_ENGINE/bin/crow-away" "$@" ;;
   children) case "${1:-}" in
               list|json|refresh|event|queue|drain) exec "$CROW_ENGINE/bin/crow-children" "$@" ;;
               *) exec "$CROW_ENGINE/bin/crow-children" list "$@" ;;

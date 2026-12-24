@@ -115,12 +115,13 @@ type Launcher func(account, resume string) (*exec.Cmd, error)
 
 // Options builds a Manager.
 type Options struct {
-	Dir    string                 // transcripts and meta, one folder per conversation
-	Launch Launcher               // nil refuses every turn
-	Pick   func() (string, error) // auto account
-	Idle   time.Duration          // stop an idle process after this (default 30 min)
-	Now    func() time.Time
-	Seed   int // transcript turns replayed into a fresh session (default 10)
+	OwnerBack func() string          // the owner wrote: ends away mode and returns its report, "" when off (runbooks/away-mode.md)
+	Dir       string                 // transcripts and meta, one folder per conversation
+	Launch    Launcher               // nil refuses every turn
+	Pick      func() (string, error) // auto account
+	Idle      time.Duration          // stop an idle process after this (default 30 min)
+	Now       func() time.Time
+	Seed      int // transcript turns replayed into a fresh session (default 10)
 	// LoginHint is the command that signs an account in again, shown when a turn fails on login.
 	LoginHint func(account string) string
 	// Gen names the launch shape (cwd, settings). A session made under another one is not
@@ -275,6 +276,7 @@ type turn struct {
 	again               bool   // a core turn the owner's message cut, sent again
 	tries               int    // times its process died before reading it
 	live                string // core's live state as the owner sent it (item_540)
+	back                string // the away report claude reads with the message
 }
 
 // held is an owner message core has and claude does not yet: its live state is being read. It is in the
@@ -502,10 +504,13 @@ func (m *Manager) Say(id, text, surface, view string) (Msg, error) {
 	if err != nil {
 		return Msg{}, err
 	}
+	t := turn{text: text, surface: surface, view: oneLine(view, 200)}
+	if t.owner() && m.o.OwnerBack != nil {
+		t.back = m.o.OwnerBack() // before the message is delivered, so no call of its turn runs under away mode
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	defer m.saveUnread(c)
-	t := turn{text: text, surface: surface, view: oneLine(view, 200)}
 	stop := t.owner() && stopOrder.MatchString(text)
 	if stop {
 		m.release(c, nil) // claude reads what the owner stops before the stop
@@ -513,6 +518,9 @@ func (m *Manager) Say(id, text, surface, view string) (Msg, error) {
 	now := m.o.Now() // the owner waits from here, the live state read included
 	h := &held{msg: c.add(Msg{TS: now.Format(time.RFC3339), Role: "you", Text: text, Surface: surface, Account: c.want})}
 	t.seq = h.msg.Seq
+	if t.back != "" {
+		c.note(now, t.back)
+	}
 	if c.busy {
 		t.late = lateBusy // also when that turn ends while the live state is read
 	}
@@ -774,6 +782,7 @@ func (m *Manager) handle(c *conv, ev event) {
 	if !c.busy && ev.Parent == "" && (ev.Type == "stream_event" || ev.Type == "assistant") {
 		// A background command ended and claude opened a turn on it.
 		c.busy, c.proc.auto = true, true
+		writeAtomic(filepath.Join(c.dir, autoTurn), nil)
 		c.partial.Reset()
 		c.chips, c.joined = nil, nil
 		if c.timer != nil {

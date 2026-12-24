@@ -28,6 +28,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import crow_away
 import crow_children as cc
 import crow_lib
 import crow_proc
@@ -428,7 +429,12 @@ def _jsonl(path):
     return out
 
 
-def second_failure(rec, cause, runs, state=None, run=subprocess.run):
+def away_key(rec, runs):
+    """What away mode counts repairs by: the run's branch, else the first run of its chain."""
+    return rec.get("branch") or f"run-{run_chain(rec, runs)[-1][:8]}"
+
+
+def second_failure(rec, cause, runs, state=None, run=subprocess.run, home=None):
     """The Inbox ask of a chain that failed again after its one repair, or None when it had no repair.
     It names both causes and is posted once per chain. A fix logged on this very run is its own restart,
     still going: exit 0 and nothing is posted. Except a restart that gave no answer and left no run: an error."""
@@ -446,6 +452,9 @@ def second_failure(rec, cause, runs, state=None, run=subprocess.run):
             return 1, {"run": rid, "cause": cause, "error": "its restart gave no answer and no new run is on record: "
                                                             f"check `crow runs`, then `crow-runs retry {rid[:8]}`"}
         return 0, {"run": rid, "cause": cause, "next": f"already restarted: {own['action']}"}
+    how = f"crow-supervise repair-run --id {rid[:8]} --text '...'"
+    if crow_away.failed(rec.get("project") or "", away_key(rec, runs), cause, f"run:{rid}", how, home) == "wake":
+        return 0, {"run": rid, "cause": cause, "next": "away mode: the butler has it (runbooks/away-mode.md)"}
     name = rec.get("label") or rid[:8]
     crow = [os.environ.get("CROW_BIN", str(Path(crow_lib.ENGINE) / "bin" / "crow")), "ask", "post",
             "--title", f"Run {rid[:8]} failed twice",
@@ -467,8 +476,11 @@ def failure(rec, run_state, state=None, home=None, run=subprocess.run, report=No
             launch=""):
     """Class an ended run and take its path (item_531). launch is the error of a run that never started. None when it did not fail or the land stage owns it,
     else {class, cause, route, follow_up}; route says who acts next: code, supervisor or inbox."""
-    if (rec.get("label") or "").startswith(LAND_LABEL):
+    label = rec.get("label") or ""
+    if label.startswith(LAND_LABEL):
         return None
+    if label.startswith(crow_away.LABEL) and crow_away.covers(rec.get("project") or "", home):
+        return None  # core hands its end to crow_away.repair_ended
     if report is None:
         report = run_report(rec["run_id"], run) if run_state == "failed" else ""
     found = classify(rec, run_state, report, signals, commits, launch)
@@ -481,7 +493,7 @@ def failure(rec, run_state, state=None, home=None, run=subprocess.run, report=No
            "follow_up": log_failure(rec, cls, cause, chain, state)["follow_up"]}
     if cls == LIMIT:
         return {**out, "route": BY_CODE}
-    if twice := second_failure(rec, cause, runs, state, run):
+    if twice := second_failure(rec, cause, runs, state, run, home):
         # An ask that could not be posted leaves the run with the supervisor.
         route = {CAPPED_EXIT: BY_OWNER, 0: BY_CODE}.get(twice[0])
         return {**out, "route": route} if route else {**out, "error": twice[1].get("error")}
@@ -518,7 +530,8 @@ def repair_run(run_id, text="", state=None, home=None, run=subprocess.run):
     cls, cause = last.get("class") or BLOCKED, last.get("cause") or first_sentence(text)
     if not cause:
         return 1, {"run": rid, "error": "no failure on record: give the cause with --text"}
-    if twice := second_failure(rec, cause, runs, state, run):
+    extra = away_repair(rec, runs, text, state, home)
+    if not extra and (twice := second_failure(rec, cause, runs, state, run, home)):
         return twice
     if rec.get("cwd") and not os.path.isdir(rec["cwd"]):  # crow-runs would start it in the main checkout
         return 1, {"run": rid, "cause": cause, "error": f"its worktree {rec['cwd']} is gone: create it again on branch "
@@ -526,11 +539,34 @@ def repair_run(run_id, text="", state=None, home=None, run=subprocess.run):
     note = sup_dir(state) / "repairs" / f"{rid}.md"
     note.parent.mkdir(parents=True, exist_ok=True)
     note.write_text(REPAIR_NOTE.format(cls=cls, cause=cause, text=text.strip()))
-    rc, out = _retry(rec, cause, ["--note-file", str(note)], "repaired once with the cause in the prompt", state, run)
+    if not extra:
+        return _repair(rec, cause, note, "repaired once with the cause in the prompt", state, run)
+    # Logged first: a start that gives no answer still counts, so the cap holds.
+    crow_away.log("repair", home, project=crow_away.project(rec["project"], home)["name"], branch=extra, run=rid,
+                  text=crow_away.oneline(text))
+    return _repair(rec, cause, note, "repaired again by the butler in away mode", state, run)
+
+
+def _repair(rec, cause, note, action, state, run):
+    rc, out = _retry(rec, cause, ["--note-file", str(note)], action, state, run)
     if rc == 0:  # the repair answers the run's open question: an Inbox ask left open could start it twice
-        run([os.environ.get("CROW_BIN", str(Path(crow_lib.ENGINE) / "bin" / "crow")), "ask", "cancel", f"run:{rid}"],
-            capture_output=True, text=True, timeout=30, check=False)
+        run([os.environ.get("CROW_BIN", str(Path(crow_lib.ENGINE) / "bin" / "crow")), "ask", "cancel",
+             f"run:{rec['run_id']}"], capture_output=True, text=True, timeout=30, check=False)
     return rc, out
+
+
+def away_repair(rec, runs, text, state=None, home=None):
+    """The branch key when the butler may repair this chain once more: away mode covers the project, the run woke
+    the butler, new instructions are given, no repair of this run was started and the cap is not reached. Else ""."""
+    name, key = rec.get("project") or "", away_key(rec, runs)
+    if not (os.environ.get("CROW_BUTLER_TURN") and text.strip() and crow_away.covers(name, home)):
+        return ""
+    name, rid = crow_away.project(name, home)["name"], rec["run_id"]
+    mine = crow_away.rows(home, crow_away.active(home)["id"])
+    last = next((r for r in reversed(mine) if (r.get("project"), r.get("branch")) == (name, key)
+                 and r["kind"] in ("wake", "park", "repair")), {})
+    woke = last.get("kind") == "wake" and last.get("key") == f"run:{rid}"
+    return key if woke and crow_away.left(name, key, home) and not any(f.get("child") == rid for f in fixes(state)) else ""
 
 
 def _retry(rec, cause, flags, action, state, run):
@@ -581,7 +617,7 @@ def fix_run(run_id, state=None, home=None, run=subprocess.run, report=None, caus
     if not cause:
         return 1, {"run": rid, "cause": None,
                    "next": "no hub-side cause found: read the report, answer or ask the owner"}
-    if twice := second_failure(rec, cause, runs, state, run):
+    if twice := second_failure(rec, cause, runs, state, run, home):
         return twice
     if cause == SANDBOX:
         return _retry(rec, cause, ["--no-isolate"], "re-dispatched without --isolate", state, run)

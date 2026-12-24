@@ -5,6 +5,9 @@ voice in Nest and talks to the supervisor. Each event is a message labelled `cro
 agent messages: they never carry the owner's approval. This triage table is the supervisor's playbook.
 The terminal hub is a plain chat (item_417). It gets events only as the vision fallback.
 
+While the owner is away and turned it on, a second failure wakes the butler before it asks the owner:
+[away-mode](away-mode.md).
+
 ## How the event gets here
 
 - `crow-core serve` runs the hub feed after every tick (default every 2 min). It reads

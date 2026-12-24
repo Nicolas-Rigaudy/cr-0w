@@ -13,6 +13,8 @@
                                                start failure, busy checkout) and start it again once
   crow-supervise repair-run --id RUN [--text T] the one repair of a red, blocked or question run: again on its
                                                branch, the cause and T (your fix or answer) in its prompt
+  crow-supervise repair-branch --project P --branch B --text T   away mode only: one more run on a branch the land
+                                               stage gave up on, 2 per branch at most (runbooks/away-mode.md)
   crow-supervise fixes [--id CHILD]            the fix log (child, cause, action), newest last
 
 Exit codes: 0 ok, 1 error, 2 refused (owner-only action), 3 reopened (dirty tree),
@@ -24,13 +26,16 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-import crow_supervise as cs  # noqa: E402
+import crow_away
+import crow_supervise as cs
 
 
 def main(argv):
     ap = argparse.ArgumentParser(prog="crow-supervise", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=("repair", "answer", "ask", "done", "tick", "fixes", "fix-run", "repair-run"))
+    ap.add_argument("cmd", choices=("repair", "answer", "ask", "done", "tick", "fixes", "fix-run", "repair-run", "repair-branch"))
+    ap.add_argument("--project", default="")
+    ap.add_argument("--branch", default="")
     ap.add_argument("--id")
     ap.add_argument("--text", default="")
     ap.add_argument("--cause", default="")
@@ -47,6 +52,12 @@ def main(argv):
         for f in cs.fixes(child=a.id):
             print(json.dumps(f))
         return 0
+    if a.cmd == "repair-branch":
+        if not (a.project and a.branch):
+            ap.error("repair-branch needs --project and --branch")
+        rc, out = crow_away.repair_branch(a.project, a.branch, a.text)
+        print(json.dumps(out))
+        return rc
     if not a.id:
         ap.error(f"{a.cmd} needs --id")
     if a.cmd == "repair":

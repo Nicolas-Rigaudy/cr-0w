@@ -129,7 +129,7 @@ func measureStarts(t *testing.T, open bool) {
 	quiet := func(string, ...any) {}
 	startTicker(ctx, srv, env, cfg, nil, nil, newLoopWatchRun(home, srv.SessionName, func(string) {}, quiet),
 		newProgressRun(home, env, srv.DispatchRows, func(string, string) {}, quiet),
-		newKindWatchRun(home, env, srv.KindCard, quiet))
+		newKindWatchRun(home, env, srv.KindCard, quiet), newAwayRun(home, engine, nil, srv.RecentRuns))
 	if open {
 		l, err := net.Listen("tcp", "127.0.0.1:0")
 		if err != nil {

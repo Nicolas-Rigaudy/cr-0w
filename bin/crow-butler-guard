@@ -13,12 +13,17 @@ decided by the hub guard as in a normal session.
 
 Wired by crow-core in the butler's --settings layer; reads the hook event on stdin.
 """
-import json, os, re, shlex, sys
+import json
+import os
+import re
+import shlex
+import sys
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-import crow_approval  # noqa: E402
-import crow_lib  # noqa: E402
+import crow_approval
+import crow_away
+import crow_lib
 
 
 def roots(home, reg):
@@ -231,15 +236,19 @@ def _git_free(args):
     return True
 
 
-def _segment_free(words):
+def _bare(words):
+    """The command without its allowed env prefixes and rtk; [] when a prefix is not allowed."""
     if words[:1] == ["env"]:
         words = words[1:]
     while words and "=" in words[0] and not words[0].startswith("-"):
         if not FREE_ENV.match(words[0]):
-            return False
+            return []
         words = words[1:]
-    if words[:1] == ["rtk"]:
-        words = words[1:]
+    return words[1:] if words[:1] == ["rtk"] else words
+
+
+def _segment_free(words):
+    words = _bare(words)
     if not words:
         return False
     head, args = _tool(words[0]), words[1:]
@@ -330,6 +339,197 @@ def merge_refusal(event, home, reg):
             "never merged (CLAUDE.md autonomy): the owner merges them on the forge.")
 
 
+# Away mode (runbooks/away-mode.md): what a core turn runs with no tap for a project the owner named.
+NOT_HERE = "away mode does not cover this: the owner decides (crow-butler-guard)"
+SUPERVISE = {"repair", "answer", "ask", "done", "tick", "fixes", "fix-run", "repair-run", "repair-branch"}
+CONFIG = {".yaml", ".yml", ".toml", ".json"}
+
+
+def _values(args, *names):
+    """Every value given to a flag, abbreviated or not: `--proj x` and `--project=x` count for --project."""
+    out = []
+    for i, a in enumerate(args):
+        f, eq, v = a.partition("=")
+        if len(f) > 2 and f.startswith("-") and any(n.startswith(f) for n in names):
+            out.append(v if eq else "".join(args[i + 1:i + 2]))
+    return out
+
+
+def _flag(args, *names):
+    """The value of a flag given once, "" when absent or repeated: two values leave the tool to pick one."""
+    got = _values(args, *names)
+    return got[0] if len(got) == 1 else ""
+
+
+def _by_id(ident, table):
+    """The project of the one entry whose id starts with ident; "" when none or several match."""
+    hits = {v or "" for k, v in table.items() if ident and k.startswith(ident)}
+    return hits.pop() if len(hits) == 1 else ""
+
+
+def _mission_project(ident, home):
+    root, table = crow_lib.machine_dir(home) / "missions", {}
+    for d in root.iterdir() if root.is_dir() else []:
+        try:
+            with open(d / "events.jsonl") as fh:
+                table[d.name] = json.loads(fh.readline())["data"]["project"]
+        except (OSError, ValueError, KeyError, TypeError):
+            table[d.name] = ""
+    return _by_id(ident, table)
+
+
+def _run_project(ident, home):
+    import crow_supervise
+    return _by_id(ident, {k: r.get("project") for k, r in crow_supervise.runs_ledger(home).items()})
+
+
+def _child_project(ident, home):
+    import crow_children
+    return (crow_children.read()["children"].get(ident) or {}).get("project") or _run_project(ident, home)
+
+
+def _queue_project(ident):
+    import crow_queue
+    return next((e.get("project") for e in crow_queue.entries() if e.get("id") == ident), "")
+
+
+def _inside(cwd, name, home):
+    """True when a folder belongs to the project the call names: a run there is a run on that project."""
+    reg = crow_lib.registry(str(home))
+    p = crow_away.project(name, home)
+    if not p or not os.path.isabs(cwd):
+        return False
+    path, root = Path(cwd).resolve(), Path(p["path"]).resolve()
+    if root == Path(home).resolve():  # owner() leaves the hub's own folder out
+        return path == root or root in path.parents or str(path).startswith(str(root) + ".wt/")
+    got = owner(path, reg, home)
+    return bool(got and got["name"] == p["name"])
+
+
+def _personal_flags(args, name, home):
+    """False for a flag that leaves the named personal project or skips a dispatch check, abbreviated or not."""
+    if any(a.startswith(("--fo", "--ov")) for a in args):
+        return False
+    return (all(v == "personal" for v in _values(args, "--scope"))
+            and all(_inside(v, name, home) for v in _values(args, "--cwd")))
+
+
+def _away_segment(words, home):
+    """(project names the call touches, logged) when a core turn may run it, else None."""
+    args = _bare(words)
+    head = _tool(args[0]) if args else None
+    args = args[1:]
+    if head == "crow-supervise":
+        args, head = ["supervise", *args], "crow"
+    if head != "crow" or not args:
+        return ([], False) if _segment_free(words) else None
+    verb, args = args[0], args[1:]
+    first = args[0] if args else ""
+    if first in ("-h", "--help"):
+        return [], False
+    if verb in ("dispatch", "handoff"):
+        return ([first], True) if _personal_flags(args, first, home) else None
+    if verb == "open":
+        return [first], True
+    if verb == "queue":
+        if first in ("", "list", "--json"):
+            return [], False
+        if first == "add":
+            if _values(args, "--job"):
+                return None
+            return [args[1] if len(args) > 1 else ""], True
+        return ([_queue_project(args[1])], True) if first == "drop" and len(args) > 1 else None
+    if verb == "land":
+        if first in ("", "status", "list"):
+            return [], False
+        if first in ("on", "off") or first.startswith("-") and first != "--project":
+            return None
+        return [_flag(args, "--project", "-project")], True  # without it the folder decides: ask
+    if verb == "away":
+        if first == "park":
+            return [_flag(args, "--project")], False  # it logs itself
+        return ([], False) if first in ("", "status", "report", "log", "off") else None
+    if verb == "steer":
+        return [_mission_project(first, home)], True
+    if verb == "mission":
+        if first == "new":
+            ok = all(v == "personal" for v in _values(args, "--scope", "-scope"))
+            return ([_flag(args, "--project", "-project")], True) if ok else None
+        if first in ("cancel", "stop", "steer"):
+            return [_mission_project(args[1] if len(args) > 1 else "", home)], True
+        return [], first not in ("", "list", "show", "ls")
+    if verb == "runs" and first == "stop":
+        ids = [a for a in args[1:] if not a.startswith("-")]
+        return [_run_project(i, home) for i in ids] or [""], True
+    if verb == "supervise":
+        if first not in SUPERVISE:
+            return None
+        if first in ("tick", "fixes"):
+            return [], first == "tick"
+        name = _flag(args, "--project") if first == "repair-branch" else _child_project(_flag(args, "--id"), home)
+        return [name], first != "repair-branch"  # it logs the repair itself
+    return ([], False) if _segment_free(words) else None
+
+
+def _away_tool(tool, inp, home):
+    """The same for a core tool that names a project, a mission, a run or a child; None for any other."""
+    name = tool.removeprefix("mcp__core__")
+    if name in ("dispatch_run", "session_new", "mission_new"):
+        named = inp.get("project") or ""
+        ok = inp.get("scope") in (None, "", "personal") and (not inp.get("cwd") or _inside(inp["cwd"], named, home))
+        return [named if ok else ""]
+    if name in ("mission_cancel", "mission_steer"):
+        return [_mission_project(inp.get("mission_id") or "", home)]
+    if name == "run_stop":
+        return [_run_project(inp.get("run") or "", home)]
+    return [_child_project(inp.get("id") or "", home)] if name == "child_send" else None
+
+
+def away_decision(tool, inp, home):
+    """A core turn while away mode is on: allow what it covers and log it, ask for the rest."""
+    text = inp.get("command", "")
+    if tool == "Bash":
+        try:
+            segs = [] if any(c in text for c in "$`\n\r") else _segments(_words(QUIET.sub("", text))) or []
+        except ValueError:
+            segs = []
+        got = [_away_segment(s, home) for s in segs]
+        if not got or None in got:
+            return ("allow", "forge read (crow-butler-guard)") if forge_read(text) else ("ask", NOT_HERE)
+        names, logged = [n for ns, _ in got for n in ns], any(x for _, x in got)
+    else:
+        names, logged = _away_tool(tool, inp, home), True
+        if names is None:
+            return None
+        text = f"{tool.removeprefix('mcp__core__')} {json.dumps(inp)}"
+    if not all(n and crow_away.covers(n, home) for n in names):
+        return "ask", NOT_HERE
+    if logged:
+        try:
+            crow_away.log("action", home, text=crow_away.oneline(text), project=", ".join(sorted(set(names))))
+        except OSError as e:
+            return "ask", f"the away log cannot be written ({e}): the owner decides (crow-butler-guard)"
+    return "allow", "away mode (crow-butler-guard)"
+
+
+AWAY_ON = re.compile(r"\bcrow(?:-|\s+)away\s+(?:.*\s)?[\"']?on\b", re.DOTALL)
+
+
+def core_file(path, home):
+    """Why the butler never edits this file: the away state and its own turn file decide what it may do."""
+    st = (crow_lib.machine_dir(home)).resolve()
+    if path and any(path == d or d in path.parents for d in (st / "away", st / "butler")):
+        return f"{path} belongs to core and crow away: the butler never writes it (crow-butler-guard)"
+    return None
+
+
+def owner_file(path, home):
+    """A setting (accounts, projects, core) or machine state under local/: only the owner's turn writes it."""
+    root = (Path(home) / "local").resolve()
+    return bool(path and root in path.parents and (path.parent == root and path.suffix in CONFIG
+                                                   or root / "state" in path.parents))
+
+
 # Tools a core or agent turn runs without the owner: reads and the core tools.
 READ_TOOLS = {"Read", "Grep", "Glob", "LS", "TodoWrite", "Task", "Agent", "ToolSearch", "Skill"}
 
@@ -344,6 +544,8 @@ def turn_kind():
         who = Path(path).read_text().strip()
     except OSError:
         return "other"
+    if who == "owner" and crow_away.auto_turn(path) and crow_away.active():
+        return "other"  # a background command ended and claude opened the turn: nobody wrote
     return who if who in ("owner", "wrap") else "other"
 
 
@@ -368,15 +570,22 @@ def decide(event):
     if tool in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
         home = Path(crow_lib.data_home()).resolve()
         reg = crow_lib.registry(str(home))
-        why = verdict(event, home, reg)
+        path = target(event, home)
+        why = verdict(event, home, reg) or (turn and core_file(path, home))
         if why:
             return "deny", why
+        if turn == "other" and owner_file(path, home):
+            return "ask", f"{path} is a setting or machine state: the owner decides (crow-butler-guard)"
         return wrap_write(event, home, reg) if turn == "wrap" else None
     if tool == "Bash":
         home = Path(crow_lib.data_home()).resolve()
         why = merge_refusal(event, home, crow_lib.registry(str(home)))
         if why:
             return "deny", why
+        if turn in ("wrap", "other") and AWAY_ON.search(inp.get("command", "")):
+            return "deny", "only the owner turns away mode on (crow-butler-guard)"
+        if turn == "other" and crow_away.active(home):
+            return away_decision(tool, inp, home)
         got = bash_decision(inp.get("command", ""))
         if owner is None or (got and got[0] == "allow"):
             return got
@@ -385,6 +594,8 @@ def decide(event):
         if turn == "wrap":  # nobody is there to answer, and the wrap needs no shell (item_541)
             return "deny", "the wrap turn runs no shell: Read the open threads file and change it with Edit (crow-butler-guard)"
         return "ask", "not the owner's turn: the owner decides (crow-butler-guard)"
+    if turn == "other" and tool.startswith("mcp__core__") and crow_away.active():
+        return away_decision(tool, inp, Path(crow_lib.data_home()).resolve())
     if owner is False and not tool.startswith("mcp__core__") and tool not in READ_TOOLS:
         return "ask", "not the owner's turn: the owner decides (crow-butler-guard)"
     return None
