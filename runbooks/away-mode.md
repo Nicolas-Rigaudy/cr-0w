@@ -64,6 +64,8 @@ Write one plain command: a `$`, a backtick, a line break or a redirection makes 
 5. The autopilot never starts an item twice, so it moves on to other items by itself.
 
 A repair cut by a usage limit is resumed as usual and does not count as a failure.
+A branch repair still running when its period ends is taken up by the next period, unless it failed in between:
+the supervisor then has it.
 
 ## The end
 

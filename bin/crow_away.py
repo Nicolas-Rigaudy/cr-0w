@@ -355,14 +355,23 @@ def repair_branch(name, branch, text, home=None, run=subprocess.run):
     return 0, {**out, "label": label, "repair": n, "of": MAX_REPAIRS}
 
 
+def _classed(run_id, home=None):
+    """True when crow_supervise.failure() took this run's failure while away mode was off."""
+    p = folder(home).parent / "supervisor" / "failures.jsonl"
+    return p.is_file() and f'"run": {json.dumps(run_id)}' in p.read_text()
+
+
 def repair_ended(label, status, run_id, home=None, run=subprocess.run):
-    """A run started by repair_branch ended: back to the land stage when done, else failed() again."""
+    """A run started by repair_branch ended: back to the land stage when done, else failed() again.
+    The repair may date from an earlier period; its end is logged under the active one."""
     m = active(home)
-    all_ = rows(home, m["id"]) if m else []
+    all_ = rows(home) if m else []
     r = next((r for r in all_ if r["kind"] == "repair" and r.get("label") == label), None)
     if not r or not covers(r["project"], home) or status in ("limit", "lost"):  # those are resumed
         return None
     if any(x["kind"] == "repair-end" and x.get("run") == run_id for x in all_):
+        return None
+    if status != "done" and _classed(run_id, home):
         return None
     name, branch = r["project"], r["branch"]
     log("repair-end", home, period=m, project=name, branch=branch, label=label, run=run_id, status=status)

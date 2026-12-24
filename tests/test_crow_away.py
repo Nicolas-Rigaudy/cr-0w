@@ -226,6 +226,44 @@ def test_a_failed_repair_wakes_again_and_a_limit_does_not(away, tmp_path):
     assert ca.repair_ended(out["label"], "failed", "r8", away) == "wake"
 
 
+@pytest.fixture
+def outlived(home, tmp_path):
+    """A repair started in one period and still running in the next: (home, label, runner)."""
+    ca.turn_on(["demo"], 8, "terminal", home, now=NOW - timedelta(hours=1))
+    first = ca.active(home)["id"]
+    ca.outcome({**OUT, "state": "needs"}, home)
+    r = Runner(f"worktree {tmp_path}/w\nbranch refs/heads/fix-a\n")
+    rc, out = ca.repair_branch("demo", "fix-a", "t", home, r)
+    assert rc == 0
+    ca.end("owner message", home)
+    assert ca.repair_ended(out["label"], "done", "r9", home, r) is None  # off: nothing is taken
+    ca.turn_on(["demo"], 8, "terminal", home)
+    assert ca.active(home)["id"] != first
+    return home, out["label"], r
+
+
+@pytest.mark.parametrize("status,want,section", [("done", "land", "Repair under way"),
+                                                 ("failed", "wake", "Failed, no repair started")])
+def test_a_repair_that_outlives_its_period_is_taken_in_the_next(outlived, status, want, section):
+    home, label, r = outlived
+    assert ca.repair_ended(label, status, "r9", home, r) == want
+    assert (r.calls[-1][1:] == ["land", "fix-a", "--project", "demo"]) == (status == "done")
+    row = next(x for x in ca.rows(home, ca.active(home)["id"]) if x["kind"] == "repair-end")
+    assert (row["run"], row["status"]) == ("r9", status)
+    _, text = ca.end("owner message", home)
+    assert f"{section} (1):\n- fix-a of demo" in text
+    ca.turn_on(["demo"], 8, "terminal", home, now=NOW - timedelta(minutes=30))
+    assert ca.repair_ended(label, status, "r9", home, r) is None  # once per run, over all periods
+
+
+def test_a_repair_that_failed_while_off_stays_with_the_supervisor(outlived):
+    home, label, r = outlived
+    row = {"run_id": "r9", "label": label, "project": "demo"}
+    cs.log_failure(row, cs.RED, "2 tests failed", {"r9"}, home / "local" / "state")
+    assert ca.repair_ended(label, "failed", "r9", home, r) is None
+    assert ca.wakes(home) == []
+
+
 def test_the_butler_parks_a_question_for_the_owner(away):
     assert ca.park("demo", "fix-a", "which colour?", away)["kind"] == "park"
     assert ca.repair_branch("demo", "fix-a", "t", away, Runner())[0] == 75
