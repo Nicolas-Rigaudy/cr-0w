@@ -87,5 +87,5 @@ Method: `TestScriptStarts` runs core's real loops on a scratch home. Stub script
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-24T11:35:23.541867+00:00 | cdx | 832f9688a9284fb58739a0af3e8adcd0 | autopilot-item_375_cut_crow_core_polling | running |  |  |
+| 2026-12-24T12:06:48.967732+00:00 | cdx | 832f9688a9284fb58739a0af3e8adcd0 | autopilot-item_375_cut_crow_core_polling | succeeded |  |  |
 
