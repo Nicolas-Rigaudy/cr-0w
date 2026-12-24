@@ -216,6 +216,33 @@ func TestAutoWaitsForThePushOfMain(t *testing.T) {
 		lands(t, f, s, st)
 		s.ran("review,review") // the landing had rebased the branch on the new commit: it is read again
 	})
+	// The repair amended the commits: crow-runs names the run's branch or not, a later run on it still counts.
+	for name, branch := range map[string]string{"a later run on the amended branch": "run-1", "a later run on the amended branch, not named by its run": ""} {
+		t.Run(name, func(t *testing.T) {
+			f, s, st, runs := autoFake(t, blocked, nil)
+			repairs(s, func() {
+				write(t, filepath.Join(f.wt, "b.txt"), "fixed\n")
+				git(t, f.wt, "commit", "-qa", "--amend", "-m", "other subject")
+				commit(t, f.repo, "mine.txt", "not pushed yet\n")
+				r := &(*runs)[0]
+				r.Auto, r.Branch, r.Unlanded, r.Unpushed = false, branch, 0, 0
+			})
+			waits(t, f, s, st, *runs, stLand)
+			s.d.Stage.Final = func(string) (string, error) { return `{"verdict":"pass","summary":"fine","findings":[]}`, nil }
+			commit(t, f.wt, "later.txt", "x\n")
+			later := f.run()
+			later.RunID, later.Label, later.Ended = "r2", "build-more", "2026-12-22T10:00:00Z"
+			later.AutoWhy = "its item says: do not land"
+			*runs = append([]Run{later}, *runs...)
+			git(t, f.repo, "push", "-q", "origin", "main")
+			main := f.originMain()
+			if rep := s.tick(st); len(rep.Outcomes) != 0 || f.originMain() != main {
+				t.Fatalf("%+v", rep)
+			}
+			s.ran("review,build")
+			s.empty(st)
+		})
+	}
 	t.Run("kept on its branch", func(t *testing.T) {
 		f, s, st, runs := autoFake(t, "", nil)
 		commit(t, f.repo, "mine.txt", "not pushed yet\n")

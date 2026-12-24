@@ -262,6 +262,9 @@ func (v autoView) itemHeld(w Item, p Project) string {
 		if !p.auto(v.flags) || v.file.Kept[w.Project][w.Branch] != "" {
 			return "it is held"
 		}
+		if lost && laterRun(v.runs, v.runs[i], w.Branch) { // the row may no longer name its branch
+			return "a later run worked on its branch"
+		}
 		return ""
 	}
 	return v.holds(v.runs[i], p)
