@@ -357,3 +357,58 @@ func TestLandRunWaitsForACleanMain(t *testing.T) {
 		t.Error("not landed once clean")
 	}
 }
+
+// item_554: each waiting tap gets its try, also when an earlier one still waits for a clean main checkout.
+func TestLandRunTriesEveryWaitingTap(t *testing.T) {
+	f := landServer(t, false)
+	e := f.s.ext["dispatch"]
+	v, err := e.src.Fetch()
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := v.(map[string]any)
+	wt := f.wt + "-b"
+	gitT(t, f.repo, "worktree", "add", "-q", "-b", "item-9", wt, "main")
+	m["finished"] = append(m["finished"].([]any), map[string]any{"run_id": "c0de0009", "project": "demo", "account": "main",
+		"status": "done", "label": "fix-9", "ended_at": "2026-11-10T08:00:00Z", "cwd": wt,
+		"shipping": map[string]any{"branch": "item-9", "main": "main", "remote": "origin", "unpushed": 1.0, "unlanded": 1.0}})
+	e.src.Fetch = func() (any, error) { return m, nil }
+	f.s.Refresh("dispatch")
+	for dir, name := range map[string]string{f.wt: "a.txt", wt: "b.txt"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("run\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		gitT(t, dir, "add", name)
+		gitT(t, dir, "commit", "-q", "-m", name)
+		if err := os.WriteFile(filepath.Join(f.repo, name), []byte("mine\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	waits := func(id, file string) {
+		t.Helper()
+		if it := f.item(t, id); it.Land == nil || !strings.HasPrefix(it.Land.Reason, "for a clean main checkout (not committed there: "+file+") until ") {
+			t.Fatalf("row %+v land %+v", it, it.Land)
+		}
+	}
+	for _, id := range []string{"c0de0001", "c0de0009"} { // tapped in this order
+		if w := do(t, f.s, post("/api/dispatch/"+id+"/land", "")); w.Code != 202 {
+			t.Fatalf("%s: %d %s", id, w.Code, w.Body)
+		}
+		f.s.lands.runs.Wait()
+	}
+	waits("c0de0001", "a.txt")
+	waits("c0de0009", "b.txt")
+	os.Remove(filepath.Join(f.repo, "b.txt")) // only the second becomes clean
+	f.s.DrainTaps()
+	f.s.lands.runs.Wait()
+	if gitT(t, f.bare, "rev-parse", "main") != gitT(t, wt, "rev-parse", "HEAD") {
+		t.Error("the second tap did not land")
+	}
+	waits("c0de0001", "a.txt")
+	os.Remove(filepath.Join(f.repo, "a.txt"))
+	f.s.DrainTaps()
+	f.s.lands.runs.Wait()
+	if gitT(t, f.bare, "rev-parse", "main") != gitT(t, f.wt, "rev-parse", "HEAD") {
+		t.Error("the first tap did not land once clean")
+	}
+}

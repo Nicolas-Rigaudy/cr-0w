@@ -38,7 +38,7 @@ Uncommitted files of the main checkout that the landing also changes make it wai
 - Clean in time: it lands. Still dirty at the end: the usual ask, once. "Keep on branch" stops the wait. A core restart keeps it.
 - A waiting Land tap lets the other branches of its project pass.
 - `dirty_wait_minutes` in `local/land.json` sets the window, 0 asks at once.
-- Files that are committed on main but not pushed still ask, for unpushed work.
+- Files that are committed on main but not pushed still ask, for unpushed work, run records apart.
 - A run started in the main checkout writes no Executions row there. Its final row goes to the worktree where it committed. Without one, the row is only in the run ledger (`crow runs`).
 
 ## Commands

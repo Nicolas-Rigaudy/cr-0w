@@ -204,10 +204,11 @@ func (s *Server) DrainTaps() {
 	}
 }
 
-// landNext lands the next tap of the project in the background, then the one after it.
-func (s *Server) landNext(project string) {
+// landNext lands the next tap of the project in the background, then the one after it. tried holds the runs
+// this pass left waiting for a clean main checkout: each gets one try per pass.
+func (s *Server) landNext(project string, tried ...string) {
 	lt := s.lands
-	w, ok, err := lt.st.ClaimTap(project)
+	w, ok, err := lt.st.ClaimTap(project, tried...)
 	if err != nil {
 		log.Printf("land taps of %s: %v", project, err)
 	}
@@ -244,8 +245,10 @@ func (s *Server) landNext(project string) {
 				log.Print(note)
 			}
 		}
-		if err == nil {
-			s.landNext(project)
+		if errors.Is(err, land.ErrDirty) {
+			s.landNext(project, append(tried, w.ID)...)
+		} else if err == nil {
+			s.landNext(project, tried...)
 		}
 	}()
 }

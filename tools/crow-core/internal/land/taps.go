@@ -82,12 +82,15 @@ func (s Store) Taps() ([]Item, error) {
 }
 
 // NextTap is the first tap of the project that can land. One that waits for a dirty main checkout lets
-// the others pass.
-func (s Store) NextTap(project string) (Item, bool, error) {
+// the others pass. The run ids in tried are left out.
+func (s Store) NextTap(project string, tried ...string) (Item, bool, error) {
 	taps, err := s.Taps()
-	i := slices.IndexFunc(taps, func(w Item) bool { return w.Project == project && w.State == stTapped && w.WaitUntil == "" })
-	if i < 0 {
-		i = slices.IndexFunc(taps, func(w Item) bool { return w.Project == project && w.State == stTapped })
+	taps = slices.DeleteFunc(taps, func(w Item) bool {
+		return w.Project != project || w.State != stTapped || slices.Contains(tried, w.ID)
+	})
+	i := slices.IndexFunc(taps, func(w Item) bool { return w.WaitUntil == "" })
+	if i < 0 && len(taps) > 0 {
+		i = 0
 	}
 	if err != nil || i < 0 {
 		return Item{}, false, err
@@ -99,15 +102,15 @@ func (s Store) NextTap(project string) (Item, bool, error) {
 func (w Item) InRepair() bool { return w.State == stRepair || w.State == stRepairing }
 
 // ClaimTap claims the project for its next tap. ok is false when none waits, or when a landing or a
-// waiting core restart goes first.
-func (s Store) ClaimTap(project string) (w Item, ok bool, err error) {
+// waiting core restart goes first. The run ids in tried are left out.
+func (s Store) ClaimTap(project string, tried ...string) (w Item, ok bool, err error) {
 	for {
-		w, ok, err := s.NextTap(project)
+		w, ok, err := s.NextTap(project, tried...)
 		if err != nil || !ok || !TryStart(project, w.ID) {
 			return Item{}, false, err
 		}
 		// Read again under the claim: another caller may have landed it in between.
-		now, ok, err := s.NextTap(project)
+		now, ok, err := s.NextTap(project, tried...)
 		if err == nil && ok && now.ID == w.ID {
 			return now, true, nil
 		}
