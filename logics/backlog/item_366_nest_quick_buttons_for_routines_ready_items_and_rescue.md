@@ -52,7 +52,7 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-24T13:08:47.506577+00:00 | cdx | b66c5cfe541f41849fd34bcf03f006d0 | autopilot-item_366_nest_quick_buttons_for_routines_ready_items_and_rescue | running |  |  |
+| 2026-12-24T13:19:17.895634+00:00 | cdx | b66c5cfe541f41849fd34bcf03f006d0 | autopilot-item_366_nest_quick_buttons_for_routines_ready_items_and_rescue | succeeded |  |  |
 
 # Audit 2026-12-08
 - Progress set to 35%. Built: tools/crow-core/internal/api/queue.go:15 POST /api/routines/{unit}/{verb}; api/jobs.go Paused; nest startItem.ts Run now (item_190 9e5ba22). Left: routine run/pause/resume + Ready-item launch exist; no rescue route/button in core or Nest
