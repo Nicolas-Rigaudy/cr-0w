@@ -18,17 +18,19 @@ The Land button in Nest needs no review. Its tap is an entry of the same stage f
 - A run started in the main checkout lands from the worktree where it committed (`bin/crow_run_branch.py` reads its transcript once). When that cannot be told, the row says why and has no Land.
 
 ## Runs that land by themselves
-A finished run of a personal project lands with no tap (`land: auto`, the default). It takes the same steps, with one review and no repair run. All of these must hold, else Desk asks:
+A finished run of a personal project lands with no tap (`land: auto`, the default). It takes the same steps: a review, and one repair run at most. All of these must hold, else Desk asks:
 - The project has a `check`, no `land: ask`, and is not held by `crow core land off`.
 - The run ended done, after the project was first seen with `land: auto`. Older branches keep asking.
 - It is the last run of its branch, in a worktree of its own with nothing uncommitted or untracked.
 - Its prompt and its item do not say to stay on the branch ("stay on its branch", "keep it on <its branch>", "do not land", "ask before landing", `land: ask`). "Never push, never merge" does not count: every run is told that. A prompt or item that cannot be read asks.
 - It is not a mission of a plan: those keep their own path.
-- Local main has no unpushed commits, run records apart: commits of Executions rows alone go out with the landing.
+
+Unpushed commits on local main do not end it: a landing would push them too, and only the owner decides that. The run keeps its place in the stage, with its review and its repair, and goes on by itself once main is pushed (`internal/land/pushwait.go`). Desk says so on the row. When the landing had already rebased the branch on those commits, it is reviewed again. Run records do not count: commits of Executions rows alone go out with the landing.
 
 `crow-runs` judges the run (`land_auto` in its rows, with the reason), core judges the project and the worktree (`internal/land/auto.go`).
-- Waiting: the run is in Queued in Desk. "Keep on branch" stops it, also during the checks, and the branch is never landed by itself later. `crow-runs` checks every dismissed run of the ledger, so a branch kept before activation or while the project was held asks too.
-- Stopped: a dirty main checkout waits first (below). A blocking review, a conflict, a red check or a dirty worktree shows the usual ask with the step and the cause. It is not tried again.
+- Waiting: the run is in Queued in Desk. "Keep on branch" stops it, also during the repair and the checks, and the branch is never landed by itself later. `crow-runs` checks every dismissed run of the ledger, so a branch kept before activation or while the project was held asks too.
+- Repaired: a blocking review, a conflict or a red check starts the repair run, with no tap. Then come the checks and the landing. A tap on Land leaves the branch its repair.
+- Stopped: a dirty main checkout waits first (below). A dirty worktree, or a review, conflict or check that still blocks after the repair, shows the usual ask with the step and the cause. It is not tried again.
 - Landed: a done row and a journal line name the project, the branch, the commits and the check.
 - Work projects never land, whatever `land` says.
 
@@ -38,7 +40,7 @@ Uncommitted files of the main checkout that the landing also changes make it wai
 - Clean in time: it lands. Still dirty at the end: the usual ask, once. "Keep on branch" stops the wait. A core restart keeps it.
 - A waiting Land tap lets the other branches of its project pass.
 - `dirty_wait_minutes` in `local/land.json` sets the window, 0 asks at once.
-- Files that are committed on main but not pushed still ask, for unpushed work, run records apart.
+- Files that are committed on main but not pushed make it wait for the push of main instead (above), run records apart. The 15 minutes start again after that push.
 - A run started in the main checkout writes no Executions row there. Its final row goes to the worktree where it committed. Without one, the row is only in the run ledger (`crow runs`).
 
 ## Commands

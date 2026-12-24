@@ -13,8 +13,8 @@ import (
 )
 
 // Automatic landings (item_552): a finished run of a personal project whose registry says `land: auto`
-// goes through the stage like an autopilot run, without a flag, a tap or a repair run. Whatever stops
-// it is the owner's Land on main ask, with the step and the cause.
+// goes through the stage like an autopilot run, without a flag or a tap: one review,
+// at most one repair run. What stops it for good is the owner's Land on main ask, with the step and the cause.
 
 // auto reports whether finished runs of p land by themselves. flags are the switches of `crow land`:
 // off holds an auto project.
@@ -203,11 +203,21 @@ func (s Store) AutoRuns(projects []Project, runs []Run) (map[string]string, erro
 			switch works[j].State {
 			case stReviewing:
 				words = "after its review, under way, and the check"
+			case stRepair:
+				words = "after a repair of its branch and the check"
+			case stRepairing:
+				words = "after the repair of its branch, under way, and the check"
 			case stLand:
 				words = "after the check, its review is clean"
 				if wait := works[j].WaitWords(); wait != "" {
 					words = "after a wait " + wait
 				}
+			}
+			if works[j].State == stLand && works[j].Repaired {
+				words = "after the check, its branch was repaired"
+			}
+			if why := works[j].PushWait; why != "" {
+				words = "once " + works[j].Main + " is pushed: " + why
 			}
 		}
 		out[r.RunID] = words
@@ -240,7 +250,9 @@ func (s *stage) autoHeld(w Item) (string, error) {
 	}
 	p := s.projects[w.Project]
 	i := slices.IndexFunc(v.runs, func(r Run) bool { return r.RunID == w.ID })
-	if i < 0 { // out of the window: the switch and the kept branches still count
+	// A repair that rewrote the commits leaves crow-runs none of the run's own to find.
+	lost := i >= 0 && w.Repaired && !v.runs[i].Dismissed && v.runs[i].Branch == "" && v.runs[i].AutoWhy == ""
+	if i < 0 || lost { // out of the window: the switch and the kept branches still count
 		if !p.auto(v.flags) || v.file.Kept[w.Project][w.Branch] != "" {
 			return "it is held", nil
 		}
@@ -272,13 +284,12 @@ func (s *stage) autoStop(w Item) (step, why string) {
 		return StepWorktree, "run worktree has untracked files: " + nameFiles(strings.Split(loose, "\x00"))
 	}
 	if remote := l.remote(w.Cwd); remote != "" {
-		out, err := l.git(w.Cwd, "rev-list", "refs/remotes/"+remote+"/"+w.Main+"..refs/heads/"+w.Main)
+		n, err := l.unpushed(top, remote, w.Main)
 		if err != nil {
 			return StepDiverged, err.Error()
 		}
-		own := slices.DeleteFunc(strings.Fields(out), func(sha string) bool { return l.recordCommit(top, sha) })
-		if len(own) > 0 {
-			return StepDiverged, fmt.Sprintf("%s holds unpushed commits (%d), landing would push them too", w.Main, len(own))
+		if n > 0 {
+			return StepDiverged, fmt.Sprintf("%s holds unpushed commits (%d), landing would push them too", w.Main, n)
 		}
 	}
 	return "", ""

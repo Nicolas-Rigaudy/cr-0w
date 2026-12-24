@@ -46,6 +46,7 @@ func (s Store) Tap(r Run, now time.Time) (fresh bool, err error) {
 		if _, on := Landing()[w.ID]; on || w.Tap != "" && w.ID == r.RunID {
 			return nil, errKnown
 		}
+		w.Taken, w.PushWait = w.Taken || w.Auto, ""             // the tap pushes main as it is
 		w.ID, w.Tap, w.Auto = r.RunID, cmp.Or(w.Tap, at), false // the row of this run shows it from now on
 		w.WaitUntil, w.WaitFor = "", ""                         // the tap tries at once
 		if w.State != stRepairing {
@@ -67,7 +68,7 @@ func (s Store) Untap(id string) error {
 			return slices.Delete(all, i, i+1), nil
 		}
 		if i >= 0 {
-			all[i].Tap = "" // its repair goes on
+			all[i].Tap, all[i].Auto, all[i].Taken = "", all[i].Taken, false // its repair goes on
 		}
 		return all, nil
 	})
@@ -122,7 +123,8 @@ func (s Store) ClaimTap(project string, tried ...string) (w Item, ok bool, err e
 }
 
 // LandTap lands a claimed tap and records its end. A conflict or a red check goes to the repair run when
-// landing is on for the project and the branch had none: repair is true, and the tap lands after it.
+// landing is on for the project and the branch had none: repair is true, and the tap lands after it. The
+// branch of an automatic item keeps its repair when the owner taps it.
 // An empty Outcome means the owner dismissed the run. An error leaves the tap waiting, ErrDirty for a
 // main checkout that may be clean at the next tick.
 func (s Store) LandTap(w Item, d Deps) (o Outcome, p Project, repair bool, err error) {
@@ -152,6 +154,9 @@ func (s Store) LandTap(w Item, d Deps) (o Outcome, p Project, repair bool, err e
 		return Outcome{}, p, false, ErrDirty
 	}
 	on, err := s.On()
+	if flags, ferr := s.Switches(); ferr == nil && w.Taken && p.auto(flags) {
+		on = append(on, w.Project)
+	}
 	if err == nil && slices.Contains(on, w.Project) && w.repairable(o, p) {
 		w.WaitUntil, w.WaitFor = "", ""
 		w.Step, w.Cause, w.State, w.Since = o.Step, o.Reason, stRepair, time.Now().UTC().Format(time.RFC3339)
@@ -165,7 +170,7 @@ func (s Store) LandTap(w Item, d Deps) (o Outcome, p Project, repair bool, err e
 
 // repairable reports whether the stopped landing o goes to the one repair run of w.
 func (w Item) repairable(o Outcome, p Project) bool {
-	return o.State != "landed" && (o.Step == StepRebase || o.Step == StepCheck && len(p.Check) > 0) && !w.Repaired && !w.Auto && w.Branch != w.Main
+	return o.State != "landed" && (o.Step == StepRebase || o.Step == StepCheck && len(p.Check) > 0) && !w.Repaired && w.Branch != w.Main
 }
 
 // StepWords names a step for the owner.

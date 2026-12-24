@@ -176,12 +176,33 @@ func TestAPushedAlongRunRecordIsNoUnpushedWork(t *testing.T) { // AC6
 			git(t, f.repo, "push", "-q", "origin", "main")
 			commit(t, f.repo, doc, recordDoc+"| r0 |\n"+more)
 			if more != "" {
-				asks(t, f, s, st, StepDiverged, "(1)")
-				return
+				if rep := s.tick(st); len(rep.Outcomes) != 0 || !strings.Contains(s.state(st).PushWait, "(1)") {
+					t.Fatalf("%+v at %+v", rep, s.state(st))
+				}
+				git(t, f.repo, "push", "-q", "origin", "main")
 			}
 			if rep := s.tick(st); len(rep.Outcomes) != 1 || rep.Outcomes[0].State != "landed" || f.originMain() != f.head("main") {
 				t.Fatalf("%+v", rep)
 			}
 		})
+	}
+}
+
+func TestTheDirtyWindowStartsAgainAfterAPushWait(t *testing.T) {
+	f, s, st, _, pass := waitFake(t)
+	s.tick(st)
+	waiting(t, st)
+	commit(t, f.repo, "mine.txt", "not pushed yet\n")
+	pass(time.Minute)
+	if rep := s.tick(st); len(rep.Outcomes) != 0 || s.state(st).PushWait == "" || s.state(st).WaitUntil != "" {
+		t.Fatalf("%+v at %+v", rep, s.state(st))
+	}
+	pass(20 * time.Minute)
+	git(t, f.repo, "push", "-q", "origin", "main")
+	if rep := s.tick(st); len(rep.Outcomes) != 0 {
+		t.Fatalf("%+v", rep)
+	}
+	if w := waiting(t, st); w.PushWait != "" || w.WaitUntil != "2026-12-22T10:36:00Z" {
+		t.Fatalf("%+v", w)
 	}
 }

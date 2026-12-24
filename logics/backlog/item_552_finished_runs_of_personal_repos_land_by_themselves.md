@@ -43,6 +43,7 @@
 
 # Decisions
 - 2026-12-23: an automatic landing gets no repair run. A blocking finding, a conflict or a red check goes to the owner at once. Autopilot runs of a project switched on with `crow land on` keep their one repair.
+- 2026-12-24: replaced. An automatic landing gets the same single repair run as an autopilot branch, and one that meets unpushed commits on local main waits for their push. Built on branch mission/auto-land-repairs-once.
 - 2026-12-23: a prompt that says "do not land" asks, even when it meant the run itself. "Never push or merge" does not count: 45 of the last 51 build prompts say it, and it binds the run, not the land stage.
 - 2026-12-23: a landing would also push commits of local main that are not on the remote. The automatic one stops there and asks.
 - 2026-12-23: a project counts as auto from the first core tick that sees it. `crow land off` then on starts that time again.

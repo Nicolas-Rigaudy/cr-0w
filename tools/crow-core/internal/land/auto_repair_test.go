@@ -1,0 +1,254 @@
+package land
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+// repairs makes the repair run of s do fix in the worktree.
+func repairs(s *script, fix func()) {
+	start := s.d.Stage.Dispatch
+	s.d.Stage.Dispatch = func(project, label, kind, prompt, cwd string) error {
+		if kind == "build" {
+			fix()
+		}
+		return start(project, label, kind, prompt, cwd)
+	}
+}
+
+// landsRepaired checks that one tick reviewed, repaired and landed the run, with cause in the repair prompt.
+func landsRepaired(t *testing.T, f *fake, s *script, st Store, cause string) {
+	t.Helper()
+	rep := s.tick(st)
+	s.ran("review,build")
+	if !strings.Contains(s.prompts[1], cause) {
+		t.Fatalf("repair prompt:\n%s", s.prompts[1])
+	}
+	if len(rep.Outcomes) != 1 || rep.Outcomes[0].State != "landed" || !rep.Outcomes[0].Auto || f.originMain() != f.head("run-1") {
+		t.Fatalf("%+v", rep)
+	}
+	s.empty(st)
+}
+
+func TestAutoRunIsRepairedThenLands(t *testing.T) {
+	t.Run("blocking review", func(t *testing.T) {
+		f, s, st, _ := autoFake(t, blocked, nil)
+		repairs(s, func() { commit(t, f.wt, "fix.txt", "x\n") })
+		landsRepaired(t, f, s, st, "off by one")
+	})
+	t.Run("conflict", func(t *testing.T) {
+		f, s, st, _ := autoFake(t, "", nil)
+		commit(t, f.repo, "b.txt", "other\n")
+		git(t, f.repo, "push", "-q", "origin", "main")
+		repairs(s, func() {
+			_, _ = Git(f.wt, "rebase", "main")
+			write(t, filepath.Join(f.wt, "b.txt"), "both\n")
+			git(t, f.wt, "add", "b.txt")
+			git(t, f.wt, "rebase", "--continue")
+		})
+		landsRepaired(t, f, s, st, "conflict in b.txt")
+	})
+	t.Run("red check", func(t *testing.T) {
+		f, s, st, _ := autoFake(t, "", nil)
+		repairs(s, func() { commit(t, f.wt, "fix.txt", "x\n") })
+		s.d.Check = func(_ []string, cwd string) (string, error) {
+			if _, err := os.Stat(filepath.Join(cwd, "fix.txt")); err != nil {
+				return "failed: pytest", errors.New("exit 1")
+			}
+			return "", nil
+		}
+		landsRepaired(t, f, s, st, "failed: pytest")
+	})
+	t.Run("the repair rewrote the commits", func(t *testing.T) { // crow-runs finds none of the run's own
+		f, s, st, runs := autoFake(t, blocked, nil)
+		repairs(s, func() {
+			write(t, filepath.Join(f.wt, "b.txt"), "fixed\n")
+			git(t, f.wt, "commit", "-qa", "--amend", "-m", "other subject")
+			r := &(*runs)[0]
+			r.Auto, r.Branch, r.Main, r.Unlanded = false, "", "", 0
+		})
+		landsRepaired(t, f, s, st, "off by one")
+	})
+}
+
+// Commits after the repair are reviewed. A block then ends the entry, with no second repair.
+func TestAutoBlockedAgainAfterTheRepairAsks(t *testing.T) {
+	f, s, st, _ := autoFake(t, blocked, nil)
+	repairs(s, func() {
+		commit(t, f.wt, "fix.txt", "x\n")
+	})
+	own := s.d.Finished
+	s.d.Finished = func() ([]Run, error) { // the repair run still goes
+		got, err := own()
+		if len(got) > 0 && strings.HasPrefix(got[0].Label, "land-repair-") {
+			got = append([]Run{}, got...)
+			got[0].Status = "limit"
+		}
+		return got, err
+	}
+	s.tick(st)
+	s.ran("review,build")
+	if w := s.state(st); w.State != stRepairing || !w.Auto {
+		t.Fatalf("%+v", w)
+	}
+	s.d.Finished = own
+	if !TryStart("proj", "other") {
+		t.Fatal("busy")
+	}
+	s.tick(st) // repaired, another branch lands
+	if w := s.state(st); w.State != stLand {
+		t.Fatalf("%+v", w)
+	}
+	Finish("proj")
+	commit(t, f.wt, "late.txt", "x\n")
+	asks(t, f, s, st, StepReview, "blocked again after the repair")
+	s.ran("review,build,review")
+}
+
+func TestAutoRepairIsHeld(t *testing.T) {
+	for name, hold := range map[string]func(Store, *Run) error{
+		"kept on its branch":     func(_ Store, r *Run) error { r.Dismissed = true; return nil },
+		"crow land off":          func(st Store, _ *Run) error { return st.Set("proj", false) },
+		"reserved for the owner": func(_ Store, r *Run) error { r.Auto, r.AutoWhy = false, "its item says: do not land"; return nil },
+	} {
+		t.Run(name+" before the repair", func(t *testing.T) {
+			f, s, st, runs := autoFake(t, blocked, nil)
+			main, final := f.originMain(), s.d.Stage.Final
+			s.d.Stage.Final = func(id string) (string, error) {
+				if err := hold(st, &(*runs)[0]); err != nil {
+					t.Error(err)
+				}
+				return final(id)
+			}
+			s.tick(st)
+			s.tick(st)
+			s.ran("review")
+			s.empty(st)
+			if f.originMain() != main {
+				t.Fatal("main moved")
+			}
+		})
+		t.Run(name+" during the repair", func(t *testing.T) {
+			f, s, st, runs := autoFake(t, blocked, nil)
+			main := f.originMain()
+			repairs(s, func() {
+				commit(t, f.wt, "fix.txt", "x\n")
+				if err := hold(st, &(*runs)[0]); err != nil {
+					t.Error(err)
+				}
+			})
+			s.tick(st)
+			if rep := s.tick(st); len(rep.Outcomes) != 0 || f.originMain() != main {
+				t.Fatalf("%+v", rep)
+			}
+			s.ran("review,build")
+			s.empty(st)
+		})
+	}
+}
+
+func TestAutoWaitsForThePushOfMain(t *testing.T) {
+	waits := func(t *testing.T, f *fake, s *script, st Store, runs []Run, state string) {
+		t.Helper()
+		origin := f.originMain()
+		for range 2 {
+			if rep := s.tick(st); len(rep.Outcomes) != 0 || f.originMain() != origin || state != "" && s.state(st).State != state {
+				t.Fatalf("%+v at %+v", rep, s.state(st))
+			}
+		}
+		projects, _ := s.d.Projects()
+		if m, err := st.AutoRuns(projects, runs); err != nil || !strings.Contains(m["r1"], "once main is pushed") {
+			t.Fatalf("%v %v", m, err)
+		}
+	}
+	lands := func(t *testing.T, f *fake, s *script, st Store) {
+		t.Helper()
+		git(t, f.repo, "push", "-q", "origin", "main")
+		if rep := s.tick(st); len(rep.Outcomes) != 1 || rep.Outcomes[0].State != "landed" || f.originMain() != f.head("run-1") {
+			t.Fatalf("%+v", rep)
+		}
+		s.empty(st)
+	}
+	t.Run("before the review", func(t *testing.T) {
+		f, s, st, runs := autoFake(t, "", nil)
+		commit(t, f.repo, "mine.txt", "not pushed yet\n")
+		waits(t, f, s, st, *runs, stReview)
+		s.ran("")
+		lands(t, f, s, st)
+		s.ran("review")
+	})
+	t.Run("after the repair", func(t *testing.T) { // neither the review nor the repair runs again
+		f, s, st, runs := autoFake(t, blocked, nil)
+		repairs(s, func() {
+			commit(t, f.wt, "fix.txt", "x\n")
+			commit(t, f.repo, "mine.txt", "not pushed yet\n")
+		})
+		waits(t, f, s, st, *runs, stLand)
+		lands(t, f, s, st)
+		s.ran("review,build")
+	})
+	t.Run("during the checks", func(t *testing.T) {
+		f, s, st, runs := autoFake(t, "", nil)
+		once := false
+		s.d.Check = func([]string, string) (string, error) {
+			if !once {
+				once = true
+				commit(t, f.repo, "mine.txt", "not pushed yet\n")
+			}
+			return "", nil
+		}
+		waits(t, f, s, st, *runs, "")
+		lands(t, f, s, st)
+		s.ran("review,review") // the landing had rebased the branch on the new commit: it is read again
+	})
+	t.Run("kept on its branch", func(t *testing.T) {
+		f, s, st, runs := autoFake(t, "", nil)
+		commit(t, f.repo, "mine.txt", "not pushed yet\n")
+		waits(t, f, s, st, *runs, stReview)
+		(*runs)[0].Dismissed = true
+		git(t, f.repo, "push", "-q", "origin", "main")
+		idle(t, f, s, st)
+	})
+}
+
+// A tap on an automatic branch keeps its one repair. A tap that could not be logged gives the branch back.
+func TestATapKeepsTheRepairOfAnAutoItem(t *testing.T) {
+	f, s, st, runs := autoFake(t, "", nil)
+	slots := s.d.Stage.Slots
+	s.d.Stage.Slots = func() (int, int, error) { return 2, 2, nil }
+	s.tick(st)
+	s.d.Stage.Slots = slots
+	commit(t, f.repo, "b.txt", "other\n")
+	for _, off := range []bool{false, true} {
+		if _, err := st.Tap((*runs)[0], time.Now()); err != nil {
+			t.Fatal(err)
+		}
+		if off {
+			if err := st.Set("proj", false); err != nil {
+				t.Fatal(err)
+			}
+		}
+		w, ok, err := st.ClaimTap("proj")
+		if !ok || err != nil {
+			t.Fatal(ok, err)
+		}
+		_, _, repair, err := st.LandTap(w, s.d)
+		Finish("proj")
+		if err != nil || repair == off {
+			t.Fatalf("land off %v: repair %v %v", off, repair, err)
+		}
+		if off {
+			continue
+		}
+		if err := st.Untap("r1"); err != nil {
+			t.Fatal(err)
+		}
+		if w := s.state(st); !w.Auto || w.Tap != "" || w.State != stRepair {
+			t.Fatalf("%+v", w)
+		}
+	}
+}

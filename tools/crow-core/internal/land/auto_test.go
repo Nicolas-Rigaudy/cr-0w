@@ -147,23 +147,32 @@ func TestAutoActivationLeavesTheBacklog(t *testing.T) {
 }
 
 func TestAutoFailuresAskOnceAndLeaveMain(t *testing.T) {
-	t.Run("red check", func(t *testing.T) {
+	red := func([]string, string) (string, error) { return "failed: pytest", errors.New("exit 1") }
+	t.Run("red check the repair does not fix", func(t *testing.T) {
 		f, s, st, _ := autoFake(t, "", nil)
-		s.d.Check = func([]string, string) (string, error) { return "failed: pytest", errors.New("exit 1") }
+		repairs(s, func() { commit(t, f.wt, "fix.txt", "x\n") })
+		s.d.Check = red
 		asks(t, f, s, st, StepCheck, "failed: pytest")
-		s.ran("review") // no repair run
+		s.ran("review,build")
 	})
-	t.Run("conflict", func(t *testing.T) {
+	t.Run("conflict the repair leaves", func(t *testing.T) {
 		f, s, st, _ := autoFake(t, "", nil)
 		commit(t, f.repo, "b.txt", "other\n")
 		git(t, f.repo, "push", "-q", "origin", "main")
 		asks(t, f, s, st, StepRebase, "b.txt")
-		s.ran("review")
+		s.ran("review,build")
 	})
-	t.Run("blocking review", func(t *testing.T) {
+	t.Run("blocking review the repair leaves", func(t *testing.T) {
 		f, s, st, _ := autoFake(t, blocked, nil)
-		asks(t, f, s, st, StepReview, "")
-		s.ran("review")
+		asks(t, f, s, st, StepReview, "changed nothing")
+		s.ran("review,build")
+	})
+	t.Run("red check after a repaired review", func(t *testing.T) {
+		f, s, st, _ := autoFake(t, blocked, nil)
+		repairs(s, func() { commit(t, f.wt, "fix.txt", "x\n") })
+		s.d.Check = red
+		asks(t, f, s, st, StepCheck, "failed: pytest")
+		s.ran("review,build")
 	})
 	t.Run("changed file", func(t *testing.T) {
 		f, s, st, _ := autoFake(t, "", nil)
@@ -175,12 +184,6 @@ func TestAutoFailuresAskOnceAndLeaveMain(t *testing.T) {
 		f, s, st, _ := autoFake(t, "", nil)
 		write(t, filepath.Join(f.wt, "note.txt"), "forgotten\n")
 		asks(t, f, s, st, StepWorktree, "note.txt")
-		s.ran("")
-	})
-	t.Run("unpushed commits on main", func(t *testing.T) {
-		f, s, st, _ := autoFake(t, "", nil)
-		commit(t, f.repo, "mine.txt", "not pushed yet\n")
-		asks(t, f, s, st, StepDiverged, "")
 		s.ran("")
 	})
 }

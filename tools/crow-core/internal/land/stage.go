@@ -89,13 +89,15 @@ type Item struct {
 	Cleared  string  `json:"cleared,omitempty"` // branch tip that the review or the repair ended on
 	Refused  int     `json:"refused,omitempty"` // failed starts in a row, waits left out
 	Repaired bool    `json:"repaired,omitempty"`
-	Step     string  `json:"step,omitempty"`  // what the repair is for
-	Cause    string  `json:"cause,omitempty"` // its detail, given to the repair run
+	Taken    bool    `json:"taken,omitempty"`     // the owner tapped Land on an automatic item
+	PushWait string  `json:"push_wait,omitempty"` // why it waits for a push of main (pushwait.go)
+	Step     string  `json:"step,omitempty"`      // what the repair is for
+	Cause    string  `json:"cause,omitempty"`     // its detail, given to the repair run
 	Review   Verdict `json:"review"`
 	Ask      string  `json:"ask,omitempty"`
 	Tap      string  `json:"tap,omitempty"`  // when the owner tapped Land (taps.go)
 	Tip      string  `json:"tip,omitempty"`  // the commit the MR draft is about
-	Auto     bool    `json:"auto,omitempty"` // it lands by itself: no flag, no repair (auto.go)
+	Auto     bool    `json:"auto,omitempty"` // it lands by itself, without a flag (auto.go)
 
 	WaitUntil string `json:"wait_until,omitempty"` // when it stops waiting for a clean main checkout (wait.go)
 	WaitFor   string `json:"wait_for,omitempty"`   // the files it waits for
@@ -205,7 +207,7 @@ func (s Store) save(w Item) error {
 					if all[i].State == stTapped {
 						return nil, errGone
 					}
-					w.Tap, w.Auto = t, false
+					w.Tap, w.Auto, w.Taken = t, false, all[i].Taken
 				}
 				all[i] = w
 				return all, nil
@@ -460,8 +462,12 @@ func (s *stage) step(w *Item, p Project) (next bool, err error) {
 		}
 		if w.Auto {
 			if step, why := s.autoStop(*w); why != "" {
+				if waits, err := s.waitPush(w, step, why); waits || err != nil {
+					return false, err
+				}
 				return false, s.end(*w, "needs", step, why)
 			}
+			w.PushWait = ""
 		}
 		if w.Reviews >= maxReviews {
 			return false, s.end(*w, "needs", StepReview, fmt.Sprintf("the branch changed again after %d reviews", w.Reviews))
@@ -484,9 +490,6 @@ func (s *stage) step(w *Item, p Project) (next bool, err error) {
 			return false, s.end(*w, "needs", StepReview, "review run "+short(r.RunID)+" gave no usable verdict: "+err.Error())
 		}
 		w.Review, w.Cleared = v, w.Head
-		if v.blocks() && w.Auto {
-			return false, s.end(*w, "needs", StepReview, findingLines(v.Findings, v.Summary))
-		}
 		if v.blocks() {
 			if w.Repaired { // reviewed again after its one repair
 				return false, s.end(*w, "needs", StepReview, "blocked again after the repair. "+findingLines(v.Findings, v.Summary))
@@ -670,14 +673,21 @@ func (s *stage) land(w *Item, p Project) (bool, error) {
 		var o Outcome
 		if w.Auto {
 			if step, why := s.autoStop(*w); why != "" {
+				if waits, err := s.waitPush(w, step, why); waits || err != nil {
+					return false, nil, err
+				}
 				return false, nil, s.end(*w, "needs", step, why)
 			}
+			w.PushWait = ""
 			d := s.d
 			d.Veto = s.veto(*w)
 			if o = Land(w.run(), p, d); o.Step == StepScope {
 				if why, err := s.autoHeld(*w); err == nil && why != "" { // kept or switched off meanwhile: no stop to show
 					return false, nil, s.st.drop(w.ID)
 				}
+			}
+			if waits, err := s.waitPush(w, o.Step, o.Reason); waits || err != nil {
+				return false, nil, err
 			}
 		} else if p.Scope == "personal" {
 			o = Land(w.run(), p, s.d)
