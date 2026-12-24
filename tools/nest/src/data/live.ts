@@ -232,6 +232,13 @@ export interface NewRun { project: string; label: string; prompt: string; model?
 // Each call resolves with the reply or rejects with an ApiError (4xx/5xx).
 export type QueueReply = Pick<LiveReply, 'ok' | 'action' | 'target' | 'message'>
 
+// The queue (item_525, core internal/api/queue_entries.go): when a start may run, and what core
+// expects for it. The preview queues nothing.
+export type When = 'now' | 'next' | 'tonight' | 'daily'
+export interface StartWhen { when: When; at?: string; account?: string }
+export interface StartPreview { project: string; account?: string; expected_start?: string; reason?: string }
+export interface QueueEntry { id: string; title?: string; when: When; not_before?: string }
+
 export interface Actions {
   send(pid: number, text: string): Promise<LiveReply>
   interrupt(pid: number): Promise<LiveReply>
@@ -308,6 +315,12 @@ export interface Actions {
   afkSkip(id: string): Promise<LiveReply>
   // A queued start that failed for good (item_555): queue it again, or dismiss it (a daily one stays for its next day).
   queueRetry(id: string): Promise<QueueReply>
+  /** Account and expected start of a choice of the Start card (item_443). */
+  queuePreview(project: string, w: StartWhen): Promise<StartPreview>
+  /** Queue a background run of a backlog item (ref: its id, item_330); 409 when it is queued already. */
+  queueAdd(project: string, ref: string, title: string, w: StartWhen): Promise<QueueEntry>
+  /** Take an entry out of the queue; 404 once it started. */
+  queueCancel(id: string): Promise<unknown>
   queueDismiss(id: string): Promise<QueueReply>
   // A manifest action of a brick section (item_237): item is the row id of a row action.
   module(brick: string, action: string, item?: string): Promise<LiveReply>

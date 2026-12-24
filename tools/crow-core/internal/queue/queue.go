@@ -238,22 +238,15 @@ func (s Store) Add(n New, now time.Time) (Entry, error) {
 	}
 	st := Entry{Type: TypeStart, By: cmp.Or(n.By, Manual), Project: n.Project, Ref: n.Ref, Prompt: n.Prompt, Title: strings.TrimSpace(n.Title), When: n.When, Account: n.Account,
 		Created: now.Format(time.RFC3339)}
-	switch n.When {
-	case Now, Next:
-	case Tonight:
-		w, err := s.Window()
-		if err != nil {
-			return Entry{}, err
-		}
-		st.NotBefore = TonightStart(now, w).Format(time.RFC3339)
-	case Daily:
-		if !clockRE.MatchString(n.At) {
-			return Entry{}, errors.New("daily needs at as HH:MM")
-		}
+	nb, err := s.NotBefore(n.When, n.At, now)
+	if err != nil {
+		return Entry{}, err
+	}
+	if !nb.IsZero() {
+		st.NotBefore = nb.Format(time.RFC3339)
+	}
+	if n.When == Daily {
 		st.At = n.At
-		st.NotBefore = NextDaily(now, n.At).Format(time.RFC3339)
-	default:
-		return Entry{}, errors.New("when must be now, next, tonight or daily")
 	}
 	if st.Title == "" {
 		st.Title = cmp.Or(st.Ref, firstLine(st.Prompt))
@@ -275,6 +268,26 @@ func (s Store) Add(n New, now time.Time) (Entry, error) {
 		}
 		return append(all, st), nil
 	})
+}
+
+// NotBefore is the earliest start of a When value, zero for now and next. at is the daily HH:MM.
+func (s Store) NotBefore(when, at string, now time.Time) (time.Time, error) {
+	switch when {
+	case Now, Next:
+		return time.Time{}, nil
+	case Tonight:
+		w, err := s.Window()
+		if err != nil {
+			return time.Time{}, err
+		}
+		return TonightStart(now, w), nil
+	case Daily:
+		if !clockRE.MatchString(at) {
+			return time.Time{}, errors.New("daily needs at as HH:MM")
+		}
+		return NextDaily(now, at), nil
+	}
+	return time.Time{}, errors.New("when must be now, next, tonight or daily")
 }
 
 // List returns the entries in start order: now, manual, auto, each in file order.

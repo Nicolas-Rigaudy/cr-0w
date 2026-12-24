@@ -26,7 +26,9 @@ func (s *Server) routeQueue(mux *http.ServeMux) {
 }
 
 // QueuePreview is GET /api/queue/preview?project=P[&now=1][&time_min=N] (item_453): the
-// account and expected start a mission on P would get, queued last or started now.
+// account and expected start a mission on P would get, queued last or started past the cap.
+// when=now|next|tonight|daily[&at=HH:MM] answers for that choice of POST /api/queue, and
+// account=A for that account (item_443).
 type QueuePreview struct {
 	Project       string `json:"project"`
 	Account       string `json:"account,omitempty"`
@@ -47,12 +49,25 @@ func (s *Server) queuePreview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := s.o.Now()
+	c := ops.Candidate{Project: project, Account: q.Get("account"), OverCap: q.Get("now") == "1", Head: q.Get("when") == queue.Now}
+	if err := s.account(c.Account); err != nil {
+		liveFail(w, err, http.StatusBadRequest)
+		return
+	}
+	if v := q.Get("when"); v != "" {
+		c.NotBefore, err = queue.NewStore(s.o.StateDir).NotBefore(v, q.Get("at"), now)
+		if err != nil {
+			fail(w, http.StatusBadRequest, err.Error())
+			return
+		}
+	}
 	in, _, _, err := s.opsInput(now, nil, true)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	e := ops.Preview(in, project, q.Get("now") == "1", timeMin)
+	c.TimeMin = timeMin
+	e := ops.Preview(in, c)
 	out := QueuePreview{Project: project, Account: e.Account, Reason: e.Note}
 	if !e.Start.IsZero() {
 		out.ExpectedStart = e.Start.Format(time.RFC3339)

@@ -1,6 +1,8 @@
 package ops
 
 import (
+	"maps"
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -305,11 +307,62 @@ func launchTitle(l Launch) string {
 	return "launch"
 }
 
-// Preview is the account and expected start a new mission on project would get (item_453):
-// at the end of the queue, or ahead of it past the cap when started now. Nothing is queued.
-func Preview(in Input, project string, now bool, timeMin int) Expect {
+// Candidate is work not queued yet (item_453, item_443). Head puts it first in the queue,
+// OverCap starts it past the cap, NotBefore holds it until then, Account names its account.
+type Candidate struct {
+	Project   string
+	Account   string
+	TimeMin   int
+	Head      bool
+	OverCap   bool
+	NotBefore time.Time
+}
+
+// Preview is the account and expected start the candidate would get, last in the queue by
+// default. Nothing is queued.
+func Preview(in Input, cand Candidate) Expect {
 	const id = "preview"
-	c := contract.Mission{ID: id, Project: project, State: "queued", OverCap: now, Goal: "this work",
-		Created: "9999", Budget: contract.Budget{TimeMin: timeMin}}
-	return Forecast(in.Now, in.MaxRuns, append(slices.Clone(in.Missions), c), in.Plan, ScopeOf(in.Projects))[id]
+	m := contract.Mission{ID: id, Project: cand.Project, State: "queued", OverCap: cand.OverCap, Goal: "this work",
+		Created: "9999", Budget: contract.Budget{TimeMin: cand.TimeMin}}
+	if cand.Head {
+		first := math.MinInt
+		m.Position = &first
+	}
+	plan, scopeOf := in.Plan, ScopeOf(in.Projects)
+	if cand.Account != "" { // a scope of its own: the other queued work keeps its picks
+		own := plan.only(cand.Account, scopeOf(cand.Project))
+		plan.Scopes = maps.Clone(plan.Scopes)
+		if plan.Scopes == nil {
+			plan.Scopes = map[string]PlanScope{}
+		}
+		plan.Scopes[id] = own
+		m.Project = id
+		scopeOf = func(p string) string {
+			if p == id {
+				return id
+			}
+			return ScopeOf(in.Projects)(p)
+		}
+	}
+	e := Forecast(in.Now, in.MaxRuns, append(slices.Clone(in.Missions), m), plan, scopeOf)[id]
+	// Held until later: the wait of today says nothing past that time, except a known later one.
+	if cand.NotBefore.After(in.Now) && !e.Start.After(cand.NotBefore) {
+		e.Start, e.Note = cand.NotBefore, cand.NotBefore.Local().Format("15:04")
+	}
+	return e
+}
+
+// only is the pick of a scope when the owner names the account.
+func (p Plan) only(account, scope string) PlanScope {
+	ps, ok := p.Scopes[scope]
+	if !ok {
+		ps = p.Scopes[""]
+	}
+	for _, w := range ps.Waits {
+		if w.Name == account {
+			w.Policy = "use" // the owner's pick overrides the policy
+			return PlanScope{Why: account + ": " + w.Why, Waits: []PlanWait{w}}
+		}
+	}
+	return PlanScope{Account: account}
 }

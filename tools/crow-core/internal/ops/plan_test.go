@@ -137,10 +137,10 @@ func TestPreviewQueuesNothing(t *testing.T) {
 	ms := []contract.Mission{running("x", planNow.Add(-50*time.Minute), 60), running("y", planNow, 0)}
 	in := Input{Now: planNow, MaxRuns: 2, Plan: freePlan, Missions: ms,
 		Projects: map[string]any{"projects": []any{map[string]any{"name": "cr-0w", "scope": "personal"}}}}
-	if e := Preview(in, "cr-0w", false, 0); e.Account != "main" || !e.Start.Equal(planAt(0, 50)) {
+	if e := Preview(in, Candidate{Project: "cr-0w"}); e.Account != "main" || !e.Start.Equal(planAt(0, 50)) {
 		t.Fatalf("queued last = %+v", e)
 	}
-	if e := Preview(in, "cr-0w", true, 0); e.Note != "started now" {
+	if e := Preview(in, Candidate{Project: "cr-0w", OverCap: true}); e.Note != "started now" {
 		t.Fatalf("started now = %+v", e)
 	}
 	if len(in.Missions) != 2 {
@@ -156,5 +156,30 @@ func TestReadPlan(t *testing.T) {
 	ps := p.Scopes["personal"]
 	if ps.Account != "" || len(ps.Waits) != 1 || ps.Waits[0].FreeAt.IsZero() || p.Resets["main"].IsZero() {
 		t.Fatalf("plan = %+v", p)
+	}
+}
+
+// The Start card (item_443): now goes ahead of the queue, a later time holds the start, a named
+// account brings its own wait.
+func TestPreviewStartCardChoices(t *testing.T) {
+	ms := []contract.Mission{running("x", planNow.Add(-50*time.Minute), 60), running("y", planNow, 90), mission("q", "queued", "1", 30)}
+	in := Input{Now: planNow, MaxRuns: 2, Plan: freePlan, Missions: ms,
+		Projects: map[string]any{"projects": []any{map[string]any{"name": "p", "scope": "personal"}}}}
+	head := Preview(in, Candidate{Project: "p", Head: true})
+	last := Preview(in, Candidate{Project: "p"})
+	if !head.Start.Equal(planNow.Add(10*time.Minute)) || !last.Start.Equal(planNow.Add(40*time.Minute)) {
+		t.Fatalf("head %+v, last %+v", head, last)
+	}
+	night := planNow.Add(5 * time.Hour)
+	if e := Preview(in, Candidate{Project: "p", NotBefore: night}); !e.Start.Equal(night) || e.Account != "main" {
+		t.Fatalf("tonight = %+v", e)
+	}
+	free := planNow.Add(2 * time.Hour)
+	in.Plan = Plan{Scopes: map[string]PlanScope{"personal": {Account: "main", Waits: []PlanWait{{Name: "spare", Why: "out", Policy: "ask-first", FreeAt: free}}}}}
+	if e := Preview(in, Candidate{Project: "p", Account: "spare"}); e.Account != "spare" || !e.Start.Equal(free) {
+		t.Fatalf("named account = %+v", e)
+	}
+	if len(in.Plan.Scopes) != 1 {
+		t.Fatal("preview changed the plan")
 	}
 }

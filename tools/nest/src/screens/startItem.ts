@@ -1,59 +1,80 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { ApiError } from '../data/api'
 import type { Actions, ItemPrompt } from '../data/live'
+import { useAction } from '../data/useAction'
 import { useSource } from '../data/useData'
 import { deskOpening, navigate } from '../router'
-import type { Confirm } from '../ui/Sheet'
-import { useAction } from '../data/useAction'
-import { fastConfirm } from '../ui/fastConfirm'
+import type { Said } from '../ui/fastConfirm'
+import type { CardProps, Toast } from './StartCard'
 
-// Start a session from a ready backlog item (item_330). One sheet for every surface that
-// lists items (Projects, a project page, the Desk): it shows the exact prompt core sends,
-// offers the account pick, and opens the session on the Desk once it runs. Core marks the
-// item In progress.
+// Start work on a backlog item (item_330) from the Start card (item_443): a session, opened on
+// the Desk once it runs, or a background run through core's queue. Core marks the item In
+// progress when a session starts.
 
-type Said = { text: string; f?: boolean }
+const UNDO_MS = 10_000
 
-export function itemConfirm(act: Actions, p: ItemPrompt, refresh: () => Promise<void>, setSaid: (s: Said) => void,
-  open = (tmux: string) => navigate(deskOpening(tmux))): Confirm {
-  const resume = p.status === 'In progress'
-  return {
-    title: `${resume ? 'Continue' : 'Start'} ${p.short}`,
-    lead: resume ? 'Opens a new session that picks this item up where it stopped.' : 'Opens a session that builds this item.',
-    quote: p.prompt,
-    target: [['Item', `${p.short} ${p.title}`], ['Project', p.project], ['Status', p.status || 'unknown']],
-    note: resume ? 'The item stays In progress.' : 'The item moves to In progress once the session runs.',
-    ok: 'Start session',
-    pick: {},
-    run: async (account?: string) => {
-      try {
-        const r = await act.startItem(p.project, p.ref, account)
-        setSaid({ text: r.message || `started ${p.short}`, f: !r.ok })
-        if (r.ok && r.tmux) open(r.tmux)
-      } catch (e) {
-        if (e instanceof ApiError && e.status === 409) void refresh()
-        throw e
-      }
-      void refresh()
-    },
+export async function startSession(act: Actions, p: ItemPrompt, account: string | undefined, refresh: () => Promise<void>,
+  open = (tmux: string) => navigate(deskOpening(tmux))): Promise<Said> {
+  try {
+    const r = await act.startItem(p.project, p.ref, account)
+    if (r.ok && r.tmux) open(r.tmux)
+    void refresh()
+    return { text: r.message || `started ${p.short}`, f: !r.ok }
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 409) void refresh()
+    throw e
   }
 }
 
-// The sheet waits on the prompt from core, so it shows what will be sent and nothing else.
+// Takes a queued start back and says how that went.
+export async function undoQueued(act: Actions, id: string): Promise<string> {
+  try {
+    await act.queueCancel(id)
+    return 'Removed from the queue'
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return 'Too late to undo: it left the queue'
+    return `Not undone: ${e instanceof Error ? e.message : String(e)}`
+  }
+}
+
 // The item's button reads pending from the click (item_377): while the prompt loads, then
-// while the start runs behind the closed sheet.
+// while the session starts behind the closed card.
 export function useStartItem(refresh: () => Promise<void>) {
   const act = useSource().actions
-  const [sheet, setSheet] = useState<Confirm | null>(null)
+  const [card, setCard] = useState<CardProps | null>(null)
   const [said, setSaid] = useState<Said | null>(null)
+  const [toast, setToast] = useState<Toast | null>(null)
   const ua = useAction(null, () => {})
+  const onClose = useCallback(() => setCard(null), [])
+  useEffect(() => {
+    if (!toast) return
+    const t = setTimeout(() => setToast(null), UNDO_MS)
+    return () => clearTimeout(t)
+  }, [toast])
   const start = (project: string, ref: string) => {
     const id = itemId(project, ref)
+    const failed = (ok: boolean) => { if (!ok) setSaid({ text: ua.error(id), f: true }) }
     void ua.run(id, async () => {
       const p = await act.itemPrompt(project, ref)
-      setSheet(fastConfirm(ua, id, itemConfirm(act, p, refresh, setSaid), `Starting ${p.short}…`, setSaid))
-    }).then((ok) => { if (!ok) setSaid({ text: ua.error(id), f: true }) })
+      setCard({
+        p,
+        onClose,
+        onSession: (account) => {
+          setCard(null)
+          setSaid({ text: `Starting ${p.short}…` })
+          void ua.run(id, async () => setSaid(await startSession(act, p, account, refresh))).then(failed)
+        },
+        onQueued: (e, at) => {
+          setCard(null)
+          setToast({
+            text: `Queued: ${p.title}${at && `, ${at}`}`,
+            undo: () => void undoQueued(act, e.id).then((text) => { setToast({ text }); void refresh() }),
+          })
+          void refresh()
+        },
+      })
+    }).then(failed)
   }
-  return { sheet, setSheet, said, start, busy: (project: string, ref: string) => ua.pending(itemId(project, ref)) }
+  return { card, toast, said, start, busy: (project: string, ref: string) => ua.pending(itemId(project, ref)) }
 }
 const itemId = (project: string, ref: string) => `start:${project}:${ref}`

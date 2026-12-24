@@ -1,0 +1,53 @@
+/* Start card (item_443): centred pop-up from 600px, full screen on the phone */
+.startcard { position: fixed; z-index: 41; inset: 0; display: flex; flex-direction: column; background: var(--panel-solid); color: var(--fg); outline: none;
+  padding-top: env(safe-area-inset-top); }
+.sc-h { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; padding: 16px 16px 10px; }
+.sc-h h2 { margin: 0; font: 500 16px/1.3 var(--font-body, inherit); overflow-wrap: anywhere; }
+.sc-h h2 b { font: 700 19px var(--font-head); margin-right: 6px; }
+.sc-m, .sc-r, .sc-n, .sc-t > span { font-family: var(--font-num, ui-monospace, monospace); font-size: 12px; color: var(--dim); }
+.sc-body { flex: 1; min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: 16px; padding: 4px 16px 16px; }
+.sc-g { display: grid; gap: 6px; min-width: 0; }
+.sc-l { font: 600 13px var(--font-head); color: var(--dim); }
+.sc-how { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.sc-c { display: flex; align-items: center; gap: 12px; min-height: 48px; min-width: 0; padding: 7px 12px; text-align: left; font: inherit; color: var(--fg);
+  background: transparent; border: 1px solid var(--line); border-radius: var(--r-btn); cursor: pointer; }
+.sc-c:hover { border-color: var(--dim); }
+.sc-c.on { border-color: var(--accent); background: var(--accent-soft); }
+.sc-c:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.sc-c > i { flex: none; width: 12px; height: 12px; border: 1px solid var(--dim); }
+.sc-c.on > i { background: var(--accent); border-color: var(--accent); }
+.sc-t { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.sc-t b { font-size: 14px; font-weight: 600; }
+.sc-t > span { overflow-wrap: anywhere; }
+.sc-r { flex: none; max-width: 48%; text-align: right; }
+.sc-c.on .sc-r, .sc-c.on .sc-t > span { color: var(--fg); }
+.sc-f { display: grid; grid-template-columns: 70px minmax(0, 1fr); align-items: center; gap: 8px; font-size: 13px; color: var(--dim); }
+.sc-p summary { cursor: pointer; font-size: 13px; color: var(--dim); }
+.sc-p .quote { margin-top: 6px; }
+.sc-tl { display: grid; }
+.sc-row { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; }
+.sc-a { font: 12px var(--font-num, ui-monospace, monospace); color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 6px; }
+.sc-x { position: relative; height: 26px; border-bottom: 1px dashed var(--line); overflow: hidden; }
+.sc-bar { position: absolute; top: 4px; height: 18px; box-sizing: border-box; padding: 0 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  font: 12px/16px var(--font-head); color: var(--fg); border: 1px solid var(--line); }
+.sc-bar.k-live { background: color-mix(in srgb, var(--c-w) 30%, transparent); border-color: var(--c-w); }
+.sc-bar.k-plan { border-style: dashed; border-color: var(--dim); }
+.sc-bar.k-this { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.sc-now { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--fg); }
+.sc-ax .sc-x { border: 0; height: 18px; overflow: visible; }
+.sc-ax .sc-x span { position: absolute; top: 2px; transform: translateX(-50%); font: 12px var(--font-num, ui-monospace, monospace); color: var(--dim); }
+.sc-ax .sc-x span.end { transform: translateX(-100%); }
+.sc-ax .sc-x span.beg { transform: none; }
+.sc-b { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+.sc-b .err { flex: 1 0 100%; }
+.sc-b .btn { min-height: 44px; padding-inline: 18px; }
+.sc-toast { position: fixed; z-index: 42; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 14px;
+  width: max-content; max-width: calc(100vw - 24px); box-sizing: border-box; padding: 8px 14px; font-size: 13px; background: var(--panel-solid); color: var(--fg); border: 1px solid var(--accent); }
+@media (max-width: 599px) {
+  .sc-b .btn.p { flex: 1; }
+}
+@media (min-width: 600px) {
+  .startcard { inset: 50% auto auto 50%; transform: translate(-50%, -50%); width: min(600px, calc(100vw - 48px)); max-height: min(860px, calc(100dvh - 32px));
+    border: 1px solid var(--line); border-radius: var(--r-card); }
+  .sc-toast { bottom: 28px; }
+}

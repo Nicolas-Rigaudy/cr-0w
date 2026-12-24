@@ -1,10 +1,10 @@
 ## item_443_start_card_centred_popup - Start card: a centred pop-up to launch work
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
-> Understanding: 85%
-> Confidence: 80%
-> Progress: 0%
+> Status: In progress
+> Understanding: 95%
+> Confidence: 90%
+> Progress: 90%
 > Complexity: Medium
 > Theme: Nest
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -52,3 +52,16 @@
 - Dependencies: None.
 - Skipped by the lane-d run 2026-12-15. Core has no API for the When choices (next free slot, tonight AFK, every day, autopilot) or their expected start, so the card needs core scheduling work beyond this item. It also overlaps the confirm sheet rework, which waits on an owner design pick. Next: split a core item for scheduled starts with expected times, then build the card.
 - Owner pick 2026-12-15 (decision session): build the card now with two choices, Start now and Next free slot, each with its expected start and the mini timeline mark. Expected start and account come from core (item_453, build it first). Tonight and Every day come later from item_454, built in parallel; the card adds them when it lands. Ready for a run once item_453 is on main.
+- Built 2026-12-24 on branch `mission/item-443-autopilot`, not on main yet. Land that branch, do not rebuild.
+  - AC1: `tools/nest/src/screens/StartCard.tsx` and `StartCard.css`. The shots script checks it is centred at 1440x900 and fills 390x844.
+  - AC2: Now, Next free slot, Tonight and Every day each show the start and account from `GET /api/queue/preview` (new `when`, `at`, `account`). The timeline mark follows the pick. With me starts a session at once.
+  - AC3: shots and timeline zooms in the vault, `CR-0W/Research/desk-ops-visibility/start-card/`, made by `tools/nest/scripts/start-card-shots.mjs`. Fixture data, gundam dark. The owner has not reviewed them.
+- Skipped: "Leave to autopilot" from board B, not in the owner's pick of 2026-12-15.
+- Skipped: a start queued for tonight or a daily time is not a row in the Ops queue until a dispatch refuses it (`launchQueue` in `internal/api/ops.go`), and the mini timeline lacks it too. This comes from the scheduled starts work (item_454).
+- The theme's click effect (`.mx-sys`) still plays over the card for a moment, as over every dialog.
+
+# Executions
+| When | Runner | Run id | Title | State | PR | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-24T12:53:50.193641+00:00 | cdx | 29bd65dd8aa342a982f86fad792ad59d | autopilot-item_443_start_card_centred_popup | running |  |  |
+

@@ -60,7 +60,7 @@ const LIVE: LiveData = {
 // The last answer sent, for headless checks (doc comments, item_351): fixtures only.
 const last = (a: { item: string; verb: string; text: string; words?: string[] }) => { (globalThis as { nestLastAnswer?: unknown }).nestLastAnswer = a }
 type MissionActions = 'missionAnswer' | 'missionNote' | 'missionReply' | 'missionStop' | 'missionContinue' | 'missionCancel' | 'inboxHide' | 'askAnswer' | 'decisionAnswer'
-type QueueActions = 'missionMove' | 'missionNext' | 'missionStart' | 'queueRetry' | 'queueDismiss'
+type QueueActions = 'missionMove' | 'missionNext' | 'missionStart' | 'queueRetry' | 'queueDismiss' | 'queuePreview' | 'queueAdd' | 'queueCancel'
 
 function fixtureActions(data: LiveData, bodies: Map<SectionName, SectionBody>, now: Date): Omit<Actions, MissionActions | QueueActions> {
   const set = (name: SectionName, v: unknown) => {
@@ -668,7 +668,7 @@ export function fixtureSource(missions: Mission[] = MISSIONS, inbox: InboxItem[]
     data.dispatch = { ...d, slots: { ...d.slots, busy: d.slots.busy + n } }
     bodies.delete('dispatch')
   }
-  const actions = { ...fixtureActions(data, bodies, now), ...missionActions(rec, now), ...queueActions(ops, busy) }
+  const actions = { ...fixtureActions(data, bodies, now), ...missionActions(rec, now), ...queueActions(ops, busy, now) }
   const chats = fixtureChats((t) => {
     if ('pid' in t && !(data.dispatch as Dispatch | undefined)?.agents.some((a) => a.pid === t.pid)) throw new ApiError(404, `no live session with pid ${t.pid}`)
     if ('mission' in t && !rec.missions.some((m) => m.id === t.mission)) throw new ApiError(404, 'no mission')
@@ -826,7 +826,7 @@ function missionActions(rec: { missions: Mission[]; inbox: InboxItem[]; answers:
 
 // Queue order over the ops fixture (item_272), with the checks of core (internal/mission/queue.go):
 // exact ids, missions only, place 1 or more. Start now runs the mission at once (busy + 1).
-function queueActions(ops: { queue: OpsQueued[] }, busy: (n: number) => void): Pick<Actions, QueueActions> {
+function queueActions(ops: { queue: OpsQueued[] }, busy: (n: number) => void, now: Date): Pick<Actions, QueueActions> {
   const missions = () => ops.queue.filter((q) => q.kind === 'mission')
   const at = (id: string) => {
     const i = missions().findIndex((q) => q.id === id)
@@ -847,6 +847,29 @@ function queueActions(ops: { queue: OpsQueued[] }, busy: (n: number) => void): P
       return place(mission, typeof to === 'number' ? to : Math.max(1, at(mission) + 1 + (to === 'up' ? -1 : 1)))
     },
     async missionNext(mission) { return place(mission, 1) },
+    // Both slots are taken in the fixtures: the first frees at 18:30, the queue ends at 19:15.
+    async queuePreview(project, { when, at, account = 'work' }) {
+      const on = (clock: string) => {
+        const d = new Date(`2026-11-09T${clock}:00+01:00`)
+        while (d.getTime() <= now.getTime()) d.setDate(d.getDate() + 1)
+        return d.toISOString()
+      }
+      if (when === 'now') return { project, account, expected_start: on('18:30'), reason: 'after item-90-ops (~18:30)' }
+      if (when === 'next') return { project, account, expected_start: on('19:15'), reason: 'after Export reports as CSV (~19:15)' }
+      const clock = when === 'daily' ? at || '09:00' : '23:00'
+      return { project, account, expected_start: on(clock), reason: clock }
+    },
+    async queueAdd(project, ref, title, w) {
+      const key = `sched-${ref}`
+      if (ops.queue.some((x) => x.id === key)) throw new ApiError(409, `${ref} of ${project}: already queued (${key})`)
+      const p = await this.queuePreview(project, w)
+      ops.queue = [...ops.queue, { kind: 'launch', id: key, project, title, launch_kind: 'run', account: p.account, expected_start: p.expected_start, reason: p.reason }]
+      return { id: key, title, when: w.when }
+    },
+    async queueCancel(entry) {
+      if (!ops.queue.some((x) => x.id === entry)) throw new ApiError(404, `no queue entry "${entry}"`)
+      ops.queue = ops.queue.filter((x) => x.id !== entry)
+    },
     async queueRetry(entry) {
       const q = ops.queue.find((x) => x.id === entry)
       if (!q) throw new ApiError(404, `no queue entry "${entry}"`)

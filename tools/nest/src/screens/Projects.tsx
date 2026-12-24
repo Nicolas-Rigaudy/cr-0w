@@ -12,6 +12,7 @@ import { useMedia } from '../ui/useMedia'
 import { Lanes, WorkItems } from './ProjectItems'
 import { Actions, GroupDetail, Now, useActions } from './ProjectNow'
 import { pageOf } from '../data/projectPage'
+import { StartCard, StartToast } from './StartCard'
 import { useStartItem } from './startItem'
 
 // Projects page (item_329, board B3): every project grouped by health, worst first, and
@@ -228,7 +229,7 @@ export function Projects({ snap, refresh, scope, setScope }: P) {
   const picked = group ? undefined : order.find((c) => c.name === pick) ?? (laptop ? order[0] : undefined)
   const [shown, setShown] = useState(!!q.get('p'))
   useKeepQuery({ p: pick })
-  const { sheet, setSheet, said: startSaid, start, busy: starting } = useStartItem(refresh)
+  const { card, toast, said: startSaid, start, busy: starting } = useStartItem(refresh)
   const [pin, setPin] = useState<Card | null>(null)
   const [pinSaid, setPinSaid] = useState<Said | null>(null)
   const said = pinSaid ?? startSaid
@@ -244,7 +245,8 @@ export function Projects({ snap, refresh, scope, setScope }: P) {
   const stale = sec?.stale && <div className="empty c-f">Projects did not refresh{sec.error ? `: ${sec.error}` : ''}</div>
   const saidLine = said && <div className={`psaid${said.f ? ' c-f' : ''}`} role="status">{said.text}</div>
   const sheets = <>
-    {sheet && <Sheet c={sheet} onClose={() => setSheet(null)} />}
+    {card && <StartCard {...card} now={snap.now} />}
+    {toast && <StartToast {...toast} />}
     {pin && <PinSheet c={pin} onClose={() => setPin(null)} setSaid={setPinSaid} refresh={refresh} />}
   </>
   const choose = (n: string) => { setPick(n); setShown(true) }

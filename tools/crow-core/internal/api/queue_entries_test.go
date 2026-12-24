@@ -123,3 +123,24 @@ func TestQueueReportAPI(t *testing.T) {
 		t.Errorf("state: %s %v", b, err)
 	}
 }
+
+// The preview answers for each choice of the Start card (item_443) and queues nothing.
+func TestQueuePreviewWhen(t *testing.T) {
+	s, _, _ := liveServer(t, nil)
+	s.o.StateDir = filepath.Join(t.TempDir(), "local", "state")
+	for q, code := range map[string]int{
+		"when=now": 200, "when=next&account=main": 200, "when=tonight": 200, "when=daily&at=09:00": 200,
+		"when=daily": 400, "when=later": 400, "when=next&account=locked": 400,
+	} {
+		w := do(t, s, call{path: "/api/queue/preview?project=demo&" + q})
+		if w.Code != code {
+			t.Errorf("%s: %d %s", q, w.Code, w.Body)
+		}
+		if strings.Contains(q, "at=") && !strings.Contains(w.Body.String(), "T09:00:00") {
+			t.Errorf("%s: %s", q, w.Body)
+		}
+	}
+	if es, err := queue.NewStore(s.o.StateDir).List(); err != nil || len(es) != 0 {
+		t.Errorf("queued %v %v", es, err)
+	}
+}

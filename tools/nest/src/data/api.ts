@@ -3,7 +3,7 @@ import { gateAnswerOf, type CoreAsk } from './askAnswer'
 import { apiButler } from './butler'
 import { apiSupervisor, apiSupervisorStatus } from './frontDesk'
 import { conversationPath, pageQuery, type ConversationPage } from './conversation'
-import type { Actions, CancelReply, ItemPrompt, LiveReply, MailThread, Screen } from './live'
+import type { Actions, CancelReply, ItemPrompt, LiveReply, MailThread, Screen, StartPreview } from './live'
 import type { Modules } from './modules'
 import type { Review, ReviewAction, ReviewCommit } from './review'
 import type { Changes, Ops, RunReport } from './ops'
@@ -171,6 +171,14 @@ export function apiActions(base = '/api', get: Fetch = (i, init) => fetch(i, ini
       return (await res.json()) as { id: string; text: string }
     },
     afkSave: (job, text) => post('/afk', { id: job, text }, 'PUT'),
+    queuePreview: async (project, w) => {
+      const q = new URLSearchParams({ project, when: w.when, ...(w.at && { at: w.at }), ...(w.account && { account: w.account }) })
+      const res = await get(`${base}/queue/preview?${q}`, { cache: 'no-store' })
+      if (!res.ok) throw await failure(res)
+      return (await res.json()) as StartPreview
+    },
+    queueAdd: (project, ref, title, w) => post('/queue', { project, ref, title, ...w }),
+    queueCancel: (entry) => post<unknown>(`/queue?id=${id(entry)}`, undefined, 'DELETE'),
     queueRetry: async (entry) => {
       await post<unknown>(`/queue/retry?id=${id(entry)}`)
       return { ok: true, action: 'queue_retry', target: entry, message: 'queued again' }
