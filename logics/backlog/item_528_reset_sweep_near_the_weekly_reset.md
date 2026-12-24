@@ -62,5 +62,5 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-24T08:50:32.681713+00:00 | cdx | bbaa467c4a5f4fe2aaad851fd97c5517 | autopilot-never-stalls | running |  |  |
+| 2026-12-24T09:07:12.919850+00:00 | cdx | bbaa467c4a5f4fe2aaad851fd97c5517 | autopilot-never-stalls | succeeded |  |  |
 
