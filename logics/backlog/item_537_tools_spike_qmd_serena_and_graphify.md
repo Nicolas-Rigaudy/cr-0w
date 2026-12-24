@@ -1,7 +1,7 @@
 ## item_537_tools_spike_qmd_serena_and_graphify - Tools spike: qmd, Serena and graphify on three questions
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 90%
 > Confidence: 80%
 > Progress: 0%
@@ -50,6 +50,7 @@
 # Notes
 - Source: vault `CR-0W/Research/2026-12-18 Queue flow research.md`. Read the sections that cover this part before building.
 - Outside the ten steps. It can run at any time.
+- Decision (owner, 2026-12-24, ask `20261224-095509-0c67ed`): install none of qmd, Serena, graphify. One reading rule in `share/agent-rules.md`, on branch `mission/reading-rule`.
 
 # Dependencies
 - (none)
