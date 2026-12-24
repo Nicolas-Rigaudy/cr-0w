@@ -158,7 +158,7 @@ def test_script_update_to_a_given_version(tmp_path, release):
 def test_package_install_points_to_the_package_manager(tmp_path):
     eng = tmp_path / "eng"
     (eng / "bin").mkdir(parents=True)
-    for n in ("crow", "crow-update", "crow_lib.py"):
+    for n in ("crow", "crow-update", "crow_lib.py", "crow_proc.py"):
         (eng / "bin" / n).write_bytes((REPO / "bin" / n).read_bytes())
         (eng / "bin" / n).chmod(0o755)
     (eng / "VERSION").write_text("0.1.0\n")
@@ -182,7 +182,7 @@ def git_install(tmp_path):
     src.mkdir()
     git(src, "init", "-q", "-b", "main")
     (src / "bin").mkdir()
-    for n in ("crow", "crow-update", "crow_lib.py"):
+    for n in ("crow", "crow-update", "crow_lib.py", "crow_proc.py"):
         (src / "bin" / n).write_bytes((REPO / "bin" / n).read_bytes())
         (src / "bin" / n).chmod(0o755)
     (src / ".gitignore").write_text("local/\n")
