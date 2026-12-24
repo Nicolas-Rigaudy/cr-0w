@@ -128,7 +128,8 @@ func measureStarts(t *testing.T, open bool) {
 	go srv.PushOwner(ctx, 5*time.Second)
 	quiet := func(string, ...any) {}
 	startTicker(ctx, srv, env, cfg, nil, nil, newLoopWatchRun(home, srv.SessionName, func(string) {}, quiet),
-		newProgressRun(home, env, srv.DispatchRows, func(string, string) {}, quiet))
+		newProgressRun(home, env, srv.DispatchRows, func(string, string) {}, quiet),
+		newKindWatchRun(home, env, srv.KindCard, quiet))
 	if open {
 		l, err := net.Listen("tcp", "127.0.0.1:0")
 		if err != nil {

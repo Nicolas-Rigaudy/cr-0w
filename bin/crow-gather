@@ -12,9 +12,11 @@ Side effects: `brief` runs `crow-tidy --apply --brief` (safe cleanups only, as t
 """
 import argparse
 import datetime as dt
+import http.client
 import json
 import os
 import re
+import socket
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -454,12 +456,55 @@ def team_jira(project, monday):
     return out
 
 
+class _CoreSocket(http.client.HTTPConnection):
+    """HTTP to crow-core over its unix socket, which needs no identity header."""
+
+    def connect(self):
+        self.sock = socket.socket(socket.AF_UNIX)
+        self.sock.settimeout(self.timeout)
+        self.sock.connect(str(LOCAL / "state" / "core.sock"))
+
+
+def core_get(path, timeout=100):
+    if OFFLINE:
+        return {"skipped": "offline"}
+    conn = _CoreSocket("core", timeout=timeout)
+    try:
+        conn.request("GET", path)
+        res = conn.getresponse()
+        body = json.loads(res.read())
+        return body if res.status == 200 else {"error": f"crow-core {path}: {res.status} {body.get('error')}"}
+    except (OSError, ValueError, http.client.HTTPException) as exc:
+        return {"error": f"crow-core {path}: {exc}"}
+    finally:
+        conn.close()
+
+
+def kinds_table(card):
+    """The week's work per kind as one Markdown table, and the flagged kinds with why (item_496)."""
+    if "kinds" not in card:
+        return card
+
+    def cell(v, form):
+        return "-" if v is None else form.format(v)
+    rows = ["| Project | Kind | Count | Done | Failed | Abandoned | Open | Success | Mean cost | Rounds | Corrections | |",
+            "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    for k in card["kinds"]:
+        open_ = k["open"] + k["unknown"]
+        rows.append(f"| {k['project']} | {k['kind']} | {k['count']} | {k['done']} | {k['failed']} | {k['abandoned']} | {open_} | "
+                    f"{cell(k['success_rate'], '{:.0%}')} | {cell(k['mean_cost_usd'], '${:.2f}')} | {cell(k['mean_rounds'], '{:.1f}')} | "
+                    f"{k['corrections']} | {'needs work' if k['needs_work'] else ''} |")
+    return {"table": "\n".join(rows) if card["kinds"] else "No runs this week.",
+            "needs_work": [f"{k['kind']} on {k['project']}: {k['why']}" for k in card["kinds"] if k["needs_work"]]}
+
+
 def weekly(state, since):
     monday = since or TODAY - dt.timedelta(TODAY.weekday())
     year, week, _ = TODAY.isocalendar()
     tracker = tracker_ids()
     shots = crow_lib.machine_dir(str(ROOT)) / "shots"
     sources = gather({
+        "kinds": lambda: kinds_table(core_get(f"/api/state/kinds?week={year}-W{week:02d}")),
         "jira": lambda: team_jira(tracker.get("jira_project"), monday.isoformat()),
         "mail": lambda: run([str(BIN / "crow-today"), "mail", monday.isoformat(), "80"], timeout=60, as_json=True),
         "activity": lambda: run([str(BIN / "crow-activity"), "--since", monday.isoformat(),

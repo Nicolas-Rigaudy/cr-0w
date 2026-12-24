@@ -7,7 +7,7 @@ scripts: [crow-butler-guard, crow-contract, crow_contract.py]
 skills: []
 hub_skills: []
 skill_lists: []
-runbooks: [core-service, land-stage, mission-e2e-scratch]
+runbooks: [core-service, kind-scorecard, land-stage, mission-e2e-scratch]
 claude_hooks: []
 git_hooks: []
 core_sections: [sessions, dispatch, usage, projects, accounts, ready, portfolio, jobs, children, plan]
@@ -60,6 +60,7 @@ core_routes:
   - POST /api/inbox/{id...}
   - GET /api/state
   - GET /api/usage
+  - GET /api/state/kinds
   - GET /api/state/{section}
   - GET /api/modules
   - POST /api/modules/{brick}/actions/{id}

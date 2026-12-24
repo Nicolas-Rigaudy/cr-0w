@@ -149,3 +149,13 @@ def test_tmux_attached_reads_client_counts(cr, monkeypatch):
     assert cr.crow_term.tmux_attached() == {"hub main", "shared"}
     monkeypatch.setattr(cr.crow_term.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess([], 1, stdout="", stderr="no server"))
     assert cr.crow_term.tmux_attached() == set()
+
+
+def test_history_lists_every_run_with_its_result(cr, monkeypatch):
+    recs = [_rec("ancient", 24 * 40), _rec("gone", 30), _rec("ok", 5, mission="m", kind="mech"), _rec("live", 1, kind=None, resumes="ok")]
+    monkeypatch.setattr(cr, "ledger", lambda: recs)
+    monkeypatch.setattr(cr, "finished_rows", lambda since, ttl=8: {"ok": {**_row("ok", 5, 2.0), "conversation_id": "s1"}})
+    monkeypatch.setattr(cr, "running_runs", lambda: [{"run_id": "live"}])
+    assert [(r["run_id"], r["status"], r["kind"], r["cost_usd"], r["session_id"], r["resumes"]) for r in cr.history()] == [
+        ("ancient", "unknown", "build", None, None, None), ("gone", "lost", "build", None, None, None),
+        ("ok", "done", "build", 2.0, "s1", None), ("live", "running", None, None, None, "ok")]

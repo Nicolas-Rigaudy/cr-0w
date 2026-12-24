@@ -183,6 +183,27 @@ def fmt_cost(cost, budget=None):
     return f"${cost:.2f}" + (f" of ${budget:g}" if budget else "")
 
 
+def history(now=None):
+    """Every ledger run, oldest first, with its result (item_496): what core counts per kind and week.
+    cdx is asked for MISSION_WINDOW. A run older than that reads `unknown`, a newer one cdx does not know `lost`."""
+    now = now or time.time()
+    done, running = finished(MISSION_WINDOW), {r.get("run_id") for r in running_runs()}
+    out = []
+    for rec in ledger():
+        if not rec.get("started_at"):
+            continue
+        rid, r = rec["run_id"], done.get(rec["run_id"])
+        old = in_window(None, rec) < now - MISSION_WINDOW_S
+        out.append({"run_id": rid, "project": rec.get("project"), "label": rec.get("label"), "mission": run_mission(rec),
+                    "kind": crow_lib.canonical_kind(rec["kind"])[0] if rec.get("kind") else None,
+                    "status": run_state(r) if r else "running" if rid in running else "unknown" if old else "lost",
+                    "started_at": rec["started_at"], "ended_at": r.get("ended_at") if r else None, "cost_usd": run_cost(r),
+                    "session_id": (r or {}).get("provider_session_id") or (r or {}).get("conversation_id"),
+                    "branch": (rec.get("work") or {}).get("branch") or rec.get("branch"),
+                    "resumes": rec.get("resumes"), "continues": rec.get("continues")})
+    return out
+
+
 def run_state(r):
     """done / budget / stopped / stuck / limit / failed for a finished cdx run row (budget: cdx stopped it at --budget;
     stopped: `crow runs stop`; stuck: the watchdog killed it or it hit --timeout-seconds;
@@ -3744,6 +3765,7 @@ def main():
     cv.add_argument("--json", action="store_true")
     ib = sub.add_parser("inbox")
     ib.add_argument("--hook", action="store_true"); ib.add_argument("--peek", action="store_true")
+    sub.add_parser("history", help="every dispatched run with its kind, result and cost, as JSON (item_496)")
     for name in ("list", "json"):
         p = sub.add_parser(name)
         p.add_argument("--since", default="today")
@@ -3786,6 +3808,8 @@ def main():
         line = token_line(a.run_id)
         if line:
             print(line)
+    elif a.cmd == "history":
+        json.dump({"schema": crow_lib.SCRIPT_SCHEMA, "runs": history()}, sys.stdout); print()
     elif a.cmd == "json":
         json.dump({"schema": crow_lib.SCRIPT_SCHEMA, **collect(a.since, a.all)}, sys.stdout, indent=1); print()
     else:

@@ -201,7 +201,8 @@ func serve(env mission.Env, cfg config.Config, stdout io.Writer) error {
 	}
 	loops := newLoopWatchRun(cfg.Home, srv.SessionName, loopNotice(note, log.Printf), log.Printf)
 	watch := newProgressRun(cfg.Home, env, srv.DispatchRows, ownerNotice(note, log.Printf), log.Printf)
-	startTicker(bg, srv, env, cfg, feed, note, loops, watch)
+	kinds := newKindWatchRun(cfg.Home, env, srv.KindCard, log.Printf)
+	startTicker(bg, srv, env, cfg, feed, note, loops, watch, kinds)
 	errc := make(chan error, 2)
 	for i, l := range []net.Listener{tcp, sock} {
 		go func(s *http.Server, l net.Listener) { errc <- s.Serve(l) }(servers[i], l)
@@ -233,7 +234,7 @@ func serve(env mission.Env, cfg config.Config, stdout io.Writer) error {
 // startTicker runs the mission tick every CROW_TICK_INTERVAL (default 2 min, 0 off)
 // until ctx ends. A pass that started or finished runs refreshes the dispatch section.
 // Every pass then appends live lane state changes to the ops state log.
-func startTicker(ctx context.Context, srv *api.Server, env mission.Env, cfg config.Config, feed func() error, note func(string) error, loops *loopWatchRun, watch *progressRun) {
+func startTicker(ctx context.Context, srv *api.Server, env mission.Env, cfg config.Config, feed func() error, note func(string) error, loops *loopWatchRun, watch *progressRun, kinds *kindWatchRun) {
 	home, engine := cfg.Home, cfg.Engine
 	every, err := tickInterval(os.Getenv)
 	if err != nil {
@@ -287,6 +288,7 @@ func startTicker(ctx context.Context, srv *api.Server, env mission.Env, cfg conf
 			runAsks.kick() // the question of an ended run becomes an ask, its answer a record or one fresh run (item_553)
 			asks.kick()    // long waits on an ask compact before the cache cools (item_470)
 			watch.kick()   // a held session, a stalled run, a build without commits (item_531)
+			kinds.kick()   // a kind of work under its thresholds gets one Inbox note a week (item_496)
 		},
 		always: func() { loops.kick() }, // a session that summarises in a loop raises one notice (item_506)
 		logf:   log.Printf,

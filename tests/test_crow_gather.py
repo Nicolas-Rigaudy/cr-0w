@@ -205,3 +205,19 @@ def test_brief_drops_mrs_with_the_forge_brick_off(hub):
     assert "mrs" in gather(hub, "brief", env=env)
     (home / "crow.yaml").write_text("version: 1\nmodules:\n  forge: false\n")
     assert "mrs" not in gather(hub, "brief", env=env)
+
+
+def test_weekly_kinds_table():
+    import importlib.machinery
+    import importlib.util
+    import pathlib
+    path = pathlib.Path(__file__).resolve().parents[1] / "bin" / "crow-gather"
+    loader = importlib.machinery.SourceFileLoader("crow_gather_kinds", str(path))
+    mod = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+    loader.exec_module(mod)
+    row = {"project": "hub", "kind": "design", "count": 3, "done": 1, "failed": 2, "abandoned": 0, "open": 0, "unknown": 0,
+           "success_rate": 0.33, "mean_cost_usd": 1.5, "mean_rounds": None, "corrections": 4, "needs_work": True, "why": "1 of 3 ended well"}
+    out = mod.kinds_table({"kinds": [row]})
+    assert out["table"].splitlines()[2] == "| hub | design | 3 | 1 | 2 | 0 | 0 | 33% | $1.50 | - | 4 | needs work |"
+    assert out["needs_work"] == ["design on hub: 1 of 3 ended well"]
+    assert mod.kinds_table({"error": "down"}) == {"error": "down"}

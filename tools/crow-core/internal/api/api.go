@@ -117,6 +117,8 @@ type Server struct {
 	hub    hub             // GET /api/stream clients and their watch loop (stream.go)
 	asked  atomic.Int64    // last client read of a script section, unix ns (item_375)
 	fresh  chan struct{}   // a source fetched a new body: the watch loop pulses at once
+	// history is the run list the kind scorecard counts (kinds.go).
+	history runHistory
 }
 
 // SetKick sets what start now calls to run a tick at once. Set it before serving.
@@ -174,6 +176,7 @@ func (s *Server) Handler(trusted bool) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/state", s.state)
 	mux.HandleFunc("GET /api/state/{section}", s.section)
+	mux.HandleFunc("GET /api/state/kinds", s.kinds)
 	mux.HandleFunc("GET /api/missions/{id}", s.mission)
 	mux.HandleFunc("GET /api/runs/{id}", s.runReport)
 	mux.HandleFunc("GET /api/changes", s.changes)

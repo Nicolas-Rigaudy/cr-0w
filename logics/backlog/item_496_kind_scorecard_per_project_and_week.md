@@ -1,10 +1,10 @@
 ## item_496_kind_scorecard_per_project_and_week - Kind scorecard per project and per week, with kinds that need work flagged
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 92%
 > Confidence: 85%
-> Progress: 0%
+> Progress: 85%
 > Complexity: Medium
 > Theme: workflow
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -61,6 +61,27 @@
 - Read `local/owner-prefs.md` first.
 - Check the real answer verbs in mission events first (`answer`, `dig`, `go`, `approve`, `pick` seen on 21 Dec).
 
+## Progress 2026-12-24
+Built on branch `mission/item-496-autopilot`, not merged. Runbook: `runbooks/kind-scorecard.md`.
+- AC1: met. `GET /api/state/kinds`, handler run on real data for cr-0w, 2026-W51 (14 to 20 Dec). The live core still runs the old build.
+
+| Kind | Units | Runs | Done | Abandoned | Rounds | Corrections | Cost | Flag |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| build | 62 | 66 | 61 | 1 | | | $121.96 | |
+| design | 1 | 2 | 1 | 0 | 6 | | $1.91 | |
+| plan | 1 | 2 | 1 | 0 | 2 | 1 (dig) | $1.85 | |
+| research | 4 | 4 | 1 | 3 | 1 | | $6.81 | needs_work (25%) |
+
+- What was counted: runs started in the week. A separate count of the ledger gives 74 runs (66 + 2 + 2 + 4), and the mission store gives 4 research, 1 plan and 1 design mission with runs that week. The ledger alone labels them 70 build and 4 review: a run of a mission takes the mission's kind here.
+- AC2, AC2b: met. Tests in `tools/crow-core/internal/scorecard/scorecard_test.go`.
+- AC2c: met. `tools/crow-core/kind_watch_tick_test.go`. The core tick posts the note, no model is woken.
+- AC3: partly met. `crow-gather weekly` returns the table (`kinds.table`, `kinds.needs_work`; test in `tests/test_crow_gather.py`). The rollup draft does not show it yet.
+- Answer verbs seen in mission events: `answer`, `dig`, `go`, `approve`, `pick`. `go` and `approve` are not corrections.
+- Skipped: the `weekly` skill is `local/hub-skills/weekly/SKILL.md`, private and outside the worktree. Add `kinds` to its Keys list and a rollup section `## Work by kind` that pastes `kinds.table`, then the `kinds.needs_work` lines.
+- Left: that skill edit, the merge, a core rebuild and restart, then one weekly gather against the live core.
+
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-24T12:23:47.559404+00:00 | cdx | 4f18624ae4404ea982b7f89311c56f20 | autopilot-item_496_kind_scorecard_per_project_and_week | running |  |  |
+
