@@ -68,5 +68,6 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-24T10:55:21.585186+00:00 | inbox | ask-20261224-100122-b7c4bb | item_505: approve the list of skills and connectors to turn off (local/state/af… | closed |  | Owner's answer: Other: what's the default?? |
 | 2026-12-23T08:06:11.774530+00:00 | cdx | deeb8f85a52046428fd565bda80e6759 | night-505 | succeeded |  |  |
 
