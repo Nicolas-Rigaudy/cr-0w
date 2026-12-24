@@ -8,12 +8,12 @@
 - Kind: the mission's kind, else the ledger's (`task` and `mech` read `build`). Runs from before the ledger kept kinds are `unlabelled`.
 - Outcome: done, failed (also budget, stuck, limit), abandoned (cancelled, stopped, lost), open, unknown (started over 30 days ago: cdx is not asked that far). Success is done over done, failed and abandoned.
 - Rounds: missions only. A plain run has none.
-- Data: `crow-runs history` (ledger joined with cdx), the mission store and its events, `retros/batches/`.
+- Data: `crow-runs history` (ledger joined with cdx; it exits when a cdx call fails, and the route answers 500), the mission store and its events, `retros/batches/`.
 
 ## Owner corrections (`correction_sources`)
 - `dig`: each dig answer.
-- `answer`: one per round after round 1 whose answers (`answer`, `pick`) started another round. `go`, `approve` and the resume-cap question do not count.
-- `review_fix`: a `review-fix` run, or a build on a branch after a review of that branch. It counts for the kind that first built the branch. `unmatched_fixes` counts those without one.
+- `answer`: one per round after round 1 whose answers (`answer`, `pick`, `msg`, `change`) started another round. `go`, `ok` and `approve` accept, `no` and `abandon` cancel: they do not count, nor does the resume-cap question.
+- `review_fix`: a `review-fix` run or mission (once per review, however many runs), or a build on a branch after a review of that branch. It counts for the kind that first built the branch. `unmatched_fixes` counts those without one.
 - `retro`: the corrections the retro batch counted in the session of the run.
 
 ## Flag and note

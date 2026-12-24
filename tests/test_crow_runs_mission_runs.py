@@ -154,8 +154,32 @@ def test_tmux_attached_reads_client_counts(cr, monkeypatch):
 def test_history_lists_every_run_with_its_result(cr, monkeypatch):
     recs = [_rec("ancient", 24 * 40), _rec("gone", 30), _rec("ok", 5, mission="m", kind="mech"), _rec("live", 1, kind=None, resumes="ok")]
     monkeypatch.setattr(cr, "ledger", lambda: recs)
-    monkeypatch.setattr(cr, "finished_rows", lambda since, ttl=8: {"ok": {**_row("ok", 5, 2.0), "conversation_id": "s1"}})
+    monkeypatch.setattr(cr, "finished_rows", lambda since, ttl=8, strict=False: {"ok": {**_row("ok", 5, 2.0), "conversation_id": "s1"}})
     monkeypatch.setattr(cr, "running_runs", lambda: [{"run_id": "live"}])
     assert [(r["run_id"], r["status"], r["kind"], r["cost_usd"], r["session_id"], r["resumes"]) for r in cr.history()] == [
         ("ancient", "unknown", "build", None, None, None), ("gone", "lost", "build", None, None, None),
         ("ok", "done", "build", 2.0, "s1", None), ("live", "running", None, None, None, "ok")]
+
+
+def test_history_exits_when_cdx_fails(cr, monkeypatch):
+    monkeypatch.setattr(cr, "ledger", lambda: [_rec("a", 5)])
+    monkeypatch.setattr(cr, "sh", lambda *a, **k: '{"runs": []}' if "--running" in a else "")
+    with pytest.raises(SystemExit) as e:
+        cr.history()
+    assert "--since 30d" in str(e.value.code)
+    # cdx answered and does not know the run: that one is lost
+    monkeypatch.setattr(cr, "sh", lambda *a, **k: '{"runs": []}')
+    assert [r["status"] for r in cr.history()] == ["lost"]
+
+
+def test_history_run_that_ends_or_starts_meanwhile_is_not_lost(cr, monkeypatch):
+    recs, over = [_rec("a", 5)], []
+
+    def running():
+        over.append("a")  # `a` ends right after this call, `new` starts
+        recs.append(_rec("new", 0))
+        return [{"run_id": "a"}]
+    monkeypatch.setattr(cr, "ledger", lambda: list(recs))
+    monkeypatch.setattr(cr, "running_runs", running)
+    monkeypatch.setattr(cr, "finished_rows", lambda since, ttl=8, strict=False: {r: _row(r, 5, 1.0) for r in over})
+    assert [(r["run_id"], r["status"]) for r in cr.history()] == [("a", "done")]

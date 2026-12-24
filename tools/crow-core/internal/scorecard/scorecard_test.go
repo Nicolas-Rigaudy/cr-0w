@@ -117,6 +117,40 @@ func TestOneCorrectionOfEachSource(t *testing.T) {
 	}
 }
 
+func TestAnswerVerbsThatCorrect(t *testing.T) {
+	for verb, want := range map[string]int{"answer": 1, "pick": 1, "msg": 1, "change": 1,
+		"go": 0, "ok": 0, "approve": 0, "no": 0, "abandon": 0} {
+		m := contract.Mission{ID: "m", Kind: "design", Project: "hub", State: "done", Version: 3, Runs: []contract.Run{
+			{Run: "r2", Version: 2, Started: ts(0, 1)}, {Run: "r3", Version: 3, Started: ts(0, 3)}}}
+		in := input(nil, m)
+		in.Events = func(string) ([]contract.Event, error) {
+			return []contract.Event{
+				event("run_start", ts(0, 1), contract.RunStartData{Run: "r2", Version: 2}),
+				event("answer", ts(0, 2), contract.AnswerData{File: "answers.v2.md", Verb: verb}),
+				event("run_start", ts(0, 3), contract.RunStartData{Run: "r3", Version: 3}),
+				event("answer", ts(0, 4), contract.AnswerData{File: "answers.v3.md", Verb: verb}), // no round after it
+			}, nil
+		}
+		if d := build(t, in)["design"]; d.Sources[Answer] != want || d.Corrections != want {
+			t.Errorf("%s: %d %v, want %d", verb, d.Corrections, d.Sources, want)
+		}
+	}
+}
+
+// A person reviewed the MR: no review run on the branch, and the ledger calls the runs build.
+func TestReviewFixMissionIsOneFix(t *testing.T) {
+	m := contract.Mission{ID: "fix", Kind: "review-fix", Project: "hub", State: "done", Version: 2, Runs: []contract.Run{
+		{Run: "f1", Version: 1, Started: ts(1, 1)}, {Run: "f2", Version: 2, Started: ts(1, 2)}}}
+	got := build(t, input([]Run{
+		{ID: "b", Project: "hub", Kind: "build", Branch: "topic", Started: ts(0, 1), Status: "done"},
+		{ID: "f1", Project: "hub", Mission: "fix", Kind: "build", Branch: "topic", Started: ts(1, 1), Status: "done"},
+		{ID: "f2", Project: "hub", Mission: "fix", Kind: "build", Branch: "topic", Started: ts(1, 2), Status: "done"},
+	}, m))
+	if n := got["build"].Sources[ReviewFix]; n != 1 || got["review-fix"].Corrections != 0 {
+		t.Errorf("build = %+v, review-fix = %+v", got["build"], got["review-fix"])
+	}
+}
+
 func TestRetroCorrections(t *testing.T) {
 	dir := t.TempDir()
 	b := filepath.Join(dir, "retros", "batches")

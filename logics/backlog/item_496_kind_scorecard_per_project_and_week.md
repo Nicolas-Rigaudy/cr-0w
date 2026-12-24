@@ -77,6 +77,11 @@ Built on branch `mission/item-496-autopilot`, not merged. Runbook: `runbooks/kin
 - AC2c: met. `tools/crow-core/kind_watch_tick_test.go`. The core tick posts the note, no model is woken.
 - AC3: partly met. `crow-gather weekly` returns the table (`kinds.table`, `kinds.needs_work`; test in `tests/test_crow_gather.py`). The rollup draft does not show it yet.
 - Answer verbs seen in mission events: `answer`, `dig`, `go`, `approve`, `pick`. `go` and `approve` are not corrections.
+- Landing review fixes (branch `mission/item-496-autopilot`, not merged):
+  - `msg` and `change` count as corrections too. `ok`, `no` and `abandon` do not.
+  - `crow-runs history` exits when `cdx runs --since 30d` fails, and a run that ends or starts during the read is not `lost`.
+  - The runs of a `review-fix` mission count as one fix per review.
+  - `crow-gather weekly --since` asks for the kinds of the week it starts in.
 - Skipped: the `weekly` skill is `local/hub-skills/weekly/SKILL.md`, private and outside the worktree. Add `kinds` to its Keys list and a rollup section `## Work by kind` that pastes `kinds.table`, then the `kinds.needs_work` lines.
 - Left: that skill edit, the merge, a core rebuild and restart, then one weekly gather against the live core.
 

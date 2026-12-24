@@ -116,12 +116,15 @@ _finished_cache = {}
 MISSION_WINDOW, MISSION_WINDOW_S = "30d", 30 * 24 * 3600  # how far back a mission's runs are summed (item_494)
 
 
-def finished_rows(since, ttl=8):
-    """Every cdx run since `since` (running ones have no ended_at), keyed by run id."""
+def finished_rows(since, ttl=8, strict=False):
+    """Every cdx run since `since` (running ones have no ended_at), keyed by run id.
+    A failed cdx call reads as no run; strict exits on it instead."""
     hit = _finished_cache.get(since)
     if hit and time.time() - hit[0] < ttl:
         return hit[1]
     out = sh("cdx", "runs", "--since", since, "--limit", "1000" if since == MISSION_WINDOW else "200", "--json")
+    if strict and not out:
+        sys.exit(f"crow: `cdx runs --since {since} --json` failed; cannot tell how the runs ended")
     runs = {r["run_id"]: r for r in (json.loads(out).get("runs", []) if out else [])}
     _finished_cache[since] = (time.time(), runs)
     return runs
@@ -185,11 +188,14 @@ def fmt_cost(cost, budget=None):
 
 def history(now=None):
     """Every ledger run, oldest first, with its result (item_496): what core counts per kind and week.
-    cdx is asked for MISSION_WINDOW. A run older than that reads `unknown`, a newer one cdx does not know `lost`."""
+    cdx is asked for MISSION_WINDOW. A run older than that reads `unknown`, a newer one cdx does not know `lost`.
+    Exits when cdx fails. Ledger, running, finished, in that order: a run that starts or ends meanwhile is never `lost`."""
     now = now or time.time()
-    done, running = finished(MISSION_WINDOW), {r.get("run_id") for r in running_runs()}
+    recs = ledger()
+    running = {r.get("run_id") for r in running_runs()}
+    done = {k: r for k, r in finished_rows(MISSION_WINDOW, ttl=0, strict=True).items() if r.get("ended_at")}
     out = []
-    for rec in ledger():
+    for rec in recs:
         if not rec.get("started_at"):
             continue
         rid, r = rec["run_id"], done.get(rec["run_id"])

@@ -181,7 +181,7 @@ func Build(in Input) (Card, error) {
 		}
 		answers(u, evs, within)
 	}
-	for _, f := range fixes(runs) {
+	for _, f := range fixes(runs, byRun) {
 		if !within(f.fix.Started) || in.Project != "" && f.fix.Project != in.Project {
 			continue
 		}
@@ -269,8 +269,12 @@ func group(missions []contract.Mission, runs []Run) ([]*unit, map[string]*unit) 
 
 var answerFile = regexp.MustCompile(`^answers\.v(\d+)\.md$`)
 
+// changeVerbs queue the mission again with the owner's words (mission.Verbs, mission.ReplyOpen).
+// go, ok and approve accept; no and abandon cancel.
+var changeVerbs = []string{"answer", "pick", "msg", "change"}
+
 // answers counts the digs, and one correction per round after the first whose answers started
-// another round. go, approve and the resume-cap question change nothing.
+// another round. The resume-cap question changes nothing.
 func answers(u *unit, evs []contract.Event, within func(string) bool) {
 	last := 0
 	for _, e := range evs {
@@ -293,7 +297,7 @@ func answers(u *unit, evs []contract.Event, within func(string) bool) {
 			continue
 		}
 		m := answerFile.FindStringSubmatch(filepath.Base(d.File))
-		if m == nil || d.Verb != "answer" && d.Verb != "pick" {
+		if m == nil || !slices.Contains(changeVerbs, d.Verb) {
 			continue
 		}
 		if v, _ := strconv.Atoi(m[1]); v > 1 && v < last && !changed[v] {
@@ -306,23 +310,29 @@ func answers(u *unit, evs []contract.Event, within func(string) bool) {
 type fixed struct{ fix, of *Run }
 
 // fixes finds the runs that fix what a review found: a review-fix run, or a build on a branch
-// after a review of it. of is the first run that is neither on the same branch.
-func fixes(runs []Run) []fixed {
+// after a review of it. of is the first run that is neither on the same branch. The ledger calls
+// the runs of a review-fix mission build: the kind of their unit tells.
+func fixes(runs []Run, byRun map[string]*unit) []fixed {
 	first, reviewed := map[[2]string]*Run{}, map[[2]string]bool{}
+	fixing := map[*unit]bool{}
 	var out []fixed
 	for i := range runs {
 		r := &runs[i]
 		key := [2]string{r.Project, r.Branch}
 		named := r.Branch != "" && r.Branch != "main" && r.Branch != "master"
+		u := byRun[r.ID]
+		reviewFix := r.Kind == "review-fix" || u.kind == "review-fix"
 		switch {
-		case r.Kind == "review":
+		case reviewFix && fixing[u] && !reviewed[key]: // the same fix, resumed
+		case r.Kind == "review" && !reviewFix:
 			reviewed[key] = reviewed[key] || named
-		case r.Kind == "review-fix" || r.Kind == "build" && named && reviewed[key]:
+		case reviewFix || r.Kind == "build" && named && reviewed[key]:
 			f := fixed{fix: r}
 			if named {
 				f.of = first[key]
 			}
 			out = append(out, f)
+			fixing[u] = true
 			reviewed[key] = false // the next fix needs a new review: a resumed fix is the same round
 		case named && first[key] == nil:
 			first[key] = r

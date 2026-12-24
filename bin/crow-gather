@@ -501,10 +501,11 @@ def kinds_table(card):
 def weekly(state, since):
     monday = since or TODAY - dt.timedelta(TODAY.weekday())
     year, week, _ = TODAY.isocalendar()
+    kinds_year, kinds_week, _ = monday.isocalendar()  # --since last week wants that week's runs
     tracker = tracker_ids()
     shots = crow_lib.machine_dir(str(ROOT)) / "shots"
     sources = gather({
-        "kinds": lambda: kinds_table(core_get(f"/api/state/kinds?week={year}-W{week:02d}")),
+        "kinds": lambda: kinds_table(core_get(f"/api/state/kinds?week={kinds_year}-W{kinds_week:02d}")),
         "jira": lambda: team_jira(tracker.get("jira_project"), monday.isoformat()),
         "mail": lambda: run([str(BIN / "crow-today"), "mail", monday.isoformat(), "80"], timeout=60, as_json=True),
         "activity": lambda: run([str(BIN / "crow-activity"), "--since", monday.isoformat(),

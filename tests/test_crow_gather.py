@@ -207,7 +207,7 @@ def test_brief_drops_mrs_with_the_forge_brick_off(hub):
     assert "mrs" not in gather(hub, "brief", env=env)
 
 
-def test_weekly_kinds_table():
+def _module():
     import importlib.machinery
     import importlib.util
     import pathlib
@@ -215,6 +215,30 @@ def test_weekly_kinds_table():
     loader = importlib.machinery.SourceFileLoader("crow_gather_kinds", str(path))
     mod = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
     loader.exec_module(mod)
+    return mod
+
+
+def test_weekly_kinds_follow_since(monkeypatch):
+    mod, asked = _module(), []
+
+    class Stop(Exception):
+        pass
+
+    def gather(sources, *a, **k):
+        sources["kinds"]()
+        raise Stop
+    monkeypatch.setattr(mod, "core_get", lambda path: asked.append(path) or {"error": "down"})
+    monkeypatch.setattr(mod, "gather", gather)
+    for since in (dt.date(2026, 12, 14), None):
+        try:
+            mod.weekly({}, since)
+        except Stop:
+            pass
+    assert asked == ["/api/state/kinds?week=2026-W51", "/api/state/kinds?week={}-W{:02d}".format(*TODAY.isocalendar()[:2])]
+
+
+def test_weekly_kinds_table():
+    mod = _module()
     row = {"project": "hub", "kind": "design", "count": 3, "done": 1, "failed": 2, "abandoned": 0, "open": 0, "unknown": 0,
            "success_rate": 0.33, "mean_cost_usd": 1.5, "mean_rounds": None, "corrections": 4, "needs_work": True, "why": "1 of 3 ended well"}
     out = mod.kinds_table({"kinds": [row]})
