@@ -108,6 +108,30 @@ func TestPendingWorkCountsActionableQueueRows(t *testing.T) {
 	}
 }
 
+// A wake the butler has not heard keeps the passes full, until the period runs out of time.
+func TestPendingWorkCountsAnAwayWake(t *testing.T) {
+	db, err := store.Open(filepath.Join(t.TempDir(), "core.db"), t.TempDir(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	now := time.Date(2026, 11, 10, 9, 0, 0, 0, time.UTC)
+	env := mission.Env{Store: db, Now: func() time.Time { return now }}
+	home := t.TempDir()
+	check := func(what string, want bool) {
+		t.Helper()
+		if got := pendingWork(home, env, config.DefaultAskCompact, now); got != want {
+			t.Errorf("%s: pending %v, want %v", what, got, want)
+		}
+	}
+	put(t, filepath.Join(awayDir(home), "mode.json"), `{"until":"2026-11-10T10:00:00+00:00"}`)
+	check("away with nothing to say", false)
+	put(t, filepath.Join(awayDir(home), "wakes", "1.txt"), "failed twice")
+	check("a wake waits", true)
+	now = now.Add(time.Hour)
+	check("the time is over", false)
+}
+
 func TestOnBattery(t *testing.T) {
 	dir := t.TempDir()
 	now := time.Now()

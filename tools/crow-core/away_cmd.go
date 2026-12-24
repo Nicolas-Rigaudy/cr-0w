@@ -32,6 +32,17 @@ func awayOn(home string) bool {
 	return err == nil
 }
 
+// awayWaiting says a wake waits for the butler in a period still running. One out of time waits for the owner.
+func awayWaiting(home string, now time.Time) bool {
+	var m struct{ Until time.Time }
+	b, err := os.ReadFile(filepath.Join(awayDir(home), "mode.json"))
+	if err != nil || json.Unmarshal(b, &m) != nil || !now.Before(m.Until) {
+		return false
+	}
+	files, _ := filepath.Glob(filepath.Join(awayDir(home), "wakes", "*.txt"))
+	return len(files) > 0
+}
+
 func awayExec(engine string) func(stdin []byte, args ...string) (string, error) {
 	return func(stdin []byte, args ...string) (string, error) {
 		ctx, cancel := context.WithTimeout(context.Background(), awayTimeout)

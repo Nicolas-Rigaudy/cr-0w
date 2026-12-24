@@ -68,7 +68,8 @@ func (g *tickGate) quiet() bool {
 }
 
 // pendingWork says the state files hold work a tick moves forward: a live mission, a queue entry
-// a tick can act on now, a branch on its way to main that waits for no owner answer, or an ask due for its compaction.
+// a tick can act on now, a branch on its way to main that waits for no owner answer, an away wake
+// not delivered yet, or an ask due for its compaction.
 // A read that fails counts as work.
 func pendingWork(home string, env mission.Env, compact config.AskCompact, now time.Time) bool {
 	ms, err := env.List()
@@ -86,6 +87,9 @@ func pendingWork(home string, env mission.Env, compact config.AskCompact, now ti
 	}
 	works, err := land.NewStore(home).Works()
 	if err != nil || slices.ContainsFunc(works, func(w land.Item) bool { return w.Ask == "" }) {
+		return true
+	}
+	if awayWaiting(home, now) {
 		return true
 	}
 	if compact.Off {
