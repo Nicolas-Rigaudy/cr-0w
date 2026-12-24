@@ -250,8 +250,9 @@ func (s *stage) autoHeld(w Item) (string, error) {
 	}
 	p := s.projects[w.Project]
 	i := slices.IndexFunc(v.runs, func(r Run) bool { return r.RunID == w.ID })
-	// A repair that rewrote the commits leaves crow-runs none of the run's own to find.
-	lost := i >= 0 && w.Repaired && !v.runs[i].Dismissed && v.runs[i].Branch == "" && v.runs[i].AutoWhy == ""
+	// A repair that rewrote the commits leaves crow-runs none of the run's own to find. Rebased on a newer
+	// main, the row then names the branch with nothing unlanded: it read main's own commits.
+	lost := i >= 0 && w.Repaired && !v.runs[i].Dismissed && v.runs[i].Unlanded == 0 && v.runs[i].AutoWhy == ""
 	if i < 0 || lost { // out of the window: the switch and the kept branches still count
 		if !p.auto(v.flags) || v.file.Kept[w.Project][w.Branch] != "" {
 			return "it is held", nil

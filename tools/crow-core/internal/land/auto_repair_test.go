@@ -63,16 +63,27 @@ func TestAutoRunIsRepairedThenLands(t *testing.T) {
 		}
 		landsRepaired(t, f, s, st, "failed: pytest")
 	})
-	t.Run("the repair rewrote the commits", func(t *testing.T) { // crow-runs finds none of the run's own
-		f, s, st, runs := autoFake(t, blocked, nil)
-		repairs(s, func() {
-			write(t, filepath.Join(f.wt, "b.txt"), "fixed\n")
-			git(t, f.wt, "commit", "-qa", "--amend", "-m", "other subject")
-			r := &(*runs)[0]
-			r.Auto, r.Branch, r.Main, r.Unlanded = false, "", "", 0
+	// crow-runs finds none of the run's own: no row, or one with main's commits when main moved meanwhile.
+	for name, moved := range map[string]bool{"the repair rewrote the commits": false, "the repair rewrote the commits on a newer main": true} {
+		t.Run(name, func(t *testing.T) {
+			f, s, st, runs := autoFake(t, blocked, nil)
+			if moved {
+				commit(t, f.repo, "main.txt", "x\n")
+				git(t, f.repo, "push", "-q", "origin", "main")
+			}
+			repairs(s, func() {
+				git(t, f.wt, "rebase", "-q", "main")
+				write(t, filepath.Join(f.wt, "b.txt"), "fixed\n")
+				git(t, f.wt, "commit", "-qa", "--amend", "-m", "other subject")
+				r := &(*runs)[0]
+				r.Auto, r.Unlanded, r.Unpushed = false, 0, 0
+				if !moved {
+					r.Branch, r.Main = "", ""
+				}
+			})
+			landsRepaired(t, f, s, st, "off by one")
 		})
-		landsRepaired(t, f, s, st, "off by one")
-	})
+	}
 }
 
 // Commits after the repair are reviewed. A block then ends the entry, with no second repair.
