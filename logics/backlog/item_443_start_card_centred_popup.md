@@ -63,5 +63,5 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-24T12:53:50.193641+00:00 | cdx | 29bd65dd8aa342a982f86fad792ad59d | autopilot-item_443_start_card_centred_popup | running |  |  |
+| 2026-12-24T13:08:53.909420+00:00 | cdx | 29bd65dd8aa342a982f86fad792ad59d | autopilot-item_443_start_card_centred_popup | succeeded |  |  |
 
