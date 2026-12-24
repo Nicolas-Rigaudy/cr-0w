@@ -44,6 +44,9 @@ Use when the user wants work done in project repos without opening a session the
   (`crow_lib.SHARED_DENY`) plus `CROW_SHARED_CHECKOUT=1` in their env, which `bin/crow-precommit-check` refuses.
   A follow-up run that fixes review findings on an existing run's worktree must not take `--shared-checkout`:
   it cannot commit. Pass `--cwd <worktree>` alone (or `--continue-run`), so the branch gets its commit.
+- **A run that commits nothing** (a plan, a report) in its own worktree takes `--no-commit`. Its record says `no_commit`,
+  and autopilot starts items beside it. Without the flag a build run without a Logics item counts as touching every file
+  and holds every item of the repo. Commits are refused as for `--shared-checkout`; a retry keeps the flag.
 - **Mission runs** of a kind with `worktree: true` (plan, build, design, repair, review-fix) get `--worktree <mission id>`
   from the tick: they run in `<repo>.wt/<mission id>` on branch `mission/<mission id>`, created from main when missing.
 - **Gate before dispatch:** a run can only commit when the repo's gate is green on main. Run it from the hub first;

@@ -310,8 +310,19 @@ def test_fit_keeps_two_runs_of_a_repo_on_separate_files(hub, fits):
     assert not out["item_003_demo"]["ok"]  # no Touches line: any file
     runs(label="by hand")
     assert not fits(apart)["item_001_demo"]["ok"]  # a build without an item: any file
+    assert fits(apart)["item_001_demo"]["clash"]  # the matcher looks past it
+    runs(label="a plan", no_commit=True)
+    assert fits(apart, same)["item_002_demo"]["ok"]  # commits nothing
     runs(kind="review", permission="review")
     assert fits(apart, same)["item_002_demo"]["ok"]
+
+
+def test_a_no_commit_run_says_so_in_its_record_and_may_not_commit(hub, capsys):
+    calls = hub.go("--no-commit", capsys=capsys)[3]
+    assert hub.last()["no_commit"] is True and "build-shared" in " ".join(calls[0])  # its settings deny git commit
+    assert "--no-commit" in hub.cr.kind_args(hub.last())  # a retry keeps it
+    hub.go(capsys=capsys)
+    assert "no_commit" not in hub.last()
 
 
 def test_fit_waits_for_the_day_auto_work_gets_a_share_again(hub, fits):

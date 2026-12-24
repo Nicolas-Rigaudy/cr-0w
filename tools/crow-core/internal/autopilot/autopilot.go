@@ -325,7 +325,7 @@ func PlanFor(st Store, d Deps, project string) (Plan, error) {
 		} else if next != nil {
 			h.Reasons = []string{"after " + next.Ref}
 		} else {
-			h.Reasons = []string{"after the first " + strconv.Itoa(lookAhead)}
+			h.Reasons = []string{"after " + strconv.Itoa(lookAhead) + " others that do not fit"}
 		}
 		p.Held = append(p.Held, h)
 	}

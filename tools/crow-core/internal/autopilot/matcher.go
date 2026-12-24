@@ -14,7 +14,8 @@ import (
 
 // The matcher (item_527) fills each free slot. The open project that is furthest behind its share
 // goes first (stride scheduling: a start moves its counter by 1/weight, the smallest counter is
-// next). Its first lookAhead startable items are tried in order, and the first that fits starts.
+// next). Its startable items are tried in order, and the first that fits starts. The search ends after
+// lookAhead items that no running run holds: those held by one do not count.
 
 const (
 	lookAhead  = 10 // candidates tried per project and slot
@@ -35,7 +36,8 @@ type Fit struct {
 	OK      bool   `json:"ok"`
 	Account string `json:"account"`
 	Why     string `json:"why"`
-	At      string `json:"at"` // expected start (RFC 3339), empty when nobody knows
+	At      string `json:"at"`    // expected start (RFC 3339), empty when nobody knows
+	Clash   bool   `json:"clash"` // a running run may touch the same files
 }
 
 // Wait is an item the matcher skipped, with why and when it should start.
@@ -209,20 +211,43 @@ func (s Store) Waits() (WaitList, error) {
 	return l, err
 }
 
-// ask runs Deps.Fit on the first lookAhead items.
-func ask(d Deps, items []Item) ([]Item, []Fit, error) {
-	items = items[:min(len(items), lookAhead)]
-	if d.Fit == nil || len(items) == 0 {
-		return items, slices.Repeat([]Fit{{OK: true}}, len(items)), nil
+// ask runs Deps.Fit on the items.
+func ask(d Deps, items []Item) ([]Fit, error) {
+	if d.Fit == nil {
+		return slices.Repeat([]Fit{{OK: true}}, len(items)), nil
 	}
 	fits, err := d.Fit(items)
 	if err == nil && len(fits) != len(items) {
 		err = fmt.Errorf("%d answers for %d items", len(fits), len(items))
 	}
 	if err != nil {
-		return items, nil, fmt.Errorf("fit: %w", err)
+		return nil, fmt.Errorf("fit: %w", err)
 	}
-	return items, fits, nil
+	return fits, nil
+}
+
+// look gives the items to try in order, until try says stop, lookAhead items without a clash were
+// tried or none is left. Each batch is twice the last: few crow-runs calls on a long roadmap.
+func look(d Deps, items []Item, try func(Item, Fit) (stop bool, err error)) error {
+	for tried, size := 0, lookAhead; len(items) > 0 && tried < lookAhead; size *= 2 {
+		batch := items[:min(len(items), size)]
+		items = items[len(batch):]
+		fits, err := ask(d, batch)
+		if err != nil {
+			return err
+		}
+		for i, it := range batch {
+			if !fits[i].Clash {
+				if tried++; tried > lookAhead {
+					return nil
+				}
+			}
+			if stop, err := try(it, fits[i]); stop || err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // fits is the first item of one project that could start now, and the waits of those before it. For the plan.
@@ -234,27 +259,26 @@ func (s Store) fits(d Deps, project string, free []Item) (*Item, map[string]Wait
 	if err != nil {
 		return nil, waits, err
 	}
-	free, fits, err := ask(d, free)
-	if err != nil {
-		return nil, waits, err
-	}
-	for i, it := range free {
+	var next *Item
+	err = look(d, free, func(it Item, fit Fit) (bool, error) {
 		if it.Gate != GateLive {
 			w, err := f.closed(it, d.Now())
 			if err != nil {
-				return nil, waits, err
+				return false, err
 			}
 			if w != nil {
 				waits[it.Ref] = *w
-				continue
+				return false, nil
 			}
 		}
-		if fits[i].OK {
-			return &free[i], waits, nil
+		if fit.OK {
+			next = &it
+			return true, nil
 		}
-		waits[it.Ref] = Wait{Project: project, Ref: it.Ref, Title: it.Title, Why: fits[i].Why, At: fits[i].At}
-	}
-	return nil, waits, nil
+		waits[it.Ref] = Wait{Project: project, Ref: it.Ref, Title: it.Title, Why: fit.Why, At: fit.At}
+		return false, nil
+	})
+	return next, waits, err
 }
 
 // tick is one pass over the open projects.
@@ -405,29 +429,28 @@ func (t *tick) match(on []string) error {
 
 // first starts the first of the items that fits. The others before it get their expected start.
 func (t *tick) first(items []Item) (bool, error) {
-	items, fits, err := ask(t.d, items)
-	if err != nil {
-		return false, err
-	}
-	for i, it := range items {
+	started := false
+	err := look(t.d, items, func(it Item, fit Fit) (bool, error) {
 		k := key(it.Project, it.Ref)
 		switch {
-		case !fits[i].OK:
-			t.waits[k] = Wait{Project: it.Project, Ref: it.Ref, Title: it.Title, Why: fits[i].Why, At: fits[i].At}
+		case !fit.OK:
+			t.waits[k] = Wait{Project: it.Project, Ref: it.Ref, Title: it.Title, Why: fit.Why, At: fit.At}
 		case t.busy >= t.max:
 			t.waits[k] = Wait{Project: it.Project, Ref: it.Ref, Title: it.Title, Why: fmt.Sprintf("all %d run slots are busy", t.max)}
 		case t.failed[it.Project] >= maxFailed:
-			return false, nil
+			return true, nil
 		default:
 			ok, err := t.start(it)
 			if ok || err != nil {
-				return ok, err
+				started = ok
+				return true, err
 			}
 			t.failed[it.Project]++
 			t.done[k] = true // not again in this tick
 		}
-	}
-	return false, nil
+		return false, nil
+	})
+	return started, err
 }
 
 // start dispatches one item. False without an error: refused, named in Skipped.

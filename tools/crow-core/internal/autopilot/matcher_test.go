@@ -38,9 +38,6 @@ func newYard(t *testing.T, now string, slots int, items ...Item) *yard {
 			return len(y.ends), y.max, nil
 		},
 		Fit: func(items []Item) ([]Fit, error) {
-			if len(items) > lookAhead {
-				t.Errorf("asked for %d items", len(items))
-			}
 			var out []Fit
 			for _, it := range items {
 				out = append(out, y.fit(it))
@@ -179,6 +176,39 @@ func TestLooksAtTenItemsPerSlot(t *testing.T) {
 	y := newYard(t, "2026-12-15 10:00", 1, backlog("p", "personal", 12)...)
 	y.fit = func(it Item) Fit { return Fit{OK: it.Ref == "item_p10", Why: "too big"} } // the eleventh
 	if rep := y.tick(t); len(y.starts) != 0 || len(rep.Waits) != lookAhead {
+		t.Fatalf("started %v, %d waits", y.starts, len(rep.Waits))
+	}
+}
+
+func TestItemsHeldByARunDoNotUseUpTheWindow(t *testing.T) {
+	y := newYard(t, "2026-12-15 10:00", 1, backlog("p", "personal", 60)...)
+	clash := Fit{Clash: true, Why: "may touch the same files as x, which runs now"}
+	free := map[string]bool{"item_p47": true, "item_p50": true}
+	y.fit = func(it Item) Fit {
+		if free[it.Ref] {
+			return Fit{OK: true}
+		}
+		return clash
+	}
+	plan, err := PlanFor(y.st, y.d, "p")
+	if err != nil || plan.Next == nil || plan.Next.Ref != "item_p47" || plan.Held[0].Reasons[0] != clash.Why {
+		t.Fatalf("plan %+v err %v", plan, err)
+	}
+	y.tick(t)
+	if strings.Join(y.starts, ",") != "item_p47" { // the first in roadmap order, one slot
+		t.Fatalf("started %v", y.starts)
+	}
+
+	// Items without a clash still count: ten of them end the search, however many clash between them.
+	y = newYard(t, "2026-12-15 10:00", 1, backlog("p", "personal", 60)...)
+	asked := 0
+	y.fit = func(it Item) Fit {
+		if asked++; asked%2 == 1 {
+			return clash
+		}
+		return Fit{OK: it.Ref == "item_p21", Why: "too big"} // the eleventh without a clash
+	}
+	if rep := y.tick(t); len(y.starts) != 0 || len(rep.Waits) != 2*lookAhead+1 {
 		t.Fatalf("started %v, %d waits", y.starts, len(rep.Waits))
 	}
 }

@@ -2615,7 +2615,7 @@ class Fit:
         for r in self.first.going:
             rec = self.first.recs.get(r.get("run_id")) or {}
             if rec.get("project") != project(it["project"])["name"] or rec.get("checkout") == "shared" \
-                    or rec.get("permission") == "review" or rec.get("kind") == "review":
+                    or rec.get("no_commit") or rec.get("permission") == "review" or rec.get("kind") == "review":
                 continue
             if crow_gate.overlap(it.get("touches"), item_areas(root, rec.get("logics_ref"))):
                 out.append((self.ends(r), rec.get("logics_ref") or rec.get("label") or r["run_id"][:8]))
@@ -2652,11 +2652,12 @@ class Fit:
         return None if None in at else max(at)
 
     def of(self, it):
-        """{project, ref, ok, account, why, at}: at is the expected start of an item that waits."""
+        """{project, ref, ok, account, why, at, clash}: at is the expected start of an item that waits, clash says a
+        running run holds it (it does not use up the matcher's window)."""
         out = {"project": it["project"], "ref": it["ref"], "ok": False}
         a, limits = self.limits(it)
         if hit := self.clash(it):
-            return {**out, "why": hit[0], "at": hit[1].isoformat(timespec="minutes")}
+            return {**out, "clash": True, "why": hit[0], "at": hit[1].isoformat(timespec="minutes")}
         scope = limits.scope
         if scope not in self.states:
             self.states[scope] = crow_lib.background_state(
@@ -2806,7 +2807,7 @@ def isolation_refusal(a, acct, cwd, rows):
 def kind_args(rec):
     """`--kind` (and `--profile`) that start a ledger row's kind again; a row from before item_491 gets the new name."""
     kind, profile = crow_lib.canonical_kind(rec.get("kind") or "build", rec.get("profile"))
-    return ["--kind", kind, *(["--profile", profile] if profile else [])]
+    return ["--kind", kind, *(["--profile", profile] if profile else []), *(["--no-commit"] if rec.get("no_commit") else [])]
 
 
 def use_kind(a):
@@ -3270,7 +3271,8 @@ def start_run(a):
     state = crow_lib.isolated_state_dir(cwd) if a.isolate else STATE
     over = {crow_lib.kind_env_names(a.kind, a.profile, "TIMEOUT_MIN")[0]: str(a.timeout_min)} if a.timeout_min else {}
     flags, env = crow_lib.run_flags(a.kind, provider, a.model, a.power, a.continue_run, env={**os.environ, **over},
-                                    budget=a.budget, state=state, write_dir=write_dirs, shared=a.shared, guard=guard,
+                                    budget=a.budget, state=state, write_dir=write_dirs,
+                                    shared=a.shared or getattr(a, "no_commit", False), guard=guard,
                                     steer=steer, spec=spec, profile=a.profile)
     if a.isolate:  # cdx failover could land on a full-login account, which refuses isolation; requeue moves it
         flags = [f for f in flags if f != "--failover"]
@@ -3326,6 +3328,8 @@ def start_run(a):
         rec["isolated"] = True
     if a.shared:
         rec["checkout"] = "shared"
+    if getattr(a, "no_commit", False):
+        rec["no_commit"] = True
     if a.logics:
         rec["logics_ref"] = a.logics
     if a.mission:
@@ -3543,6 +3547,8 @@ def main():
                    "when missing (mission kinds with a worktree)")
     d.add_argument("--shared-checkout", action="store_true", help="the run only reads the checkout (outputs to the vault "
                    "or local/state): it starts beside a run that holds it and may not commit (default for ritual runs)")
+    d.add_argument("--no-commit", action="store_true", help="the run commits nothing (a plan, a report): git refuses its "
+                   "commits and autopilot starts items beside it")
     d.add_argument("--account", help="run on this account (an ask-first account needs the owner's OK first)")
     d.add_argument("--scope", choices=crow_lib.LAUNCH_SCOPES, help="pick the account by this scope instead of the "
                    "project's registry scope (item_473)")
