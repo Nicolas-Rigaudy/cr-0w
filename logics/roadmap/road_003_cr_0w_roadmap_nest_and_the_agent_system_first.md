@@ -36,7 +36,7 @@ Owner decisions (2026-12-16): deck items that assume the deck is the hub stay pa
 - Waiting on the owner: the pipeline viewer plan (mission `20261216-plan-pipeline-viewer`, board pick in the Inbox). It joins the Desk and MR panel once picked.
 - `req_091_nest_screen_redesign_pass_home_desk_projects_ops`: Nest screen redesign pass: Home, Desk, Projects, Ops
 - Exit signal: terminal opens per day: 0 on a normal work day.
-- Progress: 6/33 closed
+- Progress: 7/33 closed
 
 ## 2.1 - R2b Agent system you can trust (Top priority, Dec to Feb)
 - Goal: agents, supervisor, butler, runs, sessions and missions take the right account, write readable reports, ask answerable questions and land their work. A night away fills both slots.
@@ -61,7 +61,7 @@ Owner decisions (2026-12-16): deck items that assume the deck is the hub stay pa
 - Goal: brief, eod, retro and learnings run alone and feed each other.
 - Scope, in order: `req_078_daily_learnings_review_approve_what_crow_learns_then_plan_and_launch_it` via `task_037_orchestrate_the_daily_learnings_review`: `item_359_learnings_store_crow_learn_cli_and_daily_vault_note` → `item_360_retro_feeds_the_learnings_store_with_a_deeper_redesign_pass` → `item_361_nexus_and_review_ledger_sources_for_the_learnings_store` → `item_362_daily_review_step_that_approves_dispatches_and_plans` → `item_363_learnings_feed_in_nest_and_deck`; then `req_079_daily_automation_prepared_rituals_nest_buttons_push_watchers_evening_card` via `task_038_orchestrate_daily_automation_in_nest`: `item_366_nest_quick_buttons_for_routines_ready_items_and_rescue` → `item_368_evening_eod_card_in_nest` → `item_294_core_snooze_route_for_threads_and_checks_agenda_snooze_button` → `item_320_follow_up_watch_list_for_things_the_owner_asks_crow_to_keep_an_eye_on` → `item_180_rituals_as_mission_kinds_started_from_nest` → `item_182_retro_mission_kind_that_improves_crow`.
 - Exit signal: a week of unattended days.
-- Progress: 0/15 closed
+- Progress: 1/15 closed
 
 ## 9.0 - Parked, nothing dropped (Later)
 - Goal: parked until R4 closes or the owner pulls one forward.
