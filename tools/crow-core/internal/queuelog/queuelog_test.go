@@ -119,6 +119,42 @@ func TestDayHasARowPerDecision(t *testing.T) {
 	}
 }
 
+// A landing made by branch has no run id: the ledger's branch gives its source and build cost.
+func TestLandingByBranchFindsItsBuilds(t *testing.T) {
+	r := newRig(t)
+	add := func(id, project, branch, label string, h, cost float64) {
+		r.in.Runs = append(r.in.Runs, Run{ID: id, Project: project, Branch: branch, Label: label, Ref: "item_" + id, Kind: "build",
+			Account: "acc-" + id, Started: ts(h), Ended: ts(h + 0.1), Status: "done", CostUSD: usd(cost)})
+	}
+	add("fix", "p", "mission/x", "x-fix", 1.5, 2) // listed first, started second
+	add("build", "p", "mission/x", "tonight-x", 1, 4)
+	add("review", "p", "mission/x", "land-review-mission-x-abc", 2, 0.5)
+	add("other", "q", "mission/x", "now-x", 1, 100)
+	add("sibling", "p", "mission/x-2", "now-x-2", 1, 100)
+	add("later", "p", "mission/x", "now-again", 4, 100)
+	r.in.Landings = []Landing{
+		{TS: ts(3), RunID: "branch:p:mission/x", Project: "p", Branch: "mission/x", State: "landed"},
+		{TS: ts(3), RunID: "branch:p:mission/none", Project: "p", Branch: "mission/none", State: "landed"},
+	}
+	r.pass(5)
+	rows, err := r.s.Rows(time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	by := map[string]Row{}
+	for _, x := range rows {
+		if x.Action == Land {
+			by[x.Title] = x
+		}
+	}
+	if l := by["mission/x"]; l.Source != "tonight" || l.Ref != "item_build" || l.Kind != "build" || l.Account != "acc-build" || l.CostUSD == nil || *l.CostUSD != 6.5 {
+		t.Errorf("land row = %+v, want the first build and cost 6.5", l)
+	}
+	if l := by["mission/none"]; l.Source != "manual" || l.CostUSD != nil {
+		t.Errorf("land row without a run = %+v, want manual at an unknown cost", l)
+	}
+}
+
 // AC2: each trigger sends one report.
 func TestNeedsYouSendsOnce(t *testing.T) {
 	r := newRig(t)

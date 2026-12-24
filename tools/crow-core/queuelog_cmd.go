@@ -172,7 +172,8 @@ func queueRuns(ledger string, dispatch map[string]any, decisions []autopilot.Dec
 			continue
 		}
 		d, auto := picked[id]
-		r := queuelog.Run{ID: id, Project: text(m, "project"), Label: text(m, "label"), Ref: cmp.Or(text(m, "logics_ref"), d.Ref),
+		work, _ := m["work"].(map[string]any) // the worktree of a run started in the main checkout
+		r := queuelog.Run{ID: id, Project: text(m, "project"), Branch: cmp.Or(text(work, "branch"), text(m, "branch")), Label: text(m, "label"), Ref: cmp.Or(text(m, "logics_ref"), d.Ref),
 			Kind: cmp.Or(text(m, "kind"), d.Kind), Account: text(m, "account"), By: text(m, "by"), Mission: text(m, "mission"),
 			Source: d.Source, Auto: auto, Started: text(m, "started_at")}
 		if f := done[id]; f != nil {

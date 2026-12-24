@@ -25,13 +25,15 @@ func TestQueueInputsReadEveryRecord(t *testing.T) { // item_532 AC1
 			t.Fatal(err)
 		}
 	}
-	write("runs.jsonl", `{"run_id":"r1","project":"demo","label":"tonight-item-1","started_at":"2026-12-22T01:00:00+00:00","kind":"build","logics_ref":"item_1"}
+	write("runs.jsonl", `{"run_id":"r1","project":"demo","label":"tonight-item-1","started_at":"2026-12-22T01:00:00+00:00","branch":"main","kind":"build","logics_ref":"item_1"}
+{"run_id":"r1","work":{"cwd":"/w/a","branch":"mission/a"}}
 {"run_id":"r1","end_sha":"abc"}
 {"run_id":"r2","project":"demo","label":"item-2-autopilot","started_at":"2026-12-22T01:10:00+00:00"}
 {"run_id":"old","project":"demo","label":"x","started_at":"2026-11-01T01:00:00+00:00"}
 `)
 	write("autopilot/decisions.jsonl", `{"ts":"2026-12-22T01:10:00Z","project":"demo","ref":"item_2","run_id":"r2","reason":"ready","source":"audit"}`+"\n")
-	write("autopilot/landings.jsonl", `{"ts":"2026-12-22T02:30:00Z","run_id":"r1","project":"demo","branch":"mission/a","state":"landed"}`+"\n")
+	write("autopilot/landings.jsonl", `{"ts":"2026-12-22T02:30:00Z","run_id":"r1","project":"demo","branch":"mission/a","state":"landed"}
+{"ts":"2026-12-22T02:40:00Z","run_id":"branch:demo:mission/a","project":"demo","branch":"mission/a","state":"landed"}`+"\n")
 	write("autopilot/parked.json", `{"demo/item_3":{"project":"demo","ref":"item_3","gate":"prep","state":"asked","ask":"ask-1","asked":"2026-12-22T02:00:00Z"},"demo/item_4":{"project":"demo","ref":"item_4","gate":"prep","state":"running"}}`)
 	write("autopilot/waits.json", `{"ts":"2026-12-22T02:00:00Z","items":[{"project":"demo","ref":"item_5","why":"all 3 run slots are busy"}]}`)
 	pilot := autopilot.NewStore(home)
@@ -58,7 +60,7 @@ func TestQueueInputsReadEveryRecord(t *testing.T) { // item_532 AC1
 	for _, r := range rows {
 		got = append(got, r.Action+" "+r.Ref+" "+r.Source)
 	}
-	want := "start item_1 tonight,start item_2 audit,end item_1 tonight,park item_3 autopilot,land item_1 tonight,skip item_5 autopilot"
+	want := "start item_1 tonight,start item_2 audit,end item_1 tonight,park item_3 autopilot,land item_1 tonight,land item_1 tonight,skip item_5 autopilot"
 	if strings.Join(got, ",") != want {
 		t.Errorf("rows = %s\nwant   %s", strings.Join(got, ","), want)
 	}
@@ -67,7 +69,7 @@ func TestQueueInputsReadEveryRecord(t *testing.T) { // item_532 AC1
 	}
 	var b strings.Builder
 	cfg := config.Config{Home: home}
-	if err := queueReportCmd(cfg, autopilot.Deps{}, []string{"--since", "2026-12-22T00:00:00Z", "--until", "2026-12-22T04:00:00Z"}, &b); err != nil || !strings.Contains(b.String(), "1 run, 1 landed, 1 waiting for you, 0 failed, $1.50.") {
+	if err := queueReportCmd(cfg, autopilot.Deps{}, []string{"--since", "2026-12-22T00:00:00Z", "--until", "2026-12-22T04:00:00Z"}, &b); err != nil || !strings.Contains(b.String(), "1 run, 2 landed, 1 waiting for you, 0 failed, $1.50.") {
 		t.Errorf("report: %v\n%s", err, b.String())
 	}
 }

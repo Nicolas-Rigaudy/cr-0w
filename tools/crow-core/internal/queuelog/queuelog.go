@@ -55,12 +55,13 @@ func (r Row) logged() time.Time { return parse(orElse(r.Logged, r.TS)) }
 
 // Run is one dispatched run: its ledger record, and its result once it ended.
 type Run struct {
-	ID, Project, Label, Ref, Kind, Account, By, Mission string
-	Source                                              string // the item's source, from the autopilot decision
-	Auto                                                bool   // autopilot picked it
-	Started, Ended, Status                              string
-	CostUSD                                             *float64
-	Seconds                                             int
+	ID, Project, Branch, Label, Ref, Kind, Account, By, Mission string
+
+	Source                 string // the item's source, from the autopilot decision
+	Auto                   bool   // autopilot picked it
+	Started, Ended, Status string
+	CostUSD                *float64
+	Seconds                int
 }
 
 // Landing is one landing outcome.
@@ -187,7 +188,10 @@ func (s Store) Collect(in Inputs, now time.Time) ([]Row, error) {
 		}
 	}
 	for _, l := range in.Landings {
-		r := runs[l.RunID]
+		r, ok := runs[l.RunID]
+		if !ok { // landed by branch: its id is no run
+			r = firstBuild(l, in.Runs)
+		}
 		row := Row{TS: l.TS, Project: l.Project, Ref: r.Ref, Title: l.Branch, Source: r.source(), Kind: r.Kind,
 			RunID: l.RunID, Account: r.Account, Reason: l.Reason, Outcome: l.State, CostUSD: landCost(l, in.Runs)}
 		switch l.State {
@@ -237,13 +241,37 @@ func note(last map[string]string, r Row) {
 	}
 }
 
-// landCost sums the run of a landing with the review and repair runs of its branch.
-func landCost(l Landing, runs []Run) *float64 {
-	branch, sum, known := strings.Trim(unslug.ReplaceAllString(strings.ToLower(l.Branch), "-"), "-"), 0.0, false
+// stageOf is the branch slug in the label of a review or repair run, empty for any other run.
+func stageOf(r Run) string {
+	if m := stageLabel.FindStringSubmatch(r.Label); m != nil {
+		return m[1]
+	}
+	return ""
+}
+
+// worked reports whether r ran on the branch of l before it landed.
+func (l Landing) worked(r Run) bool {
+	if l.Branch == "" || r.Project != l.Project || parse(r.Started).After(parse(l.TS)) {
+		return false
+	}
+	return r.Branch == l.Branch || stageOf(r) == strings.Trim(unslug.ReplaceAllString(strings.ToLower(l.Branch), "-"), "-")
+}
+
+// firstBuild is the run that opened the branch of l: the oldest one that is no review or repair.
+func firstBuild(l Landing, runs []Run) (first Run) {
 	for _, r := range runs {
-		mine := r.ID == l.RunID || r.Project == l.Project && branch != "" &&
-			(stageLabel.ReplaceAllString(r.Label, "$1") == branch && stageLabel.MatchString(r.Label))
-		if mine && r.CostUSD != nil {
+		if l.worked(r) && stageOf(r) == "" && (first.ID == "" || parse(r.Started).Before(parse(first.Started))) {
+			first = r
+		}
+	}
+	return first
+}
+
+// landCost sums the run of a landing with every run of its branch: builds, reviews and repairs.
+func landCost(l Landing, runs []Run) *float64 {
+	sum, known := 0.0, false
+	for _, r := range runs {
+		if (r.ID == l.RunID || l.worked(r)) && r.CostUSD != nil {
 			sum, known = sum+*r.CostUSD, true
 		}
 	}
