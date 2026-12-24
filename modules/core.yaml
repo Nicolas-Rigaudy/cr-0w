@@ -91,6 +91,7 @@ runbooks:
   - reproduce-ci
   - agent-tooling
   - ask-the-owner
+  - work-approvals
   - laptop-perf-check
   - motion-iteration
   - which-kind-when

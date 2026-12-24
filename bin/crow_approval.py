@@ -288,12 +288,36 @@ def personal_git(action, event, projects=None):
 RELAY = "butler"
 
 
+def nest_request(tool, inp):
+    """True when the call is one plain `crow approve push|run|request`: it waits for the owner's Approve
+    on the exact text in Nest (item_175), so the hook adds no question. Anything chained to it, or that
+    the shell would expand, is judged as usual."""
+    cmd = str((inp or {}).get("command", "")).strip()
+    if tool != "Bash" or not cmd or "\n" in cmd or re.search(r"[$`]", _SQ.sub("", cmd)):
+        return False
+    try:
+        lex = shlex.shlex(cmd, posix=True, punctuation_chars=True)
+        lex.commenters = ""
+        lex.whitespace_split = True
+        words = list(lex)
+        plain = shlex.split(cmd)
+    except ValueError:
+        return False
+    # An unquoted operator is a word of its own only in the first reading; alone it is one in both.
+    if words != plain or any(w and not w.strip("();<>|&") for w in words):
+        return False
+    if words[0] == "rtk":
+        words = words[1:]
+    return len(words) > 2 and (words[0] == "crow" or words[0].endswith("bin/crow")) \
+        and words[1] == "approve" and words[2] in ("push", "run", "request")
+
+
 def agent_approval(event, projects=None):
     """(action, label) when a hook event is an owner-only action asked for by an agent message, else None.
     A personal push or merge stays free after a butler relay. Any other agent (crow, crow-core:<event>,
     the supervisor, a project) carries no authorization: the owner is asked, personal repo or not."""
     action = approval_action(event.get("tool_name"), event.get("tool_input"))
-    if not action:
+    if not action or nest_request(event.get("tool_name"), event.get("tool_input")):
         return None
     who = turn_sender(event.get("transcript_path"))
     if not who:

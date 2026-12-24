@@ -38,10 +38,12 @@ type LiveAction struct {
 	Text    string `json:"text,omitempty"`
 	Account string `json:"account,omitempty"`
 	Project string `json:"project,omitempty"`
-	OK      bool   `json:"ok"`
-	Code    int    `json:"code"`
-	Message string `json:"message"`
-	RunID   string `json:"run_id,omitempty"`
+	// TextHash is the hash of the text an approval answer is about (item_175).
+	TextHash string `json:"text_hash,omitempty"`
+	OK       bool   `json:"ok"`
+	Code     int    `json:"code"`
+	Message  string `json:"message"`
+	RunID    string `json:"run_id,omitempty"`
 	// Tmux names the detached tmux session a Nest start runs in (item_188).
 	Tmux string `json:"tmux,omitempty"`
 	// Child is the children registry id of a started session (item_449): child_send takes it.

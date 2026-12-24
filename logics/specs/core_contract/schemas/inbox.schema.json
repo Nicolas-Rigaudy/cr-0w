@@ -13,12 +13,12 @@
     "kind": {"type": "string"},
     "project": {"type": "string"},
     "type": {"enum": ["choice", "approval", "review", "fyi", "needs-input", "followup"]},
-    "source": {"enum": ["plan", "report", "mockup", "questions", "followup"]},
+    "source": {"enum": ["plan", "report", "mockup", "questions", "followup", "approval"]},
     "version": {"type": "integer", "minimum": 1},
     "file": {"type": "string", "pattern": "^((plan|report|mockup)\\.v[0-9]+\\.md|outbox/questions\\.json)$"},
     "ask": {"type": "string", "minLength": 1, "maxLength": 200, "description": "One line: block summary or question text."},
     "verbs": {"type": "array", "uniqueItems": true, "description": "Empty on a followup row: it is settled by hide, or by editing its source line.",
-              "items": {"enum": ["go", "dig", "no", "ok", "msg", "abandon", "pick", "change", "approve", "answer"]}},
+              "items": {"enum": ["go", "dig", "no", "ok", "msg", "abandon", "pick", "change", "approve", "answer", "reject"]}},
     "blocking": {"type": "boolean", "description": "An open blocking question refuses go, ok and approve."},
     "artifacts": {"type": "array", "items": {"type": "string", "pattern": "^outbox/"}},
     "state": {"enum": ["open", "answered", "dropped"]},
@@ -49,6 +49,21 @@
       "properties": {
         "account": {"type": "string"},
         "pid": {"type": "integer", "minimum": 1, "description": "cdx launcher pid of the session."}
+      }
+    },
+    "approval": {
+      "type": "object", "additionalProperties": false,
+      "description": "Set on an approval row (item_175): the exact text of a push, MR, mail or Teams post, answered with its hash.",
+      "required": ["action", "target", "text", "hash", "until"],
+      "properties": {
+        "action": {"enum": ["push", "mr", "mail", "teams"]},
+        "target": {"type": "string", "minLength": 1},
+        "text": {"type": "string", "minLength": 1, "description": "The whole text, never cut."},
+        "hash": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "The answer names it; another hash is refused with 409."},
+        "diff_ref": {"type": "string", "description": "Commit or commit range the text is about."},
+        "command": {"type": "string", "description": "What runs on Approve; @text stands for the text."},
+        "cwd": {"type": "string", "description": "Where the command runs."},
+        "until": {"type": "string", "format": "date-time", "description": "The session stops waiting then, the row is dropped."}
       }
     },
     "followup": {

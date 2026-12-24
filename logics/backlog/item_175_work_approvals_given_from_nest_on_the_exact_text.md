@@ -1,10 +1,10 @@
 ## item_175_work_approvals_given_from_nest_on_the_exact_text - Work approvals given from Nest on the exact text
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
-> Understanding: 70%
-> Confidence: 70%
-> Progress: 0%
+> Status: In progress
+> Understanding: 95%
+> Confidence: 90%
+> Progress: 95%
 > Complexity: Medium
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -37,6 +37,21 @@
 # AC Traceability
 - request-AC2 -> AC1, AC2. Proof: work approvals from the phone under the hard rules.
 
+- AC1 -> built. Proof: `TestApprovePushRunsOnlyWhenApproved` (local bare remote: nothing reaches it before Approve, Reject returns the note), `TestApprovalRowCarriesTheWholeText`, `Inbox.approval.test.tsx`.
+- AC2 -> built. Proof: `TestApprovalOfAChangedTextIsAConflict`, `TestPushTextFollowsTheBranch`, `TestApprovalAnswerRoute` (409).
+- AC3 -> built. Proof: `TestApprovalFirstAnswerWinsAndIsLoggedFirst` (actor, surface, `text_hash` in actions.jsonl).
+- AC4 -> built. Proof: `Inbox.approval.test.tsx`, plus a headless browser walk with mocked rows (two themes, 1440 and 390 px): a 60-paragraph mail holds Approve until its end is on screen.
+
+# Notes
+- 2026-12-24: built on branch `mission/item-175-autopilot`, not on main. Stays open until it lands.
+- How to use it: `runbooks/work-approvals.md`.
+- Not tested: one walk with a live core, a real session and the real Nest together. Core and Nest were each tested on their own.
+- Skipped: a deck screen for approvals. The deck's generic answer is refused; `crow approve answer` works in a terminal.
+- Mail and Teams use `crow approve request`; the session sends by itself. Nothing compares the sent body with the approved text.
+- Default taken, owner can change it: background runs may file a request but cannot use `crow approve push`, `run` or `answer`.
+- The hub guard lets through one plain `crow approve push|run|request` command. Anything chained still asks.
+- The phone notification of an approval only opens Nest (no answer button, see item_316).
+
 # Decision framing
 - Product framing: Not needed (prod_005 hard rules)
 - Architecture framing: Consider. Approval as an inbox kind fits adr_001; confirm during the build.
@@ -56,3 +71,5 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-24T14:30:19.357778+00:00 | cdx | baf4120677d7437795b5ea791786bd43 | autopilot-item_175_work_approvals_given_from_nest_on_the_exact_text | running |  |  |
+

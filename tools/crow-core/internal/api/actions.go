@@ -77,6 +77,7 @@ func (s *Server) routeActions(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/asks/{id}", s.askShow)
 	mux.HandleFunc("POST /api/asks/{id}/answer", s.askAnswer)
 	mux.HandleFunc("POST /api/asks/{id}/cancel", s.askCancel)
+	mux.HandleFunc("POST /api/approvals/{id}/answer", s.approvalAnswer)
 	mux.HandleFunc("GET /api/decisions/{id}", s.afkShow)
 	mux.HandleFunc("POST /api/decisions/{id}/answer", s.afkAnswer)
 }
@@ -125,6 +126,37 @@ func (s *Server) askAnswer(w http.ResponseWriter, r *http.Request) {
 		}
 		return env.AnswerAsk(id, []string{b.Text}, Surface)
 	})
+}
+
+// ApprovalReply is the body of POST /api/approvals/{id}/answer: approve or reject, the hash
+// of the text on screen, and a note for a reject. 409 when the text changed since (item_175).
+type ApprovalReply struct {
+	Verb string `json:"verb"`
+	Hash string `json:"hash"`
+	Note string `json:"note,omitempty"`
+}
+
+func (s *Server) approvalAnswer(w http.ResponseWriter, r *http.Request) {
+	var b ApprovalReply
+	if !decode(w, r, &b, false) {
+		return
+	}
+	id := r.PathValue("id")
+	s.act(w, http.StatusOK, func(env mission.Env) (any, error) {
+		if _, err := exactAsk(env, id); err != nil {
+			return nil, err
+		}
+		return env.AnswerApproval(id, b.Verb, b.Hash, b.Note, Surface, ApprovalEvent(s.o.ActionLog, s.o.Now))
+	})
+}
+
+// ApprovalEvent logs an approval answer in the action log at p, whatever surface gave it.
+func ApprovalEvent(p string, now func() time.Time) func(mission.Ask) error {
+	return func(a mission.Ask) error {
+		return LogAction(p, LiveAction{TS: now().UTC().Format(time.RFC3339), Actor: "owner", Surface: a.Answer.Surface,
+			Action: "approval-" + a.Answer.Text, Target: a.ID, Text: a.Title, Project: a.Project, TextHash: a.Answer.Hash,
+			OK: true, Message: a.Answer.Note})
+	}
 }
 
 func (s *Server) askCancel(w http.ResponseWriter, r *http.Request) {

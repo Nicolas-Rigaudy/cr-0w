@@ -9,19 +9,23 @@ import { useDraft, writeDraft } from './draft'
 // Answering an inbox row inline (item_168). A 409 refetches; when the mission moved on,
 // the newer question takes its place and the note stays.
 
-export const REJECT: InboxVerb[] = ['no', 'abandon']
+export const REJECT: InboxVerb[] = ['no', 'abandon', 'reject']
 // A crow ask row (item_348): no mission, answered through /api/asks.
 const ASK = 'ask/'
+const APPROVAL = 'approval/'
 export const isAsk = (r: InboxItem) => r.source === 'ask'
 // An AFK decision row (item_353): no mission, answered through /api/decisions with the
 // option number and the note.
 export const isAfk = (r: InboxItem) => r.source === 'afk'
+// A work approval row (item_175): no mission, answered through /api/approvals with the hash
+// of the text on screen.
+export const isApproval = (r: InboxItem) => r.source === 'approval'
 export const verbLabel = (v: InboxVerb) => v[0].toUpperCase() + v.slice(1)
 // The lead a pick sends: a crow ask takes the option number, a mission row "q1: id (label)".
 export const pickLead = (r: InboxItem, qid: string | undefined, id: string, label?: string) =>
   isAsk(r) || isAfk(r) ? id : `${qid ?? 'pick'}: ${id}${label ? ` (${label})` : ''}`
 // Rows the reader can answer: a mission row needs its mission, a crow ask has none.
-export const answerable = (r: InboxItem | undefined, m: Mission | undefined): r is InboxItem => !!r && (!!m || isAsk(r) || isAfk(r))
+export const answerable = (r: InboxItem | undefined, m: Mission | undefined): r is InboxItem => !!r && (!!m || isAsk(r) || isAfk(r) || isApproval(r))
 // The question part of a row id (<mission>/v<N>/<question>), empty for the version row.
 const question = (r: InboxItem) => r.id.slice(r.mission.length).replace(/^\/v\d+/, '')
 
@@ -29,6 +33,8 @@ const question = (r: InboxItem) => r.id.slice(r.mission.length).replace(/^\/v\d+
 export function current(inbox: InboxItem[], asked: InboxItem): InboxItem | undefined {
   const same = inbox.find((r) => r.id === asked.id && r.state === 'open')
   if (same) return same
+  // Another approval is another text: never the next one in its place.
+  if (isApproval(asked)) return undefined
   return inbox
     .filter((r) => r.mission === asked.mission && r.state === 'open' && r.type !== 'fyi' && question(r) === question(asked))
     .sort((a, b) => b.version - a.version)[0]
@@ -86,6 +92,10 @@ export function useAnswer(asked: InboxItem | undefined, inbox: InboxItem[], miss
       if (isAfk(item)) {
         if (!lead) throw new Error('Pick an option first.')
         return act.decisionAnswer(item.id, lead, text.trim(), shown ?? item.ask)
+      }
+      if (isApproval(item)) {
+        if (verb !== 'approve' && verb !== 'reject') throw new Error('Approve or Reject.')
+        return act.approvalAnswer(item.id.slice(APPROVAL.length), verb, item.approval!.hash, verb === 'reject' ? text.trim() : '')
       }
       if (isAsk(item)) return act.askAnswer(item.id.slice(ASK.length), full ?? askBody(lead, text))
       return act.missionAnswer(m!.id, item.id, verb, body, m!.version, words)

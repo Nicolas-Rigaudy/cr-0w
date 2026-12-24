@@ -317,6 +317,8 @@ export interface Actions {
   // owner's words; core sends them to the asking session.
   // Cards (item_349) carry the picks with their notes, Other and a general note.
   askAnswer(ask: string, answer: string | AskCards): Promise<unknown>
+  // Answers a work approval (item_175): hash is the one of the text on screen, 409 when it changed.
+  approvalAnswer(approval: string, verb: 'approve' | 'reject', hash: string, note: string): Promise<unknown>
   // Answers an AFK decision row (item_353): option is the number (1 = first). Core appends
   // the pick and the note to local/state/afk/decisions-<date>.md. question: as for inboxHide.
   decisionAnswer(decision: string, option: string, note: string, question?: string): Promise<unknown>

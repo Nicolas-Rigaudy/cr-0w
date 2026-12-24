@@ -7,7 +7,8 @@ Wired in the hub's .claude/settings.json; reads the hook event on stdin.
                     add a one-time note per project and session pointing to
                     `crow work` (lookups, small fixes) and `crow handoff` (the rest).
   PreToolUse Bash   commit, push, rebase, merge or MR/PR creation in a registered
-                    project, or a git worktree under /tmp: ask the owner first.
+                    project, or a git worktree under /tmp: ask the owner first. A plain
+                    `crow approve push|run|request` passes: the owner answers it in Nest (item_175).
                     xdg-open: deny, `bin/crow-open` opens the owner's real browser profile.
                     raw cdx launch (`cdx run`, `cdx <account>`): deny, `crow dispatch` or `crow handoff`.
                     tmux send-keys / paste-buffer to a pane whose session shows a prompt: deny,
@@ -143,7 +144,7 @@ def pre_tool(event, projs):
     if any(w.startswith(("/tmp/", "/var/tmp/")) and not owner_of(w, projs) for w in adds):
         return ("Worktrees in /tmp are lost on reboot and hide the work from the repo. "
                 "Use <repo>.wt/<name>, or hand the work to a repo session: crow handoff <project>.")
-    if not WRITE.search(cmd):
+    if not WRITE.search(cmd) or crow_approval.nest_request("Bash", event.get("tool_input")):
         return None
     hit = targets(cmd, event.get("cwd", ""), projs)
     if not hit:
@@ -154,7 +155,8 @@ def pre_tool(event, projs):
               f"permission rules and skills are not loaded here (crow work {hit[0]['name']}). "
               f"Prefer: crow handoff {hit[0]['name']} --task ... --end-state ...")
     if work:
-        reason += " Work repo: every push needs the owner's OK."
+        reason += " Work repo: every push needs the owner's OK: `crow approve push` or " \
+                  "`crow approve run` asks for it in Nest on the exact text."
     return reason
 
 

@@ -211,6 +211,20 @@ type InboxItem struct {
 	// Session is the asking session of an ask row (item_470): Nest matches it to a live agent
 	// (account and launcher pid) for the hot or cold mark.
 	Session *InboxSession `json:"session,omitempty"`
+	// Approval is set on an approval row (item_175): the exact text and its hash.
+	Approval *InboxApproval `json:"approval,omitempty"`
+}
+
+// InboxApproval is the action the owner approves or rejects, with the text shown whole.
+type InboxApproval struct {
+	Action  string `json:"action"`
+	Target  string `json:"target"`
+	Text    string `json:"text"`
+	Hash    string `json:"hash"`
+	DiffRef string `json:"diff_ref,omitempty"`
+	Command string `json:"command,omitempty"`
+	Cwd     string `json:"cwd,omitempty"`
+	Until   string `json:"until"`
 }
 
 // InboxSession is the cdx account and launcher pid of an asking session.

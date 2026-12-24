@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"crow-core/contract"
+	"crow-core/internal/api"
 	"crow-core/internal/config"
 	"crow-core/internal/mission"
 	"crow-core/internal/project"
@@ -50,6 +51,14 @@ const usage = `usage: crow-core <command>
                     (CDX_SESSION_NAME, CDX_AGENT_PID) gets the answer as the owner's words
   ask wait <id> [--timeout S] [--json]  block until answered, print the answer as JSON
   ask show|cancel <id> [--json]         ask list [--all] [--json]
+  approve push [--repo R] [--remote origin] [--branch B] [--force-with-lease] [--timeout S]
+                    show the branch, remote and commits in the owner's inbox, push that commit on Approve
+  approve run --action mr|mail|teams --target T --text-file F -- <command with @text>
+                    show the text and the command, run it on Approve with the text in place of @text
+  approve request --action push|mr|mail|teams --target T --text-file F [--diff-ref R]
+                    same, print the answer as JSON and run nothing; exit 1 unless approved
+  approve list [--json]                 approve show <id> [--json]
+  approve answer <id>                   the owner answers in a terminal (else in Nest)
   queue-report [--since 24h|T] [--until T] [--json]
                         what the queue did in a window, from its log
   autopilot [list|on P|off P]
@@ -163,6 +172,9 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 		return inboxCmd(env, rest, stdout)
 	case "ask":
 		return askCmd(env, rest, os.Getenv, stdout)
+	case "approve":
+		return approveCmd(env, rest, approveDeps{getenv: os.Getenv, stdin: stdin, tty: isTTY(stdin), projects: registryProjects(cfg.Engine),
+			log: filepath.Join(filepath.Dir(env.Store.Root()), api.ActionLogName), every: 2 * time.Second}, stdout)
 	case "tick":
 		return tickCmd(env, cfg.Engine, rest, stdout)
 	case "append":

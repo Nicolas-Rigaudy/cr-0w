@@ -56,6 +56,7 @@ type AskAnswer struct {
 	Other     string   `json:"other,omitempty"`
 	Note      string   `json:"note,omitempty"`
 	Surface   string   `json:"surface"`
+	Hash      string   `json:"hash,omitempty"` // the approved or rejected text (item_175)
 }
 
 // AskPick is one picked option of a card answer (item_349): its 1-based number and note.
@@ -103,6 +104,7 @@ type Ask struct {
 	Answered    *string        `json:"answered"`
 	Answer      *AskAnswer     `json:"answer"`
 	Delivery    *AskDelivery   `json:"delivery"`
+	Approval    *Approval      `json:"approval,omitempty"`  // exact text to approve or reject (item_175)
 	Compacted   *AskCompaction `json:"compacted,omitempty"` // the /compact a long wait sent (item_470)
 }
 
@@ -339,7 +341,7 @@ func (env Env) readAsk(id string) (Ask, error) {
 
 // FindAsk finds an ask by id, unique id prefix, or its inbox row id.
 func (env Env) FindAsk(ref string) (Ask, error) {
-	ref = strings.TrimPrefix(ref, AskPrefix)
+	ref = strings.TrimPrefix(strings.TrimPrefix(ref, AskPrefix), ApprovalPrefix)
 	if run, ok := strings.CutPrefix(ref, RunRef); ok {
 		return env.findRunAsk(run)
 	}
@@ -380,6 +382,9 @@ func (a Ask) Row() contract.InboxItem {
 	if a.Child != "" {
 		it.Ask = "For child " + a.Child + ": " + it.Ask
 	}
+	if a.Approval != nil {
+		it = a.approvalRow(it)
+	}
 	if r := []rune(it.Ask); len(r) > askMax {
 		it.Ask = string(r[:askMax-1]) + "…"
 	}
@@ -416,6 +421,9 @@ func (env Env) askDetail(d ItemDetail) (ItemDetail, error) {
 	}
 	d.Path = filepath.Join(env.asksDir(), a.ID, "ask.json")
 	d.Summary = a.Title + ": " + a.Question
+	if a.Approval != nil {
+		d.Summary = a.Approval.Text
+	}
 	d.Questions = []contract.Question{a.InboxQuestion()}
 	d.Answers = []string{}
 	if a.Answer != nil {
@@ -432,6 +440,9 @@ func (env Env) askRows(all bool) ([]contract.InboxItem, error) {
 	}
 	out := []contract.InboxItem{}
 	for _, a := range asks {
+		if a.Approval != nil && a.State == "open" && a.Approval.expired(env.Now()) {
+			a.State = "dropped" // its session is gone
+		}
 		if all || a.State == "open" {
 			out = append(out, a.Row())
 		}
@@ -448,6 +459,9 @@ func (env Env) AnswerAsk(ref string, words []string, surface string) (Ask, error
 	a, err := env.FindAsk(ref)
 	if err != nil {
 		return a, err
+	}
+	if a.Approval != nil {
+		return a, failf(ErrInvalid, "%s is an approval: answer it in Nest or with crow approve answer", a.ID)
 	}
 	if a.State != "open" {
 		return a, failf(ErrConflict, "ask %s is %s", a.ID, a.State)
@@ -491,6 +505,9 @@ func (env Env) AnswerAskCards(ref string, c AskCards, surface string) (Ask, erro
 	a, err := env.FindAsk(ref)
 	if err != nil {
 		return a, err
+	}
+	if a.Approval != nil {
+		return a, failf(ErrInvalid, "%s is an approval: answer it in Nest or with crow approve answer", a.ID)
 	}
 	if a.State != "open" {
 		return a, failf(ErrConflict, "ask %s is %s", a.ID, a.State)
@@ -595,6 +612,14 @@ func (env Env) CancelAsk(ref, surface string) (Ask, error) {
 	}
 	a, err := env.FindAsk(ref)
 	if err != nil {
+		return a, err
+	}
+	unlock, err := env.lockAsk(a.ID)
+	if err != nil {
+		return a, err
+	}
+	defer unlock()
+	if a, err = env.readAsk(a.ID); err != nil {
 		return a, err
 	}
 	if a.State != "open" {

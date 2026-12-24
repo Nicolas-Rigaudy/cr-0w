@@ -14,7 +14,8 @@
   ["jira", "(?:^|[;&|(`]\\s*|-c\\s+[\"']\\s*|\\$\\(\\s*)(?:(?:rtk|sudo|env|xargs|nohup|command|exec|timeout\\s+\\S+|\\w+=\\S*)\\s+)*(?:jira|acli)(?:\\s|$)"],
   ["mail", "(?:^|[;&|(`]\\s*|-c\\s+[\"']\\s*|\\$\\(\\s*)(?:(?:rtk|sudo|env|xargs|nohup|command|exec|timeout\\s+\\S+|\\w+=\\S*)\\s+)*(?:sendmail|mutt|msmtp|mailx|mail)(?:\\s|$)"],
   ["git-destroy", "\\bgit\\b[^|;&\\n]*?\\s(reset\\s+[^|;&\\n]*--hard|clean\\s+[^|;&\\n]*-[a-zA-Z]*f[a-zA-Z]*|branch\\s+[^|;&\\n]*(-D|--delete\\s+--force)|stash\\s+(drop|clear))\\b"],
-  ["approve", "\\bcrow-prompt\\b[^|;&\\n]*?\\sanswer\\b[^|;&\\n]*?--option[\\s=]+allow\\b"]
+  ["approve", "\\bcrow-prompt\\b[^|;&\\n]*?\\sanswer\\b[^|;&\\n]*?--option[\\s=]+allow\\b"],
+  ["approve", "\\bcrow(?:-core)?\\s+(?:core\\s+)?approve\\s+(?:answer|push|run)\\b"]
  ],
  "tool_patterns": [
   ["teams", "^mcp__.*teams.*(send|post|reply)"],

@@ -115,7 +115,7 @@ func (env Env) Hide(ref, surface string) (contract.InboxItem, error) {
 	if it.State != "open" {
 		return it, failf(ErrConflict, "%s is %s", it.ID, it.State)
 	}
-	if it.Source == "ask" {
+	if it.Source == "ask" || it.Source == "approval" {
 		a, err := env.CancelAsk(it.ID, surface)
 		return a.Row(), err
 	}

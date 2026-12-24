@@ -846,6 +846,11 @@ textarea.field { padding: 8px 10px; min-height: 84px; resize: vertical; }
 .ibx .inote { box-sizing: border-box; width: 100%; background: var(--well); border: 1px solid var(--line); border-radius: 8px; color: var(--fg); font: 12px var(--font-body); padding: 7px 10px; outline: 0; }
 .ibx .inote:focus { border-color: var(--accent); }
 .ibx .inote::placeholder { color: var(--sub); }
+.ibx .apmeta { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0 0 10px; font: 12px var(--font-body); }
+.ibx .apmeta dt { color: var(--sub); }
+.ibx .apmeta dd { margin: 0; min-width: 0; color: var(--fg); overflow-wrap: anywhere; }
+.ibx .aptext { margin: 0; padding: 10px 12px; background: var(--well); border: 1px solid var(--line); border-radius: 8px; color: var(--fg); font: 12px/1.55 var(--font-num, ui-monospace, monospace); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ibx .apend { padding: 8px 0; color: var(--sub); }
 .ibx .btnrow { display: flex; flex-wrap: wrap; gap: 6px; }
 .ibx .btnrow .btn.hide { margin-left: auto; }
 .ibx .route { font-size: 11px; color: var(--sub); }

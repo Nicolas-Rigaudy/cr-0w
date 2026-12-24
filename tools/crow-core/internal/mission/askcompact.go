@@ -121,6 +121,9 @@ func (env Env) PlanCompactions(r AskCompact, sessions func(AskSession) (SessionC
 	var jobs []CompactJob
 	at := map[AskSession]int{}
 	for _, a := range all {
+		if a.Approval != nil {
+			continue // its command is running and waits
+		}
 		key := AskSession{Account: a.Session.Account, Pid: a.Session.Pid}
 		if _, done := at[key]; done {
 			continue

@@ -59,7 +59,7 @@ const LIVE: LiveData = {
 // (404 unknown, 409 full slots) and change the section so a refetch shows the result.
 // The last answer sent, for headless checks (doc comments, item_351): fixtures only.
 const last = (a: { item: string; verb: string; text: string; words?: string[] }) => { (globalThis as { nestLastAnswer?: unknown }).nestLastAnswer = a }
-type MissionActions = 'missionAnswer' | 'missionNote' | 'missionReply' | 'missionStop' | 'missionContinue' | 'missionCancel' | 'inboxHide' | 'askAnswer' | 'decisionAnswer'
+type MissionActions = 'missionAnswer' | 'missionNote' | 'missionReply' | 'missionStop' | 'missionContinue' | 'missionCancel' | 'inboxHide' | 'askAnswer' | 'approvalAnswer' | 'decisionAnswer'
 type QueueActions = 'missionMove' | 'missionNext' | 'missionStart' | 'queueRetry' | 'queueDismiss' | 'queuePreview' | 'queueAdd' | 'queueCancel'
 
 function fixtureActions(data: LiveData, bodies: Map<SectionName, SectionBody>, now: Date): Omit<Actions, MissionActions | QueueActions> {
@@ -827,6 +827,15 @@ function missionActions(rec: { missions: Mission[]; inbox: InboxItem[]; answers:
       if (typeof a !== 'string') rec.answers[ask] = { picks: a.picks.map((x) => String(x.option)), notes: a.picks.map((x) => x.note ?? ''), other: a.other || undefined, note: a.note || undefined, at: ts, surface: 'nest', delivery: 'sent' }
       last({ item: r.id, verb: 'answer', text })
       return { id: ask, state: 'answered', answer: { text, surface: 'nest' } }
+    },
+    // A work approval (item_175): the answer names the hash of the text shown.
+    async approvalAnswer(approval: string, verb: 'approve' | 'reject', hash: string, note: string) {
+      const r = rec.inbox.find((x) => x.id === `approval/${approval}`)
+      if (!r?.approval) throw new ApiError(404, `no approval "${approval}"`)
+      if (r.state !== 'open') throw new ApiError(409, `approval ${approval} is ${r.state}`)
+      if (hash !== r.approval.hash) throw new ApiError(409, 'the text changed after it was shown: read it again')
+      row({ ...r, state: 'answered', answered: ts })
+      return { id: approval, state: 'answered', answer: { text: verb, note, hash, surface: 'nest' } }
     },
     // An AFK decision row (item_353): "afk:<date>:<project>:<n>", answered with the option number.
     async decisionAnswer(decision: string, option: string, note: string, question?: string) {

@@ -59,6 +59,7 @@
 #   crow steer <mission> "text"  a note a running mission reads once, mid-run or at its next round
 #   crow inbox list|show|answer        what missions ask the owner, answered with gate verbs
 #   crow ask post|wait|show|list|cancel  a session asks the owner in the inbox, gets the answer back
+#   crow approve push|run|request|answer|list|show  the owner approves the exact text of a push, MR, mail or post
 #   crow projects [...]  release tracks: roadmap progress toward public releases
 #   crow release propose  draft the next version and notes from commits since the last tag (no tagging)
 #   crow doctor [--json|--fix-hooks] identity, accounts, profiles, repo baseline, stale worktrees (--fix-hooks links missing commit-msg hooks)
@@ -239,7 +240,7 @@ case "$cmd" in
   release)  need scripts crow-release-propose ;;
   focus|usage|secret) need scripts "crow-$cmd" ;;
   deck|watch) need apps tools/crow-deck ;;
-  core|mission|steer|inbox|ask|land) need apps tools/crow-core ;;
+  core|mission|steer|inbox|ask|approve|land) need apps tools/crow-core ;;
 esac
 case "$cmd" in
   hub)      # With ranks in accounts.yaml the hub is routed like any scope; otherwise the default account.
@@ -371,7 +372,7 @@ for p in yaml.safe_load(open('$REGISTRY'))['projects']:
               (cd "$src" && go build -o crow-deck .) || exit 1
             fi
             exec "$bin" "$@" ;;
-  core|mission|steer|inbox|ask|land)  # mission core (adr_001): event logs and the store rebuilt from them
+  core|mission|steer|inbox|ask|approve|land)  # mission core (adr_001): event logs and the store rebuilt from them
             src="$CROW_ENGINE/tools/crow-core"; bin="$src/crow-core"
             if [[ ! -x "$bin" || -n "$(find "$src" -name '*.go' -newer "$bin" -o -name go.mod -newer "$bin")" ]]; then
               (cd "$src" && go build -o crow-core .) || exit 1

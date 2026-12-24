@@ -82,7 +82,7 @@ export interface TodayEvent {
 }
 
 export type InboxVerb =
-  | 'go' | 'dig' | 'no' | 'ok' | 'msg' | 'abandon' | 'pick' | 'change' | 'approve' | 'answer'
+  | 'go' | 'dig' | 'no' | 'ok' | 'msg' | 'abandon' | 'pick' | 'change' | 'approve' | 'answer' | 'reject'
 
 // One question of a mission version, with its options (core contract Question).
 export interface GateChoice { id: string; label: string; note?: string; preview?: string }
@@ -106,7 +106,7 @@ export interface InboxItem {
   // ask: a crow ask from any session (item_348), id "ask/<ask id>", no mission.
   // signal: a background run's blocked, question or warning line (item_336), id "signal:<run>:<n>".
   // followup: a waiting item of crow-pending (item_238), id "followup:<source>:<id>", no verb.
-  source: 'plan' | 'report' | 'mockup' | 'questions' | 'ask' | 'afk' | 'signal' | 'followup'
+  source: 'plan' | 'report' | 'mockup' | 'questions' | 'ask' | 'afk' | 'signal' | 'followup' | 'approval'
   version: number
   file: string
   ask: string
@@ -120,9 +120,23 @@ export interface InboxItem {
   compare?: Compare
   // Set on a followup row: who it waits on, the due date, the source line.
   followup?: Followup
+  // Set on a work approval row (item_175), id "approval/<id>".
+  approval?: Approval
   // Set on an ask row (item_470): the asking session, matched to a live agent by
   // account and launcher pid for the hot or cold mark.
   session?: { account: string; pid: number }
+}
+
+// The exact text the owner approves: hash names it in the answer, until ends the wait.
+export interface Approval {
+  action: 'push' | 'mr' | 'mail' | 'teams'
+  target: string
+  text: string
+  hash: string
+  diff_ref?: string
+  command?: string
+  cwd?: string
+  until: string
 }
 
 export interface Followup {

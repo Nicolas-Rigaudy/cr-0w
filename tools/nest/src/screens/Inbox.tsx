@@ -18,7 +18,8 @@ import { Link, navigate } from '../router'
 import { Markdown } from './Reports'
 import { blocksOf, composeAnswer, docVerbs, HEAD, isHeading, ordered, quoteOf, type DocAction, type DocComment } from '../data/docComments'
 import { useDocComments, type DocComments } from '../ui/useDocComments'
-import { answerable, answerId, isAfk, isAsk, pickLead, REJECT, shownNext, useAnswer, verbLabel, type Shown } from '../ui/answer'
+import { ApprovalActs, ApprovalText, useSeen } from '../ui/Approval'
+import { answerable, answerId, isAfk, isApproval, isAsk, pickLead, REJECT, shownNext, useAnswer, verbLabel, type Shown } from '../ui/answer'
 import { useAction } from '../data/useAction'
 import { cancelQuestion } from '../ui/missionSheets'
 import { cardsOf, ready, reviewRows, summaryOf, toggle, toggleOther, useCards, type CardState } from '../ui/askCards'
@@ -92,6 +93,7 @@ function lineOf(r: AnswerRow, missions: Mission[]): Line {
   }
   const q = r.item
   if (isAsk(q) || isAfk(q)) return { title: q.ask, sub: [k, isAfk(q) ? 'AFK decision' : 'crow ask', ...(q.project ? [q.project] : [])], at }
+  if (isApproval(q)) return { title: q.ask, sub: [k, ...(q.project ? [q.project] : [])], at }
   const m = missions.find((x) => x.id === q.mission)
   return { title: q.ask, sub: [k, m ? title(m) : short(q.mission), q.project], at }
 }
@@ -123,7 +125,7 @@ function useQuestions(r: InboxItem | undefined, again: number): { list: GateQues
   const [qs, setQs] = useState<{ key: string; list: GateQuestion[]; ok: boolean; again: number }>({ key: '', list: [], ok: false, again })
   const key = r ? questionsKey(r) : ''
   useEffect(() => {
-    if (!r || (key === qs.key && again === qs.again)) return
+    if (!r || isApproval(r) || (key === qs.key && again === qs.again)) return
     // A crow ask carries its one question; a mission row reads its version's questions.
     const load = isAfk(r) ? src.decisionQuestion?.(r.id).then((q) => (q ? [q] : []))
       : isAsk(r)
@@ -184,6 +186,7 @@ function useInbox(raw: Snapshot, refresh: () => Promise<void>) {
   const ua = useAction(raw, refresh)
   const snap = ua.view
   const { inbox, missions } = snap
+  const read = useSeen()
   const act = useSource().actions
   const [filter, setFilter] = useState<Filter>('all')
   const [sheet, setSheet] = useState<Confirm | null>(null)
@@ -400,7 +403,7 @@ function useInbox(raw: Snapshot, refresh: () => Promise<void>) {
     if (await a.send(v, undefined, undefined, plan.words)) plan.reset()
   }
   const planOff = (v: InboxVerb) => VALIDATING.includes(v) && plan.open.length > 0
-  return { swapped: nowAs.swapped, planMode, plan, planSend, planOff, said, prompt, runActs, runError, filter, setFilter, rows, shown, waiting, done, decided, boards, pick, count, held, wait, hold: setHeld, stepWait, settle, waitError, now: snap.now, sel: wait ? undefined : picked?.key, setSel, picked, q, a, design, opts, chosen, setChoice, cardMode, cards, answer, review, shots, docMode, docRoute, cm, docSend, open, setOpen, step, missions, line, hide, flag, mail, sheet, setSheet, agents }
+  return { read, swapped: nowAs.swapped, planMode, plan, planSend, planOff, said, prompt, runActs, runError, filter, setFilter, rows, shown, waiting, done, decided, boards, pick, count, held, wait, hold: setHeld, stepWait, settle, waitError, now: snap.now, sel: wait ? undefined : picked?.key, setSel, picked, q, a, design, opts, chosen, setChoice, cardMode, cards, answer, review, shots, docMode, docRoute, cm, docSend, open, setOpen, step, missions, line, hide, flag, mail, sheet, setSheet, agents }
 }
 type I = ReturnType<typeof useInbox>
 
@@ -544,10 +547,12 @@ function Chips({ i }: { i: I }) {
 // The asking session's cache mark (item_470): hot with minutes left, or cold with the resume cost.
 const askCache = (q: InboxItem, agents: Agent[]) => cacheLine(askAgent(q.session, agents)?.cache)
 
+const APPROVAL_ROUTE = 'The waiting session runs it on Approve and stops on Reject. Nothing runs if the text changes.'
 function Route({ i }: { i: I }) {
   const p = i.picked!
   if (p.kind === 'mail') return <div className="route">→ Save draft goes to Outlook Drafts · Done and Snooze change the flag · nothing is sent</div>
   if (p.kind === 'prompt') return <div className="route">{i.prompt.agent ? `→ answer goes to the waiting ${p.item.kind} · Open shows it` : i.runActs ? runRoute(p.item) : `→ opens the waiting ${p.item.kind}`}</div>
+  if (isApproval(p.item)) return <div className="route">→ {APPROVAL_ROUTE}</div>
   if (i.docMode) return <div className="route">→ {i.docRoute}</div>
   if (isAsk(p.item)) return <div className="route">→ answer goes to the asking session · {askCache(p.item, i.agents) ?? 'kept for crow ask wait if it closed'}</div>
   if (isAfk(p.item)) return <div className="route">→ answer goes to the AFK queue · {p.item.file}</div>
@@ -573,6 +578,7 @@ function Answer({ i }: { i: I }) {
   if (p.kind === 'prompt') return <div className="btnrow"><Link className={`btn${i.prompt.agent ? '' : ' p'}`} href={workHref(p.item)}>Open</Link></div>
   const item = i.a.item
   const r = p.item
+  if (isApproval(r)) return <ApprovalActs r={item ?? r} a={i.a} seen={i.read} />
   // An answered crow ask is read only.
   if (r.source === 'ask' && r.state !== 'open') return null
   if (!answerable(item, i.a.mission)) return null
@@ -669,7 +675,7 @@ function DocAnswer({ i }: { i: I }) {
 // A plan or doc ask with no options reads in the ask viewer shell (item_395, 393-A approval ask):
 // Report and Files tabs, the doc as the page, the note and the verbs on one bar. A mission question
 // the row cannot pick (no pick verb) stays out.
-const viewerOf = (i: I) => !!i.picked && i.picked.kind === 'ask' && !isAfk(i.picked.item) && !i.design && !i.cardMode && !i.planMode
+const viewerOf = (i: I) => !!i.picked && i.picked.kind === 'ask' && !isAfk(i.picked.item) && !isApproval(i.picked.item) && !i.design && !i.cardMode && !i.planMode
   && !(i.opts.choices.length && pickVerb(i.picked.item.verbs)) && docsOf(i.picked.item).length > 0
   // Screenshots on a question (item_463) are figures answered in words, not a report to approve.
   && !i.shots
@@ -768,7 +774,7 @@ function Reader({ i, back }: { i: I; back?: () => void }) {
   const l = i.line(p)
   const d = i.design
   const meta = d ? [...l.sub, `${d.letters.length} options × ${d.scenarios.length} scenario${d.scenarios.length > 1 ? 's' : ''}`]
-    : p.kind === 'ask' && !isAsk(p.item) && !isAfk(p.item) ? [...l.sub, `v${p.item.version}`, p.item.file] : l.sub
+    : p.kind === 'ask' && !isAsk(p.item) && !isAfk(p.item) && !isApproval(p.item) ? [...l.sub, `v${p.item.version}`, p.item.file] : l.sub
   return (
     <section className="pn read" aria-labelledby="rt" aria-live="polite">
       {back && <button type="button" className="btn back" onClick={back}>← Inbox</button>}
@@ -826,6 +832,7 @@ function Body({ i }: { i: I }) {
   if (p.kind === 'mail') return <Thread m={i.mail} />
   if (p.kind === 'prompt') return <PromptBody i={i} why={p.item.why} />
   const r = i.a.item ?? p.item
+  if (isApproval(r)) return <ApprovalText key={r.id} r={r} seen={i.read} />
   const { q, choices } = i.opts
   if (i.design && i.boards) return <>{q?.summary ? <AskContext q={q} /> : <div className="body">{r.ask}</div>}<BoardStage key={r.id} r={p.item} d={i.design} q={q} qs={q ? [q] : undefined} pick={i.pick} phone={!inner}
     report={docsOf(p.item).length > 0 ? <DocView r={p.item} /> : undefined} /></>
@@ -1274,6 +1281,8 @@ export function actionsOf(i: I): { main: Act[]; more: Act[] } {
   }
   if (i.runActs) return { main: i.runActs.slice(0, 2), more: i.runActs.slice(2) }
   if (p.kind === 'prompt') return { main: [{ key: 'open', label: 'Open', tone: i.prompt.agent ? undefined : 'p', href: workHref(p.item) }], more: [] }
+  // ApprovalActs holds the two answers (item_175).
+  if (isApproval(p.item)) return { main: [], more: [] }
   const item = i.a.item
   // A board ask (item_392): selecting a card marks the pick, Approve sends it.
   if (i.boards) {
@@ -1403,7 +1412,7 @@ function GReader({ i, back }: { i: I; back?: () => void }) {
   const meta: ReactNode[] = p.kind !== 'ask' ? gSub(p, l)
     : d && isAsk(p.item) && p.item.source === 'ask' ? [p.item.project, ...asked, `1 question, ${d.letters.length} images`]
     : d ? [m ? title(m) : short(p.item.mission), p.item.project, ...(back ? [] : [`${d.letters.length} options`, `${d.scenarios.length} scenario${d.scenarios.length > 1 ? 's' : ''}`]), ...asked]
-      : isAsk(p.item) || isAfk(p.item) ? [...gSub(p, l), ...asked] : [...gSub(p, l), `v${p.item.version}`, p.item.file, ...asked]
+      : isAsk(p.item) || isAfk(p.item) || isApproval(p.item) ? [...gSub(p, l), ...asked] : [...gSub(p, l), `v${p.item.version}`, p.item.file, ...asked]
   return (
     <section className="pn read" aria-labelledby="rt" aria-live="polite"
       onTouchStart={back && ((e) => { start.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } })}
@@ -1444,7 +1453,7 @@ function GReader({ i, back }: { i: I; back?: () => void }) {
         {i.swapped && !i.a.error && <div className="stale" role="alert"><b>THE LIST CHANGED</b><span className="sm">This row now holds another question. Read it before you answer.</span></div>}
         {i.a.newer && <div className="stale" role="alert"><b>THE MISSION MOVED ON, NOW V{i.a.mission?.version}</b><span className="sm">Your text is kept.</span></div>}
         {p.kind === 'mail' && <ReplyBox m={i.mail} />}
-        {viewerOf(i) && main.length > 0 ? <div className="av-send">
+        {p.kind === 'ask' && isApproval(p.item) ? <><ApprovalActs r={i.a.item ?? p.item} a={i.a} seen={i.read} /><GRoute i={i} /></> : viewerOf(i) && main.length > 0 ? <div className="av-send">
           <input className="inote" placeholder="Note (optional), sent with the answer" aria-label="Note"
             value={i.a.text} onChange={(e) => i.a.setText(e.target.value)} disabled={i.a.busy} />
           <div className="btnrow">{main.map((a) => <ActBtn key={a.key} a={a} busy={i.a.busy} />)}</div>
@@ -1470,6 +1479,7 @@ function GRoute({ i }: { i: I }) {
   const p = i.picked!
   if (p.kind === 'mail') return <span className="route">Save draft goes to Outlook Drafts. Nothing is sent.</span>
   if (p.kind === 'prompt') return <span className="route">{i.prompt.agent ? `The answer goes to the waiting ${p.item.kind}. Open shows it.` : i.runActs ? runRoute(p.item) : `Opens the waiting ${p.item.kind}.`}</span>
+  if (isApproval(p.item)) return <span className="route">{APPROVAL_ROUTE}</span>
   if (i.docMode) return <span className="route">{i.docRoute}</span>
   if (isAsk(p.item)) return <span className="route">The answer goes to the asking session, {askCache(p.item, i.agents) ?? 'kept for crow ask wait if it closed'}.</span>
   if (isAfk(p.item)) return <span className="route">The answer goes to the AFK queue, {p.item.file}.</span>

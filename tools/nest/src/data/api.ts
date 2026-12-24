@@ -169,6 +169,7 @@ export function apiActions(base = '/api', get: Fetch = (i, init) => fetch(i, ini
     // Row ids hold slashes (<mission>/v<N>/<question>): each part is escaped, the slashes stay.
     inboxHide: (item, question) => post<unknown>(`/inbox/${item.split('/').map(id).join('/')}/hide`, question ? { question } : undefined),
     decisionAnswer: (d, option, note, question) => post<unknown>(`/decisions/${id(d)}/answer`, { option, ...(note && { note }), ...(question && { question }) }),
+    approvalAnswer: (a, verb, hash, note) => post<unknown>(`/approvals/${id(a)}/answer`, { verb, hash, ...(note && { note }) }),
     askAnswer: (ask, a) => post<unknown>(`/asks/${id(ask)}/answer`, typeof a === 'string' ? { text: a } : { cards: a }),
     routine: (unit, verb, account) => post(`/routines/${id(unit)}/${verb}`, account ? { account } : undefined),
     afkRead: async (job) => {

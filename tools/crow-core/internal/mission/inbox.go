@@ -167,7 +167,7 @@ func (env Env) InboxShow(ref string) (ItemDetail, error) {
 	dir := filepath.Join(env.Store.Root(), it.Mission)
 	d := ItemDetail{Item: it, Path: filepath.Join(dir, it.File), Questions: []contract.Question{},
 		Responses: []contract.Response{}, Publish: []contract.Publish{}, Artifacts: []contract.Artifact{}}
-	if it.Source == "ask" {
+	if it.Source == "ask" || it.Source == "approval" {
 		return env.askDetail(d)
 	}
 	if it.Source == "afk" {
@@ -237,7 +237,7 @@ func (env Env) InboxReply(ref string, r Reply) (InboxAnswer, error) {
 	if err := checkSurface(r.Surface); err != nil {
 		return res, err
 	}
-	if it.Source == "ask" {
+	if it.Source == "ask" || it.Source == "approval" { // AnswerAsk refuses an approval: it needs the text hash
 		a, err := env.AnswerAsk(it.ID, r.Words, r.Surface)
 		res.File, res.State, res.Validations, res.Dropped = "ask.json", a.State, []string{}, []string{}
 		if err == nil {

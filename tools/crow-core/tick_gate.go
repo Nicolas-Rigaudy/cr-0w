@@ -98,7 +98,7 @@ func pendingWork(home string, env mission.Env, compact config.AskCompact, now ti
 	return slices.ContainsFunc(asks, func(a mission.Ask) bool {
 		at, err := time.Parse(time.RFC3339, a.Created)
 		age := now.Sub(at)
-		return err == nil && a.State == "open" && a.Compacted == nil && age >= compact.After && age < compact.After+15*time.Minute
+		return err == nil && a.State == "open" && a.Approval == nil && a.Compacted == nil && age >= compact.After && age < compact.After+15*time.Minute
 	})
 }
 
