@@ -384,6 +384,25 @@ def test_no_core_turn_turns_it_on_or_edits_its_state(ids):
             assert decide(ids, "Write", {"file_path": str(ids / "local" / "state" / f)}, who) == "deny"
 
 
+@pytest.mark.parametrize("cmd", [
+    "crow away --cause 'a b' on", "crow away --cause ';' on", "crow away --for=8h 'on'", "crow away \\\n on",
+    "crow away status\ncrow away on", "crow away status; crow away on", "crow away off & crow away on",
+    "timeout 5 crow away on", "bash -c \"crow away --project 'demo' on\"", "bash -c 'crow away status; crow away on'",
+    "crow away park --project demo --branch a --cause \"$(crow away on)\"",
+    "crow away park --project demo --branch a --cause \"`crow away on`\"",
+    "crow away $(echo on)", "echo it's; crow away on"])
+def test_a_wrapped_or_chained_away_on_is_refused(ids, cmd):
+    assert decide(ids, "Bash", cmd) == "deny"
+
+
+@pytest.mark.parametrize("cause", ["waits on the owner", "on hold: pick a colour", "on", "the owner runs crow away on"])
+def test_a_park_cause_may_say_on(ids, cause):
+    park = f"park --project demo --branch fix-a --cause '{cause}'"
+    assert decide(ids, "Bash", f"crow away {park}") == "allow"
+    assert decide(ids, "Bash", f"crow away {park.replace('demo', 'job')}") == "ask"
+    assert decide(ids, "Bash", f"crow away --cause '{cause}' --project demo --branch fix-a park") == "ask"
+
+
 def test_notes_are_free_and_settings_ask(ids):
     assert decide(ids, "Write", {"file_path": str(ids / "local" / "notes.md")}) is None
     for f in ("accounts.yaml", "projects.yaml", "state/runs.jsonl"):

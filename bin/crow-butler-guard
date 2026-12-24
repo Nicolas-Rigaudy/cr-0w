@@ -512,7 +512,54 @@ def away_decision(tool, inp, home):
     return "allow", "away mode (crow-butler-guard)"
 
 
-AWAY_ON = re.compile(r"\bcrow(?:-|\s+)away\s+(?:.*\s)?[\"']?on\b", re.DOTALL)
+# Raw-text fallback for a command shlex cannot read: only flags may stand between `crow away` and `on`.
+AWAY_ON = re.compile(r"""\bcrow(?:-|\s+)away\s+(?:-[^\s=]+(?:[\s=]+(?:"[^"]*"|'[^']*'|[^\s"'-]\S*))?\s+)*["']?on\b""")
+AWAY_SPLIT = "();<>|&\n`"
+
+
+def _away_verb(args):
+    """The positional verb of `crow away ARGS`, None when there is none. Every flag but help takes a value."""
+    skip = False
+    for i, a in enumerate(args):
+        if skip:
+            skip = False
+        elif a == "--":
+            return args[i + 1] if len(args) > i + 1 else None
+        elif not a.startswith("-"):
+            return a
+        else:
+            skip = "=" not in a and a not in ("-h", "--help")
+    return None
+
+
+def turns_away_on(cmd):
+    """True when a command, or one wrapped in a quoted word (bash -c '...'), runs `crow away on`."""
+    cmd = cmd.replace("\\\n", "")
+    lex = shlex.shlex(cmd, posix=True, punctuation_chars=AWAY_SPLIT)
+    lex.whitespace_split, lex.whitespace, lex.commenters = True, " \t\r", ""
+    segs = [[]]
+    try:
+        for w in lex:
+            if w and set(w) <= set(AWAY_SPLIT):
+                segs.append([])
+            else:
+                segs[-1].append(w)
+    except ValueError:
+        return bool(AWAY_ON.search(cmd))
+    for seg in segs:
+        names = [os.path.basename(w) for w in seg]
+        at = next((i + 1 + (n == "crow") for i, n in enumerate(names)
+                   if n == "crow-away" or names[i:i + 2] == ["crow", "away"]), None)
+        nested = [w for w in seg if re.search(r"\s", w)]
+        if at is not None:
+            verb = _away_verb(seg[at:])
+            # A verb the shell computes counts as on; a quoted operator can hide one from the split.
+            if verb == "on" or "$" in (verb or "") or verb is None and AWAY_ON.search(cmd):
+                return True
+            nested = [w for w in nested if "$(" in w or "`" in w]  # any other argument is plain text
+        if any(turns_away_on(w) for w in nested):
+            return True
+    return False
 
 
 def core_file(path, home):
@@ -582,7 +629,7 @@ def decide(event):
         why = merge_refusal(event, home, crow_lib.registry(str(home)))
         if why:
             return "deny", why
-        if turn in ("wrap", "other") and AWAY_ON.search(inp.get("command", "")):
+        if turn in ("wrap", "other") and turns_away_on(inp.get("command", "")):
             return "deny", "only the owner turns away mode on (crow-butler-guard)"
         if turn == "other" and crow_away.active(home):
             return away_decision(tool, inp, home)
