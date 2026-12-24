@@ -16,7 +16,7 @@ export function rescueConfirm(p: RescuePreview, move: (to: string) => void): Con
   return {
     title: `Move ${count(p.sessions.length)} off ${p.source}?`,
     lead: `Each one goes on where it stopped, on ${p.target} unless you pick another account.`,
-    target: p.sessions.map((s, i) => [`${i + 1}`, `${s.cwd.split('/').pop()}: ${s.prompt || s.id.slice(0, 8)} (${s.open ? 'still open' : 'cut off'})`]),
+    target: p.sessions.map((s, i) => [`${i + 1}`, `${s.cwd.split('/').pop()}: ${s.prompt || s.id.slice(0, 8)} · ${s.why || (s.open ? 'still open' : 'cut off')}`]),
     note: [open ? `${count(open)} still open on ${p.source}: closed once the copy is up.` : '',
       p.left.length ? `${count(p.left.length)} left alone: ${p.left[0].why}` : '', `crow rescue ${p.source}`].filter(Boolean).join(' '),
     ok: 'Move',

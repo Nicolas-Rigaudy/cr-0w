@@ -100,11 +100,12 @@ describe('rescue row and sheet (item_366)', () => {
   it('names every session, says which open ones get closed, and moves to the pick or the named target', async () => {
     const to: string[] = []
     const c = rescueConfirm({ source: 'work', target: 'main', left: [], sessions: [
-      { id: 'a', cwd: '/src/infra', why: '', prompt: 'plan the backup', open: true },
+      { id: 'a', cwd: '/src/infra', why: 'open (working)', prompt: 'plan the backup', open: true },
       { id: 'b', cwd: '/src/infra', why: '', prompt: 'plan the backup', open: false },
     ] }, (t) => { to.push(t) })
     expect(c.target.map(([k]) => k)).toEqual(['1', '2'])
-    expect(c.target[0][1]).toBe('infra: plan the backup (still open)')
+    expect(c.target[0][1]).toBe('infra: plan the backup · open (working)')
+    expect(c.target[1][1]).toBe('infra: plan the backup · cut off')
     expect(c.note).toContain('1 session still open on work')
     await c.run('spare')
     await c.run()

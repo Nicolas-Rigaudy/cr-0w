@@ -149,7 +149,7 @@ def test_default_opens_a_new_kitty_window(hub, cdx, session, tmp_path):
     assert "-f kitty --title" in line and f"--directory {session}" in line
     assert line.strip().endswith(f"_run abc-123 main spare {session}")
     assert handoffs(cdx) == []  # the handoff runs inside the window, not here
-    assert (hub[0] / "local" / "state" / "relaunches.jsonl").exists()
+    assert not (hub[0] / "local" / "state" / "relaunches.jsonl").exists()  # recorded there, once the session is up
 
 
 def test_window_runner_hands_off_from_the_workspace(hub, cdx, session):
@@ -313,7 +313,8 @@ def test_a_relaunch_ends_the_source_and_the_child_keeps_its_id(hub, cdx, session
     hold.touch()
     env = {**os.environ, **cdx[0], "PATH": f"{up}:{cdx[0]['PATH']}", "PLAIN_CDX": str(tmp_path / "fakebin" / "cdx"),
            "NEW_HOME": str(tmp_path / "newhome"), "SLEEP": shutil.which("sleep"), "HOLD": str(hold),
-           "CROW_RELAUNCH_POLL": "0.1", "CROW_HOME": str(hub[0]), "CDX_PROFILES": str(hub[1]), "CROW_CHILD_ID": "h-caller"}
+           "CROW_RELAUNCH_POLL": "0.1", "CROW_HOME": str(hub[0]), "CDX_PROFILES": str(hub[1]), "CROW_CHILD_ID": "h-caller",
+           "CROW_TERMINAL": "print"}
     p = subprocess.Popen([PYTHON, str(BIN / "crow-relaunch"), "_run", "abc-123", "main", "spare", session], env=env)
     try:
         assert src.wait(timeout=12) == -signal.SIGTERM
@@ -387,3 +388,112 @@ def test_rescue_leaves_a_superseded_conversation_alone(hub, cdx, tmp_path):
     cc.take_over("abc-123", "main", "spare", 1, "new-456", state=hub[0] / "local" / "state")
     r = relaunch(hub, cdx, "rescue", "main", "--dry-run")
     assert "left alone" in r.stdout and "new-456 on spare" in r.stdout and "nothing to rescue" in r.stdout, r.stdout + r.stderr
+
+
+# ---------- item_366: a headless rescue only counts sessions that started ----------
+
+C1, C2 = (f"c{os.getpid() % 100000}-{i}" for i in (1, 2))  # launches are found through /proc: ids of this run only
+
+HEADLESS_BIN = """#!/usr/bin/env python3
+import os, sys
+if sys.argv[1] != "handoff":
+    os.execv(os.environ["PLAIN_CDX"], sys.argv)
+from cdx_manager import cli
+sys.exit(cli.main(sys.argv[1:], {}))
+"""
+
+# The target always has a live session: the launch asks, as the real handoff does.
+HEADLESS_CLI = """
+import json, os, subprocess
+class CdxError(Exception):
+    exit_code = 1
+def wants_json(argv): return False
+def format_error(e): return str(e)
+def main(argv, options):
+    cid = argv[-1]
+    with open(os.environ["FAKE_CDX_LOG"], "a") as fh:
+        fh.write(json.dumps({"argv": argv}) + "\\n")
+    if cid in os.environ.get("FAKE_FAIL", ""):
+        raise CdxError("source transcript unresolved")
+    if (options.get("input") or input)("Launch a second session anyway? [y/N] ") != "y":
+        raise CdxError("Launch cancelled.")
+    if cid in os.environ.get("FAKE_HANG", ""):
+        input("Sign in first: ")
+    home = os.path.join(os.environ["NEW_HOME"], cid)
+    os.makedirs(home + "/.claude/sessions", exist_ok=True)
+    env = {**os.environ, "HOME": home, "CDX_SESSION_NAME": argv[2], "CDX_AGENT_PID": str(os.getpid())}
+    p = subprocess.Popen(["claude", "30"], executable=os.environ["SLEEP"], env=env)
+    with open(f"{home}/.claude/sessions/{p.pid}.json", "w") as fh:
+        json.dump({"sessionId": "new-" + cid, "status": "busy"}, fh)
+    return p.wait()
+"""
+
+
+@pytest.fixture
+def headless(hub, cdx, tmp_path):
+    """Two sessions cut on main and a private tmux server. rescue(*args, **env) -> (exit code, JSON reply, stderr)."""
+    if not shutil.which("tmux"):
+        pytest.skip("tmux not installed")
+    up = tmp_path / "upbin"
+    (up / "cdx_manager").mkdir(parents=True)
+    (up / "cdx").write_text(HEADLESS_BIN)
+    (up / "cdx").chmod(0o755)
+    (up / "cdx_manager" / "__init__.py").touch()
+    (up / "cdx_manager" / "cli.py").write_text(HEADLESS_CLI)
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    now = datetime.now(UTC).isoformat().replace("+00:00", "Z")
+    for cid in (C1, C2):
+        transcript(hub, "main", cid, [user("ship it"), {**LIMIT, "timestamp": now}], cwd=str(ws))
+    env = {**cdx[0], "PATH": f"{up}:{cdx[0]['PATH']}", "PYTHONPATH": str(up), "PLAIN_CDX": str(tmp_path / "fakebin" / "cdx"),
+           "NEW_HOME": str(tmp_path / "newhome"), "SLEEP": shutil.which("sleep"), "TMUX_TMPDIR": str(tmp_path),
+           "CROW_TERMINAL": "headless", "CROW_TERM_SETTLE": "0.2", "CROW_RELAUNCH_POLL": "0.1", "CROW_RELAUNCH_START_WAIT": "15"}
+
+    def rescue(*args, **extra):
+        r = run(hub, "crow-relaunch", "rescue", "main", "--to", "spare", "--json", *args, env={**env, **extra})
+        return r.returncode, json.loads(r.stdout or "null"), r.stderr
+
+    rescue.env = env
+    rescue.windows = lambda: subprocess.run(["tmux", "list-sessions"], capture_output=True, text=True, check=False,
+                                            env={**os.environ, "TMUX_TMPDIR": str(tmp_path)}).stdout.splitlines()
+    yield rescue
+    subprocess.run(["tmux", "kill-server"], capture_output=True, check=False,
+                   env={k: v for k, v in {**os.environ, "TMUX_TMPDIR": str(tmp_path)}.items() if k != "TMUX"})
+
+
+def moved(hub):
+    log = hub[0] / "local" / "state" / "relaunches.jsonl"
+    return sorted(json.loads(ln)["conversation_id"] for ln in log.read_text().splitlines()) if log.exists() else []
+
+
+def listed(rescue):
+    return sorted(s["id"] for s in rescue("--dry-run")[1]["sessions"])
+
+
+def test_a_headless_rescue_starts_two_sessions_on_a_busy_target(hub, headless):
+    rc, res, err = headless("--only", f"{C1},{C2}", "--picked")
+    assert (rc, res["ok"], res["message"]) == (0, True, "moved 2 of 2 sessions from main to spare"), err
+    assert moved(hub) == [C1, C2] and len(headless.windows()) == 2
+    for cid in (C1, C2):
+        assert len(cc.find_launches(cc.source_key(cid, "main"), var=cc.RELAUNCH_VAR)) == 1
+    assert listed(headless) == []
+
+
+@pytest.mark.parametrize("settle", ["3", "0"])  # the handoff fails within the settle wait, or after it
+def test_a_failed_headless_handoff_stays_listed(hub, headless, settle):
+    rc, res, _ = headless("--only", f"{C1},{C2}", "--picked", FAKE_FAIL=C1, CROW_TERM_SETTLE=settle)
+    assert rc == 1 and not res["ok"] and res["message"].startswith("moved 1 of 2 sessions") and f"{C1}: " in res["message"]
+    if settle == "3":
+        assert "source transcript unresolved" in res["message"]
+    assert moved(hub) == [C2] and listed(headless) == [C1] and len(headless.windows()) == 1
+
+
+def test_a_headless_handoff_stuck_on_a_question_is_closed_and_stays_listed(hub, headless):
+    rc, res, _ = headless("--only", C1, "--picked", FAKE_HANG=C1, CROW_RELAUNCH_START_WAIT="2")
+    assert rc == 1 and res["message"].startswith("moved 0 of 1 session ") and "Sign in first" in res["message"]
+    assert moved(hub) == [] and listed(headless) == [C1, C2] and headless.windows() == []
+
+
+def test_a_single_headless_relaunch_fails_when_the_handoff_does(hub, headless, cdx):
+    r = relaunch(hub, cdx, C1, "spare", "--yes", extra={**headless.env, "FAKE_FAIL": C1, "CROW_TERM_SETTLE": "3"})
+    assert r.returncode == 1 and "source transcript unresolved" in r.stderr and moved(hub) == []

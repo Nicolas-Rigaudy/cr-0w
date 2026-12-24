@@ -266,39 +266,66 @@ def test_rescue_lists_every_stopped_and_open_session(rl, monkeypatch, capsys):
 
 
 def rescue_setup(rl, monkeypatch, cut=("cut1", "cut2")):
-    """`cut` sessions stopped on main; returns (opened, recorded) ids."""
+    """`cut` sessions stopped on main, started headless; returns the opened ids."""
     last = datetime.now(UTC).isoformat().replace("+00:00", "Z")
     reg = {"sessions": [{"conversation_id": c, "account": "main", "cwd": "/w", "last_event": last, "relaunched": None,
                          "first_prompt": c} for c in cut]}
-    opened, recorded = [], []
+    opened = []
     monkeypatch.setattr(rl, "helper", lambda *a: json.dumps(reg if a[0] == "crow-sessions" else {"agents": []}))
     monkeypatch.setattr(rl, "accounts", lambda: {"main": USE, "shared": SHARED})
     monkeypatch.setattr(rl, "account_status", lambda *a: pick([row("main", 100), row("shared", 20)]))
     monkeypatch.setattr(rl, "resolve", lambda i: (i, f"/t/{i}"))
     monkeypatch.setattr(rl, "workspace", lambda path, cid: "/w")
-    monkeypatch.setattr(rl, "open_window", lambda cid, *a: opened.append(cid))
-    monkeypatch.setattr(rl, "record", lambda cid, *a: recorded.append(cid))
-    return opened, recorded
+    monkeypatch.setattr(rl, "open_window", lambda cid, *a: opened.append(cid) or f"crow-{cid}")
+    monkeypatch.setattr(rl, "wait_started", lambda *a: {})
+    return opened
 
 
 def test_rescue_json_previews_then_moves_only_the_sessions_seen(rl, monkeypatch, capsys):
-    opened, recorded = rescue_setup(rl, monkeypatch)
+    opened = rescue_setup(rl, monkeypatch)
     assert rl.rescue(["main", "--dry-run", "--json"]) == 0
     p = json.loads(capsys.readouterr().out)
     assert p["target"] == "shared" and [s["id"] for s in p["sessions"]] == ["cut1", "cut2"] and opened == []
     assert rl.rescue(["main", "--to", "shared", "--only", "cut2", "--picked", "--json"]) == 0
     r = json.loads(capsys.readouterr().out)
     assert r["ok"] and r["message"] == "moved 1 of 1 session from main to shared"
-    assert opened == recorded == ["cut2"]
+    assert opened == ["cut2"]
 
 
 def test_rescue_json_names_the_session_that_did_not_start_and_keeps_it_listed(rl, monkeypatch, capsys):
-    opened, recorded = rescue_setup(rl, monkeypatch)
-    monkeypatch.setattr(rl, "open_window", lambda cid, *a: rl.die("exited at once") if cid == "cut1" else opened.append(cid))
+    opened = rescue_setup(rl, monkeypatch)
+    monkeypatch.setattr(rl, "open_window", lambda cid, *a: rl.die("exited at once") if cid == "cut1" else opened.append(cid) or cid)
     assert rl.rescue(["main", "--to", "shared", "--picked", "--json"]) == 1
     r = json.loads(capsys.readouterr().out)
     assert not r["ok"] and r["code"] == 2 and r["message"].startswith("moved 1 of 2 sessions") and "cut1" in r["message"]
-    assert opened == recorded == ["cut2"]
+    assert opened == ["cut2"]
+
+
+def test_rescue_names_the_requested_sessions_it_dropped_or_refused(rl, monkeypatch, capsys):
+    opened = rescue_setup(rl, monkeypatch)
+    monkeypatch.setattr(rl.cc, "relaunch_refusal", lambda cid, src: "already open" if cid == "cut1" else None)
+    assert rl.rescue(["main", "--to", "shared", "--only", "cut1,cut2,ended", "--picked", "--json"]) == 1
+    r = json.loads(capsys.readouterr().out)
+    assert not r["ok"] and r["message"].startswith("moved 1 of 3 sessions from main to shared; ")
+    assert "cut1: already open" in r["message"] and "ended: no longer cut off or open on main" in r["message"]
+    assert [x["id"] for x in r["left"]] == ["cut1", "ended"] and opened == ["cut2"]
+    assert rl.rescue(["main", "--to", "shared", "--only", "ended", "--picked", "--json"]) == 1
+    assert json.loads(capsys.readouterr().out)["message"].startswith("moved 0 of 1 session ") and opened == ["cut2"]
+
+
+@pytest.mark.parametrize("only", ["", " ", "cut1,", ",", "--json"])
+def test_rescue_refuses_a_blank_only(rl, monkeypatch, only):
+    opened = rescue_setup(rl, monkeypatch)
+    with pytest.raises(SystemExit, match="--only needs a value"):
+        rl.rescue(["main", "--to", "shared", "--picked", "--only", only])
+    assert opened == []
+
+
+def test_rescue_in_a_visible_window_does_not_claim_a_move(rl, monkeypatch, capsys):
+    rescue_setup(rl, monkeypatch)
+    monkeypatch.setattr(rl, "open_window", lambda *a: None)
+    assert rl.rescue(["main", "--to", "shared", "--picked", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["message"].startswith("opened 2 of 2 sessions")
 
 
 # ---------- usage limit policy by context (item_115) ----------

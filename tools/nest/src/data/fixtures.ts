@@ -88,8 +88,8 @@ function fixtureActions(data: LiveData, bodies: Map<SectionName, SectionBody>, n
     return {
       source: account, target: account === 'main' ? 'spare' : 'main', left: [],
       sessions: [
-        ...held.map((x) => ({ id: x.session_id!, cwd: x.cwd, why: 'on the limit', prompt: x.last_prompt ?? '', open: true })),
-        ...rows.filter((r) => !held.some((x) => x.session_id === r.conversation_id)).map((r) => ({ id: r.conversation_id, cwd: r.cwd, why: 'cut by the limit', prompt: r.last_prompt ?? '', open: false })),
+        ...held.map((x) => ({ id: x.session_id!, cwd: x.cwd, why: 'open (limit)', prompt: x.last_prompt ?? '', open: true })),
+        ...rows.filter((r) => !held.some((x) => x.session_id === r.conversation_id)).map((r) => ({ id: r.conversation_id, cwd: r.cwd, why: 'cut off', prompt: r.last_prompt ?? '', open: false })),
       ],
     }
   }

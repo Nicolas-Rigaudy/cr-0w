@@ -16,7 +16,11 @@ message. They can continue on another allowed account through a cdx handoff.
 - From Nest: the Ops queue shows one row per account with cut sessions. Rescue lists them first (nothing moves yet), then
   Move sends exactly the listed ones to the account picked in the sheet. The new sessions run headless and show in the Desk.
 - `--only <id>,<id>` moves those sessions only, `--json` prints the result as one JSON line, `--picked` says the owner
-  already chose the target. A session counts as moved only once its new window opened: a failed start stays in the list.
+  already chose the target. A session counts as moved only once the new one is up: a failed start stays in the list. An empty
+  or blank `--only` is refused, and the result names each requested session that did not move, with the reason.
+- Headless (Nest): cdx's "second session on this account?" is answered yes, a failed handoff ends at once, and a session not up
+  after 45 s (`CROW_RELAUNCH_START_WAIT`), for example on a sign-in prompt, is closed and reported. In a visible window the
+  command says "opened", and the session leaves the list when it comes up there.
 - The target is the picker's choice (`crow runs relaunch status`): a `use` account first, then an account with
   `fallback: auto` in `local/accounts.yaml` once every `use` account is out. That one needs no OK while under its caps
   (`max_5h_pct`, `max_week_pct`; past the 5h cap it stays usable when its window resets within `free_5h_min`).

@@ -24,7 +24,11 @@ on a terminal every time, --yes does not count. --picked is that yes from an int
 both policies. --dry-run runs only the read-only checks
 (can-resume, status) and prints the handoff it would run; nothing is launched or prepared.
 
-Once the new session is up, the source is retired (item_489): the registry records the new
+The relaunch is recorded (and leaves the rescue list) once the new session is up. On the headless
+backend nobody sees the window: cdx's busy-account question is answered yes (crow-cdx-second), a
+failed handoff exits at once, and the command waits for the launch before it reports a session as
+moved. One that does not launch in CROW_RELAUNCH_START_WAIT seconds is closed and stays listed.
+Then the source is retired (item_489): the registry records the new
 conversation on it (crow_children `superseded`), the child keeps its id on the new launch, Escape
 cancels "continue automatically" when the source pane shows the limit banner, and the source
 session gets SIGTERM. A handoff that never comes up leaves the source as it was.
@@ -45,6 +49,7 @@ import crow_term  # noqa: E402
 HOME = crow_lib.data_home()
 BIN = os.path.dirname(os.path.realpath(__file__))
 PROFILES = crow_lib.profiles_dir()
+RECORDS = os.path.join(HOME, "local", "state", "relaunches.jsonl")  # written by crow-sessions mark-relaunched
 ID_RE = re.compile(r"[A-Za-z0-9_-]+")
 
 
@@ -255,9 +260,12 @@ def relaunch(argv):
     if "--here" in flags:
         record(cid, source, target, ws)
         return run_handoff(cmd, ws, target, accts[target].get("memory") == "session", cid, source)
-    rc = open_window(cid, source, target, ws)
-    record(cid, source, target, ws)  # after the window: a failed start stays listed
-    return rc
+    since = records_size()
+    name = open_window(cid, source, target, ws)
+    why = wait_started({cid: name}, source, target, since).get(cid) if name else None
+    if why:
+        die(f"{cid} did not start on {target}: {why}")
+    return 0
 
 
 # ---------- retire the source (item_489) ----------
@@ -266,6 +274,7 @@ def relaunch(argv):
 BANNER = re.compile(r"continu(?:e|ing) automatically|continuing shortly", re.I)
 BANNER_LINES = 20  # only the bottom of the screen: the conversation above may quote the banner
 UP_WAIT = float(os.environ.get("CROW_RELAUNCH_UP_WAIT", "300"))  # seconds the new session gets to come up
+START_WAIT = float(os.environ.get("CROW_RELAUNCH_START_WAIT", "45"))  # headless: the core gives the script 90s
 NAME_WAIT = float(os.environ.get("CROW_RELAUNCH_NAME_WAIT", "30"))  # a Codex session never names its conversation
 POLL = float(os.environ.get("CROW_RELAUNCH_POLL", "2"))
 END_WAIT = 10
@@ -326,12 +335,19 @@ def retire(pid):
     return True
 
 
-def replace_source(cid, source, target, ws, child, stop):
-    """Wait for the new session, then record it and retire the source. Runs beside the handoff."""
+def replace_source(cid, source, target, ws, child, stop, mark=False):
+    """Wait for the new session, then record it and retire the source. Runs beside the handoff.
+    mark: also take the source off the rescue list, as soon as the launch is up."""
     key, end, unnamed_at = cc.source_key(cid, source), time.monotonic() + UP_WAIT, None
     while not stop.is_set() and time.monotonic() < end:
         up = cc.find_launches(key, var=cc.RELAUNCH_VAR)
         if up:
+            if mark:
+                mark = False
+                try:
+                    record(cid, source, target, ws)
+                except SystemExit as e:
+                    warn_owner(cid, f"moved to {target} but still listed for a rescue: {e}")
             new = (crow_lib.launch_session(up[0])[1] or {}).get("sessionId")
             unnamed_at = unnamed_at or time.monotonic() + NAME_WAIT
             if new or time.monotonic() >= unnamed_at:
@@ -349,7 +365,7 @@ def warn_owner(cid, text):
     cc.emit_event({"id": f"relaunch-{cid[:8]}", "state": "failed", "task": "retire the relaunched session"}, what=text)
 
 
-def run_handoff(cmd, ws, target, session_memory, cid, source):
+def run_handoff(cmd, ws, target, session_memory, cid, source, mark=False):
     _, launch = cc.live_session(cid, source)
     kid = cc.child_of(cid, source, launch)
     # The caller's own child id and launch pid are not the new session's.
@@ -360,7 +376,7 @@ def run_handoff(cmd, ws, target, session_memory, cid, source):
     if session_memory:
         helper("crow-memory", "link", target)
     stop = threading.Event()
-    watch = threading.Thread(target=replace_source, args=(cid, source, target, ws, kid and kid["id"], stop), daemon=True)
+    watch = threading.Thread(target=replace_source, args=(cid, source, target, ws, kid and kid["id"], stop, mark), daemon=True)
     watch.start()
     try:
         return subprocess.run(cmd, cwd=ws, env=env).returncode
@@ -373,25 +389,86 @@ def run_handoff(cmd, ws, target, session_memory, cid, source):
 
 
 def open_window(cid, source, target, ws):
-    """Detach like `crow term`: a new window from the terminal backend, real HOME, no inherited Claude/cdx variables."""
+    """Detach like `crow term`: a new window from the terminal backend, real HOME, no inherited Claude/cdx variables.
+    Returns the tmux session name on the headless backend (see wait_started), else None."""
     backend = crow_term.choose()
     cmd = [os.path.join(BIN, "crow-relaunch"), "_run", cid, source, target, ws]
     try:
-        out = crow_term.open_window(cmd, f"crow · relaunch {target}", ws, crow_term.clean_env(), backend=backend)
+        out = crow_term.open_window(cmd, f"crow · relaunch {cid[:8]} {target}", ws, crow_term.clean_env(), backend=backend)
     except (OSError, subprocess.CalledProcessError, crow_term.StartFailed) as e:
         die(f"could not open a {backend} window ({e}); rerun with --here")
+    if backend == "headless":
+        return out.removeprefix("tmux ")
     print(f"opened a {backend} window on {target}" if out == "opened" else f"run this in a new terminal: {out}")
-    return 0
+    return None
+
+
+def records_size():
+    try:
+        return os.path.getsize(RECORDS)
+    except OSError:
+        return 0
+
+
+def recorded(source, target, since):
+    """Conversation ids recorded as moved from source to target after byte `since` of the relaunch log."""
+    try:
+        with open(RECORDS, "rb") as fh:
+            fh.seek(since)
+            rows = [json.loads(ln) for ln in fh if ln.endswith(b"\n")]
+    except (OSError, ValueError):
+        return set()
+    return {r.get("conversation_id") for r in rows if (r.get("source"), r.get("target")) == (source, target)}
+
+
+def screen_tail(name):
+    """Last lines of a headless window, None once it is closed."""
+    r = subprocess.run(["tmux", "capture-pane", "-p", "-J", "-t", name], capture_output=True, text=True, check=False)
+    return None if r.returncode else " / ".join([ln.strip() for ln in r.stdout.splitlines() if ln.strip()][-3:])
+
+
+def close_window(name):
+    """End a window whose session never launched: Ctrl-C lets _run clean up, then the tmux session goes."""
+    subprocess.run(["tmux", "send-keys", "-t", name, "C-c"], capture_output=True, check=False)
+    end = time.monotonic() + 3
+    while screen_tail(name) is not None and time.monotonic() < end:
+        time.sleep(0.2)
+    subprocess.run(["tmux", "kill-session", "-t", name], capture_output=True, check=False)
+
+
+def wait_started(names, source, target, since):
+    """Wait for the headless sessions {conversation id: tmux name} to launch. {id: why} for those that did not:
+    their window is closed, so a retry never makes a second copy."""
+    wait, failed, tails, end = dict(names), {}, {}, time.monotonic() + START_WAIT
+    while wait:
+        late = time.monotonic() >= end
+        shown = {cid: screen_tail(name) for cid, name in wait.items()}
+        done = recorded(source, target, since)  # after the screens: a launch is recorded before its window closes
+        for cid, tail in shown.items():
+            tails[cid] = tail or tails.get(cid, "")
+            if cid in done or (late and cc.find_launches(cc.source_key(cid, source), var=cc.RELAUNCH_VAR)):
+                wait.pop(cid)
+            elif tail is None or late:
+                name, how = wait.pop(cid), "the window closed before the session was up"
+                if tail is not None:
+                    close_window(name)
+                    how = f"not up after {START_WAIT:g}s, closed"
+                failed[cid] = how + (f" ({tails[cid]})" if tails[cid] else "")
+        if wait:
+            time.sleep(0.3)
+    return failed
 
 
 def run_in_window(argv):
-    """Inside the new window: the handoff itself (already confirmed and recorded)."""
+    """Inside the new window: the handoff itself, already confirmed. It is recorded once the new session is up."""
     if len(argv) != 4:
         die("_run is internal: <id> <source> <target> <workspace>")
     cid, source, target, ws = argv
-    rc = run_handoff(["cdx", "handoff", source, target, "--source-conversation", cid], ws, target,
-                     accounts().get(target, {}).get("memory") == "session", cid, source)
-    if rc:
+    unseen = crow_term.choose() == "headless"
+    prog = os.path.join(BIN, "crow-cdx-second") if unseen else "cdx"
+    rc = run_handoff([prog, "handoff", source, target, "--source-conversation", cid], ws, target,
+                     accounts().get(target, {}).get("memory") == "session", cid, source, mark=True)
+    if rc and not unseen:
         input(f"handoff exited {rc}; press Enter to close ")
     return rc
 
@@ -508,6 +585,8 @@ def rescue(argv):
         if f in argv:
             i = argv.index(f)
             vals[f] = argv[i + 1] if i + 1 < len(argv) else die(f"{f} needs a value")
+            if vals[f].startswith("--") or not all(v.strip() for v in vals[f].split(",")):
+                die(f"{f} needs a value, without blanks")
             args.remove(vals[f])
     to, only = vals.get("--to"), vals.get("--only")
     if set(flags) - {"--to", "--only", "--dry-run", "--picked", "--json"} or len(args) != 1:
@@ -525,16 +604,23 @@ def rescue_run(source, to, only, dry, picked):
     """(exit code, result) of one rescue. `only` keeps the ids the owner saw; `picked` is the owner's yes."""
     accts = accounts()
     items, left = [], []
-    wanted = set(only.split(",")) if only else None
+    wanted = list(dict.fromkeys(v.strip() for v in only.split(","))) if only is not None else None
+    gone = list(wanted or ())
     for o in stranded(source, datetime.now().astimezone()):
         if wanted is not None and o["id"] not in wanted:
             continue
+        if wanted is not None:
+            gone.remove(o["id"])
         refusal = cc.relaunch_refusal(o["id"], source)
         if refusal:
             print(f"  {o['id'][:8]}  left alone: {refusal}")
             left.append({"id": o["id"], "why": refusal})
         else:
             items.append(o)
+    for cid in gone:
+        why = f"no longer cut off or open on {source}"
+        print(f"  {cid[:8]}  left alone: {why}")
+        left.append({"id": cid, "why": why})
     scope = scope_of(items)
     st = account_status(source, scope) if scope else account_status(source)  # ranks in accounts.yaml route the pick by the sessions' scope
     target = to or st["auto_target"] or st["recommended"]
@@ -549,7 +635,15 @@ def rescue_run(source, to, only, dry, picked):
     res = {"ok": True, "source": source, "target": target, "left": left,
            "sessions": [{"id": o["id"], "cwd": o["cwd"], "why": o["why"], "prompt": o["prompt"], "open": bool(o.get("pid"))}
                         for o in items]}
+    # Sessions asked for by id: the ones left alone count as not moved.
+    asked = len(wanted) if wanted else len(items)
+    plural = "s" * (asked != 1)
+    unmoved = [f"{x['id'][:8]}: {x['why']}" for x in left] if wanted else []
     if not items:
+        if unmoved and not dry:
+            res.update(ok=False, code=2, message=f"moved 0 of {asked} session{plural} from {source} to {target}; " + "; ".join(unmoved))
+            print(res["message"])
+            return 1, res
         res["message"] = f"nothing to rescue on {source} in the last {WINDOW_H}h"
         print(res["message"])
         return 0, res
@@ -564,21 +658,29 @@ def rescue_run(source, to, only, dry, picked):
         return 0, res
     if not confirm("use" if auto else tpol, False, picked):
         die("cancelled")
-    failed = []
+    failed, opened, names, since = {}, 0, {}, records_size()
     for o in items:
         try:
             cid, path = resolve(o["id"])
-            ws = workspace(path, cid)
-            open_window(cid, source, target, ws)
-            record(cid, source, target, ws)
+            name = open_window(cid, source, target, workspace(path, cid))
+            opened += 1
+            if name:
+                names[cid] = name
         except SystemExit as e:
-            failed.append(f"{o['id'][:8]}: {e}")
-            print(f"  {o['id'][:8]} skipped: {e}", file=sys.stderr)
-    moved = len(items) - len(failed)
-    res["message"] = f"moved {moved} of {len(items)} session{'s' * (len(items) != 1)} from {source} to {target}"
-    if failed:
-        res.update(ok=False, code=2, message=res["message"] + "; " + "; ".join(failed))
-    return (1 if failed else 0), res
+            failed[o["id"]] = str(e)
+    late = wait_started(names, source, target, since)
+    failed.update(late)
+    for cid, why in failed.items():
+        print(f"  {cid[:8]} not moved: {why}", file=sys.stderr)
+    unmoved += [f"{cid[:8]}: {why}" for cid, why in failed.items()]
+    if opened > len(names):  # a visible window: the owner follows the start there
+        res["message"] = f"opened {opened} of {asked} session{plural} from {source} on {target}, each one moved once it is up"
+    else:
+        res["message"] = f"moved {opened - len(late)} of {asked} session{plural} from {source} to {target}"
+    if unmoved:
+        res.update(ok=False, code=2, message=res["message"] + "; " + "; ".join(unmoved))
+    print(res["message"])
+    return (1 if unmoved else 0), res
 
 
 def main(argv):
