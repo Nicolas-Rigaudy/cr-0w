@@ -29,6 +29,7 @@ const (
 type Row struct {
 	ID      string   `json:"id"`
 	TS      string   `json:"ts"`
+	Logged  string   `json:"logged"` // when the row was added: a landing or an end is logged after its TS
 	Action  string   `json:"action"`
 	Project string   `json:"project"`
 	Ref     string   `json:"ref,omitempty"`
@@ -48,6 +49,9 @@ func (r Row) time() time.Time {
 	t, _ := time.Parse(time.RFC3339, r.TS)
 	return t
 }
+
+// logged is when the row was added.
+func (r Row) logged() time.Time { return parse(orElse(r.Logged, r.TS)) }
 
 // Run is one dispatched run: its ledger record, and its result once it ended.
 type Run struct {
@@ -87,6 +91,16 @@ func NewStore(state, dir string) Store {
 
 // Rows are the logged rows from since on (zero: all), oldest first. An unreadable line is left out.
 func (s Store) Rows(since time.Time) ([]Row, error) {
+	return s.read(func(r Row) bool { return !r.time().Before(since) })
+}
+
+// loggedAfter are the rows added after t, oldest first. The rows of a report that ended at t are out,
+// and a row that came later with an older TS is in.
+func (s Store) loggedAfter(t time.Time) ([]Row, error) {
+	return s.read(func(r Row) bool { return r.logged().After(t) })
+}
+
+func (s Store) read(keep func(Row) bool) ([]Row, error) {
 	f, err := os.Open(s.Log)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
@@ -100,7 +114,7 @@ func (s Store) Rows(since time.Time) ([]Row, error) {
 	sc.Buffer(make([]byte, 1<<20), 1<<20)
 	for sc.Scan() {
 		var r Row
-		if json.Unmarshal(sc.Bytes(), &r) == nil && r.ID != "" && !r.time().Before(since) {
+		if json.Unmarshal(sc.Bytes(), &r) == nil && r.ID != "" && keep(r) {
 			out = append(out, r)
 		}
 	}
@@ -150,11 +164,13 @@ func (s Store) Collect(in Inputs, now time.Time) ([]Row, error) {
 		note(lastSkip, r)
 	}
 	var fresh []Row
+	ts := stamp(now)
 	add := func(r Row) {
 		if t := r.time(); t.IsZero() || have[r.ID] {
 			return
 		}
 		have[r.ID] = true
+		r.Logged = ts
 		fresh = append(fresh, r)
 	}
 	runs := map[string]Run{}
@@ -195,7 +211,6 @@ func (s Store) Collect(in Inputs, now time.Time) ([]Row, error) {
 			note(lastSkip, r)
 		}
 	}
-	ts := now.UTC().Format(time.RFC3339)
 	for _, k := range in.Skipped {
 		key := k.Project + "/" + k.Ref
 		if lastSkip[key] == digits.ReplaceAllString(k.Why, "#") {

@@ -35,7 +35,7 @@
 
 # AC Traceability
 - AC1 -> this item. Proof: `TestDayHasARowPerDecision` (simulated day) and `TestQueueInputsReadEveryRecord` (every record of a home).
-- AC2 -> this item. Proof: `TestNeedsYouSendsOnce`, `TestStopSendsOnceAfterQuiet`, `TestReturnCoversSinceLastOpened`, `TestFloorHoldsForLandings`.
+- AC2 -> this item. Proof: `TestNeedsYouSendsOnce`, `TestStopSendsOnceAfterQuiet`, `TestReturnCoversSinceLastOpened`, `TestFloorHoldsForLandings`, `TestARowLoggedAfterAReportIsInTheNext`, `TestReportsDoNotShareRows`, `TestNowIsReadAfterTheInputs`.
 - AC3 -> this item. Proof: `crow-afk-page` is only named in older Logics docs; `TestReportCarriesTheAFKFigures`; a report built from the live records of 2026-12-23.
 
 # Decision framing

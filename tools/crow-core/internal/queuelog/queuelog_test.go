@@ -257,3 +257,60 @@ func TestALandedBranchNoLongerWaits(t *testing.T) {
 		}
 	}
 }
+
+// AC2: a landing keeps the time it began, and an end row can come late. The report sent in between
+// does not hide them.
+func TestARowLoggedAfterAReportIsInTheNext(t *testing.T) {
+	for state, trigger := range map[string]string{"needs": Needs, "landed": Landed} {
+		r := newRig(t)
+		r.seen = at(0.1)
+		r.run("1", "by-hand", 0.2)
+		r.pass(0.3)
+		r.seen = at(3)
+		r.want(3.01, Returned)
+		r.end("1", "done", 2, 1.5)
+		r.land("1", state, 3) // the tap, before the report
+		h := 3.1
+		if trigger == Landed {
+			r.want(h, "")
+			h = 3.01 + Floor.Hours()
+		}
+		f := r.want(h, trigger).Figures
+		if len(f.Landed)+len(f.Parked) != 1 || f.Total.Runs != 1 || f.Total.CostUSD != 1.5 {
+			t.Errorf("%s: landed %+v, parked %+v, total %+v", state, f.Landed, f.Parked, f.Total)
+		}
+		r.want(h+0.1, "")
+		r.seen = at(h + 2)
+		if got := r.want(h+2, Returned).Figures; got.Total.Runs != 1 || len(got.Landed)+len(got.Parked) != 1 {
+			t.Errorf("%s: the next return misses the late rows: %+v", state, got)
+		}
+	}
+}
+
+// A report does not repeat the rows logged by the pass that sent the last one.
+func TestReportsDoNotShareRows(t *testing.T) {
+	r := newRig(t)
+	r.in.Parked = []Parked{{TS: ts(1), Project: "p", Ref: "item_7", Ask: "a1"}}
+	r.want(1, Needs)
+	r.in.Parked = append(r.in.Parked, Parked{TS: ts(1.2), Project: "p", Ref: "item_8", Ask: "a2"})
+	if got := r.want(1.2, Needs).Figures.Parked; len(got) != 1 || got[0].Ref != "item_8" {
+		t.Errorf("parked = %+v, want item_8 alone", got)
+	}
+}
+
+// An outcome recorded while the inputs are read is in the report of that pass.
+func TestNowIsReadAfterTheInputs(t *testing.T) {
+	r := newRig(t)
+	clock := at(1)
+	out, err := r.s.Pass(Deps{
+		Inputs: func() (Inputs, error) {
+			clock = at(1.1)
+			return Inputs{Parked: []Parked{{TS: ts(1.05), Project: "p", Ref: "item_7", Ask: "a"}}}, nil
+		},
+		OwnerSeen: func() time.Time { return time.Time{} },
+		Now:       func() time.Time { return clock },
+	})
+	if err != nil || out == nil || len(out.Figures.Parked) != 1 {
+		t.Fatalf("report = %+v (%v), want the parked item", out, err)
+	}
+}

@@ -115,11 +115,11 @@ type Sent struct {
 
 // Pass logs the new rows, then sends the report a trigger asks for: at most one, nil without.
 func (s Store) Pass(d Deps) (*Sent, error) {
-	now := d.Now()
 	in, err := d.Inputs()
 	if err != nil {
 		return nil, err
 	}
+	now := d.Now() // after the read: no row is newer than the report
 	fresh, err := s.Collect(in, now)
 	if err != nil {
 		return nil, err
@@ -141,7 +141,7 @@ func (s Store) Pass(d Deps) (*Sent, error) {
 	if trigger == "" {
 		return nil, nil
 	}
-	rows, err := s.Rows(since)
+	rows, err := s.loggedAfter(since)
 	if err != nil {
 		return nil, err
 	}
