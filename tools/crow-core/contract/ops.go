@@ -69,6 +69,8 @@ type OpsQueued struct {
 	Reason        string `json:"reason,omitempty"`
 	// Launches: what the queued command starts (run, session), empty when unknown.
 	LaunchKind string `json:"launch_kind,omitempty"`
+	// Launches: it failed for good; reason is the cause, POST /api/queue/retry queues it again (item_555).
+	Failed bool `json:"failed,omitempty"`
 }
 
 // OpsTotal sums the lanes of one project or one kind.

@@ -6,6 +6,7 @@
                  [--account A] [--title T] [--by manual|auto]
   crow queue add --job job-x.md [--when tonight]       an AFK job: listed in order, started by the orchestrator
   crow queue drop <id>                                 remove an entry (a started or cancelled one)
+  crow queue retry <id>                                start a failed entry again
   crow queue migrate [--dry-run]                       move the entries of the three old files here
   crow queue rollback                                  write them back to the old files (before a code revert)
 
@@ -22,7 +23,12 @@ import crow_queue as q  # noqa: E402
 
 
 def line(e):
-    what = e.get("title") or e.get("why") or ""
+    what = e.get("title") or ""
+    if e.get("failed"):
+        why = f"FAILED: {e.get('last_error', '')} (crow queue retry {e['id']})"
+    else:
+        why = e.get("why") or e.get("last_error") or ""
+    what = ": ".join(x for x in (what or q.launch_name(e), why) if x)
     due = e.get("not_before", "")[:16].replace("T", " ") or "-"
     return f"{e['id']:<24} {e['by']:<6} {e['when']:<7} {due:<16} {e['type']:<6} {e.get('project', ''):<18} {what}"
 
@@ -50,6 +56,7 @@ def main(argv):
     n.add_argument("--when", choices=q.WHEN, default="next")
     n.add_argument("--by", choices=q.BY, default="manual")
     sub.add_parser("drop").add_argument("id")
+    sub.add_parser("retry").add_argument("id")
     sub.add_parser("migrate").add_argument("--dry-run", action="store_true")
     sub.add_parser("rollback")
     for s in sub.choices.values():
@@ -64,6 +71,9 @@ def main(argv):
             if not e:
                 raise ValueError(f"no queue entry {a.id!r}")
             print(json.dumps(e) if a.json else f"dropped {a.id}")
+        elif a.cmd == "retry":
+            e = q.retry(a.id)
+            print(json.dumps(e) if a.json else f"queued again: {line(e)}")
         elif a.cmd == "migrate":
             print(json.dumps(q.migrate(dry_run=a.dry_run), indent=1))
         elif a.cmd == "rollback":

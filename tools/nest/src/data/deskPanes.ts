@@ -30,13 +30,16 @@ const missionUnit = (m: Mission): WorkItem => ({
 const heldUnit = (w: WorkItem, m: Mission, f?: OpsQueued): WorkItem =>
   ({ ...w, state: 'sleeping', why: `held: ${m.held}`, starts_at: f?.expected_start || null })
 
-// A launch core refused (waits in the queue: checkout busy, account busy, 5h window).
+// A launch core refused (waits in the queue: checkout busy, account busy, 5h window). One that
+// failed for good needs the owner: its cause and Retry (item_555).
 const RESET = /^\d\d:\d\d reset$/
 const launchUnit = (q: OpsQueued): WorkItem => ({
-  id: `launch:${q.id}`, kind: q.launch_kind === 'run' ? 'run' : 'session', project: q.project ?? '', title: q.title, state: 'sleeping',
-  why: !q.reason ? 'launch refused' : RESET.test(q.reason) ? 'usage limit' : q.reason, starts_at: q.expected_start || null,
+  id: `launch:${q.id}`, kind: q.launch_kind === 'run' ? 'run' : 'session', project: q.project ?? '', title: q.title, state: q.failed ? 'failed' : 'sleeping',
+  why: q.failed ? q.reason || 'could not start' : !q.reason ? 'launch refused' : RESET.test(q.reason) ? 'usage limit' : q.reason, starts_at: q.expected_start || null,
   source: { section: 'dispatch', ref: q.id },
 })
+
+export const failedStart = (w: WorkItem) => w.id.startsWith('launch:') && w.state === 'failed'
 
 // Without the feed (old core) the live agents stand in: a waiting session needs you, one at its
 // prompt is idle, the rest moves.

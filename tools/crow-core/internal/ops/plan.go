@@ -240,13 +240,20 @@ func lastRun(m contract.Mission) *contract.Run {
 type Launch struct {
 	ID, Kind, Project, Account, Why, QueuedAt string
 	Task                                      string // what the queued command starts: its --task, item or label
+	Failed                                    bool   // it failed for good (item_555): Cause says why, Retry queues it again
+	Cause                                     string
 }
 
 // LaunchExpect is the expected start of a queued launch: the 5h reset of its account when
 // the window is past the admission cap, else when one of its live children ends.
 func LaunchExpect(now time.Time, l Launch, plan Plan) Expect {
 	e := Expect{Account: l.Account}
+	who, _, leaves := strings.Cut(l.Why, " to leave ")
 	switch {
+	case l.Failed:
+		e.Note = l.Cause
+	case leaves && strings.HasPrefix(who, "waits for "):
+		e.Note = who + " to finish: it works in the same folder"
 	case strings.Contains(l.Why, "5h window"):
 		if t, ok := plan.Resets[l.Account]; ok && t.After(now) {
 			e.Start, e.Note = t, t.Local().Format("15:04")+" reset"

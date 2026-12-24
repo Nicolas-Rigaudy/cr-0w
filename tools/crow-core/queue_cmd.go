@@ -2,12 +2,15 @@ package main
 
 import (
 	"cmp"
+	"errors"
+	"fmt"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"sync/atomic"
 	"time"
 
+	"crow-core/internal/mission"
 	"crow-core/internal/queue"
 )
 
@@ -39,9 +42,23 @@ func newQueueRun(home, engine string, logf func(string, ...any)) *queueRun {
 			extra = append(extra, "--account", s.Account)
 		}
 		res, err := crowRunsDispatch(engine, s.Project, s.When+"-"+cmp.Or(label, "start"), prompt, extra...)
-		return cmp.Or(res.RunID, res.QueueID), err
+		return cmp.Or(res.RunID, res.QueueID), startRefusal(err)
 	}
 	return &queueRun{run: func() (queue.Report, error) { return queue.Tick(st, time.Now(), home, dispatch) }, logf: logf}
+}
+
+// startRefusal marks a refusal that no later tick can pass. An error without a code (a broken
+// script, a timeout) is tried again.
+func startRefusal(err error) error {
+	var de *mission.DispatchError
+	if !errors.As(err, &de) {
+		return err
+	}
+	switch de.Code {
+	case "", "too_many_runs", "cwd_busy", "no_room", "no_allowed_account", "account_limit", "session_busy":
+		return err
+	}
+	return fmt.Errorf("%w: %s", queue.ErrFinal, de.Message)
 }
 
 // kick starts a pass in the background unless one is running. done is closed when it ends.

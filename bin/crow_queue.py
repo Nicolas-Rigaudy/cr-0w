@@ -10,6 +10,9 @@ tonight, daily) and may have `not_before` (RFC 3339). `type` says what starts it
   launch  argv + cwd of a launch refused for want of room. `crow-children drain` re-runs it each tick.
   job     an AFK job file. Nothing starts it by itself: the AFK orchestrator does, in this order.
 
+An entry with `failed` (a time) could not start for good: `last_error` says why, nothing starts it until
+`crow queue retry`. A daily one tries again on its next day.
+
 Order: `now` first, then manual, then auto, each in file order.
 
 crow-core reads and writes the same file (tools/crow-core/internal/queue). Both sides hold a flock on
@@ -99,6 +102,34 @@ def drop(entry_id, state=None):
     return None
 
 
+def launch_name(e):
+    """The run label of a queued `crow-runs dispatch <project> <label>`, else ''."""
+    argv = e.get("argv") or []
+    i = argv.index("dispatch") if "dispatch" in argv else len(argv)
+    return argv[i + 2] if i + 2 < len(argv) and not argv[i + 2].startswith("-") else ""
+
+
+def fail(entry_id, cause, state=None):
+    """Mark an entry failed for good; it stays listed until retry() or drop()."""
+    with locked(state) as items:
+        for e in items:
+            if e.get("id") == entry_id:
+                e["failed"], e["last_error"] = datetime.now().astimezone().isoformat(timespec="seconds"), cause
+
+
+def retry(entry_id, state=None):
+    """Queue a failed entry again, due at once. ValueError when it is unknown or did not fail."""
+    with locked(state) as items:
+        e = next((x for x in items if x.get("id") == entry_id), None)
+        if not e:
+            raise ValueError(f"no queue entry {entry_id!r}")
+        if not e.pop("failed", None):
+            raise ValueError(f"{entry_id} did not fail: it is still queued")
+        for k in ("last_error", "not_before"):
+            e.pop(k, None)
+        return dict(e)
+
+
 # -- adding ----------------------------------------------------------------------------------------
 
 def _at(day, clock):
@@ -164,6 +195,9 @@ def add(project="", ref="", prompt="", job="", title="", when="next", at="", acc
         e["not_before"] = nb.isoformat(timespec="seconds")
     e = {k: v for k, v in e.items() if v}
     with locked(state) as items:
+        # adding a failed start again replaces it
+        items[:] = [x for x in items if not (ref and x.get("failed") and x.get("when") != "daily"
+                                             and x.get("ref") == ref and x.get("project") == project)]
         for x in items:
             if (job and x.get("job") == job) or (ref and x.get("ref") == ref and x.get("project") == project):
                 raise ValueError(f"{job or ref} is already queued ({x['id']})")

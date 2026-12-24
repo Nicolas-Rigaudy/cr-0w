@@ -230,6 +230,8 @@ export interface ItemPrompt { project: string; ref: string; short: string; title
 export interface NewRun { project: string; label: string; prompt: string; model?: string; account?: string }
 
 // Each call resolves with the reply or rejects with an ApiError (4xx/5xx).
+export type QueueReply = Pick<LiveReply, 'ok' | 'action' | 'target' | 'message'>
+
 export interface Actions {
   send(pid: number, text: string): Promise<LiveReply>
   interrupt(pid: number): Promise<LiveReply>
@@ -304,6 +306,9 @@ export interface Actions {
   afkRead(id: string): Promise<{ id: string; text: string }>
   afkSave(id: string, text: string): Promise<LiveReply>
   afkSkip(id: string): Promise<LiveReply>
+  // A queued start that failed for good (item_555): queue it again, or take it off the queue.
+  queueRetry(id: string): Promise<QueueReply>
+  queueDrop(id: string): Promise<QueueReply>
   // A manifest action of a brick section (item_237): item is the row id of a row action.
   module(brick: string, action: string, item?: string): Promise<LiveReply>
   // MR reviews (item_301, core review.go over crow-review-run): writes answer the action log line.

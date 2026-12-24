@@ -15,6 +15,7 @@ func (s *Server) routeEntries(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/queue", s.queueList)
 	mux.HandleFunc("POST /api/queue", s.queueAdd)
 	mux.HandleFunc("DELETE /api/queue", s.queueCancel)
+	mux.HandleFunc("POST /api/queue/retry", s.queueRetry)
 }
 
 // QueueList is GET /api/queue: the AFK window and the entries in start order.
@@ -98,6 +99,33 @@ func (s *Server) queueCancel(w http.ResponseWriter, r *http.Request) {
 	}
 	s.logQueue(LiveAction{Action: "queue_cancel", Target: gone.ID, Project: gone.Project, Message: "cancelled " + gone.Title})
 	writeJSON(w, http.StatusOK, gone)
+}
+
+// queueRetry queues a start that failed for good again (item_555); the next tick starts it.
+func (s *Server) queueRetry(w http.ResponseWriter, r *http.Request) {
+	st, ok := s.queueStore()
+	if !ok {
+		fail(w, http.StatusServiceUnavailable, "no state dir: the queue is off")
+		return
+	}
+	if !decode(w, r, &struct{}{}, true) {
+		return
+	}
+	id := r.URL.Query().Get("id")
+	e, err := st.Retry(id)
+	switch {
+	case errors.Is(err, queue.ErrNotFound):
+		fail(w, http.StatusNotFound, fmt.Sprintf("no queue entry %q", id))
+		return
+	case errors.Is(err, queue.ErrNotFailed):
+		fail(w, http.StatusConflict, err.Error())
+		return
+	case err != nil:
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	s.logQueue(LiveAction{Action: "queue_retry", Target: e.ID, Project: e.Project, Message: "queued again"})
+	writeJSON(w, http.StatusOK, e)
 }
 
 // logQueue appends an owner queue change to the action log; a log error is reported

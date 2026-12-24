@@ -73,7 +73,8 @@ type Entry struct {
 	Created    string `json:"created,omitempty"`
 	LastQueued string `json:"last_queued,omitempty"` // daily: last time the tick handed it over
 	LastRun    string `json:"last_run,omitempty"`    // run id or launch entry id of that start
-	LastError  string `json:"last_error,omitempty"`  // dispatch refused: retried next tick
+	LastError  string `json:"last_error,omitempty"`  // dispatch refused: retried next tick, unless Failed
+	Failed     string `json:"failed,omitempty"`      // when it failed for good: it waits for Retry
 
 	// launch: a refused launch to re-run.
 	Kind     string   `json:"kind,omitempty"` // run or session
@@ -251,6 +252,10 @@ func (s Store) Add(n New, now time.Time) (Entry, error) {
 	}
 	st.ID = id
 	return st, s.update(func(all []Entry) ([]Entry, error) {
+		// Adding a failed start again replaces it.
+		all = slices.DeleteFunc(all, func(e Entry) bool {
+			return st.Ref != "" && e.Failed != "" && e.When != Daily && e.Ref == st.Ref && e.Project == st.Project
+		})
 		for _, e := range all {
 			if st.Ref != "" && e.Ref == st.Ref && e.Project == st.Project {
 				return nil, fmt.Errorf("%s of %s: %w (%s)", st.Ref, st.Project, ErrDuplicate, e.ID)
@@ -267,7 +272,31 @@ func (s Store) List() ([]Entry, error) {
 	return all, err
 }
 
-// ErrNotFound is returned by Cancel for an unknown id.
+// ErrFinal wraps a dispatch refusal that no later try can pass: the start is marked failed.
+var ErrFinal = errors.New("cannot start")
+
+// ErrNotFailed is returned by Retry for an entry that still waits for its turn.
+var ErrNotFailed = errors.New("it did not fail: it is still queued")
+
+// Retry queues a failed entry again, due at once.
+func (s Store) Retry(id string) (Entry, error) {
+	var out Entry
+	err := s.update(func(all []Entry) ([]Entry, error) {
+		i := slices.IndexFunc(all, func(e Entry) bool { return e.ID == id })
+		switch {
+		case i < 0:
+			return nil, ErrNotFound
+		case all[i].Failed == "":
+			return nil, ErrNotFailed
+		}
+		all[i].Failed, all[i].LastError, all[i].NotBefore = "", "", ""
+		out = all[i]
+		return all, nil
+	})
+	return out, err
+}
+
+// ErrNotFound is returned by Cancel and Retry for an unknown id.
 var ErrNotFound = errors.New("no queue entry with that id")
 
 // Cancel removes an entry.
@@ -380,7 +409,8 @@ type Report struct {
 
 // Tick hands every due start to dispatch, in queue order. It then leaves the queue; a daily
 // one moves to its next day, once even after missed days. A refused dispatch keeps the entry
-// and is retried on the next tick. The queue is not locked during a dispatch, which may
+// and is retried on the next tick; one refused for good (ErrFinal) is marked failed and waits
+// for Retry, a daily one for its next day. The queue is not locked during a dispatch, which may
 // itself queue a launch.
 func Tick(s Store, now time.Time, home string, d Dispatch) (Report, error) {
 	var rep Report
@@ -391,7 +421,7 @@ func Tick(s Store, now time.Time, home string, d Dispatch) (Report, error) {
 		return rep, err
 	}
 	for _, st := range all {
-		if st.Type != TypeStart || !st.due(now) {
+		if st.Type != TypeStart || !st.due(now) || (st.Failed != "" && st.When != Daily) {
 			continue
 		}
 		ctx := "day"
@@ -400,10 +430,13 @@ func Tick(s Store, now time.Time, home string, d Dispatch) (Report, error) {
 		}
 		id, err := d(st, PromptOf(home, st), ctx)
 		if err != nil {
-			st.LastError = err.Error()
+			st.LastError, st.Failed = err.Error(), ""
+			if errors.Is(err, ErrFinal) {
+				st.Failed = now.Format(time.RFC3339)
+			}
 			rep.Failed = append(rep.Failed, st.ID+": "+err.Error())
 		} else {
-			st.LastError, st.LastRun, st.LastQueued = "", id, now.Format(time.RFC3339)
+			st.LastError, st.Failed, st.LastRun, st.LastQueued = "", "", id, now.Format(time.RFC3339)
 			if lerr := s.logQueued(st, now); lerr != nil {
 				rep.Failed = append(rep.Failed, st.ID+": log: "+lerr.Error())
 			}
@@ -425,7 +458,7 @@ func (s Store) settle(st Entry, started bool, now time.Time) error {
 			return all, nil
 		case started && st.When != Daily:
 			return slices.Delete(all, i, i+1), nil
-		case started:
+		case started || (st.Failed != "" && st.When == Daily):
 			loc := now.Location()
 			if t, err := time.Parse(time.RFC3339, st.NotBefore); err == nil {
 				loc = t.Location()

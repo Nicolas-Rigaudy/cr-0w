@@ -18,6 +18,7 @@ core_routes:
   - GET /api/queue
   - POST /api/queue
   - DELETE /api/queue
+  - POST /api/queue/retry
   - GET /api/decisions/{id}
   - POST /api/decisions/{id}/answer
 apps: []

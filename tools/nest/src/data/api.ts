@@ -171,6 +171,14 @@ export function apiActions(base = '/api', get: Fetch = (i, init) => fetch(i, ini
       return (await res.json()) as { id: string; text: string }
     },
     afkSave: (job, text) => post('/afk', { id: job, text }, 'PUT'),
+    queueRetry: async (entry) => {
+      await post<unknown>(`/queue/retry?id=${id(entry)}`)
+      return { ok: true, action: 'queue_retry', target: entry, message: 'queued again' }
+    },
+    queueDrop: async (entry) => {
+      await post<unknown>(`/queue?id=${id(entry)}`, undefined, 'DELETE')
+      return { ok: true, action: 'queue_cancel', target: entry, message: 'removed from the queue' }
+    },
     afkSkip: (job) => post(`/afk/skip?id=${id(job)}`),
     module: (brick, action, item) => post(`/modules/${id(brick)}/actions/${id(action)}`, item === undefined ? undefined : { item }),
     review: async (ref) => {

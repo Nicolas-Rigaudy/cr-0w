@@ -3,6 +3,7 @@ package queue
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -261,5 +262,54 @@ func TestSharedWithPython(t *testing.T) {
 	py("crow-queue", "drop", st.ID)
 	if ls, err := s.List(); err != nil || len(ls) != 1 || ls[0].ID != id || ls[0].Argv[0] != "true" {
 		t.Errorf("list %+v %v", ls, err)
+	}
+}
+
+// item_555: a start refused for good stays as a failed row, on disk, until Retry; the others go on.
+func TestFinalRefusalWaitsForRetry(t *testing.T) {
+	s := store(t)
+	bad, _ := s.Add(New{Project: "a", Ref: "item_1", When: Next}, day(9, 0))
+	s.Add(New{Project: "b", Ref: "item_2", When: Next}, day(9, 0))
+	var calls []string
+	refuse := true
+	d := func(st Entry, _, _ string) (string, error) {
+		calls = append(calls, st.Project)
+		if st.Project == "a" && refuse {
+			return "", fmt.Errorf("%w: work on a branch", ErrFinal)
+		}
+		return "run", nil
+	}
+	Tick(s, day(9, 1), "/h", d)
+	Tick(NewStore(filepath.Dir(filepath.Dir(s.Path))), day(9, 2), "/h", d) // a restarted core reads the same file
+	ls, _ := s.List()
+	if !reflect.DeepEqual(calls, []string{"a", "b"}) || len(ls) != 1 || ls[0].Failed == "" || !strings.Contains(ls[0].LastError, "work on a branch") {
+		t.Fatalf("%v %+v", calls, ls)
+	}
+	refuse = false
+	if _, err := s.Retry(bad.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Retry(bad.ID); !errors.Is(err, ErrNotFailed) {
+		t.Fatalf("second retry: %v", err)
+	}
+	Tick(s, day(9, 3), "/h", d)
+	if ls, _ := s.List(); len(ls) != 0 || len(calls) != 3 {
+		t.Fatalf("after retry %v %+v", calls, ls)
+	}
+}
+
+func TestDailyFinalRefusalTriesItsNextDay(t *testing.T) {
+	s := store(t)
+	s.Add(New{Project: "a", Ref: "item_1", When: Daily, At: "10:00"}, day(9, 0))
+	f := &fakeDispatch{err: ErrFinal}
+	Tick(s, day(10, 1), "/h", f.fn)
+	Tick(s, day(10, 2), "/h", f.fn)
+	if ls, _ := s.List(); len(f.calls) != 1 || len(ls) != 1 || ls[0].Failed == "" {
+		t.Fatalf("%v %+v", f.calls, ls)
+	}
+	f.err = nil
+	Tick(s, day(10, 1).AddDate(0, 0, 1), "/h", f.fn)
+	if ls, _ := s.List(); len(f.calls) != 2 || len(ls) != 1 || ls[0].Failed != "" {
+		t.Fatalf("next day %v %+v", f.calls, ls)
 	}
 }

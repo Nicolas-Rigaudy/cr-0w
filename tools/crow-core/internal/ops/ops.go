@@ -489,7 +489,7 @@ func queue(in Input, reg Names) []contract.OpsQueued {
 		}
 	}
 	for _, l := range in.Launches {
-		q := contract.OpsQueued{Kind: "launch", ID: l.ID, Project: reg.ShortName(l.Project), Title: launchTitle(l), LaunchKind: l.Kind}
+		q := contract.OpsQueued{Kind: "launch", ID: l.ID, Project: reg.ShortName(l.Project), Title: launchTitle(l), LaunchKind: l.Kind, Failed: l.Failed}
 		out = append(out, withExpect(q, LaunchExpect(in.Now, l, in.Plan)))
 	}
 	var rs []contract.OpsQueued

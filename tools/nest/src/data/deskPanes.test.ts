@@ -3,7 +3,7 @@ import type { Agent, FinishedRun } from './live'
 import type { Mission } from './types'
 import type { OpsQueued } from './ops'
 import { workWhen, type WorkItem } from './work'
-import { agentOf, deskTag, flatOf, itemRef, liveSessionOf, missionMrLinks, mrSummaryOf, paneGroups, panesOf, summaryOf, unitOfAgent } from './deskPanes'
+import { agentOf, deskTag, failedStart, flatOf, itemRef, liveSessionOf, missionMrLinks, mrSummaryOf, paneGroups, panesOf, summaryOf, unitOfAgent } from './deskPanes'
 
 const w = (id: string, state: WorkItem['state'], extra: Partial<WorkItem> = {}): WorkItem => {
   const [kind, ref] = id.split(':') as [WorkItem['kind'], string]
@@ -54,6 +54,15 @@ describe('desk panes (item_295)', () => {
     expect(p.moving.map((x) => x.id)).toEqual(['run:r3'])
     expect(p.idle.map((x) => x.id)).toEqual(['session:4'])
     expect(p.done).toEqual([])
+  })
+
+  it('puts a start that failed for good in Needs you with its cause (item_555)', () => {
+    const p = panesOf([], [], [], [], [
+      { kind: 'launch', id: 'q1', project: 'p', title: 'wire it', launch_kind: 'run', failed: true, reason: 'the item has work on a branch' },
+      { kind: 'launch', id: 'q2', project: 'p', title: 'next one', launch_kind: 'run', reason: 'waits for wire it to finish: it works in the same folder' },
+    ])
+    expect(p.needs.map((x) => [x.id, x.state, x.why, failedStart(x)])).toEqual([['launch:q1', 'failed', 'the item has work on a branch', true]])
+    expect(p.blocked.map((x) => [x.id, x.why, failedStart(x)])).toEqual([['launch:q2', 'waits for wire it to finish: it works in the same folder', false]])
   })
 
   it('blocks a held mission with the reason of the tick and the start of the forecast, never an invented one (item_439)', () => {

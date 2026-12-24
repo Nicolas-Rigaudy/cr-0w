@@ -3047,7 +3047,7 @@ def admit_or_queue(a, acct, argv=None):
     one sends the launch to the queue the crow-core tick drains, and only warns a manual Now launch.
     Returns the codes such a launch overrode."""
     limits = limits_of(a)
-    by, when = limits.by, limits.when
+    by = limits.by
     does, found = limits.verdict(acct)
     why = crow_limits.reasons(found)
     if does == "refuse":
@@ -3064,16 +3064,22 @@ def admit_or_queue(a, acct, argv=None):
         why = crow_children.manual_waiting(acct, state=STATE)
     if not why:
         return []
+    queue_launch(a, acct, why, argv)
+
+
+def queue_launch(a, acct, why, argv=None):
+    """Put a dispatch that must wait in the launch queue and end it; a drain re-run stays queued."""
     if a.no_queue:  # the caller tracks its own run (crow-review-run, autopilot): a refusal, not a queued launch
         dispatch_fail(a, "no_room", f"launch refused: {why}")
     if os.environ.get("CROW_LAUNCH_QUEUED"):  # a drain re-run still refused: it stays queued
         not_now(why)
     cmd = [sys.executable, os.path.realpath(__file__), *queued_argv(a, sys.argv[1:] if argv is None else argv)]
-    e = crow_children.enqueue("run", a.project, acct, cmd, why, state=STATE, by=by, when=when)
+    limits = limits_of(a)
+    e = crow_children.enqueue("run", a.project, acct, cmd, why, state=STATE, by=limits.by, when=limits.when)
     if a.json:
         print(json.dumps({"ok": True, "queued": True, "queue_id": e["id"], "why": why}))
     else:
-        print(f"queued {e['id']}: {why}; it starts when the account has room (crow children queue)")
+        print(f"queued {e['id']}: {why}; it starts when that clears (crow queue)")
     sys.exit(0)
 
 
@@ -3232,7 +3238,16 @@ def start_run(a):
     read_only = a.permission == "review" or (a.kind == "review" and provider == "claude")
     # A shared-checkout run (weekly, brief, rollups) writes only to the vault or local/state and may not commit.
     a.shared = crow_lib.shared_checkout(a.kind, getattr(a, "shared_checkout", False))
-    if not (a.force or read_only or a.shared) and (holders := checkout_holders(cwd, runs)):
+    writes = not (a.force or read_only or a.shared)
+    holders = checkout_holders(cwd, runs) if writes else []
+    if writes and not (a.dry_run or a.mission or getattr(a, "no_queue", False)):  # item_555: a wait, like a full slot
+        who = holders
+        if not who:
+            limits = limits_of(a)
+            who = crow_children.checkout_ahead(cwd, os.environ.get("CROW_LAUNCH_QUEUED"), limits.by, limits.when, state=STATE)
+        if who:
+            queue_launch(a, acct, crow_children.checkout_wait(who, cwd))
+    if holders:
         dispatch_fail(a, "cwd_busy", f"a run is already working in {cwd} ({', '.join(holders)}); a run that only "
                       "reads the checkout takes --shared-checkout, --force to override")
     src = ["--prompt-file", a.prompt_file] if a.prompt_file else ["--prompt", a.prompt]

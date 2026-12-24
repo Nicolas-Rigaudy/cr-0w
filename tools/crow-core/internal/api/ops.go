@@ -189,12 +189,19 @@ func jobTitle(path string) string {
 	return strings.ReplaceAll(n, "-", " ")
 }
 
-// launchQueue is the queued launches (crow-children enqueue, item_413), in start order.
+// launchQueue is the queued launches (crow-children enqueue, item_413), in start order, then the
+// starts a dispatch refused (item_555): failed for good, or tried again on each tick.
 func launchQueue(state string) []ops.Launch {
 	var out []ops.Launch
 	for _, e := range queueOf(state, queue.TypeLaunch) {
 		out = append(out, ops.Launch{ID: e.ID, Kind: e.Kind, Project: e.Project, Account: e.Account, Why: e.Why,
-			QueuedAt: e.QueuedAt, Task: launchName(e.Argv)})
+			QueuedAt: e.QueuedAt, Task: launchName(e.Argv), Failed: e.Failed != "", Cause: e.LastError})
+	}
+	for _, e := range queueOf(state, queue.TypeStart) {
+		if e.LastError != "" {
+			out = append(out, ops.Launch{ID: e.ID, Kind: "run", Project: e.Project, Account: e.Account, Why: e.LastError,
+				QueuedAt: e.Created, Task: e.Title, Failed: e.Failed != "", Cause: e.LastError})
+		}
 	}
 	return out
 }

@@ -11,6 +11,16 @@ function core(status = 200, reply: unknown = { ok: true }) {
   return { get, sent }
 }
 
+describe('queue actions', () => {
+  it('retries and drops a failed start on the queue routes (item_555)', async () => {
+    const { get, sent } = core()
+    const act = apiActions('/api', get)
+    expect((await act.queueRetry('q-1')).ok).toBe(true)
+    await act.queueDrop('q-1')
+    expect(sent.map((x) => x.url)).toEqual(['/api/queue/retry?id=q-1', '/api/queue?id=q-1'])
+  })
+})
+
 describe('mission actions', () => {
   it('posts answer, stop and cancel on the mission routes', async () => {
     const { get, sent } = core()

@@ -111,6 +111,13 @@ func TestLaunchExpect(t *testing.T) {
 	if !e.Start.IsZero() || e.Note != "waiting for a run slot on main: starts when a run there ends" {
 		t.Fatalf("live = %+v", e)
 	}
+	e = LaunchExpect(planNow, Launch{Why: "waits for wire it to leave /src/demo"}, plan)
+	if e.Note != "waits for wire it to finish: it works in the same folder" {
+		t.Fatalf("checkout = %+v", e)
+	}
+	if e = LaunchExpect(planNow, Launch{Why: "main has 2 of 2 run slots busy", Failed: true, Cause: "bad"}, plan); e.Note != "bad" {
+		t.Fatalf("failed = %+v", e)
+	}
 }
 
 func TestQueueCarriesExpect(t *testing.T) {

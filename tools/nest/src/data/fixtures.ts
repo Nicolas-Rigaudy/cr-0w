@@ -60,7 +60,7 @@ const LIVE: LiveData = {
 // The last answer sent, for headless checks (doc comments, item_351): fixtures only.
 const last = (a: { item: string; verb: string; text: string; words?: string[] }) => { (globalThis as { nestLastAnswer?: unknown }).nestLastAnswer = a }
 type MissionActions = 'missionAnswer' | 'missionNote' | 'missionReply' | 'missionStop' | 'missionContinue' | 'missionCancel' | 'inboxHide' | 'askAnswer' | 'decisionAnswer'
-type QueueActions = 'missionMove' | 'missionNext' | 'missionStart'
+type QueueActions = 'missionMove' | 'missionNext' | 'missionStart' | 'queueRetry' | 'queueDrop'
 
 function fixtureActions(data: LiveData, bodies: Map<SectionName, SectionBody>, now: Date): Omit<Actions, MissionActions | QueueActions> {
   const set = (name: SectionName, v: unknown) => {
@@ -847,6 +847,17 @@ function queueActions(ops: { queue: OpsQueued[] }, busy: (n: number) => void): P
       return place(mission, typeof to === 'number' ? to : Math.max(1, at(mission) + 1 + (to === 'up' ? -1 : 1)))
     },
     async missionNext(mission) { return place(mission, 1) },
+    async queueRetry(entry) {
+      const q = ops.queue.find((x) => x.id === entry)
+      if (!q) throw new ApiError(404, `no queue entry "${entry}"`)
+      if (!q.failed) throw new ApiError(409, 'it did not fail: it is still queued')
+      ops.queue = ops.queue.map((x) => (x === q ? { ...q, failed: undefined, reason: 'starts on the next tick' } : x))
+      return { ok: true, action: 'queue_retry', target: entry, message: 'queued again' }
+    },
+    async queueDrop(entry) {
+      ops.queue = ops.queue.filter((x) => x.id !== entry)
+      return { ok: true, action: 'queue_cancel', target: entry, message: 'removed from the queue' }
+    },
     async missionStart(mission) {
       at(mission)
       ops.queue = ops.queue.filter((q) => q.id !== mission)

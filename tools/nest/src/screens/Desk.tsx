@@ -32,7 +32,7 @@ import { AccountField } from '../ui/AccountField'
 import { isCommand } from '../data/butler'
 import { setPicked } from '../data/view'
 import { deskPick, readPick, savePick } from '../data/deskPick'
-import {
+import { failedStart,
   PANE_IDS, PANE_TITLE, agentOf, agentUnit, deskTag, itemRef, itemRefs, liveSessionOf, missionMrLinks, mrSummaryOf, paneGroups, panesOf, paneUnits, summaryOf, unitOfAgent,
   type PaneId,
 } from '../data/deskPanes'
@@ -148,7 +148,8 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
   // The work feed (item_202) fills the panes; null on a core without it (live agents stand in).
   const work = workOf(snap.sections.work)
   const queue = snap.missions.filter((m) => m.state === 'queued' || m.state === 'preflight')
-  const { queue: forecast, lanes } = useForecast(queue.filter((m) => m.held).map((m) => m.id).join(' '))
+  const [requeued, setRequeued] = useState(0) // a Retry or Dismiss of a failed start reads the queue again
+  const { queue: forecast, lanes } = useForecast(`${queue.filter((m) => m.held).map((m) => m.id).join(' ')}|${requeued}`)
   const panes = panesOf(work, agents, queue, finished, forecast)
   const shown = failedView ? failedOnly(panes) : panes
   const units = PANE_IDS.flatMap((id) => panes[id])
@@ -349,7 +350,7 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
     })
   }
   // A failed run the owner gives up on: out of needs, kept in history.
-  const dismiss = (w: WorkItem) => { void wrap(`dismiss:${w.source.ref}`, `Dismiss ${w.title}`, () => act.dismissRun(w.source.ref))() }
+  const dismiss = (w: WorkItem) => { void wrap(`dismiss:${w.source.ref}`, `Dismiss ${w.title}`, () => (failedStart(w) ? act.queueDrop(w.source.ref) : act.dismissRun(w.source.ref)), () => setRequeued((n) => n + 1))() }
   // Work its budget cut before it delivered (item_486): a mission of its own, else the run, a linked mission's last one included.
   const cutRun = (w: WorkItem) => (w.kind === 'run' ? w : (work ?? []).find((x) => x.kind === 'run' && x.state === 'paused' && x.mission === w.source.ref))
   const goOn = (w: WorkItem, ref: string, m?: Mission) => setSheet({
@@ -409,6 +410,7 @@ function useDesk(snap: Snapshot, refresh: () => Promise<void>) {
     if (w.kind === 'run' && w.state === 'needs' && w.land) return !canLand(w.land) && w.land.state !== 'landing' ? undefined : { label: w.land.state === 'stopped' ? 'Retry landing' : 'Land on main', run: () => land(w) }
     if (w.kind === 'run' && w.state === 'needs' && w.push?.allowed) return { label: 'Push', run: () => push(w) }
     if (w.kind === 'run' && w.state === 'needs' && w.open_mr) return { label: 'Open MR', run: () => session(w, 'mr', 'Open MR for', mrPrompt(w)) }
+    if (failedStart(w)) return { label: 'Retry', run: () => { void wrap(`retry:${w.source.ref}`, `Retry ${w.title}`, () => act.queueRetry(w.source.ref), () => setRequeued((n) => n + 1))() } }
     if (w.kind === 'run' && w.state === 'failed' && finished.some((x) => x.run_id === w.source.ref)) return { label: 'Retry', run: () => retry(w) }
     if (w.state === 'paused') {
       const m = w.kind === 'mission' ? missionOf(w) : undefined

@@ -40,6 +40,8 @@ export interface OpsQueued {
   account?: string; expected_start?: string; reason?: string
   // Launches: what the queued command starts (item_439); older cores omit it.
   launch_kind?: string
+  // Launches: failed for good, reason is the cause (item_555).
+  failed?: boolean
 }
 export interface OpsTotal { by: 'project' | 'kind'; name: string; lanes: number; active_s: number; wait_s: number; stuck: number; failed: number; cost_usd: number; tokens: number }
 export interface Ops { day?: string; week?: string; days: string[]; lanes: OpsLane[]; queue: OpsQueued[]; totals: OpsTotal[] }

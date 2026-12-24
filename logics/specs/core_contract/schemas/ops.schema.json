@@ -76,7 +76,8 @@
         "account": {"type": "string", "description": "Missions and launches: the account the work will use (item_453)."},
         "expected_start": {"type": "string", "format": "date-time", "description": "Missions and launches: expected start; absent when unknown."},
         "reason": {"type": "string", "description": "Missions and launches: the start in words (now, after <title>, 03:30 reset) or why it is unknown."},
-        "launch_kind": {"type": "string", "description": "Launches: what the queued command starts (run, session); absent when unknown (item_439)."}
+        "launch_kind": {"type": "string", "description": "Launches: what the queued command starts (run, session); absent when unknown (item_439)."},
+        "failed": {"type": "boolean", "description": "Launches: failed for good; reason is the cause and POST /api/queue/retry queues it again (item_555)."}
       }
     },
     "total": {

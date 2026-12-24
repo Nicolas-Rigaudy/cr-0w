@@ -134,6 +134,8 @@ When relaunching an interrupted run, add `--resumes <run_id>` so the old run is 
 - Without `--account`, a run held by a limit moves to the next account that has room. When none has, it queues.
 - A `fallback: auto` account takes unnamed runs only once every other `use` account is out on quota (90% of the 5h window). Full slots alone queue the run.
 - `max_runs: 0`: on an ask-first account, 0 unless named, then the default. On a `use` account, no background run.
+- A run whose checkout is busy waits in the launch queue like one without a slot, in order, and its row names the run it waits for (`crow queue`, the Desk). `--no-queue`, a mission run and `--dry-run` still get `cwd_busy`.
+- A queued launch that fails for good stays in the queue as failed, with its cause: `crow queue retry <id>` or Retry on the Desk.
 - A queued launch stays queued when `cdx runs` fails or the dispatch lock is held. A restarted run (`retry`, limit requeue) keeps the budget of its ledger row.
 - `--when now` (manual) starts past the soft limits: warning on stderr, `override` in the ledger row. `--by auto` always waits.
 - `--dry-run` prints the verdict and its reasons on stderr.

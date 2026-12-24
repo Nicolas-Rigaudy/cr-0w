@@ -590,11 +590,33 @@ def admit(account, used_pct=None, state=None, max_pct=MAX_PCT, cwd=None):
     return None
 
 
+def checkout_wait(who, cwd):
+    """Why a run waits for its checkout: the runs or starts before it there."""
+    return f"waits for {', '.join(who)} to leave {cwd}"
+
+
+def waits_for_checkout(e):
+    why = e.get("why") or ""
+    return "already works in" in why or (why.startswith("waits for ") and " to leave " in why)
+
+
+def checkout_ahead(cwd, own=None, by="manual", when="next", state=None):
+    """Queued starts that wait for cwd and go before this one (own: its queue id, None for a new start)."""
+    rank = crow_queue.rank({"by": by, "when": when})
+    out = []
+    for e in queued(state):
+        if e["id"] == own or (not own and crow_queue.rank(e) > rank):
+            break
+        if (e.get("why") or "").endswith(f" to leave {cwd}"):
+            out.append(crow_queue.launch_name(e) or e["id"])
+    return out
+
+
 def manual_waiting(account, state=None):
     """Why an auto launch on account waits: a manual one is queued for its room (item_525). A manual launch
     that waits for its checkout holds nobody."""
-    for e in crow_queue.entries("launch", state):
-        if account and e.get("by") != "auto" and e.get("account") == account and "already works in" not in e.get("why", ""):
+    for e in queued(state):
+        if account and e.get("by") != "auto" and e.get("account") == account and not waits_for_checkout(e):
             return f"a manual launch waits for {account} first ({e['id']})"
     return None
 
@@ -611,14 +633,17 @@ def enqueue(kind, project, account, argv, why, cwd=None, state=None, by="manual"
 
 
 def queued(state=None):
-    """The queued launches in start order: now, manual, auto."""
-    return crow_queue.entries("launch", state)
+    """The queued launches in start order: now, manual, auto. A failed one waits for its Retry, not for room."""
+    return [e for e in crow_queue.entries("launch", state) if not e.get("failed")]
 
 
 def fail_queued(e, rc, err, state=None):
     """Record a queued launch whose re-run failed (item_437): a failed, not live child keyed by the queue id,
-    with rc and the stderr tail, plus a child event so Nest's feed and the supervisor see the reason."""
+    with rc and the stderr tail, plus a child event so Nest's feed and the supervisor see the reason. The entry
+    stays in the queue as failed, with its cause, until a retry or a drop (item_555)."""
     tail = " ".join((err or "").strip().splitlines()[-3:])[-300:] or "no output"
+    with contextlib.suppress(ValueError, IndexError, KeyError, TypeError):  # the error line of a --json command
+        tail = json.loads(err.strip().splitlines()[-1])["error"]["message"][:300]
     ts = now_iso()
     entry = {"id": e["id"], "kind": e.get("kind") if e.get("kind") in KINDS else "session",
              "project": e.get("project") or "", "task": e.get("why") or "", "end_state": "",
@@ -627,13 +652,14 @@ def fail_queued(e, rc, err, state=None):
              "updated_at": ts}
     with _locked(state) as doc:
         doc["children"][entry["id"]] = entry
+    crow_queue.fail(e["id"], tail, state)
     emit_event(entry, state)
     return entry
 
 
 def drain(state=None, run=subprocess.run):
     """Re-run each queued launch, manual before auto: exit 0 leaves the queue, QUEUED_EXIT stays (still refused),
-    any other exit leaves it as a failed child with its reason (fail_queued).
+    any other exit stays as a failed row with its cause (fail_queued).
     Returns [{id, rc[, why]}]; [] while another drain runs."""
     out = []
     p = crow_queue.path(state)
@@ -656,7 +682,8 @@ def drain(state=None, run=subprocess.run):
             if rc not in (0, QUEUED_EXIT):
                 row["why"] = fail_queued(e, rc, err, state)["last_event"]
             out.append(row)
-            if rc != QUEUED_EXIT:
+            if rc == 0:
+                drop(e["id"], state)  # the failed child of an earlier try
                 crow_queue.drop(e["id"], state)
             elif "still queued: " in err:  # the reason may have changed since it was queued
                 why = err.split("still queued: ", 1)[1].splitlines()[0]
