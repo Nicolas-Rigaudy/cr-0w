@@ -31,6 +31,7 @@ Unpushed commits on local main do not end it: a landing would push them too, and
 - Waiting: the run is in Queued in Desk. "Keep on branch" stops it, also during the repair and the checks, and the branch is never landed by itself later. `crow-runs` checks every dismissed run of the ledger, so a branch kept before activation or while the project was held asks too.
 - Repaired: a blocking review, a conflict or a red check starts the repair run, with no tap. Then come the checks and the landing. A tap on Land leaves the branch its repair.
 - Stopped: a dirty main checkout waits first (below). A dirty worktree, or a review, conflict or check that still blocks after the repair, shows the usual ask with the step and the cause. It is not tried again.
+- One row asks: the run's own, also when the repair rewrote its commits (`internal/land/rows.go`). The row of a repair run is done. It asks only when the repaired run has no row for the branch, with the step and the cause.
 - Landed: a done row and a journal line name the project, the branch, the commits and the check.
 - Work projects never land, whatever `land` says.
 

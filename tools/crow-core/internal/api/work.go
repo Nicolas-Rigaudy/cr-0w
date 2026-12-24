@@ -75,11 +75,14 @@ func (s *Server) work() (Section, error) {
 	}
 	in.RoundsCap = s.roundsCap
 	if s.lands != nil && in.Projects != nil && in.Dispatch != nil {
-		auto, err := s.lands.st.AutoRuns(LandProjects(in.Projects), land.FinishedRows(in.Dispatch))
-		if err != nil {
+		projects, runs := LandProjects(in.Projects), land.FinishedRows(in.Dispatch)
+		var err error
+		if in.AutoLand, err = s.lands.st.AutoRuns(projects, runs); err != nil {
 			stale = append(stale, "automatic landings: "+err.Error())
 		}
-		in.AutoLand = auto
+		if in.LandRows, err = s.lands.st.Rows(projects, runs); err != nil {
+			stale = append(stale, "land stage: "+err.Error())
+		}
 	}
 	items := s.closed.track(work.Build(in), in.Now, in.Dispatch != nil && !slices.ContainsFunc(stale, func(e string) bool { return strings.HasPrefix(e, "dispatch:") }), dead)
 	work.Settle(items)

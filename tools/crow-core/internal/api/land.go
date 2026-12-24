@@ -100,7 +100,7 @@ func (s *Server) landRun(w http.ResponseWriter, r *http.Request) {
 	}
 	run := r.PathValue("run")
 	lt := s.lands
-	rn, _, err := land.Find(lt.d, run)
+	rn, _, err := lt.st.Find(lt.d, run)
 	code := http.StatusInternalServerError
 	switch {
 	case errors.Is(err, land.ErrUnknown):

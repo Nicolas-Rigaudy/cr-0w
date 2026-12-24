@@ -40,6 +40,8 @@ type Input struct {
 	RoundsCap func(kind string) int
 	// AutoLand are the finished runs that land without a tap, by run id, with what comes first (item_552).
 	AutoLand map[string]string
+	// LandRows is what the land stage knows of finished runs and crow-runs does not, by run id.
+	LandRows map[string]landpkg.Row
 }
 
 // DoneFor keeps a done or cancelled mission in the feed this long after its last change.
@@ -774,6 +776,14 @@ func threadsWhy(n int) string {
 // Keep on branch (a dismiss) files any of them done. Each refresh re-reads the git state.
 func (b *builder) unshipped(it *contract.WorkItem, f map[string]any) {
 	s, _ := f["shipping"].(map[string]any)
+	row := b.in.LandRows[it.Source.Ref]
+	if row.Branch != "" { // its repair rewrote the commits crow-runs looks for
+		list := make([]any, len(row.Commits))
+		for i, c := range row.Commits {
+			list[i] = c
+		}
+		s = map[string]any{"branch": row.Branch, "main": row.Main, "cwd": row.Cwd, "unlanded": float64(len(list)), "to_land": list}
+	}
 	if s == nil {
 		return
 	}
@@ -787,6 +797,13 @@ func (b *builder) unshipped(it *contract.WorkItem, f map[string]any) {
 	}
 	if unpushed == 0 && unlanded == 0 {
 		return
+	}
+	if row.Quiet != "" { // a run of the land stage: the run it worked for asks
+		it.Why = "run done, " + row.Quiet
+		return
+	}
+	if row.Stop != nil && land == nil {
+		land = map[string]any{"state": row.Stop.State, "step": row.Stop.Step, "reason": row.Stop.Reason}
 	}
 	if d, _ := f["dismissed"].(bool); d {
 		it.Why = "run done, " + commitsText(max(unpushed, unlanded)) + " kept on " + branch

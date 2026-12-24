@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"crow-core/contract"
+	landpkg "crow-core/internal/land"
 )
 
 func buildOne(t *testing.T, in Input, id string) contract.WorkItem {
@@ -40,5 +41,38 @@ func TestAutoLandRows(t *testing.T) {
 	r["land"] = map[string]any{"state": "landed", "auto": true, "branch": "item-1", "main": "main", "commits": 2.0, "check": "bin/crow-check", "commit": "0123456789ab"}
 	if w = buildOne(t, feed(), "run:r1"); w.State != "done" || w.Why != "run done, 2 commits from item-1 landed by themselves on main as 01234567, check green (bin/crow-check)" {
 		t.Fatalf("landed: %+v", w)
+	}
+}
+
+// A finished repair run of the land stage asks nothing while the run it repaired does.
+func TestRepairRunRow(t *testing.T) {
+	r := finishedRun("fix", "cr-0w", shipBlock("item-1", 0, 1, "a1 fix"))
+	in := Input{Dispatch: map[string]any{"finished": []any{r}}}
+	in.LandRows = map[string]landpkg.Row{"fix": {Quiet: "the row of build has the landing of item-1"}}
+	if w := buildOne(t, in, "run:fix"); w.State != "done" || w.Land != nil || w.Why != "run done, the row of build has the landing of item-1" {
+		t.Fatalf("%+v", w)
+	}
+	in.LandRows = map[string]landpkg.Row{"fix": {Stop: &landpkg.Outcome{State: "needs", Step: "review", Reason: "blocked again after the repair"}}}
+	if w := buildOne(t, in, "run:fix"); w.State != "needs" || w.Land == nil || w.Land.State != "stopped" || w.Why != "Landing stopped at the review: blocked again after the repair" {
+		t.Fatalf("%+v land %+v", w, w.Land)
+	}
+}
+
+// A run whose commits its repair rewrote has no shipping block: the row comes from the land stage.
+func TestRewrittenRunRow(t *testing.T) {
+	r := finishedRun("r1", "cr-0w", nil)
+	delete(r, "shipping")
+	in := Input{Dispatch: map[string]any{"finished": []any{r}}, LandRows: map[string]landpkg.Row{
+		"r1": {Branch: "item-1", Main: "main", Cwd: "/wt/item-1", Commits: []string{"a1 other subject"}}}}
+	in.AutoLand = map[string]string{"r1": "once main is pushed: 1 commit"}
+	if w := buildOne(t, in, "run:r1"); w.State != "queued" || w.Land == nil || !w.Land.Auto || w.Why != "1 commit on item-1 will land by itself once main is pushed: 1 commit" {
+		t.Fatalf("waiting: %+v land %+v", w, w.Land)
+	}
+	in.AutoLand = nil
+	r["land"] = map[string]any{"state": "needs", "step": "check", "reason": "failed: pytest", "auto": true}
+	w := buildOne(t, in, "run:r1")
+	if w.State != "needs" || w.Why != "Landing stopped at the checks: failed: pytest" || w.Land == nil || w.Land.Step != "check" ||
+		w.Land.Branch != "item-1" || w.Land.Cwd != "/wt/item-1" || len(w.Land.Commits) != 1 {
+		t.Fatalf("stopped: %+v land %+v", w, w.Land)
 	}
 }

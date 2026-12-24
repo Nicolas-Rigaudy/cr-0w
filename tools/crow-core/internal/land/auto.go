@@ -155,13 +155,8 @@ func (v autoView) holds(r Run, p Project) string {
 	if err1 != nil || err2 != nil || !ended.After(from) {
 		return "it ended before its project was activated"
 	}
-	for _, x := range v.runs {
-		if x.RunID == r.RunID {
-			break
-		}
-		if x.Project == r.Project && (x.Branch == r.Branch || x.Cwd == r.Cwd) && !strings.HasPrefix(x.Label, "land-") {
-			return "a later run worked on its branch"
-		}
+	if laterRun(v.runs, r, r.Branch) {
+		return "a later run worked on its branch"
 	}
 	for id, o := range v.outcomes {
 		if id == r.RunID {
@@ -192,12 +187,18 @@ func (s Store) AutoRuns(projects []Project, runs []Run) (map[string]string, erro
 	out := map[string]string{}
 	for _, r := range runs {
 		i := slices.IndexFunc(projects, func(p Project) bool { return p.Name == r.Project })
-		if i < 0 || v.holds(r, projects[i]) != "" {
+		if i < 0 {
 			continue
 		}
 		words := "after a review and the check"
-		if j := slices.IndexFunc(works, func(w Item) bool { return w.Project == r.Project && w.Branch == r.Branch }); j >= 0 {
-			if !works[j].Auto || works[j].ID != r.RunID {
+		j := slices.IndexFunc(works, func(w Item) bool {
+			return w.ID == r.RunID || w.Project == r.Project && w.Branch == r.Branch
+		})
+		if j < 0 && v.holds(r, projects[i]) != "" {
+			continue
+		}
+		if j >= 0 {
+			if !works[j].Auto || works[j].ID != r.RunID || v.itemHeld(works[j], projects[i]) != "" {
 				continue
 			}
 			switch works[j].State {
@@ -248,18 +249,22 @@ func (s *stage) autoHeld(w Item) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	p := s.projects[w.Project]
+	return v.itemHeld(w, s.projects[w.Project]), nil
+}
+
+// itemHeld says why the automatic item w of p may not go on, empty when it may.
+func (v autoView) itemHeld(w Item, p Project) string {
 	i := slices.IndexFunc(v.runs, func(r Run) bool { return r.RunID == w.ID })
 	// A repair that rewrote the commits leaves crow-runs none of the run's own to find. Rebased on a newer
 	// main, the row then names the branch with nothing unlanded: it read main's own commits.
 	lost := i >= 0 && w.Repaired && !v.runs[i].Dismissed && v.runs[i].Unlanded == 0 && v.runs[i].AutoWhy == ""
 	if i < 0 || lost { // out of the window: the switch and the kept branches still count
 		if !p.auto(v.flags) || v.file.Kept[w.Project][w.Branch] != "" {
-			return "it is held", nil
+			return "it is held"
 		}
-		return "", nil
+		return ""
 	}
-	return v.holds(v.runs[i], p), nil
+	return v.holds(v.runs[i], p)
 }
 
 // autoStop names the step and the cause that keep the automatic item w from landing as its folder and
