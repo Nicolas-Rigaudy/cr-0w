@@ -1482,11 +1482,32 @@ def run_cold(rec):
     return not rec.get("continues")
 
 
-def slot_holders(running, recs, agents):
+def slot_pids(running, agents, boot=None):
+    """{run_id: pid} of the counted runs whose process is listed (item_297). The ledger match of collect() comes first.
+    A run without a ledger record (started by hand, or not written yet) is matched by its conversation, then by
+    folder and start time, closest start first. Each run and each process is used once."""
+    rows = {r["run_id"]: r for r in running if r.get("run_id")}
+    pids = {a["run_id"]: a["pid"] for a in agents if a["run_id"] in rows}
+    pairs = []
+    for a in agents:
+        if a["kind"] != "run" or a["run_id"] in rows:
+            continue
+        started = datetime.fromisoformat(a["started_at"]).timestamp()
+        for rid, r in rows.items():
+            if a["session_id"] and a["session_id"] == r.get("conversation_id"):
+                pairs.append((0, 0, rid, a["pid"]))
+            elif a["cwd"] == r.get("cwd") and started_with_run(started, r.get("started_at"), boot):
+                pairs.append((1, abs(started - datetime.fromisoformat(r["started_at"]).timestamp()), rid, a["pid"]))
+    for _, _, rid, pid in sorted(pairs):
+        if rid not in pids and pid not in pids.values():
+            pids[rid] = pid
+    return pids
+
+
+def slot_holders(running, recs, pids):
     """What holds each busy run slot (item_297), oldest first: one row per run cdx counts, so there are as many as
-    `busy`. pid is the agent row of the run, None while its process is not listed."""
+    `busy`. pids: slot_pids(); pid is None while the run's process is not listed."""
     ledgered = {rec["run_id"]: rec for rec in recs}
-    pids = {a["run_id"]: a["pid"] for a in agents if a["run_id"]}
     out = []
     for r in sorted(running, key=lambda r: r.get("started_at") or ""):
         rid = r.get("run_id")
@@ -1498,11 +1519,12 @@ def slot_holders(running, recs, agents):
     return out
 
 
-def outside_slots(agents, counted, butler):
-    """Headless work that takes no run slot (item_297): the butler chats, then the runs cdx does not count."""
+def outside_slots(agents, held, butler):
+    """Headless work that takes no run slot (item_297): the butler chats, then the runs cdx does not count.
+    held: the pids of the slot holders."""
     out = [{"kind": "butler", "pid": pid, "project": None, "label": "butler", "account": None} for pid in butler]
     return out + [{"kind": "run", "pid": a["pid"], "project": a["project"], "label": a["label"] or a["title"], "account": a["account"]}
-                  for a in agents if a["kind"] == "run" and a["run_id"] not in counted]
+                  for a in agents if a["kind"] == "run" and a["pid"] not in held]
 
 
 def mission_runs(recs, done, running, now):
@@ -2447,14 +2469,15 @@ def collect(since="today", include_unledgered=False):
     for r in past:
         r.update(stall_reason=stuck.get(r["run_id"]) if r["status"] == "stuck" else None,
                  signals=sigs.get(r["run_id"], [])[-3:])
+    pids = slot_pids(running, agents, boot)
     pu = project_usage()
     for a in agents:
         split = pu["sessions"].get(a["session_id"])
         a["multi_project"] = bool(split)
         a["projects"] = split["projects"] if split else []
     return {"usage_by_project": pu["today"], "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-            "slots": {"busy": busy, "max": run_pool(), "holders": slot_holders(running, recs, agents),
-                      "outside": outside_slots(agents, cdx_rows, butler)}, "agents": agents, "finished": past,
+            "slots": {"busy": busy, "max": run_pool(), "holders": slot_holders(running, recs, pids),
+                      "outside": outside_slots(agents, set(pids.values()), butler)}, "agents": agents, "finished": past,
             "mission_runs": mission_runs(recs, done, {*cdx_rows, *claimed}, now),
             "butler": {"live": bool(butler), "pids": butler}}
 
