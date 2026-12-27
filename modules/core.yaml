@@ -75,6 +75,7 @@ scripts:
   - crow_sidecar.py
   - crow-sprint
   - crow-sweep
+  - crow_temp.py
   - crow_sprint.py
   - crow-state
   - crow-talk
@@ -147,7 +148,7 @@ gather:
   daily: [tracker, activity_logs, open_threads_work]
   weekly: [tracker, activity_logs, decisions, carry_over]
 doctor:
-  checks: [accounts, quota, profiles, data, modules]
+  checks: [accounts, quota, profiles, data, disk, modules]
   needs: [cdx]
 nest: {}
 deck: {}

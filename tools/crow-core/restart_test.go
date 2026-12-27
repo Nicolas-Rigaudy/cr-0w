@@ -24,7 +24,12 @@ import (
 
 // turnFake is a claude whose turn ends once the file in argv exists.
 const turnFake = `
-import json, os, sys, time
+import json, os, sys, threading, time
+def orphan():  # a fake outlives its test otherwise, and holds the temp folder
+    me = os.getppid()
+    while os.getppid() == me and os.path.exists(sys.argv[0]): time.sleep(.2)
+    os._exit(0)
+threading.Thread(target=orphan, daemon=True).start()
 for l in sys.stdin:
     if json.loads(l).get('type') != 'user': continue
     print(json.dumps({'type': 'system', 'subtype': 'init', 'session_id': 'S'}), flush=True)

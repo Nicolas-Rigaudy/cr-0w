@@ -1,15 +1,19 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it } from 'vitest'
 import { collect, source, type BrickRow } from './nest-modules'
 
 const GARDEN = fileURLToPath(new URL('./fixtures/bricks/garden', import.meta.url))
 const row = (name: string, dir: string, config: Record<string, unknown> = {}, on = true): BrickRow => ({ name, on, dir, config })
 
+const made: string[] = []
+afterAll(() => made.forEach((d) => rmSync(d, { recursive: true, force: true })))
+
 function brick(files: Record<string, string>): string {
   const dir = mkdtempSync(join(tmpdir(), 'nest-brick-'))
+  made.push(dir)
   for (const [f, body] of Object.entries(files)) {
     mkdirSync(join(dir, 'nest', f, '..'), { recursive: true })
     writeFileSync(join(dir, 'nest', f), body)

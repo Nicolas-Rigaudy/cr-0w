@@ -18,6 +18,8 @@ profiles   each claude `use` account with permanent memory: memory links into lo
            empty commit/PR attribution, skills of on modules linked, none of off ones (fix: crow-memory link <account>, copy settings from the default)
 data       the data repo (<CROW_HOME>/local): warn when it is not a git repo, has no remote, uncommitted changes
            or commits not pushed to its upstream (restore on a new machine needs it pushed)
+disk       warn when the temp dir, the data home or the main disk has under 10% of its space or inodes free,
+           and name the large temp folders (crow tidy --apply removes those of dead runs)
 credentials  only with --credentials (it calls gh and glab): cdx account logins, gh and glab tokens, keyring
            tokens of local/tokens.yaml; fail when one is broken, warn when one expires within 7 days or when the quota
            reading of a usable account stays stale after a refresh, each with its fix command (bin/crow_credentials.py). Never prints a secret.
@@ -356,6 +358,19 @@ def unlanded_work(reg):
     return check("unlanded", "ok", "every branch is landed on main")
 
 
+def disk():
+    sys.path.insert(0, HERE)
+    import crow_lib
+    import crow_temp
+    low = crow_temp.low([crow_temp.base(), crow_lib.data_home(), crow_lib.real_home()])
+    if not low:
+        return check("disk", "ok", "space and inodes left on the temp dir and the main disk")
+    dead = len(crow_temp.sweep(apply=False)["removed"])
+    more = [f"{dead} temp folders of dead runs: crow tidy --apply"] if dead else []
+    more += [f"no known owner: {p} ({n} files, {b / 2**20:.0f} MiB)" for p, n, b in crow_temp.unowned()[:5]]
+    return check("disk", "warn", "low on space or inodes: " + "; ".join(low), more)
+
+
 def data_repo():
     sys.path.insert(0, HERE)
     import crow_lib
@@ -447,7 +462,7 @@ def main(argv):
         reg = mod.load()
         acc = accounts_json()
         checks = [identity(reg), layouts(), accounts(acc), quota((acc or {}).get("default")), profiles(acc),
-                  repo_baseline(), stale_worktrees(reg, mod), unlanded_work(reg), data_repo(), modules()]
+                  repo_baseline(), stale_worktrees(reg, mod), unlanded_work(reg), data_repo(), disk(), modules()]
     ok = all(c["level"] != "fail" for c in checks)
     if argv:
         json.dump({"ok": ok, "checks": checks}, sys.stdout)

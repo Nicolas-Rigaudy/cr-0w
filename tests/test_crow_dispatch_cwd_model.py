@@ -74,3 +74,18 @@ def test_model_shows_in_the_run_record(cr, tmp_path, monkeypatch):
     assert rec["model"] == "sonnet"
     assert "sonnet" in rec["model_id"]
     assert rec["cwd"] == str(wt.resolve())
+
+
+def test_a_run_gets_its_own_temp_folder(cr, tmp_path, monkeypatch):
+    seen = {}
+
+    def fake_run(cmd, *a, **k):
+        if cmd[:2] == ["cdx", "run"]:
+            seen.update(k["env"])
+        return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps({"ok": True, "run_id": "r" * 32}), stderr="")
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    monkeypatch.setattr(subprocess, "Popen", lambda *a, **k: None)
+    monkeypatch.setattr(cr, "record_run", lambda rec, state: None)
+    monkeypatch.setattr(cr, "keep_prompt", lambda run_id, a: None)
+    cr.dispatch(_args(dry_run=False, cwd=str(tmp_path / "repo.wt" / "x")))
+    assert cr.crow_temp.read_marker(seen["TMPDIR"])["kind"] == "run"

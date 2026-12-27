@@ -1294,7 +1294,8 @@ RUN_FOOTER = ("\n\n---\nRun budget: one scope per run (one bug or one acceptance
               "what you ruled out and the next probe, then end the run. Do not hunt further.\n"
               "Commands: run them from the run's cwd with relative paths, one per call (`npm run x`, "
               "`node tools/nest/scripts/x.mjs`, `bin/crow-compare f`, `git status`). The allowlist matches these "
-              "prefixes only: absolute paths, `cd ... &&`, `git -C`, `npm --prefix` and `VAR=x cmd` are refused.\n")
+              "prefixes only: absolute paths, `cd ... &&`, `git -C`, `npm --prefix` and `VAR=x cmd` are refused.\n"
+              "Temp files: $TMPDIR is this run's own folder, removed after the run. Never point TMPDIR elsewhere.\n")
 
 
 LANDING_RULE = ("Done means landed on main. Work on a branch that is not merged stays In progress: never close or "

@@ -39,6 +39,7 @@ import crow_limits  # noqa: E402
 import crow_receipts  # noqa: E402
 import crow_route  # noqa: E402
 import crow_run_branch  # noqa: E402
+import crow_temp  # noqa: E402
 import crow_term  # noqa: E402
 import kinds  # noqa: E402
 
@@ -769,6 +770,8 @@ def notify(run_ids, poll=20, max_hours=12):
                 supervise(row, recs.get(row["run_id"]))
         signals_sweep(rows)
         done = finished("7d", ttl=0)
+        if pending & set(done):
+            crow_temp.sweep()  # the temp folder of the run that just ended
         for rid in sorted(pending):
             if rid in done:
                 rec = recs.get(rid, {})
@@ -3454,6 +3457,8 @@ def start_run(a):
             print(f"kind {spec['name']}: tools {', '.join(spec['tools'])}; mcp {', '.join(spec['mcp']) or 'none'}; "
                   f"network {spec['network']}; {len(spec['bash'])} bash prefixes")
         return
+    if not a.isolate:  # the sandbox has its own volatile temp dir
+        env = {**env, **crow_temp.run_env()}
     # own scope: under crow-core the cdx worker would stay in the service cgroup and die on a core restart
     out = subprocess.run(crow_term.own_scope(cmd), capture_output=True, text=True,
                          env=unqueued(crow_lib.run_env(env, a.kind))).stdout.strip()

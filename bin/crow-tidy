@@ -8,12 +8,14 @@ Report only by default. --apply does the safe moves, never anything else:
     that branch, and delete merged branches with no worktree
   - git worktree prune
   - purge settled rows of pending_files older than pending_settled_days (crow-pending purge; never Open Threads)
+  - remove the temp folders of dead runs and test suites (crow_temp); a folder with no known owner is only reported
 It never commits, pushes, merges, switches branches or touches a dirty tree.
 Work-scope projects are report only.
 
 Usage: crow-tidy [--apply] [--brief] [--scope work|personal|all] [--skip NAME ...]
   --brief  only list projects that need attention (used by the brief skill)
   --skip pending  leaves the pending files alone
+  --skip temp     leaves the temp folders alone
 """
 import argparse
 import subprocess
@@ -28,6 +30,7 @@ sys.path.insert(0, str(ROOT / "bin"))
 import crow_lib  # noqa: E402
 REGISTRY = Path(crow_lib.data_home()) / "local" / "projects.yaml"
 import crow_pending  # noqa: E402
+import crow_temp  # noqa: E402
 
 
 def git(repo, *args, check=False):
@@ -202,6 +205,8 @@ def main():
         out += [f"- ✔ {d}" for d in done] + [f"- {n}" for n in notes]
     if "pending" not in args.skip:
         out += pending_lines(args.apply)
+    if "temp" not in args.skip:
+        out += crow_temp.lines(args.apply)
     print("\n".join(out) if out else "All repos clean.")
 
 

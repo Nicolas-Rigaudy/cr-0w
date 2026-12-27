@@ -16,10 +16,10 @@ from PIL import Image, ImageDraw
 def frames(path):
     """[(t_ms, Image)] for the clip."""
     if path.endswith(('.webm', '.mp4', '.mov')):
-        d = tempfile.mkdtemp()
-        subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-vf', 'fps=50', f'{d}/f%05d.png'], check=True)
-        names = sorted(os.listdir(d))
-        return [(i * 20, Image.open(f'{d}/{n}').convert('RGB')) for i, n in enumerate(names)]
+        with tempfile.TemporaryDirectory() as d:
+            subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-vf', 'fps=50', f'{d}/f%05d.png'], check=True)
+            names = sorted(os.listdir(d))
+            return [(i * 20, Image.open(f'{d}/{n}').convert('RGB')) for i, n in enumerate(names)]
     im, out, t = Image.open(path), [], 0
     for i in range(im.n_frames):
         im.seek(i); out.append((t, im.convert('RGB').copy())); t += im.info.get('duration') or 33

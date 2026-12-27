@@ -180,3 +180,12 @@ func TestAppendRefusesAnEventThatDoesNotApply(t *testing.T) {
 		t.Errorf("log no longer replays: %v", err)
 	}
 }
+
+// A subtest named "x#01" has a # in its temp folder: the store once opened a file cut at that sign, left in /tmp.
+func TestOpenKeepsAPathWithURISigns(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "a#01 b?c%20d")
+	open(t, filepath.Join(dir, "core.db"), t.TempDir())
+	if _, err := os.Stat(filepath.Join(dir, "core.db")); err != nil {
+		t.Fatal(err)
+	}
+}

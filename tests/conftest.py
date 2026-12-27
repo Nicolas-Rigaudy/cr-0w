@@ -2,6 +2,7 @@
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 from pathlib import Path
@@ -11,6 +12,37 @@ import pytest
 REPO = Path(__file__).resolve().parent.parent
 BIN = REPO / "bin"
 FIXTURES = REPO / "tests" / "fixtures"
+
+sys.path.insert(0, str(BIN))
+import crow_temp
+
+
+def _stop(signum, _frame):
+    pytest.exit(f"stopped by signal {signum}", returncode=128 + signum)
+
+
+def pytest_sessionstart(session):
+    """Mark this suite's temp folder as crow's, and clear those of dead suites next to it (item_568)."""
+    base = session.config._tmp_path_factory.getbasetemp()
+    crow_temp.mark(base, "pytest")
+    crow_temp.sweep(kinds=("pytest",), where=[base.parent])
+    signal.signal(signal.SIGTERM, _stop)
+    signal.signal(signal.SIGHUP, _stop)
+
+
+@pytest.hookimpl(trylast=True)
+def pytest_sessionfinish(session, exitstatus):
+    """A failed suite keeps the folders of its failed tests; any other end keeps nothing."""
+    if exitstatus != pytest.ExitCode.TESTS_FAILED:
+        crow_temp.remove(session.config._tmp_path_factory.getbasetemp())
+
+
+@pytest.fixture(autouse=True)
+def _own_temp_roots(monkeypatch, tmp_path_factory):
+    """Run folders a test makes, and the sweeps it starts, stay in the suite's own folder."""
+    root = tmp_path_factory.getbasetemp() / "temp-roots"
+    root.mkdir(exist_ok=True)
+    monkeypatch.setenv("CROW_TEMP_ROOTS", str(root))
 
 TPL = """---
 type: daily
@@ -49,7 +81,12 @@ def _no_service_env(monkeypatch):
 def _own_git_facts(request, monkeypatch, tmp_path_factory):
     """A test that reads the run list keeps its git answers out of the live state folder (item_551)."""
     if hasattr(getattr(request.module, "cr", None), "GIT_FACTS"):
-        monkeypatch.setattr(request.module.cr, "GIT_FACTS", tmp_path_factory.mktemp("facts") / "facts.json")
+        d = tmp_path_factory.mktemp("facts")
+        monkeypatch.setattr(request.module.cr, "GIT_FACTS", d / "facts.json")
+        yield
+        shutil.rmtree(d, ignore_errors=True)
+    else:
+        yield
 
 
 @pytest.fixture
