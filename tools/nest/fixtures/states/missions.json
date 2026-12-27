@@ -24,7 +24,8 @@
         "started": "2026-11-09T13:10:00+01:00",
         "ended": "2026-11-09T13:42:00+01:00",
         "cause": "error",
-        "exit": 1
+        "exit": 1,
+        "state": "failed"
       }
     ],
     "version": 1,
@@ -69,7 +70,8 @@
         "started": "2026-11-09T12:00:00+01:00",
         "ended": "2026-11-09T12:55:00+01:00",
         "cause": "usage_limit",
-        "exit": null
+        "exit": null,
+        "state": "limit"
       }
     ],
     "version": 1,
@@ -143,7 +145,8 @@
         "started": "2026-11-09T14:20:00+01:00",
         "ended": "2026-11-09T14:48:00+01:00",
         "cause": "done",
-        "exit": 0
+        "exit": 0,
+        "state": "done"
       }
     ],
     "version": 1,
@@ -187,7 +190,8 @@
         "started": "2026-11-09T10:05:00+01:00",
         "ended": "2026-11-09T11:20:00+01:00",
         "cause": "done",
-        "exit": 0
+        "exit": 0,
+        "state": "done"
       }
     ],
     "version": 1,
@@ -231,7 +235,8 @@
         "started": "2026-11-09T15:05:00+01:00",
         "ended": null,
         "cause": null,
-        "exit": null
+        "exit": null,
+        "state": "running"
       }
     ],
     "version": 1,
@@ -272,7 +277,8 @@
         "started": "2026-11-09T09:10:00+01:00",
         "ended": "2026-11-09T09:14:00+01:00",
         "cause": "stopped",
-        "exit": 130
+        "exit": 130,
+        "state": "stopped"
       }
     ],
     "version": 1,
@@ -314,7 +320,8 @@
         "started": "2026-11-09T15:05:00+01:00",
         "ended": null,
         "cause": null,
-        "exit": null
+        "exit": null,
+        "state": "running"
       }
     ],
     "version": 1,
@@ -390,7 +397,8 @@
         "started": "2026-11-09T15:40:00+01:00",
         "ended": null,
         "cause": null,
-        "exit": null
+        "exit": null,
+        "state": "running"
       }
     ],
     "version": 1,
@@ -434,7 +442,8 @@
         "started": "2026-11-09T09:30:00+01:00",
         "ended": "2026-11-09T10:05:00+01:00",
         "cause": "done",
-        "exit": 0
+        "exit": 0,
+        "state": "done"
       }
     ],
     "version": 1,
@@ -478,7 +487,8 @@
         "started": "2026-11-09T10:10:00+01:00",
         "ended": "2026-11-09T10:40:00+01:00",
         "cause": "done",
-        "exit": 0
+        "exit": 0,
+        "state": "done"
       }
     ],
     "version": 1,
@@ -522,7 +532,8 @@
         "started": "2026-11-09T15:30:00+01:00",
         "ended": "2026-11-09T15:52:00+01:00",
         "cause": "error",
-        "exit": 1
+        "exit": 1,
+        "state": "failed"
       }
     ],
     "version": 1,
@@ -566,7 +577,8 @@
         "started": "2026-11-09T13:02:00+01:00",
         "ended": "2026-11-09T13:50:00+01:00",
         "cause": "budget",
-        "exit": 1
+        "exit": 1,
+        "state": "budget"
       }
     ],
     "version": 1,

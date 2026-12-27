@@ -36,10 +36,44 @@
   },
   "slots": {
    "type": "object",
+   "description": "busy is the number of holders; outside lists headless work no slot counts: the butler chats and uncounted runs (item_297)",
    "required": [
     "busy",
-    "max"
-   ]
+    "max",
+    "holders",
+    "outside"
+   ],
+   "properties": {
+    "holders": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "slot",
+       "run_id",
+       "pid",
+       "project",
+       "label",
+       "account",
+       "mission",
+       "started_at"
+      ]
+     }
+    },
+    "outside": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "kind",
+       "pid",
+       "project",
+       "label",
+       "account"
+      ]
+     }
+    }
+   }
   },
   "agents": {
    "type": "array",

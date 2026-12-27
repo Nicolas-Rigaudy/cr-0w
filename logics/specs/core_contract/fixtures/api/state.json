@@ -1,6 +1,6 @@
 {
   "contract_version": 1,
-  "version": "1d9762fbe7399d30",
+  "version": "347d90024e751264",
   "sections": {
     "accounts": {
       "section": "accounts",
@@ -88,7 +88,7 @@
     },
     "dispatch": {
       "section": "dispatch",
-      "version": "5499b6ba62226236",
+      "version": "63c32ff77fed5d6f",
       "updated_at": "2026-11-10T09:00:00Z",
       "data": {
         "agents": [
@@ -192,7 +192,28 @@
         "schema": 1,
         "slots": {
           "busy": 1,
-          "max": 1
+          "holders": [
+            {
+              "account": "account",
+              "label": "label",
+              "mission": null,
+              "pid": 1,
+              "project": "project",
+              "run_id": "run_id",
+              "slot": 1,
+              "started_at": "2026-01-01T09:00:00+00:00"
+            }
+          ],
+          "max": 1,
+          "outside": [
+            {
+              "account": null,
+              "kind": "butler",
+              "label": "butler",
+              "pid": 2,
+              "project": null
+            }
+          ]
         },
         "usage_by_project": [
           {
@@ -246,7 +267,7 @@
     },
     "missions": {
       "section": "missions",
-      "version": "3a4f411c7e7330ce",
+      "version": "923822cbb0ff33d1",
       "updated_at": "2026-11-09T14:52:02+01:00",
       "data": [
         {
@@ -274,7 +295,8 @@
               "started": "2026-11-09T09:01:00+01:00",
               "ended": "2026-11-09T09:10:00+01:00",
               "cause": "done",
-              "exit": 0
+              "exit": 0,
+              "state": "done"
             },
             {
               "run": "b2c3d4e5",
@@ -285,7 +307,8 @@
               "started": "2026-11-09T09:13:00+01:00",
               "ended": "2026-11-09T09:20:00+01:00",
               "cause": "done",
-              "exit": 0
+              "exit": 0,
+              "state": "done"
             },
             {
               "run": "c3d4e5f6",
@@ -296,7 +319,8 @@
               "started": "2026-11-09T09:41:00+01:00",
               "ended": "2026-11-09T10:30:00+01:00",
               "cause": "done",
-              "exit": 0
+              "exit": 0,
+              "state": "done"
             }
           ],
           "version": 3,
@@ -335,7 +359,8 @@
               "started": "2026-11-09T14:05:01+01:00",
               "ended": "2026-11-09T14:52:00+01:00",
               "cause": "done",
-              "exit": 0
+              "exit": 0,
+              "state": "done"
             }
           ],
           "version": 1,
@@ -656,7 +681,7 @@
     },
     "runs": {
       "section": "runs",
-      "version": "43db1b50a62e5207",
+      "version": "2193888d35ab40e5",
       "updated_at": "2026-11-09T14:52:02+01:00",
       "data": [
         {
@@ -668,7 +693,8 @@
           "started": "2026-11-09T14:05:01+01:00",
           "ended": "2026-11-09T14:52:00+01:00",
           "cause": "done",
-          "exit": 0
+          "exit": 0,
+          "state": "done"
         },
         {
           "run": "c3d4e5f6",
@@ -679,7 +705,8 @@
           "started": "2026-11-09T09:41:00+01:00",
           "ended": "2026-11-09T10:30:00+01:00",
           "cause": "done",
-          "exit": 0
+          "exit": 0,
+          "state": "done"
         },
         {
           "run": "b2c3d4e5",
@@ -690,7 +717,8 @@
           "started": "2026-11-09T09:13:00+01:00",
           "ended": "2026-11-09T09:20:00+01:00",
           "cause": "done",
-          "exit": 0
+          "exit": 0,
+          "state": "done"
         },
         {
           "run": "a1b2c3d4",
@@ -701,7 +729,8 @@
           "started": "2026-11-09T09:01:00+01:00",
           "ended": "2026-11-09T09:10:00+01:00",
           "cause": "done",
-          "exit": 0
+          "exit": 0,
+          "state": "done"
         }
       ]
     },

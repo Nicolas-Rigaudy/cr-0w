@@ -495,7 +495,8 @@ func Tick(s Store, now time.Time, home string, d Dispatch) (Report, error) {
 	return rep, nil
 }
 
-// settle saves what became of st. An entry cancelled meanwhile stays gone.
+// settle saves what became of st. An entry cancelled meanwhile stays gone, one edited or
+// rescheduled meanwhile keeps the change.
 func (s Store) settle(st Entry, started bool, now time.Time) error {
 	return s.update(func(all []Entry) ([]Entry, error) {
 		i := slices.IndexFunc(all, func(e Entry) bool { return e.ID == st.ID })
@@ -509,9 +510,10 @@ func (s Store) settle(st Entry, started bool, now time.Time) error {
 			if t, err := time.Parse(time.RFC3339, st.NotBefore); err == nil {
 				loc = t.Location()
 			}
-			st.NotBefore = NextDaily(now.In(loc), st.At).Format(time.RFC3339)
+			all[i].NotBefore = NextDaily(now.In(loc), st.At).Format(time.RFC3339)
 		}
-		all[i] = st
+		all[i].LastError, all[i].Failed = st.LastError, st.Failed
+		all[i].LastRun, all[i].LastQueued = st.LastRun, st.LastQueued
 		return all, nil
 	})
 }

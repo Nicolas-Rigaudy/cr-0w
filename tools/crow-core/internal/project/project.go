@@ -237,6 +237,9 @@ func Apply(v *View, e contract.Event, kinds Kinds) error {
 			m.Validation = nil
 		}
 	}
+	for i := range m.Runs {
+		m.Runs[i].State = m.Runs[i].RunState()
+	}
 	m.Updated = e.TS
 	return nil
 }

@@ -63,6 +63,7 @@ core_routes:
   - POST /api/inbox/{id...}
   - GET /api/state
   - GET /api/usage
+  - GET /api/quota
   - GET /api/state/kinds
   - GET /api/state/{section}
   - GET /api/modules

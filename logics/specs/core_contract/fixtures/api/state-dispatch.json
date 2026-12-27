@@ -1,6 +1,6 @@
 {
   "section": "dispatch",
-  "version": "5499b6ba62226236",
+  "version": "63c32ff77fed5d6f",
   "updated_at": "2026-11-10T09:00:00Z",
   "data": {
     "agents": [
@@ -104,7 +104,28 @@
     "schema": 1,
     "slots": {
       "busy": 1,
-      "max": 1
+      "holders": [
+        {
+          "account": "account",
+          "label": "label",
+          "mission": null,
+          "pid": 1,
+          "project": "project",
+          "run_id": "run_id",
+          "slot": 1,
+          "started_at": "2026-01-01T09:00:00+00:00"
+        }
+      ],
+      "max": 1,
+      "outside": [
+        {
+          "account": null,
+          "kind": "butler",
+          "label": "butler",
+          "pid": 2,
+          "project": null
+        }
+      ]
     },
     "usage_by_project": [
       {

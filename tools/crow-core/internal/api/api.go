@@ -200,6 +200,7 @@ func (s *Server) Handler(trusted bool) http.Handler {
 	s.routeSettings(mux)
 	s.routeAutopilot(mux)
 	s.routeUsage(mux)
+	s.routeQuota(mux)
 	s.routeBrief(mux)
 	s.routePush(mux)
 	s.routeClientErrors(mux)

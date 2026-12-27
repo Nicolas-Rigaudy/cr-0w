@@ -14,7 +14,11 @@ import (
 func (s *Server) routeEntries(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/queue", s.queueList)
 	mux.HandleFunc("POST /api/queue", s.queueAdd)
+	mux.HandleFunc("PATCH /api/queue", s.queueEdit)
 	mux.HandleFunc("DELETE /api/queue", s.queueCancel)
+	mux.HandleFunc("GET /api/queue/batch", s.batchRead)
+	mux.HandleFunc("PUT /api/queue/batch/order", s.batchOrder)
+	mux.HandleFunc("POST /api/queue/batch/start", s.batchStart)
 	mux.HandleFunc("POST /api/queue/retry", s.queueRetry)
 	mux.HandleFunc("POST /api/queue/dismiss", s.queueDismiss)
 	mux.HandleFunc("GET /api/queue/report", s.queueReport)

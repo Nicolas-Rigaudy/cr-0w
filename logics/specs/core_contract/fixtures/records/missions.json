@@ -21,7 +21,8 @@
         "started": "2026-11-09T14:05:01+01:00",
         "ended": "2026-11-09T14:52:00+01:00",
         "cause": "done",
-        "exit": 0
+        "exit": 0,
+        "state": "done"
       }
     ],
     "version": 1,
@@ -63,7 +64,8 @@
         "started": "2026-11-09T15:00:01+01:00",
         "ended": "2026-11-09T15:24:00+01:00",
         "cause": "done",
-        "exit": 0
+        "exit": 0,
+        "state": "done"
       },
       {
         "run": "f6a7b8c9",
@@ -74,7 +76,8 @@
         "started": "2026-11-09T15:40:00+01:00",
         "ended": null,
         "cause": null,
-        "exit": null
+        "exit": null,
+        "state": "running"
       }
     ],
     "version": 1,

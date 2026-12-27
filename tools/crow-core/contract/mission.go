@@ -141,9 +141,33 @@ type Run struct {
 	Ended   *string `json:"ended"`
 	Cause   *string `json:"cause"`
 	Exit    *int    `json:"exit"`
+	State   string  `json:"state"` // RunStates, from RunState
 	// OverBudget is set on a run whose report was taken although it crossed its budget:
 	// "over budget $5.02 of $5" (item_486).
 	OverBudget string `json:"over_budget,omitempty"`
+}
+
+// RunStates are the states of a mission run, the end states in the words of crow-runs.
+var RunStates = []string{"running", "done", "stopped", "failed", "stuck", "limit", "budget"}
+
+// RunState is the state of r, from how it ended. A run that delivered its report, then crossed
+// its budget is done.
+func (r Run) RunState() string {
+	switch {
+	case r.Ended == nil:
+		return "running"
+	case r.OverBudget != "" || r.Cause == nil:
+		return "done"
+	}
+	switch *r.Cause {
+	case "done", "stopped", "budget":
+		return *r.Cause
+	case "timeout":
+		return "stuck"
+	case "usage_limit":
+		return "limit"
+	}
+	return "failed"
 }
 
 // OverBudget is the incident cause of a run that delivered its report, then crossed its

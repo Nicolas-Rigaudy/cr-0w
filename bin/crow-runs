@@ -1482,6 +1482,29 @@ def run_cold(rec):
     return not rec.get("continues")
 
 
+def slot_holders(running, recs, agents):
+    """What holds each busy run slot (item_297), oldest first: one row per run cdx counts, so there are as many as
+    `busy`. pid is the agent row of the run, None while its process is not listed."""
+    ledgered = {rec["run_id"]: rec for rec in recs}
+    pids = {a["run_id"]: a["pid"] for a in agents if a["run_id"]}
+    out = []
+    for r in sorted(running, key=lambda r: r.get("started_at") or ""):
+        rid = r.get("run_id")
+        rec, cwd = ledgered.get(rid) or {}, r.get("cwd") or ""
+        out.append({"slot": len(out) + 1, "run_id": rid, "pid": pids.get(rid),
+                    "project": rec.get("project") or (project_name(cwd) if cwd else "?"),
+                    "label": rec.get("label") or r.get("label"), "account": rec.get("account") or r.get("session"),
+                    "mission": run_mission(rec), "started_at": rec.get("started_at") or r.get("started_at")})
+    return out
+
+
+def outside_slots(agents, counted, butler):
+    """Headless work that takes no run slot (item_297): the butler chats, then the runs cdx does not count."""
+    out = [{"kind": "butler", "pid": pid, "project": None, "label": "butler", "account": None} for pid in butler]
+    return out + [{"kind": "run", "pid": a["pid"], "project": a["project"], "label": a["label"] or a["title"], "account": a["account"]}
+                  for a in agents if a["kind"] == "run" and a["run_id"] not in counted]
+
+
 def mission_runs(recs, done, running, now):
     """Every ledger run of the last 30 days that belongs to a mission, oldest first (item_494): superseded and
     older runs too, which the feed's `finished` leaves out, so core can list a mission's attempts and sum their cost.
@@ -2430,7 +2453,8 @@ def collect(since="today", include_unledgered=False):
         a["multi_project"] = bool(split)
         a["projects"] = split["projects"] if split else []
     return {"usage_by_project": pu["today"], "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-            "slots": {"busy": busy, "max": run_pool()}, "agents": agents, "finished": past,
+            "slots": {"busy": busy, "max": run_pool(), "holders": slot_holders(running, recs, agents),
+                      "outside": outside_slots(agents, cdx_rows, butler)}, "agents": agents, "finished": past,
             "mission_runs": mission_runs(recs, done, {*cdx_rows, *claimed}, now),
             "butler": {"live": bool(butler), "pids": butler}}
 

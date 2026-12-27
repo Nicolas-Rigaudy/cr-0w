@@ -295,7 +295,18 @@ func (s *Store) Dump() (Dump, error) {
 	if err := scan(s.db, `SELECT record FROM runs ORDER BY run`, &d.Runs); err != nil {
 		return d, err
 	}
+	// Records written before the run state (item_297) have none.
+	for i := range d.Missions {
+		runStates(d.Missions[i].Runs)
+	}
+	runStates(d.Runs)
 	return d, scan(s.db, `SELECT record FROM inbox ORDER BY id`, &d.Inbox)
+}
+
+func runStates(rs []contract.Run) {
+	for i := range rs {
+		rs[i].State = rs[i].RunState()
+	}
 }
 
 func scan[T any](db *sql.DB, q string, out *[]T) error {

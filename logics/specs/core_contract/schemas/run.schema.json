@@ -5,7 +5,7 @@
   "description": "One cdx run of a mission. ended, cause and exit are null while the run is live.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["run", "mission", "account", "version", "cold", "started", "ended", "cause", "exit"],
+  "required": ["run", "mission", "account", "version", "cold", "started", "ended", "cause", "exit", "state"],
   "properties": {
     "run": {"type": "string", "pattern": "^[0-9a-f]{8,40}$", "description": "cdx run id."},
     "mission": {"type": "string"},
@@ -16,6 +16,7 @@
     "ended": {"type": ["string", "null"], "format": "date-time"},
     "cause": {"enum": ["done", "usage_limit", "budget", "timeout", "error", "stopped", null]},
     "exit": {"type": ["integer", "null"]},
+    "state": {"enum": ["running", "done", "stopped", "failed", "stuck", "limit", "budget"], "description": "How the run stands: running until it ends, then its cause in the words of crow-runs (item_297). A run that delivered, then crossed its budget is done."},
     "over_budget": {"type": "string", "description": "Set when the run delivered its report, then crossed its budget: the spend and the budget in words. Absent otherwise (item_486)."}
   }
 }

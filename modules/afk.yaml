@@ -17,7 +17,11 @@ core_routes:
   - POST /api/afk/skip
   - GET /api/queue
   - POST /api/queue
+  - PATCH /api/queue
   - DELETE /api/queue
+  - GET /api/queue/batch
+  - PUT /api/queue/batch/order
+  - POST /api/queue/batch/start
   - POST /api/queue/retry
   - POST /api/queue/dismiss
   - GET /api/queue/report

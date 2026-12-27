@@ -16,6 +16,7 @@ export interface Run {
   ended: string | null
   cause: RunCause
   exit: number | null
+  state?: 'running' | 'done' | 'stopped' | 'failed' | 'stuck' | 'limit' | 'budget'
   // It delivered, then crossed its budget: "over budget $5.02 of $5" (item_486).
   over_budget?: string
 }
