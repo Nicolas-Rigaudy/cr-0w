@@ -346,6 +346,10 @@ func (hv homeView) pulseRows(iw int) []line {
 	}
 	var out []line
 	for _, g := range hv.fx.Gauges {
+		if g.OffPolicy {
+			out = append(out, line{{fit(g.Account, 8), lk.sub}, {offPolicyTag, lk.dim}})
+			continue
+		}
 		name := lk.plain
 		if g.Policy == "use" {
 			name = lk.acc.Bold(true)

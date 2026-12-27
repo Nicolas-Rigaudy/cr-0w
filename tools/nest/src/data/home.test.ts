@@ -80,6 +80,15 @@ describe('homeModel', () => {
     ] })
     expect(homeModel(snap({ usage })).quota.map((q) => q.account)).toEqual(['main'])
   })
+  it('skips an account missing from accounts.yaml, with or without the accounts section', () => {
+    const usage = body({ limits: [
+      { account: 'stranger', policy: null, in_policy: false, remaining_5h_pct: 100, remaining_week_pct: 79 },
+      { account: 'main', policy: 'use', in_policy: true, remaining_5h_pct: 99, remaining_week_pct: 43 },
+    ] })
+    const names = (x: Parameters<typeof snap>[0]) => homeModel(snap(x)).quota.map((q) => q.account)
+    expect(names({ usage })).toEqual(['main'])
+    expect(names({ usage, accounts: body({ accounts: [{ name: 'main', policy: 'use' }] }) })).toEqual(['main'])
+  })
   it('lists alerts before waiting sessions', () => {
     expect(m.needs.map((n) => [n.kind, n.action, n.href])).toEqual([
       ['alert', 'Review it', '/desk'],

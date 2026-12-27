@@ -116,6 +116,7 @@ type limitRow struct {
 	EmptyAt          string   `json:"empty_at"`
 	Active           bool     `json:"active"`
 	Policy           string   `json:"policy"`
+	InPolicy         *bool    `json:"in_policy"` // false: policy never, or not in accounts.yaml; nil: older data
 }
 
 type usageSession struct {
@@ -710,7 +711,7 @@ func sameDay(a, b time.Time) bool {
 }
 
 // gaugeRows maps cdx limits and the account policy to the Usage gauges; accounts with
-// policy never are left out (crow does not use them).
+// policy never are left out (crow does not use them), accounts missing from the policy keep a tag and no figures.
 // gaugeRows returns the accounts crow may use, then the tier team accounts (any policy)
 // for the compact Pulse line.
 func gaugeRows(runs *runsSnap, usage *usageSnap, acct []acctPolicy, now time.Time) (mine, team []gauge) {
@@ -733,6 +734,10 @@ func gaugeRows(runs *runsSnap, usage *usageSnap, acct []acctPolicy, now time.Tim
 	}
 	for _, l := range usage.Limits {
 		pol := cmp.Or(policy[l.Account], l.Policy) // the usage row says it when the accounts read failed
+		if pol == "" && l.InPolicy != nil && !*l.InPolicy {
+			mine = append(mine, gauge{Account: l.Account, Week: -1, OffPolicy: true, Active: l.Active})
+			continue
+		}
 		if l.Remaining5hPct == nil || pol == "never" && tier[l.Account] != "team" {
 			continue
 		}

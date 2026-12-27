@@ -21,7 +21,11 @@ type gauge struct {
 	ResetAt   time.Time // 5h window end, zero when unknown
 	WeekAt    time.Time // week reset, zero when unknown
 	Active    bool      // the account cdx uses now
+	OffPolicy bool      // not in accounts.yaml: tagged offPolicyTag, figures unset
 }
+
+// offPolicyTag marks an account accounts.yaml does not list, as crow-usage and crow-room do.
+const offPolicyTag = "not in policy"
 
 // Agent groups on the Agents tab, in display order.
 const (

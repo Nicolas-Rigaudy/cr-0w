@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -146,6 +147,41 @@ func TestGaugeRowsSkipsNeverWithoutAccounts(t *testing.T) {
 	usage := &usageSnap{Limits: []limitRow{{Account: "main", Remaining5hPct: &five, Policy: "use"}, {Account: "locked", Remaining5hPct: &five, Policy: "never"}}}
 	if g, team := gaugeRows(testRuns(), usage, nil, testNow()); len(g) != 1 || g[0].Account != "main" || len(team) != 0 {
 		t.Fatalf("gauges %+v team %+v", g, team)
+	}
+}
+
+// An account accounts.yaml does not list is tagged on every page with gauges, with or without figures.
+func TestGaugesTagAccountsNotInPolicy(t *testing.T) {
+	withANSI(t)
+	five, no, yes := 40, false, true
+	usage := &usageSnap{Limits: []limitRow{
+		{Account: "main", Remaining5hPct: &five, Policy: "use", InPolicy: &yes},
+		{Account: "stranger", Remaining5hPct: &five, InPolicy: &no},
+		{Account: "outsider", InPolicy: &no}, // no figures: its login fails
+		{Account: "locked", Remaining5hPct: &five, Policy: "never", InPolicy: &no},
+	}}
+	accts := []acctPolicy{{"main", "use", "mine"}, {"locked", "never", "mine"}}
+	g, team := gaugeRows(testRuns(), usage, accts, testNow())
+	if len(g) != 3 || g[0].OffPolicy || !g[1].OffPolicy || !g[2].OffPolicy || g[2].Account != "outsider" || len(team) != 0 {
+		t.Fatalf("gauges %+v team %+v", g, team)
+	}
+	for _, name := range []string{"Home", "Agents", "Usage"} {
+		page := slices.Index(pageNames, name)
+		if page < 0 {
+			t.Fatalf("no page %s in %v", name, pageNames)
+		}
+		for _, sz := range [][2]int{{235, 62}, {170, 46}, {118, 60}} {
+			m := newModel(defaultConfig())
+			m.page, m.w, m.h = page, sz[0], sz[1]
+			m.setSync(stFresh)
+			m.fx.Gauges = g
+			out := m.View()
+			label := fmt.Sprintf("%s %dx%d", name, sz[0], sz[1])
+			checkFit(t, label, out, sz[0], sz[1])
+			if n := strings.Count(plain(out), offPolicyTag); n != 2 {
+				t.Errorf("%s: %d tags, want 2\n%s", label, n, plain(out))
+			}
+		}
 	}
 }
 

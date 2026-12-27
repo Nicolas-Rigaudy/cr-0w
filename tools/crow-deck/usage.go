@@ -214,6 +214,12 @@ func (uv usageViewState) runwaySpec(iw int, port bool) boxSpec {
 		if i == uv.sel && uv.pane == upRunway {
 			gut[0] = append(line{{"› ", lk.acc}}, gut[0][1:]...)
 		}
+		if gg.OffPolicy {
+			for _, gr := range gut {
+				sp.rows = append(sp.rows, gr)
+			}
+			continue
+		}
 		w5, wa, wk := newGrid(p, lk.dim), newGrid(p, lk.dim), newGrid(p, lk.dim)
 		// row 1: the current 5h window, used then left
 		if !gg.ResetAt.IsZero() {
@@ -329,7 +335,12 @@ func (uv usageViewState) gutter(gg gauge, g int, port bool) [3]line {
 	}
 	pctLeft := func(v int) seg { return seg{right(fmt.Sprintf("%d%%", v), 4) + " left", lk.level(v)} }
 	var out [3]line
-	if port {
+	if gg.OffPolicy {
+		out[0] = line{dot, {fit(gg.Account, 8), lk.sub}, {offPolicyTag, lk.dim}}
+		if port {
+			out[0], out[1] = line{dot, {gg.Account, lk.sub}}, line{spc(2), {offPolicyTag, lk.dim}}
+		}
+	} else if port {
 		out[0] = line{dot, {gg.Account, name}}
 		out[1] = line{spc(2), {fmt.Sprintf("5h %d%%", gg.FiveH), lk.level(gg.FiveH)}}
 		if gg.Week >= 0 {

@@ -204,6 +204,9 @@ func (av agentsView) rightNowSpec(iw int, wide bool) boxSpec {
 
 func (av agentsView) acctLine(g gauge, gw int) line {
 	lk := av.lk
+	if g.OffPolicy {
+		return line{spc(2), {fit(g.Account, 8), lk.sub}, {offPolicyTag, lk.dim}}
+	}
 	name, dot := lk.plain, spc(1)
 	if g.Policy == "use" {
 		name, dot = lk.acc.Bold(true), seg{"●", lk.ok}
@@ -1060,7 +1063,9 @@ func (av agentsView) detailRows(l *laneRow, iw, n int) []line {
 	}
 	if l.Account != "" {
 		acct := line{{l.Account, lk.plain}}
-		if g, ok := av.gaugeOf(l.Account); ok {
+		if g, ok := av.gaugeOf(l.Account); ok && g.OffPolicy {
+			acct = append(acct, seg{"  " + offPolicyTag, lk.sub})
+		} else if ok {
 			s := fmt.Sprintf("  5h %d%% left", g.FiveH)
 			if g.Week >= 0 {
 				s += fmt.Sprintf(", week %d%% left", g.Week)
