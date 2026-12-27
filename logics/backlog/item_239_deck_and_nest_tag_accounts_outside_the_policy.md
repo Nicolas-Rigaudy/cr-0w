@@ -1,10 +1,10 @@
 ## item_239_deck_and_nest_tag_accounts_outside_the_policy - Deck and Nest tag accounts outside the policy
 > From version: 1.0.0
 > Schema version: 1.0
-> Status: Ready
+> Status: In progress
 > Understanding: 90%
 > Confidence: 85%
-> Progress: 0
+> Progress: 90%
 > Complexity: low
 > Theme: General
 > Reminder: Update status/understanding/confidence/progress and linked request/task references when you edit this doc.
@@ -50,8 +50,13 @@
 
 # Notes
 - Left over from run 207be58c (item_230).
+- Branch: `mission/item-239-autopilot`, not on main yet. Code commit `00a65c1c`. Left: land it.
+- AC1: `gaugeRows` keeps an account with `in_policy: false` and no policy. Home, Agents and Usage show its name and "not in policy" without figures, as crow-usage does, also when its login fails. Policy `never` accounts stay hidden. Test: `TestGaugesTagAccountsNotInPolicy` (three pages, three sizes).
+- AC2: Nest already skipped such accounts in the quota rows (`quotaOf`, since `3344b17d`), and its Usage screen tags them "off limits". Added a vitest for an account missing from accounts.yaml, with and without the accounts section.
+- Checked with test data only: no live account is outside accounts.yaml today.
 
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-27T11:31:37.630772+00:00 | cdx | eefa927a6ae644b4b631c26fd477d987 | autopilot-item_239_deck_and_nest_tag_accounts_outside_the_policy | running |  |  |
 
