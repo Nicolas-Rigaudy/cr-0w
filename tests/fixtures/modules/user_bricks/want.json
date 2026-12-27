@@ -21,6 +21,7 @@
    "pending_settled_days": 14,
    "pending_sections": {},
    "pending_columns": {},
+   "report_headings": {},
    "work_hours": "mon-fri 09:00-19:00"
   },
   "core-api": {},

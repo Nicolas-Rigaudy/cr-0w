@@ -1,0 +1,35 @@
+#!/usr/bin/env python3
+"""crow-afk-summary: check an AFK summary against its schema.
+
+  crow-afk-summary check [FILE]    default: the newest local/state/afk/summary-<date>.json
+
+Prints "ok" or, on stderr with exit 1, the file and each bad or missing key.
+Schema: logics/specs/script_contract/schemas/afk_summary.schema.json.
+"""
+import argparse
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import crow_lib  # noqa: E402
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("verb", choices=["check"])
+    ap.add_argument("file", nargs="?")
+    a = ap.parse_args()
+    root = Path(crow_lib.data_home()) / "local" / "state" / "afk"
+    path = a.file or max(map(str, root.glob("summary-*.json")), default=None)
+    if not path:
+        sys.exit(f"crow-afk-summary: no summary-<date>.json in {root}")
+    try:
+        crow_lib.load_afk_summary(path)
+    except (OSError, ValueError) as e:
+        sys.exit(f"crow-afk-summary: {e}")
+    print(f"ok {path}")
+
+
+if __name__ == "__main__":
+    main()

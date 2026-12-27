@@ -1901,6 +1901,46 @@ def crow_yaml_path(home=None):
     return root if os.path.exists(root) else os.path.join(home, "local", "crow.yaml")
 
 
+REPORT_HEADINGS = {"shipped": ["Shipped", "Livré"]}  # section -> its titles (en, fr)
+
+
+@functools.cache
+def report_headings(home=None):
+    """Run report section titles: the defaults plus `modules.core.report_headings` of crow.yaml
+    (section -> a title or a list of titles)."""
+    given = load_modules(home)["modules"].get(CORE_BRICK, {}).get("config", {}).get("report_headings")
+    out = {k: list(v) for k, v in REPORT_HEADINGS.items()}
+    for k, v in (given if isinstance(given, dict) else {}).items():
+        out.setdefault(str(k), []).extend(str(t) for t in (v if isinstance(v, list) else [v]) if t)
+    return out
+
+
+def report_shaped(text):
+    """True when a run message is its report: it names the shipped section, in any configured language."""
+    return any(t in text for t in report_headings()["shipped"])
+
+
+AFK_SUMMARY_SCHEMA = os.path.join(ENGINE, "logics", "specs", "script_contract", "schemas", "afk_summary.schema.json")
+
+
+def load_afk_summary(path):
+    """An AFK summary with `projects` as a list. ValueError names the file and each bad or missing key."""
+    from crow_schema_lite import Validator
+    name = os.path.basename(path)
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except ValueError as e:
+        raise ValueError(f"{name}: does not parse: {e}") from None
+    if isinstance(data, dict) and isinstance(data.get("projects"), dict):
+        data["projects"] = [{"name": n, **p} if isinstance(p, dict) else p for n, p in data["projects"].items()]
+    with open(AFK_SUMMARY_SCHEMA, encoding="utf-8") as f:
+        errors = Validator(json.load(f)).errors(data)
+    if errors:
+        raise ValueError(f"{name}: " + "; ".join(errors))
+    return data
+
+
 def _switch(v):
     """A brick switch as a bool, None when it is not one. YAML 1.1 words count, as in the Go loader."""
     if isinstance(v, bool):

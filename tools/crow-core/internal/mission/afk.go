@@ -154,7 +154,8 @@ func (env Env) AfkDecisions() ([]AfkDecision, error) {
 	for _, pr := range projects {
 		for i, d := range pr.Decisions {
 			if strings.TrimSpace(d.Q) == "" {
-				continue
+				// The row stays and names the missing key: a dropped one would hide the decision.
+				d.Q = fmt.Sprintf("%s: decision %d of %s has no q", filepath.Base(p), i+1, pr.Name)
 			}
 			ad := AfkDecision{ID: AfkPrefix + date + ":" + afkSlug(pr.Name) + ":" + strconv.Itoa(i+1), Date: date,
 				Project: pr.Name, Question: d.Q, Context: d.Context, Recommend: d.Recommend, Doc: afkDoc(d.Doc),

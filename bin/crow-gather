@@ -218,9 +218,9 @@ def afk(state):
            "summary": None}
     if summaries:
         try:
-            data = json.loads(summaries[-1].read_text())
-        except (OSError, ValueError):
-            return out
+            data = crow_lib.load_afk_summary(str(summaries[-1]))
+        except (OSError, ValueError) as exc:
+            return {**out, "error": cap(str(exc), 500)}
         if str(data.get("start", ""))[:10] >= (TODAY - dt.timedelta(1)).isoformat():
             out["summary"] = {"title": data.get("title"), "start": data.get("start"), "end": data.get("end"),
                               "notes": data.get("notes"),

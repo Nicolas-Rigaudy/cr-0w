@@ -3,7 +3,7 @@ name: afk
 summary: "AFK and night runs: preflight, keep-awake, afk and night skills."
 default: true
 requires: []
-scripts: [crow-afk-preflight, crow-keep-awake, crow-night-preflight]
+scripts: [crow-afk-preflight, crow-afk-summary, crow-keep-awake, crow-night-preflight]
 skills: []
 hub_skills: [afk, night]
 skill_lists: []

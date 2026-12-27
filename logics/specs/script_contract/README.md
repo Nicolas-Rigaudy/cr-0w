@@ -17,6 +17,9 @@ The deck, crow-core and the phone app read these scripts. Each JSON payload carr
 | usage_summary | `crow-usage --json --summary` (under 5 kB) | `schemas/usage_summary.schema.json` |
 | action | `crow-focus --send/--interrupt/--stop --json`, `crow-runs stop ID --json`, `crow-runs retry ID --json`, `crow-today done/snooze ID --json`, `crow-portfolio pin/unpin` | `schemas/action.schema.json` |
 
+Input file, with no `schema` field: `local/state/afk/summary-<date>.json`, `schemas/afk_summary.schema.json`.
+`crow-afk-summary check` and `crow-gather` load it through `crow_lib.load_afk_summary`; an error names the missing key.
+
 ## Action results
 
 An action prints one line `{schema, ok, action, target, message, code}` and exits with `code`:

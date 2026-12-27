@@ -42,6 +42,8 @@ Show the owner the queue as a short table (job, account, expected result, stops 
 - append the start line to `log.md`;
 - orchestrate per `runbooks/afk-runs.md`. Core writes the report (a "Queue report" note) from its log.
 
+After each write of the summary, run `bin/crow-afk-summary check` and fix every key it names.
+
 Write each decision in the summary (`decisions[]`) to be answered from the Nest Inbox alone, without opening a report:
 - `q`: the full question. Each question of a project has its own wording. Keep the wording once written: core finds an answer by project and wording, and a reworded question comes back as open.
   - To ask the same question again on the same date, write a new wording (say what changed). The same wording stays closed by its first answer.

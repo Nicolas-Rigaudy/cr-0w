@@ -1114,14 +1114,14 @@ def report(run_id, since="7d"):
     result = final
     # A Claude run can end on a short postscript after its report: then take the last report-shaped message
     sid = next((o.get("session_id") for o in crow_lib._json_objects(text) if o.get("type") == "result"), None)
-    if provider == "claude" and "Shipped" not in result and sid:
+    if provider == "claude" and not crow_lib.report_shaped(result) and sid:
         full = report_from_transcript(sid)
         if full:
             return full
-    if provider == "codex" and "Shipped" not in result:
+    if provider == "codex" and not crow_lib.report_shaped(result):
         msgs = crow_lib.codex_messages(text)
         out = codex_report(msgs, result)
-        if "Shipped" not in out and "\n" not in out.strip():
+        if not crow_lib.report_shaped(out) and "\n" not in out.strip():
             cwd = r.get("cwd") or next((x.get("cwd") for x in ledger() if x.get("run_id") == r["run_id"]), "")
             f = codex_report_file(text, msgs, cwd or "")
             if f:
@@ -1132,7 +1132,7 @@ def report(run_id, since="7d"):
 
 def codex_report(msgs, result):
     """A Codex run that ends on a one-line postscript: its last report-shaped message, else its last multi-line one."""
-    shaped = [m for m in msgs if "Shipped" in m]
+    shaped = [m for m in msgs if crow_lib.report_shaped(m)]
     if shaped:
         return shaped[-1]
     full = [m for m in msgs if "\n" in m.strip()]
@@ -1144,7 +1144,7 @@ MD_PATH = re.compile(r"(?<![\w/.-])((?:/|\./)?[\w./-]+\.md)\b")
 
 def codex_report_file(text, msgs, cwd=""):
     """The report a Codex run wrote to a file when it stopped before its final message: the last markdown file it
-    changed or named that holds a report (`Shipped`), else the last one it named with 'report' in the file name."""
+    changed or named that holds a report (crow_lib.report_shaped), else the last one it named with 'report' in the file name."""
     paths = []
     for o in crow_lib._json_objects(text):
         item = o.get("item") if o.get("type") == "item.completed" else None
@@ -1157,7 +1157,7 @@ def codex_report_file(text, msgs, cwd=""):
         f = Path(p) if os.path.isabs(p) or not cwd else Path(cwd) / p
         if f.suffix == ".md" and f.is_file():
             found = [x for x in found if x != str(f)] + [str(f)]
-    shaped = [f for f in found if "Shipped" in Path(f).read_text(errors="replace")]
+    shaped = [f for f in found if crow_lib.report_shaped(Path(f).read_text(errors="replace"))]
     named = [f for f in found if "report" in Path(f).name.lower()]
     return (shaped or named or [None])[-1]
 
@@ -1221,7 +1221,7 @@ def report_from_transcript(session_id):
                 if e.get("type") != "assistant":
                     continue
                 for c in e.get("message", {}).get("content") or []:
-                    if isinstance(c, dict) and c.get("type") == "text" and "Shipped" in c.get("text", ""):
+                    if isinstance(c, dict) and c.get("type") == "text" and crow_lib.report_shaped(c.get("text", "")):
                         texts.append(c["text"])
             if texts:
                 return texts[-1]

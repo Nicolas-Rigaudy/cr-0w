@@ -365,3 +365,19 @@ func TestAfkNoteInTheQuestion(t *testing.T) {
 		}
 	}
 }
+
+// TestAfkDecisionWithoutQNamesTheKey (item_233 AC3): the row stays in the Inbox and names the
+// missing key, and the other decisions keep their rows.
+func TestAfkDecisionWithoutQNamesTheKey(t *testing.T) {
+	dir := t.TempDir()
+	env := mission.Env{AfkDir: dir}
+	body := `{"projects":[{"name":"cr-0w","decisions":[{"options":[{"label":"x"}]},{"q":"Ship?","options":[{"label":"Yes"}]}]}]}`
+	if err := os.WriteFile(filepath.Join(dir, "summary-2026-12-02.json"), []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ds, err := env.AfkDecisions()
+	if err != nil || len(ds) != 2 || ds[1].Question != "Ship?" ||
+		ds[0].Question != "summary-2026-12-02.json: decision 1 of cr-0w has no q" {
+		t.Fatalf("%+v %v", ds, err)
+	}
+}

@@ -1,0 +1,54 @@
+{
+ "title": "AFK run",
+ "start": "2026-01-01T18:00:00+01:00",
+ "end": "2026-01-02T06:00:00+01:00",
+ "orchestrator_session": "s1",
+ "usage": {
+  "main": {
+   "week": [
+    10,
+    20
+   ]
+  }
+ },
+ "notes": [
+  "note"
+ ],
+ "projects": [
+  {
+   "name": "proj",
+   "tldr": "One fix landed.",
+   "progress": "1/2",
+   "points": [
+    {
+     "title": "Fix",
+     "text": "What changed.",
+     "where": "main",
+     "runs": [
+      "abc12345"
+     ]
+    }
+   ],
+   "decisions": [
+    {
+     "q": "Which layout?",
+     "context": "Two boards.",
+     "recommend": "A",
+     "options": [
+      {
+       "label": "A",
+       "note": "left"
+      },
+      {
+       "label": "B"
+      }
+     ]
+    }
+   ],
+   "todo": [
+    "Check it"
+   ],
+   "decided": []
+  }
+ ]
+}

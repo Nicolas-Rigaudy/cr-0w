@@ -38,8 +38,10 @@ Unattended work while the owner is away. The hub session is the orchestrator; ru
 ## Report
 - Append to `local/state/afk/log.md` as things happen, with the clock time (`date +%H:%M`); report times are copied from it, never estimated.
 - Each run's final message is saved to `local/state/afk/reports/<id>.md`.
-- At the first launch, write `local/state/afk/summary-<morning date>.json` with `start`, `orchestrator_session` and `usage` (`{account: {"week": [start %, null]}}` from `cdx status --refresh`); fill the end value and `end` when the queue finishes.
+- At the first launch, write `local/state/afk/summary-<morning date>.json` with `start` (with its UTC offset, like `end`), `orchestrator_session` and `usage` (`{account: {"week": [start %, null]}}` from `cdx status --refresh`); fill the end value and `end` when the queue finishes.
 - After **every** finished run, add it to its project in the summary: a point in `points[]` (title, `where` it landed, `runs` ids, and 2-3 sentences: what was wrong or missing before, what changed, the result and what is unverified) and any decision it left in `decisions[]` (question, context a reader can act on without the report, options with a note each, `recommend`, optional `doc`: field rules in `skills/afk/SKILL.md`, section 6; for a visual choice `rows` (scenarios) and per option the image path for each row, same framing). Keep the project's `tldr`, `progress`, `todo` (checks only the owner can do) and `decided` current. The Nest Inbox reads the decisions from it. The figures (runs, time, cost, tokens, quota) are in the queue report: core sends one when the queue stops and when the owner returns, `crow-core queue-report --since <time>` prints any window (runbooks/core-service.md, "Queue log and report").
+- After each write, `bin/crow-afk-summary check` names any missing key (schema: `logics/specs/script_contract/schemas/afk_summary.schema.json`).
+- `crow-runs report` finds a report by its `Shipped` or `Livré` title. Other titles: `report_headings: {shipped: [Geliefert]}` under `modules.core` in `crow.yaml`.
 - Runs end with the preamble's headings plus a `Card:` block (one-line goal, before, after, screenshots, decisions).
 
 ## Return (hub session)
