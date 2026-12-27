@@ -58,5 +58,5 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-27T11:31:37.630772+00:00 | cdx | eefa927a6ae644b4b631c26fd477d987 | autopilot-item_239_deck_and_nest_tag_accounts_outside_the_policy | running |  |  |
+| 2026-12-27T11:48:21.656806+00:00 | cdx | eefa927a6ae644b4b631c26fd477d987 | autopilot-item_239_deck_and_nest_tag_accounts_outside_the_policy | succeeded |  |  |
 
