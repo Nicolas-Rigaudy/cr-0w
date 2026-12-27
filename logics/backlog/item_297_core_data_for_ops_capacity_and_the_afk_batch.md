@@ -72,7 +72,7 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-27T11:11:37.733482+00:00 | cdx | 9b83419a732d4233a86807d9438efd55 | autopilot-item_297_core_data_for_ops_capacity_and_the_afk_batch | running |  |  |
+| 2026-12-27T11:30:35.757060+00:00 | cdx | 9b83419a732d4233a86807d9438efd55 | autopilot-item_297_core_data_for_ops_capacity_and_the_afk_batch | succeeded |  |  |
 
 # Audit 2026-12-08
 - Progress set to 15%. Built: GET/PUT /api/afk + skip exist in internal/api/queue.go (older, 9e5ba22, item_190); contract Run has Cause. Left: missing AC1 slot holders, AC2 create/reorder/remove/start routes, AC3 quota samples; AC4 unproven
