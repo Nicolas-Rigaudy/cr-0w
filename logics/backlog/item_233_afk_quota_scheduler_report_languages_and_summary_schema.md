@@ -51,7 +51,7 @@
 # Executions
 | When | Runner | Run id | Title | State | PR | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-27T10:35:22.343284+00:00 | cdx | c354a67cf00342f4ae91397670ad7ec8 | autopilot-item_233_afk_quota_scheduler_report_languages_and_summary_schema | running |  |  |
+| 2026-12-27T10:50:57.855666+00:00 | cdx | c354a67cf00342f4ae91397670ad7ec8 | autopilot-item_233_afk_quota_scheduler_report_languages_and_summary_schema | succeeded |  |  |
 
 # Notes
 - Branch: `mission/item-233-autopilot`, not on main yet. Left: land it and restart core.
